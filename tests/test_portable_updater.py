@@ -267,6 +267,34 @@ class PortableUpdaterUiTest(unittest.TestCase):
         self.assertIsNotNone(page.portable_updater)
         self.assertFalse(page.check_button.isHidden())
 
+    def test_about_page_uses_portable_updater_when_ok_update_card_has_no_pyappify(self):
+        from PySide6.QtWidgets import QWidget
+
+        fake_ok_card = QWidget()
+        fake_ok_card.pyappify_module = SimpleNamespace(pyappify_version=None)
+        window = SimpleNamespace(about_tab=SimpleNamespace(update_card=fake_ok_card))
+
+        page = AboutPage(window)
+        self.assertIsNone(page.update_card)
+        self.assertIsNotNone(page.portable_updater)
+        self.assertTrue(fake_ok_card.isHidden())
+        with mock.patch.object(page.portable_updater, "check_for_updates") as check:
+            page.check_for_updates()
+            check.assert_called_once()
+
+    def test_about_page_always_prefers_portable_updater_in_portable_mode(self):
+        from PySide6.QtWidgets import QWidget
+
+        fake_ok_card = QWidget()
+        fake_ok_card.pyappify_module = SimpleNamespace(pyappify_version="1.2.3")
+        window = SimpleNamespace(about_tab=SimpleNamespace(update_card=fake_ok_card))
+
+        with mock.patch.object(portable_updater, "can_apply_in_place", return_value=True):
+            page = AboutPage(window)
+        self.assertIsNone(page.update_card)
+        self.assertIsNotNone(page.portable_updater)
+        self.assertTrue(fake_ok_card.isHidden())
+
 
 if __name__ == "__main__":
     unittest.main()

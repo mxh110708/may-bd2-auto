@@ -503,6 +503,18 @@ class PortableUpdaterPanel(Card):
         self.progress_label.hide()
 
 
+def _card_uses_pyappify(card) -> bool:
+    """Return True only when ``card`` is backed by an active PyAppify launcher."""
+    if card is None:
+        return False
+    if portable_updater.can_apply_in_place():
+        return False
+    if hasattr(card, "pyappify_module"):
+        mod = card.pyappify_module
+        return bool(getattr(mod, "pyappify_version", None) or getattr(mod, "app_version", None))
+    return True
+
+
 class AboutPage(Page):
     interval = 5000
 
@@ -603,7 +615,9 @@ class AboutPage(Page):
         right.addWidget(self.error_text)
 
         card = getattr(getattr(self._window, "about_tab", None), "update_card", None)
-        if card is None:
+        if not _card_uses_pyappify(card):
+            if isinstance(card, QWidget):
+                card.hide()
             return
         self.update_card = card
         card.setParent(update)
