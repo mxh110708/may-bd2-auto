@@ -27,7 +27,6 @@ UPDATE_PATHS = (
     "main_debug.py",
     "pyproject.toml",
     "requirements.txt",
-    "pyappify.yml",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
@@ -73,10 +72,9 @@ def is_git_checkout(root: Path | None = None) -> bool:
 
 
 def can_apply_in_place(root: Path | None = None) -> bool:
+    """Portable-only project: any non-Git directory supports in-place updates by default."""
     base = Path(root) if root is not None else app_root()
-    if is_git_checkout(base):
-        return False
-    return (base / VERSION_META_FILE).is_file() or os.environ.get("MAY_BD2_PORTABLE") == "1"
+    return not is_git_checkout(base)
 
 
 def normalize_proxy_url(raw: str | None) -> str:

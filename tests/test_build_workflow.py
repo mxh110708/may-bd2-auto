@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
 TEST_WORKFLOW = ROOT / ".github" / "workflows" / "test.yml"
-PYAPPIFY_CONFIG = ROOT / "pyappify.yml"
+BUILD_PORTABLE_SCRIPT = ROOT / "scripts" / "build_portable.ps1"
 RUN_CHECKS_SCRIPT = ROOT / "scripts" / "run_checks.ps1"
 
 
@@ -17,46 +17,71 @@ class BuildWorkflowTest(unittest.TestCase):
     def setUpClass(cls):
         cls.workflow = BUILD_WORKFLOW.read_text(encoding="utf-8")
         cls.test_workflow = TEST_WORKFLOW.read_text(encoding="utf-8")
-        cls.pyappify_config = PYAPPIFY_CONFIG.read_text(encoding="utf-8")
+        cls.build_portable_script = BUILD_PORTABLE_SCRIPT.read_text(encoding="utf-8")
         cls.run_checks_script = RUN_CHECKS_SCRIPT.read_text(encoding="utf-8")
 
-    def test_hot_switch_defaults_to_fast_and_accepts_compact(self):
+    def test_portable_build_job_and_artifacts_are_configured(self):
         self.assertIn("workflow_dispatch:", self.workflow)
-        self.assertIn("build-portable:", self.workflow)
-        self.assertIn(r".\scripts\build_portable.ps1", self.workflow)
-
-    def test_fast_and_compact_jobs_are_both_present(self):
         self.assertIn("  build-portable:", self.workflow)
+        self.assertIn(r".\scripts\build_portable.ps1", self.workflow)
         self.assertIn("dist/may-bd2-auto-portable-win64.zip", self.workflow)
         self.assertIn("dist/may-bd2-auto-portable-win64.zip.sha256", self.workflow)
-
-    def test_one_full_installer_for_every_region(self):
-        # Single portable archive for all regions.
-        self.assertIn("may-bd2-auto-portable-win64.zip", self.workflow)
-        self.assertNotIn("China", self.workflow)
-        self.assertNotIn("Global", self.workflow)
-        self.assertEqual(1, self.pyappify_config.count("  - name: "))
-
-    def test_launcher_reuse_is_guarded_by_launcher_inputs(self):
-        self.assertIn("Build portable package", self.workflow)
         self.assertIn("Upload portable artifact", self.workflow)
         self.assertIn("Publish GitHub Release", self.workflow)
+        self.assertNotIn("China", self.workflow)
+        self.assertNotIn("Global", self.workflow)
 
-    def test_required_workflow_scripts_are_packaged(self):
-        scripts = (
+    def test_required_portable_scripts_exist_and_legacy_installer_files_are_removed(self):
+        required = (
             "build_portable.ps1",
             "check_commit_attribution.py",
             "check_dependency_exports.ps1",
-            "prepare_pyappify_launcher.ps1",
             "prepare_release_notes.ps1",
             "refresh_dependencies.ps1",
-            "restore_pyappify_launcher.ps1",
             "run_checks.ps1",
-            "select_pyappify_profile.ps1",
         )
-        for script in scripts:
+        for script in required:
             with self.subTest(script=script):
                 self.assertTrue((ROOT / "scripts" / script).is_file())
+
+        removed = (
+            ROOT / "pyappify.yml",
+            ROOT / "deploy.txt",
+            ROOT / ".update_repo_gitignore",
+            ROOT / "scripts" / "prepare_pyappify_launcher.ps1",
+            ROOT / "scripts" / "restore_pyappify_launcher.ps1",
+            ROOT / "scripts" / "select_pyappify_profile.ps1",
+            ROOT / "src" / "compat" / "launcher_env.py",
+            ROOT / "src" / "compat" / "launcher_self_update.py",
+            ROOT / "src" / "compat" / "launcher_shortcut.py",
+            ROOT / "src" / "compat" / "launcher_swap.py",
+            ROOT / "src" / "compat" / "launcher_update_notice.py",
+            ROOT / "src" / "compat" / "update_card_ui.py",
+            ROOT / "src" / "compat" / "about_tab_layout.py",
+            ROOT / "src" / "utils" / "scheduled_update.py",
+        )
+        for path in removed:
+            with self.subTest(removed=path.name):
+                self.assertFalse(path.exists())
+
+    def test_portable_bundle_ships_required_runtime_assets(self):
+        for entry in (
+            '"main.py"',
+            '"pyproject.toml"',
+            '"requirements.txt"',
+            '"src"',
+            '"icons"',
+            '"assets"',
+            '"i18n"',
+            r'"tools\clone_desktop"',
+        ):
+            with self.subTest(entry=entry):
+                self.assertIn(entry, self.build_portable_script)
+        self.assertNotIn('"pyappify.yml"', self.build_portable_script)
+        self.assertTrue((ROOT / "icons" / "icon.ico").is_file())
+        self.assertTrue((ROOT / "icons" / "icon.png").is_file())
+        self.assertTrue((ROOT / "tools" / "clone_desktop" / "setup.ps1").is_file())
+        self.assertTrue((ROOT / "tools" / "clone_desktop" / "CloneDesktop.cs").is_file())
 
     def test_run_checks_separates_focused_final_and_release_gates(self):
         self.assertIn(
@@ -85,221 +110,6 @@ class BuildWorkflowTest(unittest.TestCase):
             self.test_workflow,
         )
 
-    def test_launcher_script_supports_both_compression_modes(self):
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn('[ValidateSet("zlib", "lzma")]', script)
-        self.assertIn("[switch]$SkipBuild", script)
-        self.assertIn("-Name compression", script)
-
-    def test_launcher_version_is_consistently_pinned(self):
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-
-        for old_version in ("v1.1.6", "v1.1.7", "v1.1.9"):
-            self.assertNotIn(old_version, self.workflow)
-            self.assertNotIn(old_version, script)
-        self.assertIn('[string]$Version = "v1.2.3"', script)
-
-    def test_launcher_times_the_pip_sources_and_uses_the_fastest(self):
-        # A player 2026-10-22: Aliyun gave 80-100 kB/s and the install looked
-        # stuck for an hour.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("async fn fastest_pip_index_urls", script)
-        self.assertIn("let (fastest, second_fastest) = fastest_pip_index_urls(app_name).await;", script)
-        # The probe file is the wheel this install really downloads.
-        requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
-        self.assertIn("openvino==2026.2.1 ", requirements)
-        self.assertIn("openvino-2026.2.1-21919-cp312-cp312-win_amd64.whl", script)
-        for index in (
-            "https://mirrors.aliyun.com/pypi/simple/",
-            "https://pypi.tuna.tsinghua.edu.cn/simple",
-            "https://mirrors.cloud.tencent.com/pypi/simple/",
-            "https://repo.huaweicloud.com/repository/pypi/simple/",
-            "https://mirrors.ustc.edu.cn/pypi/simple/",
-            "https://pypi.org/simple/",
-        ):
-            self.assertIn(f'"{index}"', script)
-
-    def test_launcher_uses_project_icon(self):
-        self.assertIn('icon: "icons/icon.png"', self.pyappify_config)
-        self.assertTrue((ROOT / "icons" / "icon.png").is_file())
-
-    def test_launcher_links_point_to_yes_bd2(self):
-        # Leo 10-09: the launcher footer link is dropped altogether; the app
-        # name's link still goes to YES-BD2.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn(
-            'website: "https://github.com/mxh110708/may-bd2-auto"', self.pyappify_config
-        )
-        self.assertIn("'{appVersion && null}'", script)
-        self.assertNotIn('<Link href=', script.split("$footerLink,", 1)[1])
-
-    def test_launcher_start_waits_for_the_update_check(self):
-        # Player report 10-10: 「启动应用」 pressed while the launcher was still
-        # fetching started v0.1.11 and skipped the update to v0.1.17.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("let _startup_check = STARTUP_CHECK.lock().await;", script)
-        self.assertIn("drop(STARTUP_CHECK.lock().await);", script)
-
-    def test_launcher_asks_github_once_with_a_time_limit(self):
-        # Player report 10-17: 「Fetching all tags」 for a minute or two on
-        # every open when GitHub can't be reached (libgit2 on Windows waits
-        # 60 s per connection and never gives up on a stalled one).
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        # The check now also tries the relay (10-20), still through the same
-        # short-limit probe.
-        self.assertIn("let answer = if update_server_reachable(git_url).await {", script)
-        self.assertIn("tokio::time::timeout(UPDATE_CHECK_LIMIT, check)", script)
-        self.assertIn(
-            "git::get_local_tags_and_current_version(repo_path).await?", script
-        )
-
-    def test_installer_running_program_check_never_blocks_on_powershell(self):
-        # Player report 10-20: a first install stopped on 「无法停止正在使用
-        # … Python/Qt 文件的进程」. Only programs really left running may stop
-        # the install, after one try with admin rights.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("nsExec::ExecToLog 'powershell.exe -NoProfile", script)
-        self.assertIn('ExecShellWait "runas" "powershell.exe"', script)
-        self.assertIn("  ${ElseIf} $R2 != 0", script)
-        self.assertIn('-Encoding ASCII -NoNewline', script)
-        # A first install never starts PowerShell (Leo 10-20: players must
-        # not be asked to touch their security software).
-        self.assertIn('${AndIfNot} ${FileExists} "$INSTDIR\\data\\*.*"', script)
-        # A folder the installer can't write to is caught on the folder page.
-        self.assertIn('FileOpen $R6 "$INSTDIR\\yes-bd2-write-test.tmp" w', script)
-        pyappify = (ROOT / "pyappify.yml").read_text(encoding="utf-8")
-        self.assertIn("show_add_defender: false", pyappify)
-
-    def test_launcher_python_install_retries_a_broken_archive(self):
-        # Player report 10-21: 「Extracting archive …python-3.12.10-amd64.zip
-        # … failed」 with no reason and no try from the other source.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("let sources = [&primary_url, &backup_url, &primary_url];", script)
-        self.assertIn("check_archive(archive_path)?;", script)
-        self.assertIn("if downloaded != total_size {", script)
-        self.assertIn("python.exe is missing from {} right after unpacking", script)
-        self.assertIn("安装 Python 失败（换下载来源试了 {} 次）。原因：{}", script)
-
-    def test_launcher_git_uses_the_windows_proxy(self):
-        # Player report 10-19: with Clash on, the browser reached GitHub but
-        # the launcher hung on 「Attempting to start app」: libgit2 on Windows
-        # never reads the proxy Windows is set to.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("match if from_env { None } else { windows_proxy_url() } {", script)
-        self.assertIn('wide("ProxyEnable")', script)
-        self.assertIn("fn proxy_url_from_setting(setting: &str) -> Option<String> {", script)
-
-    def test_launcher_updates_through_the_relay_when_github_is_unreachable(self):
-        # Leo 10-20: players who can't reach GitHub shouldn't have to set
-        # anything up. GitHub first, then YES-BD2's own relay.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("pub async fn reachable_git_url(git_url: &str) -> Option<String> {", script)
-        self.assertIn("if git::reachable_git_url(&git_url).await.is_some() {", script)
-        self.assertIn("    let url = reachable_git_url(&profile.git_url)`n", script)
-
-    def test_launcher_git_download_times_out_on_windows(self):
-        # Player report 12-04: the install sat at 「Fetching objects: 33.7%
-        # (1707 / 5070)」 twice, right before the 18 MB OCR model. libgit2 1.9
-        # uses WinHTTP on Windows with an infinite receive timeout and ignores
-        # set_server_timeout, so a stalled download never ended.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8-sig"
-        )
-        self.assertIn("function Use-PatchedLibgit2 {", script)
-        self.assertIn(
-            "int default_timeout = git_socket_stream__timeout > 0 ? "
-            "git_socket_stream__timeout : TIMEOUT_INFINITE;",
-            script,
-        )
-        self.assertIn("extern int git_socket_stream__timeout;", script)
-        self.assertIn('libgit2-sys = { path = `"../patched-crates/libgit2-sys`" }', script)
-        self.assertIn("set_server_timeout_in_milliseconds(60_000)", script)
-        # The copy is patched before the launcher is built.
-        call = script.index("\nUse-PatchedLibgit2 -BuildDirPath $buildPath\n")
-        self.assertLess(call, script.index("pnpm --dir $buildPath tauri build"))
-
-    def test_launcher_install_tries_the_relay_after_a_github_download_fails(self):
-        # Player report 12-04: GitHub answered the quick check, so the relay
-        # was never tried although the download itself stalled.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8-sig"
-        )
-        self.assertIn("git::ensure_repository_with(app, true).await", script)
-        self.assertIn("match git::switch_to_relay(&git_url).await {", script)
-        self.assertIn("git::ensure_repository_with(app, false).await", script)
-        self.assertIn("pub async fn switch_to_relay(git_url: &str) -> Option<String> {", script)
-        # A crawling GitHub download stops only when the relay answers.
-        self.assertIn(
-            "Some(relay) => relay != url && update_server_reachable(&relay).await,", script
-        )
-        self.assertIn("if give_up_when_slow && !all_received && meter.too_slow() {", script)
-        # Both Chinese scripts for the player.
-        self.assertIn("GitHub 下载中断，改用备用线路重新下载。", script)
-        self.assertIn("GitHub 下載中斷，改用備用線路重新下載。", script)
-        self.assertIn("下载失败（GitHub 和备用线路都试过了）", script)
-        self.assertIn("下載失敗（GitHub 和備用線路都試過了）", script)
-
-    def test_launcher_download_line_shows_mb_and_speed(self):
-        # Player report 12-04: the fetch line counted objects only, so a
-        # download still crawling through one big file looked frozen.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8-sig"
-        )
-        self.assertIn('"\\r{}: {:.1}% ({} / {}), {}, {} ",', script)
-        self.assertIn("meter.speed_text()", script)
-        for prefix in ("Receiving objects", "Fetching objects"):
-            with self.subTest(prefix=prefix):
-                self.assertRegex(
-                    script,
-                    r"create_download_progress_callback\(\n\s+\w+(\.clone\(\))?,\n\s+\""
-                    + prefix
-                    + r'"\.to_string\(\),\n\s+give_up_when_slow,',
-                )
-        # 100% shows after 99.9 (a `>= 0.1` float step never did).
-        self.assertIn("if due || percent != self.last_percent {", script)
-
-    def test_launcher_setup_restarts_a_cut_off_download_first(self):
-        # Player report 12-04: 「Repository already exists」 after a stuck
-        # install was closed; the empty copy was fetched in full and then
-        # deleted and downloaded a second time.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8-sig"
-        )
-        clear = script.index(
-            "    if repo_path.exists() && !repo_checkout_complete(&repo_path) {\n"
-            "        warn!(\n"
-            "            \"Repository for '{}' at {} has nothing checked out"
-        )
-        self.assertLess(clear, script.index("    ensure_repository_for_setup(&app).await?;\n"))
-        self.assertIn("上次下载没完成，重新下载。上次下載沒完成，重新下載。", script)
-
-    def test_launcher_log_ends_in_txt(self):
-        # GitHub refused the extensionless app.2026-10-10 as an attachment.
-        script = (ROOT / "scripts" / "prepare_pyappify_launcher.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn('.filename_suffix(`"txt`")', script)
-
     def test_workflows_validate_uv_lock_and_exports(self):
         action = "astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b"
         for workflow in (self.workflow, self.test_workflow):
@@ -321,7 +131,7 @@ class BuildWorkflowTest(unittest.TestCase):
             with self.subTest(variable=variable):
                 self.assertIn(f'{variable}: ""', run_tests)
 
-    def test_build_tests_run_before_inlining_dependencies(self):
+    def test_build_tests_run_before_building_and_publishing(self):
         run_tests = self.workflow.index("      - name: Install dev dependencies and run tests")
         build_portable = self.workflow.index("      - name: Build portable package")
         publish = self.workflow.index("      - name: Publish GitHub Release")
@@ -354,9 +164,6 @@ class BuildWorkflowTest(unittest.TestCase):
                     git("tag", "-a", tag, "-m", tag)
             pwsh = shutil.which("pwsh")
             if pwsh is None:
-                # The release runs this script on GitHub under PowerShell 7;
-                # Windows' built-in PowerShell 5.1 reads git's UTF-8 titles
-                # differently, so it is no stand-in.
                 self.fail(
                     "PowerShell 7 (pwsh) is not installed; install it with "
                     "`winget install Microsoft.PowerShell` to run this test."

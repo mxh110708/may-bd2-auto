@@ -7,20 +7,20 @@ from src.compat import taskbar_icon
 
 
 class TaskbarIconTest(unittest.TestCase):
-    def test_installed_tool_relaunches_through_the_launcher_with_its_ico(self):
+    def test_portable_tool_relaunches_through_portable_exe_with_its_ico(self):
         with tempfile.TemporaryDirectory() as root:
-            working = Path(root) / "data" / "apps" / "yes-bd2" / "working"
+            working = Path(root)
             (working / "icons").mkdir(parents=True)
             (working / "icons" / "icon.ico").write_bytes(b"ico")
-            launcher = Path(root) / "yes-bd2.exe"
-            launcher.write_bytes(b"exe")
+            portable_exe = working / taskbar_icon.PORTABLE_EXE
+            portable_exe.write_bytes(b"exe")
             properties = taskbar_icon.window_properties(working)
             names = [name for name, _ in properties]
             values = dict(properties)
             self.assertEqual("System.AppUserModel.ID", names[-1])
             self.assertEqual(taskbar_icon.APP_ID, values["System.AppUserModel.ID"])
             self.assertEqual("May BD2 Auto", values["System.AppUserModel.RelaunchDisplayNameResource"])
-            self.assertEqual(str(launcher), values["System.AppUserModel.RelaunchCommand"].strip('"'))
+            self.assertEqual(str(portable_exe), values["System.AppUserModel.RelaunchCommand"].strip('"'))
             icon = values["System.AppUserModel.RelaunchIconResource"]
             self.assertTrue(icon.endswith("icon.ico,0"), icon)
 

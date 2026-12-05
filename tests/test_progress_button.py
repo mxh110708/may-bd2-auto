@@ -184,42 +184,52 @@ class AboutPageCheckTest(unittest.TestCase):
     def page(self):
         from src.ui.shell.about_page import AboutPage
 
-        card = _UpdateCard()
-        page = AboutPage(SimpleNamespace(about_tab=SimpleNamespace(update_card=card)), None)
+        page = AboutPage(SimpleNamespace(about_tab=None), None)
         self.addCleanup(page.deleteLater)
-        return page, card
+        return page
 
     def test_check_spins_then_shows_check(self):
-        page, card = self.page()
-        page.check_for_updates()
-        self.assertEqual(page.check_button.state, BUSY)
-        self.assertTrue(page.check_button.isEnabled())
-        page.check_for_updates()  # a second press while checking does nothing
-        self.assertEqual(card.checks, 1)
-        card._set_busy(False)
-        card._set_status("No updates available.")
+        from src.utils import portable_updater
+
+        page = self.page()
+        checks = []
+        with mock.patch.object(
+            page.portable_updater,
+            "check_for_updates",
+            side_effect=lambda: (checks.append(1), page.portable_updater.check_started.emit()),
+        ):
+            page.check_for_updates()
+            self.assertEqual(page.check_button.state, BUSY)
+            self.assertTrue(page.check_button.isEnabled())
+            page.check_for_updates()  # a second press while checking does nothing
+            self.assertEqual(len(checks), 1)
+        info = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-05 10:00:00", "ok")
+        page.portable_updater.check_finished.emit(
+            {"local": info, "remote": info, "commits": [info], "has_update": False, "behind_count": 0}
+        )
         _wait(progress_button.MIN_BUSY_MS + 80)
         self.assertEqual(page.check_button.state, OK)
 
     def test_new_version_found_also_shows_check(self):
-        page, card = self.page()
-        page.check_for_updates()
-        card._set_busy(False)
-        card._set_status("")
+        from src.utils import portable_updater
+
+        page = self.page()
+        page.portable_updater.check_started.emit()
+        local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-05 10:00:00", "old")
+        remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-05 12:00:00", "new")
+        page.portable_updater.check_finished.emit(
+            {"local": local, "remote": remote, "commits": [remote, local], "has_update": True, "behind_count": 1}
+        )
         _wait(progress_button.MIN_BUSY_MS + 80)
         self.assertEqual(page.check_button.state, OK)
 
     def test_failed_check_grows_back_without_check(self):
-        page, card = self.page()
-        page.check_for_updates()
+        page = self.page()
+        page.portable_updater.check_started.emit()
         _wait(progress_button.MIN_BUSY_MS + 50)
-        card._set_busy(False)
-        card._set_status("Failed to check for updates: offline", error=True)
+        page.portable_updater.check_failed.emit("Failed to check for updates: offline")
         self.assertEqual(page.check_button.state, IDLE)
         self.assertEqual(page.check_button.check_drawn.target, 0.0)
-        # Later words (update notes) never touch the button again.
-        card._set_status("Failed to calculate update notes", error=True)
-        self.assertEqual(page.check_button.state, IDLE)
 
 
 class RunNotifyTestButtonTest(unittest.TestCase):

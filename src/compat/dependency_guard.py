@@ -159,7 +159,7 @@ def ensure_core_dependencies() -> None:
             "检测到核心依赖缺失（"
             + ", ".join(missing_modules)
             + "），但未能从 requirements.txt 读取到锁定版本，无法自动修复。\n"
-            "请重新下载便携版或重新安装 May BD2 Auto，或将日志发送给维护者。",
+            "请重新下载便携版 May BD2 Auto，或将日志发送给维护者。",
             error=True,
         )
         raise SystemExit(1)
@@ -188,8 +188,8 @@ def ensure_core_dependencies() -> None:
         f"检测到无法自动修复的核心依赖缺失：{', '.join(still_missing or missing_modules)}。",
         "可尝试手动执行：",
         f'{sys.executable} -m pip install --force-reinstall --no-deps '
-        "包名==锁定版本（见 working\\requirements.txt）",
-        "或重新下载便携版 / 重新安装 May BD2 Auto；仍失败请将 logs 目录发给维护者。",
+        "包名==锁定版本（见 requirements.txt）",
+        "或重新下载便携版 May BD2 Auto；仍失败请将 logs 目录发给维护者。",
     ]
     _log(f"repair incomplete: results={results}, still_missing={still_missing}")
     _notify("\n".join(manual_lines), error=True)

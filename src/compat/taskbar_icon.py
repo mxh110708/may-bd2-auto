@@ -65,15 +65,10 @@ def icon_path(script_dir: str | os.PathLike) -> Path | None:
 
 
 def relaunch_command(script_dir: str | os.PathLike, python: str | None = None) -> str:
-    """What a pinned button opens: portable exe if present, else launcher, else python + main.py."""
+    """What a pinned button opens: portable exe if present, else python + main.py."""
     portable = Path(script_dir) / PORTABLE_EXE
     if portable.is_file():
         return subprocess.list2cmdline([str(portable)])
-    from src.compat.launcher_env import find_install
-
-    install = find_install(script_dir)
-    if install is not None:
-        return subprocess.list2cmdline([str(install[0])])
     main = Path(script_dir) / "main.py"
     return subprocess.list2cmdline([python or sys.executable, str(main)])
 

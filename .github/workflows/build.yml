@@ -80,6 +80,12 @@ jobs:
             tests.test_tray_minimize `
             tests.test_traditional_ui `
             tests.test_game_language `
+            tests.test_taskbar_icon `
+            tests.test_progress_button `
+            tests.test_scheduled_open `
+            tests.test_workflow_test_lists `
+            tests.test_version_consistency `
+            tests.test_dependency_management `
             tests.test_build_workflow -q
 
       - name: Build portable package

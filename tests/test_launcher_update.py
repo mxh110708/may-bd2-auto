@@ -2,7 +2,6 @@ import os
 import unittest
 from unittest.mock import Mock, patch
 
-from src.compat.launcher_update_notice import launcher_download_url, launcher_requires_reinstall
 from src.compat.starter_launch import (
     starter_launch_arguments,
     starter_launch_uri,
@@ -106,17 +105,6 @@ class LauncherUpdateConfigTest(unittest.TestCase):
         self.assertEqual(
             "https://github.com/mxh110708/may-bd2-auto/releases/latest",
             links["download"],
-        )
-
-    def test_old_launcher_requires_reinstall_notice(self):
-        self.assertTrue(launcher_requires_reinstall("1.1.9"))
-        self.assertFalse(launcher_requires_reinstall("1.2.3"))
-        self.assertFalse(launcher_requires_reinstall(None))
-
-    def test_launcher_notice_uses_default_download_link(self):
-        self.assertEqual(
-            "https://github.com/mxh110708/may-bd2-auto/releases/latest",
-            launcher_download_url(config),
         )
 
 

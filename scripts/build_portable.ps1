@@ -76,7 +76,6 @@ Write-Host "[4/6] Copying application files..."
 $copyItems = @(
     "main.py",
     "main_debug.py",
-    "pyappify.yml",
     "pyproject.toml",
     "requirements.txt",
     "README.md",

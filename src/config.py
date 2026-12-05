@@ -10,8 +10,6 @@ from ok.util.GlobalConfig import create_basic_options
 from src import GAME_EXE, HWND_CLASS
 from src.capture.hdr_wgc import install as install_hdr_aware_capture
 from src.compat.bitblt_gdi import install as install_plain_gdi_bitblt
-from src.compat.about_tab_layout import install_about_tab_layout
-from src.compat.launcher_update_notice import install_launcher_update_notice
 from src.compat.main_window_geometry import install_main_window_geometry_debounce
 from src.compat.ocr_memory import install_ocr_memory_cap
 from src.compat.quiet_scheduled_open import install as install_quiet_scheduled_open
@@ -19,7 +17,6 @@ from src.compat.start_watchdog import install_start_watchdog
 from src.compat.starter_guard import enable_starter_launch_guard
 from src.compat.starter_launch import enable_starter_launch_uri
 from src.compat.startup_speed import install as install_startup_speed
-from src.compat.update_card_ui import install_update_card_ui
 from src.compat.windows_graphics import WGC_MIN_CAPTURE_SIZE, enable_windows_10_wgc
 from src.game_path import calculate_pc_exe_path
 from src.interaction.BD2Interaction import BD2Interaction
@@ -57,11 +54,8 @@ enable_starter_launch_guard()
 # The start dialog no longer sits on 「加载中」 (YES-BD2 #56).
 install_start_watchdog()
 install_main_window_geometry_debounce()
-install_launcher_update_notice()
 install_quiet_scheduled_open()
 install_quest_ui()
-install_update_card_ui()
-install_about_tab_layout()
 # Opening: ok's hidden old pages no longer slow the window down (Leo 2026-11-17).
 install_startup_speed()
 

@@ -267,6 +267,15 @@ class PortableUpdaterUiTest(unittest.TestCase):
         self.assertIsNotNone(page.portable_updater)
         self.assertFalse(page.check_button.isHidden())
 
+    def test_can_apply_in_place_defaults_true_for_non_git_dirs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("MAY_BD2_PORTABLE", None)
+                self.assertTrue(portable_updater.can_apply_in_place(root))
+            (root / ".git").mkdir()
+            self.assertFalse(portable_updater.can_apply_in_place(root))
+
     def test_about_page_uses_portable_updater_when_ok_update_card_has_no_pyappify(self):
         from PySide6.QtWidgets import QWidget
 
@@ -275,23 +284,20 @@ class PortableUpdaterUiTest(unittest.TestCase):
         window = SimpleNamespace(about_tab=SimpleNamespace(update_card=fake_ok_card))
 
         page = AboutPage(window)
-        self.assertIsNone(page.update_card)
         self.assertIsNotNone(page.portable_updater)
         self.assertTrue(fake_ok_card.isHidden())
         with mock.patch.object(page.portable_updater, "check_for_updates") as check:
             page.check_for_updates()
             check.assert_called_once()
 
-    def test_about_page_always_prefers_portable_updater_in_portable_mode(self):
+    def test_about_page_always_uses_portable_updater_by_default(self):
         from PySide6.QtWidgets import QWidget
 
         fake_ok_card = QWidget()
         fake_ok_card.pyappify_module = SimpleNamespace(pyappify_version="1.2.3")
         window = SimpleNamespace(about_tab=SimpleNamespace(update_card=fake_ok_card))
 
-        with mock.patch.object(portable_updater, "can_apply_in_place", return_value=True):
-            page = AboutPage(window)
-        self.assertIsNone(page.update_card)
+        page = AboutPage(window)
         self.assertIsNotNone(page.portable_updater)
         self.assertTrue(fake_ok_card.isHidden())
 

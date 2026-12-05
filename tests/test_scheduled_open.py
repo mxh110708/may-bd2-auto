@@ -360,17 +360,6 @@ class QuietOpenTest(unittest.TestCase):
         MainWindow.show_update_copyright(window)
         window.switchTo.assert_not_called()
 
-    def test_launcher_notices_are_left_out(self):
-        from src.compat import launcher_update_notice
-
-        with mock.patch.object(QTimer, "singleShot") as later:
-            launcher_update_notice.schedule_notices(SimpleNamespace(config={}))
-        later.assert_not_called()
-        with mock.patch.object(scheduled_start, "launched_by_schedule", False), \
-                mock.patch.object(QTimer, "singleShot") as later:
-            launcher_update_notice.schedule_notices(SimpleNamespace(config={}))
-        self.assertEqual(2, later.call_count)
-
     def test_walk_throughs_wait_for_the_next_open(self):
         from src.ui.shell import new_setting_notice
 

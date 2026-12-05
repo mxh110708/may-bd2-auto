@@ -57,14 +57,9 @@ from src.compat.taskbar_icon import set_process_app_id  # noqa: E402
 
 set_process_app_id()
 from src.compat import single_instance  # noqa: E402,F401
-from src.compat.launcher_env import restore_launcher_env  # noqa: E402,F401
-from src.utils import scheduled_start, scheduled_update  # noqa: E402,F401
+from src.utils import scheduled_start  # noqa: E402,F401
 
 mark("main.py early imports")
-from src.compat.launcher_env import show_update_notice_once  # noqa: E402,F401
-from src.compat.launcher_self_update import start_launcher_swap  # noqa: E402,F401
-
-mark("launcher helpers imported")
 from src.tasks.fiend_hunt.character_files import refresh_in_background  # noqa: E402,F401
 from src.utils.disk_cleanup import clean_up  # noqa: E402,F401
 

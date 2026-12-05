@@ -32,8 +32,8 @@ class RecognizerFilesTest(unittest.TestCase):
         )
 
     def test_the_files_ship_to_players(self):
-        shipped = (ROOT / "deploy.txt").read_text(encoding="utf-8").split()
-        self.assertIn("assets", shipped)
+        build_script = (ROOT / "scripts" / "build_portable.ps1").read_text(encoding="utf-8")
+        self.assertIn('"assets"', build_script)
 
 
 class _FakeEngine:

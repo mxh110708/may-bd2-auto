@@ -1,13 +1,8 @@
 def _ascii_root(script_dir: str, prefix: str) -> str:
-    """The folder to reach through an English-only link: the whole install
-    (pyappify's <root>\\data\\apps\\<name>\\working, so Python and its packages
-    too), else what the tool and its Python share, else the tool's folder."""
+    """The folder to reach through an English-only link: what the tool and its
+    portable Python share, else the tool's folder."""
     import os
 
-    parts = script_dir.split(os.sep)
-    lowered = [part.lower() for part in parts]
-    if len(parts) >= 4 and lowered[-1] == "working" and lowered[-3] == "apps" and lowered[-4] == "data":
-        return os.sep.join(parts[:-4])
     try:
         common = os.path.commonpath([script_dir, prefix])
     except ValueError:
@@ -226,61 +221,12 @@ if __name__ == "__main__":
         scheduled_start.launched_by_schedule = scheduled_start.take_flag(sys.argv)
         if scheduled_start.launched_by_schedule:
             scheduled_start.opened_at = scheduled_start.local_now()
-        from src.utils import scheduled_update
-
-        # 定时启动's one-time look after handing the update to the launcher.
-        scheduled_retry = scheduled_update.take_retry_flag(sys.argv)
 
         if not single_instance.acquire():
             # From 定时启动: the open tool starts the run itself, no message.
-            if not (scheduled_start.launched_by_schedule or scheduled_retry):
+            if not scheduled_start.launched_by_schedule:
                 single_instance.show_existing()
             raise SystemExit(0)
-
-        # 不是从启动器打开时（桌面分身等）补上启动器的版本资讯，「检查更新」
-        # 才问得到新版（YES-BD2 issue #2）。必须在任何 import pyappify 之前。
-        import os
-        import sys
-
-        from src.compat.launcher_env import drop_stale_launcher_pid, restore_launcher_env
-
-        # Read before the line below fills in the launcher's variables.
-        _by_launcher = scheduled_update.opened_by_launcher()
-        restore_launcher_env(os.path.dirname(os.path.abspath(sys.argv[0])))
-        # 主视窗出来时 ok-script 会关掉 PYAPPIFY_PID 那个程序：不是启动器就不留
-        # （换语言重开时那个编号可能已经是游戏或别的程序，2026-10-09 检查）。
-        drop_stale_launcher_pid(os.path.dirname(os.path.abspath(sys.argv[0])))
-
-        # 定时启动 updates first (Leo 2026-10-22 「排程也先更新」): with a newer
-        # release the launcher updates and opens the tool again, and this copy
-        # exits.  The copy the launcher opens finds the pending mark.
-        _script_dir = os.path.dirname(os.path.abspath(sys.argv[0]))
-        if scheduled_retry:
-            if not scheduled_update.on_retry(_script_dir):
-                raise SystemExit(0)
-            scheduled_start.launched_by_schedule = True
-        elif scheduled_start.launched_by_schedule:
-            if scheduled_update.hand_to_launcher(_script_dir):
-                raise SystemExit(0)
-        elif scheduled_update.take_pending():
-            scheduled_start.launched_by_schedule = True
-        elif scheduled_update.update_on_open(_script_dir, _by_launcher):
-            # 首页「打开工具时自动开始」 also updates first (player report
-            # 2026-10-25); the launcher opens the new version, which runs.
-            raise SystemExit(0)
-
-        # 更新内容每个版本只跳一次，不是每次打开都跳到「关于」（Leo, 2026-10-09）。
-        from src.compat.launcher_env import show_update_notice_once
-
-        # 定时启动 opened it: nobody reads them now, the next open shows them.
-        if not scheduled_start.launched_by_schedule:
-            show_update_notice_once(os.path.dirname(os.path.abspath(sys.argv[0])))
-
-        # 旧启动器一打开工具就在背景换成新版，关掉工具也会换完，玩家不用重装
-        # （Leo, 2026-10-09）。
-        from src.compat.launcher_self_update import start_launcher_swap
-
-        start_launcher_swap(os.path.dirname(os.path.abspath(sys.argv[0])))
 
         # 原生崩溃（如 0xc0000005）不经过 Python 异常，必须在导入 ok 之前
         # 启用 faulthandler，把各线程栈写入 logs/crash-*.log 供事后定位。
@@ -321,12 +267,6 @@ if __name__ == "__main__":
             from src.config import config
 
             ok_instance = ok.OK(config)
-
-            # 启动器写的「yes-bd2」捷径直接开工具、跳过更新：改成开启动器
-            # （YES-BD2 issue #2，Leo 2026-10-09）。
-            from src.compat.launcher_shortcut import install_launcher_shortcut_fix
-
-            install_launcher_shortcut_fix(os.path.dirname(os.path.abspath(sys.argv[0])))
             _opening = False
             ok_instance.start()
     except Exception:

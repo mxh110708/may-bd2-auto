@@ -66,25 +66,6 @@ def set_enabled(on: bool) -> None:
     batch = data.task_by_name(data.DAILY_BATCH)
     if batch is not None:
         batch.config[CONFIG_KEY] = bool(on)
-    set_launcher_auto_start(on)
-
-
-def set_launcher_auto_start(on: bool) -> bool:
-    """The launcher's own 「自动启动」: it opens the tool 10 s after it starts.
-
-    Leo 2026-10-09: opening the launcher should go all the way to 一键日常,
-    so the one box on 首页 sets both.  Only in installs the launcher made.
-    """
-    try:
-        import pyappify
-
-        if not pyappify.get_app_json_path():
-            return False
-        pyappify.set_auto_start(bool(on))
-        return True
-    except Exception as exc:
-        logger.warning(f"auto-run on open: launcher auto start not changed ({exc})")
-        return False
 
 
 def where() -> str:

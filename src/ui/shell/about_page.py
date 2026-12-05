@@ -503,18 +503,6 @@ class PortableUpdaterPanel(Card):
         self.progress_label.hide()
 
 
-def _card_uses_pyappify(card) -> bool:
-    """Return True only when ``card`` is backed by an active PyAppify launcher."""
-    if card is None:
-        return False
-    if portable_updater.can_apply_in_place():
-        return False
-    if hasattr(card, "pyappify_module"):
-        mod = card.pyappify_module
-        return bool(getattr(mod, "pyappify_version", None) or getattr(mod, "app_version", None))
-    return True
-
-
 class AboutPage(Page):
     interval = 5000
 
@@ -522,11 +510,9 @@ class AboutPage(Page):
         super().__init__("shellAbout", "关于", "版本、更新和致谢")
         self._window = window
         self._sidebar = sidebar
-        self.update_card = None
         self.portable_updater: PortableUpdaterPanel | None = None
         self._build_version()
-        if self.update_card is None:
-            self._build_portable_updater()
+        self._build_portable_updater()
         self._build_version_change()
         self._build_notice()
         self._build_credits()
@@ -615,145 +601,16 @@ class AboutPage(Page):
         right.addWidget(self.error_text)
 
         card = getattr(getattr(self._window, "about_tab", None), "update_card", None)
-        if not _card_uses_pyappify(card):
-            if isinstance(card, QWidget):
-                card.hide()
-            return
-        self.update_card = card
-        card.setParent(update)
-        card.hide()
-        right.addWidget(Separator())
-        strip = QWidget()
-        self.version_strip = strip
-        row = hbox(strip, (0, 2, 0, 2), 10)
-        self.switch_icon = IconLabel("history", 16, "ink3")
-        row.addWidget(self.switch_icon, 0, Qt.AlignVCenter)
-        self.switch_label = Text("切换版本", "sub")
-        row.addWidget(self.switch_label, 0, Qt.AlignVCenter)
-        for name in ("version_combo", "test_version_checkbox"):
-            widget = getattr(card, name, None)
-            if isinstance(widget, QWidget):
-                widget.setParent(strip)
-                row.addWidget(widget, 0, Qt.AlignVCenter)
-        checkbox = getattr(card, "test_version_checkbox", None)
-        if isinstance(checkbox, QWidget):
-            checkbox.setText(t("包含测试版"))
-        row.addStretch(1)
-        # ok's own buttons stay in the hidden card; these violet twins press
-        # them and copy their text, so update and download work as before.
-        self.download_button = Button("", "secondary", "download", on_click=self._press("download_button"))
-        self.apply_button = Button("", "primary", "download", on_click=self._press("update_button"))
-        row.addWidget(self.download_button, 0, Qt.AlignVCenter)
-        row.addWidget(self.apply_button, 0, Qt.AlignVCenter)
-        right.addWidget(strip)
-        self._hook_update_card(card)
-        try:
-            card.check_started.connect(self._check_started)
-        except Exception as exc:
-            logger.warning(f"about page: no check-started signal ({exc})")
-        try:
-            card.update_available_changed.connect(self._update_available)
-        except Exception as exc:
-            logger.warning(f"about page: no update signal ({exc})")
-        self._sync_controls()
-
-    def _hook_update_card(self, card) -> None:
-        """Mirror the card's state in the new controls after each of its steps."""
-
-        def after(name, follow):
-            original = getattr(card, name, None)
-            if not callable(original):
-                return
-
-            def wrapped(*args, **kwargs):
-                result = original(*args, **kwargs)
-                follow(*args, **kwargs)
-                return result
-
-            setattr(card, name, wrapped)
-
-        after("_set_status", self._show_status)
-        after("_set_busy", lambda *_a, **_k: self._sync_controls())
-        after("_set_version_controls_visible", lambda *_a, **_k: self._sync_controls())
-        after("_selection_changed", lambda *_a, **_k: self._sync_controls())
-        combo = getattr(card, "version_combo", None)
-        if isinstance(combo, QWidget) and hasattr(combo, "currentIndexChanged"):
-            combo.currentIndexChanged.connect(lambda *_: self._sync_controls())
-
-    def _show_status(self, message="", error=False, *_args) -> None:
-        """「已是最新版本」 in green beside the button; errors get their own line."""
-        card = self.update_card
-        tr = getattr(card, "tr", lambda text: text)
-        message = str(message or "")
-        if self._checking and message != tr("Checking for updates…"):
-            # The first word after 「正在检查」 is the result: a check when the
-            # list came back (newest or not), plain button again on an error.
-            self._checking = False
-            self.check_button.finish(not error)
-        if error:
-            self.status_text.hide()
-            self.status_icon.hide()
-            self.error_text.set_text(message)
-            self.error_text.setVisible(bool(message))
-            self._sync_controls()
-            return
-        self.error_text.hide()
-        if message == tr("Click to check for updates"):
-            message = ""
-        latest = message == tr("No updates available.")
-        set_prop(self.status_text, "role", "ok" if latest else "sub")
-        self.status_text.set_text(message)
-        self.status_text.setVisible(bool(message))
-        self.status_icon.set_icon("circle-check" if latest else "loader-circle", "ok" if latest else "ink3")
-        self.status_icon.setVisible(bool(message))
-        self._sync_controls()
-
-    def _press(self, name: str):
-        def press():
-            button = getattr(self.update_card, name, None)
-            if button is not None and button.isEnabled():
-                button.click()
-
-        return press
-
-    def _sync_controls(self) -> None:
-        card = self.update_card
-        if card is None:
-            return
-        busy = bool(getattr(card, "_busy", False))
-        # While its own check runs the button spins (and ignores clicks)
-        # instead of turning grey.
-        self.check_button.setEnabled(not busy or self.check_button.working())
-        combo = getattr(card, "version_combo", None)
-        listed = isinstance(combo, QWidget) and not combo.isHidden()
-        self.switch_label.setVisible(listed)
-        self.switch_icon.setVisible(listed)
-        # 「目前版本」 greyed out said nothing; 更新 shows only when another
-        # version is picked, 下载 only when the check failed.
-        for mine, name, shown in (
-            (self.apply_button, "update_button", lambda b: b.isEnabled()),
-            (self.download_button, "download_button", lambda b: not b.isHidden()),
-        ):
-            button = getattr(card, name, None)
-            visible = isinstance(button, QWidget) and shown(button)
-            if visible and mine.text() != button.text():
-                mine.setText(button.text())
-            mine.setVisible(visible)
+        if isinstance(card, QWidget):
+            card.hide()
 
     def _update_available(self, available: bool) -> None:
         set_pill(self.update_pill, "有新版本" if available else "", "run" if available else None)
         if self._sidebar is not None and "about" in getattr(self._sidebar, "items", {}):
             self._sidebar.items["about"].set_badge(t("新") if available else "")
 
-    def _check_started(self) -> None:
-        self._checking = True
-        self.check_button.start()
-
     def check_for_updates(self) -> None:
         if self.check_button.working():
-            return
-        if self.update_card is not None:
-            self.update_card.check_for_updates()
             return
         if self.portable_updater is not None:
             self.portable_updater.check_for_updates()
@@ -769,7 +626,7 @@ class AboutPage(Page):
         self.portable_updater.update_failed.connect(self._portable_update_failed)
 
     def schedule_portable_check(self) -> None:
-        if self.update_card is not None or self.portable_updater is None:
+        if self.portable_updater is None:
             return
         if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
             return
@@ -840,40 +697,19 @@ class AboutPage(Page):
         self.error_text.show()
 
     def _build_version_change(self) -> None:
-        """更新内容: one scrolling list with a dot on every line (Leo 10-10).
-
-        It shows what the last update brought (the launcher reopens the
-        tool here after one), else what this version brought, and follows
-        the version picked in the update controls.  The controls' own notes
-        stay hidden so the list is never shown twice.
-        """
+        """更新内容: one scrolling list with a dot on every line."""
         self._notes = update_notes.load()
-        self._startup = None
-        try:
-            from ok.ui.qt.util.pyappify_startup import get_startup_version_change
-
-            self._startup = get_startup_version_change()
-        except Exception:
-            self._startup = None
         self.notes_label = Text("更新内容", "eyebrow")
         self.body.addWidget(self.notes_label)
         self.notes_box = NotesBox()
         self.body.addWidget(self.notes_box)
-        card = self.update_card
-        if card is not None and hasattr(card, "_set_notes"):
-            notes_edit = getattr(card, "notes_edit", None)
-            if notes_edit is not None:
-                notes_edit.hide()
-                notes_edit.setMaximumHeight(0)
-            card._set_notes = self._picked_version_notes
         self._show_default_notes()
 
     def _current_version(self) -> str:
         from ok import og
 
         config = getattr(og, "config", None) or {}
-        card_version = getattr(self.update_card, "current_version", "") if self.update_card else ""
-        return str(card_version or config.get("version") or "")
+        return str(config.get("version") or "")
 
     def _show_notes(self, title: str, lines: list[str]) -> None:
         self.notes_box.set_notes(title, lines)
@@ -881,34 +717,9 @@ class AboutPage(Page):
         self.notes_box.setVisible(bool(lines))
 
     def _show_default_notes(self) -> None:
-        change = self._startup
-        if change and getattr(change, "from_version", None):
-            old, new = change.from_version, change.to_version
-            lines = update_notes.notes_between(self._notes, old, new)
-            if lines is None:
-                lines = update_notes.split_lines(getattr(change, "content", "") or "")
-            self._show_notes(f"{old} → {new}", lines)
-            return
         current = self._current_version()
         lines = update_notes.notes_between(self._notes, None, current) or []
-        if not lines and change:
-            lines = update_notes.split_lines(getattr(change, "content", "") or "")
         self._show_notes(current, lines)
-
-    def _picked_version_notes(self, text: str) -> None:
-        """Stands in for the update controls' notes: they land in 更新内容."""
-        card = self.update_card
-        combo = getattr(card, "version_combo", None)
-        target = combo.currentText() if combo is not None else ""
-        current = self._current_version()
-        same = update_notes.version_key(target) == update_notes.version_key(current)
-        if not text or not target or same:
-            self._show_default_notes()
-            return
-        lines = update_notes.notes_between(self._notes, current, target)
-        if lines is None:
-            lines = update_notes.split_lines(text)
-        self._show_notes(f"{current} → {target}", lines)
 
     # ---------------------------------------------------------- 使用须知 / 致谢
 

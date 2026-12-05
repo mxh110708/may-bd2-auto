@@ -90,20 +90,45 @@ class AboutPageTest(unittest.TestCase):
                 self.assertNotEqual(catalog.gettext(text), text, (language, text))
 
     def test_update_controls_move_to_the_new_page(self):
+        from src.utils import portable_updater
+
         card = _FakeUpdateCard()
         window = SimpleNamespace(about_tab=SimpleNamespace(update_card=card))
         item = _FakeItem()
         sidebar = SimpleNamespace(items={"about": item})
         page = AboutPage(window, sidebar)
-        self.assertIs(page.update_card, card)
-        self.assertTrue(page.isAncestorOf(card))
-        page.check_for_updates()
-        self.assertEqual(card.checks, 1)
-        card.update_available_changed.emit(True)
+        self.assertIsNotNone(page.portable_updater)
+        self.assertTrue(card.isHidden())
+        with mock.patch.object(page.portable_updater, "check_for_updates") as check:
+            page.check_for_updates()
+            check.assert_called_once()
+        local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-05 10:00:00", "old")
+        remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-05 12:00:00", "new")
+        page._portable_check_finished(
+            {
+                "local": local,
+                "remote": remote,
+                "commits": [remote, local],
+                "has_update": True,
+                "behind_count": 1,
+            }
+        )
         self.assertTrue(item.badge)
         self.assertTrue(page.update_pill.text())
-        card.update_available_changed.emit(False)
+        self.assertFalse(page.portable_update_button.isHidden())
+        page._portable_check_finished(
+            {
+                "local": remote,
+                "remote": remote,
+                "commits": [remote],
+                "has_update": False,
+                "behind_count": 0,
+            }
+        )
         self.assertEqual(item.badge, "")
+        self.assertTrue(page.portable_update_button.isHidden())
+        page._portable_check_failed("network error")
+        self.assertIn("network error", page.error_text.text())
 
     def _notes_file(self):
         folder = tempfile.TemporaryDirectory()
@@ -124,22 +149,19 @@ class AboutPageTest(unittest.TestCase):
         return path
 
     def test_update_notes_show_once_scroll_and_list_every_line(self):
-        # Leo 2026-10-10: 「更新內容 要可以滾動 然後每行前面要有 小圓點 不要重複」
+        from ok import og
+
         path = self._notes_file()
-        card = _NotesUpdateCard()
-        window = SimpleNamespace(about_tab=SimpleNamespace(update_card=card))
-        change = SimpleNamespace(
-            from_version="v0.1.17", to_version="v0.1.18", content="\n".join("abcdefghij")
-        )
-        with mock.patch.object(update_notes, "NOTES_FILE", path), mock.patch(
-            "ok.ui.qt.util.pyappify_startup.get_startup_version_change", return_value=change
+        with (
+            mock.patch.object(update_notes, "NOTES_FILE", path),
+            mock.patch.object(og, "config", {"version": "0.1.18"}, create=True),
         ):
-            page = AboutPage(window)
+            page = AboutPage(SimpleNamespace(about_tab=None))
         page.resize(1200, 900)
         page.show()
         self.app.processEvents()
         box = page.notes_box
-        self.assertEqual("v0.1.17 → v0.1.18", box.title.text())
+        self.assertEqual("0.1.18", box.title.text())
         self.assertEqual(65, len(box.rows))
         self.assertEqual("改动0", box.rows[0].text())
         # every line has its own dot; the list scrolls inside a fixed height
@@ -147,35 +169,22 @@ class AboutPageTest(unittest.TestCase):
         self.assertEqual(65, len(dots))
         self.assertLessEqual(box.scroll.height(), box.MAX_LIST_HEIGHT)
         self.assertGreater(box.scroll.verticalScrollBar().maximum(), 0)
-
-        # Checking for updates lands its notes in the same box, not a second list.
-        card.version_combo.text = "v0.1.19"
-        card._set_notes("• 新一\n• 新二")
-        self.assertFalse(card.notes_edit.isVisible())
-        self.assertEqual("v0.1.18 → v0.1.19", box.title.text())
-        self.assertEqual(["新一", "新二"], [row.text() for row in box.rows])
-        card.version_combo.text = "v0.1.17"
-        card._set_notes("• 甲")
-        self.assertEqual("v0.1.18 → v0.1.17", box.title.text())
-        self.assertEqual(65, len(box.rows))
-        card._set_notes("")
-        self.assertEqual("v0.1.17 → v0.1.18", box.title.text())
         page.close()
 
     def test_without_an_update_the_box_shows_this_version(self):
+        from ok import og
+
         path = self._notes_file()
-        card = _NotesUpdateCard()
-        window = SimpleNamespace(about_tab=SimpleNamespace(update_card=card))
-        with mock.patch.object(update_notes, "NOTES_FILE", path), mock.patch(
-            "ok.ui.qt.util.pyappify_startup.get_startup_version_change", return_value=None
+        with (
+            mock.patch.object(update_notes, "NOTES_FILE", path),
+            mock.patch.object(og, "config", {"version": "0.1.18"}, create=True),
         ):
-            page = AboutPage(window)
-        self.assertEqual("v0.1.18", page.notes_box.title.text())
+            page = AboutPage(SimpleNamespace(about_tab=None))
+        self.assertEqual("0.1.18", page.notes_box.title.text())
         self.assertEqual(65, len(page.notes_box.rows))
 
     def test_source_checkout_has_no_update_controls_but_a_github_row(self):
         page = AboutPage(SimpleNamespace(about_tab=None))
-        self.assertIsNone(page.update_card)
         self.assertIsNotNone(page.portable_updater)
         self.assertFalse(page.check_button.isHidden())
         self.assertEqual(about_page.PROJECT_URL, "https://github.com/mxh110708/may-bd2-auto")
@@ -183,59 +192,6 @@ class AboutPageTest(unittest.TestCase):
         self.assertEqual(len(urls), len(CREDITS) + 1)
         self.assertIn(about_page.PROJECT_URL, urls)
         self.assertNotIn("", urls)
-
-    def test_ok_update_controls_sit_in_the_update_card(self):
-        # Leo 2026-10-14 (方案 B): status by the 检查更新 button, 切换版本 below,
-        # no greyed 「目前版本」 button.
-        from ok.ui.qt.about.UpdateCard import UpdateCard
-
-        launcher = SimpleNamespace(
-            app_version="v0.1.34",
-            get_version_list=lambda **_: [],
-            is_greater_version=lambda a, b: a > b,
-            calculate_update_notes=lambda *_: ["新"],
-        )
-        card = UpdateCard("v0.1.34", launcher)
-        window = SimpleNamespace(about_tab=SimpleNamespace(update_card=card))
-        page = AboutPage(window)
-        page.resize(1200, 900)
-        page.show()
-        self.app.processEvents()
-        self.assertTrue(page.isAncestorOf(card))
-        self.assertFalse(card.isVisible())
-        for widget in (card.version_combo, card.test_version_checkbox):
-            self.assertTrue(page.version_strip.isAncestorOf(widget))
-        self.assertFalse(page.status_text.isVisible())
-
-        card._apply_versions((True, [{"version": "v0.1.35"}, {"version": "v0.1.34"}]))
-        self.app.processEvents()
-        self.assertTrue(page.update_pill.isVisible())
-        self.assertTrue(page.apply_button.isVisible())
-        self.assertEqual(card.update_button.text(), page.apply_button.text())
-        self.assertTrue(page.switch_label.isVisible())
-        with mock.patch.object(card, "update_to_selected_version") as update:
-            card.update_button.clicked.disconnect()
-            card.update_button.clicked.connect(update)
-            page.apply_button.click()
-        update.assert_called_once()
-        card.version_combo.setCurrentIndex(1)
-        self.app.processEvents()
-        self.assertFalse(page.apply_button.isVisible())
-
-        card._apply_versions((True, [{"version": "v0.1.34"}]))
-        self.app.processEvents()
-        self.assertEqual("ok", page.status_text.property("role"))
-        self.assertTrue(page.status_text.isVisible())
-        self.assertTrue(page.status_icon.isVisible())
-        self.assertFalse(page.error_text.isVisible())
-
-        card._apply_versions((False, "boom"))
-        self.app.processEvents()
-        self.assertTrue(page.error_text.isVisible())
-        self.assertIn("boom", page.error_text.text())
-        self.assertFalse(page.status_text.isVisible())
-        self.assertFalse(page.status_icon.isVisible())
-        page.close()
 
 
 if __name__ == "__main__":
