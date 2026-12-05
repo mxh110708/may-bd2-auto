@@ -91,7 +91,7 @@ class CartridgeTile(QWidget):
         self._in_range = True
         self._hover = motion.HoverFade(self, self.update)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip(tf("{name} · 点一下设定跑不跑这张", name=t(card.name)))
+        self.setToolTip(tf("{name} · 点击切换是否执行", name=t(card.name)))
         policy = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         policy.setHeightForWidth(True)
         self.setSizePolicy(policy)
@@ -143,7 +143,7 @@ class CartridgeTile(QWidget):
             font = theme.body_font(self.font())
             font.setPixelSize(10)
             painter.setFont(font)
-            text = t("不跑")
+            text = t("跳过")
             off.setWidth(painter.fontMetrics().horizontalAdvance(text) + 10)
             painter.setBrush(theme.color("card"))
             painter.drawRoundedRect(off, theme.corner(4), theme.corner(4))
@@ -205,7 +205,7 @@ class MapPage(Page):
         super().__init__(
             "shellMap",
             "跑图",
-            tf("每周{weekday} {time} 重新开始 · 每张卡带一周跑一次", **data.weekly_reset_parts()),
+            tf("每周{weekday} {time} 自动重置 · 每张卡带每周执行一次", **data.weekly_reset_parts()),
         )
         self.status = self.add_action(pill(""))
         self.start_button = self.add_action(
@@ -231,7 +231,7 @@ class MapPage(Page):
             "", "chip", "rotate-ccw", size="sm", on_click=self._restart_week
         )
         self.restart_week.setToolTip(
-            t("重新开始") + " · " + t("清掉这周的卡带记录，下次跑图会从第一张卡带重新看。")
+            t("重新开始") + " · " + t("清除本周卡带进度记录，下次跑图将从第一张卡带重新检查。")
         )
         week_head.addWidget(self.restart_week)
         column.addLayout(week_head)
@@ -250,13 +250,13 @@ class MapPage(Page):
         skills = Card()
         skill_column = vbox(skills, (18, 16, 18, 16), 10)
         head = hbox(None, (0, 0, 0, 0), 8)
-        head.addWidget(Text("今天的技能次数", "h3"))
+        head.addWidget(Text("今日技能次数", "h3"))
         # Leo 2026-10-20: the interval beside the counts, not hidden behind
         # ⋯: a small clock and 「1.2s」 that lights up under the mouse; a
         # click opens a small window to change it.
         self.interval_button = Button("", "chip", "clock", size="sm", on_click=self._pick_interval)
         self.interval_button.setToolTip(t("技能间隔") + " · " + t(
-            "吸收、召集、压制之间隔几秒再按下一个。电脑或网络较慢、技能常常没按上时调大。"
+            "释放吸收、召集、压制技能之间的等待间隔。若电脑或网络较慢导致漏放技能，可适当调大。"
         ))
         head.addSpacing(4)
         head.addWidget(self.interval_button)
@@ -291,8 +291,8 @@ class MapPage(Page):
         cards_column = vbox(cards, (18, 16, 18, 18), 12)
         head = hbox(None, (0, 0, 0, 0), 10)
         head.addWidget(Text("卡带", "h2"))
-        head.addWidget(Text("点卡带设定这次跑不跑它", "muted"), 1)
-        self.reset_range = Button("全部都跑", "ghost", size="sm", on_click=self._all_cards)
+        head.addWidget(Text("点击卡带切换是否纳入本次跑图", "muted"), 1)
+        self.reset_range = Button("全部执行", "ghost", size="sm", on_click=self._all_cards)
         head.addWidget(self.reset_range)
         head.addSpacing(8)
         head.addWidget(Text("每次最多", "sub"))
@@ -333,7 +333,7 @@ class MapPage(Page):
     def _toggle_more(self) -> None:
         if not self._more_built:
             column = vbox(self.more, (20, 16, 20, 16), 12)
-            column.addWidget(Text("其他设定", "h3"))
+            column.addWidget(Text("其他设置", "h3"))
             batch = data.task_by_name(data.DAILY_BATCH)
             if batch is not None and BATCH_KEY in batch.config:
                 column.addWidget(
@@ -453,11 +453,11 @@ class MapPage(Page):
         task = self.task()
         batch = data.task_by_name(data.DAILY_BATCH)
         if data.current_task() is task and task is not None:
-            set_pill(self.status, "正在跑", "run")
+            set_pill(self.status, "运行中", "run")
         elif batch is not None and bool(batch.config.get(BATCH_KEY, False)):
-            set_pill(self.status, "一键日常里会跑", "ok")
+            set_pill(self.status, "已纳入一键日常", "ok")
         else:
-            set_pill(self.status, "一键日常里不跑")
+            set_pill(self.status, "未纳入一键日常")
         self.start_button.setEnabled(actions.can_start() and task is not None)
         self.restart_week.setEnabled(not data.busy())
         if task is not None:
@@ -484,7 +484,7 @@ class MapPage(Page):
         self.week_unit.set_text(tf("/ {n} 张卡带", n=cards))
         self.week_bar.set_value(progress.cards_done / max(1, cards), "map_done")
         self.week_foot.set_text(
-            tf("地图跑了 {done} / {total} 张", done=progress.maps_done, total=progress.maps_total)
+            tf("已完成地图 {done} / {total} 张", done=progress.maps_done, total=progress.maps_total)
         )
         left = []
         for name, _icon in SKILLS:
@@ -495,7 +495,7 @@ class MapPage(Page):
             value.set_text(f"{used} / {limit}")
             left.append(limit - used)
         self._show_interval()
-        self.skill_foot.set_text("今天的次数用完了" if min(left) <= 0 else tf("每天 {time} 重置", time=data.daily_reset_clock()))
+        self.skill_foot.set_text("今日次数已用尽" if min(left) <= 0 else tf("每天 {time} 重置", time=data.daily_reset_clock()))
 
         story, character, event = self._selected(progress)
         grids = {"story": self.story_grid, "character": self.char_grid, "event": self.event_grid}

@@ -48,7 +48,7 @@ BAD_SHAPE = "SendKey 格式不对：要贴 SCT 开头的那一串"
 OUT_OF_QUOTA = "今天的免费次数用完了（每天 5 则），明天会恢复"
 SERVER_SAID = "Server酱 回复：{message}"
 
-TEST_TITLE = "YES-BD2 测试"
+TEST_TITLE = "May BD2 Auto 测试"
 TEST_BODY = "收到这则，跑完通知就设定好了。"
 
 
@@ -163,7 +163,7 @@ def send(key: str, title: str, body: str, opener=urllib.request.urlopen) -> str:
         data=data,
         headers={
             "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
-            "User-Agent": "YES-BD2",
+            "User-Agent": "May BD2 Auto",
         },
     )
     try:
@@ -257,7 +257,7 @@ def summary(report: dict) -> tuple[str, str]:
         title = _text("日常 {day}：{n} 项失败", day=day, n=len(failed))
     else:
         title = _text("日常 {day}：全部完成", day=day)
-    title = f"YES-BD2 {title}"[:TITLE_MAX]
+    title = f"May BD2 Auto {title}"[:TITLE_MAX]
 
     lines = []
     if rows:
@@ -283,7 +283,7 @@ def summary(report: dict) -> tuple[str, str]:
         tail.append(account)
     version = _version()
     if version:
-        tail.append(f"YES-BD2 {version}")
+        tail.append(f"May BD2 Auto {version}")
     if tail:
         lines.append(" · ".join(tail))
     return title, "\n\n".join(lines)
@@ -322,8 +322,8 @@ def after_problem(why: str, start=None) -> bool:
 
     def go() -> None:
         try:
-            title = f"YES-BD2 {_text('日常 {day}：没有开始跑', day=day)}"[:TITLE_MAX]
-            tail = [part for part in (_account_line(), f"YES-BD2 {_version()}") if part]
+            title = f"May BD2 Auto {_text('日常 {day}：没有开始跑', day=day)}"[:TITLE_MAX]
+            tail = [part for part in (_account_line(), f"May BD2 Auto {_version()}") if part]
             body = "\n\n".join([f"- ✗ {_scrub(_text(why))}", " · ".join(tail)])
             error = send(key, title, body)
         except Exception as exc:

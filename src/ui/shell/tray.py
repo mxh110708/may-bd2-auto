@@ -31,7 +31,7 @@ logger = Logger.get_logger(__name__)
 # While the button is off the taskbar, look again this often: Windows puts
 # every button back when Explorer restarts.
 RECHECK_MS = 5000
-TIP_TEXT = "YES-BD2 缩到右下角的托盘了，点一下图标就能打开"
+TIP_TEXT = "May BD2 Auto 已最小化至系统托盘，点击图标即可恢复窗口"
 
 
 def _in_clone() -> bool:
@@ -137,7 +137,7 @@ class TrayMinimize(QObject):
         if tray is None:
             return
         tray_mode.mark_tip_shown()
-        tray.showMessage("YES-BD2", t(TIP_TEXT))
+        tray.showMessage("May BD2 Auto", t(TIP_TEXT))
 
 
 _state: dict = {"tray": None}

@@ -138,6 +138,7 @@ class Shell(QObject):
             stack.addWidget(page)
         window.hBoxLayout.insertWidget(0, self.sidebar)
         _hide_old_navigation(window)
+        _silence_legacy_background(window)
         _tidy_title_bar(window)
         _use_flat_background(window)
         theme.sync_fluent_accent()
@@ -369,6 +370,60 @@ def _hide_old_navigation(window) -> None:
         panel.setParent(nav)
         panel.move(0, 0)
     nav.hide()
+
+
+def _silence_legacy_background(window) -> None:
+    """Stop ok-script's hidden legacy update checks, dialogs and polling timers.
+
+    Without this, ok's hidden MainWindow schedules a PyAppify update check 30 s
+    after startup (which can locate and spawn MayBD2Auto.exe in the background),
+    keeps hidden TaskTab 1-second timers running, and lets legacy StartCard
+    status bars or version-change copyright dialogs flash while idle.
+    """
+    timer = getattr(window, "update_check_timer", None)
+    if timer is not None and hasattr(timer, "stop"):
+        try:
+            timer.stop()
+        except Exception:
+            pass
+    for attr in ("_schedule_update_check", "show_startup_version_change_notice"):
+        if hasattr(window, attr):
+            try:
+                setattr(window, attr, _noop)
+            except Exception:
+                pass
+
+    cfg = getattr(window, "main_window_config", None)
+    ver = getattr(window, "version", None)
+    if cfg is not None and ver is not None:
+        try:
+            cfg["last_version"] = ver
+        except Exception:
+            pass
+
+    for tab_name in ("one_time_task_tab", "trigger_task_tab", "schedule_tab", "task_tab"):
+        tab = getattr(window, tab_name, None)
+        tab_timer = getattr(tab, "timer", None)
+        if tab_timer is not None and hasattr(tab_timer, "stop"):
+            try:
+                tab_timer.stop()
+            except Exception:
+                pass
+
+    start_card = getattr(getattr(window, "start_tab", None), "start_card", None)
+    status_bar = getattr(start_card, "status_bar", None)
+    if status_bar is not None:
+        rotate = getattr(status_bar, "rotateTimer", None)
+        if rotate is not None and hasattr(rotate, "stop"):
+            try:
+                rotate.stop()
+            except Exception:
+                pass
+        try:
+            status_bar.hide()
+            status_bar.show = _noop
+        except Exception:
+            pass
 
 
 def _tidy_title_bar(window) -> None:

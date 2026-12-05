@@ -67,6 +67,7 @@ def _install_framework_fonts(families_list: tuple[str, ...]) -> None:
 def apply_app_font() -> None:
     """Apply the project font stack before qfluentwidgets builds controls."""
     from ok.ui.qt.common.config import cfg as _cfg  # noqa: F401
+    from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication
     from qfluentwidgets import setFontFamilies
 
@@ -86,4 +87,5 @@ def apply_app_font() -> None:
         return
     font = app.font()
     font.setFamilies(families)
+    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
     app.setFont(font)

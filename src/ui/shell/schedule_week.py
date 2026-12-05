@@ -116,7 +116,7 @@ def tag_text(slot: Slot) -> str:
     if slot.tasks is not None:
         parts.append(tf("自选 {n} 项", n=_count_cards(slot.tasks)))
     if slot.settings:
-        parts.append(t("有自己的设定"))
+        parts.append(t("已自定义设置"))
     return " · ".join(parts)
 
 
@@ -203,7 +203,7 @@ class LegendChip(QAbstractButton):
         self.label.setAttribute(Qt.WA_TransparentForMouseEvents)
         row.addWidget(self.label)
         row.addSpacing(10)  # the colour dot
-        self.setToolTip(t("点一下暂停或恢复这个账号的时段；拖到时间上新增一个"))
+        self.setToolTip(t("点击可暂停或恢复该账号的时段；拖拽至时间轴可快速新增"))
         self._press = None
         self.toggled.connect(
             lambda on: (self._on.go(1.0 if on else 0.0), on_toggle(self.account_id, on))
@@ -654,7 +654,7 @@ class AddButton(QAbstractButton):
 def why_not(slot: Slot, others: list[Slot], known: list) -> str:
     """Why ``slot`` cannot be saved next to ``others`` ("" = it can)."""
     if not slot.days:
-        return t("没选星期，这个时段不会跑")
+        return t("未选择星期，该时段不会触发")
     current = current_id()
     mine = slot.runs(current)
     same = [other for other in others if other.runs(current) == mine]
@@ -857,7 +857,7 @@ class ScheduleDialog(Floating):
         head.addWidget(HeroIcon("clock", 44))
         titles = vbox(None, (0, 0, 0, 0), 2)
         titles.addWidget(Text("定时启动", "h2"))
-        about = t("时间到自动打开游戏，跑今天还没做的。点空格或右上角 ＋ 新增，点色块修改")
+        about = t("到点自动启动游戏并执行今日未完成项。点击空白格或右上角 ＋ 新增，点击色块修改")
         if len(self.known) > 1:
             # The spacing rule rides on this line: beside four long account
             # names it was squeezed into a column one or two words wide, and
@@ -866,7 +866,7 @@ class ScheduleDialog(Floating):
         titles.addWidget(Text(about, "sub", wrap=True))
         head.addLayout(titles, 1)
         self.master = Toggle(self.working.enabled)
-        self.master.setToolTip(t("关掉就完全取消，Windows 里也不留"))
+        self.master.setToolTip(t("关闭后将彻底移除 Windows 计划任务"))
         self.master.toggled.connect(self._master_changed)
         head.addWidget(self.master, 0, Qt.AlignVCenter)
         column.addLayout(head)
@@ -896,16 +896,16 @@ class ScheduleDialog(Floating):
         self.problem.hide()
         body.addWidget(self.problem)
         body.addWidget(Separator())
-        self.wake = CheckBox("电脑睡着时叫醒它", self.working.wake)
+        self.wake = CheckBox("睡眠时自动唤醒电脑", self.working.wake)
         # Leo 2026-10-22 「要備註關機時不能使用」: on the box itself, so the
         # calendar keeps the room.
-        self.wake.setToolTip(t("睡眠中会被叫醒；完全关机的电脑叫不醒"))
-        self.close_game = CheckBox("做完关闭游戏", self.working.close_game)
-        self.shutdown = CheckBox("做完关机", self.working.shutdown)
+        self.wake.setToolTip(t("支持从睡眠状态唤醒；彻底关机状态下无法唤醒"))
+        self.close_game = CheckBox("完成后关闭游戏", self.working.close_game)
+        self.shutdown = CheckBox("完成后关机", self.working.shutdown)
         # A player asked (2026-11-29): 跑失败也关 shuts the PC down too, so
         # both boxes follow the one 什么时候关 switch.
-        self.shutdown.setToolTip(t("定时启动跑的那次做完才会做，什么时候关照一键日常的设定"))
-        self.close_game.setToolTip(t("定时启动跑的那次做完才会做，什么时候关照一键日常的设定"))
+        self.shutdown.setToolTip(t("仅在定时启动任务完成后生效，关闭时机遵循一键日常设置"))
+        self.close_game.setToolTip(t("仅在定时启动任务完成后生效，关闭时机遵循一键日常设置"))
         # 什么时候关 right here too (Leo 2026-11-06 「排程自動日常的時候能不能
         # 也設定失敗的時候也關」): the same setting as 一键日常's window and
         # 任务设定, shown while 做完关闭游戏 or 做完关机 is ticked.
@@ -924,8 +924,8 @@ class ScheduleDialog(Floating):
         # own choice, a box like the others here, on PCs that have the 桌面分身.
         from src.ui.shell import clone_flow
 
-        self.in_clone = CheckBox("在桌面分身跑", self.working.in_clone)
-        self.in_clone.setToolTip(t("定时启动时在桌面分身跑；不勾就在桌面跑"))
+        self.in_clone = CheckBox("桌面分身运行", self.working.in_clone)
+        self.in_clone.setToolTip(t("定时启动时在桌面分身中运行；不勾选则在主桌面运行"))
         options = hbox(None, (0, 2, 0, 0), OPTION_GAP)
         options.addWidget(self.in_clone)
         options.addWidget(self.wake)

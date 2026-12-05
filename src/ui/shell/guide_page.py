@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[3]
 GUIDE_DIR = ROOT / "assets" / "ui" / "guide"
 # Remembers that the guide was opened once, so the sidebar stops pointing at it.
 SEEN_FILE = ROOT / "configs" / "ui_guide.json"
-WECHAT_NOTE = "免费版每天 5 则，一天跑一次只用 1 则。只发完成几项、失败原因和用时，不发账号名称。"
+WECHAT_NOTE = "免费版每日限 5 条，每天执行一次仅消耗 1 条。仅发送完成项数、失败原因与耗时，不包含账号名称。"
 
 
 def picture_path(name: str) -> str:
@@ -293,10 +293,10 @@ class GuidePage(Page):
     time, tabs for the three topics on top, arrows and dots under it."""
 
     interval = 60000
-    TOPICS = (("wechat", "微信通知"), ("start", "开始跑日常"), ("map", "跑图设定"))
+    TOPICS = (("wechat", "微信通知"), ("start", "开始跑日常"), ("map", "跑图设置"))
 
     def __init__(self, navigate: Callable[[str], None] | None = None, sidebar=None):
-        super().__init__("shellGuide", "使用说明", "第一次用，先花一分钟看完")
+        super().__init__("shellGuide", "使用说明", "首次使用建议先阅读以下说明")
         self._navigate = navigate
         self._sidebar = sidebar
         self._topic_of: list[str] = []
@@ -399,8 +399,8 @@ class GuidePage(Page):
         column = self._category(
             "wechat",
             "send",
-            "微信通知（跑完通知）",
-            "一键完成日常跑完，结果自动发到你自己的微信",
+            "微信通知（完成后推送）",
+            "一键日常完成后自动将执行结果推送至微信",
             "新",
             "run",
         )
@@ -408,11 +408,11 @@ class GuidePage(Page):
             column,
             (
                 "打开 Server酱 网站：sct.ftqq.com/sendkey",
-                "用微信扫码登录，照网页提示关注公众号",
-                "复制 SCT 开头的那一串 SendKey",
-                "回到工具：左边「设置」→「通知」→「跑完发到微信」，点「设定」",
+                "使用微信扫码登录，按网页提示关注公众号",
+                "复制以 SCT 开头的 SendKey",
+                "返回程序：左侧「设置」→「通知」→「完成后推送微信」，点击「设置」",
                 "粘贴 SendKey，点击「发送测试」",
-                "微信收到测试后按「完成」，以后每次跑完都会发",
+                "微信收到测试消息后点击「完成」，后续每日运行结束将自动推送",
             ),
         )
         buttons = hbox(None, (36, 2, 0, 0), 8)
@@ -439,25 +439,25 @@ class GuidePage(Page):
     # ---------------------------------------------------------- 2 开始跑
 
     def _build_start(self) -> None:
-        column = self._category("start", "play", "开始跑日常", "两种跑法，两个按钮都在「首页」")
+        column = self._category("start", "play", "开始跑日常", "支持两种运行方式，均可在「首页」启动")
         row = hbox(None, (0, 0, 0, 0), 12)
         for title, tag, lines in (
             (
                 "一键完成日常",
                 "最常用",
                 (
-                    "游戏开在前面，工具直接点游戏",
-                    "跑的时候不要动鼠标、键盘",
-                    "游戏没开会先问你，再帮你开",
+                    "游戏位于前台运行，程序直接模拟操作",
+                    "运行期间请勿操作鼠标与键盘",
+                    "若游戏未启动，将先提示并自动拉起",
                 ),
             ),
             (
-                "在桌面分身跑",
+                "桌面分身运行",
                 "边跑边用电脑",
                 (
-                    "游戏在另一个分身窗口里跑，缩小也照跑",
-                    "电脑照常用，鼠标键盘不会被抢",
-                    "要 Windows 专业版；怎么设定看左边「桌面分身」页",
+                    "游戏在独立分身窗口中运行，最小化也不会中断",
+                    "不影响当前电脑使用，不占用键鼠",
+                    "需 Windows 专业版及以上，配置方法见左侧「桌面分身」页",
                 ),
             ),
         ):
@@ -474,12 +474,12 @@ class GuidePage(Page):
 
         column.addWidget(Separator())
         texts = vbox(None, (0, 0, 0, 0), 2)
-        texts.addWidget(Text("先看一次设定", "h2"))
-        texts.addWidget(Text("要跑哪些、跑几次、要不要做料理，都在这几页", "guide_note", wrap=True))
+        texts.addWidget(Text("检查常用设置", "h2"))
+        texts.addWidget(Text("任务勾选、运行次数与料理配置均在以下页面调整", "guide_note", wrap=True))
         column.addLayout(texts)
         buttons = hbox(None, (0, 0, 0, 0), 8)
         for key, label in (
-            ("daily", "任务设定"),
+            ("daily", "任务设置"),
             ("trade", "跑商"),
             ("map", "跑图"),
         ):
@@ -498,7 +498,7 @@ class GuidePage(Page):
             "map",
             "map",
             title,
-            tf("跑图前，游戏里先设好这三样（{n}/3）", n=number),
+            tf("跑图前请先在游戏内完成以下三项设置（{n}/3）", n=number),
             "重要" if important else "",
             "must",
         )
@@ -537,7 +537,7 @@ class GuidePage(Page):
             row.addLayout(box, 1)
         column.addLayout(row, 1)
 
-        column = self._step(3, "战场角色设定", important=True)
+        column = self._step(3, "战场角色设置", important=True)
         row = hbox(None, (0, 0, 0, 0), 18)
         left = vbox(None, (0, 0, 0, 0), 10)
         self._bullets(left, ("点画面最下面中间的按钮",))

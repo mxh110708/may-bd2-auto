@@ -11,6 +11,7 @@ from src import GAME_EXE, HWND_CLASS
 from src.capture.hdr_wgc import install as install_hdr_aware_capture
 from src.compat.bitblt_gdi import install as install_plain_gdi_bitblt
 from src.compat.main_window_geometry import install_main_window_geometry_debounce
+from src.compat.no_console_flash import install_no_console_flash
 from src.compat.ocr_memory import install_ocr_memory_cap
 from src.compat.quiet_scheduled_open import install as install_quiet_scheduled_open
 from src.compat.start_watchdog import install_start_watchdog
@@ -39,6 +40,7 @@ def runtime_version(project_file: Path | None = None) -> str:
         raise RuntimeError("Missing pyproject.toml and PyAppify release tag.")
     return version
 
+install_no_console_flash()
 apply_app_font()
 enable_windows_10_wgc()
 # BitBlt capture: plain GDI handles instead of win32ui's thread-bound MFC

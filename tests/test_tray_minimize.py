@@ -170,7 +170,7 @@ class WindowTest(unittest.TestCase):
         self.tray.follow()
         self.window.minimized = True
         self.tray.follow()
-        self.window.tray.showMessage.assert_called_once_with("YES-BD2", t(tray_module.TIP_TEXT))
+        self.window.tray.showMessage.assert_called_once_with("May BD2 Auto", t(tray_module.TIP_TEXT))
 
     def test_one_click_on_the_icon_opens_the_window(self):
         self.tray._clicked(QSystemTrayIcon.ActivationReason.Trigger)

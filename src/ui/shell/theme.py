@@ -342,6 +342,7 @@ def set_font_scale(scale: str, app_dir: Path | None = None) -> str:
         if app is not None:
             font = app.font()
             font.setPixelSize(font_px(13))
+            font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
             app.setFont(font)
         if changed and _watcher is not None:
             _watcher._fire()
@@ -420,6 +421,7 @@ def body_font(base: QFont) -> QFont:
     """``base`` with the plain-text weight of the current look."""
     font = QFont(base)
     font.setWeight(body_weight())
+    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
     return font
 
 
@@ -635,11 +637,4 @@ QLineEdit#updaterProxyInput {{ background: {t["well"]}; color: {t["ink"]}; borde
     border-radius: 10px; padding: 0px 10px; min-height: {z["control_md"]}px; max-height: {z["control_md"]}px;
     font-size: {fp(z["text_sm"])}px; selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
 QLineEdit#updaterProxyInput:focus {{ border: 1px solid {t["accent"]}; }}
-QTableWidget#updaterTable {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
-    border-radius: 10px; gridline-color: {t["line"]}; font-size: {fp(z["text_sm"])}px;
-    selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
-QTableWidget#updaterTable::item {{ padding: 4px 8px; border: none; }}
-QHeaderView#updaterHeader::section {{ background: {t["inset"]}; color: {t["ink2"]}; border: none;
-    border-bottom: 1px solid {t["line2"]}; padding: 5px 8px;
-    font-size: {fp(z["text_sm"])}px; text-align: left; }}
 """

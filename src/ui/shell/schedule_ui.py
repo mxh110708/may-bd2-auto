@@ -74,12 +74,12 @@ def store(new: Settings) -> str:
         scheduled_start.apply(new)
     except scheduled_start.TaskError as exc:
         logger.error(f"scheduled start: Windows task not changed ({exc})")
-        return tf("Windows 没有接受这个设定：{why}", why=str(exc) or t("原因不明"))
+        return tf("Windows 计划任务设置失败：{why}", why=str(exc) or t("原因不明"))
     scheduled_start.save(new)
     _settings = new
     problem = ""
     if new.active_slots() and new.wake and scheduled_start.ensure_wake_timers() is False:
-        problem = "电脑睡着时叫不醒：Windows 不让打开唤醒定时器"
+        problem = "无法在睡眠时唤醒电脑：Windows 未允许开启唤醒定时器"
         logger.warning("scheduled start: wake timers could not be turned on")
     logger.info(f"scheduled start: saved {new.to_json()}")
     return ""
@@ -132,12 +132,12 @@ def _account_name(account_id: str) -> str:
 # ---------------------------------------------------------------- the run
 
 LOCKED_NOTE = (
-    "电脑停在锁屏画面，工具没办法操作游戏，这次没有跑。"
-    "要让定时启动能跑，Windows 睡醒后不能要求输入密码。"
+    "电脑处于锁屏状态，程序无法操作游戏，本次未执行。"
+    "如需定时运行，请关闭 Windows 唤醒后要求登录的设置。"
 )
-NOT_STARTED_NOTE = "一键日常没能开始（可能有别的任务正在跑），这次没有跑。"
-NO_LOGIN_NOTE = "等了 {m} 分钟，游戏还是没打开或没登录进去，这次没有跑。"
-CLONE_FAILED_NOTE = "要在桌面分身跑，但分身没能打开：{why}。这次没有跑。"
+NOT_STARTED_NOTE = "一键日常未能启动（可能已有其他任务正在运行），本次未执行。"
+NO_LOGIN_NOTE = "等待 {m} 分钟后游戏仍未启动或未完成登录，本次未执行。"
+CLONE_FAILED_NOTE = "桌面分身启动失败（{why}），本次未执行。"
 # Opening the game and logging in (a patch download included) is done well
 # within this; AutoLoginTask gives a stuck login up after 3 x 5 minutes.
 WATCHDOG_MINUTES = 25
@@ -594,7 +594,7 @@ class TaskPickDialog(Floating):
         titles.addWidget(Text("这个时段要跑什么", "h2"))
         when = f"{slot.hour:02d}:{slot.minute:02d}"
         titles.addWidget(
-            Text(tf("{time} 到了只跑勾的任务，今天做完的不会再跑", time=when), "sub", wrap=True)
+            Text(tf("到达 {time} 后仅执行已勾选任务，今日已完成项不会重复执行", time=when), "sub", wrap=True)
         )
         head.addLayout(titles, 1)
         column.addLayout(head)
@@ -612,7 +612,7 @@ class TaskPickDialog(Floating):
             pills.setVerticalSpacing(8)
             for account in [None, *self._known]:
                 pill = _AccountPill(account, on_click=self._account_changed)
-                pill.setToolTip(t("时间到先切到这个账号再跑"))
+                pill.setToolTip(t("到点后将先切换至此账号再运行"))
                 pills.addWidget(pill)
                 self.pills.append(pill)
             column.addWidget(holder)
@@ -709,7 +709,7 @@ class TaskPickDialog(Floating):
             keys = [part.key for part in _card_parts(cards[key])] if key in cards else [key]
             own = any(self._settings.get(each) for each in keys)
             gear.set_own(own)
-            gear.setToolTip(t("这个时段自己的设定（已改）") if own else t("这个时段自己的设定"))
+            gear.setToolTip(t("本时段独立设置（已修改）") if own else t("本时段独立设置"))
 
     def _tick_all(self, on: bool) -> None:
         for box in self.boxes:
@@ -821,7 +821,7 @@ class ItemSettingsDialog(Floating):
         head.addWidget(HeroIcon("settings", 40), 0, Qt.AlignTop)
         titles = vbox(None, (0, 0, 0, 0), 2)
         titles.addWidget(Text(item.name, "h2"))
-        titles.addWidget(Text("只在这个时段这样跑，任务本身的设定不变", "sub", wrap=True))
+        titles.addWidget(Text("仅在本时段生效，不影响任务本身的默认设置", "sub", wrap=True))
         head.addLayout(titles, 1)
         column.addLayout(head)
         self.forms = []
@@ -835,7 +835,7 @@ class ItemSettingsDialog(Floating):
         buttons = hbox(None, (0, 6, 0, 0), 8)
         self.back = Button("", "ghost", "rotate-ccw", on_click=self._same_as_item)
         self.back.setFixedSize(DELETE_SIZE, DELETE_SIZE)
-        self.back.setToolTip(t("改回和任务本身一样"))
+        self.back.setToolTip(t("恢复为任务默认设置"))
         buttons.addWidget(self.back)
         buttons.addStretch(1)
         buttons.addWidget(Button("取消", "secondary", on_click=self.reject))

@@ -118,6 +118,7 @@ def force_reinstall(package: str, version: str) -> bool:
                 errors="replace",
                 timeout=REPAIR_TIMEOUT_SECONDS,
                 check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             _log(f"repair: {package} launch failed: {error}")

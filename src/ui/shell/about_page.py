@@ -1,36 +1,17 @@
-"""关于: version and app update, a short notice, and the projects we thank.
-
-Replaces ok's old About page (Leo, 2026-10-05): its links all pointed to
-the upstream ok-bd2 and its "other projects" grid listed unrelated games.
-The update controls are ok's own ``UpdateCard``, moved here from the old
-page so the launcher's update check, badge and restart keep working; it only
-exists in installs made by the PyAppify launcher, not in a source checkout.
-"""
+"""关于：版本信息、在线更新与使用须知。"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import os
 from pathlib import Path
 import threading
 
 from ok import Logger
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QFont
-from PySide6.QtWidgets import (
-    QAbstractItemView,
-    QApplication,
-    QGridLayout,
-    QHeaderView,
-    QLineEdit,
-    QTableWidget,
-    QTableWidgetItem,
-    QWidget,
-)
-from qfluentwidgets import ScrollArea
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QApplication, QLineEdit, QWidget
 
-from src.ui.shell import theme, update_notes
-from src.ui.shell.page import Page, disable_smooth_scroll, pill, set_pill
+from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.progress_button import ProgressButton
 from src.ui.shell.widgets import (
     Button,
@@ -41,7 +22,6 @@ from src.ui.shell.widgets import (
     Segmented,
     Separator,
     Text,
-    clear_layout,
     hbox,
     set_prop,
     t,
@@ -63,81 +43,8 @@ NOTICE = (
     "自动化操作存在账号风险，请充分了解后自行决定是否使用。",
 )
 
-SOUSEHA = "https://browndust2-db.souseha.com/"
-# souseha's page for each supported UI language (zh_CN / en_US).
-SOUSEHA_PATHS = {"zh": "cn", "en": "en"}
-
-
-@dataclass(frozen=True)
-class Credit:
-    name: str
-    who: str
-    what: str
-    url: str
-
-
-# Everything the tool is built on or learned from (code, docs/dev-notes and
-# THIRD_PARTY_NOTICES.md checked 2026-10-05).  Names stay as their authors
-# write them; ``what`` follows the UI language.
-CREDITS = (
-    Credit("YES-BD2", "nobell001", "上游原项目（GPL-3.0）", "https://github.com/nobell001/YES-BD2"),
-    Credit("ok-bd2", "GodRaymond233", "这个工具的起点", "https://github.com/GodRaymond233/ok-bd2"),
-    Credit(
-        "ok-script", "ok-oldking", "底层框架和一键更新", "https://github.com/ok-oldking/ok-script"
-    ),
-    Credit(
-        "PyQt-Fluent-Widgets",
-        "zhiyiYo",
-        "界面元件",
-        "https://github.com/zhiyiYo/PyQt-Fluent-Widgets",
-    ),
-    Credit(
-        "BetterGI", "babalae", "桌面分身的做法", "https://github.com/babalae/better-genshin-impact"
-    ),
-    Credit(
-        "ChildStream", "mattxslv", "桌面分身的画面窗口", "https://github.com/mattxslv/childstream"
-    ),
-    Credit("MaaBD2", "JZPPP", "跑图路线的想法", "https://github.com/JZPPP/MaaBD2"),
-    Credit("BD2DB 图鉴", "souseha", "游戏名称、角色和装备资料", SOUSEHA),
-    Credit(
-        "跑商售卖物品表",
-        "時樂淵 · bilibili",
-        "跑商要卖哪些东西",
-        "https://space.bilibili.com/14949646",
-    ),
-    Credit("OnnxOCR / PP-OCRv5", "ok-oldking", "文字辨识", "https://github.com/ok-oldking/OnnxOCR"),
-    Credit("OpenCC", "BYVoid", "简繁转换", "https://github.com/BYVoid/OpenCC"),
-    Credit(
-        "霞鹜文楷 LXGW WenKai",
-        "lxgw",
-        "界面字体（SIL OFL 1.1）",
-        "https://github.com/lxgw/LxgwWenKai-Screen",
-    ),
-)
-
-
-def _locale() -> str:
-    try:
-        from ok import og
-
-        from src.ui.traditional import _locale_name
-
-        return _locale_name(getattr(og, "app", None))
-    except Exception:
-        return ""
-
-
-def souseha_url(locale_name: str | None = None) -> str:
-    name = _locale() if locale_name is None else locale_name
-    for prefix in (name, name.split("_")[0]):
-        if prefix in SOUSEHA_PATHS:
-            return f"{SOUSEHA}{SOUSEHA_PATHS[prefix]}/"
-    return SOUSEHA
-
 
 def open_url(url: str) -> None:
-    if url == SOUSEHA:
-        url = souseha_url()
     QDesktopServices.openUrl(QUrl(url))
 
 
@@ -170,63 +77,8 @@ class LinkRow(QWidget):
         super().mouseReleaseEvent(event)
 
 
-class NotesBox(Card):
-    """A version title over note lines that scroll inside a fixed height."""
-
-    MAX_LIST_HEIGHT = 260
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        column = vbox(self, (16, 12, 8, 12), 8)
-        self.title = Text("", "h3")
-        column.addWidget(self.title)
-        self.scroll = ScrollArea()
-        disable_smooth_scroll(self.scroll)
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(ScrollArea.NoFrame)
-        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
-        self.scroll.viewport().setStyleSheet("background: transparent;")
-        self.holder = QWidget()
-        self.holder.setStyleSheet("background: transparent;")
-        self.lines = vbox(self.holder, (0, 0, 8, 0), 4)
-        self.scroll.setWidget(self.holder)
-        column.addWidget(self.scroll)
-        self.rows: list[Text] = []
-
-    def set_notes(self, title: str, lines: list[str]) -> None:
-        self.title.set_text(title)
-        clear_layout(self.lines)
-        self.rows = []
-        for line in lines:
-            row = hbox(None, (0, 0, 0, 0), 8)
-            dot = Text("•")
-            dot.setAlignment(Qt.AlignTop)
-            row.addWidget(dot, 0, Qt.AlignTop)
-            text = Text(line, wrap=True)
-            row.addWidget(text, 1)
-            self.lines.addLayout(row)
-            self.rows.append(text)
-        self._fit()
-
-    def _fit(self) -> None:
-        """As tall as the lines, up to MAX_LIST_HEIGHT; past that it scrolls."""
-        width = self.scroll.viewport().width() or self.width()
-        layout = self.lines
-        wanted = (
-            layout.heightForWidth(width) if layout.hasHeightForWidth() else -1
-        )
-        if wanted < 0:
-            wanted = layout.sizeHint().height()
-        self.scroll.setFixedHeight(max(1, min(wanted, self.MAX_LIST_HEIGHT)))
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._fit()
-
-
 class PortableUpdaterPanel(Card):
-    """Alas-style updater panel for portable/source runs with proxy controls."""
+    """Portable updater controls with proxy settings and download progress."""
 
     check_started = Signal()
     check_finished = Signal(dict)
@@ -248,9 +100,8 @@ class PortableUpdaterPanel(Card):
         self._checking = False
         self._updating = False
         self._last_result: dict | None = None
-        self._local_commit = portable_updater.read_local_commit(self._app_dir)
 
-        root = vbox(self, (20, 16, 20, 16), 12)
+        root = vbox(self, (20, 16, 20, 16), 10)
 
         # Proxy controls row
         proxy_row = hbox(None, (0, 0, 0, 0), 10)
@@ -278,113 +129,22 @@ class PortableUpdaterPanel(Card):
         root.addWidget(self.proxy_hint)
         self._sync_proxy_ui()
 
+        self.status_hint = Text(
+            "点击上方「检查更新」即可检测并获取最新版本",
+            "muted",
+            wrap=True,
+        )
+        root.addWidget(self.status_hint)
+
         self.progress_label = Text("", "sub", wrap=True)
         self.progress_label.hide()
         root.addWidget(self.progress_label)
-
-        # Comparison table: 本地 vs 上游仓库
-        self.compare_table = self._make_table(("来源", "SHA1", "作者", "提交时间", "提交信息"), 2)
-        self.compare_table.setColumnWidth(0, 84)
-        self.compare_table.setColumnWidth(1, 82)
-        self.compare_table.setColumnWidth(2, 110)
-        self.compare_table.setColumnWidth(3, 152)
-        self.compare_table.setFixedHeight(92)
-        root.addWidget(self.compare_table)
-        self._fill_compare(self._local_commit, None)
-
-        # Commit history table
-        root.addWidget(Text("详细提交历史", "sub"))
-        self.history_table = self._make_table(("SHA1", "作者", "提交时间", "提交信息"), 0)
-        self.history_table.setColumnWidth(0, 82)
-        self.history_table.setColumnWidth(1, 110)
-        self.history_table.setColumnWidth(2, 152)
-        self.history_table.setMinimumHeight(140)
-        self.history_table.setMaximumHeight(240)
-        root.addWidget(self.history_table)
 
         self.check_finished.connect(self._on_check_finished)
         self.check_failed.connect(self._on_check_failed)
         self.download_progress.connect(self._on_download_progress)
         self.update_staged.connect(self._on_update_staged)
         self.update_failed.connect(self._on_update_failed)
-
-    @staticmethod
-    def _make_table(headers: tuple[str, ...], rows: int) -> QTableWidget:
-        table = QTableWidget(rows, len(headers))
-        table.setObjectName("updaterTable")
-        table.setHorizontalHeaderLabels([t(h) for h in headers])
-        table.verticalHeader().setVisible(False)
-        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        table.setSelectionMode(QAbstractItemView.SingleSelection)
-        table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        table.setFocusPolicy(Qt.NoFocus)
-        table.setShowGrid(True)
-        table.setAlternatingRowColors(False)
-        header = table.horizontalHeader()
-        header.setObjectName("updaterHeader")
-        header.setHighlightSections(False)
-        header.setStretchLastSection(True)
-        for col in range(len(headers) - 1):
-            header.setSectionResizeMode(col, QHeaderView.Interactive)
-        header.setSectionResizeMode(len(headers) - 1, QHeaderView.Stretch)
-        return table
-
-    @staticmethod
-    def _cell(text: str, mono: bool = False, accent: bool = False) -> QTableWidgetItem:
-        item = QTableWidgetItem(str(text or "-"))
-        if mono:
-            font = QFont()
-            font.setFamilies(
-                ["Cascadia Mono", "Consolas", "LXGW WenKai Screen", "LXGW WenKai", "Microsoft YaHei UI"]
-            )
-            font.setPixelSize(theme.font_px(12))
-            item.setFont(font)
-        if accent:
-            item.setForeground(theme.color("accent"))
-        return item
-
-    def _fill_compare(
-        self,
-        local: portable_updater.CommitInfo,
-        remote: portable_updater.CommitInfo | None,
-    ) -> None:
-        rows = (
-            ("本地", local),
-            (
-                "上游仓库",
-                remote
-                or portable_updater.CommitInfo(
-                    sha="",
-                    short_sha="-",
-                    author="-",
-                    date="-",
-                    message="点击「检查更新」获取上游最新提交",
-                ),
-            ),
-        )
-        for idx, (label, info) in enumerate(rows):
-            self.compare_table.setItem(idx, 0, self._cell(t(label)))
-            self.compare_table.setItem(idx, 1, self._cell(info.short_sha, mono=True))
-            self.compare_table.setItem(idx, 2, self._cell(info.author))
-            self.compare_table.setItem(idx, 3, self._cell(info.date, mono=True))
-            self.compare_table.setItem(idx, 4, self._cell(info.message))
-            self.compare_table.setRowHeight(idx, 30)
-
-    def _fill_history(
-        self,
-        commits: list[portable_updater.CommitInfo],
-        local_sha: str,
-    ) -> None:
-        self.history_table.setRowCount(len(commits))
-        newer = bool(local_sha)
-        for idx, info in enumerate(commits):
-            if local_sha and info.sha == local_sha:
-                newer = False
-            self.history_table.setItem(idx, 0, self._cell(info.short_sha, mono=True, accent=newer))
-            self.history_table.setItem(idx, 1, self._cell(info.author))
-            self.history_table.setItem(idx, 2, self._cell(info.date, mono=True))
-            self.history_table.setItem(idx, 3, self._cell(info.message))
-            self.history_table.setRowHeight(idx, 28)
 
     def _sync_proxy_ui(self) -> None:
         manual = self._cfg["proxy_mode"] == "manual"
@@ -412,11 +172,11 @@ class PortableUpdaterPanel(Card):
 
     def apply_check_result(self, result: dict) -> None:
         self._last_result = result
-        local = result["local"]
-        remote = result["remote"]
-        commits = result.get("commits") or []
-        self._fill_compare(local, remote)
-        self._fill_history(commits, local.sha)
+        has_update = bool(result.get("has_update"))
+        if has_update:
+            self.status_hint.set_text(t("检测到新版本，点击「立即更新」开始下载并自动重启更新"))
+        else:
+            self.status_hint.set_text(t("当前已是最新版本"))
         self._sync_proxy_ui()
 
     def check_for_updates(self) -> None:
@@ -424,6 +184,7 @@ class PortableUpdaterPanel(Card):
             return
         self._on_proxy_input_saved()
         self._checking = True
+        self.status_hint.set_text(t("正在检查更新…"))
         self.check_started.emit()
         cfg_snapshot = dict(self._cfg)
         app_dir = self._app_dir
@@ -444,6 +205,7 @@ class PortableUpdaterPanel(Card):
 
     def _on_check_failed(self, _message: str) -> None:
         self._checking = False
+        self.status_hint.set_text(t("检查更新失败，请检查网络连接或代理设置"))
 
     def start_update(self) -> None:
         if self._updating or self._checking:
@@ -507,18 +269,14 @@ class AboutPage(Page):
     interval = 5000
 
     def __init__(self, window, sidebar=None):
-        super().__init__("shellAbout", "关于", "版本、更新和致谢")
+        super().__init__("shellAbout", "关于", "版本信息与在线更新")
         self._window = window
         self._sidebar = sidebar
         self.portable_updater: PortableUpdaterPanel | None = None
         self._build_version()
         self._build_portable_updater()
-        self._build_version_change()
         self._build_notice()
-        self._build_credits()
         self.body.addStretch(1)
-
-    # ---------------------------------------------------------- 版本
 
     def _section(self, title: str):
         self.body.addWidget(Text(title, "eyebrow"))
@@ -528,14 +286,6 @@ class AboutPage(Page):
         return column
 
     def _build_version(self) -> None:
-        """Two cards side by side (Leo 10-14, 方案 B): the tool and GitHub on
-        the left; this version, the update state, 检查更新 and 切换版本 on
-        the right.
-
-        The version list and test-version box are ok's own, moved out of its
-        ``UpdateCard`` so its check, notes and restart keep working; its
-        buttons stay in the card, which is kept as a hidden holder.
-        """
         from ok import og
 
         config = getattr(og, "config", None) or {}
@@ -584,7 +334,6 @@ class AboutPage(Page):
         self.status_text.hide()
         state.addWidget(self.status_text, 1, Qt.AlignVCenter)
         state.addStretch(1)
-        # Shrinks into a spinner while checking, then a check (Leo 2026-11-24).
         self.check_button = ProgressButton(
             "检查更新", "primary", "refresh-cw", on_click=self.check_for_updates
         )
@@ -647,14 +396,9 @@ class AboutPage(Page):
         self.check_button.finish(True)
         self.error_text.hide()
         has_update = bool(result.get("has_update"))
-        behind = int(result.get("behind_count") or 0)
         self._update_available(has_update)
         if has_update:
-            msg = (
-                tf("发现新版本（领先 {n} 个提交）", n=behind)
-                if behind > 0
-                else t("发现新版本")
-            )
+            msg = t("发现新版本")
             set_prop(self.status_text, "role", "sub")
             self.status_icon.set_icon("download", "accent")
             self.portable_update_button.setEnabled(True)
@@ -696,58 +440,9 @@ class AboutPage(Page):
         self.error_text.set_text(message)
         self.error_text.show()
 
-    def _build_version_change(self) -> None:
-        """更新内容: one scrolling list with a dot on every line."""
-        self._notes = update_notes.load()
-        self.notes_label = Text("更新内容", "eyebrow")
-        self.body.addWidget(self.notes_label)
-        self.notes_box = NotesBox()
-        self.body.addWidget(self.notes_box)
-        self._show_default_notes()
-
-    def _current_version(self) -> str:
-        from ok import og
-
-        config = getattr(og, "config", None) or {}
-        return str(config.get("version") or "")
-
-    def _show_notes(self, title: str, lines: list[str]) -> None:
-        self.notes_box.set_notes(title, lines)
-        self.notes_label.setVisible(bool(lines))
-        self.notes_box.setVisible(bool(lines))
-
-    def _show_default_notes(self) -> None:
-        current = self._current_version()
-        lines = update_notes.notes_between(self._notes, None, current) or []
-        self._show_notes(current, lines)
-
-    # ---------------------------------------------------------- 使用须知 / 致谢
-
     def _build_notice(self) -> None:
         column = self._section("使用须知")
-        # Bare lines, unlike the padded rows of the other cards: the same air
-        # as those rows around them (they sat on the card's edges, 2026-10-22 check).
         column.setContentsMargins(20, 14, 20, 14)
         column.setSpacing(4)
         for line in NOTICE:
             column.addWidget(Text(f"•  {t(line)}", "sub", wrap=True))
-
-    def _build_credits(self) -> None:
-        column = self._section("致谢（参考或使用了这些项目）")
-        grid_host = QWidget()
-        grid = QGridLayout(grid_host)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(24)
-        grid.setVerticalSpacing(0)
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
-        self.credit_rows: list[LinkRow] = []
-        rows = (len(CREDITS) + 1) // 2
-        for index, credit in enumerate(CREDITS):
-            line, col = divmod(index, 2)
-            row = LinkRow("star", credit.name, credit.who, credit.what, credit.url)
-            self.credit_rows.append(row)
-            grid.addWidget(row, line * 2, col)
-            if line < rows - 1:
-                grid.addWidget(Separator(), line * 2 + 1, col)
-        column.addWidget(grid_host)

@@ -207,7 +207,7 @@ class BargainRow(QWidget):
         texts = vbox(None, (0, 0, 0, 0), 1)
         texts.addStretch(1)  # the row can be taller than its two lines
         texts.addWidget(Text("循环砍价", "h3", elide=True))
-        texts.addWidget(Text("练砍价技能", "muted", elide=True))
+        texts.addWidget(Text("循环练习砍价技能", "muted", elide=True))
         texts.addStretch(1)
         row.addLayout(texts, 1)
         row.addWidget(IconLabel("chevron-right", 16, "ink3"))
@@ -385,14 +385,14 @@ class PlaceSwitch(Segmented):
             button = self.button(option)
             button.setIcon(_cartridge_icon(PLACE_PICTURES[option], self.ICON, 2.0))
             button.setIconSize(self.ICON)
-        attach_hint(self, t("在哪里买卖；选的地方进不去时，自动改去另一处"))
+        attach_hint(self, t("选择交易地点；若首选地点无法进入，将自动切换至备选地点"))
 
 
 class TradePage(Page):
     interval = 2000
 
     def __init__(self):
-        super().__init__("shellTrade", "跑商", "每天一次：买 → 做料理 → 卖")
+        super().__init__("shellTrade", "跑商", "每日流程：采购 → 制作料理 → 出售")
         self._hints: list[tuple[QWidget, IconLabel, str]] = []
         self.status = self.add_action(pill(""))
         self.place = self.add_action(PlaceSwitch())
@@ -412,7 +412,7 @@ class TradePage(Page):
         # hold more than 买 and get more of the width.
         steps, grid = hold(StepRow)
         self.buy_card = self._step_card(grid, 1, "shopping-cart", "买", "买")
-        self.cook_card = self._step_card(grid, 2, "chef-hat", "做料理", "制作料理", "每道做到最多")
+        self.cook_card = self._step_card(grid, 2, "chef-hat", "做料理", "制作料理", "每道制作上限")
         self.sell_card = self._step_card(grid, 3, "coins", "卖", "卖")
         self.body.addWidget(steps)
         # Built when first opened: 31 small charts nobody may ever look at.
@@ -521,7 +521,7 @@ class TradePage(Page):
         self.bargain_key.hide()
         column.addWidget(self.bargain_key)
         # Leo (2026-10-05): the tool buys only the game's favourites.
-        column.addWidget(self._tip(("先在游戏里把要买的商品加入收藏", "工具只买「收藏」里的商品")))
+        column.addWidget(self._tip(("请先在游戏商店将所需商品加入收藏", "程序仅购买已收藏的商品")))
 
     @staticmethod
     def _tip(lines) -> QWidget:
@@ -570,9 +570,9 @@ class TradePage(Page):
         # between (under it when the card is narrow), and are cooked last.
         five_box, self.five = tiles("5星料理", 40)
         extra_box, self.extra = tiles(EXTRA_DISHES_KEY, 40)
-        self.extra_note = Text("最后才做", "muted", elide=True)
+        self.extra_note = Text("排至最后制作", "muted", elide=True)
         self.groups, pair = hold(SideOrStack)
-        pair.addWidget(group("5 星料理", Text("点选才做", "muted", elide=True), five_box))
+        pair.addWidget(group("5 星料理", Text("勾选后制作", "muted", elide=True), five_box))
         pair.addWidget(VLine())
         pair.addWidget(group("额外料理", self.extra_note, extra_box))
         column.addWidget(self.groups)
@@ -581,9 +581,9 @@ class TradePage(Page):
         column.addWidget(
             self._tip(
                 (
-                    "一道料理一次最多做 10000 个，材料还够会接着再做",
-                    "额外料理排在最后，不想做的点一下就取消",
-                    "同一区照点选的先后做，取消再点就排到最后",
+                    "单次每道料理最多制作 10000 份，材料充足时自动续做",
+                    "额外料理排在最后制作，点击图标可取消勾选",
+                    "同分组按勾选顺序制作，取消后重新勾选将排至末尾",
                 )
             )
         )
@@ -619,7 +619,7 @@ class TradePage(Page):
         today.addWidget(self.today_items_box)
         texts = vbox(None, (0, 0, 0, 0), 1)
         self.sell_title = Text("", "h3", elide=True)
-        self.sell_sub = Text("照下面的出售日历", "muted", elide=True)
+        self.sell_sub = Text("按下方出售日历执行", "muted", elide=True)
         texts.addWidget(self.sell_title)
         texts.addWidget(self.sell_sub)
         today.addLayout(texts, 1)
@@ -639,7 +639,7 @@ class TradePage(Page):
         self.contract_block = AssetBlock(
             keep.CONTRACTS_NAME,
             boxes,
-            hint="工具会自动计算招募书数量进行贩售",
+            hint="程序将按当前持有量自动计算并出售招募书",
             pictures=contract_pictures,
         )
         self._wire_keep(self.contract_box, keep.CONTRACT_KEEP_KEY)
@@ -667,8 +667,8 @@ class TradePage(Page):
         column.addWidget(
             self._tip(
                 (
-                    "只卖出售日历里当天勾选的商品",
-                    "招募书、史莱姆要打开并填数量才卖，没填就不卖，填 0 是全卖",
+                    "仅出售日历中当日勾选的商品",
+                    "招募书与史莱姆需开启开关并填写保留数量才会出售；留空不卖，填 0 表示全部出售",
                 )
             )
         )
@@ -710,9 +710,9 @@ class TradePage(Page):
         if not on:
             self.contract_block.set_state("不卖")
         elif amount is None:
-            self.contract_block.set_state("还没填，不会卖", alarm=True)
+            self.contract_block.set_state("未填写保留数量，暂不出售", alarm=True)
         elif amount == 0:
-            self.contract_block.set_state("填 0 会全卖", alarm=True)
+            self.contract_block.set_state("填 0 表示全部出售", alarm=True)
         else:
             self.contract_block.set_state(
                 tf("每月 {day} 号卖，留着能招募", day=keep.CONTRACT_SALE_DAY)
@@ -727,9 +727,9 @@ class TradePage(Page):
         if not on:
             self.slime_block.set_state("不卖")
         elif all(amount is None for amount in amounts):
-            self.slime_block.set_state("还没填，不会卖", alarm=True)
+            self.slime_block.set_state("未填写保留数量，暂不出售", alarm=True)
         elif any(amount == 0 for amount in amounts):
-            self.slime_block.set_state("填 0 会全卖", alarm=True)
+            self.slime_block.set_state("填 0 表示全部出售", alarm=True)
         else:
             self.slime_block.set_state(
                 tf("每月 {day} 号卖，各留这么多", day=keep.SLIME_SALE_DAY)
@@ -807,8 +807,8 @@ class TradePage(Page):
         column.addWidget(
             self._tip(
                 (
-                    "最好先站在第一章商人（无聊收集狂大叔）面前再开始，会直接砍价",
-                    "会跑完设定的次数：砍价经验游戏会存起来，不用升星，到传说也不会停",
+                    "建议先前往第一章商人（无聊收集狂大叔）面前再启动，可直接开始砍价",
+                    "将完整执行设定次数：砍价经验会自动累计，无需中途升星，达到传说等级也不会提前停止",
                 )
             )
         )
@@ -830,7 +830,7 @@ class TradePage(Page):
         stop = hotkeys.keys()[hotkeys.STOP]
         if stop == hotkeys.NONE:  # Leo 2026-10-20: the stop key can be off
             return t("停止键已关闭，可在首页按「停止」")
-        return tf("按 {stop} 可随时停止，按键在设置里改", stop=stop)
+        return tf("按 {stop} 可随时停止（可在设置中修改快捷键）", stop=stop)
 
     def keep_page_on_start(self) -> bool:
         """A start from here that stays on this page (循环砍价)."""
@@ -940,7 +940,7 @@ class TradePage(Page):
             self.cal_grid.addWidget(cell, 1 + position // 7, position % 7)
             self._cells[day] = cell
         self.cal_sub.set_text(tf(
-                "{month} 月 · {time} 更新 · 点一天看要卖什么",
+                "{month} 月 · {time} 刷新 · 点击日期查看当日出售清单",
                 month=today.month,
                 time=data.sale_refresh_clock(),
             ))
@@ -998,7 +998,7 @@ class TradePage(Page):
         )
         self.day_layout.addLayout(head)
         if not total:
-            self.day_layout.addWidget(Text("这天没有要卖的", "muted"))
+            self.day_layout.addWidget(Text("当日无待售商品", "muted"))
             return
         for entry in entries:
             row = hbox(None, (0, 2, 0, 2), 10)
@@ -1071,7 +1071,7 @@ class TradePage(Page):
     def _toggle_more(self) -> None:
         if not self._more_built:
             column = vbox(self.more, (20, 16, 20, 16), 12)
-            column.addWidget(Text("其他设定", "h3"))
+            column.addWidget(Text("其他设置", "h3"))
             batch = data.task_by_name(data.DAILY_BATCH)
             if batch is not None and BATCH_KEY in batch.config:
                 column.addWidget(
@@ -1098,13 +1098,13 @@ class TradePage(Page):
         phases = data.trade_phases_done()
         running = current is task
         if running:
-            set_pill(self.status, "正在跑", "run")
+            set_pill(self.status, "运行中", "run")
         elif data.done_today(TASK_NAME):
-            set_pill(self.status, "今天跑完了", "ok")
+            set_pill(self.status, "今日已完成", "ok")
         elif any(phases.values()):
-            set_pill(self.status, "今天跑了一部分", "warn")
+            set_pill(self.status, "今日已完成部分", "warn")
         else:
-            set_pill(self.status, "今天还没跑")
+            set_pill(self.status, "今日尚未运行")
         self.start_button.setEnabled(actions.can_start())
         place = trade_place(config)
         self.place.set_value(place)
@@ -1142,7 +1142,7 @@ class TradePage(Page):
         self.extra_note.set_text(
             tf("{month}/{day} 改版后才做", month=start.month, day=start.day)
             if start is not None
-            else "最后才做"
+            else "排至最后制作"
         )
         cooking_on = bool(config.get("制作料理", True))
         self.dish_box.setEnabled(cooking_on)
@@ -1183,7 +1183,7 @@ class TradePage(Page):
                 self.today_items.addWidget(Text(f"+{len(selling) - room}", "muted"))
         self.today_items_box.setVisible(bool(selling))
         self.sell_title.set_text(
-            tf("今天卖 {n} 件", n=len(selling)) if selling else "今天没有要卖的"
+            tf("今日出售 {n} 件", n=len(selling)) if selling else "今日无待售商品"
         )
         picked_day = self._picked_day or today.day
         lines = tuple(assets.get(picked_day, ()))

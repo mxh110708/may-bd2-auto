@@ -160,7 +160,7 @@ class SummaryTest(unittest.TestCase):
     def test_counts_and_failed_reason(self):
         with mock.patch.object(run_notify, "_account_line", return_value=""):
             title, body = run_notify.summary(_report())
-        self.assertTrue(title.startswith("YES-BD2 日常"))
+        self.assertTrue(title.startswith("May BD2 Auto 日常"))
         self.assertIn("1 项失败", title)
         self.assertLessEqual(len(title), run_notify.TITLE_MAX)
         self.assertIn("完成 1 项", body)

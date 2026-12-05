@@ -212,7 +212,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = LABEL
-        self.description = "特别无限抽抽乐：一直再抽一次，抽到想要的服装或 SSR 数量就停下叫你，绝不按购买。"
+        self.description = "特别无限抽抽乐：循环重抽直至满足目标服装或 SSR 数量条件后自动停止提醒，绝不会自动确认购买。"
         self.icon = FluentIcon.GAME
         self.group_name = "活动"
         self.group_icon = FluentIcon.CALENDAR

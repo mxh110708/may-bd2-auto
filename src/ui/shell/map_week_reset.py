@@ -18,15 +18,15 @@ logger = Logger.get_logger(__name__)
 
 PANEL_WIDTH = 440
 TITLE = "重新开始本周跑图？"
-BODY = "清掉这周的卡带记录，下次跑图会从第一张卡带重新看。"
+BODY = "清除本周卡带进度记录，下次跑图将从第一张卡带重新检查。"
 KEPT = (
-    "今天的技能次数和跑商记录不会动。",
+    "今日的技能次数与跑商记录不受影响。",
     "游戏内卡带图标已显示完成的，仍会记为已完成，不会重复运行。",
 )
 CONFIRM = "重新开始"
-DONE = "本周跑图记录已清掉，下次跑图从第一张卡带开始"
+DONE = "本周跑图记录已清除，下次将从第一张卡带重新开始"
 # The file is held open elsewhere (antivirus, OneDrive, the 桌面分身's tool).
-FAILED = "跑图记录现在存不进去（文件可能被占用），没有清掉，请稍后再按一次"
+FAILED = "保存跑图记录失败（文件可能正被占用），未执行清除，请稍后重试"
 
 
 class WeekResetDialog(Floating):

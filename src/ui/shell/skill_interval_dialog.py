@@ -46,7 +46,7 @@ class SkillIntervalDialog(Floating):
         titles.addWidget(Text("技能间隔", "h2"))
         titles.addWidget(
             Text(
-                "吸收、召集、压制之间隔几秒再按下一个。电脑或网络较慢、技能常常没按上时调大。",
+                "释放吸收、召集、压制技能之间的等待间隔。若电脑或网络较慢导致漏放技能，可适当调大。",
                 "sub",
                 wrap=True,
             )

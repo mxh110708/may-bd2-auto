@@ -168,7 +168,7 @@ class MissionRewardTask(daily_settle.DailySettleMixin, _ClaimTaskBase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "领取任务奖励"
-        self.description = "在每日结算按「任务奖励」的领取，每日和每周任务奖励一起领。"
+        self.description = "在每日结算页面领取任务奖励，同步收取每日与每周任务奖励。"
         self.icon = FluentIcon.ACCEPT
         self.default_config["领取每周任务"] = True
         self.config_description["领取每周任务"] = "领完每日任务后切到每周任务页再领取一次。"
@@ -231,7 +231,7 @@ class PassRewardTask(_ClaimTaskBase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "领取通行证"
-        self.description = "依次打开左侧有红点的通行证，每张点一次全部获得（绝不点购买）。"
+        self.description = "依次打开左侧带有红点提示的通行证并点击全部获得（绝不点击购买）。"
         self.icon = FluentIcon.TAG
 
     def run_claim(self) -> bool:
@@ -534,7 +534,7 @@ class VoteRewardTask(_ClaimTaskBase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "领取人气投票"
-        self.description = "人气投票活动期间：打开人气投票的投票券任务，点全部领取（活动结束就跳过）。"
+        self.description = "人气投票活动期间自动领取投票券任务奖励；若活动未开启或已结束则自动跳过。"
         self.icon = FluentIcon.HEART
         self.default_config[VOTE_MISSED_KEY] = ""
 

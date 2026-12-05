@@ -22,9 +22,9 @@ from src.utils import fps_tools
 COUNT_DOWN_S = 3
 PANEL_WIDTH = 440
 
-TITLE = "开着 FPS 工具"
-BODY = "{names} 会在游戏画面上画字或改帧数，可能让工具认错画面而失败。"
-HINT = "跑之前关掉它最稳"
+TITLE = "检测到 FPS 监控软件运行中"
+BODY = "{names} 会在游戏画面叠加文字或修改帧率，可能导致图像识别失败。"
+HINT = "建议运行前先关闭此类软件"
 STARTS_IN = "{n} 秒后开始"
 
 

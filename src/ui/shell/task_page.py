@@ -110,9 +110,9 @@ class TaskRow(QWidget):
 
 
 SETTLE_TEXT = (
-    "游戏「每日结算」页上的几项放在一起，一键日常一开始就跑：快速狩猎设好次数后按一键进行，"
-    "免费抽抽乐、收菜、任务奖励一起领，抽到的装备后面给烂装分解。"
-    "任务奖励留到最后再看一次，后面完成的任务也领得到。"
+    "汇总游戏内「每日结算」页的各项内容，在一键日常开始时优先执行：按设定完成快速狩猎与一键进行，"
+    "同步领取免费抽抽乐、收菜及任务奖励；获取的低星装备将交由后续分解任务处理，"
+    "并在日常收尾时再次核查领取新增的任务奖励。"
 )
 
 
@@ -310,7 +310,7 @@ class TaskPage(Page):
                 self._add_row(item)
 
     def _add_row(self, item: _Item) -> None:
-        row = TaskRow(item.key, item.icon, item.kind, item.name, self.select)
+        row = TaskRow(item.key, item.icon, item.kind, data.display_name(item.name), self.select)
         self.list_layout.addWidget(row)
         self._rows[item.key] = row
 
@@ -324,7 +324,7 @@ class TaskPage(Page):
         head = hbox(None, (0, 0, 0, 0), 14)
         head.addWidget(IconTile(item.icon, 46, 24, kind=item.kind), 0, Qt.AlignTop)
         titles = vbox(None, (0, 0, 0, 0), 3)
-        titles.addWidget(Text(item.name, "h2"))
+        titles.addWidget(Text(data.display_name(item.name), "h2"))
         description = SETTLE_TEXT if item.parts else str(getattr(task, "description", "") or "")
         if description:
             titles.addWidget(Text(description, "sub", wrap=True))

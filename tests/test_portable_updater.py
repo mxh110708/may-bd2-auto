@@ -250,6 +250,8 @@ class PortableUpdaterUiTest(unittest.TestCase):
 
             local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-05 10:00:00", "old")
             remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-05 12:00:00", "new")
+            self.assertFalse(hasattr(panel, "compare_table"))
+            self.assertFalse(hasattr(panel, "history_table"))
             panel.apply_check_result(
                 {
                     "local": local,
@@ -259,9 +261,17 @@ class PortableUpdaterUiTest(unittest.TestCase):
                     "behind_count": 1,
                 }
             )
-            self.assertEqual("aaaaaaa", panel.compare_table.item(0, 1).text())
-            self.assertEqual("bbbbbbb", panel.compare_table.item(1, 1).text())
-            self.assertEqual(2, panel.history_table.rowCount())
+            self.assertIn("新版本", panel.status_hint.text())
+            panel.apply_check_result(
+                {
+                    "local": remote,
+                    "remote": remote,
+                    "commits": [remote],
+                    "has_update": False,
+                    "behind_count": 0,
+                }
+            )
+            self.assertIn("最新", panel.status_hint.text())
 
         page = AboutPage(SimpleNamespace(about_tab=None))
         self.assertIsNotNone(page.portable_updater)

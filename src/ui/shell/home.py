@@ -85,11 +85,11 @@ from src.ui.shell.widgets import (
 
 ENDED_TEXT = {
     run_report.ENDED_DONE: "全部完成",
-    run_report.ENDED_FAILED: "有项目失败",
-    run_report.ENDED_ABORTED: "中途停了",
+    run_report.ENDED_FAILED: "部分项目失败",
+    run_report.ENDED_ABORTED: "中途停止",
     run_report.ENDED_STOPPED: "手动停止",
-    run_report.ENDED_ERROR: "出错停了",
-    run_report.ENDED_SETUP: "没有开始跑",
+    run_report.ENDED_ERROR: "异常停止",
+    run_report.ENDED_SETUP: "未开始运行",
 }
 SUMMARY_TITLE = {
     run_report.ENDED_DONE: "运行完成",
@@ -184,7 +184,7 @@ class ScheduleCard(ClickableCard):
         head.addWidget(tile)
         head.addWidget(Text("定时启动", "sub"), 1)
         self.toggle = Toggle(False, small=True)
-        self.toggle.setToolTip(t("关掉就完全取消，Windows 里也不留"))
+        self.toggle.setToolTip(t("关闭后将彻底移除 Windows 计划任务"))
         self.toggle.toggled.connect(self._switched)
         head.addWidget(self.toggle)
         layout.addLayout(head)
@@ -256,7 +256,7 @@ class OrderButton(QAbstractButton):
         if first == self._first:
             return
         self._first = first
-        hint = "移回最后面，一键日常最后跑它" if first else "移到最前面，一键日常先跑它"
+        hint = "移至末尾：一键日常最后执行" if first else "移至首位：一键日常优先执行"
         attach_hint(self, t(hint))
         self._swap.value = 0.0 if animate else 1.0
         self._swap.go(1.0, animate)
@@ -297,7 +297,7 @@ class BoardTile(ClickableCard):
         top.addStretch(1)
         self.include = CheckBox("", child.included)
         self.include.setFixedSize(26, 26)
-        self.include.setToolTip(t("勾选：一键完成日常会跑这项"))
+        self.include.setToolTip(t("勾选后将纳入一键完成日常"))
         if on_include is not None:
             self.include.toggled.connect(lambda on, key=child.key: on_include(key, on))
         top.addWidget(self.include, 0, Qt.AlignTop)
@@ -902,14 +902,14 @@ class HomePage(Page):
         # Leo 2026-10-10: a press shows at once, or the player keeps pressing.
         self._stop_pressed_at: float | None = None
         self.logs_button = self.add_action(
-            Button("看日志", "secondary", "scroll-text", on_click=actions.open_logs)
+            Button("查看日志", "secondary", "scroll-text", on_click=actions.open_logs)
         )
         # Leo 2026-10-06: after a manual Stop, pick up where it stopped.
         self.resume_summary_button = self.add_action(
             Button("", "primary", "play", on_click=self._resume_summary)
         )
         self.home_button = self.add_action(
-            Button("回首页", "primary", "house", on_click=self._close_summary)
+            Button("返回首页", "primary", "house", on_click=self._close_summary)
         )
 
         self.idle = QWidget(self.view)
@@ -942,7 +942,7 @@ class HomePage(Page):
         # Leo 2026-10-05: the report right under the day's state, as a button.
         report_row = hbox(None, (0, 8, 0, 0), 0)
         self.report_button = Button(
-            "看今日报表",
+            "查看今日报表",
             "secondary",
             "list-checks",
             on_click=lambda: self._navigate("report"),
@@ -1088,11 +1088,11 @@ class HomePage(Page):
         self.start_all.set_kind("secondary" if stopped else "primary")
         if stopped is not None:
             name = stopped_name(stopped)
-            self.hero_sub.set_text(tf("上次在「{name}」手动停止，做完的不会再跑", name=name))
+            self.hero_sub.set_text(tf("上次在「{name}」处手动停止，已完成项不会重复执行", name=name))
             self.resume.set_label(tf("从「{name}」继续", name=name))
         if clone_flow.busy_in_clone():
             # The tool on the 桌面分身 is running; this one shows its progress.
-            self.hero_sub.set_text("工具正在桌面分身里跑，这里会跟着更新")
+            self.hero_sub.set_text("正在桌面分身中运行，进度将实时同步至此")
             busy = True
         self.start_all.setEnabled(not busy and batch is not None)
         self.resume.setEnabled(not busy and batch is not None)
@@ -1106,7 +1106,7 @@ class HomePage(Page):
         self.cancel_autorun.setVisible(left is not None)
         if left is not None:
             self.hero_title.set_text("马上自动开始一键日常")
-            self.hero_sub.set_text(tf("{n} 秒后开始，不想跑就按「取消自动开始」", n=left))
+            self.hero_sub.set_text(tf("{n} 秒后自动开始，如需中止请点击「取消自动开始」", n=left))
 
         stamp, cached_for, progress = self._map_cache
         account_id = accounts.current_id()
@@ -1123,7 +1123,7 @@ class HomePage(Page):
                 progress.cards_done == cards,
             )
         else:
-            self.map_card.set("-", "", 0, "还没有跑图记录")
+            self.map_card.set("-", "", 0, "暂无跑图记录")
 
         from src.tasks import run_log
 
@@ -1143,11 +1143,11 @@ class HomePage(Page):
                 str(len(groups)),
                 tf("项 · 最后 {time}", time=data.clock_text(last)),
                 done / max(1, len(groups)),
-                tf("完成 {done} 项 · 失败 {failed} 项 · 点这里看全部", done=done, failed=failed),
+                tf("完成 {done} 项 · 失败 {failed} 项 · 点击查看详情", done=done, failed=failed),
                 failed == 0,
             )
         else:
-            self.last_card.set("-", "今天还没跑", 0, "跑完会在这里看到今天的结果")
+            self.last_card.set("-", "今日尚未运行", 0, "完成后将在此显示今日结果")
 
         keys = [child.key for child in children]
         if keys != self._tile_keys:
@@ -1169,7 +1169,7 @@ class HomePage(Page):
         self.week_head.setVisible(has_week)
         self.week_box.setVisible(has_week)
         self.week_note.set_text(
-            tf("跑过会自动取消勾选，每周{weekday} {time} 自动勾回来", **data.weekly_reset_parts())
+            tf("完成后自动取消勾选，每周{weekday} {time} 自动重置", **data.weekly_reset_parts())
         )
         map_first = data.map_first()
         has_map = MAP_CHILD_KEY in self._tiles
@@ -1660,9 +1660,9 @@ class HomePage(Page):
         self.problem_card.hide()
         side.addWidget(self.problem_card)
         # Leo 2026-12-03: what 每日结算's 一键进行 gave (抽抽乐 too).
-        self.settle_card, self.settle_grid = self._picture_card("一键进行领到的", "每日结算 · 点图看大图")
-        self.gacha_card, self.gacha_grid = self._picture_card("抽到的", "白嫖抽抽乐 · 点图看大图")
-        self.mail_card, self.mail_grid = self._picture_card("邮件领到的", "领取邮件 · 点图看大图")
+        self.settle_card, self.settle_grid = self._picture_card("一键进行奖励", "每日结算 · 点击查看大图")
+        self.gacha_card, self.gacha_grid = self._picture_card("免费抽抽乐结果", "免费抽抽乐 · 点击查看大图")
+        self.mail_card, self.mail_grid = self._picture_card("邮件领取结果", "领取邮件 · 点击查看大图")
         side.addWidget(self.settle_card)
         side.addWidget(self.gacha_card)
         side.addWidget(self.mail_card)
@@ -1704,7 +1704,7 @@ class HomePage(Page):
         finished = report.get("finished") or 0
         when = f"{data.day_text(finished)} {data.clock_text(finished)}"
         self.set_eyebrow(tf("{label} · {when} 结束", label=t(report.get("label") or ""), when=when))
-        self.set_title(SUMMARY_TITLE.get(ended, "跑完了"))
+        self.set_title(SUMMARY_TITLE.get(ended, "已完成"))
         self.set_sub("")
         stopped = run_report.stopped_row(report)
         self.resume_summary_button.setVisible(stopped is not None)
@@ -1712,7 +1712,7 @@ class HomePage(Page):
         if stopped is not None:
             name = stopped_name(stopped)
             self.resume_summary_button.set_label(tf("从「{name}」继续", name=name))
-            self.set_sub(tf("按继续会从「{name}」接着跑，做完的不会再跑", name=name))
+            self.set_sub(tf("点击继续将从「{name}」处恢复，已完成项自动跳过", name=name))
         setup = ended == run_report.ENDED_SETUP
         # Also a finished run's word, e.g. why the PC was not shut down.
         if setup or (stopped is None and report.get("notice")):

@@ -46,11 +46,11 @@ SHEET = (
 )
 
 
-SPARE_FAVORITES_NOTE = "斜线格是高价的蘑菇、虾、袋装鸡胸肉，做完料理还剩很多时可以取消收藏"
+SPARE_FAVORITES_NOTE = "斜线标记为高价食材（蘑菇、虾、袋装鸡胸肉），若料理制作后库存充裕，可取消收藏以节省金币"
 # Leo's video on the 2026-11-19 跑商 changes (Leo 2026-11-19 「收藏清單 加個
 # 超連結連到我的新影片」).  Opens in the player's browser; nothing is fetched.
 TRADE_VIDEO_URL = "https://www.bilibili.com/video/BV1qQst6BE4e/"
-TRADE_VIDEO_LABEL = "看影片"
+TRADE_VIDEO_LABEL = "观看视频说明"
 
 
 def open_trade_video() -> None:
@@ -179,7 +179,7 @@ class FavoritesRow(QWidget):
         texts = vbox(None, (0, 0, 0, 0), 1)
         texts.addStretch(1)
         texts.addWidget(Text("收藏清单", "h3", elide=True))
-        texts.addWidget(Text("看要收藏哪些商品", "muted", wrap=True))
+        texts.addWidget(Text("查看推荐收藏商品", "muted", wrap=True))
         texts.addStretch(1)
         row.addLayout(texts, 1)
         self.arrow = ExpandTile()
@@ -273,11 +273,11 @@ class FavoritesCard(Card):
         head = hbox(None, (0, 0, 0, 0), 10)
         head.addWidget(IconTile("star", 30, 17, kind="trade"))
         head.addWidget(Text("收藏清单", "h2"))
-        head.addWidget(Text("照着在游戏商店里点星星", "muted", elide=True), 1)
+        head.addWidget(Text("对照下方清单在游戏商店中点亮收藏星标", "muted", elide=True), 1)
         for lit, spare, words in (
-            (True, False, "要收藏"),
-            (True, True, "有剩可取消"),
-            (False, False, "不用收藏"),
+            (True, False, "推荐收藏"),
+            (True, True, "富余可取消"),
+            (False, False, "无需收藏"),
         ):
             head.addWidget(LegendCell(lit, spare))
             head.addWidget(Text(words, "muted"))
@@ -286,7 +286,7 @@ class FavoritesCard(Card):
         remind = Inset()
         line = hbox(remind, (12, 9, 12, 9), 10)
         line.addWidget(IconTile("chef-hat", 28, 16, kind="trade"))
-        line.addWidget(Text("出发前请把料理技能放在任一个技能格上", "sub", wrap=True), 1)
+        line.addWidget(Text("运行前请将料理技能放入任意技能栏位", "sub", wrap=True), 1)
         column.addWidget(remind)
         # Leo's trade sheet of 2026-11-19 (「高價的收藏可以取消掉 要列出來」):
         # these may go once the bag clearly has more than cooking needs.

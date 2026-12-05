@@ -208,7 +208,7 @@ class RunConfirm(Floating):
         head = hbox(None, (0, 0, 0, 0), 14)
         head.addWidget(HeroIcon("monitor" if clone else "play"))
         titles = vbox(None, (0, 0, 0, 0), 2)
-        titles.addWidget(Text("在桌面分身跑" if clone else "一键完成日常", "h1"))
+        titles.addWidget(Text("桌面分身运行" if clone else "一键完成日常", "h1"))
         self.subtitle = Text("", "sub")
         titles.addWidget(self.subtitle)
         if accounts.has_several():
@@ -230,7 +230,7 @@ class RunConfirm(Floating):
         self.switch = Segmented(
             (MODE_TICKED, MODE_LEFT),
             self.mode,
-            labels={MODE_LEFT: "跑没跑完的", MODE_TICKED: "跑勾选的"},
+            labels={MODE_LEFT: "仅运行未完成项", MODE_TICKED: "运行全部勾选项"},
             accent=True,
         )
         self.switch.changed.connect(self._set_mode)
@@ -281,18 +281,18 @@ class RunConfirm(Floating):
         hint_row.addWidget(IconTile("monitor" if clone else "mouse", 34, 18), 0, Qt.AlignVCenter)
         hint_text = vbox(None, (0, 0, 0, 0), 2)
         if clone:
-            hint_text.addWidget(Text("游戏在分身窗口里跑，你照常用电脑", "h3", wrap=True))
-            hint_text.addWidget(Text("会跳出 Windows 确认，请按「是」", "muted", wrap=True))
+            hint_text.addWidget(Text("游戏将在独立分身窗口中运行，不占用当前键鼠", "h3", wrap=True))
+            hint_text.addWidget(Text("弹出 Windows 权限确认时请点击「是」", "muted", wrap=True))
         else:
-            hint_text.addWidget(Text("执行时请别动键盘和鼠标", "h3", wrap=True))
+            hint_text.addWidget(Text("运行期间请勿移动鼠标或按键", "h3", wrap=True))
             hint_text.addWidget(
-                Text("一动就会停下，想边跑边用电脑请用桌面分身", "muted", wrap=True)
+                Text("检测到键鼠操作将自动暂停；如需同时使用电脑，请使用桌面分身", "muted", wrap=True)
             )
         hint_row.addLayout(hint_text, 1)
         if clone and open_guide is not None:
             # Leo 2026-10-14 「這裡要可以引導到教學」: the 桌面分身 page.
             hint_row.addWidget(
-                Button("进不去？看教学", "secondary", "book-open", "sm", on_click=self._to_guide),
+                Button("无法进入？查看排查指南", "secondary", "book-open", "sm", on_click=self._to_guide),
                 0,
                 Qt.AlignVCenter,
             )
@@ -305,7 +305,7 @@ class RunConfirm(Floating):
         self.close_clone = None
         show_when = None
         if close_game is not None:
-            self.close_game = CheckBox("做完关闭游戏", close_game)
+            self.close_game = CheckBox("完成后关闭游戏", close_game)
             in_clone_choice = clone and close_clone is not None
             if not in_clone_choice:
                 buttons.addWidget(self.close_game, 0, Qt.AlignVCenter)
@@ -326,13 +326,13 @@ class RunConfirm(Floating):
                 # 「用好看直覺的切換開關」).
                 self.close_clone_keep = CLOSE_CLONE_KEEP
                 current = (close_clone_how or CLOSE_CLONE_JUST) if close_clone else CLOSE_CLONE_KEEP
-                done_label = Text("做完", "muted")
+                done_label = Text("完成后", "muted")
                 buttons.addWidget(done_label, 0, Qt.AlignVCenter)
                 self.close_clone = Segmented(
                     (CLOSE_CLONE_KEEP, *CLOSE_CLONE_HOW_OPTIONS), current, accent=True
                 )
                 self.close_clone.setToolTip(
-                    t("关闭游戏：分身和游戏一起关。在桌面重开：关掉分身后在你的桌面打开游戏。")
+                    t("关闭游戏：一并关闭桌面分身与游戏；在桌面重开：关闭分身后在主桌面重新启动游戏。")
                 )
                 buttons.addWidget(self.close_clone, 0, Qt.AlignVCenter)
             # A player asked to close even after a failure (Leo 2026-11-02
@@ -401,13 +401,13 @@ class RunConfirm(Floating):
         self.select_all.set_checked_quietly(
             bool(open_keys) and all(self.ticks[key] for key in open_keys)
         )
-        for mode, label in ((MODE_LEFT, "跑没跑完的 {n} 项"), (MODE_TICKED, "跑勾选的 {n} 项")):
+        for mode, label in ((MODE_LEFT, "运行未完成的 {n} 项"), (MODE_TICKED, "运行勾选的 {n} 项")):
             n = len(will_run(self.ticks, self._done, mode))
             self.switch.set_label(mode, tf(label, n=n))
         if self.mode == MODE_LEFT:
-            self.subtitle.set_text("做完的会跳过，没勾的不跑")
+            self.subtitle.set_text("已完成项自动跳过，未勾选项不执行")
         else:
-            self.subtitle.set_text("勾到的都跑，做完的也会再跑一次")
+            self.subtitle.set_text("执行所有勾选项，已完成项也将重新执行")
         self.start.set_label(tf("开始 {n} 项", n=count))
         self.start.setEnabled(count > 0)
 

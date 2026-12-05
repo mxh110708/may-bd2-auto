@@ -20,11 +20,17 @@ class AppFontTest(unittest.TestCase):
         self.addCleanup(setFontFamilies, previous_families, False)
         self.addCleanup(QApplication.instance().setFont, previous_app_font)
 
+        from PySide6.QtGui import QFont
+
         apply_app_font()
         self.assertTrue(QApplication.instance().property("bd2_bundled_font_loaded"))
         families = list(font_families())
         self.assertEqual(fontFamilies(), families)
         self.assertEqual(QApplication.instance().font().families(), families)
+        self.assertEqual(
+            QFont.HintingPreference.PreferNoHinting,
+            QApplication.instance().font().hintingPreference(),
+        )
         label = BodyLabel("中文 English")
         self.assertEqual(label.font().families(), families)
         label.close()

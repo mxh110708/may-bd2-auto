@@ -70,10 +70,18 @@ def _locale_name(app) -> str:
 
 
 def wrap_tr(original):
-    """A ``tr`` wrapper that keeps Simplified Chinese and English display only."""
+    """A ``tr`` wrapper that keeps Simplified Chinese and English display only.
+
+    Under Simplified Chinese (or any non-English default locale), stray
+    Traditional characters in source keys (such as ``爛装强化分解``) are
+    normalized through OpenCC ``t2s`` so they never reach the UI.
+    """
 
     def tr(self, key, *args, **kwargs):
-        return original(self, key, *args, **kwargs)
+        result = original(self, key, *args, **kwargs)
+        if isinstance(result, str) and not _locale_name(self).lower().startswith("en"):
+            return to_simplified(result)
+        return result
 
     tr._bd2_traditional = True
     return tr
@@ -96,7 +104,7 @@ def install_traditional_fallback() -> bool:
 
 
 def ui_text(text: str) -> str:
-    """Translate a label of the project's own widgets (identity without an app)."""
+    """Translate a label of the project's own widgets (t2s-normalized without an app)."""
 
     try:
         from ok import og
@@ -106,8 +114,8 @@ def ui_text(text: str) -> str:
         app = None
     translate = getattr(app, "tr", None)
     if translate is None:
-        return text
+        return to_simplified(text) if isinstance(text, str) else text
     try:
         return translate(text)
     except Exception:
-        return text
+        return to_simplified(text) if isinstance(text, str) else text

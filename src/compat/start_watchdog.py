@@ -47,13 +47,13 @@ logger = Logger.get_logger(__name__)
 _MARKER = "_ok_bd2_start_watchdog"
 
 # Each step in the player's words.
-STEP_REFRESH = "找游戏视窗"
+STEP_REFRESH = "查找游戏窗口"
 STEP_LAUNCH = "打开游戏"
-STEP_WINDOW = "等游戏视窗出现"
+STEP_WINDOW = "等待游戏窗口出现"
 STEP_READY = "等游戏可以截图"
 STEP_CHECK = "检查游戏画面"
 STEP_CAPTURE = "截一张游戏画面"
-STEP_RESIZE = "调整游戏视窗大小"
+STEP_RESIZE = "调整游戏窗口大小"
 STEP_GPU = "检查显卡滤镜设定"
 STEP_EXECUTOR = "开始执行任务"
 WAIT_STEPS = (STEP_WINDOW, STEP_READY)
@@ -101,7 +101,7 @@ CANCELLED_MESSAGE = "已取消这次打开游戏，没有开始跑。要跑的�
 STALE_CHECK_MS = 2000
 STALE_CHECKS = 2
 WAITING_FOR = {
-    STEP_WINDOW: "游戏视窗一直没出现",
+    STEP_WINDOW: "游戏窗口长时间未出现",
     STEP_READY: "游戏还是截不到画面",
 }
 

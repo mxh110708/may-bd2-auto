@@ -407,7 +407,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
             "SR 会点开核对，只拆 3★/4★ 角色专用的；设定里开启 5★ 后，SR 不点开直接拆；"
             "上锁、穿戴中、已强化的一律保留，UR 不碰。"
             "背包筛选和排序会改回原样。"
-            "没有可分解的烂装时，做一件 N 装备强化后分解（每日任务）。"
+            "无多余低星装备可分解时，自动制作一件 N 级装备强化并分解以完成每日任务。"
         )
         self.icon = FluentIcon.DELETE
         self.default_config.update(
@@ -419,7 +419,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         )
         self.config_description.update(
             {
-                "强化目标等级": "烂装强化到的等级，达到后游戏自动分解。",
+                "强化目标等级": "低星装备强化的目标等级，达到后由游戏自动分解。",
                 "最多处理件数": (
                     "整次最多处理几件（黄色!新装备、R、SR 和 N 装备都算在内），1~10 件。"
                 ),

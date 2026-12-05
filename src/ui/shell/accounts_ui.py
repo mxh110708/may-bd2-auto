@@ -179,7 +179,7 @@ class AccountChip(QWidget):
         row.addWidget(self.name)
         self.arrow = QLabel()
         row.addWidget(self.arrow)
-        self.setToolTip(t("切换账号：每个账号各自记日常、周常、跑图、跑商和勾选"))
+        self.setToolTip(t("切换账号：各账号独立保存日常、周常、跑图、跑商进度与勾选配置"))
         self.refresh()
         theme.on_theme_changed(self, self._restyle)
         self._restyle()
@@ -323,7 +323,7 @@ class AccountMenu(QWidget):
         pen = QLabel()
         pen.setPixmap(icons.pixmap("pencil", theme.color("ink2"), 18, 2.0))
         line.addWidget(pen)
-        line.addWidget(Text("改名、换头像、删除", "sub"), 1)
+        line.addWidget(Text("重命名、更换头像或删除账号", "sub"), 1)
         column.addWidget(manage)
         self.panel.adjustSize()
         self.panel.setFixedWidth(self.WIDTH + 2 * pad)
@@ -370,7 +370,7 @@ class _ManageRow(QWidget):
         row = hbox(self, (0, 4, 0, 4), 12)
         self.avatar = Avatar(48, on_click=self._pick_picture)
         self.avatar.set_account(account)
-        self.avatar.setToolTip(t("换头像（8MB 以内的图片）"))
+        self.avatar.setToolTip(t("更换头像（支持 8MB 以内图片）"))
         row.addWidget(self.avatar)
         self.edit = LineEdit(self)
         self.edit.setText(account.name)
@@ -389,9 +389,9 @@ class _ManageRow(QWidget):
             self.delete.hide()
         elif account.id == accounts.current_id():
             self.delete.setEnabled(False)
-            self.delete.setToolTip(t("正在用的账号不能删除，先切到别的账号"))
+            self.delete.setToolTip(t("无法删除当前使用中的账号，请先切换至其他账号"))
         else:
-            self.delete.setToolTip(t("删除这个账号和它的记录"))
+            self.delete.setToolTip(t("删除该账号及其全部记录"))
         self._armed = False
         row.addWidget(self.delete)
 
@@ -402,7 +402,7 @@ class _ManageRow(QWidget):
     def _pick_picture(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self,
-            t("选一张头像图片"),
+            t("选择头像图片"),
             "",
             t("图片") + " (*.png *.jpg *.jpeg *.bmp *.webp *.gif)",
         )
@@ -412,18 +412,18 @@ class _ManageRow(QWidget):
         try:
             too_big = source.stat().st_size > accounts.AVATAR_MAX_BYTES
         except OSError:
-            self._dialog.say("读不到这张图片")
+            self._dialog.say("无法读取该图片")
             return
         if too_big:
-            self._dialog.say("图片要在 8MB 以内")
+            self._dialog.say("图片大小不能超过 8MB")
             return
         if QImage(str(source)).isNull():
-            self._dialog.say("看不懂这张图片，换一张 PNG 或 JPG 试试")
+            self._dialog.say("无法识别该图片，请更换 PNG 或 JPG 格式重试")
             return
         try:
             accounts.set_avatar(self.account.id, source)
         except (accounts.AccountError, OSError):
-            self._dialog.say("头像没存好，再试一次")
+            self._dialog.say("头像保存失败，请重试")
             return
         self._dialog.say("")
         self._dialog.changed()
@@ -456,7 +456,7 @@ class ManageDialog(Floating):
         head.addWidget(HeroIcon("users-round"))
         titles = vbox(None, (0, 0, 0, 0), 2)
         titles.addWidget(Text("账号", "h1"))
-        titles.addWidget(Text("每个账号各自记日常、周常、跑图、跑商和勾选", "sub", wrap=True))
+        titles.addWidget(Text("各账号独立保存日常、周常、跑图、跑商进度与勾选配置", "sub", wrap=True))
         head.addLayout(titles, 1)
         close = Button("", "ghost", "x", on_click=self.accept)
         close.setFixedSize(34, 34)
@@ -471,7 +471,7 @@ class ManageDialog(Floating):
         hint = Inset()
         hint_row = hbox(hint, (14, 10, 14, 10), 10)
         hint_row.addWidget(
-            Text("点头像可以换图片（8MB 以内）。在游戏里换账号后，记得在这里也换。", "muted",
+            Text("点击头像可更换图片（8MB 以内）。在游戏内切换账号后，请同步在此切换。", "muted",
                  wrap=True),
             1,
         )
@@ -527,21 +527,21 @@ class MismatchDialog(Floating):
         super().__init__(parent)
         self.choice = 0
         self.column.addWidget(HeroIcon("users-round"))
-        self.column.addWidget(Text("是不是换了账号？", "h1"))
+        self.column.addWidget(Text("是否切换了游戏账号？", "h1"))
         name = display_name(accounts.current())
-        body = QLabel(tf("「{name}」本周跑图的记录说已经跑完，但游戏里的卡带还没完成。", name=name))
+        body = QLabel(tf("「{name}」的本周跑图记录显示已完成，但游戏内卡带尚未完成。", name=name))
         body.setProperty("role", "sub")
         body.setWordWrap(True)
         body.setTextFormat(Qt.PlainText)
         self.column.addWidget(body)
         warn = Alert("warn")
         warn_box = vbox(warn, (14, 10, 14, 10), 2)
-        for line in ("跑图先停下了，没有按任何技能。", "请在右上角选对账号，再按开始。"):
+        for line in ("跑图已暂停，未释放任何技能。", "请在右上角选择对应账号后重新开始。"):
             label = Text(line, None, wrap=True)
             label.setStyleSheet(f"color: {theme.tokens()['warn']};")
             warn_box.addWidget(label)
         self.column.addWidget(warn)
-        same = Button("就是这个账号，重新看画面", "secondary", parent=self.panel, on_click=self._same)
+        same = Button("确认是此账号，重新检测画面", "secondary", parent=self.panel, on_click=self._same)
         switch = Button(
             "切换账号", "primary", "users-round", parent=self.panel, on_click=self._switch
         )

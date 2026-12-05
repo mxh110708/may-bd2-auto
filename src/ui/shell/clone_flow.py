@@ -66,7 +66,7 @@ class _Launch(QObject):
         if result.startswith(("started", "running")):
             # Leo (2026-10-03, 13:04): this tool stays open to show progress,
             # reports and settings while the one in the clone runs.
-            message(self.window, "工具已经在分身里开始跑，这里可以看进度和报告")
+            message(self.window, "任务已在桌面分身中启动，可在此查看实时进度与报表")
         else:
             clone_desktop.clear_job()
             message(self.window, launch_failure_text(result), error=True)
@@ -89,18 +89,18 @@ def launch_failure_text(result: str) -> str:
         # Windows' own text for 516 talks about remote access and a PC that is
         # off, which told the player nothing (B站 report 2026-10-14).
         return tf(
-            "连不上桌面分身（Windows 代码 {code}），不是密码的问题。请依序试：重开工具再按一次 → 重新开机再试 → 还不行请把 {folder} 里的 viewer.log 传给我们",
+            "无法连接桌面分身（Windows 错误码 {code}），并非密码问题。请依次尝试：重启程序再试 → 重启电脑再试 → 如仍失败请提供 {folder} 目录下的 viewer.log",
             code=str(code),
             folder=str(clone_desktop.DATA_DIR),
         )
     reason = result.partition(" ")[2]
     # The viewer's words; "the tool did not open" sent players looking in
     # the wrong place when the sign-in itself failed (Leo 2026-10-14).
-    if reason == "沒有登入分身":
-        return t("没能登录桌面分身，请看左边「桌面分身」页的「登录失败」")
-    if reason == "沒有輸入密碼":
-        return t("没有输入密码，桌面分身没有打开")
-    return tf("分身里没能自动打开工具（{reason}），请在分身里自己打开", reason=reason)
+    if reason in ("沒有登入分身", "没有登录分身", "未登录桌面分身"):
+        return t("未能登录桌面分身，请参考左侧「桌面分身」页的「登录失败」排查步骤")
+    if reason in ("沒有輸入密碼", "没有输入密码"):
+        return t("未输入密码，已取消打开桌面分身")
+    return tf("分身内未能自动启动程序（{reason}），请在分身窗口中手动打开", reason=reason)
 
 
 _launch: _Launch | None = None
@@ -133,7 +133,7 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
     if task is None or data.busy():
         return False
     # Leo (2026-10-03 14:35): short bullet points.
-    intro = "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢"
+    intro = "• 纯后台执行：游戏在独立分身窗口中运行，最小化也不中断\n• 正常使用电脑，不占用当前键鼠"
     hello = clone_desktop.hello_only()
     service = clone_desktop.remote_desktop_service()
     if clone_desktop.viewer_removed():
@@ -154,18 +154,18 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
     elif service == "missing":
         # Nothing to fix from here: the service itself is gone (B站 2026-10-14).
         steps = t((
-            "这台电脑不能用桌面分身：\n"
-            "• 分身要靠 Windows 的「远程桌面服务」，这台电脑没有这个服务\n"
-            "• 常见于精简版 Windows，或用过系统优化／精简工具\n"
-            "• 请改用一般模式"
+            "当前系统不支持桌面分身：\n"
+            "• 桌面分身依赖 Windows「远程桌面服务」，本机缺失该服务\n"
+            "• 常见于精简版 Windows 或经过系统优化精简的环境\n"
+            "• 请改用普通模式运行"
         ))
         yes = "知道了"
     elif service == "disabled":
         steps = t((
-            "要先打开一个 Windows 服务：\n"
-            "• 分身要靠「远程桌面服务」开第二个桌面，这台电脑把它停用了\n"
-            "• 按「帮我打开」，Windows 确认请按「是」\n"
-            "• 只是让服务能启动，别的电脑还是连不进来"
+            "需先启用一项 Windows 服务：\n"
+            "• 桌面分身依赖「远程桌面服务」，当前已被禁用\n"
+            "• 点击「帮我打开」，并在 Windows 权限弹窗中点击「是」\n"
+            "• 仅允许本机回环启动，外部设备无法连接"
         ))
         yes = "帮我打开"
     elif hello:
@@ -181,14 +181,14 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
         yes = "帮我关掉"
     else:
         steps = t((
-            "按「前往」后：\n"
-            "• Windows 确认请按「是」\n"
-            "• 第一次要打账户密码（不是 PIN），之后会记住\n"
-            "• 游戏和日常自动开始，进度在这里看"
+            "点击「前往」后：\n"
+            "• 弹出 Windows 权限确认时请点击「是」\n"
+            "• 首次需输入账户密码（非 PIN），勾选后将自动记住\n"
+            "• 游戏与日常将自动开始，进度可在此页面查看"
         ))
         yes = "前往"
     # Translated in parts: the catalogs hold each part, not the joined text.
-    box = MessageBox(t("在桌面分身跑"), t(intro) + "\n\n" + steps, window)
+    box = MessageBox(t("桌面分身运行"), t(intro) + "\n\n" + steps, window)
     box.yesButton.setText(t(yes))
     box.cancelButton.setText(t("取消"))
     if yes == "知道了":
@@ -203,11 +203,11 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
         return False
     if service == "disabled":
         if not clone_desktop.enable_remote_desktop_service():
-            message(window, "「远程桌面服务」没有打开（Windows 的确认按了「否」或改不了）", error=True)
+            message(window, "「远程桌面服务」未启用（已取消权限确认或系统限制）", error=True)
             return False
         if hello:
             # One fix per press: the next press shows the Hello note.
-            message(window, "「远程桌面服务」已经打开，请再按一次「在桌面分身跑」")
+            message(window, "「远程桌面服务」已启用，请再次点击「桌面分身运行」")
             return False
     if hello and not clone_desktop.turn_off_hello_only():
         return False
@@ -232,9 +232,9 @@ def busy_in_clone() -> bool:
 
 # Why an automatic start (打开就自动跑 / 定时启动) cannot go to the 桌面分身
 # by itself; it then runs on the desktop as before (the run is the goal).
-AUTO_NOT_SET_UP = "桌面分身还没设定好"
-AUTO_NO_SAVED_SIGN_IN = "桌面分身没有记住登录，没人在电脑前打不了密码"
-AUTO_NOT_ADMIN = "工具没有以管理员身份打开，打开分身要按 Windows 确认"
+AUTO_NOT_SET_UP = "桌面分身尚未完成配置"
+AUTO_NO_SAVED_SIGN_IN = "桌面分身未记住登录凭据，无人值守时无法自动输入密码"
+AUTO_NOT_ADMIN = "程序未以管理员身份运行，启动分身需手动确认 Windows 权限弹窗"
 
 
 def auto_problem(scheduled: bool) -> str | None:
@@ -281,7 +281,7 @@ def hand_to_clone(
     _request_job(window, task, run_mode, auto, stages)
     logger.info(f"clone: handed {task.name} (mode {run_mode or '-'}) to the tool in the clone")
     if window is not None:
-        message(window, "交给桌面分身里的工具跑，进度在这里看")
+        message(window, "已交由桌面分身执行，进度将实时同步至此")
     return True
 
 
@@ -300,11 +300,11 @@ def end_idle_clone(window) -> bool:
     from qfluentwidgets import MessageBox
 
     text = (
-        "分身里现在没在跑任务，但分身还开着。\n"
-        "要在这里跑，得先关掉分身（分身里的游戏和工具会一起关）。"
+        "桌面分身当前处于空闲开启状态。\n"
+        "如需在主桌面运行，需先关闭分身（分身内的游戏与程序将一并关闭）。"
     )
-    box = MessageBox(t("桌面分身还开着"), t(text), window)
-    box.yesButton.setText(t("关掉分身并开始"))
+    box = MessageBox(t("桌面分身仍处于开启状态"), t(text), window)
+    box.yesButton.setText(t("关闭分身并开始"))
     box.cancelButton.setText(t("取消"))
     shell_buttons(box)
     if not box.exec():
@@ -319,7 +319,7 @@ def end_idle_clone(window) -> bool:
         QApplication.restoreOverrideCursor()
     if not ended:
         logger.warning("clone: could not close the idle 桌面分身")
-        message(window, "没能关掉分身，请在分身窗口按右上角的 X 关掉再开始", error=True)
+        message(window, "未能关闭桌面分身，请手动点击分身窗口右上角关闭后再试", error=True)
         return False
     logger.info("clone: closed the idle 桌面分身 for a run on this desktop")
     return True
@@ -380,7 +380,7 @@ def _end_outdated_clone(window) -> bool:
     logger.info("clone: the tool in the 桌面分身 is an older version, closing it")
     if clone_desktop.end_clone():
         return True
-    message(window, "没能关掉分身，请在分身窗口按右上角的 X 关掉再开始", error=True)
+    message(window, "未能关闭桌面分身，请手动点击分身窗口右上角关闭后再试", error=True)
     return False
 
 
@@ -393,7 +393,7 @@ def open_clone(
     ``stages``: 塔洛斯's ticked stages, for the run in the clone."""
     global _launch
     if not clone_desktop.ready():
-        message(window, "桌面分身还没设定好，请先到「设置」按「第一次设定」", error=True)
+        message(window, "桌面分身尚未配置，请先前往「桌面分身」页点击「首次配置」", error=True)
         return False
     if clone_outdated() and not busy_in_clone() and not _end_outdated_clone(window):
         return False
@@ -418,7 +418,7 @@ def open_clone(
     if not opened:
         clone_desktop.clear_job()
         if clone_desktop.open_failure.get("why") == "declined":
-            message(window, "没有打开分身（Windows 的确认按了「否」）", error=True)
+            message(window, "未打开桌面分身（已取消 Windows 权限确认）", error=True)
         else:
             message(
                 window,

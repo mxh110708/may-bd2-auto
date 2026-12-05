@@ -41,7 +41,7 @@ def start(
     """
     if task is None:
         logger.info("start pressed but the task was not found")
-        _warn(window, "找不到这个任务，请重开工具再试")
+        _warn(window, "未找到该任务，请重启程序后重试")
         return False
     logger.info(f"start pressed: {getattr(task, 'name', task)} (mode {run_mode or '-'})")
     if task.enabled and task.paused:
@@ -54,7 +54,7 @@ def start(
         # Leo 2026-10-06: a press that started nothing said nothing.
         running = getattr(data.current_task(), "name", "") or "其他任务"
         logger.info(f"start refused: {running} is running")
-        busy = data.tr("「{name}」还在执行，等它结束或先按停止再开始")
+        busy = data.tr("「{name}」正在运行，请等待其结束或先点击停止")
         _warn(window, busy.format(name=data.tr(running)))
         return False
     alert = getattr(task, "first_run_alert", None)
@@ -73,7 +73,7 @@ def start(
     if clone_flow.busy_in_clone():
         # The game is on the 桌面分身; starting here would open a second one.
         logger.info("start refused: a run is going in the 桌面分身")
-        clone_flow.message(window, "工具正在桌面分身里跑，要在这里跑请先按停止", error=True)
+        clone_flow.message(window, "当前正在桌面分身中运行，如需在主桌面运行请先停止", error=True)
         return False
     if not here and clone_flow.restart_outdated_clone(window, task, run_mode):
         _notify_started()
@@ -196,7 +196,7 @@ def rearm_login_for_closed_game() -> None:
         return
     login = _login_task()
     if login is not None and getattr(login, "_finished", False):
-        login._reset_login_state("游戏关着，打开后重新自动登录。")
+        login._reset_login_state("游戏未运行，将在启动后重新自动登录。")
         logger.info("game closed: auto-login armed again for the next opening")
 
 
@@ -212,7 +212,7 @@ def _ask_to_open_game(window) -> bool:
     from src.ui.shell import clone_flow
     from src.ui.shell.widgets import shell_buttons
 
-    box = MessageBox(data.tr("游戏还没开"), data.tr("要帮你打开游戏并开始跑吗？"), window)
+    box = MessageBox(data.tr("游戏尚未启动"), data.tr("是否自动启动游戏并开始运行？"), window)
     box.yesButton.setText(data.tr("打开并开始"))
     box.cancelButton.setText(data.tr("取消"))
     shell_buttons(box)

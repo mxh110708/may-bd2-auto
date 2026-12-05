@@ -53,7 +53,7 @@ class GachaPage(Page):
         top.addLayout(names, 1)
         # Leo 2026-12-04 「點下去他直接說是用桌面分身跑 應該要讓人選」: 开始抽
         # draws in the game on this desktop; 「在桌面分身跑」 is the other choice.
-        self.start_button = Button("开始抽", "primary", "play", "lg", on_click=self.toggle)
+        self.start_button = Button("开始抽取", "primary", "play", "lg", on_click=self.toggle)
         self.start_clone = Button("桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone)
         self.start_clone.setToolTip(
             t("在独立分身窗口中自动重抽，不占用当前键鼠；请先在分身窗口停留于抽抽乐结果页")
@@ -65,7 +65,7 @@ class GachaPage(Page):
         column.addLayout(top)
         # What to draw for: five places, + opens the 魔兽-style picker.
         self.row = ChosenRow(self._remove, empty_slots=MAX_CHOSEN, on_add=self.open_picker)
-        self.row.setToolTip(t("结果里这几套全部都有才停"))
+        self.row.setToolTip(t("同时抽中下方所选全部服装时停止"))
         column.addWidget(self.row)
         self.now = Text("", "card_desc", wrap=True)
         column.addWidget(self.now)
@@ -74,7 +74,7 @@ class GachaPage(Page):
         # Stop rules and the capsule: one line each (「沒有需要那麼長的拉條」).
         self.ssr = Stepper()
         self.ssr.setRange(0, 10)
-        self.ssr.setSpecialValueText(t("不看"))
+        self.ssr.setSpecialValueText(t("不限"))
         self.ssr.valueChanged.connect(lambda value: self._save(keys.MIN_SSR_KEY, int(value)))
         self.max_draws = Stepper()
         self.max_draws.setRange(10, 3000)
@@ -99,11 +99,11 @@ class GachaPage(Page):
         # 要知道 as three short chips (「也不需要那麼多小字」).
         chips = hbox(None, (4, 2, 4, 0), 22)
         # Leo 2026-12-04 「ssr至少 和 選中的服裝 兩個都滿足 才會停下」 (judge() is AND).
-        both = Chip("list-checks", t("服装和 SSR 都满足才停"))
-        both.setToolTip(t("SSR 设「不看」就只看服装；没选服装就只看 SSR"))
+        both = Chip("list-checks", t("需同时满足目标服装与 SSR 数量条件"))
+        both.setToolTip(t("SSR 设为「不限」时仅检测服装；未选择服装时仅检测 SSR 数量"))
         chips.addWidget(both)
-        chips.addWidget(Chip("play", t("先停在结果页再开始")))
-        chips.addWidget(Chip("shopping-cart", t("不会按购买")))
+        chips.addWidget(Chip("play", t("请先停留在抽抽乐结果页再启动")))
+        chips.addWidget(Chip("shopping-cart", t("不会自动确认购买")))
         self.stop_chip = Chip("square", "")
         chips.addWidget(self.stop_chip)
         chips.addStretch(1)
@@ -217,7 +217,7 @@ class GachaPage(Page):
         if not clone_flow.ready_to_go():
             clone_flow.ask_and_start(window, task)  # first-time setup / sign-in notes
         elif clone_flow.open_clone(window):
-            clone_flow.message(window, "分身打开后，在分身窗口进到特别无限抽抽乐、抽一次停在结果页，再按一次「在桌面分身跑」")
+            clone_flow.message(window, "分身打开后，请在分身窗口进入特别无限抽抽乐并抽一次停留在结果页，再点击一次「桌面分身运行」")
         self.refresh()
 
     def _ready(self) -> bool:
@@ -250,14 +250,14 @@ class GachaPage(Page):
         done = str(info.get("已重抽") or "")
         if busy:
             set_pill(self.state, t("抽取中"), "ok")
-            self.start_button.set_label("停止抽")
+            self.start_button.set_label("停止抽取")
             self.start_button.set_kind("danger")
             self.start_button.set_icon_name("square")
             self.start_button.setEnabled(True)
             text = " · ".join(p for p in (f"{t('已重抽')} {done}" if done else "", line) if p)
         else:
-            set_pill(self.state, t("没在抽"))
-            self.start_button.set_label("开始抽" if self._ready() else "先选服装或 SSR 张数")
+            set_pill(self.state, t("未运行"))
+            self.start_button.set_label("开始抽取" if self._ready() else "先选服装或 SSR 张数")
             self.start_button.set_kind("primary")
             self.start_button.set_icon_name("play")
             self.start_button.setEnabled(task is not None and self._ready() and actions.can_start())

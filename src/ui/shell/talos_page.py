@@ -53,12 +53,12 @@ def _progress():
 
 class StageTile(Inset):
     STATES = {
-        "done": ("done", "已打完"),
-        "todo": ("wait", "没打"),
-        "fail": ("fail", "上次没打下来"),
-        "run": ("run", "正在打"),
-        "unknown": ("wait", "还没看过"),
-        "none": ("wait", "还没有轴"),  # the guide has no chart for it yet: skipped
+        "done": ("done", "已通关"),
+        "todo": ("wait", "未通关"),
+        "fail": ("fail", "上次未通关"),
+        "run": ("run", "挑战中"),
+        "unknown": ("wait", "待检查"),
+        "none": ("wait", "暂无排轴"),  # the guide has no chart for it yet: skipped
     }
 
     toggled = Signal(int, bool)
@@ -131,17 +131,17 @@ class TalosPage(Page):
             grid.addWidget(tile, (stage - 1) // columns, (stage - 1) % columns)
         column.addLayout(grid)
 
-        self.start_button = Button("开始打", "primary", "play", "lg", on_click=self.start)
+        self.start_button = Button("开始挑战", "primary", "play", "lg", on_click=self.start)
         self.start_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         column.addWidget(self.start_button)
-        self.start_clone = Button("在桌面分身跑", "secondary", "monitor", on_click=self.start_in_clone)
+        self.start_clone = Button("桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone)
         self.start_clone.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.start_clone.setToolTip(
-            t("纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑；你照常用电脑，鼠标键盘不会被抢")
+            t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
         )
         column.addWidget(self.start_clone)
         self.start_clone.setVisible(clone_flow.available())
-        self.note = Text("游戏停在主页就能开始，打勾的关会照顺序打完", "muted", wrap=True)
+        self.note = Text("游戏停留在主页即可开始，已勾选关卡将按顺序自动挑战", "muted", wrap=True)
         self.note.setAlignment(Qt.AlignHCenter)
         column.addWidget(self.note)
         self.body.addWidget(card)
@@ -236,21 +236,21 @@ class TalosPage(Page):
                 tile.set_state("todo")
         done = len(progress.cleared)
         total = len(self.tiles)
-        self.set_sub(tf("本期 {n} 关，照内建的轴自动打；打过的跳过，打完去任务领奖", n=total))
+        self.set_sub(tf("本期共 {n} 关，按内置排轴自动通关；已通关关卡自动跳过，完成后前往领取任务奖励", n=total))
         if progress.known or done:
-            set_pill(self.count, tf("已打完 {n}/{total}", n=done, total=total), "ok" if done == total else None)
+            set_pill(self.count, tf("已通关 {n}/{total}", n=done, total=total), "ok" if done == total else None)
         else:
-            set_pill(self.count, t("开始后先看游戏里打过哪些"))
+            set_pill(self.count, t("启动后将自动检测当前关卡进度"))
         self.start_button.setEnabled(not busy and bool(picked))
         self.start_clone.setVisible(clone_flow.available() and not busy)
         self.start_clone.setEnabled(
             task is not None and bool(picked) and actions.can_start() and not clone_flow.busy_in_clone()
         )
         if remote is not None:
-            self.start_button.setText(t("正在桌面分身里打"))
+            self.start_button.setText(t("正在桌面分身中挑战"))
         elif busy:
-            self.start_button.setText(t("正在打"))
+            self.start_button.setText(t("挑战中"))
         elif not picked:
-            self.start_button.setText(t("勾选要打的关"))
+            self.start_button.setText(t("请先勾选需要挑战的关卡"))
         else:
-            self.start_button.setText(tf("开始打（{n} 关）", n=len(picked)))
+            self.start_button.setText(tf("开始挑战（{n} 关）", n=len(picked)))

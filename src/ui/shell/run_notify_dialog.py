@@ -23,17 +23,17 @@ from src.utils import run_notify
 PANEL_WIDTH = 460
 
 STEPS = (
-    "点下面的按钮，打开 Server酱 网站",
-    "用微信扫码登录，照网页提示关注公众号",
-    "复制 SCT 开头的那一串 SendKey",
-    "贴到下面，按「发测试」，微信收到就好了",
+    "点击下方按钮打开 Server酱 网站",
+    "使用微信扫码登录，按网页提示关注公众号",
+    "复制以 SCT 开头的 SendKey",
+    "粘贴至下方输入框并点击「发送测试」，微信收到消息即配置成功",
 )
 PRIVACY = (
-    "只发完成几项、失败原因和用时，不发账号名称和电脑名称。免费版每天 5 则，一天跑一次只用 1 则。"
+    "仅发送完成项数、失败原因与耗时，不包含账号与电脑名称。免费版每日限 5 条，每天运行一次仅消耗 1 条。"
 )
-SENT = "测试已送达，看看微信"
-SENDING = "正在发…"
-KEY_OK = "认出 SendKey 了"
+SENT = "测试消息已发送，请在微信中查收"
+SENDING = "正在发送…"
+KEY_OK = "已识别 SendKey"
 
 
 class _Number(QWidget):
@@ -73,8 +73,8 @@ class RunNotifyDialog(Floating):
         head = hbox(None, (0, 0, 0, 0), 12)
         head.addWidget(HeroIcon("send", 40))
         titles = vbox(None, (0, 0, 0, 0), 2)
-        titles.addWidget(Text("跑完发到微信", "h2"))
-        titles.addWidget(Text("一键完成日常跑完，把结果发到你自己的微信", "sub", wrap=True))
+        titles.addWidget(Text("完成后推送微信", "h2"))
+        titles.addWidget(Text("一键日常完成后自动推送执行结果至微信", "sub", wrap=True))
         head.addLayout(titles, 1)
         column.addLayout(head)
 
@@ -114,7 +114,7 @@ class RunNotifyDialog(Floating):
         buttons.addStretch(1)
         buttons.addWidget(Button("取消", "secondary", on_click=self.reject))
         # Spins while the test goes out, then a check (Leo 2026-11-24).
-        self.test_button = ProgressButton("发测试", "secondary", "send", on_click=self._test)
+        self.test_button = ProgressButton("发送测试", "secondary", "send", on_click=self._test)
         buttons.addWidget(self.test_button)
         self.done_button = Button("完成", "primary", on_click=self._done)
         buttons.addWidget(self.done_button)

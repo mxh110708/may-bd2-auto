@@ -84,7 +84,7 @@ class QuickHuntTask(
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
         self.name = "快速狩猎"
-        self.description = "在每日结算选好难度，米饭和火把按 MAX，再按一键进行。"
+        self.description = "在每日结算中配置目标难度，将米饭与火把均设为 MAX 后点击一键进行。"
         self.icon = FluentIcon.GAME
 
         self.default_config.pop("执行快速狩猎", None)

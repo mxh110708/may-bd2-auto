@@ -69,7 +69,7 @@ class BargainLoopTask(MapAutomationTaskBase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "循环砍价"
-        self.description = "到第一章商人处：砍价 → 关闭商店，重复设定的次数，不买东西。"
+        self.description = "前往第一章商人处循环执行「砍价 → 关闭商店」，按设定次数运行，不购买任何商品。"
         self.icon = FluentIcon.SHOPPING_CART
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR

@@ -37,9 +37,9 @@ from src.utils import accounts
 
 STATE_TEXT = {run_log.DONE: "完成", run_log.FAIL: "失败", run_log.SKIP: "跳过"}
 PICTURE_KINDS = (
-    ("settle", "一键进行领到的", "每日结算"),
-    ("gacha", "抽到的", "白嫖抽抽乐"),
-    ("mail", "邮件领到的", "领取邮件"),
+    ("settle", "一键进行奖励", "每日结算"),
+    ("gacha", "免费抽抽乐结果", "免费抽抽乐"),
+    ("mail", "邮件领取结果", "领取邮件"),
 )
 
 
@@ -187,7 +187,7 @@ class ReportPage(Page):
         self._week_seconds = 0.0
 
         boxes, grid = grid_container(120, 12, 4, 104)
-        self.stat_tasks = self._stat(grid, "跑过的项目", "")
+        self.stat_tasks = self._stat(grid, "执行项目", "")
         self.stat_done = self._stat(grid, "完成", "ok")
         self.stat_fail = self._stat(grid, "失败", "bad")
         self.stat_runs = self._stat(grid, "执行次数", "")
@@ -197,8 +197,8 @@ class ReportPage(Page):
         empty_state(
             self.empty,
             "list-checks",
-            "今天还没跑过任务",
-            "每次跑完（一键日常、周常或单独执行）都会记在这里。",
+            "今日暂无运行记录",
+            "每次执行完成后（一键日常、周常或单独运行），结果将记录于此。",
         )
         self.body.addWidget(self.empty)
 
@@ -222,7 +222,7 @@ class ReportPage(Page):
             column = vbox(card, (16, 14, 16, 16), 10)
             head = hbox(None, (0, 0, 0, 0), 8)
             head.addWidget(Text(title, "h2"))
-            head.addWidget(Text(tf("{task} · 点图看大图", task=t(sub)), "muted"), 1)
+            head.addWidget(Text(tf("{task} · 点击查看大图", task=t(sub)), "muted"), 1)
             column.addLayout(head)
             box, picture_grid = grid_container(150, 10, 2, 96)
             column.addWidget(box)

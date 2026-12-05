@@ -203,13 +203,13 @@ def quick_hunt_steps(shell) -> list[Step]:
     return [
         Step(
             daily_item,
-            "快速狩猎有新设定",
-            "双倍时米饭打哪里，现在可以自己选，也能打狩猎场。设定在「任务设定」里。",
+            "快速狩猎新增设置",
+            "双倍活动期间的米饭刷取目标现支持自定义，也可选择狩猎场。可在「任务设置」中调整。",
         ),
         Step(
             rows,
             "双倍时米饭打哪里",
-            "每行选一个：金币、史莱姆或狩猎场，都用 MAX。已照你原本的设定开好，确认一下就好。",
+            "每行选择一项（金币、史莱姆或狩猎场），均按 MAX 执行。已沿用原有配置，核对即可。",
             before=lambda: shell.open_task("daily", "快速狩猎"),
         ),
     ]
@@ -228,12 +228,12 @@ def event_battle_steps(shell) -> list[Step]:
     return [
         Step(
             daily_item,
-            "活动战斗设定有更新",
-            "「只刷普通难度」改成默认不勾，挑战战斗会推到你选的最高关卡。设定在「任务设定」里。",
+            "活动战斗设置更新",
+            "「只刷普通难度」默认改为关闭，挑战战斗将推进至所选最高关卡。可在「任务设置」中调整。",
         ),
         Step(
             rows,
-            "活动战斗设定",
+            "活动战斗设置",
             "「只刷普通难度」已关掉，想只打普通战斗再打开。"
             "「挑战战斗最高关卡」可选第5、10、15关，推到后剩下的AP用快速战斗刷这一关。",
             before=lambda: shell.open_task("daily", "活动每日战斗"),
@@ -257,8 +257,8 @@ def stone_steps(shell) -> list[Step]:
     return [
         Step(
             daily_item,
-            "快速狩猎有新设定",
-            "火把打哪个属性的圣石，现在可以自己选。设定在「任务设定」里。",
+            "快速狩猎新增设置",
+            "火把刷取的圣石属性现支持自定义。可在「任务设置」中调整。",
         ),
         Step(
             stone_row,
@@ -361,12 +361,12 @@ def run_notify_steps(shell) -> list[Step]:
     return [
         Step(
             settings_item,
-            "跑完可以发到微信",
-            "一键完成日常跑完，可以把结果发到你自己的微信。默认关闭，设定在「设置」里。",
+            "支持完成后推送微信",
+            "一键日常完成后可将结果自动推送至微信。默认关闭，可在「设置」中开启。",
         ),
         Step(
             row,
-            "跑完发到微信",
+            "完成后推送微信",
             "开启右侧开关，按步骤用微信扫码获取 SendKey 并粘贴即可。",
             before=lambda: shell.navigate("settings"),
         ),
@@ -382,9 +382,9 @@ def schedule_steps(shell) -> list[Step]:
     return [
         Step(
             card,
-            "可以定时自动跑日常",
-            "在首页设定几点，时间到了就自动跑一键完成日常，工具没开也会自己打开。"
-            "默认关闭，点这张卡片设定。",
+            "支持定时自动运行日常",
+            "在首页设置时间后，到点将自动拉起程序并执行一键日常。"
+            "默认关闭，点击此卡片即可配置。",
             before=lambda: shell.navigate("home"),
         ),
     ]
@@ -410,7 +410,7 @@ def status_bar_steps(shell) -> list[Step]:
         Step(
             row,
             "游戏里显示执行状态",
-            "打开右边的开关就好。它不挡点击、截图拍不到，不会影响辨识。",
+            "开启右侧开关即可。悬浮条不遮挡点击且不会被截图捕获，不影响图像识别。",
             before=lambda: shell.navigate("settings"),
         ),
     ]
@@ -435,7 +435,7 @@ def favorites_steps(shell) -> list[Step]:
         Step(
             favorites_row,
             "打开收藏清单",
-            "点这里打开，斜线格就是可以取消收藏的。里面也有新规则的影片可以看。",
+            "点击此处打开，斜线标记为富余时可取消收藏的商品，内附视频说明。",
             before=lambda: shell.navigate("trade"),
         ),
     ]
@@ -464,7 +464,7 @@ def talos_steps(shell) -> list[Step]:
         Step(
             start_button,
             "在这里开始打",
-            "勾选要打的关，游戏停在主页时按这里就会照顺序打，打过的关会自己跳过。",
+            "勾选目标关卡后，在游戏主页点击此处即可按顺序自动挑战，已通关关卡将自动跳过。",
             before=lambda: shell.navigate("talos"),
         ),
     ]

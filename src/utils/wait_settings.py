@@ -41,7 +41,7 @@ class Setting:
 START_TIMEOUT = Setting(
     "start_timeout",
     "打开游戏最长等多久",
-    "等游戏视窗出现、等到能截图，各自最多等这么久",
+    "等待游戏窗口出现与等待可截图，各自最多等待此时长",
     180,
     60,
     600,

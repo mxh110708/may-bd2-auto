@@ -31,10 +31,10 @@ class WaitSettingsDialog(Floating):
         head = hbox(None, (0, 0, 0, 0), 12)
         head.addWidget(HeroIcon("clock", 40), 0, Qt.AlignTop)
         titles = vbox(None, (0, 0, 0, 0), 2)
-        titles.addWidget(Text("网络慢时的等待", "h2"))
+        titles.addWidget(Text("启动与登录超时", "h2"))
         titles.addWidget(
             Text(
-                "网络或电脑慢、常常等到超时的话调大。默认值已经偏保守，一般不用改。",
+                "若网络或电脑较慢导致频繁超时，可适当调大。默认值已较为保守，通常无需修改。",
                 "sub",
                 wrap=True,
             )

@@ -31,10 +31,10 @@ SIDES = {
     "10000001": ("原版", "gamepad-2"),
     "10000002": ("独立客户端", "thumbs-up"),
 }
-NOT_FOUND = "没找到，请选位置"
-PICK_FOLDER = "选位置"
-DOWNLOAD = "下载安装档"
-NO_GAME_HERE = "这里没有 BrownDust II.exe"
+NOT_FOUND = "未找到游戏，请手动选择目录"
+PICK_FOLDER = "选择目录"
+DOWNLOAD = "下载安装包"
+NO_GAME_HERE = "该目录中未找到 BrownDust II.exe"
 PICK_MS = 240
 BADGE_MS = 320
 PRESS_MS = 220

@@ -366,6 +366,86 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertIn("直接关闭", viewer_cs)
         self.assertIn("切回主桌面", viewer_cs)
 
+    def test_display_names_and_about_page_cleanup(self):
+        from src.ui.shell import about_page, data
+
+        shown = data.display_name("爛装强化分解")
+        self.assertNotIn("爛", shown)
+        self.assertNotIn("裝", shown)
+        self.assertEqual("低星装备强化分解", shown)
+
+        page = about_page.AboutPage(SimpleNamespace(about_tab=None))
+        self.assertFalse(hasattr(page, "notes_box"))
+        self.assertFalse(hasattr(page, "credit_rows"))
+        self.assertFalse(hasattr(page.portable_updater, "compare_table"))
+        self.assertFalse(hasattr(page.portable_updater, "history_table"))
+
+    def test_no_console_flash_and_legacy_background_silencing(self):
+        import subprocess
+
+        from src.compat import no_console_flash
+        from src.ui.shell.install import _silence_legacy_background
+
+        self.assertTrue(
+            no_console_flash.should_hide_console(
+                stdout=subprocess.PIPE,
+                stderr=None,
+                creationflags=0,
+                platform="win32",
+                has_console=False,
+            )
+        )
+        self.assertFalse(
+            no_console_flash.should_hide_console(
+                stdout=subprocess.PIPE,
+                stderr=None,
+                creationflags=0,
+                platform="win32",
+                has_console=True,
+            )
+        )
+        self.assertFalse(
+            no_console_flash.should_hide_console(
+                stdout=None,
+                stderr=None,
+                creationflags=0,
+                platform="win32",
+                has_console=False,
+            )
+        )
+        self.assertFalse(
+            no_console_flash.should_hide_console(
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                creationflags=no_console_flash.CREATE_NEW_CONSOLE,
+                platform="win32",
+                has_console=False,
+            )
+        )
+
+        update_timer = mock.Mock()
+        tab_timer = mock.Mock()
+        rotate_timer = mock.Mock()
+        status_bar = mock.Mock(rotateTimer=rotate_timer)
+        fake_window = SimpleNamespace(
+            update_check_timer=update_timer,
+            _schedule_update_check=mock.Mock(),
+            show_startup_version_change_notice=mock.Mock(),
+            main_window_config={"last_version": "0.5.0"},
+            version="0.5.1",
+            one_time_task_tab=SimpleNamespace(timer=tab_timer),
+            start_tab=SimpleNamespace(start_card=SimpleNamespace(status_bar=status_bar)),
+        )
+        _silence_legacy_background(fake_window)
+        update_timer.stop.assert_called_once()
+        tab_timer.stop.assert_called_once()
+        rotate_timer.stop.assert_called_once()
+        status_bar.hide.assert_called_once()
+        self.assertEqual("0.5.1", fake_window.main_window_config["last_version"])
+        self.assertIsNone(fake_window._schedule_update_check())
+        self.assertIsNone(fake_window.show_startup_version_change_notice())
+        self.assertIsNone(status_bar.show())
+
 
 if __name__ == "__main__":
     unittest.main()

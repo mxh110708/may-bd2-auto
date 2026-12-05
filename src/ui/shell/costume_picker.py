@@ -188,7 +188,7 @@ class ChosenSlot(QAbstractButton):
         self._hover = False
         self.setFixedSize(self.SIZE, self.SIZE + 22)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip(tf("把 {name} 移出", name=entry.label))
+        self.setToolTip(tf("移除 {name}", name=entry.label))
         self.clicked.connect(lambda: on_remove(entry.id))
 
     def enterEvent(self, event):
@@ -382,7 +382,7 @@ class CostumePicker(QWidget):
         column = vbox(self, (0, 0, 0, 0), 14)
 
         top = hbox(None, (0, 0, 0, 0), 12)
-        top.addWidget(Text("选择想要的服装", "h2"))
+        top.addWidget(Text("选择目标服装", "h2"))
         top.addStretch(1)
         column.addLayout(top)
 
@@ -468,11 +468,11 @@ class CostumePicker(QWidget):
     def _show(self) -> None:
         self.row.show_chosen(self.chosen)
         if getattr(self, "full_hint", False):
-            self.count.set_text(tf("最多选 {max} 套：先点上面的头像移出一套，再加新的", max=MAX_CHOSEN))
+            self.count.set_text(tf("最多选择 {max} 套：请先点击上方头像移除一套后再添加", max=MAX_CHOSEN))
             set_prop(self.count, "tone", "bad")
         else:
             self.count.set_text(
-                tf("已选 {n}/{max} 套 · 点头像移出，点下面的服装加入；结果里全部都有才停", n=len(self.chosen), max=MAX_CHOSEN)
+                tf("已选 {n}/{max} 套 · 点击上方头像可移除，点击下方列表可添加；同时抽中全部目标时停止", n=len(self.chosen), max=MAX_CHOSEN)
             )
             set_prop(self.count, "tone", "")
         chosen = set(self.chosen)
@@ -507,7 +507,7 @@ class CostumePicker(QWidget):
             group_column.addWidget(container)
             self.grid_column.addWidget(group)
             self.groups[star] = group
-        self.none = Text("没有符合的服装", "muted")
+        self.none = Text("未找到匹配的服装", "muted")
         self.none.hide()
         self.grid_column.addWidget(self.none)
         self.grid_column.addStretch(1)

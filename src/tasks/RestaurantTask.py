@@ -21,7 +21,7 @@ class RestaurantStoneTask(daily_settle.DailySettleMixin, _ClaimTaskBase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "领取常客圣石"
-        self.description = "每日结算 → 「格鲁菲餐厅」那一行按「结算」，领取常客带来的圣石。"
+        self.description = "前往每日结算页面，点击「格鲁菲餐厅」对应的「结算」按钮领取常客圣石。"
         self.icon = FluentIcon.SHOPPING_CART
 
     def run_claim(self) -> bool:

@@ -4934,3 +4934,108 @@ msgstr "Turn on the switch on the right, scan with WeChat to get your SendKey, a
 
 msgid "最小化时隐藏至右下角系统托盘，点击图标恢复窗口；桌面分身窗口同样生效且后台继续运行"
 msgstr "Hide to the system tray when minimized and click the icon to restore; Desktop Clone also stays running in the background"
+
+msgid "May BD2 Auto 已最小化至系统托盘，点击图标即可恢复窗口"
+msgstr "May BD2 Auto has been minimized to the system tray. Click the icon to restore the window."
+
+msgid "May BD2 Auto 测试"
+msgstr "May BD2 Auto Test"
+
+msgid "一键日常完成后可将结果自动推送至微信。默认关闭，可在「设置」中开启。"
+msgstr "Automatically push daily run results to WeChat upon completion. Off by default; enable it in Settings."
+
+msgid "一键日常完成后自动将执行结果推送至微信"
+msgstr "Automatically push daily run results to WeChat upon completion"
+
+msgid "不影响当前电脑使用，不占用键鼠"
+msgstr "Keep using your PC normally without losing mouse or keyboard control"
+
+msgid "仅发送完成项数、失败原因与耗时，不包含账号与电脑名称。免费版每日限 5 条，每天运行一次仅消耗 1 条。"
+msgstr "Only sends completed count, failure reasons, and duration — no account or PC names. Free plan allows 5 messages/day (1 per daily run)."
+
+msgid "任务勾选、运行次数与料理配置均在以下页面调整"
+msgstr "Configure task selections, run counts, and cooking options on these pages"
+
+msgid "使用微信扫码登录，按网页提示关注公众号"
+msgstr "Scan the QR code with WeChat to sign in and follow the official account as prompted"
+
+msgid "免费版每日限 5 条，每天执行一次仅消耗 1 条。仅发送完成项数、失败原因与耗时，不包含账号名称。"
+msgstr "Free plan allows 5 messages/day (1 per daily run). Only sends completed count, failure reasons, and duration — no account names."
+
+msgid "复制以 SCT 开头的 SendKey"
+msgstr "Copy the SendKey starting with SCT"
+
+msgid "完成后推送微信"
+msgstr "Push to WeChat on Finish"
+
+msgid "已识别 SendKey"
+msgstr "SendKey recognized"
+
+msgid "开启右侧开关即可。悬浮条不遮挡点击且不会被截图捕获，不影响图像识别。"
+msgstr "Turn on the switch on the right. The overlay does not block clicks or appear in screenshots, so image recognition is unaffected."
+
+msgid "微信收到测试消息后点击「完成」，后续每日运行结束将自动推送"
+msgstr "Click Done after receiving the test message in WeChat; future daily runs will push automatically"
+
+msgid "微信通知（完成后推送）"
+msgstr "WeChat Notifications (On Finish)"
+
+msgid "战场角色设置"
+msgstr "Field Character Setting"
+
+msgid "支持两种运行方式，均可在「首页」启动"
+msgstr "Two run modes are available, both launchable from Home"
+
+msgid "支持完成后推送微信"
+msgstr "WeChat Push on Finish Available"
+
+msgid "检查常用设置"
+msgstr "Review Common Settings"
+
+msgid "正在发送…"
+msgstr "Sending…"
+
+msgid "测试消息已发送，请在微信中查收"
+msgstr "Test message sent — please check WeChat"
+
+msgid "游戏位于前台运行，程序直接模拟操作"
+msgstr "Runs with the game in the foreground using direct input"
+
+msgid "游戏在独立分身窗口中运行，最小化也不会中断"
+msgstr "Runs the game in an isolated Desktop Clone window; minimizing will not interrupt it"
+
+msgid "点击下方按钮打开 Server酱 网站"
+msgstr "Click the button below to open the ServerChan website"
+
+msgid "粘贴至下方输入框并点击「发送测试」，微信收到消息即配置成功"
+msgstr "Paste it below and click Send Test; setup is complete once WeChat receives the message"
+
+msgid "若游戏未启动，将先提示并自动拉起"
+msgstr "Prompts and launches the game automatically if it is not running"
+
+msgid "跑图前请先在游戏内完成以下三项设置（{n}/3）"
+msgstr "Complete these three in-game settings before farming ({n}/3)"
+
+msgid "跑图设置"
+msgstr "Map Farming Settings"
+
+msgid "运行期间请勿操作鼠标与键盘"
+msgstr "Do not move the mouse or press keys while running"
+
+msgid "返回程序：左侧「设置」→「通知」→「完成后推送微信」，点击「设置」"
+msgstr "Return to the app: Settings -> Notifications -> Push to WeChat on Finish -> Configure"
+
+msgid "需 Windows 专业版及以上，配置方法见左侧「桌面分身」页"
+msgstr "Requires Windows Pro or higher; see Desktop Clone on the left for setup"
+
+msgid "首次使用建议先阅读以下说明"
+msgstr "Recommended quick guide for first-time users"
+
+msgid "版本信息与在线更新"
+msgstr "Version info and online updates"
+
+msgid "低星装备强化分解"
+msgstr "Upgrade & Dismantle Low-Rarity Gear"
+
+msgid "低星装备分解"
+msgstr "Dismantle Low-Rarity Gear"

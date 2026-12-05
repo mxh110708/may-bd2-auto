@@ -476,7 +476,7 @@ class PVPTask(BaseBD2Task):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "镜中之战"
-        self.description = "进行pvp自动战斗。"
+        self.description = "自动执行镜中之战 PVP 对战。"
         self.icon = FluentIcon.GAME
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
