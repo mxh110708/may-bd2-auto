@@ -348,31 +348,6 @@ def new_dailies_steps(shell) -> list[Step]:
     ]
 
 
-def run_notify_steps(shell) -> list[Step]:
-    """Leo 2026-10-22 「用戶引導甚麼的 都要做好」: 跑完通知 is new on 设置, off by
-    default."""
-
-    def settings_item():
-        return shell.sidebar.items.get("settings")
-
-    def row():
-        return getattr(shell.pages.get("settings"), "wechat_row", None)
-
-    return [
-        Step(
-            settings_item,
-            "支持完成后推送微信",
-            "一键日常完成后可将结果自动推送至微信。默认关闭，可在「设置」中开启。",
-        ),
-        Step(
-            row,
-            "完成后推送微信",
-            "开启右侧开关，按步骤用微信扫码获取 SendKey 并粘贴即可。",
-            before=lambda: shell.navigate("settings"),
-        ),
-    ]
-
-
 def schedule_steps(shell) -> list[Step]:
     """定时启动 is new on 首页, off by default (Leo 2026-10-22)."""
 
@@ -540,13 +515,6 @@ def show_new_dailies_notice(shell, on_done: Callable[[], None] = lambda: None) -
     return _show_once(shell, "DailyBatchTask", NEW_DAILIES_NOTICE_KEY, new_dailies_steps, on_done)
 
 
-def show_run_notify_notice(shell, on_done: Callable[[], None] = lambda: None) -> bool:
-    """Show 设置's new 跑完发到微信 once after this update."""
-    from src.tasks.DailyBatchTask import RUN_NOTIFY_NOTICE_KEY
-
-    return _show_once(shell, "DailyBatchTask", RUN_NOTIFY_NOTICE_KEY, run_notify_steps, on_done)
-
-
 def show_schedule_notice(shell, on_done: Callable[[], None] = lambda: None) -> bool:
     """Show 首页's new 定时启动 card once after this update."""
     from src.tasks.DailyBatchTask import SCHEDULE_NOTICE_KEY
@@ -577,7 +545,6 @@ NOTICES = (
     show_stone_notice,
     show_skill_interval_notice,
     show_close_game_notice,
-    show_run_notify_notice,
     show_schedule_notice,
     show_status_bar_notice,
 )

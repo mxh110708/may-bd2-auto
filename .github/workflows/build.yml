@@ -74,7 +74,7 @@ jobs:
             tests.test_launcher_update `
             tests.test_problem_reads `
             tests.test_run_log `
-            tests.test_run_notify `
+            tests.test_disk_cleanup `
             tests.test_story_in_clone `
             tests.test_theme_reveal `
             tests.test_tray_minimize `

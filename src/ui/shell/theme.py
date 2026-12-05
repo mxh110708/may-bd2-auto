@@ -285,7 +285,7 @@ SIZES = {
 
 
 FONT_SCALES = ("small", "medium", "large")
-FONT_SCALE_LABELS = {"small": "标准", "medium": "偏大", "large": "大号"}
+FONT_SCALE_LABELS = {"small": "小号", "medium": "标准", "large": "大号"}
 FONT_SCALE_DELTAS = {"small": 0, "medium": 2, "large": 4}
 DEFAULT_FONT_SCALE = "medium"
 

@@ -740,10 +740,6 @@ class AutoLoginTask(BaseBD2Task):
             "一键日常/周常仍在等待登录完成，请检查游戏画面。",
             notify=True,
         )
-        # Nobody may be at the PC (定时启动): the 跑完通知 says so too.
-        from src.utils import run_notify
-
-        run_notify.after_problem(run_notify.LOGIN_STUCK)
         return False
 
     def _gated_batch_waiting(self) -> bool:

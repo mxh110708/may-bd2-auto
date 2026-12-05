@@ -212,7 +212,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = LABEL
-        self.description = "特别无限抽抽乐：循环重抽直至满足目标服装或 SSR 数量条件后自动停止提醒，绝不会自动确认购买。"
+        self.description = "特别无限抽抽乐：循环重抽直至满足目标服装或 UR 数量条件后自动停止提醒，绝不会自动确认购买。"
         self.icon = FluentIcon.GAME
         self.group_name = "活动"
         self.group_icon = FluentIcon.CALENDAR
@@ -228,7 +228,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         self.config_description.update(
             {
                 WANTED_KEY: "在无限抽抽乐页选的服装；结果里全部都有才停。",
-                MIN_SSR_KEY: "结果里至少几张 SSR（5★）才停；0 = 不看 SSR。",
+                MIN_SSR_KEY: "结果中至少包含几张 UR（5★）时停止；0 表示不限 UR 数量。",
                 MAX_DRAWS_KEY: "最多再抽几次，到了就停下。",
             }
         )
@@ -413,7 +413,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def run(self):
         goal = self.goal()
         if goal.empty:
-            message = "无限抽抽乐：还没设定要抽到什么（想要的服装或最少 SSR 数量），没有开始。"
+            message = "无限抽抽乐：尚未设置目标服装或最少 UR 数量，未启动。"
             self.info_set("状态", message)
             self.log_warning(message, notify=True)
             return False
@@ -570,14 +570,14 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         if goal.wanted:
             parts.append("、".join(gacha.costume_label(c, self._traditional()) for c in goal.wanted))
         if goal.min_ssr:
-            parts.append(f"SSR 至少 {goal.min_ssr} 张")
+            parts.append(f"UR 至少 {goal.min_ssr} 张")
         return " + ".join(parts)
 
     def _note_page(self, page: gacha.Page, verdict: gacha.Verdict, goal: gacha.Goal) -> None:
         got = sum(1 for f in verdict.found if f.sure)
-        line = f"第 {self.draws + 1} 次结果：SSR {verdict.ssr} 张（{page.stars_line()}）"
+        line = f"第 {self.draws + 1} 次结果：UR {verdict.ssr} 张（{page.stars_line()}）"
         if goal.wanted:
-            line += f"，想要的服装 {got}/{len(goal.wanted)}" if verdict.found else "，SSR 不够没比服装"
+            line += f"，目标服装 {got}/{len(goal.wanted)}" if verdict.found else "，UR 数量不足，跳过服装匹配"
         self.last_page_line = line
         self.info_set("上次结果", line)
         self.log_info(f"{LABEL}：{line}")
@@ -595,7 +595,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         where = [
             f"第 {f.card + 1} 张 {gacha.costume_label(f.costume, self._traditional())}" for f in verdict.found if f.sure
         ]
-        detail = f"SSR {verdict.ssr} 张" + (f"，{'、'.join(where)}" if where else "")
+        detail = f"UR {verdict.ssr} 张" + (f"，{'、'.join(where)}" if where else "")
         message = f"无限抽抽乐抽到了（再抽 {self.draws} 次）：{detail}。请自己确认结果，要买就自己按购买。"
         self.got_it = True  # the capsule says 「抽取完成」
         self.info_set("状态", message)

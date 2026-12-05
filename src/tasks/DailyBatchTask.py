@@ -73,9 +73,6 @@ CLOSE_CLONE_HOW_OPTIONS = (CLOSE_CLONE_JUST, CLOSE_CLONE_MOVE)
 CLOSE_CLONE_NOTE = "跑完了，照设定关闭桌面分身"
 # The 结算 report and the 跑完通知 go out first.
 CLOSE_CLONE_DELAY_SECONDS = 5.0
-# 跑完通知 (设置 page) shown once to players from before it (Leo 2026-10-22
-# 「用戶引導甚麼的 都要做好」); new installs are not asked.
-RUN_NOTIFY_NOTICE_KEY = "_跑完通知新设定提示"
 # 定时启动 (首页) likewise (Leo 2026-10-22, release handover: 「新功能要跳窗」).
 SCHEDULE_NOTICE_KEY = "_定时启动新设定提示"
 # 游戏里显示执行状态 (设置) likewise (Leo 2026-10-28 「預設關閉 但是更新後要提示用戶
@@ -302,7 +299,6 @@ class ChildBatchTask(BaseTask):
                 "完成日常后自动关机": False,
                 CLOSE_GAME_NOTICE_KEY: False,
                 NEW_DAILIES_NOTICE_KEY: False,
-                RUN_NOTIFY_NOTICE_KEY: False,
                 SCHEDULE_NOTICE_KEY: False,
                 STATUS_BAR_NOTICE_KEY: False,
                 # Ticked on 首页 (src/ui/shell/autorun.py, Leo 2026-10-09).
@@ -1447,8 +1443,6 @@ class DailyBatchTask(ChildBatchTask):
             self.config[CLOSE_GAME_NOTICE_KEY] = True
         if own and any(key not in own for key in NEW_DAILIES):
             self.config[NEW_DAILIES_NOTICE_KEY] = True
-        if own and RUN_NOTIFY_NOTICE_KEY not in own:
-            self.config[RUN_NOTIFY_NOTICE_KEY] = True
         if own and SCHEDULE_NOTICE_KEY not in own:
             self.config[SCHEDULE_NOTICE_KEY] = True
         if own and STATUS_BAR_NOTICE_KEY not in own:
@@ -1502,7 +1496,6 @@ class WeeklyBatchTask(ChildBatchTask):
             CLOSE_GAME_KEY,
             CLOSE_GAME_NOTICE_KEY,
             NEW_DAILIES_NOTICE_KEY,
-            RUN_NOTIFY_NOTICE_KEY,
             SCHEDULE_NOTICE_KEY,
             STATUS_BAR_NOTICE_KEY,
             "完成日常后自动关机",

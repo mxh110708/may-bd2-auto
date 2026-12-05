@@ -38,7 +38,6 @@ ROOT = Path(__file__).resolve().parents[3]
 GUIDE_DIR = ROOT / "assets" / "ui" / "guide"
 # Remembers that the guide was opened once, so the sidebar stops pointing at it.
 SEEN_FILE = ROOT / "configs" / "ui_guide.json"
-WECHAT_NOTE = "免费版每日限 5 条，每天执行一次仅消耗 1 条。仅发送完成项数、失败原因与耗时，不包含账号名称。"
 
 
 def picture_path(name: str) -> str:
@@ -293,7 +292,7 @@ class GuidePage(Page):
     time, tabs for the three topics on top, arrows and dots under it."""
 
     interval = 60000
-    TOPICS = (("wechat", "微信通知"), ("start", "开始跑日常"), ("map", "跑图设置"))
+    TOPICS = (("start", "开始跑日常"), ("map", "跑图设置"))
 
     def __init__(self, navigate: Callable[[str], None] | None = None, sidebar=None):
         super().__init__("shellGuide", "使用说明", "首次使用建议先阅读以下说明")
@@ -303,14 +302,13 @@ class GuidePage(Page):
 
         self.tabs = Segmented(
             [key for key, _label in self.TOPICS],
-            "wechat",
+            "start",
             labels=dict(self.TOPICS),
         )
         self.tabs.changed.connect(self._show_topic)
         self.body.addWidget(self.tabs, 0, Qt.AlignLeft)
 
         self.slides = Slides()
-        self._build_wechat()
         self._build_start()
         self._build_map()
         self.body.addWidget(self.slides, 1)
@@ -391,52 +389,7 @@ class GuidePage(Page):
         if self._navigate is not None:
             self._navigate(key)
 
-    # ---------------------------------------------------------- 1 微信通知
-
-    def _build_wechat(self) -> None:
-        """跑完通知 (src/utils/run_notify.py): where to get a Server酱 SendKey
-        and where it goes; the setup window in 设置 has the same steps."""
-        column = self._category(
-            "wechat",
-            "send",
-            "微信通知（完成后推送）",
-            "一键日常完成后自动将执行结果推送至微信",
-            "新",
-            "run",
-        )
-        self._numbered(
-            column,
-            (
-                "打开 Server酱 网站：sct.ftqq.com/sendkey",
-                "使用微信扫码登录，按网页提示关注公众号",
-                "复制以 SCT 开头的 SendKey",
-                "返回程序：左侧「设置」→「通知」→「完成后推送微信」，点击「设置」",
-                "粘贴 SendKey，点击「发送测试」",
-                "微信收到测试消息后点击「完成」，后续每日运行结束将自动推送",
-            ),
-        )
-        buttons = hbox(None, (36, 2, 0, 0), 8)
-        buttons.addWidget(
-            Button("打开 Server酱 网站", "secondary", "external-link", "sm", on_click=self._site)
-        )
-        buttons.addWidget(
-            Button("去设置", "secondary", "settings", "sm", on_click=lambda: self._go("settings"))
-        )
-        buttons.addStretch(1)
-        column.addLayout(buttons)
-        column.addWidget(Text(WECHAT_NOTE, "muted", wrap=True))
-        column.addStretch(1)
-
-    @staticmethod
-    def _site() -> None:
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-
-        from src.utils import run_notify
-
-        QDesktopServices.openUrl(QUrl(run_notify.SITE))
-
-    # ---------------------------------------------------------- 2 开始跑
+    # ---------------------------------------------------------- 1 开始跑
 
     def _build_start(self) -> None:
         column = self._category("start", "play", "开始跑日常", "支持两种运行方式，均可在「首页」启动")

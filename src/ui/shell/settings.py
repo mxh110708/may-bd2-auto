@@ -31,7 +31,7 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.utils import game_sound, game_status_bar, run_notify, tray_mode, wait_settings
+from src.utils import game_sound, game_status_bar, tray_mode, wait_settings
 
 # Each language in its own words.  The project's texts are written in
 # Simplified Chinese (Traditional is converted); English, Japanese and Korean
@@ -284,8 +284,6 @@ class SettingsPage(Page):
                 control=self.notify_toggle,
             )
         )
-        notify.addWidget(Separator(indent=ROW_INDENT))
-        self._build_wechat(notify)
 
         self._build_hotkeys()
 
@@ -393,7 +391,7 @@ class SettingsPage(Page):
             HubRow(
                 "scroll-text",
                 "日志文件夹",
-                "查看运行日志与崩溃记录文件",
+                "查看运行日志与崩溃记录文件（每次启动自动清理 15 天前文件）",
                 on_click=actions.open_logs,
             )
         )
@@ -402,66 +400,11 @@ class SettingsPage(Page):
             HubRow(
                 "image",
                 "截图文件夹",
-                "查看结算截图与问题诊断截图",
+                "查看结算截图与问题诊断截图（每次启动自动清理 15 天前文件）",
                 on_click=lambda: actions.open_folder("screenshots"),
             )
         )
         self.body.addStretch(1)
-
-    def _build_wechat(self, column) -> None:
-        """跑完通知 (src/utils/run_notify.py, Leo 2026-10-22): off by default; 设定
-        opens the steps to get a Server酱 SendKey."""
-        self.wechat_toggle = Toggle(self._wechat_on())
-        self.wechat_toggle.toggled.connect(self._set_wechat)
-        self.wechat_setup = Button("设置", "secondary", size="sm", on_click=self._setup_wechat)
-        controls = QWidget()
-        row = hbox(controls, (0, 0, 0, 0), 10)
-        row.addWidget(self.wechat_setup)
-        row.addWidget(self.wechat_toggle)
-        self.wechat_row = HubRow("send", "完成后推送微信", "", control=controls)
-        column.addWidget(self.wechat_row)
-        self._show_wechat()
-
-    @staticmethod
-    def _wechat_on() -> bool:
-        return run_notify.enabled() and run_notify.valid(run_notify.sendkey())
-
-    def _show_wechat(self) -> None:
-        key = run_notify.sendkey()
-        if not run_notify.valid(key):
-            self.wechat_row.set_sub("一键日常完成后自动推送执行结果至微信")
-            return
-        at, error = run_notify.last_result()
-        parts = [f"SendKey {run_notify.masked(key)}"]
-        if at is not None:
-            from datetime import datetime
-
-            when = datetime.fromtimestamp(at).strftime("%m/%d %H:%M")
-            if error:
-                parts.append(tf("{when} 没送出：{why}", when=when, why=t(error)))
-            else:
-                parts.append(tf("{when} 已送达", when=when))
-        self.wechat_row.set_sub(" · ".join(parts))
-
-    def _set_wechat(self, on: bool) -> None:
-        if on and not run_notify.valid(run_notify.sendkey()):
-            if not self._setup_wechat():
-                self.wechat_toggle.set_checked_quietly(False)
-            return
-        run_notify.set_enabled(on)
-        self._show_wechat()
-
-    def _setup_wechat(self) -> bool:
-        from src.ui.shell import run_notify_dialog
-
-        key = run_notify_dialog.ask(self.window(), run_notify.sendkey())
-        if key is None:
-            return False
-        run_notify.set_sendkey(key)
-        run_notify.set_enabled(True)
-        self.wechat_toggle.set_checked_quietly(True)
-        self._show_wechat()
-        return True
 
     def _build_hotkeys(self) -> None:
         """暂停、停止两个键（Leo 2026-10-09，F6~F12，不能重复；
@@ -532,7 +475,7 @@ class SettingsPage(Page):
             "应用到系统", "secondary", "sparkles", size="sm", on_click=self._apply_clone_boost
         )
         self.clone_boost_row = HubRow(
-            "gauge",
+            "zap",
             "系统级流畅度优化",
             "可选：按当前档位写入 Windows 远程桌面 GPU 硬件编码与帧率上限（需管理员权限，还原分身时自动恢复）",
             control=self.clone_boost_button,
@@ -682,8 +625,6 @@ class SettingsPage(Page):
         self.move_switch.set_value(move_mode(), quiet=True)
         self.version_button.setText(t(version_button_text()))
         self.wait_row.set_sub(self._waits_text())
-        self.wechat_toggle.set_checked_quietly(self._wechat_on())
-        self._show_wechat()
         login = data.task_by_class_name("AutoLoginTask")
         if self.login_toggle is not None and login is not None:
             self.login_toggle.set_checked_quietly(bool(getattr(login, "enabled", False)))

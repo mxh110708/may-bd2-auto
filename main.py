@@ -195,6 +195,12 @@ if __name__ == "__main__":
         use_ascii_paths()
         quiet_pyside_source_scan()
 
+        # Prevent any startup or background CLI subprocess (ver, pip, git,
+        # schtasks, nvidia-smi, etc.) from flashing a CMD window under pythonw.exe.
+        from src.compat.no_console_flash import install_no_console_flash
+
+        install_no_console_flash()
+
         # 以管理员身份启动：Windows 确认一次，取代 ok-script 的「需要管理员权限」
         # 对话框（Leo, 2026-10-03）。桌面分身里不问。
         from src.compat.elevate import relaunch_as_admin

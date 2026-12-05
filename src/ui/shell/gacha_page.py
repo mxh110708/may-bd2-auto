@@ -88,7 +88,7 @@ class GachaPage(Page):
         self.body.addWidget(
             _grid(
                 [
-                    SmallCard("star", "SSR 至少", self.ssr, "张"),
+                    SmallCard("star", "UR 至少", self.ssr, "张"),
                     SmallCard("refresh-cw", "最多重抽", self.max_draws, "次"),
                     SmallCard("eye", "游戏内悬浮条", self.bar_toggle),
                 ],
@@ -99,8 +99,8 @@ class GachaPage(Page):
         # 要知道 as three short chips (「也不需要那麼多小字」).
         chips = hbox(None, (4, 2, 4, 0), 22)
         # Leo 2026-12-04 「ssr至少 和 選中的服裝 兩個都滿足 才會停下」 (judge() is AND).
-        both = Chip("list-checks", t("需同时满足目标服装与 SSR 数量条件"))
-        both.setToolTip(t("SSR 设为「不限」时仅检测服装；未选择服装时仅检测 SSR 数量"))
+        both = Chip("list-checks", t("需同时满足目标服装与 UR 数量条件"))
+        both.setToolTip(t("UR 设为「不限」时仅检测服装；未选择服装时仅检测 UR 数量"))
         chips.addWidget(both)
         chips.addWidget(Chip("play", t("请先停留在抽抽乐结果页再启动")))
         chips.addWidget(Chip("shopping-cart", t("不会自动确认购买")))
@@ -257,7 +257,7 @@ class GachaPage(Page):
             text = " · ".join(p for p in (f"{t('已重抽')} {done}" if done else "", line) if p)
         else:
             set_pill(self.state, t("未运行"))
-            self.start_button.set_label("开始抽取" if self._ready() else "先选服装或 SSR 张数")
+            self.start_button.set_label("开始抽取" if self._ready() else "先选服装或 UR 张数")
             self.start_button.set_kind("primary")
             self.start_button.set_icon_name("play")
             self.start_button.setEnabled(task is not None and self._ready() and actions.can_start())

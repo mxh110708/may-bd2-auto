@@ -290,21 +290,7 @@ def finish(ended: str) -> dict | None:
                 _log_row(row, report.get("label"))
         saved = copy.deepcopy(report)
     _save(saved)
-    _notify(saved)
     return saved
-
-
-def _notify(report: dict) -> None:
-    """跑完通知 for 一键完成日常 however its report ends, also one 定时启动
-    wrote for a run that never got going (Leo 2026-10-22 「有問題也要說」)."""
-    if report.get("label") != DAILY_LABEL:
-        return
-    try:
-        from src.utils import run_notify
-
-        run_notify.after_run(report)
-    except Exception as exc:  # never let the message break a run
-        logger.error(f"run notify failed: {exc}")
 
 
 def active() -> dict | None:

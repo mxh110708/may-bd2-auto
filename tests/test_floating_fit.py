@@ -81,23 +81,6 @@ class FloatingFitTest(unittest.TestCase):
                     self.theme.set_theme_mode(mode)
                     yield
 
-    def test_run_notify_with_each_message(self):
-        from src.ui.shell.run_notify_dialog import SENDING, RunNotifyDialog
-
-        for _ in self._each_look():
-            dialog = self._open(lambda host: RunNotifyDialog("", host))
-            self.assertEqual([], problems(dialog.panel))
-            for step in (
-                lambda: dialog.edit.setText("abc"),
-                lambda: dialog.edit.setText("SCT1234567890abcdef"),
-                lambda: dialog._say(SENDING),
-                lambda: dialog._show_test("发不出去：连不上 Server酱，看看网络，或者过几分钟再试"),
-            ):
-                step()
-                self.settle()
-                self.assertEqual([], problems(dialog.panel))
-            dialog.close()
-
     def test_skill_interval(self):
         from src.ui.shell.skill_interval_dialog import SkillIntervalDialog
 

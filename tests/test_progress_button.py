@@ -232,32 +232,6 @@ class AboutPageCheckTest(unittest.TestCase):
         self.assertEqual(page.check_button.check_drawn.target, 0.0)
 
 
-class RunNotifyTestButtonTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.app = QApplication.instance() or QApplication([])
-
-    def test_test_message_spins_then_check_or_back(self):
-        from src.ui.shell import run_notify_dialog
-
-        dialog = run_notify_dialog.RunNotifyDialog("")
-        self.addCleanup(dialog.deleteLater)
-        with (
-            mock.patch.object(run_notify_dialog.run_notify, "valid", return_value=True),
-            mock.patch("threading.Thread"),
-        ):
-            dialog._test()
-            self.assertEqual(dialog.test_button.state, BUSY)
-            dialog._show_test("")
-            _wait(progress_button.MIN_BUSY_MS + 80)
-            self.assertEqual(dialog.test_button.state, OK)
-            dialog.test_button.reset()
-            dialog._test()
-            _wait(progress_button.MIN_BUSY_MS + 50)
-            dialog._show_test("发送失败")
-            self.assertEqual(dialog.test_button.state, IDLE)
-
-
 class ProblemButtonsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

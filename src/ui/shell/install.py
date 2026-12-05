@@ -376,9 +376,9 @@ def _silence_legacy_background(window) -> None:
     """Stop ok-script's hidden legacy update checks, dialogs and polling timers.
 
     Without this, ok's hidden MainWindow schedules a PyAppify update check 30 s
-    after startup (which can locate and spawn MayBD2Auto.exe in the background),
-    keeps hidden TaskTab 1-second timers running, and lets legacy StartCard
-    status bars or version-change copyright dialogs flash while idle.
+    after startup, keeps hidden TaskTab 1-second timers and StartCard's 100 ms
+    hotkey thread running, lets legacy StartCard status bars or copyright
+    dialogs flash, and emits idle 'Game Exited' popups when no task is active.
     """
     timer = getattr(window, "update_check_timer", None)
     if timer is not None and hasattr(timer, "stop"):
@@ -386,7 +386,24 @@ def _silence_legacy_background(window) -> None:
             timer.stop()
         except Exception:
             pass
-    for attr in ("_schedule_update_check", "show_startup_version_change_notice"):
+
+    try:
+        from ok.core.events import communicate
+    except Exception:
+        communicate = None
+
+    old_copyright = getattr(window, "show_update_copyright", None)
+    if communicate is not None and callable(old_copyright):
+        try:
+            communicate.copyright.disconnect(old_copyright)
+        except Exception:
+            pass
+
+    for attr in (
+        "_schedule_update_check",
+        "show_startup_version_change_notice",
+        "show_update_copyright",
+    ):
         if hasattr(window, attr):
             try:
                 setattr(window, attr, _noop)
@@ -401,29 +418,127 @@ def _silence_legacy_background(window) -> None:
         except Exception:
             pass
 
-    for tab_name in ("one_time_task_tab", "trigger_task_tab", "schedule_tab", "task_tab"):
+    about_tab = getattr(window, "about_tab", None)
+    if about_tab is not None:
+        if hasattr(about_tab, "check_for_updates"):
+            try:
+                about_tab.check_for_updates = _noop
+            except Exception:
+                pass
+        update_card = getattr(about_tab, "update_card", None)
+        if update_card is not None and hasattr(update_card, "check_for_updates"):
+            try:
+                update_card.check_for_updates = _noop
+            except Exception:
+                pass
+
+    legacy_tabs = []
+    for tab_name in (
+        "onetime_tab",
+        "trigger_tab",
+        "schedule_tab",
+        "one_time_task_tab",
+        "trigger_task_tab",
+        "task_tab",
+    ):
         tab = getattr(window, tab_name, None)
+        if tab is not None:
+            legacy_tabs.append(tab)
+    grouped = getattr(window, "grouped_task_tabs", None)
+    if isinstance(grouped, (list, tuple)):
+        legacy_tabs.extend(t for t in grouped if t is not None)
+    imported = getattr(window, "imported_tabs", None)
+    if isinstance(imported, dict):
+        legacy_tabs.extend(t for t in imported.values() if t is not None)
+
+    for tab in legacy_tabs:
         tab_timer = getattr(tab, "timer", None)
         if tab_timer is not None and hasattr(tab_timer, "stop"):
             try:
                 tab_timer.stop()
             except Exception:
                 pass
-
-    start_card = getattr(getattr(window, "start_tab", None), "start_card", None)
-    status_bar = getattr(start_card, "status_bar", None)
-    if status_bar is not None:
-        rotate = getattr(status_bar, "rotateTimer", None)
-        if rotate is not None and hasattr(rotate, "stop"):
+        schedule_manager = getattr(tab, "schedule_manager", None)
+        stop_sync = getattr(schedule_manager, "stop_background_sync", None)
+        if callable(stop_sync):
             try:
-                rotate.stop()
+                stop_sync()
             except Exception:
                 pass
-        try:
-            status_bar.hide()
-            status_bar.show = _noop
-        except Exception:
-            pass
+
+    start_card = getattr(getattr(window, "start_tab", None), "start_card", None)
+    if start_card is not None:
+        status_bar = getattr(start_card, "status_bar", None)
+        if status_bar is not None:
+            rotate = getattr(status_bar, "rotateTimer", None)
+            if rotate is not None and hasattr(rotate, "stop"):
+                try:
+                    rotate.stop()
+                except Exception:
+                    pass
+            try:
+                status_bar.hide()
+                status_bar.show = _noop
+            except Exception:
+                pass
+
+        if communicate is not None:
+            for sig_name, slot_name in (
+                ("window", "update_status"),
+                ("executor_paused", "update_status"),
+                ("task", "update_task"),
+            ):
+                sig = getattr(communicate, sig_name, None)
+                slot = getattr(start_card, slot_name, None)
+                if sig is not None and callable(slot):
+                    try:
+                        sig.disconnect(slot)
+                    except Exception:
+                        pass
+
+        for attr in ("check_hotkey", "update_status", "update_task"):
+            if hasattr(start_card, attr):
+                try:
+                    setattr(start_card, attr, _noop)
+                except Exception:
+                    pass
+
+        handler = getattr(start_card, "handler", None)
+        stop_handler = getattr(handler, "stop", None)
+        if callable(stop_handler):
+            try:
+                stop_handler()
+            except Exception:
+                pass
+
+    _guard_idle_notifications(window)
+
+
+def _guard_idle_notifications(window) -> None:
+    """Suppress spurious idle 'Game Exited' popups when no task is running."""
+    orig = getattr(window, "show_notification", None)
+    if not callable(orig) or getattr(orig, "_may_bd2_idle_notify_guard", None) is True:
+        return
+
+    def guarded_show_notification(
+        message,
+        title=None,
+        error=False,
+        tray=False,
+        show_tab=None,
+        params=None,
+        images=None,
+    ):
+        if message == "Game Exited" and not data.busy() and not data.waiting_for_login():
+            logger.info("suppressed idle 'Game Exited' notification")
+            return None
+        return orig(message, title, error, tray, show_tab, params, images)
+
+    guarded_show_notification._may_bd2_idle_notify_guard = True
+    try:
+        window.show_notification = guarded_show_notification
+    except Exception:
+        pass
 
 
 def _tidy_title_bar(window) -> None:

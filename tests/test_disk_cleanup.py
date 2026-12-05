@@ -19,6 +19,7 @@ class DiskCleanupTest(unittest.TestCase):
 
     def _file(self, relative: str, size: int, age_days: float = 0) -> Path:
         path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * size)
         stamp = time.time() - age_days * 86400
         os.utime(path, (stamp, stamp))
@@ -51,3 +52,26 @@ class DiskCleanupTest(unittest.TestCase):
         path = self._file("logs/dependency_guard.log", disk_cleanup.GUARD_LOG_MAX_BYTES + 10)
         disk_cleanup.clean_up(self.root)
         self.assertEqual(disk_cleanup.GUARD_LOG_MAX_BYTES // 2, path.stat().st_size)
+
+    def test_logs_and_screenshots_older_than_15_days_are_removed(self):
+        current = self._file("logs/crash-current.log", 128, 20)
+        expired_log = self._file("logs/ok-bd2.log.2026-10-01", 256, 16)
+        expired_crash = self._file("logs/crash-20261001-010101.log", 512, 16)
+        fresh_log = self._file("logs/ok-bd2.log.2026-12-01", 256, 14)
+
+        expired_shot = self._file("screenshots/old.png", 100, 16)
+        expired_nested = self._file("screenshots/run_report/2026-10-01/item.png", 100, 18)
+        fresh_nested = self._file("screenshots/run_report/2026-12-01/item.png", 100, 10)
+
+        disk_cleanup.clean_up(self.root, current_crash_log=current)
+
+        self.assertTrue(current.exists())
+        self.assertFalse(expired_log.exists())
+        self.assertFalse(expired_crash.exists())
+        self.assertTrue(fresh_log.exists())
+
+        self.assertFalse(expired_shot.exists())
+        self.assertFalse(expired_nested.exists())
+        self.assertFalse(expired_nested.parent.exists())
+        self.assertTrue(fresh_nested.exists())
+        self.assertTrue((self.root / "screenshots").is_dir())

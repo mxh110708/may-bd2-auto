@@ -322,6 +322,14 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
     def test_font_scale_tiers_live_qss_and_persistence(self):
         from src.ui.shell import theme
 
+        self.assertEqual(("small", "medium", "large"), theme.FONT_SCALES)
+        self.assertEqual("medium", theme.DEFAULT_FONT_SCALE)
+        self.assertEqual(
+            {"small": "小号", "medium": "标准", "large": "大号"},
+            theme.FONT_SCALE_LABELS,
+        )
+        self.assertEqual(2, theme.FONT_SCALE_DELTAS["medium"])
+
         old_scale = theme.font_scale()
         self.addCleanup(theme.set_font_scale, old_scale)
 
@@ -380,16 +388,69 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertFalse(hasattr(page.portable_updater, "compare_table"))
         self.assertFalse(hasattr(page.portable_updater, "history_table"))
 
+    def test_all_shell_icons_exist_and_wechat_removed(self):
+        import re
+
+        from src.ui.shell import guide_page, icons, settings
+
+        available = {p.stem for p in icons.ICON_DIR.glob("*.svg")}
+        missing = []
+        for py_file in (REPO / "src" / "ui" / "shell").glob("*.py"):
+            source = py_file.read_text(encoding="utf-8")
+            for match in re.finditer(
+                r"(?:HubRow|IconTile|IconLabel|Tile|SmallCard|Chip)\(\s*[\"']([a-z0-9-]+)[\"']",
+                source,
+            ):
+                if match.group(1) not in available:
+                    missing.append((py_file.name, match.group(1)))
+        self.assertEqual([], missing, f"Missing SVG icons: {missing}")
+
+        self.assertFalse((REPO / "src" / "utils" / "run_notify.py").exists())
+        self.assertFalse((REPO / "src" / "ui" / "shell" / "run_notify_dialog.py").exists())
+        self.assertEqual("start", guide_page.GuidePage.TOPICS[0][0])
+        self.assertNotIn("wechat", [key for key, _label in guide_page.GuidePage.TOPICS])
+
+        page = settings.SettingsPage(SimpleNamespace())
+        self.assertFalse(hasattr(page, "wechat_row"))
+        self.assertFalse(hasattr(page, "wechat_toggle"))
+        page.close()
+
     def test_no_console_flash_and_legacy_background_silencing(self):
         import subprocess
 
         from src.compat import no_console_flash
+        from src.ui.shell import data
         from src.ui.shell.install import _silence_legacy_background
 
         self.assertTrue(
             no_console_flash.should_hide_console(
                 stdout=subprocess.PIPE,
                 stderr=None,
+                creationflags=0,
+                platform="win32",
+                has_console=False,
+            )
+        )
+        self.assertTrue(
+            no_console_flash.should_hide_console(
+                stdin=subprocess.PIPE,
+                creationflags=0,
+                platform="win32",
+                has_console=False,
+            )
+        )
+        self.assertTrue(
+            no_console_flash.should_hide_console(
+                args="ver",
+                shell=True,
+                creationflags=0,
+                platform="win32",
+                has_console=False,
+            )
+        )
+        self.assertTrue(
+            no_console_flash.should_hide_console(
+                args=["schtasks", "/Query"],
                 creationflags=0,
                 platform="win32",
                 has_console=False,
@@ -406,6 +467,7 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         )
         self.assertFalse(
             no_console_flash.should_hide_console(
+                args=["D:\\Games\\BrownDust II.exe"],
                 stdout=None,
                 stderr=None,
                 creationflags=0,
@@ -424,27 +486,61 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         )
 
         update_timer = mock.Mock()
-        tab_timer = mock.Mock()
+        onetime_timer = mock.Mock()
+        trigger_timer = mock.Mock()
+        grouped_timer = mock.Mock()
         rotate_timer = mock.Mock()
+        start_handler = mock.Mock()
         status_bar = mock.Mock(rotateTimer=rotate_timer)
+        update_card = SimpleNamespace(check_for_updates=mock.Mock())
+        about_tab = SimpleNamespace(check_for_updates=mock.Mock(), update_card=update_card)
+        orig_notify = mock.Mock()
         fake_window = SimpleNamespace(
             update_check_timer=update_timer,
             _schedule_update_check=mock.Mock(),
             show_startup_version_change_notice=mock.Mock(),
+            show_update_copyright=mock.Mock(),
+            show_notification=orig_notify,
             main_window_config={"last_version": "0.5.0"},
-            version="0.5.1",
-            one_time_task_tab=SimpleNamespace(timer=tab_timer),
-            start_tab=SimpleNamespace(start_card=SimpleNamespace(status_bar=status_bar)),
+            version="0.5.3",
+            about_tab=about_tab,
+            onetime_tab=SimpleNamespace(timer=onetime_timer),
+            trigger_tab=SimpleNamespace(timer=trigger_timer),
+            grouped_task_tabs=[SimpleNamespace(timer=grouped_timer)],
+            start_tab=SimpleNamespace(
+                start_card=SimpleNamespace(
+                    status_bar=status_bar,
+                    handler=start_handler,
+                    check_hotkey=mock.Mock(),
+                    update_status=mock.Mock(),
+                    update_task=mock.Mock(),
+                )
+            ),
         )
         _silence_legacy_background(fake_window)
         update_timer.stop.assert_called_once()
-        tab_timer.stop.assert_called_once()
+        onetime_timer.stop.assert_called_once()
+        trigger_timer.stop.assert_called_once()
+        grouped_timer.stop.assert_called_once()
         rotate_timer.stop.assert_called_once()
+        start_handler.stop.assert_called_once()
         status_bar.hide.assert_called_once()
-        self.assertEqual("0.5.1", fake_window.main_window_config["last_version"])
+        self.assertEqual("0.5.3", fake_window.main_window_config["last_version"])
         self.assertIsNone(fake_window._schedule_update_check())
         self.assertIsNone(fake_window.show_startup_version_change_notice())
+        self.assertIsNone(fake_window.show_update_copyright())
+        self.assertIsNone(about_tab.check_for_updates())
+        self.assertIsNone(update_card.check_for_updates())
         self.assertIsNone(status_bar.show())
+
+        with (
+            mock.patch.object(data, "busy", return_value=False),
+            mock.patch.object(data, "waiting_for_login", return_value=False),
+        ):
+            fake_window.show_notification("Game Exited", None, True, True)
+            orig_notify.assert_not_called()
+            fake_window.show_notification("Task Done", None, False, True)
+            orig_notify.assert_called_once()
 
 
 if __name__ == "__main__":

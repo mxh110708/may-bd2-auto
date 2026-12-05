@@ -129,7 +129,7 @@ class PageTest(unittest.TestCase):
         chosen, empty = slots(page.row)
         self.assertEqual(len(FIVE_STARS), len(chosen))  # 纯白圣诞 dropped
         self.assertEqual(MAX_CHOSEN - len(FIVE_STARS), len(empty))
-        self.assertEqual("开始抽", page.start_button.text())
+        self.assertEqual("开始抽取", page.start_button.text())
         self.assertTrue(page.start_button.isEnabled())
 
     def test_start_button_stops_while_drawing(self):
@@ -138,7 +138,7 @@ class PageTest(unittest.TestCase):
             gacha_page.actions, "stop"
         ) as stop:
             page.refresh()
-            self.assertEqual("停止抽", page.start_button.text())
+            self.assertEqual("停止抽取", page.start_button.text())
             page.toggle()
             stop.assert_called_once_with(self.task)
 
@@ -187,7 +187,10 @@ class PageTest(unittest.TestCase):
         # Leo 2026-12-04 「ssr至少 和 選中的服裝 兩個都滿足 才會停下」.
         page = gacha_page.GachaPage()
         words = [chip.text() for chip in page.findChildren(gacha_page.Chip)]
-        self.assertIn("服装和 SSR 都满足才停", words)
+        self.assertIn("需同时满足目标服装与 UR 数量条件", words)
+        labels = [lbl.text() for lbl in page.findChildren(gacha_page.Text)]
+        self.assertIn("UR 至少", labels)
+        self.assertFalse(any("SSR" in text for text in labels + words))
 
     def test_wheel_icon(self):
         # Leo 2026-12-04 「抽抽樂的icon用轉盤」.

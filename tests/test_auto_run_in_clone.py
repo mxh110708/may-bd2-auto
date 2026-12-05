@@ -303,43 +303,6 @@ class WatchdogTest(unittest.TestCase):
         )
 
 
-class NotifyTest(unittest.TestCase):
-    """Leo 「微信通知 一樣要通知」: a run in the 桌面分身 sends the 跑完通知
-    from there, like one on the desktop."""
-
-    def test_a_run_in_the_clone_sends_it(self):
-        from src.tasks import run_report
-        from src.utils import run_notify
-
-        folder = Path(tempfile.mkdtemp())
-        sent = []
-        with (
-            mock.patch.object(clone_desktop, "in_clone", lambda: True),
-            mock.patch.object(run_report, "_report_path", lambda: str(folder / "report.json")),
-            mock.patch.object(run_notify, "after_run", sent.append),
-        ):
-            run_report.begin("一键完成日常", "incomplete", [("领取邮件", "领取邮件")])
-            run_report.mark("scheduled", True)
-            run_report.finish(run_report.ENDED_DONE)
-        self.assertEqual(1, len(sent))
-        self.assertTrue(sent[0]["scheduled"])
-
-    def test_a_clone_that_does_not_open_sends_why(self):
-        from src.tasks import run_report
-        from src.utils import run_notify
-
-        folder = Path(tempfile.mkdtemp())
-        sent = []
-        with (
-            mock.patch.object(run_report, "_report_path", lambda: str(folder / "report.json")),
-            mock.patch.object(run_notify, "after_run", sent.append),
-            mock.patch.object(data, "task_by_name", lambda name: None),
-        ):
-            schedule_ui.clone_failed("桌面分身没有打开")
-        self.assertEqual(1, len(sent))
-        self.assertIn("桌面分身没有打开", sent[0]["notice"])
-
-
 class SwitchUiTest(unittest.TestCase):
     """The switch on 首页 and in the 定时启动 window."""
 
