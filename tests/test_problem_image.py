@@ -55,7 +55,7 @@ class SummaryTextTest(unittest.TestCase):
         lines = problem_image.summary_text(record()).splitlines()
         self.assertEqual(
             [
-                "【YES-BD2 v0.1.11】一键完成日常 · 手动停止",
+                "【May BD2 Auto v0.1.11】一键完成日常 · 手动停止",
                 "停在：每周跑图 · 切换卡带找第 12 章 · 手动停止",
                 "画面：1467×824 窗口化 · 缩放 125% · HDR 关 · 简体中文 · 没用分身",
                 "最后：认不到卡带编号（相似度 0.81，要 0.95），重复 36 次",
@@ -66,7 +66,7 @@ class SummaryTextTest(unittest.TestCase):
     def test_a_good_run(self):
         good = record(ended="done", problem=None, env={"game_size": [1920, 1080]}, logs=[])
         lines = problem_image.summary_text(good).splitlines()
-        self.assertEqual("【YES-BD2】一键完成日常 · 全部完成", lines[0])
+        self.assertEqual("【May BD2 Auto】一键完成日常 · 全部完成", lines[0])
         self.assertEqual("没有失败，也没有中途停下", lines[1])
         self.assertEqual("画面：1920×1080", lines[2])
         self.assertEqual(3, len(lines))
@@ -75,12 +75,12 @@ class SummaryTextTest(unittest.TestCase):
         # The installed tool saves its version as 「v0.1.11」 (Leo's 4K test, 10-09).
         lines = problem_image.summary_text(record(problem={**record()["problem"], "env": {
             **record()["problem"]["env"], "version": "v0.1.11"}})).splitlines()
-        self.assertTrue(lines[0].startswith("【YES-BD2 v0.1.11】"))
+        self.assertTrue(lines[0].startswith("【May BD2 Auto v0.1.11】"))
         self.assertEqual("", problem_image.version_text({}))
 
     def test_file_name_has_the_time(self):
         name = problem_image.file_name(record())
-        self.assertTrue(name.startswith("YES-BD2-问题-"))
+        self.assertTrue(name.startswith("MayBD2Auto-问题-"))
         self.assertTrue(name.endswith(".png"))
 
 

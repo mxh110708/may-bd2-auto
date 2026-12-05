@@ -424,7 +424,10 @@ class CostumePicker(QWidget):
 
         from qfluentwidgets import ScrollArea
 
+        from src.ui.shell.page import disable_smooth_scroll
+
         self.scroll = ScrollArea()
+        disable_smooth_scroll(self.scroll)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(ScrollArea.NoFrame)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)

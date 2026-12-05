@@ -4739,3 +4739,198 @@ msgstr "In battle areas, Overpower goes first to clear the monsters, then Search
 
 msgid "按周进度跑剧情卡带；每天最多7张，每张安全区吸收1次，战斗区域1、2各先压制，再吸收、召集。"
 msgstr "Farms Story Packs by weekly progress; up to 7 a day. Each Pack: Absorb once in the Safe area; in Battle areas 1 and 2, Overpower first, then Absorb and Assemble."
+
+msgid "本工具免费、开源，不收取任何费用。"
+msgstr "This tool is free and open-source, with no charges."
+
+msgid "非游戏官方工具，与游戏开发商及发行商无关。"
+msgstr "Unofficial tool, not affiliated with the game developer or publisher."
+
+msgid "自动化操作存在账号风险，请充分了解后自行决定是否使用。"
+msgstr "Automation carries account risks; use at your own discretion."
+
+msgid "上游原项目（GPL-3.0）"
+msgstr "Upstream original project (GPL-3.0)"
+
+msgid "问题反馈"
+msgstr "Feedback"
+
+msgid "源代码、下载、问题反馈"
+msgstr "Source code, downloads, feedback"
+
+msgid "请前往左侧「问题反馈」导出记录"
+msgstr "Export the report from Feedback on the left"
+
+msgid "任务设置"
+msgstr "Task Settings"
+
+msgid "当前版本"
+msgstr "Current Version"
+
+msgid "实时日志"
+msgstr "Live Log"
+
+msgid "自动滚动 开"
+msgstr "Auto-scroll On"
+
+msgid "自动滚动 关"
+msgstr "Auto-scroll Off"
+
+msgid "清空全部"
+msgstr "Clear All"
+
+msgid "清空问题日志"
+msgstr "Clear Feedback Logs"
+
+msgid "全部删除"
+msgstr "Delete All"
+
+msgid "删除这条记录"
+msgstr "Delete this record"
+
+msgid "等待运行日志…"
+msgstr "Waiting for logs…"
+
+msgid "{n} 条"
+msgstr "{n} lines"
+
+msgid "确定要删除最近 7 天的全部 {n} 条记录及对应截图吗？删除后无法恢复。"
+msgstr "Delete all {n} records and screenshots from the last 7 days? This cannot be undone."
+
+msgid "自动执行"
+msgstr "Auto Actions"
+
+msgid "游戏内悬浮条"
+msgstr "In-game Status Bar"
+
+msgid "弹窗提醒卡片"
+msgstr "Popup Reminder Card"
+
+msgid "无进展提醒等待"
+msgstr "Stall Alert Timeout"
+
+msgid "桌面分身运行"
+msgstr "Run in Clone Desktop"
+
+msgid "未加入一键日常"
+msgstr "Excluded from Daily"
+
+msgid "参数设置"
+msgstr "Settings"
+
+msgid "批量运行选项"
+msgstr "Batch Run Options"
+
+msgid "运行中"
+msgstr "Running"
+
+msgid "未运行"
+msgstr "Not Run"
+
+msgid "已跳过"
+msgstr "Skipped"
+
+msgid "霞鹜文楷 LXGW WenKai"
+msgstr "LXGW WenKai"
+
+msgid "更新器"
+msgstr "Updater"
+
+msgid "网络代理"
+msgstr "Network Proxy"
+
+msgid "系统代理"
+msgstr "System Proxy"
+
+msgid "手动代理"
+msgstr "Manual Proxy"
+
+msgid "直连"
+msgstr "Direct"
+
+msgid "立即更新"
+msgstr "Update Now"
+
+msgid "已是最新版本"
+msgstr "Up to date"
+
+msgid "发现新版本"
+msgstr "Update available"
+
+msgid "发现新版本（领先 {n} 个提交）"
+msgstr "Update available ({n} commits ahead)"
+
+msgid "当前：{label}"
+msgstr "Active: {label}"
+
+msgid "来源"
+msgstr "Source"
+
+msgid "本地"
+msgstr "Local"
+
+msgid "上游仓库"
+msgstr "Upstream"
+
+msgid "作者"
+msgstr "Author"
+
+msgid "提交时间"
+msgstr "Date"
+
+msgid "提交信息"
+msgstr "Commit"
+
+msgid "详细提交历史"
+msgstr "Commit History"
+
+msgid "例如 http://127.0.0.1:7890"
+msgstr "e.g. http://127.0.0.1:7890"
+
+msgid "正在准备下载更新包…"
+msgstr "Preparing update download…"
+
+msgid "更新包已就绪，正在重启并应用更新…"
+msgstr "Update ready, restarting to apply…"
+
+msgid "画质与性能档位"
+msgstr "Quality & Performance"
+
+msgid "节能低占用"
+msgstr "Eco"
+
+msgid "均衡"
+msgstr "Balanced"
+
+msgid "高清流畅"
+msgstr "High"
+
+msgid "系统级流畅度优化"
+msgstr "System GPU & FPS Boost"
+
+msgid "应用到系统"
+msgstr "Apply to System"
+
+msgid "字体大小"
+msgstr "Font Size"
+
+msgid "调整程序整体文字大小，即时生效"
+msgstr "Adjust global UI font size (takes effect immediately)"
+
+msgid "标准"
+msgstr "Standard"
+
+msgid "偏大"
+msgstr "Large"
+
+msgid "大号"
+msgstr "Extra Large"
+
+msgid "粘贴 SendKey，点击「发送测试」"
+msgstr "Paste your SendKey and click \"Send Test\""
+
+msgid "开启右侧开关，按步骤用微信扫码获取 SendKey 并粘贴即可。"
+msgstr "Turn on the switch on the right, scan with WeChat to get your SendKey, and paste it in."
+
+msgid "最小化时隐藏至右下角系统托盘，点击图标恢复窗口；桌面分身窗口同样生效且后台继续运行"
+msgstr "Hide to the system tray when minimized and click the icon to restore; Desktop Clone also stays running in the background"

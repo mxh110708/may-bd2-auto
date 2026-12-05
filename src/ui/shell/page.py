@@ -5,7 +5,7 @@ from __future__ import annotations
 from ok import Logger
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QBoxLayout, QFrame, QLayout, QWidget
-from qfluentwidgets import ScrollArea
+from qfluentwidgets import ScrollArea, SmoothMode
 
 from src.ui.shell import theme
 from src.ui.shell.widgets import SHADOW_MARGINS, Card, Text, hbox, set_prop, vbox
@@ -75,6 +75,30 @@ def align_to_cards(layout: QLayout) -> None:
                 align_to_cards(child)
 
 
+def disable_smooth_scroll(area: ScrollArea, step: int = 36) -> None:
+    """Use crisp native wheel scrolling instead of qfluentwidgets' inertial smooth scroll."""
+    delegate = getattr(area, "scrollDelagate", None) or getattr(area, "scrollDelegate", None)
+    if delegate is not None:
+        for attr in ("verticalSmoothScroll", "horizonSmoothScroll"):
+            scroller = getattr(delegate, attr, None)
+            if scroller is not None and hasattr(scroller, "setSmoothMode"):
+                scroller.setSmoothMode(SmoothMode.NO_SMOOTH)
+        for attr in ("vScrollBar", "hScrollBar"):
+            bar = getattr(delegate, attr, None)
+            if bar is not None:
+                if hasattr(bar, "setScrollAnimation"):
+                    bar.setScrollAnimation(0)
+                ani = getattr(bar, "ani", None)
+                if ani is not None:
+                    ani.stop()
+        viewport = area.viewport() if hasattr(area, "viewport") else None
+        if viewport is not None:
+            viewport.removeEventFilter(delegate)
+    vbar = area.verticalScrollBar()
+    if vbar is not None:
+        vbar.setSingleStep(step)
+
+
 class Page(ScrollArea):
     """Header (eyebrow, title, one line under it, buttons on the right) + body.
 
@@ -92,6 +116,7 @@ class Page(ScrollArea):
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        disable_smooth_scroll(self)
         self.view = QWidget()
         self.view.setObjectName("shellView")
         self.setWidget(self.view)
@@ -104,11 +129,11 @@ class Page(ScrollArea):
         self.eyebrow.hide()
         self.title = Text(title, "h1")
         self.sub = Text(sub, "sub", elide=True)
-        self.sub.setVisible(bool(sub))
         titles.addWidget(self.eyebrow)
         titles.addWidget(self.title)
         titles.addWidget(self.sub)
         row.addLayout(titles, 1)
+        self.sub.setVisible(bool(sub))
         self.header_actions = hbox(None, (0, 0, 0, 0), 8)
         row.addLayout(self.header_actions)
         row.setAlignment(self.header_actions, Qt.AlignVCenter)
@@ -145,27 +170,28 @@ class Page(ScrollArea):
 
     def showEvent(self, event):
         super().showEvent(event)
-        self._page_tick()
+        self._page_tick(force_align=False)
         self._timer.start()
 
-    def _align(self) -> None:
-        # Rows a refresh adds (report lines, the run view) are lined up too;
-        # the walk only reruns when the page's widgets changed.
-        count = len(self.view.findChildren(QWidget))
-        if count != getattr(self, "_aligned_count", -1):
-            self._aligned_count = count
-            align_to_cards(self.body)
+    def _align(self, force: bool = False) -> None:
+        # Align top-level items on first show and when body structure changes,
+        # avoiding a full recursive findChildren(QWidget) walk every second.
+        body_count = self.body.count()
+        if not force and body_count == getattr(self, "_aligned_body_count", -1):
+            return
+        self._aligned_body_count = body_count
+        align_to_cards(self.body)
 
     def hideEvent(self, event):
         self._timer.stop()
         super().hideEvent(event)
 
-    def _page_tick(self) -> None:
+    def _page_tick(self, force_align: bool = False) -> None:
         # An exception escaping a Qt event handler takes the whole app down
         # in this PySide build, so a page that fails to refresh only logs.
         try:
             self.refresh()
-            self._align()
+            self._align(force=force_align)
         except RuntimeError:
             self._timer.stop()
         except Exception as exc:

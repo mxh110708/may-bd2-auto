@@ -1,69 +1,25 @@
-"""App fonts: the Windows UI fonts first, the bundled Noto Sans as a fallback.
+"""App fonts: bundled LXGW WenKai Screen (霞鹜文楷) first, Windows UI fonts as fallback.
 
-The quest-style colour tokens that used to live here went with the old task
-pages (2026-10-04); the new shell keeps its own in ``src/ui/shell/theme.py``.
-
-Noto Sans replaced MiSans on 2026-10-05 (MiSans put some horizontal strokes
-between two pixel rows).  Noto had the same kind of fault: it carries no
-pixel-fitting (hinting) data, so at the window's small sizes Windows drew its
-horizontal strokes two pixels thick and its vertical strokes one pixel, uneven
-inside every character (Leo 2026-10-27, checked on the 2K PC at 125 %).  The
-Windows UI fonts are fitted to the pixel grid, every stroke comes out the same
-width; MaaEnd looks even for the same reason (Segoe UI, then 微软雅黑).
-
-Segoe UI goes first for Latin letters and digits; Chinese, Japanese and Korean
-characters fall through to the font of the app language.  Noto stays at the end
-for a Windows without those fonts.
+Only Simplified Chinese (zh_CN) and English (en_US) are supported; both share
+the same unified font stack so Chinese and Latin characters stay visually
+consistent across the whole application.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-_NOTO = ("Noto Sans TC", "Noto Sans SC")
-
-# Traditional Chinese, and every language without its own stack below.
 APP_FONT_FAMILIES = (
-    "Segoe UI",
-    "Microsoft JhengHei UI",
-    "Microsoft YaHei UI",
-    *_NOTO,
-)
-_SIMPLIFIED_FAMILIES = (
+    "LXGW WenKai Screen",
+    "LXGW WenKai",
     "Segoe UI",
     "Microsoft YaHei UI",
-    "Microsoft JhengHei UI",
-    "Noto Sans SC",
-    "Noto Sans TC",
 )
-_JAPANESE_FAMILIES = ("Segoe UI", "Yu Gothic UI", "Meiryo UI", "Microsoft JhengHei UI", *_NOTO)
-_KOREAN_FAMILIES = ("Segoe UI", "Malgun Gothic", "Microsoft JhengHei UI", *_NOTO)
-_FONT_FILES = ("NotoSansTC-VF.ttf", "NotoSansSC-VF.ttf")
-_SIMPLIFIED_LOCALES = frozenset({"zh_CN", "zh_SG"})
+_FONT_FILES = ("LXGWWenKaiScreen.ttf",)
 
 
-def _app_locale_name() -> str:
-    """The language the app shows (its own setting, else the system's)."""
-    try:
-        from ok.ui.qt.common.config import Language, cfg
-        from PySide6.QtCore import QLocale
-
-        language = cfg.get(cfg.language)
-        locale = QLocale.system() if language == Language.AUTO else language.value
-        return locale.name()
-    except Exception:
-        return ""
-
-
-def font_families(locale_name: str | None = None) -> tuple[str, ...]:
-    """The font stack for ``locale_name`` (default: the app's language)."""
-    name = _app_locale_name() if locale_name is None else locale_name
-    if name in _SIMPLIFIED_LOCALES:
-        return _SIMPLIFIED_FAMILIES
-    if name.startswith("ja"):
-        return _JAPANESE_FAMILIES
-    if name.startswith("ko"):
-        return _KOREAN_FAMILIES
+def font_families(_locale_name: str | None = None) -> tuple[str, ...]:
+    """Unified font stack for Simplified Chinese and English."""
     return APP_FONT_FAMILIES
 
 
@@ -98,8 +54,6 @@ def _install_framework_fonts(families_list: tuple[str, ...]) -> None:
         apply_app_font()
         return result
 
-    # StrongBodyLabel (the old cards' titles) is 14 px DemiBold: the bars
-    # of dense characters run together, so plain weight (theme.strong).
     from qfluentwidgets import StrongBodyLabel, getFont
 
     StrongBodyLabel.getFont = lambda self: getFont(14)
@@ -112,25 +66,24 @@ def _install_framework_fonts(families_list: tuple[str, ...]) -> None:
 
 def apply_app_font() -> None:
     """Apply the project font stack before qfluentwidgets builds controls."""
-    # Importing the app config first ensures its ui_config.json load cannot
-    # overwrite the project stack after this call.
     from ok.ui.qt.common.config import cfg as _cfg  # noqa: F401
     from PySide6.QtWidgets import QApplication
     from qfluentwidgets import setFontFamilies
 
-    families = list(font_families())
-    setFontFamilies(families, save=False)
-    _install_framework_fonts(tuple(families))
-
     app = QApplication.instance()
-    if app is None:
-        return
-    if not app.property("bd2_bundled_font_loaded"):
+    if app is not None and not app.property("bd2_bundled_font_loaded"):
         from PySide6.QtGui import QFontDatabase
 
         folder = Path(__file__).resolve().parents[2] / "assets/fonts"
         font_ids = [QFontDatabase.addApplicationFont(str(folder / name)) for name in _FONT_FILES]
         app.setProperty("bd2_bundled_font_loaded", all(font_id >= 0 for font_id in font_ids))
+
+    families = list(font_families())
+    setFontFamilies(families, save=False)
+    _install_framework_fonts(tuple(families))
+
+    if app is None:
+        return
     font = app.font()
     font.setFamilies(families)
     app.setFont(font)

@@ -118,6 +118,7 @@ class _Ring(logging.Handler):
     def __init__(self):
         super().__init__(logging.INFO)
         self.lines: deque = deque(maxlen=RING_SIZE)
+        self._seq = 0
 
     def emit(self, record):
         try:
@@ -134,7 +135,8 @@ class _Ring(logging.Handler):
         # lost the failure itself (YES-BD2 issue #5, 2026-10-09).
         if cleaned.startswith((INFO_SET_PREFIX, DIAGNOSTIC_PREFIX)):
             return
-        self.lines.append((record.created, record.levelno, record.thread, message))
+        self._seq += 1
+        self.lines.append((self._seq, record.created, record.levelno, record.thread, message))
 
 
 def _whole_add(at: float, level: int, message: str, thread: int | None = None) -> None:
@@ -224,7 +226,11 @@ def recent_lines(since: float | None, thread: int | None = None) -> list[tuple[f
     if _ring is None:
         return []
     found = []
-    for at, level, ident, message in list(_ring.lines):
+    for entry in list(_ring.lines):
+        if len(entry) == 5:
+            _seq, at, level, ident, message = entry
+        else:
+            at, level, ident, message = entry
         if since is not None and at < since:
             continue
         if thread is not None and ident != thread:
@@ -233,6 +239,28 @@ def recent_lines(since: float | None, thread: int | None = None) -> list[tuple[f
         if text:
             found.append((at, level, text))
     return found
+
+
+def recent_log_entries(
+    after_seq: int = 0, since: float | None = None, limit: int = 300
+) -> list[tuple[int, float, int, str]]:
+    """Log entries ``(seq, at, level, text)`` after ``after_seq``, oldest first."""
+    if _ring is None:
+        return []
+    found: list[tuple[int, float, int, str]] = []
+    for entry in list(_ring.lines):
+        if len(entry) == 5:
+            seq, at, level, _ident, message = entry
+        else:
+            continue
+        if seq <= after_seq:
+            continue
+        if since is not None and at < since:
+            continue
+        text = plain(scrub(_clean(message)))
+        if text:
+            found.append((seq, at, level, text))
+    return found[-limit:] if limit > 0 else found
 
 
 # ------------------------------------------------------------- readings
@@ -844,6 +872,96 @@ def find(label: str | None, finished: float | None) -> dict | None:
         ):
             return record
     return None
+
+
+def delete_record(path: str | Path) -> bool:
+    """Delete one saved problem record and its sibling log/screenshot files."""
+    if not path:
+        return False
+    try:
+        base = root().resolve()
+        target = Path(path).resolve()
+    except OSError:
+        return False
+    if target == base or not target.is_relative_to(base) or target.suffix.lower() != ".json":
+        return False
+    if not target.is_file():
+        return False
+
+    siblings: set[Path] = set()
+    try:
+        record = json.loads(target.read_text(encoding="utf-8"))
+        if isinstance(record, dict):
+            if record.get("log_file"):
+                siblings.add(target.parent / str(record["log_file"]))
+            for name in _frame_files(record):
+                siblings.add(target.parent / name)
+    except (OSError, ValueError):
+        pass
+
+    stem = target.stem
+    siblings.add(target.parent / f"{stem}-log.txt")
+    siblings.add(target.parent / f"{stem}.jpg")
+    for pattern_file in target.parent.glob(f"{stem}-b*.jpg"):
+        siblings.add(pattern_file)
+
+    for file_path in siblings:
+        try:
+            resolved = file_path.resolve()
+            if resolved.is_relative_to(base) and resolved.is_file():
+                resolved.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+    try:
+        target.unlink(missing_ok=True)
+    except OSError:
+        return False
+
+    if target.parent != base:
+        try:
+            if not any(target.parent.iterdir()):
+                target.parent.rmdir()
+        except OSError:
+            pass
+
+    with _lock:
+        last_path = _last_written.get("path")
+        if last_path:
+            try:
+                if Path(last_path).resolve() == target:
+                    _last_written.clear()
+            except OSError:
+                if str(last_path) == str(path):
+                    _last_written.clear()
+    return True
+
+
+def delete_all_records() -> int:
+    """Delete all saved problem records and associated files under ``root()``."""
+    base = root()
+    if not base.exists():
+        with _lock:
+            _last_written.clear()
+        return 0
+    try:
+        count = sum(1 for _ in base.glob("*/*.json"))
+    except OSError:
+        count = 0
+    try:
+        for entry in list(base.iterdir()):
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                try:
+                    entry.unlink(missing_ok=True)
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    with _lock:
+        _last_written.clear()
+    return count
 
 
 # --------------------------------------------------------------- the run

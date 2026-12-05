@@ -1727,6 +1727,8 @@ class CheckBox(QAbstractButton):
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
+        if not self.isEnabled():
+            painter.setOpacity(0.45)
         y = (self.height() - self._box) / 2
         rect = QRectF(0.75, y + 0.75, self._box - 1.5, self._box - 1.5)
         corner = min(float(theme.size("corner_small")), self._box * 0.32)

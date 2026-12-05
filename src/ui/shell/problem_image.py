@@ -191,7 +191,7 @@ def version_text(env: dict) -> str:
 def summary_text(record: dict) -> str:
     """The four lines 「复制文字」 puts on the clipboard."""
     env = problem_report.env_of(record)
-    head = f"【YES-BD2 {version_text(env)}】".replace(" 】", "】")
+    head = f"【May BD2 Auto {version_text(env)}】".replace(" 】", "】")
     lines = [f"{head}{t(record.get('label') or '')} · {ended_text(record)}"]
     if record.get("upload_code"):
         lines.append(tf("上传代号：{code}", code=record["upload_code"]))
@@ -211,7 +211,7 @@ def summary_text(record: dict) -> str:
 
 def file_name(record: dict) -> str:
     moment = _local(float(record.get("finished") or time.time()))
-    return in_language(record, f"YES-BD2-{t('问题')}-{moment:%m-%d-%H%M}.png")
+    return in_language(record, f"MayBD2Auto-{t('问题')}-{moment:%m-%d-%H%M}.png")
 
 
 # ---------------------------------------------------------------- picture
@@ -276,7 +276,7 @@ def _paint(pen: _Pen, record: dict, frame, before=()) -> float:
         else:
             pen.round_rect(QRectF(PAD, y, 40, 40), ACCENT, 11)
     title_x = PAD + 52
-    pen.text(title_x, y, 400, t("YES-BD2 问题摘要"), pen.font(20, True), INK)
+    pen.text(title_x, y, 400, t("May BD2 Auto 问题摘要"), pen.font(20, True), INK)
     finished = float(record.get("finished") or time.time())
     sub = " · ".join(p for p in (version_text(env), f"{_local(finished):%Y-%m-%d %H:%M}") if p)
     pen.text(title_x, y + 26, 400, sub, pen.font(13), INK3)
@@ -371,7 +371,7 @@ def _paint(pen: _Pen, record: dict, frame, before=()) -> float:
             return height + 8 + shown
         y = _card(pen, y, inner, picture)
 
-    y += pen.text(PAD, y, inner, t("由 YES-BD2 生成 · 不含账号和电脑用户名"), pen.font(12), INK3,
+    y += pen.text(PAD, y, inner, t("由 May BD2 Auto 生成 · 不含账号和电脑用户名"), pen.font(12), INK3,
                   Qt.AlignHCenter)
     return y + PAD
 
@@ -524,7 +524,7 @@ def copy_text(record: dict) -> None:
 
 def full_log_name(record: dict) -> str:
     moment = _local(float(record.get("finished") or time.time()))
-    return in_language(record, f"YES-BD2-{t('完整记录')}-{moment:%m-%d-%H%M}.txt")
+    return in_language(record, f"MayBD2Auto-{t('完整记录')}-{moment:%m-%d-%H%M}.txt")
 
 
 def full_log_text(record: dict) -> str | None:

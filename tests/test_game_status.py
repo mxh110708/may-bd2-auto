@@ -560,7 +560,7 @@ class UpdateNoticeTest(unittest.TestCase):
         from src.ui.shell import new_setting_notice
 
         root = Path(__file__).resolve().parents[1] / "i18n"
-        for language in ("en_US", "ja_JP", "ko_KR"):
+        for language in ("en_US",):
             translation = gettext.translation("ok", root, languages=[language])
             for step in new_setting_notice.status_bar_steps(mock.Mock()):
                 for text in (step.title, step.body):

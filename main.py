@@ -145,14 +145,14 @@ def _show_startup_error(path: str | None) -> None:
     except Exception:
         pass
     if path:
-        text = f"YES-BD2 没能打开。原因记在这个文件里，回报问题时请附上：\n{path}"
+        text = f"May BD2 Auto 启动失败。原因已记录在以下文件中，反馈问题时请附上：\n{path}"
     else:
-        text = "YES-BD2 没能打开，原因也没能写进记录（硬盘满了或文件夹被锁住？）。"
+        text = "May BD2 Auto 启动失败，且未能写入启动错误日志（磁盘已满或目录被占用？）。"
     try:
         import ctypes
 
         # MB_ICONERROR | MB_SETFOREGROUND
-        ctypes.windll.user32.MessageBoxW(None, text, "YES-BD2", 0x10 | 0x10000)
+        ctypes.windll.user32.MessageBoxW(None, text, "May BD2 Auto", 0x10 | 0x10000)
     except Exception:
         pass
 

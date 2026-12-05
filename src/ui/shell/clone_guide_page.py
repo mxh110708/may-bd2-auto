@@ -17,8 +17,8 @@ from PySide6.QtWidgets import QWidget
 
 from src.ui.shell.guide_page import StepNumber
 from src.ui.shell.page import Page
-from src.ui.shell.widgets import Button, Card, IconLabel, Text, hbox, t, tf, vbox
-from src.utils import clone_desktop
+from src.ui.shell.widgets import Button, Card, IconLabel, Segmented, Text, hbox, t, tf, vbox
+from src.utils import clone_desktop, clone_quality
 
 OK, WARN, BAD = "ok", "warn", "bad"
 
@@ -34,10 +34,10 @@ class Check:
 def password_text(microsoft: bool | None) -> str:
     """Which password the sign-in box wants."""
     if microsoft:
-        return "微软帐号的密码（登录微软网站用的那组），不是 PIN"
+        return "微软账号密码（登录微软官网使用的密码），非 PIN"
     if microsoft is False:
-        return "这台电脑的开机密码，不是 PIN"
-    return "Windows 帐户的密码，不是 PIN"
+        return "本机 Windows 开机密码，非 PIN"
+    return "Windows 账户密码，非 PIN"
 
 
 def checks(
@@ -52,32 +52,32 @@ def checks(
 ) -> list[Check]:
     """This PC, one row per thing players got stuck on."""
     if not supported:
-        return [Check("Windows", BAD, "家庭版不能用桌面分身，请用「一键完成日常」")]
-    rows = [Check("Windows", OK, "专业版，可以用")]
+        return [Check("Windows", BAD, "家庭版不支持桌面分身，请使用「一键完成日常」")]
+    rows = [Check("Windows", OK, "专业版，支持使用")]
     if removed:
-        rows.append(Check("分身程序", BAD, "不见了，可能被防毒软件删掉", "第一次设定"))
+        rows.append(Check("分身程序", BAD, "文件缺失，可能已被杀毒软件误删", "首次配置"))
     elif not ready:
-        rows.append(Check("第一次设定", WARN, "还没设定", "第一次设定"))
+        rows.append(Check("首次配置", WARN, "尚未配置", "首次配置"))
     else:
-        rows.append(Check("第一次设定", OK, "已设定"))
+        rows.append(Check("首次配置", OK, "已配置"))
     if service == "missing":
-        rows.append(Check("远程桌面服务", BAD, "这台电脑没有（精简版 Windows），不能用"))
+        rows.append(Check("远程桌面服务", BAD, "当前系统缺失该服务（精简版 Windows），无法使用"))
     elif service == "disabled":
-        rows.append(Check("远程桌面服务", WARN, "被停用了", "帮我打开"))
+        rows.append(Check("远程桌面服务", WARN, "已被停用", "帮我打开"))
     else:
         rows.append(Check("远程桌面服务", OK, "正常"))
     shown = (account or "").removeprefix("MicrosoftAccount\\")
     if microsoft:
-        rows.append(Check("登录帐户", OK, tf("微软帐户 {name}", name=shown).strip()))
+        rows.append(Check("登录账户", OK, tf("微软账户 {name}", name=shown).strip()))
     elif microsoft is False:
-        rows.append(Check("登录帐户", OK, tf("本地帐户 {name}", name=shown).strip()))
+        rows.append(Check("登录账户", OK, tf("本地账户 {name}", name=shown).strip()))
     else:
-        rows.append(Check("登录帐户", WARN, "认不出是哪种帐户"))
-    rows.append(Check("要打的密码", OK, password_text(microsoft)))
+        rows.append(Check("登录账户", WARN, "无法识别账户类型"))
+    rows.append(Check("登录密码", OK, password_text(microsoft)))
     if hello_only:
-        rows.append(Check("Windows Hello", WARN, "只允许 Windows Hello 登录", "帮我关掉"))
+        rows.append(Check("Windows Hello", WARN, "仅允许 Windows Hello 登录", "帮我关掉"))
     else:
-        rows.append(Check("Windows Hello", OK, "可以用密码登录"))
+        rows.append(Check("Windows Hello", OK, "支持密码登录"))
     return rows
 
 
@@ -104,9 +104,9 @@ QUESTIONS = (
     (
         "提示「登录失败」",
         (
-            "密码打上面「要打的密码」那组，不是 PIN",
-            "平常只用 PIN 或人脸开机：按 Win+L，选钥匙图示，用密码登录电脑一次",
-            "再按一次首页的「在桌面分身跑」",
+            "请输入上方「登录密码」对应的密码，而非 PIN",
+            "平时仅使用 PIN 或人脸登录的电脑：按 Win+L，选择钥匙图标，使用密码登录系统一次",
+            "再次点击首页「桌面分身运行」",
         ),
         False,
     ),
@@ -126,12 +126,12 @@ QUESTIONS = (
         # ever signs in with a PIN or face (player 2026-11-30): the password
         # is right but Windows has never checked it.  The clone now does the
         # runas step itself once; these are the same steps by hand.
-        "提示「你的凭据不工作」「登录没有成功」（微软帐户）",
+        "提示「你的凭据不工作」「登录没有成功」（微软账户）",
         (
-            "密码打微软帐户的密码（登录 account.microsoft.com 那组），不是 PIN",
-            "按 Win+R，输入 runas /u:MicrosoftAccount\\你的微软邮箱 winver 再按确定",
-            "黑色窗口里打一次微软密码（打字不会显示）按 Enter，跳出 Windows 版本窗口就好了",
-            "再按一次首页的「在桌面分身跑」",
+            "请输入微软账户密码（登录 account.microsoft.com 的密码），而非 PIN",
+            "按 Win+R，输入 runas /u:MicrosoftAccount\\你的微软邮箱 winver 后按确定",
+            "在弹出的黑色窗口中输入一次微软密码（输入时不显示字符）并按 Enter，弹出 Windows 版本窗口即可",
+            "再次点击首页「桌面分身运行」",
         ),
         False,
     ),
@@ -147,32 +147,32 @@ QUESTIONS = (
     (
         "提示「分身程序不见了」",
         (
-            "在防毒软件（例如 360、火绒）把分身文件夹设为信任",
-            "按上面的「第一次设定」重新建立",
+            "请在杀毒软件（例如 360、火绒）中将分身文件夹加入信任区",
+            "点击上方「首次配置」重新生成",
         ),
         True,
     ),
     (
-        "首页没有「在桌面分身跑」",
+        "首页没有「桌面分身运行」",
         (
-            "桌面分身要 Windows 专业版，家庭版没有",
-            "请用「一键完成日常」",
+            "桌面分身需要 Windows 专业版及以上，家庭版不支持",
+            "请使用「一键完成日常」",
         ),
         False,
     ),
     (
-        "帐户没有设密码",
+        "账户未设置密码",
         (
-            "没有密码的帐户进不了分身（Windows 的规定）",
-            "到 Windows「设置 > 帐户 > 登录选项」加一组密码",
+            "Windows 要求账户必须设置密码才能登录子会话",
+            "前往 Windows「设置 > 账户 > 登录选项」添加密码",
         ),
         False,
     ),
     (
-        "还是不行",
+        "仍无法解决",
         (
-            "在左边「回报问题」送出",
-            "或把分身文件夹里的 viewer.log 传给我们",
+            "请前往左侧「问题反馈」导出记录",
+            "或将分身文件夹中的 viewer.log 发送给我们",
         ),
         True,
     ),
@@ -223,9 +223,10 @@ class CloneGuidePage(Page):
     interval = 60000
 
     def __init__(self, parent=None):
-        super().__init__("shellCloneGuide", "桌面分身", "边跑边用电脑；进不去就照这页做", parent)
+        super().__init__("shellCloneGuide", "桌面分身", "独立后台桌面运行，不占用当前键鼠；异常时可按本页排查", parent)
         self._shown: list[Check] | None = None
-        self.body.addWidget(Text("这台电脑（自动检查）", "h2"))
+        self._last_check_at: float = 0.0
+        self.body.addWidget(Text("本机环境检查", "h2"))
         card = Card()
         self.rows = vbox(card, (18, 12, 18, 12), 2)
         self.body.addWidget(card)
@@ -233,13 +234,33 @@ class CloneGuidePage(Page):
         self.note.hide()
         self.body.addWidget(self.note)
 
-        self.body.addWidget(Text("第一次怎么用", "h2"))
+        self.body.addWidget(Text("画质与性能档位", "h2"))
+        qcard = Card()
+        qlayout = vbox(qcard, (18, 14, 18, 14), 8)
+        qrow = hbox(None, (0, 0, 0, 0), 12)
+        qtexts = vbox(None, (0, 0, 0, 0), 2)
+        qtexts.addWidget(Text("桌面分身清晰度与资源占用", "h3"))
+        tier = clone_quality.current_tier()
+        self.quality_desc = Text(clone_quality.tier_spec(tier).summary, "muted", wrap=True)
+        qtexts.addWidget(self.quality_desc)
+        qrow.addLayout(qtexts, 1)
+        self.quality_switch = Segmented(
+            list(clone_quality.TIERS),
+            tier,
+            labels={k: clone_quality.TIER_SPECS[k].label for k in clone_quality.TIERS},
+        )
+        self.quality_switch.changed.connect(self._on_quality_changed)
+        qrow.addWidget(self.quality_switch, 0, Qt.AlignVCenter)
+        qlayout.addLayout(qrow)
+        self.body.addWidget(qcard)
+
+        self.body.addWidget(Text("首次使用步骤", "h2"))
         steps = hbox(None, (0, 0, 0, 0), 12)
         for number, text in enumerate(
             (
-                "首页按「在桌面分身跑」",
-                "Windows 确认按「是」",
-                "打上面写的密码，勾「记住」",
+                "在首页点击「桌面分身运行」",
+                "在 Windows 权限弹窗中点击「是」",
+                "输入上方提示的密码并勾选「记住」",
             ),
             1,
         ):
@@ -250,7 +271,7 @@ class CloneGuidePage(Page):
             steps.addWidget(step, 1)
         self.body.addLayout(steps)
 
-        self.body.addWidget(Text("遇到问题（点开看做法）", "h2"))
+        self.body.addWidget(Text("常见问题排查", "h2"))
         card = Card()
         questions = vbox(card, (18, 10, 18, 10), 4)
         for question, lines, folder in QUESTIONS:
@@ -258,7 +279,21 @@ class CloneGuidePage(Page):
         self.body.addWidget(card)
         self.body.addStretch(1)
 
+    def _on_quality_changed(self, tier: str) -> None:
+        saved = clone_quality.set_tier(tier)
+        spec = clone_quality.tier_spec(saved)
+        self.quality_desc.set_text(f"{spec.summary}（重开桌面分身窗口后生效）")
+
     def refresh(self) -> None:
+        import time
+
+        tier = clone_quality.current_tier()
+        self.quality_switch.set_value(tier)
+        self.quality_desc.set_text(clone_quality.tier_spec(tier).summary)
+        now = time.monotonic()
+        if self._shown is not None and (now - self._last_check_at) < 3.0:
+            return
+        self._last_check_at = now
         found = this_pc()
         if found == self._shown:
             return
@@ -289,22 +324,23 @@ class CloneGuidePage(Page):
         return row
 
     def _fix(self, action: str) -> None:
-        """The same fixes as the 在桌面分身跑 button (one Windows confirmation)."""
-        if action == "第一次设定":
+        """The same fixes as the 桌面分身运行 button (one Windows confirmation)."""
+        if action in ("首次配置", "第一次设定"):
             clone_desktop.run_setup()
-            done = "设定好后，回来这页看一次"
+            done = "配置完成后请回到本页刷新检查"
         elif action == "帮我打开":
             ok = clone_desktop.enable_remote_desktop_service()
             done = (
-                "「远程桌面服务」已经打开"
+                "「远程桌面服务」已启用"
                 if ok
-                else "没有打开（Windows 的确认按了「否」或改不了）"
+                else "启用失败（在 Windows 权限弹窗中选择了「否」或系统限制）"
             )
         else:
             ok = clone_desktop.turn_off_hello_only()
-            done = "已经关掉" if ok else "没有关掉（Windows 的确认按了「否」或改不了）"
+            done = "已关闭" if ok else "关闭失败（在 Windows 权限弹窗中选择了「否」或系统限制）"
         self.note.set_text(done)
         self.note.show()
         self._shown = None
+        self._last_check_at = 0.0
         self.refresh()
 

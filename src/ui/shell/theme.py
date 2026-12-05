@@ -11,10 +11,13 @@ corners from ``radius()`` / ``corner()`` instead of fixed numbers.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import QObject
 from PySide6.QtGui import QColor, QFont
+from PySide6.QtWidgets import QApplication
 from qfluentwidgets import Theme, isDarkTheme, qconfig
 
 
@@ -281,8 +284,79 @@ SIZES = {
 }
 
 
+FONT_SCALES = ("small", "medium", "large")
+FONT_SCALE_LABELS = {"small": "标准", "medium": "偏大", "large": "大号"}
+FONT_SCALE_DELTAS = {"small": 0, "medium": 2, "large": 4}
+DEFAULT_FONT_SCALE = "medium"
+
+_UI_PREFS_PATH = Path("configs") / "ui_prefs.json"
+_font_scale_cache: str | None = None
+
+
+def _ui_prefs_file(app_dir: Path | None = None) -> Path:
+    return (Path(app_dir) / "configs" / "ui_prefs.json") if app_dir is not None else _UI_PREFS_PATH
+
+
+def font_scale(app_dir: Path | None = None) -> str:
+    """Return the active global font size tier: 'small', 'medium', or 'large'."""
+    global _font_scale_cache
+    if app_dir is None and _font_scale_cache in FONT_SCALE_DELTAS:
+        return _font_scale_cache
+    path = _ui_prefs_file(app_dir)
+    value = DEFAULT_FONT_SCALE
+    try:
+        if path.is_file():
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and raw.get("font_scale") in FONT_SCALE_DELTAS:
+                value = str(raw["font_scale"])
+    except (OSError, ValueError):
+        pass
+    if app_dir is None:
+        _font_scale_cache = value
+    return value
+
+
+def set_font_scale(scale: str, app_dir: Path | None = None) -> str:
+    """Persist and apply a new global font size tier live without restarting."""
+    global _font_scale_cache
+    chosen = scale if scale in FONT_SCALE_DELTAS else DEFAULT_FONT_SCALE
+    path = _ui_prefs_file(app_dir)
+    data: dict = {}
+    try:
+        if path.is_file():
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                data = raw
+    except (OSError, ValueError):
+        data = {}
+    data["font_scale"] = chosen
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+    if app_dir is None:
+        changed = _font_scale_cache != chosen
+        _font_scale_cache = chosen
+        app = QApplication.instance()
+        if app is not None:
+            font = app.font()
+            font.setPixelSize(font_px(13))
+            app.setFont(font)
+        if changed and _watcher is not None:
+            _watcher._fire()
+    return chosen
+
+
+def font_px(base: int) -> int:
+    """Scale a base pixel font size according to the user's chosen font tier."""
+    return int(base) + FONT_SCALE_DELTAS[font_scale()]
+
+
 def size(name: str) -> int:
     """A size of the shared design language (px)."""
+    if name.startswith("text_"):
+        return font_px(SIZES[name])
     return SIZES[name]
 
 
@@ -444,6 +518,7 @@ def style_sheet() -> str:
     """The style shared by the sidebar and every new page."""
     t = tokens()
     z = SIZES
+    fp = font_px
     inset = int(shape("inset"))
     pill = shape("button") == 0
     # Pill buttons in 淡紫: the corner is half of each button height.
@@ -462,20 +537,20 @@ QWidget#shellPage, QWidget#shellView {{ background: {t["bg"]}; }}
 QAbstractScrollArea[shell="true"] {{ background: {t["bg"]}; border: none; }}
 QWidget#shellSide {{ background: {side_bg}; border-right: 1px solid {t["side_line"]}; }}
 QLabel {{ color: {t["ink"]}; background: transparent;{body_weight} }}
-QLabel[role="h1"] {{ font-size: 23px; font-weight: 700; }}
-QLabel[role="h2"] {{ font-size: 15px; }}
-QLabel[role="h3"] {{ font-size: 14px; }}
-QLabel[role="sub"] {{ color: {t["ink2"]}; font-size: 13px; }}
-QLabel[role="muted"] {{ color: {t["ink3"]}; font-size: 12px; }}
+QLabel[role="h1"] {{ font-size: {fp(23)}px; font-weight: 700; }}
+QLabel[role="h2"] {{ font-size: {fp(15)}px; }}
+QLabel[role="h3"] {{ font-size: {fp(14)}px; }}
+QLabel[role="sub"] {{ color: {t["ink2"]}; font-size: {fp(13)}px; }}
+QLabel[role="muted"] {{ color: {t["ink3"]}; font-size: {fp(12)}px; }}
 QLabel[role="muted"][tone="bad"] {{ color: {t["badge_must_ink"]}; }}
-QLabel[role="eyebrow"] {{ color: {t["ink3"]}; font-size: 12px; }}
-QLabel[role="guide"] {{ font-size: 16px; }}
-QLabel[role="guide_note"] {{ color: {t["ink2"]}; font-size: 15px; }}
-QLabel[role="card_title"] {{ font-size: 17px; }}
-QLabel[role="card_desc"] {{ color: {t["ink2"]}; font-size: 13px; }}
+QLabel[role="eyebrow"] {{ color: {t["ink3"]}; font-size: {fp(12)}px; }}
+QLabel[role="guide"] {{ font-size: {fp(16)}px; }}
+QLabel[role="guide_note"] {{ color: {t["ink2"]}; font-size: {fp(15)}px; }}
+QLabel[role="card_title"] {{ font-size: {fp(17)}px; }}
+QLabel[role="card_desc"] {{ color: {t["ink2"]}; font-size: {fp(13)}px; }}
 QLabel[role="pill"][tone="must"] {{ color: {t["badge_must_ink"]}; background: {t["badge_must"]}; border-color: {t["badge_must"]}; }}
-QLabel[role="big"] {{ font-size: 26px; font-weight: 700; }}
-QLabel[role="huge"] {{ font-size: 30px; font-weight: 700; }}
+QLabel[role="big"] {{ font-size: {fp(26)}px; font-weight: 700; }}
+QLabel[role="huge"] {{ font-size: {fp(30)}px; font-weight: 700; }}
 QLabel[role="big"][tone="ok"] {{ color: {t["ok"]}; }}
 QLabel[role="big"][tone="bad"] {{ color: {t["bad"]}; }}
 QLabel[role="big"][tone="warn"] {{ color: {t["warn"]}; }}
@@ -484,7 +559,7 @@ QLabel[role="ok"] {{ color: {t["ok"]}; }}
 QLabel[role="bad"] {{ color: {t["bad"]}; }}
 QLabel[role="warn"] {{ color: {t["warn"]}; }}
 QLabel[role="pill"] {{ color: {t["ink2"]}; background: {t["pill"]}; border: 1px solid {t["pill_line"]};
-    border-radius: 11px; padding: 2px 10px; font-size: 12px; }}
+    border-radius: 11px; padding: 2px 10px; font-size: {fp(12)}px; }}
 QLabel[role="pill"][tone="ok"] {{ color: {t["ok"]}; background: {t["ok_soft"]}; border-color: {t["ok_soft"]}; }}
 QLabel[role="pill"][tone="run"] {{ color: {t["pill_run_ink"]}; background: {t["pill_run"]}; border-color: {t["pill_run"]}; }}
 QLabel[role="pill"][tone="warn"] {{ color: {t["warn"]}; background: {t["warn_soft"]}; border-color: {t["warn_soft"]}; }}
@@ -496,7 +571,7 @@ QFrame[alert="bad"] {{ background: {t["bad_soft"]}; border: none; border-radius:
 QFrame[alert="ok"] {{ background: {t["ok_soft"]}; border: none; border-radius: {inset}px; }}
 QFrame[alert="info"] {{ background: {t["accent_soft"]}; border: none; border-radius: {inset}px; }}
 QLabel[role="tag"] {{ color: {t["tag_ink"]}; background: {t["tag"]}; border-radius: 3px;
-    padding: 0px 5px; font-size: 11px; }}
+    padding: 0px 5px; font-size: {fp(11)}px; }}
 
 QFrame[card="true"] {{ background: transparent; border: none; }}
 QFrame[box="true"] {{ background: {t["box"]}; border: 1px solid {t["box_line"]}; border-radius: {inset}px; }}
@@ -505,7 +580,7 @@ QFrame[inset="true"][outlined="true"] {{ border: 1px solid transparent; }}
 QFrame[inset="true"][outlined="true"][bad="true"] {{ border: 1px solid {t["bad"]}; }}
 QFrame[sep="true"] {{ background: {t["line"]}; border: none; max-height: 1px; min-height: 1px; }}
 
-QPushButton {{ font-size: {z["text_md"]}px; border-radius: {button}px; min-height: {z["control_md"]}px;
+QPushButton {{ font-size: {fp(z["text_md"])}px; border-radius: {button}px; min-height: {z["control_md"]}px;
     max-height: {z["control_md"]}px;
     padding: 0px 14px; }}
 QPushButton[kind="primary"] {{ background: {t["primary"]}; color: {t["on_primary"]}; border: none; }}
@@ -527,14 +602,14 @@ QPushButton[kind="flat"] {{ background: transparent; border: none; color: {t["in
 QPushButton[kind="flat"]:hover {{ color: {t["ink"]}; }}
 QPushButton[kind="chip"] {{ background: transparent; color: {t["ink2"]}; border: 1px solid transparent; padding: 0px 8px; }}
 QPushButton[kind="chip"]:hover {{ background: {t["accent_soft"]}; color: {t["accent"]}; border: 1px solid {t["accent"]}; }}
-QPushButton[size="lg"] {{ min-height: {z["control_lg"]}px; max-height: {z["control_lg"]}px; font-size: {z["text_lg"]}px; padding: 0px 18px;
+QPushButton[size="lg"] {{ min-height: {z["control_lg"]}px; max-height: {z["control_lg"]}px; font-size: {fp(z["text_lg"])}px; padding: 0px 18px;
     border-radius: {button_lg}px; }}
-QPushButton[size="sm"] {{ min-height: {z["control_sm"]}px; max-height: {z["control_sm"]}px; font-size: {z["text_sm"]}px; padding: 0px 10px;
+QPushButton[size="sm"] {{ min-height: {z["control_sm"]}px; max-height: {z["control_sm"]}px; font-size: {fp(z["text_sm"])}px; padding: 0px 10px;
     border-radius: {button_sm}px; }}
 
 QFrame[segmented="true"] {{ background: {t["well"]}; border: none; border-radius: {seg}px; }}
 QPushButton[seg="true"] {{ background: transparent; color: {t["ink2"]}; border: none; border-radius: {seg_item}px;
-    min-height: {z["control_md"] - 6}px; max-height: 999px; padding: 0px 12px; font-size: {z["text_sm"]}px; }}
+    min-height: {z["control_md"] - 6}px; max-height: 999px; padding: 0px 12px; font-size: {fp(z["text_sm"])}px; }}
 QPushButton[seg="true"]:hover {{ color: {t["ink"]}; }}
 QPushButton[seg="true"]:checked {{ background: transparent; color: {t["ink"]};
     border: 1px solid transparent; }}
@@ -545,7 +620,7 @@ QPushButton[kind="stepper"] {{ background: transparent; border: none; padding: 0
     min-width: {z["control_md"] - 6}px; max-width: {z["control_md"] - 6}px; min-height: {z["control_md"] - 6}px;
     max-height: {z["control_md"] - 6}px; border-radius: {(z["control_md"] - 6) // 2}px; }}
 QPushButton[kind="stepper"]:hover {{ background: {t["raised"]}; }}
-QLineEdit#stepperEdit {{ background: transparent; border: none; color: {t["ink"]}; font-size: {z["text_lg"]}px;
+QLineEdit#stepperEdit {{ background: transparent; border: none; color: {t["ink"]}; font-size: {fp(z["text_lg"])}px;
     selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
 QPushButton[kind="select"] {{ background: {t["fill"]}; color: {t["ink"]}; border: none;
     padding: 0px 36px 0px 14px; text-align: left; }}
@@ -553,4 +628,18 @@ QPushButton[kind="select"]:hover {{ background: {t["fill_hover"]}; }}
 
 QToolTip {{ color: {t["on_inverse"]}; background: {t["inverse"]}; border: none; border-radius: 8px;
     padding: 5px 9px; }}
+QPlainTextEdit#runLogView {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
+    border-radius: 10px; padding: 6px 8px; font-size: {fp(12)}px;
+    selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
+QLineEdit#updaterProxyInput {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
+    border-radius: 10px; padding: 0px 10px; min-height: {z["control_md"]}px; max-height: {z["control_md"]}px;
+    font-size: {fp(z["text_sm"])}px; selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
+QLineEdit#updaterProxyInput:focus {{ border: 1px solid {t["accent"]}; }}
+QTableWidget#updaterTable {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
+    border-radius: 10px; gridline-color: {t["line"]}; font-size: {fp(z["text_sm"])}px;
+    selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
+QTableWidget#updaterTable::item {{ padding: 4px 8px; border: none; }}
+QHeaderView#updaterHeader::section {{ background: {t["inset"]}; color: {t["ink2"]}; border: none;
+    border-bottom: 1px solid {t["line2"]}; padding: 5px 8px;
+    font-size: {fp(z["text_sm"])}px; text-align: left; }}
 """

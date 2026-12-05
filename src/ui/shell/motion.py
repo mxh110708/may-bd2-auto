@@ -29,8 +29,8 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from src.ui.shell import cover, theme
 
-DURATION_MS = 220
-RISE_PX = 18
+DURATION_MS = 90
+RISE_PX = 8
 
 
 class PageCover(QWidget):
@@ -102,7 +102,7 @@ def _settle_layout(page: QWidget) -> None:
     QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
 
 
-HOVER_MS = 140
+HOVER_MS = 70
 
 
 class HoverFade(QObject):
@@ -191,7 +191,7 @@ class Tween(QObject):
 # 淡紫 <-> 深色: the new colours open as a circle from the pressed option
 # (Leo 2026-11-10, measured from the video he linked: hard-edged circle, slow
 # start then fast, a grey ring riding on the edge, 0.55 s both ways).
-REVEAL_MS = 550
+REVEAL_MS = 360
 REVEAL_START_PX = 10
 REVEAL_RING = QColor(154, 154, 154, 178)
 REVEAL_RING_SHARE = 0.018  # ring width as a share of the window width

@@ -45,7 +45,7 @@ class LauncherVersionTest(unittest.TestCase):
         # Never "latest": the update repository is filled before a release's
         # assets go up.  Never the upstream zip (points installs at ok-bd2).
         self.assertEqual(
-            "https://github.com/nobell001/YES-BD2/releases/download/v0.2.1/yes-bd2-win32.zip",
+            "https://github.com/mxh110708/may-bd2-auto/releases/download/v0.2.1/may-bd2-auto-win32.zip",
             launcher_zip_url(),
         )
         self.assertRegex(LAUNCHER_SHA256, r"^[0-9a-f]{64}$")
@@ -141,29 +141,34 @@ class SwapTest(unittest.TestCase):
         self.assertEqual(2, opener.call_count)
 
     def test_download_falls_back_to_the_relay_when_github_fails(self):
+        from unittest.mock import patch
+
         response = Mock()
         response.__enter__ = Mock(return_value=response)
         response.__exit__ = Mock(return_value=False)
         response.read.return_value = b"zip"
         url = launcher_zip_url()
-        relay = launcher_swap.relay_url(url)
-        opener = Mock(side_effect=[OSError("blocked")] * launcher_swap.DOWNLOAD_TRIES + [response])
-        self.assertEqual(b"zip", launcher_swap.download(url, opener=opener, sleep=lambda _: None))
-        self.assertEqual(relay, opener.call_args.args[0])
-        self.assertEqual(
-            launcher_swap.UPDATE_RELAY + "/nobell001/YES-BD2/releases/download/v0.2.1/yes-bd2-win32.zip",
-            relay,
-        )
+        self.assertIsNone(launcher_swap.relay_url(url))
+        with patch.object(launcher_swap, "UPDATE_RELAY", "https://relay.example.com"):
+            relay = launcher_swap.relay_url(url)
+            opener = Mock(
+                side_effect=[OSError("blocked")] * launcher_swap.DOWNLOAD_TRIES + [response]
+            )
+            self.assertEqual(
+                b"zip", launcher_swap.download(url, opener=opener, sleep=lambda _: None)
+            )
+            self.assertEqual(relay, opener.call_args.args[0])
+            self.assertEqual(
+                "https://relay.example.com/mxh110708/may-bd2-auto/releases/download/v0.2.1/may-bd2-auto-win32.zip",
+                relay,
+            )
 
     def test_only_github_addresses_go_through_the_relay(self):
         self.assertIsNone(launcher_swap.relay_url("https://example.com/yes-bd2-win32.zip"))
 
     def test_relay_matches_the_launcher(self):
-        script = Path(__file__).resolve().parents[1] / "scripts" / "prepare_pyappify_launcher.ps1"
-        self.assertIn(
-            f'const UPDATE_RELAY: &str = "{launcher_swap.UPDATE_RELAY}";',
-            script.read_text(encoding="utf-8-sig"),
-        )
+        # Independent repo disables upstream's private relay by default.
+        self.assertEqual("", launcher_swap.UPDATE_RELAY)
 
     def test_leftover_old_launchers_are_cleaned(self):
         for name in ("yes-bd2.exe.old", "yes-bd2.exe.old1700000000", "yes-bd2.exe.new"):

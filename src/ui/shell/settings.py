@@ -11,7 +11,7 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
-from src.ui.shell import actions, data
+from src.ui.shell import actions, data, theme
 from src.ui.shell.page import Page
 from src.ui.shell.widgets import (
     Button,
@@ -20,6 +20,7 @@ from src.ui.shell.widgets import (
     IconTile,
     KeyCap,
     OptionSwitch,
+    Segmented,
     Select,
     Separator,
     Text,
@@ -37,10 +38,7 @@ from src.utils import game_sound, game_status_bar, run_notify, tray_mode, wait_s
 # translate the framework's words and whatever the catalogs cover so far.
 LANGUAGE_LABELS = {
     "zh_CN": "简体中文",
-    "zh_TW": "繁體中文",
     "en_US": "English",
-    "ja_JP": "日本語",
-    "ko_KR": "한국어",
     "auto": "跟随系统",
 }
 
@@ -50,10 +48,7 @@ def _language_enum():
 
     return {
         "zh_CN": Language.CHINESE_SIMPLIFIED,
-        "zh_TW": Language.CHINESE_TRADITIONAL,
         "en_US": Language.ENGLISH,
-        "ja_JP": Language.JAPANESE,
-        "ko_KR": Language.KOREAN,
         "auto": Language.AUTO,
     }
 
@@ -210,9 +205,9 @@ class HubRow(QWidget):
         texts = vbox(None, (0, 0, 0, 0), 1)
         texts.addWidget(Text(title, "h3"))
         self.sub = Text(sub, "muted", wrap=True)
-        self.sub.setVisible(bool(sub))
         texts.addWidget(self.sub)
         layout.addLayout(texts, 1)
+        self.sub.setVisible(bool(sub))
         if control is not None:
             layout.addWidget(control)
         elif on_click is not None:
@@ -234,11 +229,26 @@ class SettingsPage(Page):
     interval = 3000
 
     def __init__(self, window):
-        super().__init__("shellSettings", "设置", "颜色、语言、通知和工具")
+        super().__init__("shellSettings", "设置", "外观、语言、通知与运行偏好")
         self._window = window
 
         look = self._section("外观")
         # 淡紫 / 深色 moved to the sidebar (Leo 2026-11-10 「移出來 放左邊側邊攔」).
+        self.font_scale_switch = Segmented(
+            theme.FONT_SCALES,
+            theme.font_scale(),
+            labels=theme.FONT_SCALE_LABELS,
+        )
+        self.font_scale_switch.changed.connect(self._set_font_scale)
+        look.addWidget(
+            HubRow(
+                "sliders-horizontal",
+                "字体大小",
+                "调整程序整体文字大小，即时生效",
+                control=self.font_scale_switch,
+            )
+        )
+        look.addWidget(Separator(indent=ROW_INDENT))
         self.language_switch = Select()  # oink-ui Select (2026-11-09)
         for mode, label in LANGUAGE_LABELS.items():
             # Native names stay as written; only 跟随系统 follows the UI language.
@@ -247,7 +257,7 @@ class SettingsPage(Page):
         self._show_language()
         self.language_switch.currentIndexChanged.connect(self._language_picked)
         self.language_row = HubRow(
-            "languages", "语言", "换了之后重新打开工具才会生效", control=self.language_switch
+            "languages", "语言", "切换后需重启程序生效", control=self.language_switch
         )
         look.addWidget(self.language_row)
         look.addWidget(Separator(indent=ROW_INDENT))
@@ -258,7 +268,7 @@ class SettingsPage(Page):
             HubRow(
                 "minus",
                 "最小化到托盘",
-                "最小化时收进右下角托盘、不占任务栏，点一下图标就打开；桌面分身窗口也一样，分身照样继续跑",
+                "最小化时隐藏至右下角系统托盘，点击图标恢复窗口；桌面分身窗口同样生效且后台继续运行",
                 control=self.tray_toggle,
             )
         )
@@ -270,7 +280,7 @@ class SettingsPage(Page):
             HubRow(
                 "bell",
                 "系统通知",
-                "跑完、出错时在 Windows 右下角跳出通知",
+                "任务完成或发生异常时在 Windows 右下角弹出通知",
                 control=self.notify_toggle,
             )
         )
@@ -290,7 +300,7 @@ class SettingsPage(Page):
             HubRow(
                 "gamepad-2",
                 "游戏版本",
-                "原版或独立客户端：选工具要打开哪一个、游戏装在哪里；已经开着的就直接用",
+                "选择默认启动的游戏客户端与安装路径；若游戏已运行则直接接管",
                 control=self.version_button,
             )
         )
@@ -304,7 +314,7 @@ class SettingsPage(Page):
                 HubRow(
                     "log-in",
                     "自动登录游戏",
-                    "游戏开着但还在登录画面时，自动点进主页",
+                    "检测到游戏停留在标题/登录界面时自动进入主页",
                     control=self.login_toggle,
                 )
             )
@@ -315,7 +325,7 @@ class SettingsPage(Page):
             HubRow(
                 "mouse",
                 "移动方式",
-                "镜中之战、末日之书、救赎之塔走到战斗点的方式，跟游戏里的设定一样",
+                "镜中之战、末日之书、救赎之塔的寻路操作方式，需与游戏内设置一致",
                 control=self.move_switch,
             )
         )
@@ -326,8 +336,8 @@ class SettingsPage(Page):
         game.addWidget(
             HubRow(
                 "volume-x",
-                "跑的时候游戏静音",
-                "开跑时关掉游戏声音，跑完恢复",
+                "运行时静音游戏",
+                "任务开始时自动静音游戏，结束后恢复音量",
                 control=self.mute_toggle,
             )
         )
@@ -338,8 +348,8 @@ class SettingsPage(Page):
         self.status_bar_toggle.toggled.connect(game_status_bar.set_enabled)
         self.status_bar_row = HubRow(
             "pin",
-            "游戏里显示执行状态",
-            "跑的时候在游戏画面上方显示进度，不挡点击、不影响辨识",
+            "游戏内显示进度条",
+            "运行时在游戏画面上方显示执行进度，不遮挡点击且不影响图像识别",
             control=self.status_bar_toggle,
         )
         game.addWidget(self.status_bar_row)
@@ -348,9 +358,9 @@ class SettingsPage(Page):
         # and logging in may take, and how often to try again.
         self.wait_row = HubRow(
             "clock",
-            "网络慢时的等待",
+            "启动与登录超时",
             self._waits_text(),
-            control=Button("设定", "secondary", size="sm", on_click=self._set_waits),
+            control=Button("设置", "secondary", size="sm", on_click=self._set_waits),
         )
         game.addWidget(self.wait_row)
         game.addWidget(Separator(indent=ROW_INDENT))
@@ -367,7 +377,7 @@ class SettingsPage(Page):
                 HubRow(
                     "undo-2",
                     "回到主页",
-                    "关掉弹窗、按返回，把游戏带回主页（卡住时用）",
+                    "自动关闭弹窗并连续返回，将游戏画面恢复至主页",
                     control=self.home_button,
                 )
             )
@@ -378,12 +388,12 @@ class SettingsPage(Page):
 
         self._build_clone()
 
-        tools = self._section("资料夹")
+        tools = self._section("本地目录")
         tools.addWidget(
             HubRow(
                 "scroll-text",
-                "日志资料夹",
-                "出问题时把这里的档案传给开发者",
+                "日志文件夹",
+                "查看运行日志与崩溃记录文件",
                 on_click=actions.open_logs,
             )
         )
@@ -391,8 +401,8 @@ class SettingsPage(Page):
         tools.addWidget(
             HubRow(
                 "image",
-                "截图资料夹",
-                "结算页的图和诊断截图都在这里",
+                "截图文件夹",
+                "查看结算截图与问题诊断截图",
                 on_click=lambda: actions.open_folder("screenshots"),
             )
         )
@@ -403,12 +413,12 @@ class SettingsPage(Page):
         opens the steps to get a Server酱 SendKey."""
         self.wechat_toggle = Toggle(self._wechat_on())
         self.wechat_toggle.toggled.connect(self._set_wechat)
-        self.wechat_setup = Button("设定", "secondary", size="sm", on_click=self._setup_wechat)
+        self.wechat_setup = Button("设置", "secondary", size="sm", on_click=self._setup_wechat)
         controls = QWidget()
         row = hbox(controls, (0, 0, 0, 0), 10)
         row.addWidget(self.wechat_setup)
         row.addWidget(self.wechat_toggle)
-        self.wechat_row = HubRow("send", "跑完发到微信", "", control=controls)
+        self.wechat_row = HubRow("send", "完成后推送微信", "", control=controls)
         column.addWidget(self.wechat_row)
         self._show_wechat()
 
@@ -419,7 +429,7 @@ class SettingsPage(Page):
     def _show_wechat(self) -> None:
         key = run_notify.sendkey()
         if not run_notify.valid(key):
-            self.wechat_row.set_sub("一键完成日常跑完，把结果发到你自己的微信")
+            self.wechat_row.set_sub("一键日常完成后自动推送执行结果至微信")
             return
         at, error = run_notify.last_result()
         parts = [f"SendKey {run_notify.masked(key)}"]
@@ -460,8 +470,8 @@ class SettingsPage(Page):
 
         column = self._section("快捷键")
         subs = {
-            hotkeys.PAUSE: "跑的时候按一下暂停，再按一下继续",
-            hotkeys.STOP: "跑的时候按一下停止",
+            hotkeys.PAUSE: "运行时按一次暂停，再次按下继续",
+            hotkeys.STOP: "运行时按下立即停止当前任务",
         }
         icons = {hotkeys.PAUSE: "pause", hotkeys.STOP: "square"}
         self.hotkey_boxes: dict[str, KeyCap] = {}
@@ -491,39 +501,88 @@ class SettingsPage(Page):
             box.set_value(current[action])
 
     def _build_clone(self) -> None:
-        """Only 还原 lives here; 桌面分身 itself starts from 首页 (Leo, 2026-10-03)."""
-        from src.utils import clone_desktop
+        """Desktop Clone quality tiers, optional GPU/FPS boost, and undo."""
+        from src.utils import clone_desktop, clone_quality
 
         self._clone = clone_desktop
+        self._clone_quality = clone_quality
         self.clone_section = Text("桌面分身", "eyebrow")
         self.body.addWidget(self.clone_section)
         self.clone_card = Card()
         column = vbox(self.clone_card, (16, 8, 16, 8), 0)
         self.body.addWidget(self.clone_card)
-        column.addWidget(
-            HubRow(
-                "rotate-ccw",
-                "还原桌面分身",
-                "把第一次设定改的 Windows 设定全部改回去",
-                control=Button(
-                    "还原", "secondary", "rotate-ccw", size="sm", on_click=self._clone_undo
-                ),
-            )
+
+        tier = clone_quality.current_tier()
+        self.clone_quality_switch = Segmented(
+            list(clone_quality.TIERS),
+            tier,
+            labels={k: clone_quality.TIER_SPECS[k].label for k in clone_quality.TIERS},
         )
+        self.clone_quality_switch.changed.connect(self._set_clone_quality)
+        self.clone_quality_row = HubRow(
+            "monitor",
+            "画质与性能档位",
+            clone_quality.tier_spec(tier).summary,
+            control=self.clone_quality_switch,
+        )
+        column.addWidget(self.clone_quality_row)
+
+        column.addWidget(Separator(indent=ROW_INDENT))
+        self.clone_boost_button = Button(
+            "应用到系统", "secondary", "sparkles", size="sm", on_click=self._apply_clone_boost
+        )
+        self.clone_boost_row = HubRow(
+            "gauge",
+            "系统级流畅度优化",
+            "可选：按当前档位写入 Windows 远程桌面 GPU 硬件编码与帧率上限（需管理员权限，还原分身时自动恢复）",
+            control=self.clone_boost_button,
+        )
+        column.addWidget(self.clone_boost_row)
+
+        self.clone_undo_sep = Separator(indent=ROW_INDENT)
+        column.addWidget(self.clone_undo_sep)
+        self.clone_undo_row = HubRow(
+            "rotate-ccw",
+            "还原桌面分身",
+            "将首次配置修改的 Windows 系统设置全部恢复默认",
+            control=Button(
+                "还原", "secondary", "rotate-ccw", size="sm", on_click=self._clone_undo
+            ),
+        )
+        column.addWidget(self.clone_undo_row)
         self._refresh_clone()
+
+    def _set_clone_quality(self, tier: str) -> None:
+        saved = self._clone_quality.set_tier(tier)
+        spec = self._clone_quality.tier_spec(saved)
+        self.clone_quality_row.set_sub(f"{spec.summary}（重开桌面分身窗口后生效）")
+
+    def _apply_clone_boost(self) -> None:
+        tier = self._clone_quality.current_tier()
+        ok = self._clone_quality.apply_system_optimization(tier)
+        spec = self._clone_quality.tier_spec(tier)
+        if ok:
+            self.clone_boost_row.set_sub(f"已应用「{spec.label}」系统优化，重启桌面分身窗口后生效")
+        else:
+            self.clone_boost_row.set_sub("未完成系统优化（已取消权限确认或写入失败）")
 
     def _refresh_clone(self) -> None:
         clone = self._clone
-        show = clone.supported() and clone.ready() and not clone.in_clone()
-        self.clone_section.setVisible(show)
-        self.clone_card.setVisible(show)
+        supported = clone.supported() and not clone.in_clone()
+        ready = clone.ready()
+        self.clone_section.setVisible(supported)
+        self.clone_card.setVisible(supported)
+        self.clone_undo_sep.setVisible(ready)
+        self.clone_undo_row.setVisible(ready)
+        tier = self._clone_quality.current_tier()
+        self.clone_quality_switch.set_value(tier)
 
     def _clone_undo(self) -> None:
         from qfluentwidgets import MessageBox
 
         box = MessageBox(
             t("还原桌面分身"),
-            t("要把桌面分身的设定改回去吗？分身里的游戏和工具会被关掉。"),
+            t("确定要恢复桌面分身的全部系统设置吗？分身内的游戏与工具将一并关闭。"),
             self.window(),
         )
         box.yesButton.setText(t("还原"))
@@ -557,18 +616,18 @@ class SettingsPage(Page):
         from qfluentwidgets import MessageBox
 
         if data.busy():
-            self.language_row.set_sub("正在跑，跑完后重新打开工具就会换成新语言")
+            self.language_row.set_sub("任务运行中，完成后重启程序即可应用新语言")
             return
-        box = MessageBox(t("换语言"), t("要现在重新打开工具吗？"), self.window())
-        box.yesButton.setText(t("现在重开"))
-        box.cancelButton.setText(t("等一下"))
+        box = MessageBox(t("切换语言"), t("是否立即重启程序以应用新语言？"), self.window())
+        box.yesButton.setText(t("立即重启"))
+        box.cancelButton.setText(t("稍后"))
         shell_buttons(box)
         if box.exec():
             from src.ui.shell.relaunch import relaunch
 
             app = getattr(data.og(), "app", None)
             if app is None or not relaunch(app):
-                self.language_row.set_sub("没办法自动重开，请自己关掉工具再打开")
+                self.language_row.set_sub("无法自动重启，请手动关闭后重新打开程序")
 
     def _set_waits(self) -> None:
         from src.ui.shell import wait_settings_dialog
@@ -609,7 +668,12 @@ class SettingsPage(Page):
             self.window(), lambda _saved: self.version_button.setText(t(version_button_text()))
         )
 
+    @staticmethod
+    def _set_font_scale(scale: str) -> None:
+        theme.set_font_scale(scale)
+
     def refresh(self) -> None:
+        self.font_scale_switch.set_value(theme.font_scale())
         self._show_language()
         self.notify_toggle.set_checked_quietly(system_notification_on())
         self.mute_toggle.set_checked_quietly(game_sound.enabled())

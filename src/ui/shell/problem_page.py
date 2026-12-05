@@ -21,6 +21,7 @@ from src.ui.shell.page import Page
 from src.ui.shell.progress_button import ProgressButton
 from src.ui.shell.widgets import (
     SHADOW_MARGINS,
+    Button,
     Card,
     IconLabel,
     StateIcon,
@@ -28,13 +29,14 @@ from src.ui.shell.widgets import (
     clear_layout,
     empty_state,
     hbox,
+    shell_buttons,
     t,
     tf,
     vbox,
 )
 
 FEEDBACK_MS = 2500
-PAGE_SUB = "选一次运行，复制图片或文字，到留言区或聊天框按 Ctrl+V 贴上。没失败但觉得不对劲也可以。"
+PAGE_SUB = "选择一次运行记录，复制图片或文字后到反馈区按 Ctrl+V 粘贴；无报错但行为异常时也可反馈。"
 
 
 def run_title(record: dict) -> str:
@@ -188,9 +190,9 @@ class ReportActions(QWidget):
         from src.utils import report_upload
 
         if report_upload.enabled():
-            self.note.set_text("会先匿名上传这次的完整记录，图片里有代号。不含账号和电脑用户名")
+            self.note.set_text("会先匿名上传本次完整记录，图片中附带代号。不含账号和电脑用户名")
         else:
-            self.note.set_text("复制后到留言区或聊天框按 Ctrl+V 贴上。不含账号和电脑用户名")
+            self.note.set_text("复制后到留言区或聊天框按 Ctrl+V 粘贴。不含账号和电脑用户名")
 
     def _done(self, text: str) -> None:
         self.note.set_text(text)
@@ -275,14 +277,14 @@ class ReportActions(QWidget):
             QGuiApplication.clipboard().setImage(self.image())
             self.copy_image.set_label("图片已复制")
             self.copy_image.set_icon_name("check")
-            self._done(self._said("图片已复制，到留言区或聊天框按 Ctrl+V 贴上", why))
+            self._done(self._said("图片已复制，到留言区或聊天框按 Ctrl+V 粘贴", why))
 
         self._press(self.copy_image, act)
 
     def _copy_text(self) -> None:
         def act(why: str) -> None:
             problem_image.copy_text(self._record)
-            self._done(self._said("文字已复制，到留言区或聊天框按 Ctrl+V 贴上", why))
+            self._done(self._said("文字已复制，到留言区或聊天框按 Ctrl+V 粘贴", why))
 
         self._press(self.copy_text, act)
 
@@ -320,11 +322,11 @@ class ProblemCard(Card):
         layout = vbox(self, (18, 16, 18, 16), 10)
         head = hbox(None, (0, 0, 0, 0), 8)
         head.addWidget(IconLabel("message-circle-warning", 20, "bad"), 0, Qt.AlignVCenter)
-        head.addWidget(Text("卡住了？告诉作者", "h2"), 1)
+        head.addWidget(Text("遇到异常？生成反馈摘要", "h2"), 1)
         layout.addLayout(head)
         layout.addWidget(
             Text(
-                "工具会把这次的情况和卡住时的游戏画面整理好，复制后贴到留言区，作者就知道卡在哪。",
+                "工具会自动整理本次运行记录与异常时的游戏画面，复制后粘贴即可快速定位问题。",
                 "sub",
                 wrap=True,
             )
@@ -348,9 +350,10 @@ class ProblemCard(Card):
 
 
 class RunRow(QWidget):
-    """One run in the 回报问题 list; the chosen one is outlined."""
+    """One run in the 问题反馈 list; the chosen one is outlined."""
 
     chosen = Signal(str)
+    deleted = Signal(str)
 
     def __init__(self, record: dict, parent=None):
         super().__init__(parent)
@@ -358,13 +361,20 @@ class RunRow(QWidget):
         self._selected = False
         self._hover = False
         self.setCursor(Qt.PointingHandCursor)
-        layout = hbox(self, (12, 10, 12, 10), 10)
+        layout = hbox(self, (12, 10, 8, 10), 10)
         layout.addWidget(StateIcon(state_of(record), 16), 0, Qt.AlignTop)
         texts = vbox(None, (0, 0, 0, 0), 2)
         texts.addWidget(Text(run_title(record), "h3", elide=True))
         line = Text(run_line(record), "bad" if state_of(record) != "done" else "muted", elide=True)
         texts.addWidget(line)
         layout.addLayout(texts, 1)
+        self.delete_button = Button("", "flat", "trash-2", "sm", on_click=self._emit_delete)
+        self.delete_button.setFixedSize(28, 28)
+        self.delete_button.setToolTip(t("删除这条记录"))
+        layout.addWidget(self.delete_button, 0, Qt.AlignVCenter)
+
+    def _emit_delete(self) -> None:
+        self.deleted.emit(self.path)
 
     def set_selected(self, on: bool) -> None:
         self._selected = on
@@ -404,7 +414,7 @@ class ProblemPage(Page):
     interval = 4000
 
     def __init__(self):
-        super().__init__("shellProblem", "回报问题", PAGE_SUB)
+        super().__init__("shellProblem", "问题反馈", PAGE_SUB)
         self._records: list[dict] = []
         self._shown_key = None
         self._chosen = ""
@@ -414,8 +424,8 @@ class ProblemPage(Page):
         empty_state(
             self.empty,
             "message-circle-warning",
-            "还没有运行记录",
-            "跑过一键日常、周常或单独执行后，这里就能复制那一次的情况。",
+            "暂无运行记录",
+            "执行过一键日常、周常或单独任务后，可在此查看并复制对应的问题摘要。",
         )
         self.body.addWidget(self.empty)
 
@@ -423,7 +433,13 @@ class ProblemPage(Page):
         columns = hbox(self.columns, (0, 0, 0, 0), 16)
         self.list_card = Card()
         list_layout = vbox(self.list_card, (12, 12, 12, 12), 4)
-        list_layout.addWidget(Text("最近 7 天", "h3"))
+        list_head = hbox(None, (4, 0, 2, 4), 8)
+        list_head.addWidget(Text("最近 7 天", "h3"), 1, Qt.AlignVCenter)
+        self.clear_all_button = Button(
+            "清空全部", "danger", "trash-2", "sm", on_click=self._confirm_clear_all
+        )
+        list_head.addWidget(self.clear_all_button, 0, Qt.AlignVCenter)
+        list_layout.addLayout(list_head)
         self.list_layout = vbox(None, (0, 0, 0, 0), 2)
         list_layout.addLayout(self.list_layout)
         list_layout.addStretch(1)
@@ -446,15 +462,57 @@ class ProblemPage(Page):
         self._records = records
         self.empty.setVisible(not records)
         self.columns.setVisible(bool(records))
+        self.clear_all_button.setEnabled(bool(records))
         clear_layout(self.list_layout)
         self._rows = []
         for record in records:
             row = RunRow(record)
             row.chosen.connect(self._choose)
+            row.deleted.connect(self._delete_one)
             self.list_layout.addWidget(row)
             self._rows.append(row)
         paths = [record.get("path") for record in records]
         self._choose(self._chosen if self._chosen in paths else (paths[0] if paths else ""))
+
+    def _delete_one(self, path: str) -> None:
+        paths = [record.get("path") for record in self._records]
+        index = paths.index(path) if path in paths else -1
+        if not problem_report.delete_record(path):
+            return
+        if self._chosen == path:
+            remaining = [p for p in paths if p != path]
+            if remaining:
+                self._chosen = remaining[min(max(0, index), len(remaining) - 1)]
+            else:
+                self._chosen = ""
+        self._shown_key = None
+        self.refresh()
+
+    def _confirm_clear_all(self) -> None:
+        if not self._records:
+            return
+        from qfluentwidgets import MessageBox
+
+        box = MessageBox(
+            t("清空问题日志"),
+            tf(
+                "确定要删除最近 7 天的全部 {n} 条记录及对应截图吗？删除后无法恢复。",
+                n=len(self._records),
+            ),
+            self.window(),
+        )
+        box.yesButton.setText(t("全部删除"))
+        box.cancelButton.setText(t("取消"))
+        shell_buttons(box)
+        if box.exec():
+            self.clear_all()
+
+    def clear_all(self) -> int:
+        deleted = problem_report.delete_all_records()
+        self._chosen = ""
+        self._shown_key = None
+        self.refresh()
+        return deleted
 
     def _choose(self, path: str) -> None:
         self._chosen = path

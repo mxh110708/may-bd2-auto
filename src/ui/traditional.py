@@ -70,17 +70,10 @@ def _locale_name(app) -> str:
 
 
 def wrap_tr(original):
-    """A ``tr`` that converts untranslated text on a Chinese locale."""
+    """A ``tr`` wrapper that keeps Simplified Chinese and English display only."""
 
     def tr(self, key, *args, **kwargs):
-        result = original(self, key, *args, **kwargs)
-        if isinstance(key, str) and key and result == key:
-            locale_name = _locale_name(self)
-            if is_traditional(locale_name):
-                return to_traditional(key)
-            if is_simplified(locale_name):
-                return to_simplified(key)
-        return result
+        return original(self, key, *args, **kwargs)
 
     tr._bd2_traditional = True
     return tr

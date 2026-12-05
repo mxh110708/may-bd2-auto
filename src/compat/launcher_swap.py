@@ -30,12 +30,10 @@ import zipfile
 LAUNCHER_VERSION = "1.2.9"
 LAUNCHER_RELEASE = "v0.2.1"
 LAUNCHER_SHA256 = "f4b702d1408f52f85f75f260915f4ef6d486e4a592f72215cb49f0871c860170"
-LAUNCHER_ZIP_URL = "https://github.com/nobell001/YES-BD2/releases/download/{tag}/yes-bd2-win32.zip"
+LAUNCHER_ZIP_URL = "https://github.com/mxh110708/may-bd2-auto/releases/download/{tag}/may-bd2-auto-win32.zip"
 
-# 连不上 GitHub 的网络改走 YES-BD2 自己的转送站（Cloudflare 上的
-# cn-mirror/worker.js，只转 YES-BD2 的发布下载）；下载的 exe 一样核对 sha256。
-# 要跟 scripts/prepare_pyappify_launcher.ps1 的 UPDATE_RELAY 一样。
-UPDATE_RELAY = "https://gh.yesbd2.cc.cd"
+# 独立定制仓库不走上游私有中转站，直连 GitHub；如需自建中转站可在此填入地址。
+UPDATE_RELAY = ""
 
 DOWNLOAD_TIMEOUT = 60
 DOWNLOAD_TRIES = 3
@@ -100,7 +98,9 @@ def _take_lock(lock: str) -> bool:
 
 
 def relay_url(url: str) -> str | None:
-    """GitHub 网址在转送站上的网址；不是 GitHub 的回 None。"""
+    """GitHub 网址在中转站上的网址；未配置中转站或不是 GitHub 的回 None。"""
+    if not UPDATE_RELAY:
+        return None
     prefix = "https://github.com/"
     if not url.startswith(prefix):
         return None

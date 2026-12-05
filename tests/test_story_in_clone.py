@@ -52,7 +52,7 @@ class StoryInCloneTest(unittest.TestCase):
         self.page.refresh()
         self.assertTrue(self.page.start_clone.isVisible())
         self.assertTrue(self.page.start_clone.isEnabled())
-        self.assertIn("在桌面分身跑", self.page.start_clone.text())
+        self.assertIn("桌面分身运行", self.page.start_clone.text())
         self.assertFalse(self.page.where.isVisible())
 
     def test_hidden_without_clone_support(self):

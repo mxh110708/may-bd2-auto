@@ -19,7 +19,7 @@ class TaskbarIconTest(unittest.TestCase):
             values = dict(properties)
             self.assertEqual("System.AppUserModel.ID", names[-1])
             self.assertEqual(taskbar_icon.APP_ID, values["System.AppUserModel.ID"])
-            self.assertEqual("YES-BD2", values["System.AppUserModel.RelaunchDisplayNameResource"])
+            self.assertEqual("May BD2 Auto", values["System.AppUserModel.RelaunchDisplayNameResource"])
             self.assertEqual(str(launcher), values["System.AppUserModel.RelaunchCommand"].strip('"'))
             icon = values["System.AppUserModel.RelaunchIconResource"]
             self.assertTrue(icon.endswith("icon.ico,0"), icon)
@@ -44,7 +44,7 @@ class TaskbarIconTest(unittest.TestCase):
 
     def test_app_id_is_not_the_one_windows_remembers_as_a_white_page(self):
         # Leo 11-28: the old ID's taskbar button stays a white page for good
-        self.assertEqual("nobell001.YES-BD2.App", taskbar_icon.APP_ID)
+        self.assertEqual("mxh110708.MayBD2Auto.App", taskbar_icon.APP_ID)
         self.assertNotIn(taskbar_icon.APP_ID, taskbar_icon.RETIRED_APP_IDS)
         self.assertIn("nobell001.YES-BD2", taskbar_icon.RETIRED_APP_IDS)
 

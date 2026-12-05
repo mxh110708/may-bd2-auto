@@ -7,7 +7,7 @@ from scripts.compile_translations import compile_catalog, read_catalog
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CATALOG_ROOT = REPOSITORY_ROOT / "i18n"
-LANGUAGES = ("en_US", "ja_JP", "ko_KR", "zh_TW")
+LANGUAGES = ("en_US",)
 
 
 def _catalog(language: str) -> Path:
@@ -26,9 +26,6 @@ class TranslationCatalogTests(unittest.TestCase):
         # Leo (2026-10-03): game words use the BD2DB (souseha) wording.
         expected = {
             "en_US": {"火晶片": "Firechip", "压制": "Overpower", "香草牛排": "Herb Steak"},
-            "ja_JP": {"火晶片": "ファイヤーチップ", "压制": "制圧", "香草牛排": "ハーブステーキ"},
-            "ko_KR": {"火晶片": "파이어칩", "压制": "제압", "香草牛排": "허브 스테이크"},
-            "zh_TW": {"火晶片": "火片", "御剑传": "劍傳", "美丽无望": "不可能的美麗"},
         }
         for language, words in expected.items():
             translation = gettext.translation("ok", CATALOG_ROOT, languages=[language])

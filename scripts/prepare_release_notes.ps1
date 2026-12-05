@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$StartTag = "",
     [string]$EndTag = "",
     [string]$Changelog = "",
@@ -72,7 +72,7 @@ if ($entries.Count -eq 0) {
 }
 
 $releaseNotes = @(
-    "## YES-BD2 $ReleaseTag"
+    "## May BD2 Auto $ReleaseTag"
     ""
     if ($previousTag) {
         "### 更新内容 $previousTag -> $ReleaseTag"
@@ -84,10 +84,8 @@ $releaseNotes = @(
     ""
     "### 下载包说明"
     ""
-    "- [yes-bd2-win32-online-setup.exe](https://github.com/nobell001/YES-BD2/releases/download/$ReleaseTag/yes-bd2-win32-online-setup.exe) 在线安装包（推荐，约 5 MB），安装时联网下载其余部分。"
-    "- [yes-bd2-win32-Full-setup.exe](https://github.com/nobell001/YES-BD2/releases/download/$ReleaseTag/yes-bd2-win32-Full-setup.exe) 完整离线安装包，文件很大，安装时不能联网才用。"
-    "- 两种装好后完全一样，打开工具时都会自动更新。"
-    "- 不要下载 yes-bd2-win32.zip 或 Source code 压缩包。"
+    "- [may-bd2-auto-portable-win64.zip](https://github.com/mxh110708/may-bd2-auto/releases/download/$ReleaseTag/may-bd2-auto-portable-win64.zip) 绿色便携版（推荐），解压到英文路径后直接双击 `MayBD2Auto.exe` 即可运行，无需安装。"
+    "- 页面底部的 Source code 压缩包仅包含源码，不含运行环境。"
 ) -join "`n"
 
 $workspace = (Resolve-Path -LiteralPath ".").Path

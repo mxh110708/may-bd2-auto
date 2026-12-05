@@ -35,6 +35,9 @@ param(
     [switch]$Undo,
     [switch]$NoPause,
     [switch]$AllowRdp,
+    [ValidateSet('eco', 'balanced', 'high')]
+    [string]$Quality = 'balanced',
+    [switch]$ApplyQualityOnly,
     # Internal: the Administrator half, started by this script itself.
     [switch]$AdminPart,
     [string]$DataDir
@@ -47,7 +50,61 @@ $logFile = Join-Path $DataDir 'setup.log'
 $stateFile = Join-Path $DataDir 'setup-state.json'
 $exe = Join-Path $DataDir 'CloneDesktop.exe'
 $tsKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
+$winStationsKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations'
+$tsPolicyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
 $clientKey = 'HKCU:\Software\Microsoft\Terminal Server Client'
+
+function Apply-RdpQualityPolicies([hashtable]$state, [string]$tier) {
+    $interval = if ($tier -eq 'high') { 15 } elseif ($tier -eq 'eco') { 66 } else { 33 }
+    if (-not $state.ContainsKey('dwmFrameIntervalBefore')) {
+        $prev = (Get-ItemProperty -Path $winStationsKey -Name DWMFRAMEINTERVAL -ErrorAction SilentlyContinue).DWMFRAMEINTERVAL
+        $state['dwmFrameIntervalBefore'] = $prev
+        Write-State $state
+    }
+    Set-ItemProperty -Path $winStationsKey -Name DWMFRAMEINTERVAL -Value $interval -Type DWord
+
+    $policyNames = @('bEnumerateHWBeforeSW', 'AVCHardwareEncodePreferred', 'AVC444ModePreferred', 'fEnableWddmDriver')
+    if (-not $state.ContainsKey('rdpPolicyBefore')) {
+        $saved = @{}
+        foreach ($name in $policyNames) {
+            $saved[$name] = (Get-ItemProperty -Path $tsPolicyKey -Name $name -ErrorAction SilentlyContinue).$name
+        }
+        $state['rdpPolicyBefore'] = $saved
+        Write-State $state
+    }
+    New-Item -Path $tsPolicyKey -Force | Out-Null
+    $hw = if ($tier -eq 'eco') { 0 } else { 1 }
+    $avc444 = if ($tier -eq 'high') { 1 } else { 0 }
+    Set-ItemProperty -Path $tsPolicyKey -Name bEnumerateHWBeforeSW -Value $hw -Type DWord
+    Set-ItemProperty -Path $tsPolicyKey -Name AVCHardwareEncodePreferred -Value $hw -Type DWord
+    Set-ItemProperty -Path $tsPolicyKey -Name fEnableWddmDriver -Value $hw -Type DWord
+    Set-ItemProperty -Path $tsPolicyKey -Name AVC444ModePreferred -Value $avc444 -Type DWord
+    Say "已应用桌面分身性能档位：$tier（DWMFRAMEINTERVAL=$interval, GPU=$hw, AVC444=$avc444）"
+}
+
+function Restore-RdpQualityPolicies([hashtable]$state) {
+    if ($state.ContainsKey('dwmFrameIntervalBefore')) {
+        $prev = $state['dwmFrameIntervalBefore']
+        if ($null -eq $prev) {
+            Remove-ItemProperty -Path $winStationsKey -Name DWMFRAMEINTERVAL -ErrorAction SilentlyContinue
+        } else {
+            Set-ItemProperty -Path $winStationsKey -Name DWMFRAMEINTERVAL -Value ([int]$prev) -Type DWord
+        }
+        Say '已还原 DWMFRAMEINTERVAL'
+    }
+    if ($state.ContainsKey('rdpPolicyBefore') -and $state['rdpPolicyBefore']) {
+        $prevMap = $state['rdpPolicyBefore']
+        foreach ($p in $prevMap.PSObject.Properties) {
+            if ($null -eq $p.Value) {
+                Remove-ItemProperty -Path $tsPolicyKey -Name $p.Name -ErrorAction SilentlyContinue
+            } else {
+                New-Item -Path $tsPolicyKey -Force | Out-Null
+                Set-ItemProperty -Path $tsPolicyKey -Name $p.Name -Value ([int]$p.Value) -Type DWord
+            }
+        }
+        Say '已还原远程桌面 GPU/AVC 策略设置'
+    }
+}
 
 function Say([string]$text) {
     Write-Host $text
@@ -100,10 +157,10 @@ function Add-RdpBlockRules {
     foreach ($protocol in 'TCP', 'UDP') {
         $name = 'bd2-auto-clone-desktop-block-rdp-' + $protocol.ToLower()
         Remove-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
-        New-NetFirewallRule -Name $name -DisplayName "bd2-auto 桌面分身：擋住其他電腦連進遠端桌面 ($protocol $port)" `
+        New-NetFirewallRule -Name $name -DisplayName "May BD2 Auto 桌面分身：阻止其他电脑连接远程桌面 ($protocol $port)" `
             -Direction Inbound -Action Block -Protocol $protocol -LocalPort $port -Profile Any | Out-Null
     }
-    Say "防火牆：已加規則擋住其他電腦連進遠端桌面（連接埠 $port，這台電腦自己連自己不受影響）"
+    Say "防火墙：已添加规则阻止其他电脑连接远程桌面（端口 $port，本机回环连接不受影响）"
 }
 
 function Invoke-AdminPart {
@@ -111,35 +168,41 @@ function Invoke-AdminPart {
     if ($Undo) {
         $id = [uint32]0
         if ([Bd2Auto.ChildSessions]::WTSGetChildSessionId([ref]$id) -and $id -ne 0 -and $id -ne [uint32]::MaxValue) {
-            Say "登出桌面分身（工作階段 $id），裡面的程式會關掉"
+            Say "正在注销桌面分身（会话 $id），分身内的程序将一并关闭"
             Invoke-Native { logoff.exe $id } | Out-Null
             Start-Sleep -Seconds 3
         }
         if ($state.ContainsKey('childSessionsBefore') -and $state['childSessionsBefore']) {
-            Say '安裝前桌面分身功能本來就開著，保持不動'
+            Say '配置前桌面分身功能原本即处于开启状态，保持不变'
         } else {
             [void][Bd2Auto.ChildSessions]::WTSEnableChildSessions($false)
-            Say ('關閉桌面分身功能：{0}' -f $(if (Test-ChildSessions) { '失敗，還是開著' } else { '已關閉' }))
+            Say ('关闭桌面分身功能：{0}' -f $(if (Test-ChildSessions) { '失败，仍处于开启状态' } else { '已关闭' }))
         }
         if ($state.ContainsKey('denyBefore')) {
             $deny = 1
             if ($null -ne $state['denyBefore']) { $deny = [int]$state['denyBefore'] }
             Set-ItemProperty -Path $tsKey -Name fDenyTSConnections -Value $deny -Type DWord
-            Say "fDenyTSConnections 改回 $deny（1 = 不允許遠端桌面連線）"
+            Say "fDenyTSConnections 已恢复为 $deny（1 = 不允许远程桌面连接）"
         }
         foreach ($name in $blockRuleNames) {
             if (Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue) {
                 Remove-NetFirewallRule -Name $name
-                Say "已移除防火牆規則 $name"
+                Say "已移除防火墙规则 $name"
             }
         }
+        Restore-RdpQualityPolicies $state
+        return
+    }
+
+    if ($ApplyQualityOnly) {
+        Apply-RdpQualityPolicies $state $Quality
         return
     }
 
     if ($AllowRdp) {
         $off = @(Get-NetFirewallProfile | Where-Object { "$($_.Enabled)" -ne 'True' } | ForEach-Object { $_.Name })
         if ($off.Count) {
-            throw ('Windows 防火牆的 {0} 設定檔是關著的，擋不住其他電腦，所以沒有開遠端桌面，什麼都沒改' -f ($off -join '、'))
+            throw ('Windows 防火墙的 {0} 配置文件处于关闭状态，无法拦截外部连接，因此未开启远程桌面，未修改任何设置' -f ($off -join '、'))
         }
     }
     if (-not $state.ContainsKey('childSessionsBefore')) {
@@ -147,8 +210,9 @@ function Invoke-AdminPart {
         Write-State $state
     }
     [void][Bd2Auto.ChildSessions]::WTSEnableChildSessions($true)
-    if (-not (Test-ChildSessions)) { throw '開不了桌面分身功能（WTSEnableChildSessions 失敗）' }
-    Say '桌面分身功能：已開啟'
+    if (-not (Test-ChildSessions)) { throw '无法开启桌面分身功能（WTSEnableChildSessions 失败）' }
+    Say '桌面分身功能：已开启'
+    Apply-RdpQualityPolicies $state $Quality
     if (-not $AllowRdp) { return }
 
     if (-not $state.ContainsKey('denyBefore')) {
@@ -157,12 +221,12 @@ function Invoke-AdminPart {
     }
     Add-RdpBlockRules
     Set-ItemProperty -Path $tsKey -Name fDenyTSConnections -Value 0 -Type DWord
-    Say 'fDenyTSConnections = 0（允許遠端桌面連線；分身是這台電腦連自己）'
+    Say 'fDenyTSConnections = 0（允许远程桌面连接；桌面分身仅本机回环连接）'
     $service = Get-Service -Name TermService
     if ($service.Status -ne 'Running') {
-        if ("$($service.StartType)" -eq 'Disabled') { throw '「遠端桌面服務」(TermService) 被停用了，分身需要它' }
+        if ("$($service.StartType)" -eq 'Disabled') { throw '「远程桌面服务」(TermService) 已被禁用，桌面分身依赖此服务' }
         Start-Service -Name TermService
-        Say '已啟動「遠端桌面服務」(TermService)'
+        Say '已启动「远程桌面服务」(TermService)'
     }
 }
 
@@ -173,15 +237,16 @@ function Invoke-Elevated {
         return $true
     }
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"",
-        '-AdminPart', '-DataDir', "`"$DataDir`"")
+        '-AdminPart', '-DataDir', "`"$DataDir`"", '-Quality', $Quality)
     if ($Undo) { $argList += '-Undo' }
     if ($AllowRdp) { $argList += '-AllowRdp' }
+    if ($ApplyQualityOnly) { $argList += '-ApplyQualityOnly' }
     $before = @(Get-Content -LiteralPath $logFile -Encoding UTF8).Count
-    Write-Host '跳出「使用者帳戶控制」時請按「是」。'
+    Write-Host '弹出「用户账户控制」提示时请点击「是」。'
     try {
         $p = Start-Process -FilePath powershell.exe -ArgumentList $argList -Verb RunAs -Wait -PassThru -WindowStyle Hidden
     } catch {
-        Say '沒有按「是」，系統設定沒有改。'
+        Say '未点击「是」，系统设置未做更改。'
         return $false
     }
     # Show what the hidden Administrator window logged; the callers check
@@ -191,37 +256,52 @@ function Invoke-Elevated {
 }
 
 function Install {
-    Say '=== 安裝桌面分身 ==='
+    Say '=== 配置桌面分身 ==='
     $edition = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-    if ($edition -like 'Core*') { throw "這台是 Windows 家用版（$edition），不能用桌面分身" }
+    if ($edition -like 'Core*') { throw "当前系统为 Windows 家庭版（$edition），不支持桌面分身" }
     Say "Windows 版本：$edition"
     $serviceDll = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\TermService\Parameters' -ErrorAction SilentlyContinue).ServiceDll
     if ($serviceDll -and $serviceDll -notlike '*\termsrv.dll') {
-        Say "注意：遠端桌面服務被換成 $serviceDll（像 RDP Wrapper），桌面分身可能開不了"
+        Say "注意：远程桌面服务已被替换为 $serviceDll（例如 RDP Wrapper），桌面分身可能无法打开"
     }
     # The clone is a Remote Desktop session of this PC to itself; without the
     # service the viewer only gets Windows' code 516 (B站 report 2026-10-14).
     $termService = Get-CimInstance -ClassName Win32_Service -Filter "Name='TermService'" -ErrorAction SilentlyContinue
-    if (-not $termService) { throw '這台電腦沒有「遠端桌面服務」(TermService)，不能用桌面分身（常見於精簡版 Windows 或用過系統優化工具）' }
+    if (-not $termService) { throw '当前系统缺少「远程桌面服务」(TermService)，无法使用桌面分身（常见于精简版 Windows 或系统优化工具修改）' }
     if ($termService.StartMode -eq 'Disabled') {
-        Say '注意：「遠端桌面服務」被停用了，分身開不了。按工具的「在桌面分身跑」會問你要不要「幫我打開」。'
+        Say '注意：「远程桌面服务」已被禁用，分身将无法启动。可在程序中点击「桌面分身运行」并选择「帮我打开」。'
     }
 
     $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     if (-not (Test-Path -LiteralPath $csc)) { $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
     $source = Join-Path $PSScriptRoot 'CloneDesktop.cs'
-    $output = Invoke-Native {
-        & $csc /nologo /codepage:65001 /target:winexe "/out:$exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll `
-            /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.Management.dll $source
+    $manifestFile = Join-Path $PSScriptRoot 'CloneDesktop.manifest'
+    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $iconFile = Join-Path $repoRoot 'icons\icon.ico'
+    $cscArgs = @('/nologo', '/codepage:65001', '/target:winexe', "/out:$exe")
+    if (Test-Path -LiteralPath $iconFile) {
+        $cscArgs += "/win32icon:$iconFile"
     }
+    if (Test-Path -LiteralPath $manifestFile) {
+        $cscArgs += "/win32manifest:$manifestFile"
+    }
+    $cscArgs += @(
+        '/r:System.Windows.Forms.dll',
+        '/r:System.Drawing.dll',
+        '/r:Microsoft.CSharp.dll',
+        '/r:System.Core.dll',
+        '/r:System.Management.dll',
+        $source
+    )
+    $output = Invoke-Native { & $csc @cscArgs }
     if ($LASTEXITCODE -ne 0) {
         Say $output
-        throw '編譯 CloneDesktop.exe 失敗'
+        throw '编译 CloneDesktop.exe 失败'
     }
-    Say "已建立 $exe"
+    Say "已生成 $exe"
 
     if (-not (Invoke-Elevated)) { return $false }
-    if (-not (Test-ChildSessions)) { throw "桌面分身功能沒有打開，細節在 $logFile" }
+    if (-not (Test-ChildSessions)) { throw "桌面分身功能未能开启，详情请查看 $logFile" }
 
     $state = Read-State
     if (-not $state.ContainsKey('suppressBefore')) {
@@ -230,40 +310,40 @@ function Install {
     }
     New-Item -Path $clientKey -Force | Out-Null
     Set-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -Value 2 -Type DWord
-    Say 'RemoteDesktop_SuppressWhenMinimized = 2（分身視窗縮到最小也繼續畫）'
+    Say 'RemoteDesktop_SuppressWhenMinimized = 2（分身窗口最小化后保持后台渲染）'
 
     $passwordless = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device' -ErrorAction SilentlyContinue).DevicePasswordLessBuildVersion
     if ($passwordless -eq 2) {
-        Say '注意：這台電腦設成 Microsoft 帳戶只能用 Windows Hello 登入。要先到「設定 > 帳戶 > 登入選項」最下面的「其他設定」，關掉「僅允許此裝置上的 Microsoft 帳戶使用 Windows Hello 登入」，分身才能用密碼登入（人臉和 PIN 不用關）。'
+        Say '注意：当前电脑设置为 Microsoft 账户仅允许 Windows Hello 登录。请先前往「设置 > 账户 > 登录选项 > 其他设置」，关闭「为了提高安全性，仅允许对此设备上的 Microsoft 账户使用 Windows Hello 登录」，桌面分身才能使用密码登录（人脸识别和 PIN 无需关闭）。'
     }
-    Say "完成。打開桌面分身：$exe"
-    Say "全部還原：powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Undo"
+    Say "配置完成。桌面分身程序位置：$exe"
+    Say "全部还原命令：powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Undo"
     $true
 }
 
 function Uninstall {
-    Say '=== 還原桌面分身 ==='
+    Say '=== 还原桌面分身 ==='
     if (-not (Invoke-Elevated)) { return $false }
-    Say ('現在：桌面分身功能 {0}，fDenyTSConnections = {1}' -f $(if (Test-ChildSessions) { '開著' } else { '關著' }), (Get-ItemProperty -Path $tsKey).fDenyTSConnections)
+    Say ('当前状态：桌面分身功能 {0}，fDenyTSConnections = {1}' -f $(if (Test-ChildSessions) { '已开启' } else { '已关闭' }), (Get-ItemProperty -Path $tsKey).fDenyTSConnections)
 
     $state = Read-State
     $before = $null
     if ($state.ContainsKey('suppressBefore')) { $before = $state['suppressBefore'] }
     if ($null -eq $before) {
         Remove-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -ErrorAction SilentlyContinue
-        Say '已刪除 RemoteDesktop_SuppressWhenMinimized'
+        Say '已删除 RemoteDesktop_SuppressWhenMinimized'
     } else {
         Set-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -Value ([int]$before) -Type DWord
-        Say "RemoteDesktop_SuppressWhenMinimized 改回 $before"
+        Say "RemoteDesktop_SuppressWhenMinimized 已恢复为 $before"
     }
     foreach ($name in 'CloneDesktop.exe', 'setup-state.json') {
         $path = Join-Path $DataDir $name
         if (Test-Path -LiteralPath $path) {
             Remove-Item -LiteralPath $path -Force
-            Say "已刪除 $path"
+            Say "已删除 $path"
         }
     }
-    Say "完成。紀錄檔留在 $DataDir（setup.log、viewer.log）。"
+    Say "还原完成。日志文件保留在 $DataDir（setup.log、viewer.log）。"
     $true
 }
 
@@ -273,13 +353,17 @@ try {
         Invoke-AdminPart
         exit 0
     }
+    if ($ApplyQualityOnly) {
+        $ok = Invoke-Elevated
+        if ($ok) { exit 0 } else { exit 1 }
+    }
     if (Get-Process -Name CloneDesktop -ErrorAction SilentlyContinue) {
-        throw '桌面分身視窗還開著，先關掉它（右下角圖示按右鍵 > 關閉這個視窗）再跑一次'
+        throw '桌面分身窗口仍在运行，请先关闭它（右键任务栏或托盘图标选择关闭）后再重试'
     }
     if ($Undo) { $ok = Uninstall } else { $ok = Install }
 } catch {
-    Say ('出錯：' + $_.Exception.Message)
+    Say ('出错：' + $_.Exception.Message)
     if ($AdminPart) { exit 1 }
 }
-if (-not $NoPause) { Read-Host '按 Enter 關閉' | Out-Null }
+if (-not $NoPause) { Read-Host '按 Enter 键关闭' | Out-Null }
 if ($ok) { exit 0 } else { exit 1 }

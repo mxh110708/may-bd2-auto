@@ -88,6 +88,6 @@ class RunLogTest(unittest.TestCase):
         self.assertEqual(360, run_log.week_seconds(now=start + 4000, folder=self.path))
 
     def test_header_shows_the_week_from_one_minute(self):
-        self.assertNotIn("本周代跑", header_line(59))
-        self.assertTrue(header_line(3 * 3600 + 20 * 60 + 29).endswith(" · 本周代跑 3 小时 20 分"))
-        self.assertTrue(header_line(45 * 60 + 40).endswith(" · 本周代跑 46 分"))
+        self.assertNotIn("本周已托管", header_line(59))
+        self.assertTrue(header_line(3 * 3600 + 20 * 60 + 29).endswith(" · 本周已托管 3 小时 20 分"))
+        self.assertTrue(header_line(45 * 60 + 40).endswith(" · 本周已托管 46 分"))

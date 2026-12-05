@@ -35,17 +35,17 @@ DIFFICULTIES = ("普通", "困难", "超困难")
 # What it does (MainStoryTask / main_story/screen.py): icon, key, title, line,
 # and the 「状态」 words (screen.Kind values) that light the card.
 DOES = (
-    ("skip-forward", "F2", "跳过剧情", "剧情、确认框一起按掉", ("跳过对话", "跳过对话确认")),
-    ("zap", "", "快速探索", "有捷径就先走", ("快速进行任务", "前往快速探索", "自动进行", "战斗", "奖励")),
-    ("map", "E", "自己寻路", "跟着任务走到下一站", ("主线引导", "自动移动中")),
-    ("message-square", "F · Enter", "互动、对话", "只在对话时往下按", ("按 F 互动", "对话")),
+    ("skip-forward", "F2", "跳过剧情", "自动跳过剧情与确认弹窗", ("跳过对话", "跳过对话确认")),
+    ("zap", "", "快速探索", "优先使用快捷探索推进任务", ("快速进行任务", "前往快速探索", "自动进行", "战斗", "奖励")),
+    ("map", "E", "自动寻路", "跟随主线指引前往下一目标", ("主线引导", "自动移动中")),
+    ("message-square", "F · Enter", "互动与对话", "仅在对话界面自动继续", ("按 F 互动", "对话")),
 )
 # 「也要提醒用戶」: shown on the page and again before it turns on.
 NOTES = (
-    ("swords", "战斗你来打", "10 秒没开打才帮你点一次自动；打输会等你重打"),
-    ("hand", "要手动的步骤", "停下来等你，做完自己接着跑"),
-    ("copy", "被盖住也照跑", "可以看网页、看影片；打字可能会被干扰"),
-    ("house", "回主页会暂停", "按小条或这页的「继续」接着跑"),
+    ("swords", "战斗需手动", "超过 10 秒未开战会自动点一次自动；战败后将等待你重试"),
+    ("hand", "手动环节提醒", "遇到需手动操作的步骤会自动等待，完成后继续推进"),
+    ("copy", "后台窗口可用", "窗口被遮挡时仍可运行，但前台打字可能受到按键干扰"),
+    ("house", "返回主页自动暂停", "回到主页时自动暂停，点击悬浮条或本页「继续」恢复"),
 )
 
 
@@ -206,12 +206,12 @@ class BarCard(OutlinedCard):
         row.addWidget(self.tile, 0, Qt.AlignVCenter)
         texts = vbox(None, (0, 0, 0, 0), 2)
         texts.addStretch(1)
-        texts.addWidget(Text("游戏上的小条", "h3"))
+        texts.addWidget(Text("游戏内悬浮条", "h3"))
         self.line = Text("", "card_desc", wrap=True)
         texts.addWidget(self.line)
         texts.addStretch(1)
         row.addLayout(texts, 1)
-        self.setToolTip(t("小条右边的眼睛可以把它藏起来"))
+        self.setToolTip(t("点击悬浮条右侧的眼睛图标可将其隐藏"))
         self.toggle = Toggle(game_status_bar.shown(self.key))
         self.toggle.toggled.connect(self._toggled)
         row.addWidget(self.toggle, 0, Qt.AlignVCenter)
@@ -230,11 +230,11 @@ class BarCard(OutlinedCard):
         self.tile.set_icon("eye" if on else "eye-off")
         self.line.setVisible(not on)  # only the hidden state needs words
         if on:
-            self.line.set_text(t("小条右边的眼睛可以把它藏起来"))
+            self.line.set_text(t("点击悬浮条右侧的眼睛图标可将其隐藏"))
             return
         key = hotkeys.keys().get(hotkeys.STOP, hotkeys.NONE)
         self.line.set_text(
-            tf("已隐藏：用这页的按钮停止，或按 {key}", key=t(key)) if key != hotkeys.NONE else t("已隐藏：用这页的按钮停止")
+            tf("已隐藏：请在本页停止，或按快捷键 {key}", key=t(key)) if key != hotkeys.NONE else t("已隐藏：请在本页点击停止")
         )
 
 
@@ -246,8 +246,8 @@ class StallCard(OutlinedCard):
         super().__init__()
         row = hbox(self, (16, 14, 16, 14), 12)
         row.addWidget(Tile("clock", 30), 0, Qt.AlignVCenter)
-        row.addWidget(Text("多久没进展就叫你", "h3"), 1, Qt.AlignVCenter)
-        self.setToolTip(t("战斗固定 3 分钟"))
+        row.addWidget(Text("无进展提醒等待", "h3"), 1, Qt.AlignVCenter)
+        self.setToolTip(t("战斗环节固定等待 3 分钟"))
         self.slider = Slider(self)
         self.slider.setRange(player_call.STALL_MIN, player_call.STALL_MAX)
         self.slider.setSingleStep(10)
@@ -273,7 +273,7 @@ class CallSoundCard(OutlinedCard):
         self.tile = Tile("volume-2", 30)
         row.addWidget(self.tile, 0, Qt.AlignVCenter)
         row.addWidget(Text("提示音", "h3"), 0, Qt.AlignVCenter)
-        self.setToolTip(t("要你出手时响一声"))
+        self.setToolTip(t("需要手动操作时播放提示音"))
         self.slider = Slider(self)
         self.slider.setRange(0, 100)
         self.slider.setSingleStep(5)
@@ -327,8 +327,8 @@ class CallCardCard(OutlinedCard):
         row.addWidget(self.tile, 0, Qt.AlignVCenter)
         texts = vbox(None, (0, 0, 0, 0), 2)
         texts.addStretch(1)  # beside the taller sound card: kept together in the middle
-        texts.addWidget(Text("跳出提醒卡片", "h3"))
-        self.setToolTip(t("右下角跳出，做完会自己收起"))
+        texts.addWidget(Text("弹窗提醒卡片", "h3"))
+        self.setToolTip(t("在屏幕右下角弹出提醒，完成后自动收起"))
         self.line = Text("", "card_desc", wrap=True)
         texts.addWidget(self.line)
         texts.addStretch(1)
@@ -348,9 +348,9 @@ class CallCardCard(OutlinedCard):
         self.tile.set_icon("bell" if on else "eye-off")
         self.line.setVisible(not on)
         self.line.set_text(
-            t("右下角跳出，做完会自己收起")
+            t("在屏幕右下角弹出提醒，完成后自动收起")
             if on
-            else t("已关闭，只剩通知和提示音")
+            else t("已关闭，仅保留系统通知和提示音")
         )
 
 
@@ -379,9 +379,9 @@ class StartReminder(Floating):
         head = hbox(None, (0, 0, 0, 0), 12)
         head.addWidget(HeroIcon("scroll-text", 40), 0, Qt.AlignTop)
         titles = vbox(None, (0, 0, 0, 0), 2)
-        titles.addWidget(Text("在桌面分身跑" if clone else "开启推剧情", "h2"))
+        titles.addWidget(Text("桌面分身运行" if clone else "开启推剧情", "h2"))
         # The game in a clone just opened is on 主页, where 推剧情 pauses.
-        sub = "在分身窗口进到剧情；在主页会先暂停，进去后按继续" if clone else "请先进到剧情的场地或对话里再开"
+        sub = "请在分身窗口进入剧情卡带；位于主页时将先暂停，进入后点击继续即可" if clone else "请先进入剧情地图或对话界面后再开启"
         titles.addWidget(Text(sub, "sub", wrap=True))
         head.addLayout(titles, 1)
         column.addLayout(head)
@@ -418,7 +418,7 @@ class StoryPage(Page):
 
     def __init__(self, parent=None):
         super().__init__("shellStory", "推剧情", "", parent)
-        self.set_sub("选好卡带开启，一路推完")
+        self.set_sub("选择目标卡带后开启，自动推进剧情")
 
         # Leo 2026-12-04 「過劇情也一樣 要改 不好看」「也不需要那麼多小字」:
         # one hero, one-line cards, the explanations in hover hints.
@@ -447,9 +447,10 @@ class StoryPage(Page):
         # Leo 2026-11-06: a toggle says its current choice inside the button.
         self.switch = Button("开启推剧情", "primary", "play", "lg", on_click=self.toggle)
         row.addLayout(self._starts(), 0)
+        self.start_clone.setVisible(clone_flow.available())
         self.body.addWidget(hero)
 
-        self.body.addWidget(_section("它会做"))
+        self.body.addWidget(_section("自动执行"))
         self.features = [FeatureCard(icon, key, title, line) for icon, key, title, line, _steps in DOES]
         self.body.addWidget(_grid(self.features, 4))
 
@@ -462,7 +463,7 @@ class StoryPage(Page):
         chips.addStretch(1)
         self.body.addLayout(chips)
 
-        self.body.addWidget(_section("设定"))
+        self.body.addWidget(_section("设置"))
         self.bar_card = BarCard()
         self.call_card = CallCardCard()
         self.stall_card = StallCard()
@@ -475,11 +476,10 @@ class StoryPage(Page):
         column = vbox(None, (0, 0, 0, 0), 6)
         column.addStretch(1)
         column.addWidget(self.switch)
-        self.start_clone = Button("在桌面分身跑", "secondary", "monitor", on_click=self.start_in_clone)
+        self.start_clone = Button("桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone)
         self.start_clone.setToolTip(
-            t("纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑；你照常用电脑，鼠标键盘不会被抢")
+            t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
         )
-        self.start_clone.setVisible(clone_flow.available())
         column.addWidget(self.start_clone)
         column.addStretch(1)
         return column
@@ -563,10 +563,10 @@ class StoryPage(Page):
                 status = ""
         if on:
             set_pill(self.state, t("已暂停" if paused else "推剧情中"), None if paused else "ok")
-            self.now.set_text(t("现在：") + t(status) if status else t("推剧情中"))
+            self.now.set_text(t("当前状态：") + t(status) if status else t("推剧情中"))
         else:
-            set_pill(self.state, t("关闭"))
-            self.now.set_text(t("先进到剧情的场地或对话里，再按开启"))
+            set_pill(self.state, t("未开启"))
+            self.now.set_text(t("请先进入剧情地图或对话界面后再点击开启"))
         self._set_switch(on)
         self.resume.setVisible(paused)
         self.bar_card.refresh()

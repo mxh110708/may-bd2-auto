@@ -18,7 +18,7 @@ import os
 import sys
 import time
 
-TITLE = "YES-BD2"
+TITLE = "May BD2 Auto"
 ERROR_ALREADY_EXISTS = 183
 ERROR_ACCESS_DENIED = 5
 # A copy that is closing (language change, restart as Administrator) gets
@@ -26,8 +26,8 @@ ERROR_ACCESS_DENIED = 5
 WAIT_TRIES = 20
 WAIT_SECONDS = 0.25
 ALREADY_OPEN = (
-    "YES-BD2 已经开着了，不用再开一次（看看任务栏或右下角的小图标）。"
-    "如果它卡住了，先在任务管理器里结束它再打开。"
+    "May BD2 Auto 已在运行，无需重复打开（请查看任务栏或右下角托盘图标）。"
+    "若程序无响应，请先在任务管理器中结束后再启动。"
 )
 _handle = None
 

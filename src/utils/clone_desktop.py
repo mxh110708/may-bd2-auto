@@ -23,6 +23,7 @@ from src.utils.wait_limits import LOADING_MAX_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 SETUP_SCRIPT = REPO / "tools" / "clone_desktop" / "setup.ps1"
+VIEWER_MANIFEST = REPO / "tools" / "clone_desktop" / "CloneDesktop.manifest"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "bd2-auto" / "clone-desktop"
 VIEWER = DATA_DIR / "CloneDesktop.exe"
 # Written by the viewer: "started", "running PID" or "failed WHY".
@@ -569,6 +570,7 @@ def _tool_command() -> tuple[str, str]:
 
 
 VIEWER_SOURCE = REPO / "tools" / "clone_desktop" / "CloneDesktop.cs"
+VIEWER_ICON = REPO / "icons" / "icon.ico"
 
 
 def update_viewer() -> None:
@@ -577,7 +579,12 @@ def update_viewer() -> None:
     Same compiler and options as setup.ps1; skipped while the viewer is open.
     """
     try:
-        if not VIEWER.exists() or VIEWER.stat().st_mtime >= VIEWER_SOURCE.stat().st_mtime:
+        latest_input = VIEWER_SOURCE.stat().st_mtime
+        if VIEWER_ICON.is_file():
+            latest_input = max(latest_input, VIEWER_ICON.stat().st_mtime)
+        if VIEWER_MANIFEST.is_file():
+            latest_input = max(latest_input, VIEWER_MANIFEST.stat().st_mtime)
+        if not VIEWER.exists() or VIEWER.stat().st_mtime >= latest_input:
             return
     except OSError:
         return
@@ -594,6 +601,12 @@ def update_viewer() -> None:
         "/codepage:65001",
         "/target:winexe",
         f"/out:{built}",
+    ]
+    if VIEWER_ICON.is_file():
+        command.append(f"/win32icon:{VIEWER_ICON}")
+    if VIEWER_MANIFEST.is_file():
+        command.append(f"/win32manifest:{VIEWER_MANIFEST}")
+    command += [
         "/r:System.Windows.Forms.dll",
         "/r:System.Drawing.dll",
         "/r:Microsoft.CSharp.dll",
@@ -679,6 +692,22 @@ def open_viewer(launch_tool: bool = True) -> bool:
         # 搬回桌面 on close opens the game the way the official shortcut does.
         args += ["-move", starter_launch_uri()]
     except Exception:
+        pass
+    try:
+        from src.utils import clone_quality
+
+        quality = clone_quality.sync_viewer()
+    except Exception:
+        quality = "balanced"
+    try:
+        if (
+            VIEWER.exists()
+            and VIEWER.stat().st_mtime >= VIEWER_SOURCE.stat().st_mtime
+        ):
+            if VIEWER_ICON.is_file():
+                args += ["-icon", str(VIEWER_ICON)]
+            args += ["-quality", quality]
+    except OSError:
         pass
     open_failure["why"] = ""
     if is_admin():

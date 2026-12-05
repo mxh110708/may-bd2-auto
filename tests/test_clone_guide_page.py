@@ -25,19 +25,19 @@ class ChecksTest(unittest.TestCase):
     def test_all_good_has_no_buttons(self):
         rows = _rows()
         self.assertTrue(all(row.tone == OK and not row.action for row in rows.values()))
-        self.assertIn("DESKTOP-ABC\\leo", rows["登录帐户"].text)
-        self.assertIn("开机密码", rows["要打的密码"].text)
+        self.assertIn("DESKTOP-ABC\\leo", rows["登录账户"].text)
+        self.assertIn("开机密码", rows["登录密码"].text)
 
     def test_microsoft_account_wants_the_microsoft_password(self):
         rows = _rows(microsoft=True, account="MicrosoftAccount\\leo@outlook.com")
-        self.assertIn("leo@outlook.com", rows["登录帐户"].text)
-        self.assertNotIn("MicrosoftAccount", rows["登录帐户"].text)
-        self.assertIn("微软帐号的密码", rows["要打的密码"].text)
-        self.assertIn("不是 PIN", rows["要打的密码"].text)
+        self.assertIn("leo@outlook.com", rows["登录账户"].text)
+        self.assertNotIn("MicrosoftAccount", rows["登录账户"].text)
+        self.assertIn("微软账号密码", rows["登录密码"].text)
+        self.assertIn("非 PIN", rows["登录密码"].text)
 
     def test_each_known_problem_offers_its_fix(self):
-        self.assertEqual("第一次设定", _rows(ready=False)["第一次设定"].action)
-        self.assertEqual("第一次设定", _rows(removed=True)["分身程序"].action)
+        self.assertEqual("首次配置", _rows(ready=False)["首次配置"].action)
+        self.assertEqual("首次配置", _rows(removed=True)["分身程序"].action)
         self.assertEqual("帮我打开", _rows(service="disabled")["远程桌面服务"].action)
         self.assertEqual(BAD, _rows(service="missing")["远程桌面服务"].tone)
         self.assertEqual("", _rows(service="missing")["远程桌面服务"].action)
@@ -45,8 +45,8 @@ class ChecksTest(unittest.TestCase):
 
     def test_unknown_account(self):
         rows = _rows(microsoft=None, account=None)
-        self.assertEqual(WARN, rows["登录帐户"].tone)
-        self.assertIn("不是 PIN", rows["要打的密码"].text)
+        self.assertEqual(WARN, rows["登录账户"].tone)
+        self.assertIn("非 PIN", rows["登录密码"].text)
 
     def test_every_question_has_steps(self):
         questions = [question for question, _steps, _folder in page.QUESTIONS]
@@ -78,7 +78,7 @@ class PageTest(unittest.TestCase):
             self.assertEqual(6, shown.rows.count())
             shown._fix("帮我打开")
             enable.assert_called_once_with()
-            self.assertIn("已经打开", shown.note.full_text())
+            self.assertIn("已启用", shown.note.full_text())
 
     def test_sidebar_lists_the_page(self):
         from src.ui.shell.sidebar import Sidebar

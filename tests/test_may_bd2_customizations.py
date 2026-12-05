@@ -1,0 +1,371 @@
+"""Unit tests for May BD2 Auto personal customizations."""
+
+from __future__ import annotations
+
+import json
+import logging
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from PySide6.QtWidgets import QApplication
+from qfluentwidgets import SmoothMode
+
+from src.compat import taskbar_icon
+from src.tasks import problem_report
+from src.ui.shell import clone_flow
+from src.ui.shell.home import RunLogPanel
+from src.ui.shell.install import Shell
+from src.ui.shell.page import Page
+from src.ui.shell.problem_page import ProblemPage
+from src.utils import clone_desktop
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+class RunLogPanelTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_appends_multiple_lines_caps_and_clears(self):
+        panel = RunLogPanel()
+        panel.append_entry("12:00:01", logging.INFO, "开始执行任务")
+        panel.append_entry("12:00:02", logging.WARNING, "等待画面恢复")
+        panel.append_entry("12:00:03", logging.ERROR, "识别超时")
+        text = panel.view.toPlainText()
+        self.assertIn("INFO  12:00:01 │ 开始执行任务", text)
+        self.assertIn("WARN  12:00:02 │ 等待画面恢复", text)
+        self.assertIn("ERR   12:00:03 │ 识别超时", text)
+        self.assertEqual("3 条", panel.count_label.text())
+
+        for i in range(RunLogPanel.MAX_LINES + 25):
+            panel.append_entry("12:01:00", logging.INFO, f"line {i}")
+        self.assertEqual(RunLogPanel.MAX_LINES, len(panel._entries))
+        self.assertEqual(f"{RunLogPanel.MAX_LINES} 条", panel.count_label.text())
+
+        panel.clear()
+        self.assertEqual("", panel.view.toPlainText())
+        self.assertEqual("0 条", panel.count_label.text())
+
+    def test_auto_scroll_toggle_and_manual_pause_resume(self):
+        panel = RunLogPanel()
+        panel.resize(460, 260)
+        panel.show()
+        self.app.processEvents()
+        for i in range(60):
+            panel.append_entry("12:00:00", logging.INFO, f"log line {i}")
+        self.app.processEvents()
+
+        self.assertTrue(panel.auto_scroll)
+        panel.toggle_auto_scroll()
+        self.assertFalse(panel.auto_scroll)
+        panel.toggle_auto_scroll()
+        self.assertTrue(panel.auto_scroll)
+
+        bar = panel.view.verticalScrollBar()
+        if bar.maximum() > 10:
+            bar.setValue(0)
+            self.assertFalse(panel.auto_scroll)
+            bar.setValue(bar.maximum())
+            self.assertTrue(panel.auto_scroll)
+        panel.close()
+
+    def test_recent_log_entries_monotonic_and_clone_remote_logs(self):
+        ring = problem_report._Ring()
+        with mock.patch.object(problem_report, "_ring", ring):
+            rec1 = logging.LogRecord("test", logging.INFO, "", 0, "first line", (), None)
+            rec2 = logging.LogRecord("test", logging.WARNING, "", 0, "second line", (), None)
+            ring.emit(rec1)
+            ring.emit(rec2)
+            entries = problem_report.recent_log_entries(after_seq=0, limit=10)
+            self.assertEqual(2, len(entries))
+            seq1 = entries[0][0]
+            seq2 = entries[1][0]
+            self.assertGreater(seq2, seq1)
+            only_new = problem_report.recent_log_entries(after_seq=seq1, limit=10)
+            self.assertEqual(1, len(only_new))
+            self.assertEqual(seq2, only_new[0][0])
+
+        remote = clone_flow.RemoteTask(
+            {
+                "task": "推剧情",
+                "logs": [[1, 1700000000.0, logging.INFO, "clone step 1"]],
+            }
+        )
+        self.assertEqual(1, len(remote.remote_logs))
+        self.assertEqual("clone step 1", remote.remote_logs[0][3])
+
+
+class ProblemLogDeletionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _make_record(self, root: Path, day: str, stem: str, finished: float) -> Path:
+        day_dir = root / day
+        day_dir.mkdir(parents=True, exist_ok=True)
+        rec_path = day_dir / f"{stem}.json"
+        rec_path.write_text(
+            json.dumps(
+                {
+                    "label": "一键完成日常",
+                    "started": finished - 30,
+                    "finished": finished,
+                    "ended": "done",
+                    "counts": {"done": 1, "skip": 0, "fail": 0},
+                    "problem": None,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (day_dir / f"{stem}-log.txt").write_text("log", encoding="utf-8")
+        (day_dir / f"{stem}.jpg").write_bytes(b"jpg")
+        (day_dir / f"{stem}-b0.jpg").write_bytes(b"b0")
+        return rec_path
+
+    def test_delete_record_and_delete_all_records(self):
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as outside:
+            root = Path(folder)
+            problem_report.set_root(root)
+            self.addCleanup(problem_report.set_root, None)
+
+            p1 = self._make_record(root, "2026-12-05", "100000", 1_791_520_000.0)
+            p2 = self._make_record(root, "2026-12-05", "100100", 1_791_520_060.0)
+
+            outside_file = Path(outside) / "escape.json"
+            outside_file.write_text("{}", encoding="utf-8")
+            self.assertFalse(problem_report.delete_record(outside_file))
+            self.assertTrue(outside_file.exists())
+
+            self.assertTrue(problem_report.delete_record(p1))
+            self.assertFalse(p1.exists())
+            self.assertFalse((root / "2026-12-05" / "100000-log.txt").exists())
+            self.assertFalse((root / "2026-12-05" / "100000.jpg").exists())
+            self.assertFalse((root / "2026-12-05" / "100000-b0.jpg").exists())
+            self.assertTrue(p2.exists())
+
+            removed = problem_report.delete_all_records()
+            self.assertEqual(1, removed)
+            self.assertFalse(p2.exists())
+            self.assertFalse((root / "2026-12-05").exists())
+
+    def test_problem_page_single_delete_and_clear_all(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            problem_report.set_root(root)
+            self.addCleanup(problem_report.set_root, None)
+
+            p1 = self._make_record(root, "2026-12-05", "100000", 1_791_520_000.0)
+            p2 = self._make_record(root, "2026-12-05", "100100", 1_791_520_060.0)
+
+            page = ProblemPage()
+            page.refresh()
+            self.assertEqual(2, len(page._rows))
+            self.assertTrue(page.clear_all_button.isEnabled())
+
+            page._delete_one(str(p2))
+            self.assertEqual(1, len(page._rows))
+            self.assertEqual(str(p1), page._rows[0].path)
+
+            page.clear_all()
+            self.assertEqual(0, len(page._rows))
+            self.assertFalse(page.clear_all_button.isEnabled())
+
+
+class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_clone_desktop_icon_wiring(self):
+        setup_ps1 = (REPO / "tools" / "clone_desktop" / "setup.ps1").read_text(encoding="utf-8")
+        viewer_cs = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("/win32icon:", setup_ps1)
+        self.assertIn('"-icon"', viewer_cs)
+        self.assertIn("ApplyWindowIcons", viewer_cs)
+        self.assertTrue(clone_desktop.VIEWER_ICON.is_file())
+
+        with tempfile.TemporaryDirectory() as folder:
+            fake_viewer = Path(folder) / "CloneDesktop.exe"
+            fake_viewer.write_bytes(b"exe")
+            with (
+                mock.patch.object(clone_desktop, "update_viewer", return_value=True),
+                mock.patch.object(clone_desktop, "write_viewer_language"),
+                mock.patch.object(clone_desktop, "write_startup_list"),
+                mock.patch.object(clone_desktop, "pause_startup_programs", return_value=[]),
+                mock.patch.object(clone_desktop, "saved_sign_in", return_value=True),
+                mock.patch.object(clone_desktop, "is_admin", return_value=True),
+                mock.patch.object(clone_desktop, "VIEWER", fake_viewer),
+                mock.patch.object(clone_desktop.subprocess, "Popen") as popen,
+            ):
+                self.assertTrue(clone_desktop.open_viewer(launch_tool=False))
+                args = popen.call_args.args[0]
+                self.assertIn("-icon", args)
+                self.assertIn(str(clone_desktop.VIEWER_ICON), args)
+                self.assertIn("-quality", args)
+
+    def test_page_disables_smooth_scroll_and_shell_switches_without_cover(self):
+        page = Page("shellTestNoSmooth", "测试页")
+        delegate = getattr(page, "scrollDelagate", None) or getattr(page, "scrollDelegate", None)
+        self.assertIsNotNone(delegate)
+        self.assertEqual(SmoothMode.NO_SMOOTH, delegate.verticalSmoothScroll.smoothMode)
+
+        called = []
+        fake_page = object()
+        fake_shell = SimpleNamespace(
+            window=SimpleNamespace(
+                stackedWidget=SimpleNamespace(currentWidget=lambda: fake_page),
+                about_tab=None,
+            ),
+            pages={"home": fake_page},
+            history=SimpleNamespace(arrived=lambda k: called.append(("arrived", k))),
+            sidebar=SimpleNamespace(select=lambda k: called.append(("select", k))),
+            cover=SimpleNamespace(play=lambda _p: called.append("cover")),
+        )
+        Shell._on_page_changed(fake_shell, 0)
+        self.assertNotIn("cover", called)
+        self.assertIn(("select", "home"), called)
+
+    def test_portable_relaunch_and_files(self):
+        self.assertTrue((REPO / "tools" / "portable" / "MayBD2AutoLauncher.cs").is_file())
+        self.assertTrue((REPO / "tools" / "portable" / "MayBD2Auto.manifest").is_file())
+        self.assertTrue((REPO / "scripts" / "build_portable.ps1").is_file())
+
+        with tempfile.TemporaryDirectory() as folder:
+            portable_exe = Path(folder) / "MayBD2Auto.exe"
+            portable_exe.write_bytes(b"exe")
+            self.assertEqual(str(portable_exe), taskbar_icon.relaunch_command(folder).strip('"'))
+
+    def test_home_has_no_live_preview_and_languages_are_zh_en_only(self):
+        from src.ui.shell import settings
+        from src.ui.shell.home import HomePage
+        from src.utils import clone_quality, game_language, game_text
+
+        self.assertEqual({"zh_CN", "en_US", "auto"}, set(settings.LANGUAGE_LABELS))
+        self.assertFalse(game_language.client_is_traditional())
+        self.assertEqual("测试 English", game_text.to_tool_text("测试 English"))
+
+        home = HomePage(lambda *_a: None, lambda *_a: None)
+        self.assertIsNone(home.live)
+        self.assertGreaterEqual(home.log_panel.view.minimumHeight(), 360)
+
+        self.assertTrue(clone_desktop.VIEWER_MANIFEST.is_file())
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            qfile = root / "quality.txt"
+            self.assertEqual("balanced", clone_quality.current_tier(root))
+            clone_quality.set_tier("high", app_dir=root, sync=False)
+            self.assertEqual("high", clone_quality.current_tier(root))
+            clone_quality.sync_viewer("high", viewer_file=qfile)
+            self.assertEqual("high", qfile.read_text(encoding="ascii").strip())
+
+    def test_building_shell_pages_never_shows_parentless_widgets(self):
+        from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
+
+        from src.ui.shell import clone_flow, data
+        from src.ui.shell.about_page import AboutPage
+        from src.ui.shell.clone_guide_page import CloneGuidePage
+        from src.ui.shell.gacha_page import GachaPage
+        from src.ui.shell.guide_page import GuidePage
+        from src.ui.shell.home import HomePage
+        from src.ui.shell.map_page import MapPage
+        from src.ui.shell.problem_page import ProblemPage
+        from src.ui.shell.report_page import ReportPage
+        from src.ui.shell.settings import SettingsPage
+        from src.ui.shell.sidebar import Sidebar
+        from src.ui.shell.story_page import StoryPage
+        from src.ui.shell.talos_page import TalosPage
+        from src.ui.shell.task_page import TaskPage
+        from src.ui.shell.trade import TradePage
+
+        flashes: list[tuple[str, str]] = []
+        orig_set_visible = QWidget.setVisible
+
+        def guarded_set_visible(widget, visible):
+            if visible and widget.parent() is None and not isinstance(widget, QMainWindow):
+                flashes.append((type(widget).__name__, widget.objectName()))
+            return orig_set_visible(widget, visible)
+
+        win = QMainWindow()
+        win.stackedWidget = QStackedWidget(win)
+        with (
+            mock.patch.object(QWidget, "setVisible", guarded_set_visible),
+            mock.patch.object(clone_flow, "available", return_value=True),
+            mock.patch.dict("src.config.config", {"version": "0.5.0"}),
+        ):
+            sidebar = Sidebar()
+            pages = [
+                HomePage(lambda *_a: None, lambda *_a: None),
+                ReportPage(),
+                TaskPage("shellDaily", "任务设置", batch_name=data.DAILY_BATCH, navigate=lambda *_a: None),
+                TradePage(),
+                MapPage(),
+                StoryPage(),
+                TalosPage(),
+                GachaPage(),
+                SettingsPage(win),
+                AboutPage(win, sidebar),
+                GuidePage(lambda *_a: None, sidebar),
+                CloneGuidePage(),
+                ProblemPage(),
+            ]
+            for page in pages:
+                win.stackedWidget.addWidget(page)
+
+        self.assertEqual([], flashes, f"Parentless widgets shown during page init: {flashes}")
+
+    def test_font_scale_tiers_live_qss_and_persistence(self):
+        from src.ui.shell import theme
+
+        old_scale = theme.font_scale()
+        self.addCleanup(theme.set_font_scale, old_scale)
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertEqual("medium", theme.font_scale(root))
+            theme.set_font_scale("large", app_dir=root)
+            self.assertEqual("large", theme.font_scale(root))
+            theme.set_font_scale("small", app_dir=root)
+            self.assertEqual("small", theme.font_scale(root))
+
+        theme.set_font_scale("small")
+        small_px = theme.font_px(13)
+        small_qss = theme.style_sheet()
+        theme.set_font_scale("large")
+        large_px = theme.font_px(13)
+        large_qss = theme.style_sheet()
+        self.assertEqual(small_px + 4, large_px)
+        self.assertNotEqual(small_qss, large_qss)
+        self.assertIn(f"font-size: {theme.font_px(23)}px;", large_qss)
+
+    def test_game_status_overlay_hidden_inside_clone(self):
+        from src.ui.shell import game_status
+
+        with mock.patch.object(clone_desktop, "in_clone", return_value=True):
+            watch = game_status.Watch(None)
+            self.assertFalse(watch._timer.isActive())
+            watch.tick()
+            self.assertIsNone(watch.bar)
+
+    def test_clone_setup_and_viewer_are_simplified_and_dpi_safe(self):
+        setup_ps1 = (REPO / "tools" / "clone_desktop" / "setup.ps1").read_text(encoding="utf-8")
+        viewer_cs = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("=== 配置桌面分身 ===", setup_ps1)
+        self.assertIn("按 Enter 键关闭", setup_ps1)
+        self.assertNotIn("安裝桌面分身", setup_ps1)
+        self.assertNotIn("按 Enter 關閉", setup_ps1)
+        self.assertIn("May BD2 Auto · 桌面分身", viewer_cs)
+        self.assertIn("TableLayoutPanel", viewer_cs)
+        self.assertIn("直接关闭", viewer_cs)
+        self.assertIn("切回主桌面", viewer_cs)
+
+
+if __name__ == "__main__":
+    unittest.main()

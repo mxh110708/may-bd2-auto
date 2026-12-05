@@ -147,9 +147,9 @@ class FullLogTest(unittest.TestCase):
 
             path = problem_image.save_full_log(record, Path(desk))
             text = path.read_text(encoding="utf-8")
-        self.assertTrue(text.startswith("【YES-BD2"))
+        self.assertTrue(text.startswith("【May BD2 Auto"))
         self.assertIn("广场女神像：开始", text)
-        self.assertTrue(path.name.startswith("YES-BD2-完整记录-"))
+        self.assertTrue(path.name.startswith("MayBD2Auto-完整记录-"))
 
     def test_the_full_log_keeps_diagnostics_reads_and_steps(self):
         log = logging.getLogger("ok")

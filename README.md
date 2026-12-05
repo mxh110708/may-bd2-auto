@@ -1,190 +1,101 @@
 <p align="center">
-  <img src="icons/icon.png" alt="YES-BD2" width="140">
+  <img src="icons/icon.png" alt="May BD2 Auto" width="140">
 </p>
 
-<h1 align="center">YES-BD2</h1>
+<h1 align="center">May BD2 Auto</h1>
 
-<p align="center"><b>打开工具，按一下，棕色尘埃2 的日常就跑完了。</b></p>
-
-<p align="center">
-  <b>简体中文</b> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
-</p>
+<p align="center"><b>基于 <a href="https://github.com/nobell001/YES-BD2">YES-BD2</a> 的《棕色尘埃2》PC 端自动化日常工具个人定制版</b></p>
 
 <p align="center">
-  <a href="https://github.com/nobell001/YES-BD2/releases/latest"><img src="https://img.shields.io/github/v/release/nobell001/YES-BD2?label=%E4%B8%8B%E8%BD%BD&color=8b7fd6" alt="下载"></a>
+  <a href="https://github.com/mxh110708/may-bd2-auto/releases/latest"><img src="https://img.shields.io/github/v/release/mxh110708/may-bd2-auto?label=%E4%B8%8B%E8%BD%BD&color=8b7fd6" alt="下载"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-8b7fd6" alt="Windows">
   <img src="https://img.shields.io/badge/1080p%20%7C%202K%20%7C%204K-8b7fd6" alt="1080p 2K 4K">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/GPL--3.0-8b7fd6" alt="GPL-3.0"></a>
 </p>
 
 > [!IMPORTANT]
-> **玩家请到 [Releases](https://github.com/nobell001/YES-BD2/releases/latest) 下载 `yes-bd2-win32-online-setup.exe` 安装。** 页面上的 `Source code` 和绿色「Code → Download ZIP」是源码，不是安装包。
+> **绿色便携版免安装**：前往 [Releases](https://github.com/mxh110708/may-bd2-auto/releases/latest) 下载 `may-bd2-auto-portable-win64.zip`，解压到任意**英文路径**（如 `D:\MayBD2Auto`），双击 **`MayBD2Auto.exe`** 即可直接运行。
 >
-> **只支持电脑版（桌面应用程序）的棕色尘埃2**，不支持手机和模拟器。
->
-> **游戏语言请先切成简体中文。** 工具是看游戏画面上的字来操作的，目前只认得简体中文，**很快会支持更多语言**。
-> 工具自己的界面有 5 种语言，在工具的「设置 → 语言」切换。
+> **仅支持 PC 桌面版《棕色尘埃2》**（不支持手机与模拟器）；**请将游戏语言设为简体中文，画面比例设为 16:9（FHD / 2K / 4K）**。
+
+---
+
+## 相对上游 YES-BD2 的定制改进
+
+本项目以独立仓库维护，定期选择性同步上游 [nobell001/YES-BD2](https://github.com/nobell001/YES-BD2) 的游戏适配与修复，并在交互、性能与分发方式上做了全面重构：
+
+- **绿色便携版（免安装）**：内置独立 Python 3.12 运行时与 `MayBD2Auto.exe` 启动器，解压即用，不写入系统安装目录。
+- **内置 Alas 风格自动更新器**：在「关于」页提供本地与上游仓库的 SHA1 / 提交历史对比与一键更新，默认自动读取 Windows 系统代理，也支持手动配置代理地址或直连。
+- **首页 Alas 风格多行滚动日志**：移除首页高占用的实时画面预览与后台高频截图写入，改为可滚动查看、带日志级别配色、支持自动滚动开关与清空的多行实时日志面板。
+- **霞鹜文楷默认字体 + 三档全局字号**：内置 SIL OFL 1.1 开源字体 `LXGW WenKai Screen`（霞鹜文楷），并在「设置 → 外观 → 字体大小」提供 **标准 / 偏大（默认）/ 大号** 三档字号，切换后即时生效。
+- **桌面分身体验重构**：
+  - 正式应用图标与 `PerMonitorV2` 高清 DPI 适配，彻底消除高缩放屏幕模糊；
+  - 新增 **节能低占用 / 均衡 / 高清流畅** 三档画质与帧率调节（可选应用 Windows GPU/AVC 硬件编码优化）；
+  - 修复 Windows 11 关闭桌面分身导致主桌面壁纸变黑的问题；
+  - 桌面分身内自动禁用游戏悬浮操作条，仅在常规前台模式显示；
+  - 全面重写分身配置脚本与关闭确认弹窗为简体中文，并修复高 DPI 下关闭弹窗文字截断。
+- **界面流畅度与稳定性优化**：关闭整页位移动画与惯性滚动代理、移除无父级控件初始化时的启动闪窗，实现零卡顿点击与滚轮滑动。
+- **精简语言与文案重构**：仅保留**简体中文**与**英文**（含界面、内置字体与文本管道），全面按中国大陆习惯重写界面文案；「回报问题」重构为「问题反馈」并支持单条删除与清空全部。
+
+---
+
+## 核心自动化功能
+
+- **一键日常 & 周常**：每日结算（快速狩猎、免费抽抽乐、收菜、常客圣石、内容奖励）、公会签到、镜中之战、活动战斗、救赎之塔、烂装分解、每日精炼、亲密度谈心、每日跑商、通行证、邮件、活动奖励、人气投票，以及周常（制作装备、末日之书、每周跑图）。
+- **每周跑图**：自动释放吸收、召集、压制等天赋技能，按周进度分摊到每日执行。
+- **每日跑商**：自动购入、烹饪料理、按出售日历卖出，支持自定义保留库存。
+- **推剧情**：自动跳过对话、快速探索、自动寻路与交互，战斗与需手动环节弹窗/提示音提醒。
+- **塔洛斯教材**：按内置攻略自动挑战每月 9 关，已通关自动跳过。
+- **无限抽抽乐**：设定目标服装与五星数量条件后自动重抽。
+- **桌面分身**：利用 Windows 专业版子会话在独立后台桌面运行游戏与脚本，最小化不中断，不抢占当前鼠标键盘。
+- **定时启动 & 多账号 & 微信通知**：支持 Windows 计划任务定时托管、多账号独立进度记录以及 Server 酱微信完成通知。
+
+---
+
+## 快速开始
+
+### 1. 绿色便携版（推荐）
+1. 前往 [Releases](https://github.com/mxh110708/may-bd2-auto/releases/latest) 下载 **`may-bd2-auto-portable-win64.zip`**。
+2. 解压至任意**纯英文路径**（例如 `D:\MayBD2Auto`）。
+3. 将《棕色尘埃2》游戏语言设为**简体中文**，分辨率保持 16:9。
+4. 双击 **`MayBD2Auto.exe`** 启动（按提示授予管理员权限），在首页点击「**一键完成日常**」或「**桌面分身运行**」即可。
+
+### 2. 自动更新与代理设置
+- 打开「**关于**」页即可查看本地与 GitHub 上游 `main` 分支的提交对比与详细提交历史。
+- 网络代理默认选择「**系统代理**」（自动读取 Windows 系统代理，如 Clash 等），也可切换为「**手动代理**」（如 `http://127.0.0.1:7890`）或「**直连**」。
+- 点击「**立即更新**」后将自动下载更新包并重启应用，本地 `configs/` 与 `logs/` 数据完整保留。
+
+### 3. 桌面分身配置要求
+- 需要 **Windows 10 / 11 专业版、企业版或教育版**（家庭版不支持）。
+- 需要系统已启用「远程桌面服务」（`TermService`），且当前 Windows 账户已设置密码（Microsoft 账户使用微软密码，不能使用 PIN）。
+- 首次使用时在「桌面分身」页或首页点击「**首次配置**」，按提示完成一次授权即可；如需恢复系统默认设置，可在「设置 → 还原桌面分身」中一键还原。
+
+### 4. 从源码运行（开发者）
+
+```powershell
+git clone https://github.com/mxh110708/may-bd2-auto.git
+cd may-bd2-auto
+uv sync --frozen --python 3.12
+.\.venv\Scripts\python.exe main.py
+```
+
+构建绿色便携版压缩包：
+
+```powershell
+.\scripts\build_portable.ps1
+```
+
+---
 
 ## 免责声明
 
-- **免费、开源**：个人学习 Python、图像识别、OCR 与界面自动化的作品，不收任何费用。
-- **只看画面、模拟鼠标**：不读取、不修改游戏内存和游戏文件。
-- **风险自负**：自动化工具可能违反游戏或平台的服务条款，帐号被限制、封禁或奖励被回收，由使用者自行承担。
-- **非官方**：和棕色尘埃2 的开发商、发行商及平台没有任何关系。
-- **禁止营利**：不接受代练、卖脚本、付费代挂等任何营利用途。
+- **免费开源**：本项目仅用于学习 Python、计算机视觉与桌面自动化技术，完全免费开源，严禁任何形式的倒卖、代练或商业盈利用途。
+- **纯画面识别**：仅通过截屏识别与模拟键鼠操作运行，不读取、不修改游戏内存与客户端文件。
+- **风险自负**：自动化工具可能违反游戏或平台服务条款，使用本工具所产生的任何账号风险均由使用者自行承担。
 
-<p align="center"><img src="docs/images/home.jpg" alt="首页" width="760"></p>
+## 致谢与开源协议
 
-## 功能
-
-- **一键日常**：每日结算（快速狩猎后一键进行，免费抽抽乐、收菜、常客圣石、游戏内容奖励一起领）、公会签到、镜中之战、活动战斗、救赎之塔、烂装分解、精炼、亲密度谈心、跑商、任务奖励、通行证、邮件、活动奖励、人气投票，按一下按顺序跑完。周常（制作装备、末日之书、每周跑图）也在里面。
-- **每周跑图**：剧情卡带的吸收、召集、压制自动放，一周的量分到每天跑。
-- **每日跑商**：买进、做料理、照出售日历卖出，要留多少自己定。
-- **塔洛斯教材**：每月 9 关照内建的打法自动打，打过的跳过。
-- **定时启动**：设定几点，时间到了自动跑日常，工具没开也会自己打开。
-- **桌面分身**：游戏在另一个独立的桌面窗口里跑，你照常用电脑，鼠标键盘不会被抢。
-- **游戏里显示进度**：跑的时候游戏上方显示正在跑什么，有暂停、停止按钮，不挡点击。
-- **今日报表**：今天跑了什么、哪一项失败、为什么失败，一眼看完。
-
-## 特点
-
-- **认不准就不按**：画面没认清楚就不点，卡住会回主页或停下来，不会乱点。
-- **不花钱**：付费体力、钻石、付费道具一律不碰，免费次数用完就停。
-- **不用盯着**：跑完会在 Windows 右下角通知你。
-- **会自己更新**：每次打开工具都会检查新版本，不用重新下载。
-- **1080p、2K、4K 都能用**：只要是 16:9。
-
-## 三步开始
-
-1. 到 [Releases](https://github.com/nobell001/YES-BD2/releases/latest) 下载 **`yes-bd2-win32-online-setup.exe`**（约 5 MB），安装。安装时会联网下载其余部分，请保持网络连接。如果 Windows 跳出「已保护你的电脑」，点「更多信息 → 仍要运行」（安装包没有付费签名，新发布的文件都会这样）。
-2. 把游戏语言切成**简体中文**，画质选 FHD。
-3. 打开工具，按「**一键完成日常**」。游戏没开的话，工具会先问你要不要帮你开。
-
-> 想边跑边用电脑？按「**在桌面分身跑**」（需要 Windows 专业版，第一次要设定一下）。
-
-## 更多画面
-
-<table>
-  <tr>
-    <td><img src="docs/images/daily.jpg" alt="任务设定"></td>
-    <td><img src="docs/images/trade.jpg" alt="跑商"></td>
-    <td><img src="docs/images/maps.jpg" alt="跑图"></td>
-  </tr>
-  <tr>
-    <td align="center">任务设定：要跑哪些自己勾</td>
-    <td align="center">跑商：买、做、卖</td>
-    <td align="center">跑图：一周进度一目了然</td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/talos.jpg" alt="塔洛斯教材"></td>
-    <td><img src="docs/images/clone.jpg" alt="桌面分身"></td>
-  </tr>
-  <tr>
-    <td align="center">塔洛斯教材：每月 9 关一键打</td>
-    <td align="center">桌面分身：边跑边用电脑</td>
-  </tr>
-</table>
-
-## 跑之前注意
-
-- 不要锁屏、关屏幕或让电脑睡眠，游戏窗口不要最小化。
-- 关掉显卡滤镜、锐化、FPS 显示、录屏悬浮窗这类盖在画面上的东西。
-- 一般模式会用你的鼠标，跑的时候别动电脑；要同时用电脑就用桌面分身。
-- 工具每次打开会要管理员权限（Windows 会问一次），点「是」就好。
-
-## 遇到问题
-
-| 状况 | 怎么办 |
-|---|---|
-| 找不到游戏 | 先把游戏打开；装在特别的位置的话，见下面「从源码运行」的路径设定 |
-| 认不出画面 | 检查游戏语言是不是简体中文、是不是 16:9、有没有东西挡住游戏 |
-| 某一项一直失败 | 打开「今日报表」看失败原因和截图，到 [Issues](https://github.com/nobell001/YES-BD2/issues) 告诉我们 |
-
-回报时附上今日报表的截图最有帮助。截图可能看得到游戏帐号资讯，贴之前先看一下。
-
-<details>
-<summary><b>桌面分身怎么设定</b></summary>
-
-桌面分身让游戏在另一个独立的桌面窗口里跑，你照常用电脑，鼠标键盘不会被抢。
-
-**需要**
-
-- Windows 10/11 专业版、企业版或教育版。家庭版不能用。
-- Windows 的「远程桌面服务」还在、没被停用。分身是这台电脑用远程桌面连自己，用过系统优化／精简工具或精简版 Windows 的电脑常会动到它；工具会先检查，被停用时可以按「帮我打开」（不会让别的电脑连进来）。
-- 知道 Windows 帐户的密码（Microsoft 帐户就是微软帐户密码）。PIN 不行。
-
-**第一次**
-
-1. 首页按「在桌面分身跑」→「第一次设定」，Windows 确认按「是」。
-2. 用 Microsoft 帐户、而且只允许 Windows Hello 登录的电脑，工具会请你按「帮我关掉」。
-3. 再按一次「在桌面分身跑」→「前往」，Windows 确认按「是」。
-4. 登录框打 Windows 帐户密码（不是 PIN），勾「记住我的凭据」，之后就不用再打。
-5. 分身窗口打开后，游戏和日常会自己开始，进度在工具里看。分身窗口缩小也照跑；按 X 会结束分身，里面的游戏和工具一起关。
-
-不想用了：「设置」→「还原桌面分身」→「还原」。
-
-**常见问题**
-
-| 状况 | 怎么办 |
-|---|---|
-| 登录失败、密码不对 | 打帐户密码不是 PIN；Microsoft 帐户要打微软帐户密码；只允许 Windows Hello 的话先按「帮我关掉」 |
-| 出现「516」或「未启用对服务器的远程访问／远程计算机已关闭」 | 这是连不上分身，不是密码问题。依序试：重开工具再按一次 → 重新开机再试（刚设定完常要重开机）→ 用过系统优化／精简工具或装过 RDP Wrapper 的电脑可能不能用。还不行请到 [Issues](https://github.com/nobell001/YES-BD2/issues) 附上 `%LOCALAPPDATA%\bd2-auto\clone-desktop\viewer.log` |
-| 分身程序不见了 | 防毒软件（例如 360、火绒）可能删掉了：把 `%LOCALAPPDATA%\bd2-auto\clone-desktop` 设为信任，再按「第一次设定」 |
-| 电脑关不了机 | 先按 X 关掉分身窗口；或在任务管理器 →「用户」里注销进程较少的同名用户 |
-
-</details>
-
-## 下载哪个文件
-
-| 文件 | 说明 |
-|---|---|
-| `yes-bd2-win32-online-setup.exe` | **选这个**。约 5 MB，安装时再联网下载其余部分，通常比较快 |
-| `yes-bd2-win32-Full-setup.exe` | 完整离线安装包，文件很大；安装时不能联网才用 |
-
-GitHub 自动附的 `Source code` 压缩包和 `yes-bd2-win32.zip` 不是安装包，一般玩家不用下载。
-
-<details>
-<summary><b>从源码运行（开发者）</b></summary>
-
-源码方式**不会自动更新**，需要自己 `git pull`。
-
-```powershell
-git clone https://github.com/nobell001/YES-BD2.git
-cd YES-BD2
-py -3.12 -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
-.\start.bat
-```
-
-游戏不在默认位置时，启动前先设定：
-
-```powershell
-$env:OK_BD2_LAUNCHER_PATH = "C:\Path\To\Browndust2Starter.exe"
-$env:OK_BD2_GAME_PATH = "D:\Path\To\BrownDust II.exe"
-```
-
-依赖以 `pyproject.toml` 和 `uv.lock` 为准，`requirements*.txt` 由 uv 导出，不要手改。
-
-```powershell
-.\scripts\run_checks.ps1 -Mode Focused -Tests tests.test_pvp_task   # 只跑受影响的测试
-.\scripts\run_checks.ps1 -Mode Final                                # 提交前完整检查
-```
-
-更多：[架构说明](docs/architecture.md) · [发布检查清单](docs/release-checklist.md) · [PyAppify 发布流程](docs/pyappify-release-flow.md)
-
-</details>
-
-## 致谢
-
-YES-BD2 基于 [GodRaymond233/ok-bd2](https://github.com/GodRaymond233/ok-bd2) 制作，框架和一键更新来自 [ok-script](https://github.com/ok-oldking/ok-script)。也谢谢：
-
-- [BD2DB 图鉴](https://browndust2-db.souseha.com/)：游戏名称与资料
-- B站 [時樂淵](https://space.bilibili.com/14949646)：跑商售卖物品表
-- [BetterGI](https://github.com/babalae/better-genshin-impact)、[ChildStream](https://github.com/mattxslv/childstream)：桌面分身的做法与画面窗口
-- [JZPPP/MaaBD2](https://github.com/JZPPP/MaaBD2)：地图采集路线参考
-
-工具「关于」页有完整致谢；第三方依赖与素材见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
-## 授权
-
-程序代码以 [GPL-3.0](LICENSE) 发布（与 ok-bd2 相同）。游戏名称、截图、图标与界面素材的权利属于各自的权利方。
+- 本项目遵循 **[GPL-3.0](./LICENSE)** 开源协议，保留上游版权声明与第三方许可说明（见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)）。
+- 感谢上游项目 **[YES-BD2](https://github.com/nobell001/YES-BD2)** 及核心框架 **[ok-script](https://github.com/ok-oldking/ok-script)**。
+- 桌面分身模块参考自 **[ChildStream](https://github.com/mattxslv/childstream)**（MIT License）。
+- 内置字体 **[霞鹜文楷（LXGW WenKai Screen）](https://github.com/lxgw/LxgwWenKai-Screen)** 采用 SIL Open Font License 1.1。

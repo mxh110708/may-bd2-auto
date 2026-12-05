@@ -41,10 +41,10 @@ THEME_LABELS = {"light": "淡紫", "dark": "深色"}
 # The selected shade slides from row to row and lands with a light bounce,
 # hugging the row's icon and words (Leo 2026-10-27, his reference video:
 # 「宽度也跟着文字长度调整」「落下时带一点轻微回弹」).
-SLIDE_MS = 320
+SLIDE_MS = 90
 # How far past the target the landing overshoots (ease-out-back; 1.70 is the
-# usual "back" curve, this is about half of its overshoot).
-SLIDE_BOUNCE = 1.2
+# usual "back" curve, this is a light, crisp overshoot).
+SLIDE_BOUNCE = 0.8
 # Room after the words inside the shade.
 PILL_TAIL = 14
 # A frame never moves the pill on by more than this: a page that takes a
@@ -52,7 +52,7 @@ PILL_TAIL = 14
 # (Leo 2026-10-27 「感覺會卡頓」: a time-based animation skipped the frames the
 # page switch held up).
 SLIDE_MAX_STEP_MS = 20
-SLIDE_FRAME_MS = 8
+SLIDE_FRAME_MS = 16
 
 
 def _mix(a: QColor, b: QColor, amount: float) -> QColor:
@@ -150,7 +150,7 @@ class NavItem(QAbstractButton):
         self._hover = 0.0
         # The hover shade fades in and out instead of switching on and off.
         self._hover_anim = QVariantAnimation(self)
-        self._hover_anim.setDuration(140)
+        self._hover_anim.setDuration(40)
         self._hover_anim.setEasingCurve(QEasingCurve.OutCubic)
         self._hover_anim.valueChanged.connect(self._set_hover)
         self._badge = ""
@@ -181,7 +181,7 @@ class NavItem(QAbstractButton):
 
     def _label_font(self) -> QFont:
         font = QFont(self.font())
-        font.setPixelSize(13)
+        font.setPixelSize(theme.font_px(13))
         # Selected / strong rows stand out by colour, not bold (theme.strong).
         font.setWeight(theme.body_weight())
         return font
@@ -218,7 +218,7 @@ class NavItem(QAbstractButton):
 
     def _badge_font(self) -> QFont:
         font = QFont(self.font())
-        font.setPixelSize(11)
+        font.setPixelSize(theme.font_px(11))
         return theme.strong(font)
 
     def _badge_rect(self) -> QRectF:
@@ -315,7 +315,7 @@ class Sidebar(QWidget):
         ("home", "首页", "house"),
         ("report", "今日报表", "list-checks"),
         # Leo 2026-10-09: 任务设定 (the 周常 are in it too).
-        ("daily", "任务设定", "calendar-check"),
+        ("daily", "任务设置", "calendar-check"),
         ("trade", "跑商", "coins"),
         ("map", "跑图", "map"),
         # Leo 2026-11-06 推主线: a state, its switch 「放側邊欄」.
@@ -330,7 +330,7 @@ class Sidebar(QWidget):
         # first of these, in bold.
         ("guide", "使用说明", "book-open"),
         # Leo 2026-10-09: players send what went wrong from here, always in reach.
-        ("problem", "回报问题", "message-circle-warning"),
+        ("problem", "问题反馈", "message-circle-warning"),
         # Leo 2026-10-14: 桌面分身 gets its own guide (setup and fixes).
         ("clone", "桌面分身", "monitor"),
         ("settings", "设置", "settings"),
@@ -353,7 +353,7 @@ class Sidebar(QWidget):
         logo.paintEvent = lambda _e, w=logo: self._paint_logo(w)
         brand_row.addWidget(logo)
         names = vbox(None, (0, 0, 0, 0), 0)
-        names.addWidget(Text("YES-BD2", "h3"))
+        names.addWidget(Text("May BD2 Auto", "h3"))
         names.addWidget(Text("BD2 自动日常", "muted"))
         brand_row.addLayout(names, 1)
         brand.setFixedHeight(46)
@@ -557,7 +557,7 @@ class Sidebar(QWidget):
         elif data.done_today("每日跑商"):
             self.items["trade"].set_badge("✓", "ok")
         else:
-            self.items["trade"].set_badge("未跑")
+            self.items["trade"].set_badge("未运行")
         map_task = data.task_by_name("每周跑图")
         map_running = (
             current is map_task
@@ -626,7 +626,7 @@ class _StatusFooter(QFrame):
             rows = report["rows"]
             finished = sum(1 for row in rows if row.get("state") in ("done", "skip", "fail"))
             paused = bool(getattr(current, "paused", False))
-            self._running("已暂停" if paused else "正在跑")
+            self._running("已暂停" if paused else "运行中")
             self.bar.set_value(finished / max(1, len(rows)), "run_bar")
             name = next(
                 (row.get("name") for row in rows if row.get("key") == report.get("current")), ""
@@ -637,7 +637,7 @@ class _StatusFooter(QFrame):
             return
         if current is not None:
             paused = bool(getattr(current, "paused", False))
-            self._running("已暂停" if paused else "正在跑")
+            self._running("已暂停" if paused else "运行中")
             self.bar.hide()
             self.line1.set_text(data.tr(str(getattr(current, "name", ""))))
             self.line2.hide()

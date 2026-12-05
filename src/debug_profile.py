@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 from src.globals import Globals
 
 LATEST_RELEASE_URL = (
-    "https://api.github.com/repos/nobell001/YES-BD2/releases/latest"
+    "https://api.github.com/repos/mxh110708/may-bd2-auto/releases/latest"
 )
 RELEASE_VERSION_PATTERN = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
@@ -97,7 +97,7 @@ def configure_debug_profile(config: dict, *, release_tag: str | None = None) -> 
 
     current_release = release_tag or resolve_latest_release_tag()
     development_version = next_development_version(current_release)
-    title = f"{config.get('gui_title', 'YES-BD2')} {development_version} 开发版"
+    title = f"{config.get('gui_title', 'May BD2 Auto')} {development_version} 开发版"
     config.update(
         {
             "debug": True,

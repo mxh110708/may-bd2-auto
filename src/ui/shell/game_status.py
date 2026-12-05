@@ -1171,9 +1171,17 @@ class Watch(QObject):
         self._last_area: QRect | None = None
         self._timer = QTimer(self)
         self._timer.timeout.connect(guarded("game status bar", self.tick))
-        self._timer.start(CHECK_MS)
+        from src.utils import clone_desktop
+
+        if not clone_desktop.in_clone():
+            self._timer.start(CHECK_MS)
 
     def tick(self) -> None:
+        from src.utils import clone_desktop
+
+        if clone_desktop.in_clone():
+            self._hide("in 桌面分身")
+            return
         now = time.time()
         status = self._status(now)
         # A task that is a state the player plays along with (推主线) shows

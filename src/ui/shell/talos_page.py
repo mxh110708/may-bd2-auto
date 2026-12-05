@@ -139,8 +139,8 @@ class TalosPage(Page):
         self.start_clone.setToolTip(
             t("纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑；你照常用电脑，鼠标键盘不会被抢")
         )
-        self.start_clone.setVisible(clone_flow.available())
         column.addWidget(self.start_clone)
+        self.start_clone.setVisible(clone_flow.available())
         self.note = Text("游戏停在主页就能开始，打勾的关会照顺序打完", "muted", wrap=True)
         self.note.setAlignment(Qt.AlignHCenter)
         column.addWidget(self.note)

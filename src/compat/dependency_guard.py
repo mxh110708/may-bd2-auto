@@ -135,7 +135,7 @@ def force_reinstall(package: str, version: str) -> bool:
 def _notify(text: str, *, error: bool = False) -> None:
     flags = 0x10 if error else 0x40  # MB_ICONERROR / MB_ICONINFORMATION
     ctypes.windll.user32.MessageBoxW(
-        0, text, "YES-BD2 依赖自检", flags | 0x1000  # MB_TOPMOST
+        0, text, "May BD2 Auto 依赖自检", flags | 0x1000  # MB_TOPMOST
     )
 
 
@@ -159,7 +159,7 @@ def ensure_core_dependencies() -> None:
             "检测到核心依赖缺失（"
             + ", ".join(missing_modules)
             + "），但未能从 requirements.txt 读取到锁定版本，无法自动修复。\n"
-            "请重新安装 YES-BD2，或把启动器日志发给维护者。",
+            "请重新下载便携版或重新安装 May BD2 Auto，或将日志发送给维护者。",
             error=True,
         )
         raise SystemExit(1)
@@ -180,7 +180,7 @@ def ensure_core_dependencies() -> None:
         _notify(
             "检测到损坏的依赖（"
             + ", ".join(missing_modules)
-            + "）并已自动修复。\n请重新启动 YES-BD2。"
+            + "）并已自动修复。\n请重新启动 May BD2 Auto。"
         )
         raise SystemExit(0)
 
@@ -189,7 +189,7 @@ def ensure_core_dependencies() -> None:
         "可尝试手动执行：",
         f'{sys.executable} -m pip install --force-reinstall --no-deps '
         "包名==锁定版本（见 working\\requirements.txt）",
-        "或重新安装 YES-BD2；仍失败请把 logs 与启动器日志发给维护者。",
+        "或重新下载便携版 / 重新安装 May BD2 Auto；仍失败请将 logs 目录发给维护者。",
     ]
     _log(f"repair incomplete: results={results}, still_missing={still_missing}")
     _notify("\n".join(manual_lines), error=True)

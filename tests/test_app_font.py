@@ -30,18 +30,13 @@ class AppFontTest(unittest.TestCase):
         label.close()
 
     def test_windows_ui_fonts_come_before_noto(self):
-        # Noto has no pixel-fitting data: uneven strokes at small sizes (2026-10-27).
-        self.assertEqual("Segoe UI", APP_FONT_FAMILIES[0])
-        self.assertEqual("Microsoft JhengHei UI", font_families("zh_TW")[1])
-        self.assertEqual("Microsoft JhengHei UI", font_families("en_US")[1])
-        self.assertEqual("Microsoft YaHei UI", font_families("zh_CN")[1])
-        self.assertEqual("Yu Gothic UI", font_families("ja_JP")[1])
-        self.assertEqual("Malgun Gothic", font_families("ko_KR")[1])
-        for name in ("zh_TW", "zh_CN", "en_US", "ja_JP", "ko_KR"):
+        # Unified LXGW WenKai Screen stack for Simplified Chinese and English.
+        self.assertEqual("LXGW WenKai Screen", APP_FONT_FAMILIES[0])
+        for name in ("zh_CN", "en_US"):
             families = font_families(name)
-            self.assertIn("Noto Sans TC", families)
-            self.assertIn("Noto Sans SC", families)
-            self.assertLess(families.index("Microsoft JhengHei UI"), families.index("Noto Sans TC"))
+            self.assertEqual("LXGW WenKai Screen", families[0])
+            self.assertIn("Segoe UI", families)
+            self.assertIn("Microsoft YaHei UI", families)
 
     def test_no_widget_asks_for_noto_by_name(self):
         """Uneven strokes (Leo 2026-10-27): only the font stack may name Noto,
@@ -107,8 +102,7 @@ class AppFontTest(unittest.TestCase):
 
         apply_app_font()
         families = set(QFontDatabase.families())
-        self.assertIn("Noto Sans TC", families)
-        self.assertIn("Noto Sans SC", families)
+        self.assertIn("LXGW WenKai Screen", families)
 
 
 if __name__ == "__main__":

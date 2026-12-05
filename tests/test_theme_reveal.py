@@ -41,7 +41,7 @@ class ThemeRevealTest(unittest.TestCase):
         self.addCleanup(self.window.deleteLater)
 
     def test_matches_the_reference_video(self):
-        self.assertEqual(motion.REVEAL_MS, 550)
+        self.assertEqual(motion.REVEAL_MS, 360)
         self.window.show()
         reveal = motion.switch_theme("dark", self.button)
         self.assertEqual(self.modes, ["dark"])

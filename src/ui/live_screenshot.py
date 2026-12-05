@@ -68,13 +68,14 @@ class LivePreviewLabel(QLabel):
             return
 
         pixmap = QPixmap.fromImage(self._image)
-        scaled = pixmap.scaled(
-            self.size(),
-            Qt.KeepAspectRatio,
-            Qt.SmoothTransformation,
-        )
+        if pixmap.size() != self.size():
+            pixmap = pixmap.scaled(
+                self.size(),
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation,
+            )
         self.setText("")
-        self.setPixmap(scaled)
+        self.setPixmap(pixmap)
 
 
 class LiveScreenshotWidget(QWidget):

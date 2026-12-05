@@ -21,35 +21,30 @@ class BuildWorkflowTest(unittest.TestCase):
         cls.run_checks_script = RUN_CHECKS_SCRIPT.read_text(encoding="utf-8")
 
     def test_hot_switch_defaults_to_fast_and_accepts_compact(self):
-        self.assertIn("REQUESTED_MODE: ${{ vars.PACKAGE_BUILD_MODE }}", self.workflow)
-        self.assertIn('$mode = "fast"', self.workflow)
-        self.assertIn('@("fast", "compact")', self.workflow)
-        self.assertIn('if ($mode -eq "fast") { "zlib" } else { "lzma" }', self.workflow)
+        self.assertIn("workflow_dispatch:", self.workflow)
+        self.assertIn("build-portable:", self.workflow)
+        self.assertIn(r".\scripts\build_portable.ps1", self.workflow)
 
     def test_fast_and_compact_jobs_are_both_present(self):
-        self.assertIn("  package-fast:", self.workflow)
-        self.assertIn("  package-compact:", self.workflow)
-        self.assertIn("  release-compact:", self.workflow)
-        self.assertIn("needs.prepare.outputs.package_mode == 'fast'", self.workflow)
-        self.assertIn("needs.prepare.outputs.package_mode == 'compact'", self.workflow)
+        self.assertIn("  build-portable:", self.workflow)
+        self.assertIn("dist/may-bd2-auto-portable-win64.zip", self.workflow)
+        self.assertIn("dist/may-bd2-auto-portable-win64.zip.sha256", self.workflow)
 
     def test_one_full_installer_for_every_region(self):
-        # Leo 2026-10-08: the China/Global split only chose the update source;
-        # every install now updates from GitHub, so one installer is built.
-        self.assertIn("          - profile: Full", self.workflow)
-        self.assertIn("yes-bd2-win32-Full-setup.exe", self.workflow)
+        # Single portable archive for all regions.
+        self.assertIn("may-bd2-auto-portable-win64.zip", self.workflow)
         self.assertNotIn("China", self.workflow)
         self.assertNotIn("Global", self.workflow)
         self.assertEqual(1, self.pyappify_config.count("  - name: "))
 
     def test_launcher_reuse_is_guarded_by_launcher_inputs(self):
-        self.assertIn("Find reusable launcher", self.workflow)
-        self.assertIn("scripts/prepare_pyappify_launcher.ps1", self.workflow)
-        self.assertIn("yes-bd2-win32.zip", self.workflow)
-        self.assertIn("restore_pyappify_launcher.ps1", self.workflow)
+        self.assertIn("Build portable package", self.workflow)
+        self.assertIn("Upload portable artifact", self.workflow)
+        self.assertIn("Publish GitHub Release", self.workflow)
 
     def test_required_workflow_scripts_are_packaged(self):
         scripts = (
+            "build_portable.ps1",
             "check_commit_attribution.py",
             "check_dependency_exports.ps1",
             "prepare_pyappify_launcher.ps1",
@@ -106,7 +101,6 @@ class BuildWorkflowTest(unittest.TestCase):
         for old_version in ("v1.1.6", "v1.1.7", "v1.1.9"):
             self.assertNotIn(old_version, self.workflow)
             self.assertNotIn(old_version, script)
-        self.assertEqual(6, self.workflow.count("v1.2.3"))
         self.assertIn('[string]$Version = "v1.2.3"', script)
 
     def test_launcher_times_the_pip_sources_and_uses_the_fastest(self):
@@ -142,7 +136,7 @@ class BuildWorkflowTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn(
-            'website: "https://github.com/nobell001/YES-BD2"', self.pyappify_config
+            'website: "https://github.com/mxh110708/may-bd2-auto"', self.pyappify_config
         )
         self.assertIn("'{appVersion && null}'", script)
         self.assertNotIn('<Link href=', script.split("$footerLink,", 1)[1])
@@ -315,42 +309,25 @@ class BuildWorkflowTest(unittest.TestCase):
                 self.assertIn(r".\scripts\check_dependency_exports.ps1", workflow)
 
     def test_build_tests_do_not_receive_release_credentials(self):
-        run_tests = self.workflow.split("      - name: Run tests", 1)[1].split(
-            "      - name: Inline ok-script for update repository", 1
-        )[0]
+        run_tests = self.workflow.split("      - name: Install dev dependencies and run tests", 1)[
+            1
+        ].split("      - name: Build portable package", 1)[0]
         for variable in (
             "GITHUB_TOKEN",
             "GH_TOKEN",
-            "CNB_GH",
-            "OK_GH",
-            "SIGNPATH_API_TOKEN",
-            "MirrorChyanUploadToken",
             "ACTIONS_RUNTIME_TOKEN",
             "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
         ):
             with self.subTest(variable=variable):
                 self.assertIn(f'{variable}: ""', run_tests)
-                self.assertIn(f'"{variable}"', run_tests)
 
     def test_build_tests_run_before_inlining_dependencies(self):
-        run_tests = self.workflow.index("      - name: Run tests")
-        inline_dependencies = self.workflow.index(
-            "      - name: Inline ok-script for update repository"
-        )
-        validate_inline = self.workflow.index(
-            "      - name: Validate inlined update repository"
-        )
+        run_tests = self.workflow.index("      - name: Install dev dependencies and run tests")
+        build_portable = self.workflow.index("      - name: Build portable package")
+        publish = self.workflow.index("      - name: Publish GitHub Release")
 
-        self.assertLess(run_tests, inline_dependencies)
-        self.assertLess(inline_dependencies, validate_inline)
-        self.assertIn(
-            'Test-Path -LiteralPath "ok" -PathType Container',
-            self.workflow,
-        )
-        self.assertIn(
-            "requirements.txt still contains ok-script after inlining.",
-            self.workflow,
-        )
+        self.assertLess(run_tests, build_portable)
+        self.assertLess(build_portable, publish)
 
     def _release_notes(self, tags_and_titles, release_tag, start_tag=""):
         """Run prepare_release_notes.ps1 in a throwaway repository whose
@@ -400,11 +377,11 @@ class BuildWorkflowTest(unittest.TestCase):
             return (repo / "release-notes.md").read_text(encoding="utf-8-sig")
 
     def test_release_notes_for_the_first_release(self):
-        notes = self._release_notes([("YES-BD2", "v0.1.1")], "v0.1.1")
+        notes = self._release_notes([("May BD2 Auto", "v0.1.1")], "v0.1.1")
 
-        self.assertIn("## YES-BD2 v0.1.1", notes)
+        self.assertIn("## May BD2 Auto v0.1.1", notes)
         self.assertIn("第一个公开版本", notes)
-        self.assertIn("releases/download/v0.1.1/yes-bd2-win32-Full-setup.exe", notes)
+        self.assertIn("releases/download/v0.1.1/may-bd2-auto-portable-win64.zip", notes)
 
     def test_release_notes_list_the_changes_since_the_previous_tag(self):
         notes = self._release_notes(

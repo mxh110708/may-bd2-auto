@@ -34,7 +34,7 @@ class GachaPage(Page):
     def __init__(self, parent=None):
         super().__init__("shellGacha", "无限抽抽乐", "", parent)
         keys = _keys()
-        self.set_sub(t("抽到想要的就停，购买你自己按"))
+        self.set_sub(t("抽到目标组合后自动停止，不会自动确认购买"))
 
         # The hero: name and state, the five places, the two starts.
         hero = HeroCard()
@@ -54,9 +54,9 @@ class GachaPage(Page):
         # Leo 2026-12-04 「點下去他直接說是用桌面分身跑 應該要讓人選」: 开始抽
         # draws in the game on this desktop; 「在桌面分身跑」 is the other choice.
         self.start_button = Button("开始抽", "primary", "play", "lg", on_click=self.toggle)
-        self.start_clone = Button("在桌面分身跑", "secondary", "monitor", on_click=self.start_in_clone)
+        self.start_clone = Button("桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone)
         self.start_clone.setToolTip(
-            t("游戏在独立的分身窗口里抽，你照常用电脑；先在分身窗口里停在抽抽乐结果页")
+            t("在独立分身窗口中自动重抽，不占用当前键鼠；请先在分身窗口停留于抽抽乐结果页")
         )
         starts = vbox(None, (0, 0, 0, 0), 6)
         starts.addWidget(self.start_button)
@@ -83,14 +83,14 @@ class GachaPage(Page):
         from src.utils import game_status_bar
 
         self.bar_toggle = Toggle(game_status_bar.shown(game_status_bar.GACHA_KEY))
-        self.bar_toggle.setToolTip(t("游戏上显示小条；小条右边的眼睛也能把它藏起来"))
+        self.bar_toggle.setToolTip(t("在游戏画面上方显示悬浮进度条，点击右侧眼睛图标可隐藏"))
         self.bar_toggle.toggled.connect(lambda on: game_status_bar.set_shown(game_status_bar.GACHA_KEY, on))
         self.body.addWidget(
             _grid(
                 [
                     SmallCard("star", "SSR 至少", self.ssr, "张"),
-                    SmallCard("refresh-cw", "最多再抽", self.max_draws, "次"),
-                    SmallCard("eye", "游戏上的小条", self.bar_toggle),
+                    SmallCard("refresh-cw", "最多重抽", self.max_draws, "次"),
+                    SmallCard("eye", "游戏内悬浮条", self.bar_toggle),
                 ],
                 3,
             )

@@ -104,7 +104,7 @@ class Shell(QObject):
         self.pages.later(
             "daily",
             lambda: TaskPage(
-                "shellDaily", "任务设定", batch_name=data.DAILY_BATCH, navigate=self.navigate
+                "shellDaily", "任务设置", batch_name=data.DAILY_BATCH, navigate=self.navigate
             ),
         )
         self.pages.later("trade", TradePage)
@@ -118,6 +118,7 @@ class Shell(QObject):
         from src.ui.shell.about_page import AboutPage
 
         self.pages["about"] = AboutPage(window, self.sidebar)
+        self.pages["about"].schedule_portable_check()
         from src.ui.shell.guide_page import GuidePage
 
         self.pages["guide"] = GuidePage(self.navigate, self.sidebar)
@@ -130,6 +131,8 @@ class Shell(QObject):
 
         # Everything above only builds widgets; from here on the window changes.
         stack = window.stackedWidget
+        if hasattr(stack, "setAnimationEnabled"):
+            stack.setAnimationEnabled(False)
         for page in self.pages.values():
             page.setProperty("isStackedTransparent", True)
             stack.addWidget(page)
@@ -293,7 +296,6 @@ class Shell(QObject):
             if page is current:
                 self.history.arrived(key)
                 self.sidebar.select(key)
-                self.cover.play(page)
                 return
         if current is getattr(self.window, "about_tab", None):
             # ok opens its old About page after an update or a copyright

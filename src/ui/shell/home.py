@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import time
 from collections import deque
@@ -19,8 +20,15 @@ from PySide6.QtCore import (
     QTimer,
     QVariantAnimation,
 )
-from PySide6.QtGui import QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QAbstractButton, QDialog, QLabel, QSizePolicy, QWidget
+from PySide6.QtGui import QFont, QImage, QPainter, QPen, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QDialog,
+    QLabel,
+    QPlainTextEdit,
+    QSizePolicy,
+    QWidget,
+)
 
 from src.tasks import problem_report, run_report
 from src.tasks.DailyBatchTask import MAP_CHILD_KEY
@@ -65,7 +73,6 @@ from src.ui.shell.widgets import (
     clear_layout,
     draw_fitted,
     fmt_clock,
-    fmt_duration,
     fmt_minutes,
     grid_container,
     hbox,
@@ -75,7 +82,6 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.utils import clone_desktop
 
 ENDED_TEXT = {
     run_report.ENDED_DONE: "全部完成",
@@ -86,12 +92,12 @@ ENDED_TEXT = {
     run_report.ENDED_SETUP: "没有开始跑",
 }
 SUMMARY_TITLE = {
-    run_report.ENDED_DONE: "跑完了",
-    run_report.ENDED_FAILED: "跑完了，有项目失败",
-    run_report.ENDED_ABORTED: "中途停了",
-    run_report.ENDED_STOPPED: "手动停止了",
-    run_report.ENDED_ERROR: "出错停了",
-    run_report.ENDED_SETUP: "没有开始跑",
+    run_report.ENDED_DONE: "运行完成",
+    run_report.ENDED_FAILED: "运行完成，部分项目失败",
+    run_report.ENDED_ABORTED: "运行中途终止",
+    run_report.ENDED_STOPPED: "已手动停止",
+    run_report.ENDED_ERROR: "发生异常已停止",
+    run_report.ENDED_SETUP: "未开始运行",
 }
 
 
@@ -200,15 +206,15 @@ class ScheduleCard(ClickableCard):
         if not settings.enabled:
             self.value.set_text("关")
             self.unit.set_text("")
-            self.foot.set_text("点这里设定几点自动跑")
+            self.foot.set_text("点击设置定时自动运行")
         elif not clock:
             self.value.set_text("—")
             self.unit.set_text("")
-            self.foot.set_text("没有开着的时段，点这里设定")
+            self.foot.set_text("暂无启用的时段，点击设置")
         else:
             self.value.set_text(clock)
             self.unit.set_text(day)
-            self.foot.set_text(tf("{n} 个时段，点这里设定", n=count))
+            self.foot.set_text(tf("已启用 {n} 个时段，点击管理", n=count))
         role = "warn" if schedule_ui.problem and settings.enabled else "muted"
         if self.foot.property("role") != role:
             set_prop(self.foot, "role", role)
@@ -554,6 +560,150 @@ class LiveView(QWidget):
     _remote_stamp: float | None = None
 
 
+class RunLogPanel(QWidget):
+    """Scrollable multi-line live log panel (Alas-style) with auto-scroll toggle."""
+
+    MAX_LINES = 500
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._auto_scroll = True
+        self._scrolling = False
+        self._entries: deque[tuple[str, int, str]] = deque(maxlen=self.MAX_LINES)
+
+        layout = vbox(self, (0, 0, 0, 0), 8)
+        head = hbox(None, (2, 0, 2, 0), 8)
+        head.addWidget(Text("实时日志", "sub"), 0, Qt.AlignVCenter)
+        self.count_label = Text("0 条", "muted")
+        head.addWidget(self.count_label, 0, Qt.AlignVCenter)
+        head.addStretch(1)
+        self.auto_button = Button(
+            "自动滚动 开", "ghost", size="sm", on_click=self.toggle_auto_scroll
+        )
+        self.clear_button = Button("清空", "flat", size="sm", on_click=self.clear)
+        head.addWidget(self.auto_button, 0, Qt.AlignVCenter)
+        head.addWidget(self.clear_button, 0, Qt.AlignVCenter)
+        layout.addLayout(head)
+
+        self.view = QPlainTextEdit(self)
+        self.view.setObjectName("runLogView")
+        self.view.setReadOnly(True)
+        self.view.setMaximumBlockCount(self.MAX_LINES)
+        self.view.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.view.setMinimumHeight(360)
+        self.view.setMaximumHeight(520)
+        self.view.setPlaceholderText(t("等待运行日志…"))
+        font = QFont()
+        font.setFamilies(
+            ["Cascadia Mono", "Consolas", "LXGW WenKai Screen", "LXGW WenKai", "Microsoft YaHei UI"]
+        )
+        font.setPixelSize(theme.font_px(12))
+        self.view.setFont(font)
+        self.view.verticalScrollBar().valueChanged.connect(self._on_scroll_changed)
+        layout.addWidget(self.view)
+        theme.on_theme_changed(self, self._rerender)
+
+    @property
+    def auto_scroll(self) -> bool:
+        return self._auto_scroll
+
+    def toggle_auto_scroll(self) -> None:
+        self.set_auto_scroll(not self._auto_scroll)
+
+    def set_auto_scroll(self, on: bool) -> None:
+        on = bool(on)
+        self._auto_scroll = on
+        self.auto_button.set_label("自动滚动 开" if on else "自动滚动 关")
+        self.auto_button.set_kind("ghost" if on else "secondary")
+        if on:
+            self._scroll_to_bottom()
+
+    def clear(self) -> None:
+        self._entries.clear()
+        self.view.clear()
+        self._update_count()
+
+    def append_entry(self, stamp: str, level: int, text: str) -> None:
+        text = str(text or "").strip()
+        if not text:
+            return
+        self._entries.append((stamp, int(level), text))
+        self._append_formatted(stamp, int(level), text)
+        self._update_count()
+        if self._auto_scroll:
+            self._scroll_to_bottom()
+
+    def _update_count(self) -> None:
+        self.count_label.set_text(tf("{n} 条", n=len(self._entries)))
+
+    def _scroll_to_bottom(self) -> None:
+        bar = self.view.verticalScrollBar()
+        self._scrolling = True
+        try:
+            bar.setValue(bar.maximum())
+        finally:
+            self._scrolling = False
+
+    def _on_scroll_changed(self, value: int) -> None:
+        if self._scrolling:
+            return
+        bar = self.view.verticalScrollBar()
+        maximum = bar.maximum()
+        if maximum <= 0:
+            return
+        at_bottom = value >= maximum - 2
+        if self._auto_scroll and value < maximum - 4:
+            self.set_auto_scroll(False)
+        elif not self._auto_scroll and at_bottom:
+            self.set_auto_scroll(True)
+
+    @staticmethod
+    def _level_meta(level: int) -> tuple[str, str, str]:
+        if level >= logging.ERROR:
+            return "ERR ", "bad", "bad"
+        if level >= logging.WARNING:
+            return "WARN", "warn", "warn"
+        return "INFO", "run", "ink"
+
+    def _append_formatted(self, stamp: str, level: int, text: str) -> None:
+        cursor = self.view.textCursor()
+        cursor.movePosition(QTextCursor.End)
+        if not self.view.document().isEmpty():
+            cursor.insertBlock()
+
+        tag, tag_token, body_token = self._level_meta(level)
+
+        tag_fmt = QTextCharFormat()
+        tag_fmt.setForeground(theme.color(tag_token))
+        cursor.insertText(f"{tag}  ", tag_fmt)
+
+        meta_fmt = QTextCharFormat()
+        meta_fmt.setForeground(theme.color("ink3"))
+        cursor.insertText(f"{stamp} │ ", meta_fmt)
+
+        body_fmt = QTextCharFormat()
+        body_fmt.setForeground(theme.color(body_token))
+        cursor.insertText(text, body_fmt)
+
+    def _rerender(self) -> None:
+        font = self.view.font()
+        font.setPixelSize(theme.font_px(12))
+        self.view.setFont(font)
+        bar = self.view.verticalScrollBar()
+        old_val = bar.value()
+        was_auto = self._auto_scroll
+        self._scrolling = True
+        try:
+            self.view.clear()
+            for stamp, level, text in self._entries:
+                self._append_formatted(stamp, level, text)
+            bar.setValue(bar.maximum() if was_auto else min(old_val, bar.maximum()))
+        finally:
+            self._scrolling = False
+
+
 # How long a 「调整」 result stays before the live window size shows again.
 MESSAGE_SECONDS = 8.0
 GAME_SIZES = {(1920, 1080): "1080p", (2560, 1440): "2K", (3840, 2160): "4K"}
@@ -583,7 +733,7 @@ class GameSizeCard(Card):
         row = hbox(self, (18, 12, 18, 12), 12)
         row.addWidget(IconTile("monitor", 32, 17))
         texts = vbox(None, (0, 0, 0, 0), 1)
-        texts.addWidget(Text("游戏视窗大小", "h3"))
+        texts.addWidget(Text("游戏窗口分辨率", "h3"))
         self.status = Text("", "muted", wrap=True)
         texts.addWidget(self.status)
         row.addLayout(texts, 1)
@@ -699,18 +849,20 @@ class GameSizeCard(Card):
             self._message = ""
         size = self._live_size()
         if size is None:
-            self.status.set_text("游戏开着时，选好大小按「调整」")
+            self.status.set_text("游戏运行中时选择分辨率并点击「调整」")
             return
         if self._saved is not None:
             self.status.set_text(
                 tf(
-                    "现在 {size} · 游戏打开时自动调成 {saved}",
+                    "当前 {size} · 启动游戏后自动调整为 {saved}",
                     size=self._format(size),
                     saved=self._format(self._saved),
                 )
             )
         else:
-            self.status.set_text(tf("现在 {size}，选好大小按「调整」", size=self._format(size)))
+            self.status.set_text(
+                tf("当前 {size}，选择分辨率后点击「调整」", size=self._format(size))
+            )
         if not self._user_picked and size in self._sizes:
             index = self._sizes.index(size)
             if self.combo.currentIndex() != index:
@@ -735,8 +887,10 @@ class HomePage(Page):
         self._summary: dict | None = None
         self._watching_label: str | None = None
         self._watching_started: float | None = None
-        self._logs: deque = deque(maxlen=3)
+        self._logs: deque = deque(maxlen=RunLogPanel.MAX_LINES)
         self._last_log = ""
+        self._log_seq = 0
+        self._log_run_key: tuple | None = None
 
         # GitHub issue #4: which game account the records and ticks belong to.
         self.account_chip = self.add_action(accounts_ui.AccountChip(self._account_switched))
@@ -809,15 +963,14 @@ class HomePage(Page):
         )
         # Leo (2026-10-03): a separate start for 桌面分身, no mode switch.
         self.start_clone = Button(
-            "在桌面分身跑",
+            "桌面分身运行",
             "secondary",
             "monitor",
             on_click=self._start_in_clone,
         )
         self.start_clone.setToolTip(
-            t("纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑；你照常用电脑，鼠标键盘不会被抢")
+            t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
         )
-        self.start_clone.setVisible(clone_flow.available())
         # Shown while 「打开就自动跑日常」 counts down (Leo 2026-10-09).
         self.cancel_autorun = Button("取消自动开始", "secondary", on_click=self._cancel_autorun)
         self.cancel_autorun.hide()
@@ -828,9 +981,9 @@ class HomePage(Page):
         buttons.addWidget(self.start_clone)
         # The 「别动键盘和鼠标」 line moved into that window (Leo 2026-10-09).
         # Leo 2026-10-09: the player chooses here whether opening the tool runs it.
-        self.autorun_box = CheckBox("打开就自动跑日常", autorun.enabled())
+        self.autorun_box = CheckBox("启动后自动运行日常", autorun.enabled())
         self.autorun_box.setToolTip(
-            t("打开启动器或工具后自动开始一键日常，只跑今天还没做的；游戏没开会自己打开并登录")
+            t("打开程序后自动开始一键日常，仅执行今日未完成项；游戏未启动时自动拉起并登录")
         )
         self.autorun_box.toggled.connect(autorun.set_enabled)
         # 玩家 2026-11-16, Leo 「開啟程式就跑 和定時跑 都可以選擇是要在桌面
@@ -838,10 +991,9 @@ class HomePage(Page):
         # under it, on PCs that have the 桌面分身.  Leo 「要上面那個勾選才可以勾
         # 不然就文字變淡」: it is there all the time, usable (and its words
         # dark) only while the box above is ticked.  定时启动 has its own box.
-        self.autorun_clone = CheckBox("在桌面分身跑", autorun.in_clone_chosen())
-        self.autorun_clone.setToolTip(t("打开工具自动跑时在桌面分身跑；不勾就在桌面跑"))
+        self.autorun_clone = CheckBox("使用桌面分身运行", autorun.in_clone_chosen())
+        self.autorun_clone.setToolTip(t("自动运行日常时使用桌面分身模式；不勾选则在当前桌面运行"))
         self.autorun_clone.toggled.connect(autorun.set_in_clone)
-        self._show_autorun_clone(autorun.enabled())
         self.autorun_box.toggled.connect(self._show_autorun_clone)
         # Both boxes start at the same left edge, the pair in the middle.
         boxes = QWidget()
@@ -851,6 +1003,8 @@ class HomePage(Page):
         buttons.addWidget(boxes, 0, Qt.AlignHCenter)
         buttons.addStretch(1)
         hero.addLayout(buttons)
+        self.start_clone.setVisible(clone_flow.available())
+        self._show_autorun_clone(autorun.enabled())
         layout.addWidget(self.hero)
 
         stats, grid = grid_container(200, 12, 3)
@@ -912,20 +1066,20 @@ class HomePage(Page):
         self.ring.set_progress(len(done), len(included))
         busy = data.busy()
         if not included:
-            self.hero_title.set_text("一键日常里没有项目")
-            self.hero_sub.set_text("到「任务设定」把要跑的项目加进一键日常")
+            self.hero_title.set_text("一键日常暂无已选项目")
+            self.hero_sub.set_text("请前往「任务设置」勾选需要执行的项目")
         elif remaining:
             self.hero_title.set_text(tf("还剩 {n} 项", n=len(remaining)))
             estimate = data.estimate_seconds(
                 name for child in remaining for name in data.child_names(child)
             )
             self.hero_sub.set_text(
-                tf("预计 {time}（照上次的用时估算）", time=fmt_minutes(estimate))
+                tf("预计耗时 {time}（按上次用时估算）", time=fmt_minutes(estimate))
                 if estimate
-                else "第一次跑，跑完就知道要多久"
+                else "首次运行，完成后将自动记录预计耗时"
             )
         else:
-            self.hero_title.set_text("今天的日常都做完了")
+            self.hero_title.set_text("今日日常已全部完成")
             self.hero_sub.set_text(tf("下次刷新 {next}", next=data.next_refresh_text()))
         stopped = (
             run_report.stopped_row(run_report.load(data.DAILY_BATCH)) if remaining else None
@@ -1165,15 +1319,7 @@ class HomePage(Page):
     def _show_autorun_clone(self, on: bool) -> None:
         self.autorun_clone.setVisible(clone_flow.available())
         self.autorun_clone.setEnabled(bool(on))
-        # The ticked square faded with its words, so it does not look in use.
-        from PySide6.QtWidgets import QGraphicsOpacityEffect
-
-        if on:
-            self.autorun_clone.setGraphicsEffect(None)
-        elif not isinstance(self.autorun_clone.graphicsEffect(), QGraphicsOpacityEffect):
-            faded = QGraphicsOpacityEffect(self.autorun_clone)
-            faded.setOpacity(0.45)
-            self.autorun_clone.setGraphicsEffect(faded)
+        self.autorun_clone.update()
 
     def _start_in_clone(self) -> None:
         batch = data.task_by_name(data.DAILY_BATCH)
@@ -1246,9 +1392,8 @@ class HomePage(Page):
 
         body = hbox(None, (0, 0, 0, 0), 16)
         live = Card()
-        live_layout = vbox(live, (14, 14, 14, 14), 12)
-        self.live = LiveView()
-        live_layout.addWidget(self.live)
+        live_layout = vbox(live, (16, 16, 16, 16), 12)
+        self.live = None
         now = hbox(None, (2, 0, 2, 0), 12)
         self.now_icon = IconTile("circle-dashed", 40, 21)
         now.addWidget(self.now_icon)
@@ -1263,9 +1408,8 @@ class HomePage(Page):
         now.addWidget(self.now_clock)
         live_layout.addLayout(now)
         live_layout.addWidget(Separator())
-        self.log_lines = [Text("", "muted", elide=True) for _ in range(3)]
-        for label in self.log_lines:
-            live_layout.addWidget(label)
+        self.log_panel = RunLogPanel()
+        live_layout.addWidget(self.log_panel)
         body.addWidget(live, 3)
         self.run_timeline = Timeline()
         self.run_timeline.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
@@ -1333,7 +1477,7 @@ class HomePage(Page):
             self.set_sub("正在收尾，请稍等")
         else:
             self.set_title(
-                tf("已暂停：{name}" if paused else "正在跑：{name}", name=name)
+                tf("已暂停：{name}" if paused else "正在运行：{name}", name=name)
                 if name
                 else "正在准备"
             )
@@ -1345,7 +1489,7 @@ class HomePage(Page):
         self.now_name.set_text(name or "正在准备")
         self.now_clock.set_text(fmt_clock(now - started) if started else "")
         self.now_stage.set_text(self._stage_text(child_task))
-        self._update_logs(child_task)
+        self._update_logs(child_task, report=report, started=started)
 
     @staticmethod
     def _child_task(label: str | None, key: str | None):
@@ -1362,14 +1506,48 @@ class HomePage(Page):
 
         return game_status.stage_text(task)
 
-    def _update_logs(self, task) -> None:
-        if task is not None:
+    def _update_logs(self, task, report: dict | None = None, started: float | None = None) -> None:
+        run_started = (report or {}).get("started") or started
+        run_label = (report or {}).get("label") or str(getattr(task, "name", "") or "")
+        run_key = (run_label, round(float(run_started), 1) if run_started else 0)
+        if run_label and run_key != self._log_run_key:
+            self._log_run_key = run_key
+            self._log_seq = 0
+            self._last_log = ""
+            self._logs.clear()
+            self.log_panel.clear()
+
+        added = False
+        if getattr(task, "remote", False):
+            for entry in getattr(task, "remote_logs", None) or ():
+                if len(entry) != 4:
+                    continue
+                seq, at, level, text = entry
+                if seq <= self._log_seq:
+                    continue
+                self._log_seq = seq
+                stamp = time.strftime("%H:%M:%S", time.localtime(float(at)))
+                self._logs.append((stamp, text))
+                self.log_panel.append_entry(stamp, int(level), str(text))
+                added = True
+        else:
+            since = float(run_started) - 1.0 if run_started else None
+            for seq, at, level, text in problem_report.recent_log_entries(
+                after_seq=self._log_seq, since=since, limit=RunLogPanel.MAX_LINES
+            ):
+                self._log_seq = seq
+                stamp = time.strftime("%H:%M:%S", time.localtime(float(at)))
+                self._logs.append((stamp, text))
+                self.log_panel.append_entry(stamp, level, text)
+                added = True
+
+        if not added and task is not None:
             text = str(task_info_snapshot(task).get("Log") or "").strip()
             if text and text != self._last_log:
                 self._last_log = text
-                self._logs.appendleft((data.clock_text(time.time()) + time.strftime(":%S"), text))
-        for label, entry in zip(self.log_lines, list(self._logs) + [None] * 3):
-            label.set_text(f"{entry[0]}  {entry[1]}" if entry else "")
+                stamp = time.strftime("%H:%M:%S")
+                self._logs.append((stamp, text))
+                self.log_panel.append_entry(stamp, logging.INFO, text)
 
     @staticmethod
     def _remaining_estimate(rows: list[dict], now: float) -> float | None:
@@ -1664,7 +1842,6 @@ class HomePage(Page):
             if remote is not None:
                 report, task = remote.status.get("report"), remote
         self._remote = getattr(task, "remote", False)
-        self.live.set_remote(clone_desktop.LIVE_FILE if self._remote else None)
         if report is not None:
             self._watching_label = report.get("label")
             self._watching_started = report.get("started")

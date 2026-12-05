@@ -146,7 +146,7 @@ class TaskSettingsTest(unittest.TestCase):
 
         keys = list(BATCH_OPTION_LABELS)
         self.assertLess(keys.index(CLOSE_GAME_KEY), keys.index("完成日常后自动关机"))
-        self.assertEqual("做完关闭游戏", BATCH_OPTION_LABELS[CLOSE_GAME_KEY])
+        self.assertEqual("完成后关闭游戏", BATCH_OPTION_LABELS[CLOSE_GAME_KEY])
 
     def test_when_to_close_sits_right_after_the_switch(self):
         from src.tasks.DailyBatchTask import CLOSE_GAME_WHEN_KEY

@@ -530,6 +530,12 @@ class _DayHeader(QWidget):
 class _HourScroll(ScrollArea):
     """Down to one hour in a very short tool window; the rest scrolls."""
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from src.ui.shell.page import disable_smooth_scroll
+
+        disable_smooth_scroll(self)
+
     def minimumSizeHint(self) -> QSize:
         return QSize(super().minimumSizeHint().width(), ROW)
 
@@ -912,7 +918,6 @@ class ScheduleDialog(Floating):
                 self.close_game.isChecked() or self.shutdown.isChecked()
             )
 
-        show_when()
         self.close_game.toggled.connect(show_when)
         self.shutdown.toggled.connect(show_when)
         # 玩家 2026-11-16, Leo 「開啟程式就跑 和定時跑 都可以選擇」: 定时启动's
@@ -921,7 +926,6 @@ class ScheduleDialog(Floating):
 
         self.in_clone = CheckBox("在桌面分身跑", self.working.in_clone)
         self.in_clone.setToolTip(t("定时启动时在桌面分身跑；不勾就在桌面跑"))
-        self.in_clone.setVisible(clone_flow.available())
         options = hbox(None, (0, 2, 0, 0), OPTION_GAP)
         options.addWidget(self.in_clone)
         options.addWidget(self.wake)
@@ -933,6 +937,8 @@ class ScheduleDialog(Floating):
         options.addLayout(pair)
         options.addStretch(1)
         body.addLayout(options)
+        show_when()
+        self.in_clone.setVisible(clone_flow.available())
         column.addWidget(self.body, 1)
 
         self.message = Text("", "warn", wrap=True)

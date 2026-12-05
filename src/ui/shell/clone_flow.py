@@ -138,19 +138,19 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
     service = clone_desktop.remote_desktop_service()
     if clone_desktop.viewer_removed():
         steps = tf(
-            "分身程序不见了，可能被防毒软件（例如 360、火绒）删掉了：\n"
-            "• 在防毒软件把这个文件夹设为信任：{folder}\n"
-            "• 再按「第一次设定」重新建立",
+            "分身程序文件缺失，可能已被杀毒软件（例如 360、火绒）误删：\n"
+            "• 请在杀毒软件中将此文件夹加入信任区：{folder}\n"
+            "• 点击「首次配置」重新生成",
             folder=str(clone_desktop.DATA_DIR),
         )
-        yes = "第一次设定"
+        yes = "首次配置"
     elif not clone_desktop.ready():
         steps = t((
-            "第一次要先设定：\n"
-            "• 会跳出 Windows 确认，请按「是」\n"
-            "• 设定好后再按一次这个按钮"
+            "首次使用需先完成配置：\n"
+            "• 弹出 Windows 权限确认时请点击「是」\n"
+            "• 配置完成后再次点击此按钮启动"
         ))
-        yes = "第一次设定"
+        yes = "首次配置"
     elif service == "missing":
         # Nothing to fix from here: the service itself is gone (B站 2026-10-14).
         steps = t((
@@ -173,10 +173,10 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
         # face, fingerprint and PIN are all unavailable (2026-10-12).  Leo
         # chose a button that turns it off for them.
         steps = t((
-            "要先关掉一个 Windows 设定：\n"
-            "• 分身要用帐户密码登录，这台电脑现在只允许 Windows Hello\n"
-            "• 按「帮我关掉」，Windows 确认请按「是」\n"
-            "• 第一次进分身要打帐户密码（不是 PIN），之后会记住"
+            "需先关闭一项 Windows 设置：\n"
+            "• 桌面分身需要使用账户密码登录，当前系统仅允许 Windows Hello\n"
+            "• 点击「帮我关掉」，在 Windows 权限弹窗中点击「是」\n"
+            "• 首次进入分身需输入账户密码（非 PIN），勾选后将自动记住"
         ))
         yes = "帮我关掉"
     else:
@@ -423,7 +423,7 @@ def open_clone(
             message(
                 window,
                 tf(
-                    "分身程序打不开，可能被防毒软件挡住了：请把 {folder} 设为信任，再到「设置」按「第一次设定」",
+                    "分身程序启动失败，可能被杀毒软件拦截：请将 {folder} 加入信任区后，前往「桌面分身」页点击「首次配置」",
                     folder=str(clone_desktop.DATA_DIR),
                 ),
                 error=True,
@@ -481,9 +481,8 @@ def run_pending_job_soon() -> None:
     _publish_timer = QTimer()
     _publish_timer.timeout.connect(guarded("clone publish", _publish))
     _publish_timer.start(1000)
-    _live_timer = QTimer()
-    _live_timer.timeout.connect(guarded("clone live picture", _publish_live))
-    _live_timer.start(LIVE_INTERVAL_MS)
+    # Live preview on Home is disabled to save CPU/disk I/O in the clone.
+    _live_timer = None
     # Windows starts the user's startup programs (browser, Steam...) in the
     # clone too; close those there for the first few minutes (Leo, 2026-10-03).
     # Five minutes: live 2026-10-04 SoundSwitch started 125 s after sign-in.
@@ -1008,6 +1007,19 @@ def run_status() -> dict:
         # The game is opening (or opened again): the run is on its way.
         current = _started_job["task"]
         stage = stage or "正在打开游戏"
+    started_at = (report or {}).get("started") or getattr(current, "start_time", 0) or None
+    try:
+        from src.tasks import problem_report
+
+        recent = [
+            [seq, at, level, text]
+            for seq, at, level, text in problem_report.recent_log_entries(
+                since=float(started_at) - 1.0 if started_at else None,
+                limit=200,
+            )
+        ]
+    except Exception:
+        recent = []
     return {
         "at": time.time(),
         "version": own_version(),
@@ -1021,6 +1033,7 @@ def run_status() -> dict:
         "started": getattr(current, "start_time", 0) or None,
         "stage": stage,
         "log": str(info.get("Log") or "").strip(),
+        "logs": recent,
         "notices": recent_notices(),
     }
 
@@ -1128,6 +1141,7 @@ class RemoteTask:
         self.paused = bool(status.get("paused"))
         self.start_time = status.get("started") or 0
         self.info = {"状态": status.get("stage") or "", "Log": status.get("log") or ""}
+        self.remote_logs = list(status.get("logs") or [])
         self.remote = True
 
     def info_snapshot(self) -> dict:

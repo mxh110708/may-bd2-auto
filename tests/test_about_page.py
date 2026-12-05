@@ -75,19 +75,16 @@ class AboutPageTest(unittest.TestCase):
         self.assertEqual(sheet.url, "https://space.bilibili.com/14949646")
 
     def test_souseha_opens_in_the_ui_language(self):
-        self.assertEqual(souseha_url("zh_TW"), "https://browndust2-db.souseha.com/tw/")
         self.assertEqual(souseha_url("zh_CN"), "https://browndust2-db.souseha.com/cn/")
         self.assertEqual(souseha_url("en_US"), "https://browndust2-db.souseha.com/en/")
-        self.assertEqual(souseha_url("ja_JP"), "https://browndust2-db.souseha.com/ja/")
-        self.assertEqual(souseha_url("ko_KR"), "https://browndust2-db.souseha.com/ko/")
         self.assertEqual(souseha_url("fr_FR"), "https://browndust2-db.souseha.com/")
 
     def test_notice_and_credits_follow_every_language(self):
         texts = list(NOTICE) + [credit.what for credit in CREDITS]
         texts += ["关于", "版本、更新和致谢", "使用须知", "致谢（参考或使用了这些项目）"]
-        texts += ["BD2DB 图鉴", "跑商售卖物品表", "思源黑体 Noto Sans", "版本 {version}"]
+        texts += ["BD2DB 图鉴", "跑商售卖物品表", "霞鹜文楷 LXGW WenKai", "版本 {version}"]
         texts += ["切换版本", "包含测试版", "检查更新", "BD2 自动日常"]
-        for language in ("en_US", "ja_JP", "ko_KR"):
+        for language in ("en_US",):
             catalog = gettext.translation("ok", CATALOG_ROOT, languages=[language])
             for text in texts:
                 self.assertNotEqual(catalog.gettext(text), text, (language, text))
@@ -179,8 +176,9 @@ class AboutPageTest(unittest.TestCase):
     def test_source_checkout_has_no_update_controls_but_a_github_row(self):
         page = AboutPage(SimpleNamespace(about_tab=None))
         self.assertIsNone(page.update_card)
-        self.assertTrue(page.check_button.isHidden())
-        self.assertEqual(about_page.PROJECT_URL, "https://github.com/nobell001/YES-BD2")
+        self.assertIsNotNone(page.portable_updater)
+        self.assertFalse(page.check_button.isHidden())
+        self.assertEqual(about_page.PROJECT_URL, "https://github.com/mxh110708/may-bd2-auto")
         urls = [row.url for row in page.findChildren(about_page.LinkRow)]
         self.assertEqual(len(urls), len(CREDITS) + 1)
         self.assertIn(about_page.PROJECT_URL, urls)

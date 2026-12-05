@@ -127,7 +127,7 @@ class GuidePageTest(unittest.TestCase):
             "跑商要做料理：料理技能也要放在右下角（哪一組、哪一格都可以）",
             to_traditional(line),
         )
-        for lang in ("en_US", "ja_JP", "ko_KR"):
+        for lang in ("en_US",):
             with self.subTest(lang=lang):
                 catalog = gettext.translation("ok", CATALOG_ROOT, languages=[lang])
                 self.assertNotEqual(line, catalog.gettext(line))

@@ -29,8 +29,8 @@ from src.ui.shell.widgets import (
 
 # Tasks whose settings live on their own page; the list only points there.
 OWN_PAGES = {
-    "MapTradeTask": ("trade", "跑商", "买什么、做哪些料理、每天卖什么都在那里设定"),
-    "MapCollectionTask": ("map", "跑图", "跑哪些卡带、每次最多跑几张都在那里设定"),
+    "MapTradeTask": ("trade", "跑商", "采购清单、料理制作与每日出售策略均在此页设置"),
+    "MapCollectionTask": ("map", "跑图", "卡带选择与每次运行上限均在此页设置"),
 }
 # Settings of an OWN_PAGES task that are also changed right here (Leo
 # 2026-10-20: 跑图's 技能间隔 「任務設定裡也要可以讓用戶調整」).
@@ -39,17 +39,17 @@ OWN_PAGE_KEYS = {
 }
 
 BATCH_OPTION_LABELS = {
-    "失败后继续": "一项失败后继续跑后面的",
+    "失败后继续": "单项失败后继续执行后续任务",
     # Leo 2026-10-25: players who auto-run on open never see the confirm
     # window, so 关闭游戏 sits next to 关机 here too (same config key).
-    "完成日常后关闭游戏": "做完关闭游戏",
+    "完成日常后关闭游戏": "完成后关闭游戏",
     # Leo 2026-11-02 「讓他選擇」: close only with no failure, or always.
-    "关闭游戏时机": "什么时候关",
+    "关闭游戏时机": "关闭时机",
     # Leo 2026-11-08: a run in the 桌面分身 can end the clone too.
-    "完成日常后关闭分身": "在桌面分身跑完后关掉分身",
-    "关闭分身方式": "关掉分身时",
+    "完成日常后关闭分身": "桌面分身完成后关闭分身",
+    "关闭分身方式": "关闭分身方式",
     # 什么时候关 above applies to it too (player 2026-11-29).
-    "完成日常后自动关机": "做完关机",
+    "完成日常后自动关机": "完成后自动关机",
     # No 「允许一键运行」 (player 2026-11-05, Leo 「直接移除他」): turned off,
     # every press of 一键完成日常 ended at once with nothing run.
 }
@@ -174,7 +174,7 @@ class TaskPage(Page):
             self.more_button = self.add_action(
                 Button("", "icon", "ellipsis", on_click=self._toggle_options)
             )
-            self.more_button.setToolTip(data.tr("一键运行的设定"))
+            self.more_button.setToolTip(data.tr("批量运行选项"))
             self.options = Card()
             self.options.hide()
             self.body.addWidget(self.options)
@@ -251,16 +251,16 @@ class TaskPage(Page):
             done = sum(1 for item in included if self._done(item))
             self.set_sub(
                 tf(
-                    "一键运行会照左边的顺序跑 {n} 项 · 本周做完 {done} 项"
+                    "一键运行将按左侧顺序执行 {n} 项 · 本周已完成 {done} 项"
                     if self.weekly
-                    else "一键运行会照左边的顺序跑 {n} 项 · 今天做完 {done} 项",
+                    else "一键运行将按左侧顺序执行 {n} 项 · 今日已完成 {done} 项",
                     n=len(included),
                     done=done,
                 )
             )
             self.start_button.setEnabled(actions.can_start() and batch is not None)
         else:
-            self.set_sub("选一项，设定好后按开始")
+            self.set_sub("选择任务并完成配置后点击开始")
         keys = [(item.key, item.included) for item in items]
         if keys != self._row_keys:
             self._build_list(items)
@@ -280,7 +280,7 @@ class TaskPage(Page):
                     stamp = data.day_text(record.get("finished")) or stamp
                 row.set_state("done", stamp)
             elif item.included is False:
-                row.set_state("off", "不跑")
+                row.set_state("off", "已跳过")
             else:
                 row.set_state("wait", "本周未完成" if weekly else "未完成")
         selected = next((item for item in items if item.key == self._selected), None)
@@ -294,7 +294,7 @@ class TaskPage(Page):
         self._rows = {}
         if self.batch_name:
             head = hbox(None, (8, 0, 8, 6), 6)
-            head.addWidget(Text("一键运行的顺序", "eyebrow"), 1)
+            head.addWidget(Text("执行顺序", "eyebrow"), 1)
             self.list_layout.addLayout(head)
         for item in [item for item in items if item.included is not False]:
             self._add_row(item)
@@ -303,7 +303,7 @@ class TaskPage(Page):
             self.list_layout.addSpacing(8)
             self.list_layout.addWidget(Separator())
             self.list_layout.addSpacing(4)
-            label = Text("不在一键运行里", "eyebrow")
+            label = Text("未加入一键日常", "eyebrow")
             label.setContentsMargins(8, 4, 8, 4)
             self.list_layout.addWidget(label)
             for item in excluded:
@@ -330,7 +330,7 @@ class TaskPage(Page):
             titles.addWidget(Text(description, "sub", wrap=True))
         head.addLayout(titles, 1)
         self.run_one = Button(
-            "开始" if item.included is None else "单独跑一次",
+            "开始" if item.included is None else "单独运行",
             "secondary",
             "play",
             on_click=(
@@ -373,7 +373,7 @@ class TaskPage(Page):
             include_row = hbox(include, (16, 10, 16, 10), 12)
             texts = vbox(None, (0, 0, 0, 0), 2)
             texts.addWidget(Text(tf("加入{batch}", batch=t(self.batch_name)), "h3"))
-            texts.addWidget(Text("关掉后只能在这里单独跑", "muted"))
+            texts.addWidget(Text("关闭后仅可在此处单独运行", "muted"))
             include_row.addLayout(texts, 1)
             self.include_toggle = Toggle(bool(item.included))
             self.include_toggle.toggled.connect(
@@ -391,12 +391,12 @@ class TaskPage(Page):
             pointer = Inset()
             pointer_row = hbox(pointer, (16, 10, 16, 10), 12)
             texts = vbox(None, (0, 0, 0, 0), 2)
-            texts.addWidget(Text(tf("设定在「{page}」页", page=t(page_name)), "h3"))
+            texts.addWidget(Text(tf("相关设置在「{page}」页", page=t(page_name)), "h3"))
             texts.addWidget(Text(hint, "muted", wrap=True))
             pointer_row.addLayout(texts, 1)
             pointer_row.addWidget(
                 Button(
-                    tf("打开{page}页", page=t(page_name)),
+                    tf("前往{page}页", page=t(page_name)),
                     "secondary",
                     size="sm",
                     on_click=lambda k=page_key: self._navigate(k),
@@ -419,11 +419,11 @@ class TaskPage(Page):
             form = ConfigForm(task, skip=("启用",), right_inset=16)
             if not form.is_empty():
                 self.detail_layout.addWidget(Separator())
-                self.detail_layout.addWidget(Text("设定", "h3"))
+                self.detail_layout.addWidget(Text("参数设置", "h3"))
                 self.detail_layout.addWidget(form)
                 foot = hbox(None, (0, 4, 0, 0), 12)
                 foot.addWidget(Button("恢复默认", "ghost", size="sm", on_click=form.reset))
-                foot.addWidget(Text("改了马上生效", "muted"))
+                foot.addWidget(Text("修改后自动保存并立即生效", "muted"))
                 foot.addStretch(1)
                 self.detail_layout.addLayout(foot)
                 self.form = form
@@ -455,7 +455,7 @@ class TaskPage(Page):
             foot.addWidget(
                 Button("恢复默认", "ghost", size="sm", on_click=lambda: [f.reset() for f in forms])
             )
-            foot.addWidget(Text("改了马上生效", "muted"))
+            foot.addWidget(Text("修改后自动保存并立即生效", "muted"))
             foot.addStretch(1)
             self.detail_layout.addLayout(foot)
             self.form = self._part_forms.get(self._focus_part or "") or forms[0]
@@ -486,10 +486,10 @@ class TaskPage(Page):
             and record.get("ok") is False
             and data.day_text(record["finished"]) == "今天"
         ):
-            self.stat_state.set_text("今天没做完")
+            self.stat_state.set_text("今日未完成")
             self.stat_state.set_role("bad")
         else:
-            self.stat_state.set_text("还没做")
+            self.stat_state.set_text("未运行")
             self.stat_state.set_role("h3")
         duration = record.get("duration")
         self.stat_time.set_text(fmt_duration(duration) if duration else "-")
@@ -524,7 +524,7 @@ class TaskPage(Page):
             if batch is None:
                 return
             column = vbox(self.options, (20, 16, 20, 16), 12)
-            column.addWidget(Text("一键运行的设定", "h3"))
+            column.addWidget(Text("批量运行选项", "h3"))
             keys = [
                 key for key in BATCH_OPTION_LABELS if key in batch.config
             ]

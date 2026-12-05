@@ -305,7 +305,7 @@ def close_game_steps(shell) -> list[Step]:
         Step(
             start_button,
             "做完后可以关闭游戏",
-            "按「一键完成日常」后，确认视窗左下角可以勾「做完关闭游戏」，再选什么时候关。默认不勾。",
+            "点击「一键完成日常」后，可在确认窗口左下角勾选「完成后关闭游戏」并选择关闭时机（默认不勾选）。",
             before=lambda: shell.navigate("home"),
         ),
     ]
@@ -367,7 +367,7 @@ def run_notify_steps(shell) -> list[Step]:
         Step(
             row,
             "跑完发到微信",
-            "打开右边的开关，照着步骤用微信扫码拿到 SendKey，贴上就好。",
+            "开启右侧开关，按步骤用微信扫码获取 SendKey 并粘贴即可。",
             before=lambda: shell.navigate("settings"),
         ),
     ]

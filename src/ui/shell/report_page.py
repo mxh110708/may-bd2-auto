@@ -72,7 +72,7 @@ def header_line(week_seconds: float) -> str:
         "{date} · 游戏日从 {time} 开始", date=data.today_title(), time=data.daily_reset_clock()
     )
     if week_seconds >= 60:
-        week = tf("本周代跑 {time}", time=fmt_duration(round(week_seconds / 60) * 60))
+        week = tf("本周已托管 {time}", time=fmt_duration(round(week_seconds / 60) * 60))
         line = f"{line} · {week}"
     return line
 
@@ -140,7 +140,7 @@ class TaskRuns(QWidget):
         head = hbox(None, (0, 0, 0, 0), 8)
         head.addWidget(Text(name, "h3", elide=True), 1)
         if len(runs) > 1:
-            head.addWidget(Text(tf("跑了 {n} 次", n=len(runs)), "muted"))
+            head.addWidget(Text(tf("运行 {n} 次", n=len(runs)), "muted"))
         texts.addLayout(head)
         lines = QGridLayout()
         lines.setContentsMargins(0, 0, 0, 0)

@@ -23,9 +23,10 @@ from pathlib import Path
 # 白纸（Leo 4K 11-27 起），重开工具、重开档案总管、补开始菜单捷径、用管理员
 # 重送 WM_SETICON 都盖不掉；同一个视窗换新 ID 就马上是正确图示（实测：安装版
 # 只改这一行，重开后 15 秒、2 分钟都正常；改回旧 ID 又白）。不要改回旧 ID。
-APP_ID = "nobell001.YES-BD2.App"
-RETIRED_APP_IDS = ("nobell001.YES-BD2",)
-DISPLAY_NAME = "YES-BD2"
+APP_ID = "mxh110708.MayBD2Auto.App"
+RETIRED_APP_IDS = ("nobell001.YES-BD2", "nobell001.YES-BD2.App")
+DISPLAY_NAME = "May BD2 Auto"
+PORTABLE_EXE = "MayBD2Auto.exe"
 ICON_FILE = Path("icons") / "icon.ico"
 
 # win32con values, kept here so the module imports on any system.
@@ -64,7 +65,10 @@ def icon_path(script_dir: str | os.PathLike) -> Path | None:
 
 
 def relaunch_command(script_dir: str | os.PathLike, python: str | None = None) -> str:
-    """What a pinned button opens: the launcher when installed, so it updates first."""
+    """What a pinned button opens: portable exe if present, else launcher, else python + main.py."""
+    portable = Path(script_dir) / PORTABLE_EXE
+    if portable.is_file():
+        return subprocess.list2cmdline([str(portable)])
     from src.compat.launcher_env import find_install
 
     install = find_install(script_dir)

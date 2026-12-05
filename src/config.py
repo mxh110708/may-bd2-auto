@@ -72,7 +72,7 @@ def validate_basic_option(key, value):
     if key == DX11_OPTION and bool(value):
         return (
             False,
-            "YES-BD2 通过 Neowiz Starter 启动游戏，暂不支持由程序强制传递 DX11 参数。",
+            "May BD2 Auto 通过 Neowiz Starter 启动游戏，暂不支持由程序强制传递 DX11 参数。",
         )
     return True, ""
 
@@ -159,10 +159,10 @@ config = {
     },
     "links": {
         "default": {
-            "github": "https://github.com/nobell001/YES-BD2",
-            "share": "Download from https://github.com/nobell001/YES-BD2",
-            "faq": "https://github.com/nobell001/YES-BD2",
-            "download": "https://github.com/nobell001/YES-BD2/releases/latest",
+            "github": "https://github.com/mxh110708/may-bd2-auto",
+            "share": "Download from https://github.com/mxh110708/may-bd2-auto",
+            "faq": "https://github.com/mxh110708/may-bd2-auto",
+            "download": "https://github.com/mxh110708/may-bd2-auto/releases/latest",
         }
     },
     "about": """
@@ -180,7 +180,7 @@ config = {
     "log_file": "logs/ok-bd2.log",
     "error_log_file": "logs/ok-bd2_error.log",
     "screenshots_folder": "screenshots",
-    "gui_title": "YES-BD2",
+    "gui_title": "May BD2 Auto",
     "template_matching": {
         "coco_feature_json": os.path.join("assets", "coco_annotations.json"),
         "default_horizontal_variance": 0.002,

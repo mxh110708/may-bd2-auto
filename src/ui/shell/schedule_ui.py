@@ -397,6 +397,12 @@ class _RowsView(ScrollArea):
     is too short (5 slots at 175 % on a 1080p screen) the rows scroll
     instead of being squashed."""
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from src.ui.shell.page import disable_smooth_scroll
+
+        disable_smooth_scroll(self)
+
     def setWidget(self, widget: QWidget) -> None:
         super().setWidget(widget)
         widget.installEventFilter(self)

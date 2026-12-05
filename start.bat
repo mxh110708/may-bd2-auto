@@ -1,19 +1,24 @@
 @echo off
-rem Launch YES-BD2 (bd2-auto) from source with the project virtualenv.
+rem Launch May BD2 Auto from portable runtime or source virtualenv.
 cd /d "%~dp0"
+if exist "MayBD2Auto.exe" (
+    start "" "MayBD2Auto.exe"
+    exit /b 0
+)
+if exist "runtime\pythonw.exe" (
+    start "" "runtime\pythonw.exe" main.py
+    exit /b 0
+)
 if exist ".venv\Scripts\python.exe" goto run
-rem Players unzip GitHub's "Source code" and run this (Bilibili, 2026-10-09);
-rem without .venv the window closed with no hint.  chcp runs before the
-rem Chinese lines are read, so they show right on any Windows.
 chcp 65001 >nul
 echo.
-echo   这是 YES-BD2 的源码，不是给玩家用的安装包。
-echo   玩家请到下面的网址下载 yes-bd2-win32-online-setup.exe，安装后打开 YES-BD2：
-echo   https://github.com/nobell001/YES-BD2/releases/latest
+echo   这是 May BD2 Auto 的源码仓库，不是开箱即用的便携版。
+echo   普通用户请前往 Releases 下载便携版压缩包，解压后双击 MayBD2Auto.exe 即可运行：
+echo   https://github.com/mxh110708/may-bd2-auto/releases/latest
 echo.
-echo   开发者请先照 README「从源码运行」建立 .venv。
+echo   开发者请先按 README「从源码运行」创建 .venv，或执行 scripts\build_portable.ps1 构建便携版。
 echo.
-start "" "https://github.com/nobell001/YES-BD2/releases/latest"
+start "" "https://github.com/mxh110708/may-bd2-auto/releases/latest"
 pause
 exit /b 1
 

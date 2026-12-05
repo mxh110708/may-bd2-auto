@@ -195,8 +195,71 @@ static class Program
     static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")]
     static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr LoadImage(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
+    [DllImport("user32.dll")]
+    static extern int GetSystemMetrics(int nIndex);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool SystemParametersInfo(uint uiAction, uint uiParam, string pvParam, uint fWinIni);
+
+    const uint SpiSetDeskWallpaper = 0x0014;
+    const uint SpifSendChange = 0x0002;
+
+    static void RestoreDesktopWallpaper()
+    {
+        try
+        {
+            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"))
+            {
+                string path = key == null ? null : Convert.ToString(key.GetValue("WallPaper"));
+                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                {
+                    bool ok = SystemParametersInfo(SpiSetDeskWallpaper, 0, path, SpifSendChange);
+                    Log("restore wallpaper: " + ok);
+                }
+            }
+        }
+        catch (Exception ex) { Log("restore wallpaper failed: " + ex.Message); }
+    }
+
+    const uint WmSetIcon = 0x0080;
+    const uint ImageIcon = 1;
+    const uint LrLoadFromFile = 0x0010;
+    const int SmCxIcon = 11, SmCyIcon = 12, SmCxSmIcon = 49, SmCySmIcon = 50;
+
+    static Icon LoadAppIcon(string iconPath)
+    {
+        if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath))
+        {
+            try { return new Icon(iconPath); } catch { }
+        }
+        try
+        {
+            Icon extracted = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            if (extracted != null) return extracted;
+        }
+        catch { }
+        return SystemIcons.Application;
+    }
+
+    static void ApplyWindowIcons(Form form, string iconPath)
+    {
+        if (form == null || string.IsNullOrEmpty(iconPath) || !File.Exists(iconPath)) return;
+        try
+        {
+            IntPtr hwnd = form.Handle;
+            IntPtr big = LoadImage(IntPtr.Zero, iconPath, ImageIcon, GetSystemMetrics(SmCxIcon), GetSystemMetrics(SmCyIcon), LrLoadFromFile);
+            if (big != IntPtr.Zero) SendMessage(hwnd, WmSetIcon, (IntPtr)1, big);
+            IntPtr small = LoadImage(IntPtr.Zero, iconPath, ImageIcon, GetSystemMetrics(SmCxSmIcon), GetSystemMetrics(SmCySmIcon), LrLoadFromFile);
+            if (small != IntPtr.Zero) SendMessage(hwnd, WmSetIcon, IntPtr.Zero, small);
+        }
+        catch { }
+    }
 
     const string Title = "桌面分身";
+    const string WindowTitlePrefix = "May BD2 Auto · 桌面分身";
     // The tool's 1080p reference size; the window scales it to fit.  The tool
     // in the clone puts the game in fullscreen, which fills exactly this (a
     // window with its title bar did not fit and the taskbar covered it).
@@ -224,7 +287,46 @@ static class Program
         catch { }
     }
 
-    // The tool's language, written by clone_desktop.open_viewer() (zh_CN,
+    // Quality tier file written by the tool (eco / balanced / high).
+    static readonly string qualityPath = Path.Combine(dataDir, "quality.txt");
+
+    static string NormalizeQuality(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return "balanced";
+        string q = raw.Trim().ToLowerInvariant();
+        if (q == "eco" || q == "balanced" || q == "high") return q;
+        return "balanced";
+    }
+
+    static string ResolveQuality(string cliQuality)
+    {
+        if (!string.IsNullOrEmpty(cliQuality)) return NormalizeQuality(cliQuality);
+        try { if (File.Exists(qualityPath)) return NormalizeQuality(File.ReadAllText(qualityPath)); }
+        catch { }
+        return "balanced";
+    }
+
+    static Size FitClientSize(string quality)
+    {
+        int targetW = quality == "high" ? 1920 : quality == "eco" ? 1280 : 1600;
+        int targetH = quality == "high" ? 1080 : quality == "eco" ? 720 : 900;
+        try
+        {
+            Rectangle area = Screen.PrimaryScreen.WorkingArea;
+            int maxW = Math.Max(640, area.Width - 36);
+            int maxH = Math.Max(360, area.Height - 64);
+            double scale = Math.Min(1.0, Math.Min((double)maxW / targetW, (double)maxH / targetH));
+            int w = Math.Max(640, (int)Math.Round(targetW * scale));
+            int h = Math.Max(360, (int)Math.Round(w * 9.0 / 16.0));
+            if (h > maxH)
+            {
+                h = maxH;
+                w = Math.Max(640, (int)Math.Round(h * 16.0 / 9.0));
+            }
+            return new Size(w, h);
+        }
+        catch { return new Size(targetW, targetH); }
+    }
     // zh_TW, ...). The viewer's words are written in 繁中 and shown in 简中
     // when the tool is in 简中: a 简中 player could not read the sign-in
     // errors (player 2026-12-03). Without the file, Windows' own language.
@@ -264,15 +366,8 @@ static class Program
     internal static bool Simplified()
     {
         if (simplified.HasValue) return simplified.Value;
-        string name = "";
-        try { if (File.Exists(languagePath)) name = File.ReadAllText(languagePath).Trim(); }
-        catch { }
-        if (name.Length == 0) name = System.Globalization.CultureInfo.CurrentUICulture.Name;
-        name = name.Replace('_', '-');
-        simplified = name.Equals("zh-CN", StringComparison.OrdinalIgnoreCase)
-                     || name.Equals("zh-SG", StringComparison.OrdinalIgnoreCase)
-                     || name.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase);
-        return simplified.Value;
+        simplified = true;
+        return true;
     }
 
     // Taiwan words that 简中 Windows and players say differently (the names
@@ -739,33 +834,93 @@ static class Program
         System.Diagnostics.Process.Start("explorer.exe", "\"" + uri + "\"");
     }
 
-    // X asks how to end the clone: 直接關掉 or 搬回桌面 (Leo, 2026-10-03).
+    // X asks how to end the clone: 直接关闭 or 切回主桌面.
     static string AskClose(Form owner, bool canMove)
     {
         string result = "cancel";
         using (var box = new Form
         {
-            Text = Title, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
-            MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, ClientSize = new Size(440, 130),
+            Text = "关闭桌面分身",
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterParent,
+            MinimizeBox = false,
+            MaximizeBox = false,
+            ShowInTaskbar = false,
+            AutoScaleMode = AutoScaleMode.Font,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular),
+            Icon = owner != null && owner.Icon != null ? owner.Icon : SystemIcons.Application,
         })
         {
-            box.Controls.Add(new Label
+            float dpiScale = 1.0f;
+            try
             {
-                Text = Say("要關掉桌面分身嗎？分身裡的遊戲和工具會一起關掉。\n" +
-                           (canMove ? "「搬回桌面」會接著在你的桌面打開遊戲。" : "")),
-                Location = new Point(16, 14), Size = new Size(410, 56),
-            });
-            int x = 16;
-            Action<string, string> add = (label, value) =>
+                using (Graphics g = box.CreateGraphics())
+                    dpiScale = Math.Max(1.0f, g.DpiX / 96.0f);
+            }
+            catch { }
+            Func<int, int> px = v => (int)Math.Round(v * dpiScale);
+
+            var root = new TableLayoutPanel
             {
-                var button = new Button { Text = Say(label), Location = new Point(x, 84), Size = new Size(130, 30) };
-                button.Click += delegate { result = value; box.Close(); };
-                box.Controls.Add(button);
-                x += 140;
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 1,
+                RowCount = 2,
+                Padding = new Padding(px(20), px(18), px(20), px(16)),
+                Dock = DockStyle.Fill,
             };
-            add("直接關掉", "end");
-            if (canMove) add("搬回桌面", "move");
-            add("取消", "cancel");
+
+            string body = canMove
+                ? "确定要关闭桌面分身吗？\n\n" +
+                  "· 直接关闭：同时退出分身内的游戏与脚本。\n" +
+                  "· 切回主桌面：关闭分身并在当前桌面重新启动游戏。"
+                : "确定要关闭桌面分身吗？\n\n关闭后将同时退出分身内的游戏与脚本。";
+
+            var message = new Label
+            {
+                Text = body,
+                AutoSize = true,
+                MaximumSize = new Size(px(420), 0),
+                Margin = new Padding(0, 0, 0, px(16)),
+            };
+            root.Controls.Add(message, 0, 0);
+
+            var buttons = new FlowLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0),
+            };
+
+            Button cancelBtn = null;
+            Action<string, string, bool> add = (label, value, isCancel) =>
+            {
+                Size textSize = TextRenderer.MeasureText(label, box.Font);
+                var button = new Button
+                {
+                    Text = label,
+                    Size = new Size(Math.Max(px(96), textSize.Width + px(28)), Math.Max(px(32), textSize.Height + px(12))),
+                    Margin = new Padding(px(8), 0, 0, 0),
+                    UseVisualStyleBackColor = true,
+                };
+                button.Click += delegate { result = value; box.Close(); };
+                buttons.Controls.Add(button);
+                if (isCancel) cancelBtn = button;
+            };
+
+            // FlowDirection.RightToLeft places the first added button on the far right.
+            add("取消", "cancel", true);
+            if (canMove) add("切回主桌面", "move", false);
+            add("直接关闭", "end", false);
+
+            root.Controls.Add(buttons, 0, 1);
+            box.Controls.Add(root);
+            if (cancelBtn != null) box.CancelButton = cancelBtn;
             box.ShowDialog(owner);
         }
         Log("close asked: " + result);
@@ -1123,7 +1278,7 @@ static class Program
             Log("WTSEnableChildSessions(" + want + ") => " + ok + " (error " + error + "), enabled now = " + enabled);
             return enabled == want ? 0 : 1;
         }
-        string account = null, launchExe = null, launchArgs = "", launchDir = null, moveUri = null;
+        string account = null, launchExe = null, launchArgs = "", launchDir = null, moveUri = null, iconPath = null, quality = null;
         for (int i = 0; i < args.Length; i += 2)
         {
             if (i + 1 >= args.Length)
@@ -1136,6 +1291,8 @@ static class Program
             else if (args[i] == "-args") launchArgs = args[i + 1];
             else if (args[i] == "-cwd") launchDir = args[i + 1];
             else if (args[i] == "-move") moveUri = args[i + 1];
+            else if (args[i] == "-icon") iconPath = args[i + 1];
+            else if (args[i] == "-quality") quality = args[i + 1];
             else
             {
                 MessageBox.Show(Say("不認得的參數：") + args[i], Title);
@@ -1155,11 +1312,11 @@ static class Program
                 else MessageBox.Show(Say("桌面分身已經開著了（看右下角的圖示）。"), Title);
                 return 1;
             }
-            return Run(account, launchExe, launchArgs, launchDir, moveUri);
+            return Run(account, launchExe, launchArgs, launchDir, moveUri, iconPath, ResolveQuality(quality));
         }
     }
 
-    static int Run(string account, string launchExe, string launchArgs, string launchDir, string moveUri)
+    static int Run(string account, string launchExe, string launchArgs, string launchDir, string moveUri, string iconPath, string quality)
     {
         if (!Enabled())
         {
@@ -1233,10 +1390,12 @@ static class Program
                  : "登入桌面分身失敗。\n\n" + SignInProblem(preCheck) + "\n帳號：" + account);
             return 1;
         }
-        var form = new Form { Text = Title + Say("（連線中）"), Width = 1360, Height = 820 };
-        Icon icon = SystemIcons.Application;
-        try { icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        Size clientSize = FitClientSize(quality);
+        var form = new Form { Text = WindowTitlePrefix + "（正在连接...）", ClientSize = clientSize, ShowIcon = true };
+        Log("viewer quality=" + quality + ", client=" + clientSize.Width + "x" + clientSize.Height);
+        Icon icon = LoadAppIcon(iconPath);
         form.Icon = icon;
+        ApplyWindowIcons(form, iconPath);
         form.Show();
         form.Activate();
         var tray = new NotifyIcon { Icon = icon, Visible = true, Text = Title };
@@ -1277,13 +1436,27 @@ static class Program
                 try { ocx.AdvancedSettings2.SmartSizing = true; } catch { }
                 // Reconnecting must not pull the keyboard away from what the user is doing.
                 try { ocx.AdvancedSettings2.GrabFocusOnConnect = false; } catch { }
-                try { ocx.ColorDepth = 32; } catch { }
+                bool isEco = quality == "eco";
+                try { ocx.ColorDepth = isEco ? 16 : 32; } catch { }
+                // Loopback needs no CPU compression on balanced/high tiers.
+                try { ocx.AdvancedSettings2.Compress = isEco ? 1 : 0; } catch { }
+                try { ocx.AdvancedSettings2.BitmapPeristence = 1; } catch { }
+                // Never set bit 0x01 (TS_PERF_DISABLE_WALLPAPER), which can blank the shared user's main desktop wallpaper on Windows 11.
+                try { ocx.AdvancedSettings2.PerformanceFlags = isEco ? 0x0000000E : (quality == "high" ? 0x00000180 : 0x00000080); } catch { }
+                try { ocx.AdvancedSettings7.VideoPlaybackMode = isEco ? 0 : 1; } catch { }
+                try { ocx.AdvancedSettings8.NetworkConnectionType = isEco ? 2 : 6; } catch { }
                 // Alt+Tab and other Windows keys go into the clone while its window has focus (as BetterGI).
                 try { ocx.SecuredSettings2.KeyboardHookMode = 1; } catch { }
                 try { ocx.AdvancedSettings7.EnableCredSspSupport = true; } catch { }
                 object yes = true;
                 ((IMsRdpExtendedSettings)rdp.Ocx).put_Property("ConnectToChildSession", ref yes);
-                Log("connecting");
+                try
+                {
+                    object hw = !isEco;
+                    ((IMsRdpExtendedSettings)rdp.Ocx).put_Property("EnableHardwareMode", ref hw);
+                }
+                catch { }
+                Log("connecting (quality=" + quality + ")");
                 ocx.Connect();
             }
             catch (Exception ex) { Log("connect failed: " + ex.Message); }
@@ -1304,7 +1477,7 @@ static class Program
                     if (!File.Exists(trayTipPath))
                     {
                         try { File.WriteAllText(trayTipPath, "1"); } catch { }
-                        tray.ShowBalloonTip(5000, Title, Say("桌面分身縮到右下角了，分身會繼續跑。點一下這個圖示就能打開。"), ToolTipIcon.Info);
+                        tray.ShowBalloonTip(5000, Title, "桌面分身已最小化至系统托盘并在后台继续运行，点击托盘图标可恢复窗口。", ToolTipIcon.Info);
                     }
                 }
             }
@@ -1320,8 +1493,8 @@ static class Program
             try { followTray(); } catch (Exception ex) { Log("tray failed: " + ex.Message); }
         };
         var menu = new ContextMenuStrip();
-        menu.Items.Add(Say("顯示"), null, delegate { show(); });
-        menu.Items.Add(Say("重新連線"), null, delegate
+        menu.Items.Add("显示窗口", null, delegate { show(); });
+        menu.Items.Add("重新连接", null, delegate
         {
             Log("manual reconnect");
             failedReconnects = 0;
@@ -1329,7 +1502,7 @@ static class Program
             lastAttempt = DateTime.MinValue;
             try { if ((int)ocx.Connected != 0) ocx.Disconnect(); } catch { }
         });
-        menu.Items.Add(Say("結束分身（遊戲和工具一起關）"), null, delegate { form.Close(); });
+        menu.Items.Add("关闭桌面分身（退出游戏与工具）", null, delegate { form.Close(); });
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += delegate { show(); };
         // One click opens it too (it may have no taskbar button, 最小化到托盘).
@@ -1346,6 +1519,7 @@ static class Program
                 try
                 {
                     SignOutChild(answer == "move");
+                    RestoreDesktopWallpaper();
                     if (answer == "move") OpenOnDesktop(moveUri);
                 }
                 catch (Exception ex) { Log("close failed: " + ex.Message); }
@@ -1373,6 +1547,7 @@ static class Program
                     try
                     {
                         SignOutChild(move);
+                        RestoreDesktopWallpaper();
                         if (move) OpenOnDesktop(moveUri);
                     }
                     catch (Exception ex) { Log("close failed: " + ex.Message); }
@@ -1401,7 +1576,7 @@ static class Program
                     }
                     Log("state " + last + " -> " + state + extra);
                     last = state;
-                    form.Text = Title + Say(state == 1 ? "（縮到最小也會繼續跑）" : state == 2 ? "（連線中）" : "（沒有連線）");
+                    form.Text = WindowTitlePrefix + (state == 1 ? "（后台运行中，最小化不中断）" : state == 2 ? "（正在连接...）" : "（未连接）");
                 }
                 if (state == 1)
                 {

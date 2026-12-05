@@ -303,6 +303,7 @@ class RunConfirm(Floating):
         self.close_game = None
         self.close_when = None
         self.close_clone = None
+        show_when = None
         if close_game is not None:
             self.close_game = CheckBox("做完关闭游戏", close_game)
             in_clone_choice = clone and close_clone is not None
@@ -352,13 +353,14 @@ class RunConfirm(Floating):
                     self.close_when.setVisible(self.close_game.isChecked())
 
                 self.close_game.toggled.connect(show_when)
-            show_when()
             buttons.addWidget(self.close_when, 0, Qt.AlignVCenter)
         buttons.addStretch(1)
         buttons.addWidget(Button("取消", "secondary", on_click=self.reject))
         self.start = Button("", "primary", "play", "lg", on_click=self.accept)
         buttons.addWidget(self.start)
         column.addLayout(buttons)
+        if show_when is not None:
+            show_when()
 
         self._refresh()
 
