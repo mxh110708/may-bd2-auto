@@ -14,11 +14,11 @@ $absZip = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $ZipPath))
 
 function Resolve-UvCommand {
     $cmd = Get-Command uv -ErrorAction SilentlyContinue
-    if ($cmd) { return @($cmd.Source) }
+    if ($cmd) { return , @($cmd.Source) }
     $py = Get-Command python -ErrorAction SilentlyContinue
     if ($py) {
         & $py.Source -m uv --version 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) { return @($py.Source, "-m", "uv") }
+        if ($LASTEXITCODE -eq 0) { return , @($py.Source, "-m", "uv") }
     }
     throw "uv is required to build the portable bundle. Install uv first (e.g. python -m pip install uv)."
 }
@@ -35,7 +35,7 @@ function Invoke-Uv {
     }
 }
 
-$uvCmd = Resolve-UvCommand
+[string[]]$uvCmd = @(Resolve-UvCommand)
 
 Write-Host "[1/6] Locating standalone Python $PythonVersion..."
 if ([string]::IsNullOrWhiteSpace($PythonSourceDir)) {
