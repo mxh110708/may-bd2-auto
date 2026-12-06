@@ -675,6 +675,167 @@ class PortableUpdaterUiTest(unittest.TestCase):
             self.assertIn("5.0 MB / 48.0 MB", panel.progress_label.text())
             self.assertIn("10%", panel.progress_label.text())
 
+    def test_auto_update_on_start_config_and_toggle_persistence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cfg = portable_updater.load_updater_config(root)
+            self.assertFalse(cfg["auto_update_on_start"])
+
+            panel = PortableUpdaterPanel(app_dir=root)
+            self.assertFalse(panel.auto_update_toggle.isChecked())
+            self.assertFalse(panel.auto_update_enabled())
+
+            panel.set_auto_update_on_start(True)
+            self.assertTrue(panel.auto_update_toggle.isChecked())
+            self.assertTrue(panel.auto_update_enabled())
+            self.assertTrue(portable_updater.load_updater_config(root)["auto_update_on_start"])
+
+            reloaded = PortableUpdaterPanel(app_dir=root)
+            self.assertTrue(reloaded.auto_update_toggle.isChecked())
+
+            reloaded.set_auto_update_on_start(False)
+            self.assertFalse(portable_updater.load_updater_config(root)["auto_update_on_start"])
+
+    def test_startup_auto_update_triggers_download_and_apply_when_enabled_and_idle(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            page = AboutPage(SimpleNamespace(about_tab=None))
+            page.portable_updater._app_dir = root
+            page.portable_updater.set_auto_update_on_start(True)
+
+            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
+            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
+            result = {
+                "local": local,
+                "remote": remote,
+                "commits": [remote, local],
+                "has_update": True,
+                "behind_count": 1,
+            }
+
+            with (
+                mock.patch.object(page.portable_updater, "check_for_updates") as check_mock,
+                mock.patch.object(page.portable_updater, "start_update") as start_mock,
+                mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
+                mock.patch.object(page, "_is_busy_for_auto_update", return_value=False),
+                mock.patch.object(portable_updater, "launch_detached_apply") as launch_mock,
+                mock.patch("src.ui.shell.about_page.QTimer.singleShot") as timer_mock,
+            ):
+                page.start_startup_check(auto_update=True)
+                check_mock.assert_called_once()
+                page._portable_check_finished(result)
+                start_mock.assert_called_once()
+                self.assertTrue(page._auto_updating)
+
+                staging = root / "_update_staging" / "patch"
+                staging.mkdir(parents=True)
+                page._portable_update_staged(str(staging))
+                launch_mock.assert_called_once_with(root, staging)
+                timer_mock.assert_called_once()
+
+    def test_startup_check_does_not_auto_download_when_disabled(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            page = AboutPage(SimpleNamespace(about_tab=None))
+            page.portable_updater._app_dir = root
+            page.portable_updater.set_auto_update_on_start(False)
+
+            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
+            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
+            result = {
+                "local": local,
+                "remote": remote,
+                "commits": [remote, local],
+                "has_update": True,
+                "behind_count": 1,
+            }
+
+            with (
+                mock.patch.object(page.portable_updater, "check_for_updates"),
+                mock.patch.object(page.portable_updater, "start_update") as start_mock,
+                mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
+                mock.patch.object(page, "_is_busy_for_auto_update", return_value=False),
+            ):
+                page.start_startup_check(auto_update=False)
+                page._portable_check_finished(result)
+                start_mock.assert_not_called()
+                self.assertFalse(page.portable_update_button.isHidden())
+
+    def test_startup_network_failure_skips_update_without_blocking_ui(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            page = AboutPage(SimpleNamespace(about_tab=None))
+            page.portable_updater._app_dir = root
+            page.portable_updater.set_auto_update_on_start(True)
+
+            with (
+                mock.patch.object(page.portable_updater, "check_for_updates"),
+                mock.patch.object(page.portable_updater, "start_update") as start_mock,
+                mock.patch.object(portable_updater, "launch_detached_apply") as launch_mock,
+            ):
+                # Startup check network failure skips silently
+                page.start_startup_check(auto_update=True)
+                page._portable_check_failed("连接 GitHub 超时")
+                self.assertTrue(page.error_text.isHidden())
+                self.assertIn("已跳过", page.portable_updater.status_hint.text())
+                self.assertFalse(page._pending_startup_auto_update)
+                start_mock.assert_not_called()
+
+                # Startup auto-download network failure skips silently & re-enables buttons
+                page._start_portable_update(auto=True)
+                page._portable_update_failed("下载更新包失败")
+                self.assertTrue(page.error_text.isHidden())
+                self.assertIn("已跳过", page.portable_updater.status_hint.text())
+                self.assertTrue(page.check_button.isEnabled())
+                self.assertTrue(page.portable_update_button.isEnabled())
+                launch_mock.assert_not_called()
+
+                # Manual check failure still displays error_text
+                page.check_for_updates()
+                page._portable_check_failed("manual offline error")
+                self.assertFalse(page.error_text.isHidden())
+                self.assertIn("manual offline error", page.error_text.text())
+
+    def test_startup_auto_update_skips_when_app_is_busy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            page = AboutPage(SimpleNamespace(about_tab=None))
+            page.portable_updater._app_dir = root
+            page.portable_updater.set_auto_update_on_start(True)
+
+            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
+            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
+            result = {
+                "local": local,
+                "remote": remote,
+                "commits": [remote, local],
+                "has_update": True,
+                "behind_count": 1,
+            }
+
+            with (
+                mock.patch.object(page.portable_updater, "check_for_updates"),
+                mock.patch.object(page.portable_updater, "start_update") as start_mock,
+                mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
+                mock.patch.object(page, "_is_busy_for_auto_update", return_value=True),
+                mock.patch.object(portable_updater, "launch_detached_apply") as launch_mock,
+            ):
+                # Busy when check finishes -> does not auto-download
+                page.start_startup_check(auto_update=True)
+                page._portable_check_finished(result)
+                start_mock.assert_not_called()
+                self.assertIn("任务运行中", page.portable_updater.status_hint.text())
+
+                # Becomes busy before download finishes -> cancels auto-restart and cleans staging
+                staging = root / "_update_staging" / "patch"
+                staging.mkdir(parents=True)
+                page._auto_updating = True
+                page._portable_update_staged(str(staging))
+                launch_mock.assert_not_called()
+                self.assertFalse((root / "_update_staging").exists())
+                self.assertTrue(page.check_button.isEnabled())
+                self.assertTrue(page.portable_update_button.isEnabled())
+
 
 if __name__ == "__main__":
     unittest.main()

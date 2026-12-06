@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import shutil
 import threading
 
 from ok import Logger
@@ -22,6 +23,7 @@ from src.ui.shell.widgets import (
     Segmented,
     Separator,
     Text,
+    Toggle,
     hbox,
     set_prop,
     t,
@@ -46,6 +48,15 @@ NOTICE = (
 
 def open_url(url: str) -> None:
     QDesktopServices.openUrl(QUrl(url))
+
+
+def _in_clone_session() -> bool:
+    try:
+        from src.utils.clone_desktop import in_clone
+
+        return bool(in_clone())
+    except Exception:
+        return False
 
 
 def _format_transfer_size(num_bytes: int) -> str:
@@ -136,6 +147,26 @@ class PortableUpdaterPanel(Card):
         root.addWidget(self.proxy_hint)
         self._sync_proxy_ui()
 
+        root.addWidget(Separator())
+
+        auto_row = hbox(None, (0, 2, 0, 2), 12)
+        auto_texts = vbox(None, (0, 0, 0, 0), 2)
+        auto_texts.addWidget(Text("启动时自动更新", "sub"))
+        auto_texts.addWidget(
+            Text(
+                "开启后每次启动自动检测并下载更新；网络异常或任务运行中时自动跳过",
+                "muted",
+                wrap=True,
+            )
+        )
+        auto_row.addLayout(auto_texts, 1)
+        self.auto_update_toggle = Toggle(self._cfg["auto_update_on_start"])
+        self.auto_update_toggle.toggled.connect(self._on_auto_update_toggled)
+        auto_row.addWidget(self.auto_update_toggle, 0, Qt.AlignVCenter)
+        root.addLayout(auto_row)
+
+        root.addWidget(Separator())
+
         self.status_hint = Text(
             "点击上方「检查更新」即可检测并获取最新版本",
             "muted",
@@ -177,6 +208,18 @@ class PortableUpdaterPanel(Card):
     def set_proxy_url(self, url: str) -> None:
         self.proxy_input.setText(url)
         self._on_proxy_input_saved()
+
+    def auto_update_enabled(self) -> bool:
+        return bool(self._cfg.get("auto_update_on_start", False))
+
+    def _on_auto_update_toggled(self, checked: bool) -> None:
+        self._cfg["auto_update_on_start"] = bool(checked)
+        self._cfg = portable_updater.save_updater_config(self._cfg, self._app_dir)
+
+    def set_auto_update_on_start(self, enabled: bool) -> None:
+        flag = bool(enabled)
+        self.auto_update_toggle.set_checked_quietly(flag)
+        self._on_auto_update_toggled(flag)
 
     def apply_check_result(self, result: dict) -> None:
         self._last_result = result
@@ -286,6 +329,9 @@ class AboutPage(Page):
         super().__init__("shellAbout", "关于", "版本信息与在线更新")
         self._window = window
         self._sidebar = sidebar
+        self._startup_check_active = False
+        self._pending_startup_auto_update = False
+        self._auto_updating = False
         self.portable_updater: PortableUpdaterPanel | None = None
         self._build_version()
         self._build_portable_updater()
@@ -375,8 +421,36 @@ class AboutPage(Page):
     def check_for_updates(self) -> None:
         if self.check_button.working():
             return
+        self._startup_check_active = False
+        self._pending_startup_auto_update = False
         if self.portable_updater is not None:
             self.portable_updater.check_for_updates()
+
+    def _is_busy_for_auto_update(self) -> bool:
+        if _in_clone_session():
+            return True
+        try:
+            from src.ui.shell import data
+
+            if data.busy():
+                return True
+        except Exception:
+            pass
+        try:
+            from src.ui.shell import clone_flow
+
+            if clone_flow.busy_in_clone():
+                return True
+        except Exception:
+            pass
+        try:
+            from src.compat import quiet_scheduled_open
+
+            if quiet_scheduled_open.scheduled():
+                return True
+        except Exception:
+            pass
+        return False
 
     def _build_portable_updater(self) -> None:
         self.body.addWidget(Text("更新器", "eyebrow"))
@@ -393,12 +467,24 @@ class AboutPage(Page):
             return
         if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
             return
-        if not portable_updater.can_apply_in_place():
+        if _in_clone_session():
             return
-        cfg = portable_updater.load_updater_config()
-        if not cfg.get("auto_check_on_start", True):
+        app_dir = self.portable_updater._app_dir
+        if not portable_updater.can_apply_in_place(app_dir):
             return
-        QTimer.singleShot(2500, self.check_for_updates)
+        cfg = portable_updater.load_updater_config(app_dir)
+        want_auto_update = bool(cfg.get("auto_update_on_start", False))
+        want_auto_check = bool(cfg.get("auto_check_on_start", True))
+        if not want_auto_check and not want_auto_update:
+            return
+        QTimer.singleShot(2500, lambda: self.start_startup_check(auto_update=want_auto_update))
+
+    def start_startup_check(self, auto_update: bool = False) -> None:
+        if self.portable_updater is None or self.check_button.working():
+            return
+        self._startup_check_active = True
+        self._pending_startup_auto_update = bool(auto_update)
+        self.portable_updater.check_for_updates()
 
     def _portable_check_started(self) -> None:
         self._checking = True
@@ -407,6 +493,9 @@ class AboutPage(Page):
 
     def _portable_check_finished(self, result: dict) -> None:
         self._checking = False
+        self._startup_check_active = False
+        want_auto = self._pending_startup_auto_update
+        self._pending_startup_auto_update = False
         self.check_button.finish(True)
         self.error_text.hide()
         has_update = bool(result.get("has_update"))
@@ -426,31 +515,87 @@ class AboutPage(Page):
         self.status_text.show()
         self.status_icon.show()
 
+        if (
+            has_update
+            and want_auto
+            and self.portable_updater is not None
+            and self.portable_updater.auto_update_enabled()
+            and portable_updater.can_apply_in_place(self.portable_updater._app_dir)
+        ):
+            if self._is_busy_for_auto_update():
+                self.portable_updater.status_hint.set_text(
+                    t("检测到新版本，当前有任务运行中，已跳过本次自动更新")
+                )
+            else:
+                self.portable_updater.status_hint.set_text(t("检测到新版本，正在自动下载更新…"))
+                self._start_portable_update(auto=True)
+
     def _portable_check_failed(self, message: str) -> None:
         self._checking = False
+        was_startup = self._startup_check_active
+        self._startup_check_active = False
+        self._pending_startup_auto_update = False
         self.check_button.finish(False)
         self.status_text.hide()
         self.status_icon.hide()
+        if was_startup:
+            logger.warning(f"startup update check skipped: {message}")
+            self.error_text.hide()
+            if self.portable_updater is not None:
+                self.portable_updater.status_hint.set_text(
+                    t("启动检查更新失败（网络异常），已跳过本次更新")
+                )
+            return
         self.error_text.set_text(message)
         self.error_text.show()
 
-    def _start_portable_update(self) -> None:
+    def _start_portable_update(self, _checked: bool = False, *, auto: bool = False) -> None:
         if self.portable_updater is None:
             return
+        self._auto_updating = bool(auto)
         self.error_text.hide()
         self.check_button.setEnabled(False)
         self.portable_update_button.setEnabled(False)
         self.portable_updater.start_update()
 
     def _portable_update_staged(self, staging_path: str) -> None:
-        portable_updater.launch_detached_apply(portable_updater.app_root(), Path(staging_path))
+        was_auto = self._auto_updating
+        self._auto_updating = False
+        if was_auto and self._is_busy_for_auto_update():
+            staging = Path(staging_path)
+            if staging.parent.name == "_update_staging":
+                shutil.rmtree(staging.parent, ignore_errors=True)
+            self.check_button.setEnabled(True)
+            self.portable_update_button.setEnabled(True)
+            if self.portable_updater is not None:
+                self.portable_updater.progress_label.hide()
+                self.portable_updater.status_hint.set_text(
+                    t("当前有任务运行中，已取消本次自动重启更新，可在空闲时点击「立即更新」")
+                )
+            return
+        root = (
+            self.portable_updater._app_dir
+            if self.portable_updater is not None and self.portable_updater._app_dir is not None
+            else portable_updater.app_root()
+        )
+        portable_updater.launch_detached_apply(root, Path(staging_path))
         app = QApplication.instance()
         if app is not None:
             QTimer.singleShot(200, app.quit)
 
     def _portable_update_failed(self, message: str) -> None:
+        was_auto = self._auto_updating
+        self._auto_updating = False
         self.check_button.setEnabled(True)
         self.portable_update_button.setEnabled(True)
+        if was_auto:
+            logger.warning(f"startup auto-update download skipped: {message}")
+            self.error_text.hide()
+            if self.portable_updater is not None:
+                self.portable_updater.status_hint.set_text(
+                    t("自动更新下载失败（网络异常），已跳过本次更新")
+                )
+            return
         self.error_text.set_text(message)
         self.error_text.show()
 

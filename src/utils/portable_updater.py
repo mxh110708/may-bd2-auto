@@ -190,6 +190,7 @@ def _default_config() -> dict[str, Any]:
         "repo": DEFAULT_REPO,
         "branch": DEFAULT_BRANCH,
         "auto_check_on_start": True,
+        "auto_update_on_start": False,
     }
 
 
@@ -210,6 +211,7 @@ def load_updater_config(app_dir: Path | None = None) -> dict[str, Any]:
     cfg["repo"] = str(cfg.get("repo") or DEFAULT_REPO).strip() or DEFAULT_REPO
     cfg["branch"] = str(cfg.get("branch") or DEFAULT_BRANCH).strip() or DEFAULT_BRANCH
     cfg["auto_check_on_start"] = bool(cfg.get("auto_check_on_start", True))
+    cfg["auto_update_on_start"] = bool(cfg.get("auto_update_on_start", False))
     return cfg
 
 
@@ -223,6 +225,7 @@ def save_updater_config(cfg: dict[str, Any], app_dir: Path | None = None) -> dic
     merged["repo"] = str(merged.get("repo") or DEFAULT_REPO).strip() or DEFAULT_REPO
     merged["branch"] = str(merged.get("branch") or DEFAULT_BRANCH).strip() or DEFAULT_BRANCH
     merged["auto_check_on_start"] = bool(merged.get("auto_check_on_start", True))
+    merged["auto_update_on_start"] = bool(merged.get("auto_update_on_start", False))
     path = base / CONFIG_REL_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
