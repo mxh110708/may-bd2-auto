@@ -217,6 +217,7 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
             with (
                 mock.patch.object(clone_desktop, "LAUNCH_RESULT", Path(folder) / "launch-result.txt"),
                 mock.patch.object(clone_desktop, "END_REQUEST", Path(folder) / "end-request.txt"),
+                mock.patch.object(clone_desktop, "CONTROL_FILE", Path(folder) / "clone-control.txt"),
                 mock.patch("src.utils.tray_mode.sync_viewer"),
                 mock.patch("src.utils.clone_quality.sync_viewer"),
                 mock.patch.object(clone_desktop, "update_viewer", return_value=True),
