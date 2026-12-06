@@ -943,7 +943,7 @@ class AutoLoginTask(BaseBD2Task):
                 # loading logo, home): wait as after a login press.
                 self._wake_tapped_at = None
                 self.log_info(
-                    f"自动登录：点了开机画面后，开机画面已 {gone_for:.0f} 秒没出现，"
+                    f"自动登录：点了开机画面后，开机画面已 {gone_for:.0f} 秒未出现，"
                     "开始等待加载和主页。"
                 )
                 self._enter_login_wait()
@@ -976,7 +976,7 @@ class AutoLoginTask(BaseBD2Task):
         self._wake_tapped_at = now
         self._set_stage("叫醒开机画面")
         self._set_action(
-            f"开机画面 {waited:.0f} 秒没出现 TOUCH TO START（可能进了待机），"
+            f"开机画面 {waited:.0f} 秒未出现 TOUCH TO START（可能进了待机），"
             f"点画面上方空白处（第 {taps + 1}/{TITLE_WAKE_TAPS_MAX} 次）。"
         )
         self.log_info(

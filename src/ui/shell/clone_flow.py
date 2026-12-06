@@ -784,7 +784,7 @@ def _get_out_of_the_way() -> None:
     """Minimise this tool's windows in the clone so the game is the front window.
 
     Live 2026-10-03: with the tool's window over the game in the clone, wheel,
-    drag and key input went to the tool (烂装分解, 精炼, 镜中之战 and 跑商
+    drag and key input went to the tool (低星装备分解, 精炼, 镜中之战 and 跑商
     failed), and Leo wants to watch the run outside anyway.
     """
     from PySide6.QtWidgets import QApplication

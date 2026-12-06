@@ -72,7 +72,7 @@ def ensure_free_switch_on(
     if after < before - LESS_YELLOW_MARGIN:
         log(
             f"{label}：按了之后开关反而变暗（黄色 {before:.3f}→{after:.3f}），"
-            "原本应该是开着的，按回去后取消。"
+            "原本处于开启状态，已恢复原状并取消操作。"
         )
         press_and_confirm(
             f"{label}（按回去）",

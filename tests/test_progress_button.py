@@ -246,18 +246,18 @@ class ProblemButtonsTest(unittest.TestCase):
 
     def test_failed_save_grows_back_without_check(self):
         card = self.card()
+        card._record = {"path": "a"}
         button = card.save_image
-        with mock.patch.object(card, "_with_code", side_effect=lambda act: act("") or True):
-            card._press(button, lambda why: False)
+        card._press(button, lambda: False)
         _wait(progress_button.MIN_BUSY_MS + 80)
         self.assertEqual(button.state, IDLE)
         self.assertEqual(button.check_drawn.target, 0.0)
 
     def test_done_action_shows_check(self):
         card = self.card()
+        card._record = {"path": "a"}
         button = card.copy_text
-        with mock.patch.object(card, "_with_code", side_effect=lambda act: act("") or True):
-            card._press(button, lambda why: None)
+        card._press(button, lambda: None)
         _wait(progress_button.MIN_BUSY_MS + 80)
         self.assertEqual(button.state, OK)
 
@@ -266,15 +266,6 @@ class ProblemButtonsTest(unittest.TestCase):
         card._copy_text()  # no record shown: nothing to copy
         self.assertEqual(card.copy_text.state, IDLE)
         self.assertFalse(card.copy_text.working())
-
-    def test_upload_for_another_record_releases_the_button(self):
-        card = self.card()
-        card._record = {"path": "b"}
-        card.copy_image.start()
-        card._uploading = True
-        card._upload_done("a", "", "")
-        _wait(progress_button.MIN_BUSY_MS + 50)
-        self.assertEqual(card.copy_image.state, IDLE)
 
 
 if __name__ == "__main__":

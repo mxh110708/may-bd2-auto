@@ -1,4 +1,4 @@
-"""What one 一键完成日常 / 一键完成周常 run did, for the 跑完的结算 page.
+"""What one 一键完成日常 / 一键完成周常 run did, for the 完成的结算 page.
 
 The batch fills one report while it runs (each child's state, how long it
 took and why it was skipped or failed) and saves it when it ends, normally,

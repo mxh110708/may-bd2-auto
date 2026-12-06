@@ -380,7 +380,7 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
                 self.log_info("公会签到：未找到公会入口（可能未加入公会），跳过公会签到。")
                 return STEP_SKIPPED
             self.log_info("公会签到：未检测到公会入口模板，且画面已不是主页，不点击公会按钮。")
-            return self._step_failed("没认出公会入口，画面也不是主页")
+            return self._step_failed("未识别出公会入口，画面也不是主页")
 
         marked = self._guild_entry_marked(frame)
         self._status_set("公会入口红点", "有" if marked else "无")
@@ -396,7 +396,7 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
             return True
         self.log_info("公会签到：回到主页后公会图标的红色「!」还在，再进一次公会。")
         if not self._find_guild_entry()[0]:
-            return self._step_failed("回到主页后公会图标的红色「!」还在，也没认出公会入口")
+            return self._step_failed("回到主页后公会图标的红色「!」还在，也未识别出公会入口")
         return self._visit_guild(linger=True)
 
     def _guild_entry_marked(self, frame) -> bool | None:
@@ -428,7 +428,7 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
                 return False
             if monotonic() >= end_at:
                 if marked is None:
-                    self.log_info("公会签到：回到主页后没认出公会图标，无法确认签到。")
+                    self.log_info("公会签到：回到主页后未识别出公会图标，无法确认签到。")
                 return True
             self.sleep(0.5)
 

@@ -83,7 +83,7 @@ def parse_craft_result(text: str) -> tuple[int, int] | None:
 class NGearCraftMixin:
     """Bag → 装备制作 → first N recipe → 强化 with 自动分解: one N item is
     crafted, enhanced and dismantled.  Shared by the weekly 制作装备 and by
-    烂装强化分解 on a day without junk (Leo 2026-10-11)."""
+    低星装备强化分解 on a day without junk (Leo 2026-10-11)."""
 
     # -- navigation -----------------------------------------------------------------
 

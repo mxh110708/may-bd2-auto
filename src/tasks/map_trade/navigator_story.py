@@ -135,11 +135,11 @@ from src.utils import ocr_size
 # Told to the player when the tool turned 「查看战场奖励」 on, or could not.
 BATTLE_REWARDS_TURNED_ON_MESSAGE = (
     "跑图：快速切换卡带页右下角的「查看场域奖励资讯」原本是关着的，已帮你打开。"
-    "跑图要靠卡带下方的吸取/压制图示确认完成，请保持打开。"
+    "跑图要靠卡带下方的吸取/压制图标确认完成，请保持打开。"
 )
 BATTLE_REWARDS_STILL_OFF_MESSAGE = (
     "跑图：快速切换卡带页右下角的「查看场域奖励资讯」是关着的，工具按了也没打开。"
-    "关着时卡带下方没有吸取/压制图示，没法确认卡带完成。"
+    "关着时卡带下方没有吸取/压制图标，没法确认卡带完成。"
     "请按 P 打开快速切换卡带页，点右下角「查看场域奖励资讯」的开关，让它变成黄色。"
 )
 
@@ -2440,12 +2440,12 @@ class StoryCardNavigationMixin:
             self._menu_confirmed = None
             self.task.log_warning(
                 f"地图采集：找{card_id}时画面上亮着的不是{label}分页，"
-                "这次看到的图示不算数，重新选分页再看。"
+                "这次看到的图标不算数，重新选分页再看。"
             )
             return NavigationResult(
                 False,
                 ScreenState.CARD_MENU,
-                f"快速切换页没确认是{label}分页，{label}{number}的图示不算数",
+                f"快速切换页没确认是{label}分页，{label}{number}的图标不算数",
             )
         self._menu_confirmed = (monotonic(), category)
         self._status(
@@ -2878,7 +2878,7 @@ class StoryCardNavigationMixin:
                     if completed
                     else f"{card_id}未同时确认吸取与压制完成"
                     + (
-                        "（快速切换页右下角「查看场域奖励资讯」关着，卡带下方没有吸取/压制图示）"
+                        "（快速切换页右下角「查看场域奖励资讯」关着，卡带下方没有吸取/压制图标）"
                         if getattr(self, "_battle_rewards_still_off", False)
                         else ""
                     )

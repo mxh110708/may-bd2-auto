@@ -1005,7 +1005,7 @@ class GameFightScreen:
                 if still is None or not vision.same_still(still, picture):
                     still, still_since = picture, self.clock()
                 elif self.clock() - still_since >= STILL_SECONDS:
-                    self.log(f"战斗画面 {STILL_SECONDS:.0f} 秒没动，可能卡住了（断线视窗之类）")
+                    self.log(f"战斗画面 {STILL_SECONDS:.0f} 秒没动，可能卡住了（断线窗口之类）")
                     self._keep_stuck(frame)
                     return None
             self.sleep(POLL)
@@ -1252,16 +1252,16 @@ class GameFightScreen:
                 why = f"缩放 {percent}%"
             elif drawn is not None:
                 step = 1 if drawn.scale < low else -1
-                why = f"没读到百分比，格子大小 {drawn.scale:.2f}"
+                why = f"未识别到百分比，格子大小 {drawn.scale:.2f}"
             else:
-                self.log("没读到百分比，也看不到格子，不再转滚轮")
+                self.log("未识别到百分比，也看不到格子，不再转滚轮")
                 break
             if turned == ZOOM_STEPS:
                 self.log(f"滚轮一格一格调了 {ZOOM_STEPS} 次还没到 100%（{why}）")
                 break
             self.log(f"{why}，滚轮{'放大' if step > 0 else '缩小'}一格")
             self.wheel(step)
-        self.log(f"缩放调到 {percent}%" if percent is not None else "缩放调过了（没读到百分比）")
+        self.log(f"缩放调到 {percent}%" if percent is not None else "缩放调过了（未识别到百分比）")
         return frame, percent
 
     def _wheel(self, notches: int) -> None:
@@ -1735,7 +1735,7 @@ class GameFightScreen:
             count = vision.card_count(frame)
             lit = [round(vision.card_lit_score(frame, card)) for card in range(count)]
             self.log(
-                f"第 {slot + 1} 位（{row + 1}-{col + 1} 格）的卡片栏两次都没读到"
+                f"第 {slot + 1} 位（{row + 1}-{col + 1} 格）的卡片栏两次都未识别到"
                 f"（选中 {[s + 1 for s in vision.selected_slots(frame)]}，"
                 f"卡片 {count} 张，亮度 {lit}）"
             )

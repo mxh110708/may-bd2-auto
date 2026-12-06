@@ -194,7 +194,7 @@ def pick_answer(choices: list[str], costume: Costume | None, screen_text: str = 
     could pick the second one."""
     read = [normalize(choice) for choice in choices]
     if len(read) < 2:
-        return Pick(0, False, "没读到两个选项")
+        return Pick(0, False, "未识别到两个选项")
     if costume is None:
         return Pick(0, False, "题库里没有这件服装，选第一个")
     screen = normalize(screen_text)

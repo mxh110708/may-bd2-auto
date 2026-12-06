@@ -54,7 +54,7 @@ class ProblemReadsTest(unittest.TestCase):
         self.assertEqual(["卡带选择页 OCR", "梦幻广场"], [r["key"] for r in reads])
         self.assertEqual("0.538", reads[-1]["text"])
         line = problem_image.summary_text(record).splitlines()[-1]
-        self.assertEqual("读到：卡带选择页 OCR=生活玩法；梦幻广场=0.538", line)
+        self.assertEqual("识别结果：卡带选择页 OCR=生活玩法；梦幻广场=0.538", line)
 
     def test_reads_of_another_task_or_long_before_are_left_out(self):
         task, other = Task("广场女神像"), Task("亲密度")
@@ -216,7 +216,7 @@ class StepTrailTest(unittest.TestCase):
         without = dict(record, problem=dict(record["problem"], steps=[]))
         self.assertGreater(with_steps.height(), problem_image.render(without).height())
         text = problem_image.full_log_text(record)
-        self.assertIn("停下前走过的步骤", text)
+        self.assertIn("异常前执行步骤", text)
         self.assertIn("向女神像许愿", text)
 
     def test_a_good_run_has_no_steps_card(self):

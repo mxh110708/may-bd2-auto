@@ -43,7 +43,7 @@ def fetch_latest_release_tag(*, timeout: float = 5.0, opener=None) -> str:
         LATEST_RELEASE_URL,
         headers={
             "Accept": "application/vnd.github+json",
-            "User-Agent": "ok-bd2-local-developer-tool",
+            "User-Agent": "may-bd2-auto-local-developer-tool",
         },
     )
     open_request = opener or urlopen

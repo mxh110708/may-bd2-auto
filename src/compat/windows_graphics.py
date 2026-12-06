@@ -14,8 +14,8 @@ logger = Logger.get_logger(__name__)
 WGC_RESIZE_STABLE_SECONDS = 0.8
 WGC_MIN_CAPTURE_SIZE = (1280, 720)
 WGC_INVALID_SIZE_LOG_INTERVAL = 5.0
-_WGC_PATCH_MARKER = "_ok_bd2_resize_stability_enabled"
-_HWND_PATCH_MARKER = "_ok_bd2_capture_identity_enabled"
+_WGC_PATCH_MARKER = "_may_bd2_resize_stability_enabled"
+_HWND_PATCH_MARKER = "_may_bd2_capture_identity_enabled"
 
 
 @dataclass
@@ -127,21 +127,21 @@ def patch_hwnd_capture_target_signature(hwnd_window_class: type) -> None:
 
 
 def _resize_gate(capture: object) -> ResizeStabilityGate:
-    gate = getattr(capture, "_ok_bd2_resize_gate", None)
+    gate = getattr(capture, "_may_bd2_resize_gate", None)
     if gate is None:
         gate = ResizeStabilityGate()
-        setattr(capture, "_ok_bd2_resize_gate", gate)
+        setattr(capture, "_may_bd2_resize_gate", gate)
     return gate
 
 
 def _supported_target_signature(capture: object) -> tuple | None:
-    return getattr(capture, "_ok_bd2_supported_target_signature", None)
+    return getattr(capture, "_may_bd2_supported_target_signature", None)
 
 
 def _remember_supported_target(capture: object) -> None:
     window = getattr(capture, "hwnd_window", None)
     if window is not None:
-        capture._ok_bd2_supported_target_signature = _capture_identity_signature(window)
+        capture._may_bd2_supported_target_signature = _capture_identity_signature(window)
 
 
 def patch_windows_graphics_capture_class(capture_class: type) -> None:
@@ -155,9 +155,9 @@ def patch_windows_graphics_capture_class(capture_class: type) -> None:
     original_close = capture_class.close
 
     def stable_init(self, *args, **kwargs):
-        self._ok_bd2_resize_gate = ResizeStabilityGate()
-        self._ok_bd2_last_invalid_size_log = 0.0
-        self._ok_bd2_supported_target_signature = None
+        self._may_bd2_resize_gate = ResizeStabilityGate()
+        self._may_bd2_last_invalid_size_log = 0.0
+        self._may_bd2_supported_target_signature = None
         original_init(self, *args, **kwargs)
 
     def stable_start_or_stop(self, capture_cursor=False):
@@ -167,19 +167,19 @@ def patch_windows_graphics_capture_class(capture_class: type) -> None:
             target_signature = _capture_identity_signature(window)
             supported_signature = _supported_target_signature(self)
             if supported_signature is not None and supported_signature != target_signature:
-                self._ok_bd2_supported_target_signature = None
+                self._may_bd2_supported_target_signature = None
                 supported_signature = None
             if supported_signature is not None and not _valid_capture_size(size):
                 now = time.monotonic()
                 last_log = float(
-                    getattr(self, "_ok_bd2_last_invalid_size_log", 0.0)
+                    getattr(self, "_may_bd2_last_invalid_size_log", 0.0)
                 )
                 if now - last_log >= WGC_INVALID_SIZE_LOG_INTERVAL:
                     logger.info(
                         "WGC closing because the established window is below the "
                         f"supported size: {size[0]}x{size[1]}"
                     )
-                    self._ok_bd2_last_invalid_size_log = now
+                    self._may_bd2_last_invalid_size_log = now
                 self.close()
                 return False
         return original_start_or_stop(self, capture_cursor=capture_cursor)

@@ -24,7 +24,7 @@ import os
 import subprocess
 import sys
 
-NO_ELEVATE_ENV = "OK_BD2_NO_ELEVATE"
+NO_ELEVATE_ENV = "MAY_BD2_NO_ELEVATE"
 
 
 def _is_admin() -> bool:

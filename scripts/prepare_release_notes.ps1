@@ -84,7 +84,7 @@ $releaseNotes = @(
     ""
     "### 下载包说明"
     ""
-    "- [may-bd2-auto-portable-win64.zip](https://github.com/mxh110708/may-bd2-auto/releases/download/$ReleaseTag/may-bd2-auto-portable-win64.zip) 绿色便携版（推荐），解压到英文路径后直接双击 `MayBD2Auto.exe` 即可运行，无需安装。"
+    "- [may-bd2-auto-portable-win64.zip](https://github.com/mxh110708/may-bd2-auto/releases/download/$ReleaseTag/may-bd2-auto-portable-win64.zip)：解压至纯英文路径后双击 `MayBD2Auto.exe` 运行。"
     "- 页面底部的 Source code 压缩包仅包含源码，不含运行环境。"
 ) -join "`n"
 

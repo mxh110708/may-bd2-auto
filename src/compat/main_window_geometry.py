@@ -2,8 +2,8 @@ from __future__ import annotations
 
 MAIN_WINDOW_GEOMETRY_DEBOUNCE_MS = 500
 FIRST_OPEN_SCREEN_SHARE = 0.92
-_PATCH_MARKER = "_ok_bd2_geometry_debounce_enabled"
-_FIT_MARKER = "_ok_bd2_first_open_fit_enabled"
+_PATCH_MARKER = "_may_bd2_geometry_debounce_enabled"
+_FIT_MARKER = "_may_bd2_first_open_fit_enabled"
 # A saved window must show at least this much on some screen, or it opens
 # centred (audit #54: saved on a monitor that was later unplugged).
 VISIBLE_MIN_WIDTH = 100
@@ -104,17 +104,17 @@ def patch_main_window_geometry_events(
     original_close_event = main_window_class.closeEvent
 
     def schedule_geometry_save(self) -> None:
-        timer = getattr(self, "_ok_bd2_geometry_timer", None)
+        timer = getattr(self, "_may_bd2_geometry_timer", None)
         if timer is None:
             timer = qtimer(self)
             timer.setSingleShot(True)
             timer.setInterval(MAIN_WINDOW_GEOMETRY_DEBOUNCE_MS)
             timer.timeout.connect(self.update_ok_config)
-            self._ok_bd2_geometry_timer = timer
+            self._may_bd2_geometry_timer = timer
         timer.start()
 
     def flush_geometry_save(self) -> None:
-        timer = getattr(self, "_ok_bd2_geometry_timer", None)
+        timer = getattr(self, "_may_bd2_geometry_timer", None)
         if timer is None or not timer.isActive():
             return
         timer.stop()

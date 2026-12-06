@@ -1,15 +1,6 @@
-"""回报问题: copy or save a run's 问题摘要 to send the author (Leo 2026-10-09).
-
-Two places, both easy to find (Leo: 「那个地方也要方便找」): a red card on
-the 跑完的结算 page whenever a run did not fully finish, and this page in the
-sidebar, where any run of the last days can be picked, a fine one too
-(「没失败但觉得不对劲」).  Each offers 复制图片 (the main one), 保存图片 (to
-the desktop) and 复制文字 (four short lines).
-"""
+"""问题反馈：查看、复制或保存每次运行的问题摘要，支持单条删除与一键清空。"""
 
 from __future__ import annotations
-
-import threading
 
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen
@@ -116,30 +107,16 @@ class Preview(QWidget):
 
 
 class ReportActions(QWidget):
-    """Preview, 复制图片, 保存图片, 复制文字 and a line saying what happened.
-
-    Each button first uploads the run's full record anonymously (once per
-    record) so the picture and text carry its 上传代号 (Leo 2026-11-05
-    「可以复制图片 图片里面有代号 让我能填就好」); when the upload fails,
-    the button still does its job, without a code.
-    """
-
-    # (record path, code, why not): the upload ran beside the window.
-    uploaded = Signal(str, str, str)
+    """Preview image and actions: 复制图片, 保存图片, 复制文字."""
 
     def __init__(self, preview_height: int, parent=None):
         super().__init__(parent)
         self._record: dict | None = None
         self._image: QImage | None = None
-        # What to do once the upload of the shown record is back.
-        self._pending = None
-        self._uploading = False
         layout = vbox(self, (0, 0, 0, 0), 10)
         self.preview = Preview(preview_height)
         self.preview.clicked.connect(self._show_picture)
         layout.addWidget(self.preview)
-        # The three buttons turn into a spinner while they work (the upload
-        # can take a while), then show a check (Leo 2026-11-24).
         self.copy_image = ProgressButton(
             "复制图片", "primary", "image", "lg", on_click=self._copy_image
         )
@@ -154,7 +131,6 @@ class ReportActions(QWidget):
         row.addWidget(self.save_image, 1)
         row.addWidget(self.copy_text, 1)
         layout.addLayout(row)
-        self.uploaded.connect(self._upload_done)
         self.note = Text("", "muted", wrap=True)
         self.note.setAlignment(Qt.AlignHCenter)
         layout.addWidget(self.note)
@@ -168,7 +144,6 @@ class ReportActions(QWidget):
         self._record = record
         if not same:
             self._image = None
-            self._pending = None
             for button in (self.copy_image, self.save_image, self.copy_text):
                 button.reset()
             self.preview.set_image(self.image() if record else QImage())
@@ -177,7 +152,7 @@ class ReportActions(QWidget):
 
     def _enable(self) -> None:
         for button in (self.copy_image, self.save_image, self.copy_text):
-            button.setEnabled(self._record is not None and not self._uploading)
+            button.setEnabled(self._record is not None)
 
     def image(self) -> QImage:
         if self._image is None and self._record is not None:
@@ -187,109 +162,41 @@ class ReportActions(QWidget):
     def _reset_note(self) -> None:
         self.copy_image.set_label("复制图片")
         self.copy_image.set_icon_name("image")
-        from src.utils import report_upload
-
-        if report_upload.enabled():
-            self.note.set_text("会先匿名上传本次完整记录，图片中附带代号。不含账号和电脑用户名")
-        else:
-            self.note.set_text("复制后到留言区或聊天框按 Ctrl+V 粘贴。不含账号和电脑用户名")
+        self.note.set_text("复制后可直接按 Ctrl+V 粘贴至反馈区；摘要不含账号和电脑用户名。")
 
     def _done(self, text: str) -> None:
         self.note.set_text(text)
         self._timer.start(FEEDBACK_MS)
 
-    # ------------------------------------------------------------ upload
-
-    def _with_code(self, action) -> bool:
-        """Upload the record once, then ``action(why)`` ("" = it has a code).
-
-        False when ``action`` will not run (no record, another upload busy).
-        """
-        if self._record is None:
-            return False
-        from src.utils import report_upload
-
-        if not report_upload.enabled():
-            action("")  # no upload station yet: the button just does its job
-            return True
-        if self._record.get("upload_code") or self._uploading:
-            if not self._uploading:
-                action("")
-                return True
-            return False
-
-        record = dict(self._record)
-        shot = report_upload.jpeg(self.image())
-        self._uploading = True
-        self._pending = action
-        self._enable()
-        self._timer.stop()
-        self.note.set_text("正在上传这次的完整记录…")
-
-        def run():
-            try:
-                code, why = report_upload.upload(record, picture=lambda _record: shot)
-            except Exception:
-                code, why = "", report_upload.NO_NETWORK
-            self.uploaded.emit(str(record.get("path") or ""), code, why)
-
-        threading.Thread(target=run, name="ReportUpload", daemon=True).start()
-        return True
-
-    def _upload_done(self, path: str, code: str, why: str) -> None:
-        self._uploading = False
-        action, self._pending = self._pending, None
-        self._enable()
-        if self._record is None or str(self._record.get("path") or "") != path:
-            for button in (self.copy_image, self.save_image, self.copy_text):
-                button.finish(False)
-            return  # another record is shown now
-        if code:
-            self._record["upload_code"] = code
-            self._image = None
-            self.preview.set_image(self.image())  # the picture now shows the code
-        if action is not None:
-            action("" if code else why)
-
-    def _said(self, done: str, why: str) -> str:
-        """What the note says after a button: with why the upload failed, if it did."""
-        return tf("{done}（没有代号：{why}）", done=t(done), why=t(why)) if why else done
-
     # ------------------------------------------------------------ buttons
 
     def _press(self, button: ProgressButton, act) -> None:
-        """Spin ``button`` until ``act(why)`` has run; it returns False on failure."""
-        if button.working():
+        if self._record is None or button.working():
             return
         button.start()
-
-        def run(why: str) -> None:
-            ok = act(why)
-            button.finish(ok is not False)
-
-        if not self._with_code(run):
-            button.reset()
+        ok = act()
+        button.finish(ok is not False)
 
     def _copy_image(self) -> None:
-        def act(why: str) -> None:
+        def act() -> None:
             from PySide6.QtGui import QGuiApplication
 
             QGuiApplication.clipboard().setImage(self.image())
             self.copy_image.set_label("图片已复制")
             self.copy_image.set_icon_name("check")
-            self._done(self._said("图片已复制，到留言区或聊天框按 Ctrl+V 粘贴", why))
+            self._done("图片已复制，按 Ctrl+V 即可粘贴。")
 
         self._press(self.copy_image, act)
 
     def _copy_text(self) -> None:
-        def act(why: str) -> None:
+        def act() -> None:
             problem_image.copy_text(self._record)
-            self._done(self._said("文字已复制，到留言区或聊天框按 Ctrl+V 粘贴", why))
+            self._done("文字已复制，按 Ctrl+V 即可粘贴。")
 
         self._press(self.copy_text, act)
 
     def _save_image(self) -> None:
-        def act(why: str) -> None:
+        def act() -> bool:
             folder = problem_image.desktop()
             path = folder / problem_image.file_name(self._record)
             try:
@@ -297,9 +204,9 @@ class ReportActions(QWidget):
             except Exception:
                 saved = False
             if saved:
-                self._done(self._said(tf("已保存到桌面：{name}", name=path.name), why))
+                self._done(tf("已保存至桌面：{name}", name=path.name))
             else:
-                self._done("没能保存到桌面")
+                self._done("保存至桌面失败，请检查目录权限。")
             return saved
 
         self._press(self.save_image, act)

@@ -35,7 +35,7 @@ SRCCOPY = 0x00CC0020
 DIB_RGB_COLORS = 0
 BI_RGB = 0
 BGRA_CHANNEL_COUNT = 4
-_PATCH_MARKER = "_ok_bd2_plain_gdi_bitblt"
+_PATCH_MARKER = "_may_bd2_plain_gdi_bitblt"
 
 
 class BITMAPINFOHEADER(ctypes.Structure):

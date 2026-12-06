@@ -14,8 +14,8 @@ function Resolve-PythonExecutable {
     if (-not [string]::IsNullOrWhiteSpace($Python)) {
         $candidates += $Python
     }
-    if (-not [string]::IsNullOrWhiteSpace($env:OK_BD2_PYTHON)) {
-        $candidates += $env:OK_BD2_PYTHON
+    if (-not [string]::IsNullOrWhiteSpace($env:MAY_BD2_PYTHON)) {
+        $candidates += $env:MAY_BD2_PYTHON
     }
     $candidates += Join-Path $workspace ".venv\Scripts\python.exe"
 
@@ -43,7 +43,7 @@ function Resolve-PythonExecutable {
     if ($null -ne $systemPython) {
         return $systemPython.Source
     }
-    throw "Python was not found. Pass -Python or set OK_BD2_PYTHON."
+    throw "Python was not found. Pass -Python or set MAY_BD2_PYTHON."
 }
 
 function Invoke-NativeCommand {
@@ -89,10 +89,10 @@ $assignedRuffCache = [string]::IsNullOrWhiteSpace($previousRuffCache)
 $assignedPycachePrefix = [string]::IsNullOrWhiteSpace($previousPycachePrefix)
 
 if ($assignedRuffCache) {
-    $env:RUFF_CACHE_DIR = Join-Path $env:TEMP "ok-bd2-ruff-cache"
+    $env:RUFF_CACHE_DIR = Join-Path $env:TEMP "may-bd2-ruff-cache"
 }
 if ($assignedPycachePrefix) {
-    $env:PYTHONPYCACHEPREFIX = Join-Path $env:TEMP "ok-bd2-pycache"
+    $env:PYTHONPYCACHEPREFIX = Join-Path $env:TEMP "may-bd2-pycache"
 }
 
 Push-Location $workspace

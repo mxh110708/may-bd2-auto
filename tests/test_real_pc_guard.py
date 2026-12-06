@@ -320,7 +320,7 @@ class StopsEachKindTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"LOCALAPPDATA": folder}):
                 roots = guard.protected_roots()
         names = {path.name for path in roots}
-        self.assertTrue({"yes-bd2", "bd2-auto", "Gamfs"} <= names)
+        self.assertTrue({"may-bd2-auto", "bd2-auto", "Gamfs"} <= names)
 
     def test_close_game_never_closes_the_real_game_in_a_test(self):
         from src.utils import game_process

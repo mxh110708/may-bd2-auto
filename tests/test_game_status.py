@@ -182,7 +182,7 @@ class RunningLineTest(unittest.TestCase):
             task.info["状态"] = "跳过对话确认"
             confirm = game_status.running_status(None, task, None, False, False, 1102.0)
             # 「不要跳等鼠标停下」
-            task.info["状态"] = "等鼠标停下"
+            task.info["状态"] = "等待鼠标静止"
             mouse = game_status.running_status(None, task, None, False, False, 1103.0)
         self.assertEqual(mouse.detail, "自动移动中")
         self.assertEqual(first.detail, "自动移动中")
@@ -242,7 +242,7 @@ class EndLineTest(unittest.TestCase):
         report.update(finished=1000.0 + 2465, ended=run_report.ENDED_DONE)
         status = game_status.finished_status(report, "", None, 3500.0)
         self.assertEqual(status.tone, game_status.FAIL)
-        self.assertEqual(status.title, "跑完：完成 2 · 失败 1")
+        self.assertEqual(status.title, "已完成：完成 2 · 失败 1")
         self.assertEqual(status.detail, "每日跑图 · 第 13 章找不到传送阵")
         self.assertEqual(status.clock, "41:05")
         self.assertEqual(status.count, "2 / 3 项")
@@ -252,11 +252,11 @@ class EndLineTest(unittest.TestCase):
         report.update(finished=1060.0, ended=run_report.ENDED_DONE)
         status = game_status.finished_status(report, "", None, 1100.0)
         self.assertEqual(status.tone, game_status.DONE)
-        self.assertEqual(status.title, "跑完：完成 2 · 跳过 1")
+        self.assertEqual(status.title, "已完成：完成 2 · 跳过 1")
 
     def test_one_task_alone(self):
         status = game_status.finished_status(None, "每日跑商", 1000.0, 1062.0)
-        self.assertEqual((status.tone, status.title, status.clock), (game_status.DONE, "跑完 · 每日跑商", "1:02"))
+        self.assertEqual((status.tone, status.title, status.clock), (game_status.DONE, "已完成 · 每日跑商", "1:02"))
 
 
 class SettingTest(unittest.TestCase):
@@ -502,69 +502,6 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(game_status.font_px(QRect(0, 0, 1920, 1080)), 19)
         self.assertEqual(game_status.font_px(QRect(0, 0, 1280, 720)), 13)
         self.assertEqual(game_status.font_px(QRect(0, 0, 3840, 2160)), 24)
-
-
-class UpdateNoticeTest(unittest.TestCase):
-    """Leo 2026-10-28: off by default, but after the update the player is
-    shown once where to turn it on."""
-
-    def _load(self, saved):
-        from types import SimpleNamespace
-
-        from ok import BaseTask
-
-        from src.tasks import DailyBatchTask as batch_module
-
-        task = batch_module.DailyBatchTask(executor=SimpleNamespace(scene=None), app=SimpleNamespace())
-
-        def load(_self):
-            _self.config = {**_self.default_config, **(saved or {})}
-
-        def read(path):
-            return dict(saved or {}) if "DailyBatchTask" in str(path) else {}
-
-        with (
-            mock.patch.object(batch_module, "_read_json", side_effect=read),
-            mock.patch.object(BaseTask, "load_config", load),
-        ):
-            task.load_config()
-        return task
-
-    def test_shown_to_players_from_before_only(self):
-        from src.tasks.DailyBatchTask import STATUS_BAR_NOTICE_KEY
-
-        self.assertFalse(self._load(None).config[STATUS_BAR_NOTICE_KEY])
-        self.assertTrue(self._load({"启用": True}).config[STATUS_BAR_NOTICE_KEY])
-        saved = {"启用": True, STATUS_BAR_NOTICE_KEY: False}
-        self.assertFalse(self._load(saved).config[STATUS_BAR_NOTICE_KEY])
-
-    def test_points_at_the_switch_on_settings(self):
-        from types import SimpleNamespace
-
-        from src.ui.shell import new_setting_notice
-
-        row, item = object(), object()
-        shell = mock.Mock()
-        shell.pages = {"settings": SimpleNamespace(status_bar_row=row)}
-        shell.sidebar.items = {"settings": item}
-        first, second = new_setting_notice.status_bar_steps(shell)
-        self.assertIs(item, first.target())
-        second.before()
-        shell.navigate.assert_called_once_with("settings")
-        self.assertIs(row, second.target())
-        self.assertIn(new_setting_notice.show_status_bar_notice, new_setting_notice.NOTICES)
-
-    def test_texts_are_translated(self):
-        import gettext
-
-        from src.ui.shell import new_setting_notice
-
-        root = Path(__file__).resolve().parents[1] / "i18n"
-        for language in ("en_US",):
-            translation = gettext.translation("ok", root, languages=[language])
-            for step in new_setting_notice.status_bar_steps(mock.Mock()):
-                for text in (step.title, step.body):
-                    self.assertNotEqual(text, translation.gettext(text), (language, text))
 
 
 class StagePickerTest(unittest.TestCase):

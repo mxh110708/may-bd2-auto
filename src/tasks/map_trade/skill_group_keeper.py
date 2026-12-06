@@ -74,7 +74,7 @@ class SkillGroupKeeper:
         if before is None:
             self._forget()
             self.task.log_warning(
-                f"{self.label}：切换技能组前没认出原本是第几组，没有切回，请检查技能栏。"
+                f"{self.label}：切换技能组前未识别出原本是第几组，没有切回，请检查技能栏。"
             )
             return
         now = self.read()

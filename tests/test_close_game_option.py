@@ -11,8 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from ok import BaseTask
 
 from src.tasks import DailyBatchTask as batch_module
-from src.tasks.DailyBatchTask import CLOSE_GAME_KEY, CLOSE_GAME_NOTICE_KEY, DailyBatchTask
-from src.ui.shell import new_setting_notice
+from src.tasks.DailyBatchTask import CLOSE_GAME_KEY, DailyBatchTask
 from src.utils import game_process
 
 
@@ -33,42 +32,14 @@ def _load(saved: dict | None) -> DailyBatchTask:
     return task
 
 
-class NoticeTest(unittest.TestCase):
-    def test_new_install_is_off_and_not_asked(self):
+class DefaultOptionTest(unittest.TestCase):
+    def test_new_install_is_off_by_default(self):
         config = _load(None).config
         self.assertIs(False, config[CLOSE_GAME_KEY])
-        self.assertFalse(config[CLOSE_GAME_NOTICE_KEY])
 
-    def test_player_from_before_is_asked_once_and_stays_off(self):
-        config = _load({"启用": True, "完成日常后自动关机": False}).config
-        self.assertIs(False, config[CLOSE_GAME_KEY])
-        self.assertTrue(config[CLOSE_GAME_NOTICE_KEY])
-
-    def test_not_asked_again_once_saved(self):
-        config = _load({CLOSE_GAME_KEY: True, CLOSE_GAME_NOTICE_KEY: False}).config
+    def test_saved_choice_is_preserved(self):
+        config = _load({CLOSE_GAME_KEY: True}).config
         self.assertTrue(config[CLOSE_GAME_KEY])
-        self.assertFalse(config[CLOSE_GAME_NOTICE_KEY])
-
-    def test_walk_through_shows_once(self):
-        batch = SimpleNamespace(config={CLOSE_GAME_NOTICE_KEY: True})
-        tasks = {"DailyBatchTask": batch}
-        with (
-            mock.patch.object(new_setting_notice.data, "task_by_class_name", side_effect=tasks.get),
-            mock.patch.object(new_setting_notice, "CoachMarks") as tour,
-        ):
-            self.assertTrue(new_setting_notice.show_pending(mock.Mock()))
-            self.assertFalse(new_setting_notice.show_pending(mock.Mock()))
-        self.assertEqual(1, tour.return_value.start.call_count)
-        self.assertFalse(batch.config[CLOSE_GAME_NOTICE_KEY])
-
-    def test_notice_points_at_the_start_button_on_home(self):
-        button = object()
-        shell = mock.Mock()
-        shell.pages = {"home": SimpleNamespace(start_all=button)}
-        (step,) = new_setting_notice.close_game_steps(shell)
-        step.before()
-        shell.navigate.assert_called_once_with("home")
-        self.assertIs(button, step.target())
 
 
 class ConfirmWindowTest(unittest.TestCase):

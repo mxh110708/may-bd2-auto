@@ -366,7 +366,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
     card_side_width = CARD_SIDE_WIDTH
     # Evil Castle is the 战斗玩法 bar's second card, as on 游戏卡珍藏集.
     quick_slot_guess = QUICK_SLOT_XS[1]
-    # Leo 2026-11-05 「精炼 制作 烂装跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
+    # Leo 2026-11-05 「精炼 制作 低星装备跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
     # a failed or frozen run goes home and runs once more, like the others.
     frozen_retry = True
 
@@ -493,7 +493,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
             point = row_card_point(header, column=1) if header is not None else None
             if point is None:
                 continue
-            self.log_info(f"{LABEL}：没认出 Evil Castle 卡带图，点战斗玩法第二张卡 {point}。")
+            self.log_info(f"{LABEL}：未识别出 Evil Castle 卡带图，点战斗玩法第二张卡 {point}。")
             self._click_reference(*point, after_sleep=2.0)  # 不用确认：下面等地图
             return self._wait_for(self._field_visible, timeout=STUCK_SECONDS)
         self._note_why("游戏卡珍藏集里认不出恶魔城卡带，也找不到战斗玩法那一排")
@@ -642,7 +642,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
             else TOWER_CARD_POINT
         )
         if box is None:
-            why = "试跑备用方案" if self._fallback_test() else "没读到「救赎之塔」字"
+            why = "试跑备用方案" if self._fallback_test() else "未识别到「救赎之塔」字"
             self.log_info(f"{LABEL}：{why}，点它的固定位置。")
         if self.press_and_confirm(
             f"{LABEL}卡",
@@ -692,7 +692,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
         if not self._open_dialog():
             # The press opened nothing (the row pick not taken yet, a misread
             # lit button): the row is picked once more and tried again.
-            self.log_info(f"{LABEL}：快速战斗按了没出现场数窗口，重新选 LV{level} 再按一次。")
+            self.log_info(f"{LABEL}：快速战斗按了未出现场数窗口，重新选 LV{level} 再按一次。")
             picked = self._pick_level(always_click=True)
             if picked is None:
                 return False
@@ -730,7 +730,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
             point = (round(button.x + button.width / 2), round(button.y + button.height / 2))
         elif self._dialog_visible(self.capture_frame()):
             # Still the dialog: its 战斗 button sits at its fixed place.
-            self.log_info(f"{LABEL}：没读到「战斗」字，点它的固定位置。")
+            self.log_info(f"{LABEL}：未识别到「战斗」字，点它的固定位置。")
             point = BATTLE_BUTTON_POINT
         else:
             self._note_why("场数窗口不见了，没按战斗")

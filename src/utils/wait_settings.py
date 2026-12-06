@@ -50,7 +50,7 @@ START_TIMEOUT = Setting(
 START_RETRIES = Setting(
     "start_retries",
     "打开游戏没好，再等几轮",
-    "等太久时自动再等一轮，游戏开着就不会再开一次",
+    "超时后自动再等待一轮，若游戏已启动则不会重复拉起",
     1,
     0,
     3,

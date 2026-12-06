@@ -18,14 +18,14 @@ from src.game_path import get_launcher_exe_names
 logger = Logger.get_logger(__name__)
 
 DEFAULT_SETUP_EXE = "BD2StarterSetup.exe"
-ENV_SETUP_EXE = "OK_BD2_SETUP_EXE"
-ENV_WIZARD_GRACE_SECONDS = "OK_BD2_STARTER_WIZARD_GRACE_SECONDS"
+ENV_SETUP_EXE = "MAY_BD2_SETUP_EXE"
+ENV_WIZARD_GRACE_SECONDS = "MAY_BD2_STARTER_WIZARD_GRACE_SECONDS"
 DEFAULT_WIZARD_GRACE_SECONDS = 30.0
 DEFAULT_POLL_SECONDS = 2.0
 WIZARD_RE_NOTIFY_SECONDS = 60.0
 
-_WAIT_WRAP_MARKER = "_ok_bd2_starter_wait_guard_enabled"
-_EXECUTE_WRAP_MARKER = "_ok_bd2_starter_preflight_enabled"
+_WAIT_WRAP_MARKER = "_may_bd2_starter_wait_guard_enabled"
+_EXECUTE_WRAP_MARKER = "_may_bd2_starter_preflight_enabled"
 
 _GUARD_STATE = {
     "preflight_notified": False,
@@ -81,7 +81,7 @@ def starter_preflight_warning(env: dict[str, str] | None = None) -> str | None:
         return None
     return (
         "启动前体检：未能在常见安装位置或注册表找到游戏本体 BrownDust II.exe。"
-        "若游戏已安装在其他位置，请设置 OK_BD2_GAME_PATH 指向游戏本体；"
+        "若游戏已安装在其他位置，请设置 MAY_BD2_GAME_PATH 指向游戏本体；"
         "若尚未安装，请先运行官方 BD2StarterSetup.exe 完成安装。"
     )
 
@@ -144,7 +144,7 @@ class StarterWizardWatcher:
     def start(self) -> None:
         if self._thread is not None or os.name != "nt":
             return
-        self._thread = threading.Thread(target=self._run, name="ok-bd2-starter-guard", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="may-bd2-starter-guard", daemon=True)
         self._thread.start()
 
     def stop(self, timeout: float = 2.0) -> None:

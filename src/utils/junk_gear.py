@@ -253,7 +253,7 @@ def classify(
             names = exclusive_owners.get(normalize_name(item.name), frozenset())
             line = normalize_name(item.owner_line or "")
             if not line:
-                return False, "详情没读到专用角色"
+                return False, "详情未识别到专用角色"
             if not any(name in line for name in names):
                 return False, f"详情的专用角色不是{star}★角色"
         return True, f"{star}★角色UR专用"
@@ -304,7 +304,7 @@ def classify_low_grade(
         return False, "5★角色专用"
     line = normalize_name(item.owner_line or "")
     if not any(owner in line for owner in exclusive_owners.get(name, frozenset())):
-        return False, f"详情没读到{star}★专用角色"
+        return False, f"详情未识别到{star}★专用角色"
     return True, f"{grade} {star}★角色专用"
 
 

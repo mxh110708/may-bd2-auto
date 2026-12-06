@@ -229,12 +229,7 @@ LAST_STAGE = 15
 # Settings asked for by the same players (2026-10-14).
 NORMAL_ONLY_KEY = "只刷普通难度"
 CHALLENGE_CAP_KEY = "挑战战斗最高关卡"
-# Set once by load_config for players who had the settings before (Leo
-# 2026-10-14: 只刷普通难度 back off, then the one-time walk-through in
-# src/ui/shell/new_setting_notice.py, like 快速狩猎's).
-EVENT_NOTICE_KEY = "_活动战斗新设定提示"
-# Quick battle only exists on stages 5, 10 and 15 of both modes (Leo
-# 2026-10-14 「快速战斗只能选 5 10 15 普通挑战都是」), so the cap is one of them.
+# 仅第 5 / 10 / 15 关支持快速战斗。
 CAP_STAGES = (5, 10, 15)
 CAP_OPTIONS = [str(stage) for stage in CAP_STAGES]
 
@@ -341,7 +336,6 @@ class EventBattleTask(_ClaimTaskBase):
                 CHALLENGE_CAP_KEY: str(LAST_STAGE),
                 "横幅轮播等待秒数": MAX_WAIT_SECONDS,
                 "单场战斗超时秒数": 240.0,
-                EVENT_NOTICE_KEY: False,
             }
         )
         self.config_description.update(
@@ -368,21 +362,6 @@ class EventBattleTask(_ClaimTaskBase):
         self._page_deadline = None
         self._hub_unsure = False
         self._mode_unopened = False
-
-    def load_config(self):
-        # Saved settings from before this update: 只刷普通难度 goes back off
-        # and the cap back to 15 (Leo 2026-10-14 「把它改成不打勾」「预设要不勾而且
-        # 挑战关15」), and the tool shows the settings once.  A new install has no file and starts unticked anyway.
-        path = Path(get_relative_path(Config.config_folder, f"{self.__class__.__name__}.json"))
-        try:
-            saved = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, TypeError, ValueError):
-            saved = {}
-        super().load_config()
-        if isinstance(saved, dict) and saved and EVENT_NOTICE_KEY not in saved:
-            self.config[NORMAL_ONLY_KEY] = False
-            self.config[CHALLENGE_CAP_KEY] = str(LAST_STAGE)
-            self.config[EVENT_NOTICE_KEY] = True
 
     # -- stuck-page guard ---------------------------------------------------
 
@@ -532,7 +511,7 @@ class EventBattleTask(_ClaimTaskBase):
                 # nothing is quick-battled today.
                 where = getattr(self, "_stuck_stage", None)
                 where = f"第{where}关" if where else "已通关的关卡"
-                stuck.append(f"{mode}停在{where}，下一关没认出来")
+                stuck.append(f"{mode}停在{where}，下一关未识别出来")
                 continue
             if result == "capped":
                 farm = (mode, self._stage_cap(mode))
@@ -743,7 +722,7 @@ class EventBattleTask(_ClaimTaskBase):
             if not self._unguarded(lambda: recover_to_home(self)):
                 return self._failed("回不到主页，没能去点活动横幅")
             if not self._unguarded(lambda: self._wait_for_home_confirmation("活动入口前主页确认")):
-                return self._failed("没认出主页，没去点活动横幅")
+                return self._failed("未识别出主页，没去点活动横幅")
         keywords = BANNER_KEYWORDS
         for attempt in range(1, BANNER_CLICK_ATTEMPTS + 1):
             self.info_set("当前阶段", "主页找活动横幅")
@@ -773,7 +752,7 @@ class EventBattleTask(_ClaimTaskBase):
             # page the checks did not recognise.  The mode buttons are looked
             # for anyway (text, swords, usual spot); the stage page decides.
             self.log_info(
-                "活动每日战斗：点了活动横幅后没认出活动页，但已经离开主页，照样去找普通／挑战战斗。"
+                "活动每日战斗：点了活动横幅后未识别出活动页，但已经离开主页，照样去找普通／挑战战斗。"
             )
             self._hub_unsure = True
             return "ok"
@@ -829,7 +808,7 @@ class EventBattleTask(_ClaimTaskBase):
             return entered
         opened = self._open_mode_from_hub(mode)
         if opened == "failed" and self._hub_unsure:
-            self._why = f"点了活动横幅后没认出活动页，照样试了：{self._why}"
+            self._why = f"点了活动横幅后未识别出活动页，照样试了：{self._why}"
         return opened
 
     def _open_mode_from_hub(self, mode: str) -> str:
@@ -914,7 +893,7 @@ class EventBattleTask(_ClaimTaskBase):
             return None
         x, y = points[0] if mode == NORMAL_MODE else points[1]
         scale = frame.shape[0] / REFERENCE_HEIGHT
-        self.log_info(f"活动每日战斗：没读到「{mode}」的字，按双剑图示认出它的位置。")
+        self.log_info(f"活动每日战斗：未识别到「{mode}」的字，按双剑图标认出它的位置。")
         return SimpleNamespace(name=mode, x=x - 1, y=y + SWORD_ICON_LABEL_OFFSET * scale - 1,
                                width=2, height=2)
 
@@ -925,7 +904,7 @@ class EventBattleTask(_ClaimTaskBase):
             return None
         sx = frame.shape[1] / REFERENCE_WIDTH
         sy = frame.shape[0] / REFERENCE_HEIGHT
-        self.log_info(f"活动每日战斗：字和图示都没认出「{mode}」，照它平常的位置点一下。")
+        self.log_info(f"活动每日战斗：字和图标都未识别出「{mode}」，照它平常的位置点一下。")
         return SimpleNamespace(name=mode, x=point[0] * sx - 1, y=point[1] * sy - 1,
                                width=2, height=2)
 
@@ -1106,7 +1085,7 @@ class EventBattleTask(_ClaimTaskBase):
         )
         if point is None:
             self.log_info(
-                f"活动每日战斗：{mode}选在第{current}关，左边列表里没认出第{target}关。"
+                f"活动每日战斗：{mode}选在第{current}关，左边列表里未识别出第{target}关。"
             )
             return False
         self.info_set("当前阶段", f"{mode}：从第{current}关改选第{target}关")
@@ -1198,7 +1177,7 @@ class EventBattleTask(_ClaimTaskBase):
                 # Double check (Leo 2026-10-10 「应该双重保险 还是可以点开自动战斗看看的」):
                 # the dialog's 仅使用免费活动AP switch and its MAX count decide.
                 self.log_info(
-                    f"活动每日战斗：{mode}关卡页上方的活动AP {AP_READ_SECONDS:g} 秒都没读到，"
+                    f"活动每日战斗：{mode}关卡页上方的活动AP {AP_READ_SECONDS:g} 秒都未识别到，"
                     "改看自动战斗窗口的场数。"
                 )
                 wanted = self._battle_budget()
@@ -1466,13 +1445,13 @@ class EventBattleTask(_ClaimTaskBase):
         # AP read from the top bar when only free AP may be used.
         over_free = free_only and free is not None and cost is not None and cost > free
         if cost is None or cost <= 0 or cost > wanted or over_free:
-            shown = free if free is not None else "没读到"
+            shown = free if free is not None else "未识别到"
             self.log_info(f"活动每日战斗：场数校验失败（{cost}/{wanted}，免费AP {shown}）。")
             self._save_flow_diagnostic(f"{self.claim_log_name}_dialog_count_failed")
             self._failed(f"场数对不上（读到 {cost}，要打 {wanted}，免费AP {shown}），所以没开打")
             return None
         if free is None:
-            self.log_info(f"活动每日战斗：免费AP开关开着，窗口场数 {cost}，按这个打。")
+            self.log_info(f"活动每日战斗：免费AP开关开着，窗口场数 {cost}，按当前场数执行。")
         return cost
 
     def _count_from_min(self, min_point, plus_point, wanted: int, read) -> int | None:
@@ -1629,7 +1608,7 @@ class EventBattleTask(_ClaimTaskBase):
                         )
                         return None
                     self.log_info(
-                        f"活动每日战斗：{UNKNOWN_END_SECONDS:g} 秒不在战斗中也没认出结果画面，点空白处。"
+                        f"活动每日战斗：{UNKNOWN_END_SECONDS:g} 秒不在战斗中也未识别出结果画面，点空白处。"
                     )
                     self._click_reference(  # 不用确认：接着照常看画面
                         *DEFEAT_BLANK_POINT, after_sleep=1.0
@@ -1728,7 +1707,7 @@ class EventBattleTask(_ClaimTaskBase):
                 self.log_info(f"活动每日战斗：失败画面按「{leave.name}」。")
                 self._click_box(leave, after_sleep=2.0)  # 不用确认：循环里没离开就点空白、按 Esc
             elif attempt == 1:
-                self.log_info("活动每日战斗：失败画面没读到离开的按钮，点空白处。")
+                self.log_info("活动每日战斗：失败画面未识别到离开的按钮，点空白处。")
                 self._click_reference(  # 不用确认：下面 wait_for 看画面有没有离开
                     *DEFEAT_BLANK_POINT, after_sleep=2.0
                 )
@@ -1801,7 +1780,7 @@ class EventBattleTask(_ClaimTaskBase):
             # cleared.  As for auto battle (Leo 2026-10-10 「应该双重保险」),
             # the dialog decides: its 仅使用免费活动AP switch on and MAX.
             self.log_info(
-                f"活动每日战斗：{mode}关卡页上方的活动AP没读到，改看快速战斗窗口的场数。"
+                f"活动每日战斗：{mode}关卡页上方的活动AP未识别到，改看快速战斗窗口的场数。"
             )
             wanted = self._battle_budget()
         else:
@@ -1936,7 +1915,7 @@ class EventBattleTask(_ClaimTaskBase):
         free = state["free_ap"]
         if free is None and not free_only:
             # Without the top bar's AP only the free-AP switch bounds MAX.
-            self._failed("关卡页上方的活动AP没读到，又没开「仅使用免费活动AP」，所以没开打")
+            self._failed("关卡页上方的活动AP未识别到，又没开「仅使用免费活动AP」，所以没开打")
             return None
         if (free_only or free is None) and not self._ensure_free_ap_switch_on(
             QUICK_FREE_AP_SWITCH_POINT, QUICK_FREE_AP_SWITCH_ROI
@@ -1956,14 +1935,14 @@ class EventBattleTask(_ClaimTaskBase):
             )
         over_free = free_only and free is not None and cost is not None and cost > free
         if cost is None or cost <= 0 or cost > wanted or over_free:
-            shown = free if free is not None else "没读到"
+            shown = free if free is not None else "未识别到"
             self.log_info(
                 f"活动每日战斗：快速战斗场数校验失败（{cost}/{wanted}，免费AP {shown}）。"
             )
             self._failed(f"场数对不上（读到 {cost}，要打 {wanted}，免费AP {shown}），所以没开打")
             return None
         if free is None:
-            self.log_info(f"活动每日战斗：免费AP开关开着，快速战斗窗口场数 {cost}，按这个打。")
+            self.log_info(f"活动每日战斗：免费AP开关开着，快速战斗窗口场数 {cost}，按当前场数执行。")
         return cost
 
     def _quick_result_still_shown(self) -> bool:

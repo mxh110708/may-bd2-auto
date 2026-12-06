@@ -335,7 +335,7 @@ def plain_refine_box(boxes: list):
 
 class DailyRefineTask(_ClaimTaskBase):
     claim_log_name = "refine"
-    # Leo 2026-11-05 「精炼 制作 烂装跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
+    # Leo 2026-11-05 「精炼 制作 低星装备跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
     # a failed or frozen run goes home and runs once more, like the others.
     frozen_retry = True
 
@@ -555,7 +555,7 @@ class DailyRefineTask(_ClaimTaskBase):
             # Left to the way home: its back press closes whatever opened.
             return "failed"
         button = plain_refine_box(detail)
-        seen = self._boxes_text(detail) or "没读到字"
+        seen = self._boxes_text(detail) or "未识别到文字"
         if button is None and NOT_REFINABLE_TEXT not in normalize_ocr_text(seen):
             return self._refine_at_usual_spot(row, column, seen)
         if button is None:
@@ -625,7 +625,7 @@ class DailyRefineTask(_ClaimTaskBase):
             # A popup whose text read as nothing still shows its light 精炼 pill.
             if popup_shown(detail) or refine_pill_point(self.capture_frame()) is not None:
                 return "open", detail
-        seen = self._boxes_text(detail) or "没读到字"
+        seen = self._boxes_text(detail) or "未识别到文字"
         self.log_info(
             f"每日精炼：点了第{row + 1}行第{column + 1}列{CELL_PRESS_ATTEMPTS}次，"
             f"装备详情都没打开（只看到背包格子：「{seen}」）。"
@@ -654,7 +654,7 @@ class DailyRefineTask(_ClaimTaskBase):
         if opened:
             return self._refine_on_page()
         self._why = (
-            f"第{row + 1}行第{column + 1}列的装备详情里没认出精炼按钮（按钮处读到「{seen}」），"
+            f"第{row + 1}行第{column + 1}列的装备详情里未识别出精炼按钮（按钮处读到「{seen}」），"
             "照平常位置点了也没进精炼页"
         )
         return "failed"
@@ -676,7 +676,7 @@ class DailyRefineTask(_ClaimTaskBase):
             if MAXED_TEXT in normalize_ocr_text(button_text):
                 return self._back_to_bag("maxed")
             self.log_info("每日精炼：精炼页找不到单次精炼按钮。")
-            self._why = f"精炼页找不到单次精炼按钮（读到「{button_text or '没读到字'}」）"
+            self._why = f"精炼页找不到单次精炼按钮（读到「{button_text or '未识别到文字'}」）"
             return self._back_to_bag("failed")
         return self._back_to_bag(self._press_refine_once(refine))
 
@@ -685,7 +685,7 @@ class DailyRefineTask(_ClaimTaskBase):
         point = refine_lightning_point(self.capture_frame())
         if point is None:
             return None
-        self.log_info("每日精炼：没读到「精炼」的字，按雷电图示认出单次精炼按钮。")
+        self.log_info("每日精炼：未识别到「精炼」的字，按雷电图标认出单次精炼按钮。")
         return SimpleNamespace(name="精炼", x=point[0] - 1, y=point[1] - 1, width=2, height=2)
 
     def _refine_trace(self, frame) -> int | None:

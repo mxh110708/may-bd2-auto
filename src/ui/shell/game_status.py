@@ -234,7 +234,7 @@ PIN_BUTTON = ((PIN, "置顶", ""), (HIDE, "隐藏", ""))
 # Steps too quick to be worth a word on the capsule (Leo 2026-11-07 「跳过对话
 # 跳过对话确认 胶囊不用显示出来」, 「不要跳等鼠标停下」): it keeps saying the
 # step before them.
-QUIET_STEPS = ("跳过对话", "跳过对话确认", "等鼠标停下")
+QUIET_STEPS = ("跳过对话", "跳过对话确认", "等待鼠标静止")
 _last_step: dict[int, str] = {}
 
 
@@ -275,11 +275,11 @@ def finished_status(report: dict | None, name: str, started: float | None, now: 
     """The end line: how it went, and the first reason when an item failed."""
     if report is None:
         clock = fmt_clock(now - started) if started else ""
-        return Status(DONE, _join(t("跑完"), name), "", clock, "", 1.0, "check")
+        return Status(DONE, _join(t("已完成"), name), "", clock, "", 1.0, "check")
     rows = report.get("rows") or []
     done, skipped, failed = _counts(rows)
     ended = report.get("ended")
-    title = t("已停止") if ended == run_report.ENDED_STOPPED else t("跑完")
+    title = t("已停止") if ended == run_report.ENDED_STOPPED else t("已完成")
     parts = [tf("完成 {n}", n=done)]
     if skipped:
         parts.append(tf("跳过 {n}", n=skipped))
@@ -291,7 +291,7 @@ def finished_status(report: dict | None, name: str, started: float | None, now: 
         note = str(first_fail.get("note") or "").strip()
         detail = _join(str(first_fail.get("name") or ""), note) if note else str(first_fail.get("name") or "")
     elif ended != run_report.ENDED_DONE:
-        detail = t("回到工具看结算")
+        detail = t("返回主程序查看结算")
     started = report.get("started")
     finished = report.get("finished") or now
     return Status(

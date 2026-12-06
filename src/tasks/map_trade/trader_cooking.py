@@ -496,7 +496,7 @@ class CookingFlowMixin:
                 )
             return
         if before is None:
-            self.task.log_warning("料理：切换技能组前没认出原本是第几组，没有切回，请检查技能栏。")
+            self.task.log_warning("料理：切换技能组前未识别出原本是第几组，没有切回，请检查技能栏。")
             return
         now = self._read_skill_group()
         if now == before:

@@ -111,12 +111,6 @@ AUTO_BATTLE_WORDS = ("自动战斗中", "结束自动战斗")
 AUTO_BATTLE_STOP_WORDS = ("结束自动战斗",)
 OPEN_TRIES = 2  # a stage the game fought by itself is left and opened once more
 AUTO_BATTLE_SECOND_LOOK = 0.5  # auto battle words must be read on two looks this far apart
-# The period whose records the player was last told about (stages.season()).
-# A player who had the tool before is walked to the 塔洛斯教材 page once when
-# the shipped records change period (Leo 2026-11-19 「更新后提醒一下更新了塔洛斯」
-# 「提醒用户」; src/ui/shell/new_setting_notice.py); a fresh install is not.
-SEASON_NOTICE_KEY = "_塔洛斯轴更新提示"
-EARLIER_TASK_FILE = "MapTradeTask"  # a task loaded after this one, there since long before
 
 
 class StageSwitch(Exception):
@@ -154,31 +148,6 @@ class TalosTask(_ClaimTaskBase):
         # The stages this run was asked for (None: the ones not cleared), so a
         # run again after the player used the game plays what is left of them.
         self._plan: list[int] | None = None
-        self.default_config[SEASON_NOTICE_KEY] = stages.season()
-
-    def load_config(self):
-        path = Path(get_relative_path(Config.config_folder, f"{self.__class__.__name__}.json"))
-        try:
-            saved = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, TypeError, ValueError):
-            saved = {}
-        saved = saved if isinstance(saved, dict) else {}
-        # A player of a version before 塔洛斯 (v0.4.0) has no TalosTask.json
-        # but has 跑商's, which src/config.py loads after this task (on a
-        # fresh install it is not there yet).
-        older = Path(get_relative_path(Config.config_folder, f"{EARLIER_TASK_FILE}.json")).is_file()
-        super().load_config()
-        if (saved or older) and SEASON_NOTICE_KEY not in saved:
-            # Settings from before this notice: the player has not been told.
-            self.config[SEASON_NOTICE_KEY] = ""
-
-    def season_news(self) -> bool:
-        """The shipped records are for another period than the one the
-        player was last told about."""
-        return bool(stages.season()) and self.config.get(SEASON_NOTICE_KEY) != stages.season()
-
-    def season_told(self) -> None:
-        self.config[SEASON_NOTICE_KEY] = stages.season()
 
     # -- the run ------------------------------------------------------------------
 
@@ -298,7 +267,7 @@ class TalosTask(_ClaimTaskBase):
         )
         grid = f"{columns}x{columns}" if columns else "认不出"
         self.log_info(
-            f"{LABEL}：关卡格 {grid}，「{text or '没读到剩余天数'}」→ 这期到 {end or '不知道'}"
+            f"{LABEL}：关卡格 {grid}，「{text or '未识别到剩余天数'}」→ 这期到 {end or '不知道'}"
             f"，工具里的轴 {stages.STAGE_COUNT} 关（{stages.records_made() or '日期不明'}）"
             + (f"；换期了：{why}" if why else "")
         )
@@ -490,7 +459,7 @@ class TalosTask(_ClaimTaskBase):
             still_before=lambda: self._list_visible(),
             timeout=4.0,
         ):
-            self._note_why(f"点了第 {stage} 关，没出现「关卡{stage}」的窗口")
+            self._note_why(f"点了第 {stage} 关，未出现「关卡{stage}」的窗口")
             return False
         button = self._box_with(
             self._reference_boxes(self.capture_frame(), POPUP_BATTLE_ROI, "战斗按钮"),
@@ -502,7 +471,7 @@ class TalosTask(_ClaimTaskBase):
             else POPUP_BATTLE_POINT
         )
         if button is None:
-            self.log_info(f"{LABEL}：没读到「战斗」字，点它的固定位置。")
+            self.log_info(f"{LABEL}：未识别到「战斗」字，点它的固定位置。")
         if not self.press_and_confirm(
             f"第 {stage} 关「战斗」",
             lambda: self._click_reference(*point, after_sleep=1.5),
@@ -703,7 +672,7 @@ class TalosTask(_ClaimTaskBase):
             self._click_reference(*PAUSE_POINT, after_sleep=1.0)  # 不用确认：下面等暂停画面，没出现最多再按两次
             if self._wait_for(self._pause_visible, timeout=4.0):
                 return True
-            self.log_info(f"{LABEL}：按了右上角暂停，没出现暂停画面（第 {press} 次）")
+            self.log_info(f"{LABEL}：按了右上角暂停，未出现暂停画面（第 {press} 次）")
             frame = self.capture_frame()
             if self._list_visible(frame) or self._leave_dialog_visible(frame):
                 return False
@@ -718,12 +687,12 @@ class TalosTask(_ClaimTaskBase):
         self._press_text("离开", PAUSE_LEAVE_ROI, LEAVE_WORDS, PAUSE_LEAVE_POINT)  # 不用确认：暂停画面还在会再按一次
         if not self._wait_for(self._leave_dialog_visible, timeout=4.0):
             if not self._pause_visible():
-                self.log_info(f"{LABEL}：按了离开，没出现离开确认框（是否中断/确定要停止当前战斗）")
+                self.log_info(f"{LABEL}：按了离开，未出现离开确认框（是否中断/确定要停止当前战斗）")
                 return False
             self.log_info(f"{LABEL}：按了离开还在暂停画面，再按一次")
             self._press_text("离开", PAUSE_LEAVE_ROI, LEAVE_WORDS, PAUSE_LEAVE_POINT)  # 不用确认：只补这一次
             if not self._wait_for(self._leave_dialog_visible, timeout=4.0):
-                self.log_info(f"{LABEL}：按了两次离开，没出现离开确认框（是否中断/确定要停止当前战斗）")
+                self.log_info(f"{LABEL}：按了两次离开，未出现离开确认框（是否中断/确定要停止当前战斗）")
                 return False
         return self._confirm_leave()
 
@@ -743,7 +712,7 @@ class TalosTask(_ClaimTaskBase):
         """A harmless button by its text, else at its fixed place."""
         box = self._box_with(self._reference_boxes(self.capture_frame(), roi, label), words)
         if box is None:
-            self.log_info(f"{LABEL}：没读到「{label}」，点它的固定位置。")
+            self.log_info(f"{LABEL}：未识别到「{label}」，点它的固定位置。")
             self._click_reference(*point, after_sleep=1.0)  # 不用确认：调用处等下一个画面
         else:
             self._click_reference_box(box, after_sleep=1.0)  # 不用确认：helper 本身，调用处检查

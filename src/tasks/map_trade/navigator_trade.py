@@ -366,7 +366,7 @@ class TradeNavigationMixin:
         # The bubble unread: the menu's own key; the shop page is confirmed next.
         tap_key = getattr(self.task, "tap_key", None)
         if callable(tap_key) and tap_key(MERCHANT_SHOP_KEY, after_sleep=1.0):
-            self._status("商店进入", f"没读到「商店」，改按 {MERCHANT_SHOP_KEY}")
+            self._status("商店进入", f"未识别到「商店」，改按 {MERCHANT_SHOP_KEY}")
             return True
         return False
 
@@ -606,7 +606,7 @@ class TradeNavigationMixin:
             self.task.operate_click(*slot, after_sleep=0.0)  # 不用确认：下面等广场
         if self._wait_for_field_or_square() == SQUARE_ARRIVED:
             return NavigationResult(True, ScreenState.SANDBOX, "梦幻广场")
-        return NavigationResult(False, self.classify(), "点广场卡带后没认出梦幻广场")
+        return NavigationResult(False, self.classify(), "点广场卡带后未识别出梦幻广场")
 
     def _square_card_slot(self):
         """The square card where its picture is in the 生活玩法 row (a
@@ -620,7 +620,7 @@ class TradeNavigationMixin:
             point, score = square_card_point(self.vision.capture(), config, cache)
             if point is not None:
                 return point
-        self._status("导航状态", f"没认出广场卡带的图（{score:.2f}），点第2格")
+        self._status("导航状态", f"未识别出广场卡带的图（{score:.2f}），点第2格")
         return SQUARE_CARTRIDGE_SLOT_POINT
 
     def _wait_for_field_or_square(self) -> str | None:

@@ -102,7 +102,7 @@ FOREGROUND_ATTEMPTS = 3
 FOREGROUND_WAY_WORDS = {
     "alt": "按住 Alt 再换",
     "switch": "用切换窗口的方法",
-    "caption": "点一下游戏视窗的标题栏",
+    "caption": "点一下游戏窗口的标题栏",
 }
 # A locked PC takes no key: wait this long for the player to unlock it.
 LOCKED_WAIT_SECONDS = 30 * 60
@@ -341,7 +341,7 @@ def stuck_reason(task, exc) -> str:
     them.
     """
     why = str(exc) or (
-        f"画面 {FROZEN_SCREEN_SECONDS:.0f} 秒没有变化（点了没反应或认不出画面）"
+        f"画面 {FROZEN_SCREEN_SECONDS:.0f} 秒无变化（点击无响应或无法识别当前界面）"
     )
     where = stuck_step(task)
     detail = stuck_detail(task)
@@ -469,7 +469,7 @@ def _what_is_in_front() -> str:
             return "电脑锁屏了，Windows 不让按键送到游戏（鼠标点击照常）"
         foreground = win32gui.GetForegroundWindow()
         if not foreground:
-            return "没有任何窗口在最前面（电脑可能开着屏保或熄屏了），Windows 不让按键送到游戏"
+            return "当前无前景窗口（可能处于屏保或熄屏状态），系统无法向游戏发送按键"
         _thread, pid = win32process.GetWindowThreadProcessId(foreground)
         program = ""
         try:
@@ -1048,7 +1048,7 @@ class BaseBD2Task(BaseTask):
         True once home is confirmed."""
         from src.tasks.recovery import recover_to_home
 
-        self.log_info(f"{name}：已完成，但回主页时没认出主页，走回主页流程。")
+        self.log_info(f"{name}：已完成，但返回主页时未识别出主页，执行回主页流程。")
         if recover_to_home(self):
             return True
         self.log_info(f"{name}：已完成，但没能回到主页。")
@@ -1211,12 +1211,12 @@ class BaseBD2Task(BaseTask):
                 shorter = shorter or (found, attempt)
             elif found:
                 cooldown.pop(name, None)
-                logger.info(f"OCR {name}：第一次没读到，加边放大 {attempt.scale:g} 倍后读到")
+                logger.info(f"OCR {name}：首次未识别，补边放大 {attempt.scale:g} 倍后识别成功")
                 return ocr_reread.map_back(found, attempt, width, height)
         if shorter is not None:
             cooldown.pop(name, None)
             found, attempt = shorter
-            logger.info(f"OCR {name}：加边放大 {attempt.scale:g} 倍读到了，但比第一次读到的少")
+            logger.info(f"OCR {name}：补边放大 {attempt.scale:g} 倍后识别结果少于首次")
             return ocr_reread.map_back(found, attempt, width, height)
         cooldown[name] = now
         return boxes
@@ -1312,7 +1312,7 @@ class BaseBD2Task(BaseTask):
         if mouse_guard.mouse_quiet(self._mouse_button_held()):
             return 0.0
         started = time.monotonic()
-        self.info_set("鼠标", "等鼠标停下再按")
+        self.info_set("鼠标", "等待鼠标静止后继续")
         try:
             while not mouse_guard.mouse_quiet(self._mouse_button_held()):
                 self.sleep(MOUSE_LOOK_SECONDS)
@@ -1321,7 +1321,7 @@ class BaseBD2Task(BaseTask):
             mouse_guard.add_waited(waited)
             self.info_set("鼠标", f"等了 {waited:.1f} 秒")
         if waited >= MOUSE_WAIT_LOG_SECONDS:
-            self.log_info(f"你在用鼠标，等鼠标停下 {waited:.1f} 秒才按（这段时间不算卡住）。")
+            self.log_info(f"检测到鼠标移动，已等待 {waited:.1f} 秒后继续操作（此段时间不计入卡死超时）。")
         return waited
 
     def wait_until(
@@ -1373,7 +1373,7 @@ class BaseBD2Task(BaseTask):
                 self._closing_popup = True
                 try:
                     if self.close_known_popup(
-                        f"同一位置连续{INEFFECTIVE_PRESSES}次点了画面没变", info_only=True
+                        f"同一位置连续点击 {INEFFECTIVE_PRESSES} 次画面无变化", info_only=True
                     ):
                         self.log_warning(
                             f"连续{INEFFECTIVE_PRESSES}次点击画面都没有变化，"
@@ -1613,7 +1613,7 @@ class BaseBD2Task(BaseTask):
         if len(taps) >= NOTICE_LIST_TAPS_BEFORE_ESC:
             self._notice_list_taps = []
             self.log_info(
-                f"{label}：点了公告旁边空白处公告列表还在，这次按一次 Esc。"
+                f"{label}：点击公告旁空白处后列表仍在，尝试按下 Esc 关闭。"
             )
             return bool(self.tap_escape(after_sleep=1.0))
         x, y = HOME_ANNOUNCEMENT_CLEAR_RELATIVE_POINT
@@ -1640,7 +1640,7 @@ class BaseBD2Task(BaseTask):
             self._popup_pressed_at = time.monotonic()
             return "popup"
         if unanswered:
-            self.log_info(f"{label}：上一下按了弹窗自己的关法，弹窗还挡着，这次改点旁边空白处。")
+            self.log_info(f"{label}：尝试常规关闭后弹窗仍存在，改点空白处关闭。")
         tap_blank()
         return "blank"
 
@@ -1671,16 +1671,16 @@ class BaseBD2Task(BaseTask):
             return self._press_battle_leave(label, button)
         if field_battle.flee_confirm_button(boxes) is not None:
             # The run-away dialog already open (a press before this look).
-            self.log_info(f"{label}：逃跑确认框开着，按「逃跑」。")
+            self.log_info(f"{label}：检测到逃跑确认弹窗，点击「逃跑」。")
             return self._confirm_flee(label, boxes)
         if not field_battle.battle_shown(boxes):
             return "none"
         if field_battle.pause_menu(boxes):
             # The menu already open (an Esc pressed for another reason met
             # the battle, player summary v0.4.19 2026-11-27): its 逃跑 now.
-            self.log_info(f"{label}：战斗的暂停选单开着，直接按「逃跑」。")
+            self.log_info(f"{label}：检测到战斗暂停菜单，直接点击「逃跑」。")
         else:
-            self.log_info(f"{label}：撞到怪进了战斗，按 Esc 叫出选单逃跑。")
+            self.log_info(f"{label}：遭遇野外战斗，按 Esc 打开菜单并逃跑。")
         self.info_set("野外战斗", "逃跑")
         menu = boxes
         esc_sent = True
@@ -1702,7 +1702,7 @@ class BaseBD2Task(BaseTask):
             # later item of the daily was skipped).  The pause button opens
             # the same menu; pressed only while the battle itself still
             # shows (never over an open menu).
-            why = "Esc 没有送到游戏（游戏窗口不在最前面）" if not esc_sent else "Esc 没叫出选单"
+            why = "Esc 未送达游戏（游戏窗口未置于前台）" if not esc_sent else "按 Esc 未呼出暂停菜单"
             self.log_info(f"{label}：{why}，改用鼠标点右上角的暂停键。")
             self.operate_click(*field_battle.PAUSE_RELATIVE_POINT, after_sleep=field_battle.ESC_EVERY_SECONDS * 1.5)  # 不用确认：下面读选单，没有「逃跑」就照原来报原因
             paused_by_mouse = True
@@ -1712,12 +1712,12 @@ class BaseBD2Task(BaseTask):
             return self._press_battle_leave(label, button)
         flee = field_battle.flee_button(menu)
         if flee is None:
-            seen = "、".join(str(getattr(box, "name", "")) for box in menu[:8]) or "没读到字"
+            seen = "、".join(str(getattr(box, "name", "")) for box in menu[:8]) or "未识别到文字"
             pressed = (
-                f"按了{field_battle.ESC_PRESSES_MAX}次 Esc" if esc_sent else "Esc 送不到游戏（游戏窗口不在最前面）"
+                f"已尝试按 {field_battle.ESC_PRESSES_MAX} 次 Esc" if esc_sent else "Esc 未送达游戏（游戏窗口未置于前台）"
             )
             if paused_by_mouse:
-                pressed += "，也点了右上角暂停键"
+                pressed += "，且已点击右上角暂停按钮"
             return f"{pressed}，都没看到「逃跑」（读到：{seen}）"
         self._click_battle_box(flee, after_sleep=1.5)  # 不用确认：_confirm_flee 没见确认框会再点逃跑
         return self._confirm_flee(label, self._battle_boxes())
@@ -1759,12 +1759,12 @@ class BaseBD2Task(BaseTask):
             if confirm is None and flee is not None and not flee_repressed and waited:
                 flee_repressed = True
                 last_press = monotonic()
-                self.log_info(f"{label}：点了「逃跑」没出确认框，再点一次。")
+                self.log_info(f"{label}：点击「逃跑」后未出现确认弹窗，重试一次。")
                 self._click_battle_box(flee, after_sleep=1.5)  # 不用确认：只补这一次
                 boxes = self._battle_boxes()
                 continue
             if monotonic() >= end_at:
-                return f"按了「逃跑」{STUCK_SECONDS:.0f}秒还在战斗画面"
+                return f"点击「逃跑」后 {STUCK_SECONDS:.0f} 秒仍停留在战斗画面"
             self.sleep(0.5)
             boxes = self._battle_boxes()
 
@@ -1792,12 +1792,12 @@ class BaseBD2Task(BaseTask):
 
         if wait_for(gone, SLOW_PC_GRACE_SECONDS, sleep=self.sleep, poll=0.5):
             return "left"
-        self.log_info(f"{label}：点了「离开」结算还在，再点一次。")
+        self.log_info(f"{label}：点击「离开」后结算界面仍存在，重试一次。")
         if not self._click_battle_box(still["button"], after_sleep=2.0):  # 不用确认：只补这一次，下面再看
             return "战斗结算的「离开」位置读不到"
         if wait_for(gone, SLOW_PC_GRACE_SECONDS, sleep=self.sleep, poll=0.5):
             return "left"
-        return "点了两次「离开」，战斗结算还在"
+        return "连续两次点击「离开」后，战斗结算界面仍未关闭"
 
     def _close_popup_in_wait(self) -> bool:
         """A page wait (wait_limits.load_wait) that has not seen its page:
@@ -1911,7 +1911,7 @@ class BaseBD2Task(BaseTask):
                 if why != getattr(self, "_post_drag_logged", ""):
                     # Once per cause, so a report says what was in front.
                     self._post_drag_logged = why
-                    self.log_info(f"拖动：{why}，不用真滑鼠，改用后台方式拖动。")
+                    self.log_info(f"拖动：{why}，改用后台方式执行拖动。")
                 self.sleep(after_sleep)
                 return True
             self.drag_refused_why = why
@@ -2620,7 +2620,7 @@ class BaseBD2Task(BaseTask):
         ):
             self.info_set("当前阶段", "快速切换没反应，补点一次")
             if repress_quick_switch():
-                self.log_info("点了快速切换按钮没看到卡带选择页，按钮还在，补点一次。")
+                self.log_info("点击快速切换按钮后未进入卡带选择页，重试点击。")
         # Pressed but the page never showed (the game did not take the
         # click, YES-BD2 #23): the keys get their turn too.
         if quick_switch_opened and confirm_quick_switch_page():
@@ -2670,7 +2670,7 @@ class BaseBD2Task(BaseTask):
                 break
             if close_popup is not None and close_popup():
                 self.log_info("进卡带后有弹窗挡住，已先关掉再按快捷键。")
-            self.log_info(f"没认出快速切换按钮，第{press}次改按快捷键 {QUICK_SWITCH_KEY}。")
+            self.log_info(f"未识别出快速切换按钮，第 {press} 次改按快捷键 {QUICK_SWITCH_KEY}。")
             if not self.tap_key(QUICK_SWITCH_KEY, after_sleep=1.5):
                 break
             if confirm_quick_switch_page():
@@ -2800,12 +2800,12 @@ class BaseBD2Task(BaseTask):
             return TalkIconSighting(True, result.score, center)
 
         def click(x: float, y: float) -> None:
-            self.info_set("当前阶段", "点击F键感叹号，赶走跟随角色")
+            self.info_set("当前阶段", "点击 F 键感叹号以领取派遣")
             self.operate_click(x, y, after_sleep=0.0, name="跟随角色按钮")
 
         def press_key() -> None:
-            self.info_set("当前阶段", "点击没赶走跟随角色，改按F键")
-            self.log_info("箱庭：点了感叹号没赶走跟随角色，改按快捷键 F。")
+            self.info_set("当前阶段", "点击未生效，改按 F 键")
+            self.log_info("箱庭：点击感叹号未生效，改按快捷键 F。")
             self.tap_key(FIELD_FOLLOWERS_KEY)
 
         if gather_seconds > 0:
@@ -2835,12 +2835,12 @@ class BaseBD2Task(BaseTask):
         where = str(getattr(self, "name", "") or "箱庭")
         if outcome == FOLLOWERS_DISMISSED:
             mark_dismissed()
-            self.log_info(f"派遣：{where}按F键感叹号，跟随角色已领走（找了 {waited:.1f} 秒）。")
+            self.log_info(f"派遣：{where}触发 F 键感叹号，已领取派遣（等待 {waited:.1f} 秒）。")
         elif outcome == FOLLOWERS_STILL_VISIBLE:
-            self.log_info(f"派遣：{where}按了F键感叹号，图标仍在，没领到，继续原流程。")
+            self.log_info(f"派遣：{where}触发 F 键感叹号后图标仍在，跳过并继续原流程。")
             self._save_flow_diagnostic("field_followers_still_visible")
         elif outcome == FOLLOWERS_ABSENT:
-            self.log_info(f"派遣：{where}找了 {waited:.1f} 秒，F键上没出现感叹号。")
+            self.log_info(f"派遣：{where}等待 {waited:.1f} 秒后，F 键未出现感叹号提示。")
         self.note_dispatch(outcome, waited)
         return outcome
 
@@ -2858,7 +2858,7 @@ class BaseBD2Task(BaseTask):
         if outcome == field_followers.FOLLOWERS_DISMISSED:
             note = "派遣已领"
         elif outcome == field_followers.FOLLOWERS_STILL_VISIBLE:
-            note = "派遣按了没消失"
+            note = "派遣提示未消失"
         else:
             return  # nothing seen here: the day's record says it, the row stays quiet
         try:
@@ -3132,7 +3132,7 @@ class BaseBD2Task(BaseTask):
                     self.info_set("当前阶段", f"处理最近卡带{action_name}")
                     if presses.get(action_name):
                         # press_dismiss waits out the page's fade first.
-                        self.info_set("最近卡带特殊页面", f"{action_name}点了还在，再点一次")
+                        self.info_set("最近卡带特殊页面", f"点击{action_name}后界面未关闭，重试一次")
                     pressed = self.press_dismiss(  # 不用确认：页面还在会再点一次（最多两次）
                         max(0.0, min(1.0, point[0] / frame_width)),
                         max(0.0, min(1.0, point[1] / frame_height)),

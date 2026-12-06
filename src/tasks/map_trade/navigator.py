@@ -772,7 +772,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
                     continue
             self.task.sleep(interval)
         self.task.log_warning(
-            "跑商：还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上），"
+            "跑商：未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}/{HOME_DIMMED_P95_THRESHOLD:.0f}, ocr={last_gacha_text or '-'}。"
         )

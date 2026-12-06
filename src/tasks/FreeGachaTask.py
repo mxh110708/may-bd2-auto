@@ -137,7 +137,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         self.info_set("状态", "启动免费抽抽乐。")
         if not self._wait_for_home_confirmation("免费抽抽乐入口前主页确认"):
             self.info_set("状态", "免费抽抽乐入口前主页确认失败。")
-            self.log_info("免费抽抽乐：入口前还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上），不点击抽抽乐入口。")
+            self.log_info("免费抽抽乐：入口前未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），不点击抽抽乐入口。")
             return False
         if not self._enter_gacha_page():
             return self._fail_run("进入抽卡页")
@@ -795,7 +795,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
                 return False, text
             if still.still_for(frame, now) >= STUCK_SECONDS:
                 self.log_info(
-                    f"{section_name}：结果画面 {STUCK_SECONDS:.0f} 秒没有变化，也没认出结果页。"
+                    f"{section_name}：结果画面 {STUCK_SECONDS:.0f} 秒没有变化，也未识别出结果页。"
                 )
                 return False, text
             if now <= watch_until:

@@ -99,8 +99,8 @@ class BuildWorkflowTest(unittest.TestCase):
             '@("pip", "check", "--python", $pythonExecutable)',
             self.run_checks_script,
         )
-        self.assertIn('"ok-bd2-ruff-cache"', self.run_checks_script)
-        self.assertIn('"ok-bd2-pycache"', self.run_checks_script)
+        self.assertIn('"may-bd2-ruff-cache"', self.run_checks_script)
+        self.assertIn('"may-bd2-pycache"', self.run_checks_script)
         self.assertNotIn("exit 0", self.run_checks_script)
 
     def test_test_workflow_checks_complete_commit_attribution(self):

@@ -266,14 +266,14 @@ class Collector(SkillExecutionMixin):
                 if look_again:
                     self._status(
                         "卡带完成度",
-                        f"{card.card_id}隔天再看图示仍是完成，记为本周完成",
+                        f"{card.card_id}隔天再看图标仍是完成，记为本周完成",
                     )
                     self.progress.keep_badge_card(card.card_id)
                     continue
                 self._status(
                     "卡带完成度",
-                    f"{card.card_id}进入前图示显示吸取与压制均已完成，先记为完成，"
-                    "之后的游戏日会再看一次图示",
+                    f"{card.card_id}进入前图标显示吸取与压制均已完成，先记为完成，"
+                    "之后的游戏日会再看一次图标",
                 )
                 self.progress.mark_card_complete_from_badge(card.card_id, look_again=True)
                 self._badge_only.append(card.card_id)
@@ -283,7 +283,7 @@ class Collector(SkillExecutionMixin):
                 # The badges no longer say done: the earlier read was last
                 # week's picture.  Forget it and collect the card now.
                 self.task.log_warning(
-                    f"地图采集：{card.label}之前看图示记成完成，今天图示显示还没完成，现在跑。"
+                    f"地图采集：{card.label}之前看图标记成完成，今天图标显示还没完成，现在跑。"
                 )
                 self.progress.reset_card(card.card_id)
 
@@ -593,7 +593,7 @@ class Collector(SkillExecutionMixin):
                 # itself is run once more and judged by its badges then.
                 stopped = self._skip_card(
                     card,
-                    f"跑完后打不开快速切换页（{reopened.message}）",
+                    f"完成后打不开快速切换页（{reopened.message}）",
                     completed_this_run,
                 )
                 if stopped is not None:
@@ -730,8 +730,8 @@ class Collector(SkillExecutionMixin):
         if not cards:
             return ""
         return (
-            f"；{len(cards)}张卡带游戏图示显示本周已完成，没有进去跑，"
-            "之后的游戏日会再看一次图示，还没完成就会跑"
+            f"；{len(cards)}张卡带游戏图标显示本周已完成，没有进去跑，"
+            "之后的游戏日会再看一次图标，还没完成就会跑"
         )
 
     def _used_up_today(self) -> str:
@@ -991,7 +991,7 @@ class Collector(SkillExecutionMixin):
         from src.tasks.recovery import recover_to_home
 
         self.task.log_warning(
-            f"地图采集：{card.label}跳过后没认出回主页的路（{why}），改用通用退出再回主页。"
+            f"地图采集：{card.label}跳过后未识别出回主页的路（{why}），改用通用退出再回主页。"
         )
         try:
             return bool(recover_to_home(self.task))

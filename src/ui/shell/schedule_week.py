@@ -154,7 +154,7 @@ class _Disc(QWidget):
         self.avatar.set_account(account)
 
 
-ACCOUNT_MIME = "application/x-yes-bd2-account"
+ACCOUNT_MIME = "application/x-may-bd2-account"
 
 
 def _start_drag(source: QWidget, event, mime_type: str, data: str, action) -> None:

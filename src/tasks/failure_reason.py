@@ -20,14 +20,14 @@ import threading
 from src.tasks import problem_report
 
 # Nothing written at all: the frame in the summary is all there is.
-NO_REASON = "原因没有记录到，请看摘要里的游戏画面"
+NO_REASON = "未记录到具体原因，请查看摘要中的游戏画面"
 REASON_LIMIT = 60
 # Going home after the failure is not why it failed.
 _AFTER_FAILURE = ("恢复主页", "失败后")
 # The OCR's own note that a second look read the text says nothing about the
 # failure (player 2026-10-24: 「失败：OCR 快速狩猎主页抽抽乐 x1：第一次没读到，
 # 加边放大 1 倍后读到」 stood where 「未找到…选择金币航线」 belonged).
-_HOUSEKEEPING = re.compile(r"^OCR .*第一次没读到")
+_HOUSEKEEPING = re.compile(r"^OCR .*(?:第一次没读到|首次未识别)")
 _EMPTY_STATUS = {"", "-", "启动", "开始", "运行中"}
 _PUNCTUATION = "：:。.，, "
 

@@ -241,7 +241,7 @@ def results_text(results: dict[str, str]) -> str:
     for name, result in results.items():
         if name == HOME_KEY:
             if result == ROW_FAILED:
-                parts.append("没认出回到主页")
+                parts.append("未识别出回到主页")
             continue
         parts.append(f"{name}：{RESULT_WORDS.get(result, result)}")
     return "，".join(parts)
@@ -310,7 +310,7 @@ class DailySettleMixin(ClaimPageMixin):
         if outcome == CLAIM_NO_BUTTON:
             # The title was read but no button word under it: count it as
             # nothing to do, the way a grey button is, and say so.
-            self.log_info(f"{label}：这一行没读到按钮，当作没有可领的。")
+            self.log_info(f"{label}：这一行未识别到按钮，当作没有可领的。")
             return ROW_DONE
         return ROW_CLAIMED
 
@@ -406,8 +406,8 @@ class DailySettleMixin(ClaimPageMixin):
                     self.info_set(f"{row.label}结果", "按钮未亮起，无可领取")
                     self.log_info(f"{label}：按钮未亮起，无可领取，跳过。")
                 else:
-                    self.info_set(f"{row.label}结果", "没读到按钮")
-                    self.log_info(f"{label}：这一行没读到按钮，当作没有可领的。")
+                    self.info_set(f"{row.label}结果", "未识别到按钮")
+                    self.log_info(f"{label}：这一行未识别到按钮，当作没有可领的。")
             if len(verdicts) == len(rows):
                 break
             text = self._boxes_text(boxes)
@@ -489,7 +489,7 @@ class DailySettleMixin(ClaimPageMixin):
         return True
 
     def _save_settle_pictures(self, label: str, text: str = "") -> None:
-        """What 一键进行 gave (抽抽乐 too) goes to the 跑完的结算 page, like
+        """What 一键进行 gave (抽抽乐 too) goes to the 完成的结算 page, like
         the old free gacha's result (Leo 2026-12-03 「一键运行获得的物品也要
         截图起来 和旧版抽抽乐同理」).
 

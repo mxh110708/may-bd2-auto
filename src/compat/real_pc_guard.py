@@ -119,7 +119,6 @@ COMMAND_WORDS = (
     "clonedesktop",
     "browndust",
     "bd2starter",
-    "yes-bd2.exe",
     "maybd2auto.exe",
     "restart-computer",
     "stop-computer",
@@ -439,7 +438,6 @@ def protected_roots() -> list[Path]:
     """The installed tool, the 桌面分身 folder and the game's own settings."""
     local = Path(os.environ.get("LOCALAPPDATA") or Path.home())
     roots = [
-        local / "yes-bd2",
         local / "may-bd2-auto",
         local / "bd2-auto",
         Path.home() / "AppData" / "LocalLow" / "Gamfs",

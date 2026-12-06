@@ -388,7 +388,7 @@ def in_clone() -> bool:
 # where it is without searching. main.py takes it off sys.argv and keeps it
 # in CLONE_ENV, so a restart of the tool in the clone still knows.
 CLONE_FLAG = "--in-clone"
-CLONE_ENV = "OK_BD2_IN_CLONE"
+CLONE_ENV = "MAY_BD2_IN_CLONE"
 
 
 def launched_in_clone(environ=None) -> bool:
@@ -659,9 +659,7 @@ def update_viewer() -> None:
 
 
 def write_viewer_language() -> None:
-    """Tell the viewer the tool's language (zh_CN, zh_TW, ...): a 简中 player
-    could not read its 繁中 sign-in errors (player 2026-12-03).  A file, not
-    an argument, so an older viewer that was not rebuilt still starts."""
+    """向桌面分身传递当前界面语言（zh_CN 或 en_US）。"""
     try:
         from src.ui.quest_theme import _app_locale_name
 

@@ -370,7 +370,7 @@ class SellFlowMixin:
             return entries
         self._status("今天已卖过", "、".join(done))
         self.task.log_info(
-            f"卖：价目表没读到，{'、'.join(done)}今天已经卖过，不再去它们的商店。"
+            f"卖：价目表未识别到，{'、'.join(done)}今天已经卖过，不再去它们的商店。"
         )
         return [entry for entry in entries if entry.item not in sold]
 
@@ -635,7 +635,7 @@ class SellFlowMixin:
         names = ("顶级", "高级", "普通")
         counts = (owned.top, owned.middle, owned.low)
         have = "、".join(
-            f"{name}{'没读到' if item in unread else f'{count}本'}"
+            f"{name}{'未识别到' if item in unread else f'{count}本'}"
             for name, item, count in zip(names, CONTRACT_TIERS, counts)
         )
         if unread:
@@ -1273,7 +1273,7 @@ class SellFlowMixin:
                     break
             if not only_one:
                 self.task.log_warning(
-                    f"卖：【只卖1个的测试】{entry.item}按MIN后没读到已选1个，不出售。"
+                    f"卖：【只卖1个的测试】{entry.item}按MIN后未识别到已选1个，不出售。"
                 )
                 self._close_sale_dialog()
                 return None

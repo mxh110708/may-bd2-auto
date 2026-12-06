@@ -392,7 +392,7 @@ class SquareGoddessTask(BaseBD2Task):
         if not by_picture:
             slot = blind_slots.pop(0)
             number = LIFE_SLOT_NUMBERS[LIFE_SLOT_POINTS.index(slot)]
-            self.log_info(f"广场女神像：没认出广场卡带的图，改点生活玩法第{number}格。")
+            self.log_info(f"广场女神像：未识别出广场卡带的图，改点生活玩法第{number}格。")
         self.operate_click(*slot, after_sleep=0.0)
         # 卡带格点击被吞时选择页原样停住；连续数秒仍是同一页（类别仍高亮）才重点，
         # 页面一变就不再点，避免载入中重复操作。
@@ -538,13 +538,13 @@ class SquareGoddessTask(BaseBD2Task):
                         # The house (or its 「H」 badge) reads: a mouse press
                         # needs no front (#518, 定时启动 H never sent).
                         self.log_info(
-                            "广场女神像：没认出主页，但认到右上角主页按钮，"
+                            "广场女神像：未识别出主页，但认到右上角主页按钮，"
                             f"第{completed_home_clicks}次用鼠标点它。"
                         )
                         vision.click_client(house.center, frame.shape, after_sleep=1.0)  # 不用确认：外层循环接着看主页
                     else:
                         self.log_info(
-                            "广场女神像：没认出主页，也没认出广场按钮，"
+                            "广场女神像：未识别出主页，也未识别出广场按钮，"
                             f"第{completed_home_clicks}次改按快捷键 H 回主页。"
                         )
                         self.tap_key(SQUARE_HOME_KEY, after_sleep=1.0)
@@ -555,7 +555,7 @@ class SquareGoddessTask(BaseBD2Task):
             self.sleep(interval)
 
         self.log_info(
-            "广场女神像：还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上），"
+            "广场女神像：未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}, ocr={last_gacha_text or '-'}。"
         )
@@ -681,7 +681,7 @@ class SquareGoddessTask(BaseBD2Task):
         if navigation_result != GODDESS_NAVIGATION_CLICKED and self._prayer_prompt_steady():
             # A player's 1080p frame (2026-10-11): standing at the goddess with
             # 「向女神像许愿」 up, the daily row over the pink food truck unread.
-            self.log_info("广场女神像：没认出每日导航，但许愿提示已经在画面上，直接许愿。")
+            self.log_info("广场女神像：未识别出每日导航，但许愿提示已经在画面上，直接许愿。")
             navigation_result = GODDESS_NAVIGATION_CLICKED
         if navigation_result != GODDESS_NAVIGATION_CLICKED and self._wished_today():
             # The wish is once a day and its navigation hint disappears once
@@ -714,7 +714,7 @@ class SquareGoddessTask(BaseBD2Task):
                 "广场女神像：右边有任务列表的字但认不出女神像那一行，"
                 f"按 {GODDESS_ROW_KEY} 和点它平常的位置都没开始走，这次没有许愿。"
                 if not row_absent else
-                "广场女神像：每日导航没出现，按了也没开始走，而且画面已经不是广场，这次没有许愿。"
+                "广场女神像：每日导航未出现，按了也没开始走，而且画面已经不是广场，这次没有许愿。"
             )
             return False
         self.info_set("当前阶段", "等待并完成女神像许愿")
@@ -787,7 +787,7 @@ class SquareGoddessTask(BaseBD2Task):
             if point is not None or self._walk_banner_shown(text):
                 return True
             if motion.moving(frame):
-                self.log_info("广场女神像：没读到「自动移动中」，但画面一直在动，当作已经在走。")
+                self.log_info("广场女神像：未识别到「自动移动中」，但画面一直在动，当作已经在走。")
                 return True
             if monotonic() >= end_at:
                 return False

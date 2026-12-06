@@ -70,7 +70,7 @@ def free_cocktails_problem(text: object) -> str:
     """Why parse_free_cocktails gave nothing for ``text``, in the player's words."""
     raw = " ".join(str(text or "").split())
     if not raw:
-        return "右上角一个字都没读到"
+        return "右上角未识别到任何文字"
     match = re.search(r"(\d+)\s*[/／]\s*(\d+)", raw)
     if not match:
         return f"右上角读到「{raw[:30]}」，里面没有「数字/40」"

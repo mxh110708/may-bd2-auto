@@ -784,7 +784,7 @@ class EventRewardTask(_ClaimTaskBase):
         text = " ".join(_box_text(box) for box in self._roi_boxes(frame, None, f"{label}转完"))
         if not any(normalize_ocr_text(word) in text for word in SPIN_REWARD_WORDS):
             return False
-        self.info_set("转盘停止", "看到奖励视窗")
+        self.info_set("转盘停止", "看到奖励窗口")
         return True
 
     def _spin_did_nothing(self, before: tuple, label: str, word: str) -> bool:

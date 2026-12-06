@@ -110,7 +110,7 @@ def sound_at(level: int, folder: Path | None = None) -> Path | None:
     if level >= 100:
         return SOUND
     folder = Path(tempfile.gettempdir()) if folder is None else folder
-    target = folder / f"yes-bd2-player-call-{level}.wav"
+    target = folder / f"may-bd2-auto-player-call-{level}.wav"
     try:
         if target.is_file() and target.stat().st_mtime >= SOUND.stat().st_mtime:
             return target

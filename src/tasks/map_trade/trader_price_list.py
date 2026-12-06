@@ -320,7 +320,7 @@ class PriceListMixin:
                 rows = self._settled_rows()
                 if page and not rows:
                     # Every row so far was at 120%: the rows below may be too.
-                    self.task.log_warning("卖：价目表翻页后没读到内容，改为逐个商店查找。")
+                    self.task.log_warning("卖：价目表翻页后未识别到内容，改为逐个商店查找。")
                     return None
                 if page and not _shares_row(rows, seen):
                     # No row in common with the page before: the list may have
@@ -340,7 +340,7 @@ class PriceListMixin:
                 unread = [name for name, at_max in rows if at_max is None]
                 if unread:
                     self.task.log_info(
-                        f"卖：价目表没读到{'、'.join(unread)}今天的涨幅，仍去商店看它是不是↑120%。"
+                        f"卖：价目表未识别到{'、'.join(unread)}今天的涨幅，仍去商店看它是不是↑120%。"
                     )
                 listed = "、".join(
                     f"{n}{'↑120' if m else ('↑?' if m is None else '')}" for n, m in rows

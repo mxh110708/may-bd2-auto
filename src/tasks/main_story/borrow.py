@@ -12,7 +12,7 @@ keys from under it.  Measured 2026-11-07, game under a test window, M key: 8 of
 8 landed both ways; sampling the screen, 324 frames showed the game unpinned,
 0 pinned; the window came back and lost its pin 8 of 8 times.
 
-The player's mouse comes first (「那最少滑鼠要可以」): nothing is borrowed while it
+The player's mouse comes first (「那最少鼠标要可以」): nothing is borrowed while it
 moves or a button is held, so a drag or a click is never cut in two.  The
 keyboard is not waited for (「键盘不管」).  The cursor is watched, not
 GetLastInputInfo: on Leo's PC some program resets that every second.

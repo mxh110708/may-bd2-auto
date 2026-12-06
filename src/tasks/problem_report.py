@@ -92,11 +92,11 @@ PROBLEM_ENDS = (FAILED, ABORTED, STOPPED, ERROR)
 
 ENDED_TEXT = {
     DONE: "全部完成",
-    FAILED: "有项目失败",
-    ABORTED: "中途停了",
+    FAILED: "部分任务失败",
+    ABORTED: "运行中断",
     STOPPED: "手动停止",
-    ERROR: "出错停了",
-    SETUP: "没有开始跑",
+    ERROR: "运行异常",
+    SETUP: "未启动",
 }
 
 _lock = threading.RLock()

@@ -23,8 +23,6 @@ from src.tasks.MapTradeTask import (
     TRADE_OCR_THRESHOLD_KEY,
     TRADE_VISION_THRESHOLD_KEY,
     MapTradeTask,
-    _migrate_collection_config,
-    _trade_section_migration_values,
 )
 
 
@@ -216,53 +214,6 @@ class MapTradeConfigTest(unittest.TestCase):
             "使用出售白名单", "出售白名单", "使用出售黑名单", "出售黑名单",
         ):
             self.assertNotIn(removed, trade.default_config)
-
-    def test_legacy_trade_switches_migrate_to_three_sections(self):
-        self.assertEqual(
-            {"买": False, "卖": True},
-            _trade_section_migration_values(
-                {
-                    "执行跑商": True,
-                    "低价进货": False,
-                    "最高价出售": True,
-                    "制作利润料理": False,
-                }
-            ),
-        )
-        self.assertEqual(
-            {"买": False, "卖": False},
-            _trade_section_migration_values(
-                {
-                    "执行跑商": False,
-                    "低价进货": True,
-                    "最高价出售": True,
-                    "制作利润料理": True,
-                }
-            ),
-        )
-
-    def test_legacy_combined_config_seeds_weekly_card(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            target = Path(temp_dir) / "MapCollectionTask.json"
-            legacy = {
-                "启用": False,
-                "执行地图采集": False,
-                "跑图跑商识图阈值": 0.83,
-                "跑图跑商 OCR 阈值": 0.31,
-                "加载页面等待秒数": 61.0,
-                "卡带单步重试次数": 4,
-            }
-            with patch.object(map_trade_task_module, "_config_path", return_value=target):
-                _migrate_collection_config(legacy)
-
-            migrated = json.loads(target.read_text(encoding="utf-8"))
-            # The old off switches are not carried over (Leo 2026-11-05).
-            self.assertNotIn("启用", migrated)
-            self.assertNotIn("执行地图采集", migrated)
-            self.assertEqual(0.83, migrated[MAP_VISION_THRESHOLD_KEY])
-            self.assertEqual(0.31, migrated[MAP_OCR_THRESHOLD_KEY])
-            self.assertEqual(61.0, migrated["加载页面等待秒数"])
-            self.assertEqual(4, migrated["卡带单步重试次数"])
 
     def test_unreadable_price_table_keeps_the_saved_unticks(self):
         # 2026-10-09 review: a price table that cannot be read at start (an

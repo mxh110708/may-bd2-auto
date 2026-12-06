@@ -39,12 +39,8 @@ QUICK_HUNT_TARGET_DEFAULTS = {
     "史莱姆双倍时": "史莱姆",
     "都双倍时": "金币",
 }
-# The settings these four replace (still read once from an old config file).
-QUICK_HUNT_LEGACY_TARGET_KEYS = ("快速狩猎双倍策略", "快速狩猎资源倾向")
 
-# Which cave the torches go to (Leo 2026-10-20: 「要开放可以让用户选择自己想要
-# 刷的属性，且更新后先预设一样刷最少的」).  最少 = the element held least, read
-# from the counts beside the cave list, as before.
+# 圣石洞穴目标属性，默认「最少」表示自动刷取当前库存最少的属性。
 QUICK_HUNT_STONE_KEY = "圣石属性"
 QUICK_HUNT_STONE_LEAST = "最少"
 QUICK_HUNT_STONE_ELEMENTS = ("火", "水", "风", "光", "暗")
@@ -72,24 +68,6 @@ QUICK_HUNT_CHILD_CONFIG_KEYS = (
 
 QUICK_HUNT_CONFIG_KEYS = ("执行快速狩猎", *QUICK_HUNT_CHILD_CONFIG_KEYS)
 
-
-def quick_hunt_targets_from_legacy(legacy: dict) -> dict[str, str]:
-    """The four target settings that run as a saved 双倍策略/资源倾向 did.
-
-    Empty when the file already has the new settings or never had the old ones.
-    """
-    if any(key in legacy for key in QUICK_HUNT_TARGET_DEFAULTS):
-        return {}
-    if not any(key in legacy for key in QUICK_HUNT_LEGACY_TARGET_KEYS):
-        return {}
-    if legacy.get("快速狩猎双倍策略") == "忽视双倍":
-        return {key: "金币" for key in QUICK_HUNT_TARGET_DEFAULTS}
-    preferred = "史莱姆" if legacy.get("快速狩猎资源倾向") == "经验" else "金币"
-    return {
-        "金币双倍时": "金币",
-        "史莱姆双倍时": "史莱姆",
-        "都双倍时": preferred,
-    }
 
 def quick_hunt_cost(text: str) -> int | None:
     """The cost on the start button ("狩猎●6", "狩猎 84")."""
@@ -337,7 +315,7 @@ def _miss_reason(name: str, seen: str, frame) -> str:
     reason = (
         f"「{name}」没按：那一区读到的字是「{words}」，不是要按的字"
         if words
-        else f"「{name}」没按：那一区一个字都没读到"
+        else f"「{name}」没按：那一区一个字都未识别到"
     )
     height, width = (getattr(frame, "shape", None) or (0, 0))[:2]
     if 0 < height < 1080:
@@ -714,7 +692,7 @@ class QuickHuntFeatureMixin:
             self.sleep(interval)
 
         self.log_info(
-            "快速狩猎：还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上），"
+            "快速狩猎：未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}/{self._home_p95_threshold():.0f}, "
             f"ocr={last_gacha_text or '-'}。"
@@ -812,7 +790,7 @@ class QuickHuntFeatureMixin:
 
         target = self._quick_hunt_rice_target()
         if target is None:
-            self._status_set("快速狩猎米饭", "没认出双倍标记")
+            self._status_set("快速狩猎米饭", "未识别出双倍标记")
             return False
         if target == "狩猎场":
             result = self._quick_hunt_run_hunting_ground()
@@ -879,7 +857,7 @@ class QuickHuntFeatureMixin:
         if not re.search(QUICK_HUNT_MENU_PATTERN, self._normalize_text(seen)):
             self._quick_hunt_log_screen("没看到狩猎菜单，没按狩猎场")
             return False
-        self.log_info("快速狩猎：没认出狩猎场字样，按它的固定位置。")
+        self.log_info("快速狩猎：未识别出狩猎场字样，按它的固定位置。")
         self._click_reference(*QUICK_HUNT_HUNTING_GROUND_POINT, after_sleep=0.8)  # 不用确认：视窗读地图
         return True
 
@@ -906,10 +884,10 @@ class QuickHuntFeatureMixin:
         case = self._quick_hunt_double_case()
         if case is None:
             self.log_info(
-                "快速狩猎：没认出金币和史莱姆航线的双倍标记（游戏里一定有一条双倍），"
+                "快速狩猎：未识别出金币和史莱姆航线的双倍标记（游戏里一定有一条双倍），"
                 "米饭先不打。"
             )
-            self._quick_hunt_log_screen("没认出双倍标记")
+            self._quick_hunt_log_screen("未识别出双倍标记")
             return None
         key = QUICK_HUNT_TARGET_KEYS[case]
         target = str(self.config.get(key, QUICK_HUNT_TARGET_DEFAULTS[key]) or "")
@@ -1045,7 +1023,7 @@ class QuickHuntFeatureMixin:
             self._quick_hunt_close_reward(stage)
             return
         if self._quick_hunt_dialog_visible(stage):
-            self.log_info("快速狩猎：快速狩猎视窗还开着，先取消再找圣石洞穴。")
+            self.log_info("快速狩猎：快速狩猎窗口还开着，先取消再找圣石洞穴。")
             self._quick_hunt_cancel_dialog(stage)
             return
         popup = self._quick_hunt_ocr_text(
@@ -1060,7 +1038,7 @@ class QuickHuntFeatureMixin:
         """One log line with the words on screen, so a 问题摘要 shows where it was."""
         text = self._quick_hunt_ocr_text(self.capture_frame(), None, name="快速狩猎当时画面")
         words = " ".join(str(text or "").split())
-        self.log_info(f"快速狩猎：{what}，当时画面读到「{words[:50] or '没读到字'}」。")
+        self.log_info(f"快速狩猎：{what}，当时画面读到「{words[:50] or '未识别到文字'}」。")
 
     def _quick_hunt_click_adventure(self, resource: str) -> bool:
         pattern = QUICK_HUNT_ADVENTURE_LABEL_PATTERNS.get(resource)
@@ -1174,7 +1152,7 @@ class QuickHuntFeatureMixin:
             )
             return False
         outcome = self.press_and_confirm(
-            f"快速狩猎：{stage}打开快速狩猎视窗",
+            f"快速狩猎：{stage}打开快速狩猎窗口",
             lambda: self._quick_hunt_click_ocr(
                 [r"快速狩猎"],
                 QUICK_HUNT_BUTTON_ROI,
@@ -1188,7 +1166,7 @@ class QuickHuntFeatureMixin:
         )
         if not outcome:
             self.log_warning(
-                f"快速狩猎：{stage}按了「快速狩猎」{outcome.presses}次都没看到快速狩猎视窗，"
+                f"快速狩猎：{stage}按了「快速狩猎」{outcome.presses}次都没看到快速狩猎窗口，"
                 f"这一项先不做。{self._quick_hunt_dialog_seen()}"
             )
         return bool(outcome)
@@ -1211,12 +1189,12 @@ class QuickHuntFeatureMixin:
 
         frame = self.capture_frame()
         label = self._quick_hunt_ocr_text(
-            frame, QUICK_HUNT_FREE_LABEL_ROI, name=f"{stage}-视窗确认-仅使用免费"
+            frame, QUICK_HUNT_FREE_LABEL_ROI, name=f"{stage}-窗口确认-仅使用免费"
         )
         if "仅使用免费" in self._normalize_text(label):
             return True
         buttons = self._quick_hunt_ocr_text(
-            frame, QUICK_HUNT_COUNT_ROI, name=f"{stage}-视窗确认-次数"
+            frame, QUICK_HUNT_COUNT_ROI, name=f"{stage}-窗口确认-次数"
         )
         # Kept for the failure line, so a player's log says what was shown.
         self._quick_hunt_dialog_last_read = (frame, label, buttons)
@@ -1227,7 +1205,7 @@ class QuickHuntFeatureMixin:
 
         last = getattr(self, "_quick_hunt_dialog_last_read", None)
         if last is None:
-            return "当时画面没读到字。"
+            return "当时画面未识别到文字。"
         frame, label, buttons = last
         place = self._quick_hunt_current_map_context(frame)
         return (
@@ -1406,9 +1384,9 @@ class QuickHuntFeatureMixin:
             if counts is not None:
                 self.log_info("快速狩猎：右上的圣石栏原本收起来了，已点开并读到数量。")
         if counts is None:
-            seen = " / ".join(self._quick_hunt_stone_seen) or "没读到数字"
+            seen = " / ".join(self._quick_hunt_stone_seen) or "未识别到数字"
             if unfolded:
-                why = "右上的圣石栏原本收起来了，点开后还是没读到。"
+                why = "右上的圣石栏原本收起来了，点开后还是未识别到。"
             elif not self._quick_hunt_stone_seen:
                 why = "右上一个数字都没有，圣石栏可能收起来了。"
             else:

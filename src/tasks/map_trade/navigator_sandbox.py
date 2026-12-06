@@ -860,7 +860,7 @@ class SandboxNavigationMixin:
         self._status(
             "箱庭技能组切换",
             (
-                "技能组2已选中，点击技能组1预设中心"
+                "技能组2已选中，点击技能组1默认中心"
                 f"({SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER[0]}"
                 f",{SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER[1]})"
             ),
@@ -1935,7 +1935,7 @@ class SandboxNavigationMixin:
                 # Why, in the player's words (Leo 2026-10-24 「错误要写原因 不要写读不到」).
                 why = (
                     "区域地图上找不到传送阵图标（这张地图可能没有已开启的传送阵，"
-                    "或被别的图示盖住）"
+                    "或被别的图标盖住）"
                     if ever_confirmed
                     else "点小地图后没看到区域地图（地图没打开，或标题和底栏都没对上）"
                 )
@@ -2092,7 +2092,7 @@ class SandboxNavigationMixin:
         else:
             return False
         self._status("导航状态", f"点传送阵后大地图自己关了，{sign}：当作已经走起来")
-        self._log_info(f"跑图：点了区域地图上的传送阵，没读到「自动移动中」，但地图自己关了、{sign}，当作已经在走。")
+        self._log_info(f"跑图：点了区域地图上的传送阵，未识别到「自动移动中」，但地图自己关了、{sign}，当作已经在走。")
         return True
 
     def _circle_under_other_icon(self, frame: np.ndarray) -> tuple[bool, bool] | None:
@@ -2116,10 +2116,10 @@ class SandboxNavigationMixin:
             return None
         icon = self._icon_under_label(frame, label)
         if icon is None:
-            self._status("导航状态", f"地图上没读到「{label}」，不点别的图示")
+            self._status("导航状态", f"地图上未识别到「{label}」，不点别的图标")
             return None
-        self._status("导航状态", f"传送阵被「{label}」盖住，点它的图示")
-        self.task.log_info(f"跑图：区域地图上的传送阵被「{label}」的图示盖住，点那个图示。")
+        self._status("导航状态", f"传送阵被「{label}」盖住，点它的图标")
+        self.task.log_info(f"跑图：区域地图上的传送阵被「{label}」的图标盖住，点那个图标。")
         self.vision.click_client(
             icon.center,
             frame.shape,
@@ -2152,8 +2152,8 @@ class SandboxNavigationMixin:
         )
         if entry is None:
             return None
-        self._status("导航状态", f"区域地图上找不到传送阵的图示，改用≡菜单的「{entry}」走过去")
-        self.task.log_info(f"跑图：区域地图上认不出盖住传送阵的图示，改用≡菜单的「{entry}」走到传送阵旁。")
+        self._status("导航状态", f"区域地图上找不到传送阵的图标，改用≡菜单的「{entry}」走过去")
+        self.task.log_info(f"跑图：区域地图上认不出盖住传送阵的图标，改用≡菜单的「{entry}」走到传送阵旁。")
         self._close_confirmed_map_page(
             {MapPageMode.SANDBOX_LARGE_MAP},
             timeout=SANDBOX_NAVIGATION_CONFIRM_TIMEOUT,
@@ -2206,7 +2206,7 @@ class SandboxNavigationMixin:
             try:
                 boxes = self.vision.ocr_boxes(
                     frame,
-                    "区域地图图示名",
+                    "区域地图图标名",
                     relative_roi=AREA_MAP_LABELS_RELATIVE_ROI,
                     ocr_scale=scale,
                 )
@@ -2259,7 +2259,7 @@ class SandboxNavigationMixin:
         place = walk_text.split("移动中", 1)[1].lstrip(":：")
         if not place or "魔法阵" in place or place in label or label in place:
             return "walk"
-        self._status("导航状态", f"点图示后走向「{place}」，不是传送阵，马上停下")
+        self._status("导航状态", f"点图标后走向「{place}」，不是传送阵，马上停下")
         return "other"
 
     @staticmethod
@@ -2320,8 +2320,8 @@ class SandboxNavigationMixin:
         tap_key = getattr(self.task, "tap_key", None)
         if not callable(tap_key) or not self._field_keycaps_shown():
             return False
-        self._status("导航状态", f"走到传送阵后没认出交互手势，改按快捷键 {INTERACT_KEY}")
-        self.task.log_info(f"跑图：走到传送阵后没认出交互手势，改按快捷键 {INTERACT_KEY}。")
+        self._status("导航状态", f"走到传送阵后未识别出交互手势，改按快捷键 {INTERACT_KEY}")
+        self.task.log_info(f"跑图：走到传送阵后未识别出交互手势，改按快捷键 {INTERACT_KEY}。")
         return bool(tap_key(INTERACT_KEY, after_sleep=TELEPORT_INTERACTION_CLICK_DELAY))
 
     def open_teleport_map_from_sandbox(self) -> NavigationResult:
@@ -2366,13 +2366,13 @@ class SandboxNavigationMixin:
         tap_key = getattr(self.task, "tap_key", None)
         if tap_key is None:
             return opened
-        self._status("导航状态", f"狩猎场没认出交互手势，改按快捷键 {INTERACT_KEY}")
-        self.task.log_info(f"跑图：狩猎场没认出传送阵交互手势，改按快捷键 {INTERACT_KEY}。")
+        self._status("导航状态", f"狩猎场未识别出交互手势，改按快捷键 {INTERACT_KEY}")
+        self.task.log_info(f"跑图：狩猎场未识别出传送阵交互手势，改按快捷键 {INTERACT_KEY}。")
         if not tap_key(INTERACT_KEY, after_sleep=TELEPORT_INTERACTION_CLICK_DELAY):
             return NavigationResult(
                 False,
                 ScreenState.SANDBOX,
-                f"狩猎场没认出交互手势，快捷键 {INTERACT_KEY} 没能发送（游戏窗口不在最前面）",
+                f"狩猎场未识别出交互手势，快捷键 {INTERACT_KEY} 没能发送（游戏窗口不在最前面）",
             )
         pressed = self._wait_for_sandbox_map_open(
             f"快捷键{INTERACT_KEY}",
@@ -2399,7 +2399,7 @@ class SandboxNavigationMixin:
         return NavigationResult(
             False,
             pressed.state,
-            f"狩猎场没认出交互手势，按 {INTERACT_KEY} 后也没打开传送阵地图：{pressed.message}",
+            f"狩猎场未识别出交互手势，按 {INTERACT_KEY} 后也没打开传送阵地图：{pressed.message}",
             map_page_mode=pressed.map_page_mode,
         )
 
@@ -3267,7 +3267,7 @@ class SandboxNavigationMixin:
             # hid what was really read (2026-10-31).
             (
                 f"传送阵地图左右翻页都未找到{target.title}（各页读到："
-                + ("、".join(f"「{text}」" for text in seen) or "没读到字")
+                + ("、".join(f"「{text}」" for text in seen) or "未识别到文字")
                 + "）"
             ),
         )
@@ -3609,7 +3609,7 @@ class SandboxNavigationMixin:
                 ScreenState.SANDBOX,
                 circles_not_open_message(target.title),
             )
-        where = getattr(self, "_last_position_header", None) or "没读到"
+        where = getattr(self, "_last_position_header", None) or "未识别到"
         return NavigationResult(
             False,
             ScreenState.SANDBOX,
@@ -3643,8 +3643,8 @@ class SandboxNavigationMixin:
                 normalize_text(detection.header_text or "")
             ):
                 return False
-            self._status("导航状态", "传送页还开着（没认出是哪一种），按 Esc 关掉")
-            self.task.log_info("跑图：传送页还开着挡住了场景（没认出是哪一种传送页），按 Esc 关掉。")
+            self._status("导航状态", "传送页还开着（未识别出是哪一种），按 Esc 关掉")
+            self.task.log_info("跑图：传送页还开着挡住了场景（未识别出是哪一种传送页），按 Esc 关掉。")
             tap_escape(after_sleep=SANDBOX_MAP_SETTLE_SECONDS)
             return True
         self._status("导航状态", "传送页还开着挡住了场景，先关掉")
@@ -3846,14 +3846,14 @@ class SandboxNavigationMixin:
         self._log_info(
             "跑图：点了画面上的传送阵，画面没动（键盘移动），改用方向键走过去。"
             if walked == "still"
-            else "跑图：点了画面上的传送阵，走完了手势还没出现，用方向键补几步。"
+            else "跑图：点了画面上的传送阵，走完了手势还未出现，用方向键补几步。"
         )
         if self._walk_keys_to_circle_in_view():
             if self._map_page_marks(self.vision.capture()):
                 return self._use_page_opened_by_itself("方向键走到画面上的传送阵")
             return self._open_circle_page("方向键走到画面上的传送阵")
         self._status("导航状态", "没走到画面上的传送阵，改用区域地图")
-        self._log_info("跑图：方向键也没走到画面上的传送阵（手势没出现），改用区域地图找传送阵。")
+        self._log_info("跑图：方向键也没走到画面上的传送阵（手势未出现），改用区域地图找传送阵。")
         self._field_clean_after_walk_try()
         return None
 
@@ -3982,7 +3982,7 @@ class SandboxNavigationMixin:
 
     def _travel_to_hunting_ground(self) -> str | None:
         """≡ menu -> 狩猎场, or the town NPC 艾琳 when the menu lists no 狩猎场
-        (Leo 2026-09-30: "选单没有狩猎场 就一律直接传去艾琳").  The entry
+        (Leo 2026-09-30: "菜单没有狩猎场 就一律直接传去艾琳").  The entry
         travelled to, or None."""
         return self._travel_via_nav_menu(HUNTING_GROUND_NAV_ENTRY, TOWN_NPC_NAV_ENTRY)
 
@@ -4038,7 +4038,7 @@ class SandboxNavigationMixin:
         if not in_field:
             self._nav_button_miss = (
                 "画面上看不到地图界面的按键提示（C、H、M、Q 至少要看到两个），"
-                "可能被别的画面或视窗盖住"
+                "可能被别的画面或窗口盖住"
             )
             return False
         self._status("小地图导航", "模板未命中，已确认在箱庭，点击标定位置")
@@ -4093,7 +4093,7 @@ class SandboxNavigationMixin:
                 break
         if choice is None:
             seen = getattr(self, "_nav_menu_seen", "")
-            self._nav_failure = f"≡菜单里没读到{wanted}" + (f"，读到：{seen}" if seen else "，什么字都没读到")
+            self._nav_failure = f"≡菜单里未识别到{wanted}" + (f"，读到：{seen}" if seen else "，什么字都未识别到")
             self.task.log_warning(f"跑图：导航菜单里没有{wanted}（读到：{seen or '-'}）。")
             return None
         entry, point, shape = choice
@@ -4120,7 +4120,7 @@ class SandboxNavigationMixin:
             failure_message=f"前往{entry}后未确认箱庭",
         ).success
         if not arrived:
-            self._nav_failure = f"前往{entry}后没认出地图画面"
+            self._nav_failure = f"前往{entry}后未识别出地图画面"
             return None
         # An NPC entry walks on to the NPC after the loading screen.
         self._wait_auto_move_finished(SANDBOX_NAVIGATION_WALK_TIMEOUT)
@@ -4709,7 +4709,7 @@ class SandboxNavigationMixin:
         self.last_loading_title = ""  # only this trip's loading screen counts
         if not self._travel_via_nav_menu(npc):
             why = getattr(self, "_nav_failure", "") or "没传出去"
-            self._npc_trip_failure = f"经≡选单的{npc}没传出去：{why}"
+            self._npc_trip_failure = f"经≡菜单的{npc}没传出去：{why}"
             return False
         if card.card_id in NPC_TRIP_IS_TOWN_CARD_IDS and target.key == card.targets[0].key:
             self._status("导航状态", f"经{npc}到{target.title}（传到{npc}就是这里，不再读地图名）")
@@ -4723,7 +4723,7 @@ class SandboxNavigationMixin:
         header = getattr(self, "_last_position_header", None)
         self._npc_trip_failure = (
             f"经{npc}传送后，区域地图"
-            + (f"读到「{header}」，不是{target.title}" if header else "没打开或没读到地名")
+            + (f"读到「{header}」，不是{target.title}" if header else "没打开或未识别到地名")
         )
         return False
 
@@ -4846,9 +4846,9 @@ class SandboxNavigationMixin:
         the ≡ menu's 艾琳 (she stands in the town) before the card is skipped
         (Leo 2026-10-31 「还有没有办法不会再出错」)."""
         town = card.targets[0]
-        self._status("导航状态", f"{failed.message}，关掉传送阵地图，改用≡选单的{TOWN_NPC_NAV_ENTRY}回{town.title}")
+        self._status("导航状态", f"{failed.message}，关掉传送阵地图，改用≡菜单的{TOWN_NPC_NAV_ENTRY}回{town.title}")
         self.task.log_info(
-            f"跑图：传送阵地图没认出{town.title}，改用小地图≡选单找{TOWN_NPC_NAV_ENTRY}回主城。"
+            f"跑图：传送阵地图未识别出{town.title}，改用小地图≡菜单找{TOWN_NPC_NAV_ENTRY}回主城。"
         )
         self._close_area_map(context)
         if self._npc_trip_reached(card, TOWN_NPC_NAV_ENTRY, town):
@@ -4859,7 +4859,7 @@ class SandboxNavigationMixin:
         return NavigationResult(
             False,
             failed.state,
-            f"{failed.message}；改用≡选单的{TOWN_NPC_NAV_ENTRY}也没回到{town.title}（{why}）",
+            f"{failed.message}；改用≡菜单的{TOWN_NPC_NAV_ENTRY}也没回到{town.title}（{why}）",
             map_page_mode=failed.map_page_mode,
         )
 

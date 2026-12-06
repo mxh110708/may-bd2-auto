@@ -86,7 +86,7 @@ class BargainLoopTask(MapAutomationTaskBase):
         )
         self.config_description.update(
             {
-                LOOP_COUNT_KEY: "找商人 → 砍价 → 关闭商店 算一次；会跑完设定的次数。",
+                LOOP_COUNT_KEY: "找商人 → 砍价 → 关闭商店 算一次；会完成设定的次数。",
             }
         )
         self.config_type.update(

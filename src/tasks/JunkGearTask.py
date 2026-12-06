@@ -1,4 +1,4 @@
-"""Enhance freshly acquired junk gear to +7 with auto-dismantle (烂装处理).
+"""Enhance freshly acquired junk gear to +7 with auto-dismantle (低星装备处理).
 
 Flow calibrated on the 简体 client, 2026-09-26, from the user's demonstration:
 bag → equipment → sort by acquisition time (newest first) → open each new
@@ -697,7 +697,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         2026-10-11 「没有解到 就去像周常那样 做一件n装 强化后分解」)."""
         self.info_set("当前阶段", "制作 N 装备分解")
         # A batch cancelled in 强化设置 is not "no junk": say what stopped it
-        # (player 2026-11-29 read 「没有分解到烂装」 with junk on screen).
+        # (player 2026-11-29 read 「没有分解到低星装备」 with junk on screen).
         left = self.__dict__.get("_junk_left", "")
         why = f"（{left}）" if left else ""
         self.log_info(
@@ -1294,7 +1294,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
                             again, wanted, stars, owners, again_text, five_star_sr=five_star_sr
                         )
                         if again is not None
-                        else (False, "第二次没读到详情")
+                        else (False, "第二次未识别到详情")
                     )
             report.append(f"{label}:{'可分解' if verdict else '保留'}[{reason}]")
             if verdict:
@@ -1588,7 +1588,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
                 if seen_result:
                     self.log_info(f"{LABEL}：已强化并分解 {planned} 件。")
                 else:
-                    self.log_info(f"{LABEL}：没读到强化结果，点一下空白处后已回到背包。")
+                    self.log_info(f"{LABEL}：未识别到强化结果，点一下空白处后已回到背包。")
                 return True
             waited = monotonic() - started
             if not seen_result and not blind_tap and waited >= RESULT_BLIND_TAP_SECONDS:

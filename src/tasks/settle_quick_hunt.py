@@ -1,7 +1,7 @@
 """快速狩猎 on the 每日结算 page (game update 2026-12-03).
 
 Leo 12-03: 「照理来说已经不用进餐厅 和 狩猎场画面了吧」, 「先点三条线 看数字
-然后选好下面一键进行」, 「难度要让用户选 预设都极难」.  The page's first four
+然后选好下面一键进行」, 「难度要让用户选 默认都极难」.  The page's first four
 rows are the hunts, each with its own ☰ settings window:
 
     狩猎场      9.守山人休息处·中游   ☰   0次  MIN -10 +10 MAX   狩猎
@@ -561,13 +561,13 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
         try:
             anchored = anchored_titles(self.capture_frame(), titles)
         except Exception as exc:  # a read problem only keeps the OCR rows
-            self.log_info(f"快速狩猎：找☰图示出错（{exc}），用标题位置。")
+            self.log_info(f"快速狩猎：找☰图标出错（{exc}），用标题位置。")
             return titles
         moved = {
             label: round(anchored[label] - y) for label, y in titles.items() if abs(anchored[label] - y) >= 3
         }
         if moved:
-            self.log_info(f"快速狩猎：照☰图示修正行位置 {moved}。")
+            self.log_info(f"快速狩猎：照☰图标修正行位置 {moved}。")
         return anchored
 
     def _settle_hunt_locked(self, titles: dict[str, float]) -> set[str]:
@@ -694,8 +694,8 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
         case = double_case(doubled)
         if case is None:
             # One of the two is always doubled (Leo 2026-10-12 「不会没有双倍」).
-            self.log_info("快速狩猎：哥布林遗迹和史莱姆王国都没认出 +100%，米饭先不打。")
-            self._note_why("每日结算上没认出哥布林遗迹/史莱姆王国的 +100%")
+            self.log_info("快速狩猎：哥布林遗迹和史莱姆王国都未识别出 +100%，米饭先不打。")
+            self._note_why("每日结算上未识别出哥布林遗迹/史莱姆王国的 +100%")
             self._save_flow_diagnostic("settle_quick_hunt_no_double")
             return None
         key = QUICK_HUNT_TARGET_KEYS[case]
@@ -808,12 +808,12 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
         黑暗 shown, 火 above out of sight), so it is searched up AND down."""
         element = self._quick_hunt_stone_element()  # the setting, or the least held
         if element is None:
-            return "圣石数量没读到，不知道打哪个洞穴"
+            return "圣石数量未识别到，不知道打哪个洞穴"
         box, seen = self._settle_find_cave(element)
         if box is None:
             self.log_info(
                 f"{label}：洞穴列表上下都找过，没找到{element}属性洞穴"
-                f"（看到：{'、'.join(seen) or '没读到洞穴名'}）。"
+                f"（看到：{'、'.join(seen) or '未识别到洞穴名'}）。"
             )
             return f"圣石洞穴列表里没找到{element}属性洞穴"
         y = float(box.y) + float(box.height) / 2
@@ -911,8 +911,8 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
         count = self._settle_row_count(title_y)
         resource = "火把" if row is CRYSTAL else "米饭"
         if count is None:
-            self.log_info(f"{label}：按了 MAX，没读到次数。")
-            self._note_why(f"{row.label}按了 MAX 没读到次数")
+            self.log_info(f"{label}：按了 MAX，未识别到次数。")
+            self._note_why(f"{row.label}按了 MAX 未识别到次数")
             return None
         if not outcome or count == 0:
             self._status_set(f"快速狩猎{resource}", "0，跳过")

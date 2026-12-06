@@ -733,7 +733,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         frame = self.capture_frame()
         self._save(frame)
         message = (
-            "无限抽抽乐：没认出结果页的 10 张卡，没有再抽（怕把好结果抽掉）。"
+            "无限抽抽乐：未识别出结果页的 10 张卡，没有再抽（怕把好结果抽掉）。"
             "请停在特别无限抽抽乐的结果页再开始。"
         )
         self.info_set("状态", message)

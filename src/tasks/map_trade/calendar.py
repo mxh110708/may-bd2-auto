@@ -276,7 +276,7 @@ class PriceCalendarClient:
         return tuple(values)
 
     def _fetch(self, url: str, etag: str = "") -> tuple[LoadedCalendar, bytes, str]:
-        headers = {"User-Agent": "ok-bd2-price-calendar/1"}
+        headers = {"User-Agent": "may-bd2-auto-price-calendar/1"}
         if etag:
             headers["If-None-Match"] = etag
         request = urllib.request.Request(url, headers=headers)

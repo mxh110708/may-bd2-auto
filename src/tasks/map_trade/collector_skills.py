@@ -615,7 +615,7 @@ class SkillExecutionMixin:
             self._status("技能组切换", f"{names}在第{group}组，换到第{group}组跑")
             self.task.log_info(
                 f"地图采集：{names}不在第{current}组，在第{group}组，换到第{group}组跑"
-                f"（跑完切回第{current}组）。"
+                f"（完成切回第{current}组）。"
             )
             return True
         self._status("技能组切换", f"第1～3组都没找到{names}，切回第{current}组")
@@ -905,7 +905,7 @@ class SkillExecutionMixin:
         if not self._open_skill_menu(
             tuple(action.icon for action in BATTLE_ACTIONS), allow_group_one_recovery=True
         ):
-            self.task.log_info(f"{label}：逃跑后没认出采集技能栏，没能马上按压制。")
+            self.task.log_info(f"{label}：逃跑后未识别出采集技能栏，没能马上按压制。")
             return ""
         frame, detection = self._detect_action_icon(icon, require_stable=True)
         if detection.state is ActionIconState.USED and detection.stable:
@@ -919,7 +919,7 @@ class SkillExecutionMixin:
             proven = self._proven_detection(SUPPRESS_ACTION)
             if proven is None:
                 self.task.log_info(
-                    f"{label}：逃跑后没认出压制图标（{detection.state.value}），没能马上按压制。"
+                    f"{label}：逃跑后未识别出压制图标（{detection.state.value}），没能马上按压制。"
                 )
                 return ""
             frame, detection = proven
@@ -1011,7 +1011,7 @@ class SkillExecutionMixin:
         height, width = frame.shape[:2]
         x, y = round(noted[0] * width), round(noted[1] * height)
         side = max(4, round(SLOT_ICON_SIZE * height))
-        self._status(f"{action.name}图标", "没认出来，下方有数字，按之前按成功的位置")
+        self._status(f"{action.name}图标", "未识别出来，下方有数字，按之前按成功的位置")
         return frame, ActionIconDetection(
             ActionIconState.AVAILABLE,
             MatchResult(0.0, (x - side // 2, y - side // 2), (side, side)),
@@ -1052,7 +1052,7 @@ class SkillExecutionMixin:
             "、".join(icon.name for icon in seen)
             + "在固定栏位，"
             + "、".join(icon.name for icon in missing)
-            + "图标没认出来：下方有数字就按固定栏位，看游戏的反应",
+            + "图标未识别出来：下方有数字就按固定栏位，看游戏的反应",
         )
         return True
 
@@ -1346,7 +1346,7 @@ class SkillExecutionMixin:
             if search_action.name in getattr(self, "_bad_slots", ()):
                 return SkillExecutionResult(
                     False,
-                    message="技能栏第1格上次按下去打开了别的页面，探查图标也没认出来，这次不再按",
+                    message="技能栏第1格上次按下去打开了别的页面，探查图标也未识别出来，这次不再按",
                 )
             other = self._other_skill_in(search_action)
             if other is not None:
@@ -1419,10 +1419,10 @@ class SkillExecutionMixin:
             if SEARCH_COUNTDOWN_PATTERN.fullmatch(countdown):
                 return SearchCountdownSession(countdown_roi, int(countdown))
             self.task.sleep(SEARCH_COUNTDOWN_INTERVAL)
-        self._diagnose(f"探查倒计时没读到：last_ocr={last_text or '-'}")
+        self._diagnose(f"探查倒计时未识别到：last_ocr={last_text or '-'}")
         return SkillExecutionResult(
             False,
-            message="按了探查，游戏显示探查开始，但技能图标上一直没出现倒计时数字",
+            message="按了探查，游戏显示探查开始，但技能图标上一直未出现倒计时数字",
         )
 
     def _diagnose(self, text: str) -> None:
@@ -1462,12 +1462,12 @@ class SkillExecutionMixin:
                 f"按了{action.name}，游戏没有显示{action.name}开始，"
                 f"画面上的提示是「{toast[:20]}」"
             )
-        return f"按了{action.name}，游戏没有显示{action.name}开始，也没出现倒计时"
+        return f"按了{action.name}，游戏没有显示{action.name}开始，也未出现倒计时"
 
     def _unproven_press_message(self, action, before, after, feedback, detection, post) -> str:
         """「按了吸收，次数没变……」: what was seen after the press, in player words."""
-        after_text = f"{after[0]}/{after[1]}" if after is not None else "没读到"
-        before_text = f"{before[0]}/{before[1]}" if before is not None else "没读到"
+        after_text = f"{after[0]}/{after[1]}" if after is not None else "未识别到"
+        before_text = f"{before[0]}/{before[1]}" if before is not None else "未识别到"
         self._diagnose(
             f"{action.name}执行证据不一致：count={before_text}->{after_text}, "
             f"icon={detection.state.value}->{post.state.value}, "
@@ -1475,9 +1475,9 @@ class SkillExecutionMixin:
         )
         if before is None:
             icon = "图标还亮着" if post.state is ActionIconState.AVAILABLE else "按后认不出图标"
-            seen = f"按之前没读到次数，{icon}"
+            seen = f"按之前未识别到次数，{icon}"
         elif after is None:
-            seen = f"按之后没读到次数（之前 {before[0]}/{before[1]}）"
+            seen = f"按之后未识别到次数（之前 {before[0]}/{before[1]}）"
         elif tuple(after[:2]) == tuple(before[:2]):
             seen = f"次数没变（还是 {after_text}）"
         else:
@@ -1496,7 +1496,7 @@ class SkillExecutionMixin:
         end_at = monotonic() + SEARCH_MISSED_FEEDBACK_COUNTDOWN_SECONDS
         while True:
             if self._search_running():
-                self.task.log_info("探查：没读到执行提示，但倒计时已出现，视为已开始。")
+                self.task.log_info("探查：未识别到执行提示，但倒计时已出现，视为已开始。")
                 return True
             if monotonic() >= end_at:
                 return False
@@ -1695,7 +1695,7 @@ class SkillExecutionMixin:
             if SEARCH_COUNTDOWN_PATTERN.fullmatch(countdown):
                 return True
             self.task.sleep(SEARCH_COUNTDOWN_INTERVAL)
-        self._diagnose(f"战斗区域1探查倒计时没读到：last_ocr={last_text or '-'}")
+        self._diagnose(f"战斗区域1探查倒计时未识别到：last_ocr={last_text or '-'}")
         self.task.log_warning(
             "地图采集：进入战斗区域1后，探查图标上的倒计时数字不见了（探查可能已经结束）。"
         )
@@ -2104,7 +2104,7 @@ class SkillExecutionMixin:
             return SkillExecutionResult(
                 False,
                 message=f"技能栏第{self._slot_no(action.name)}格上次按下去打开了"
-                f"别的页面，图标也没认出来，这次不再按",
+                f"别的页面，图标也未识别出来，这次不再按",
             ), None
         if unsteady or detection.state in {ActionIconState.ABSENT, ActionIconState.UNKNOWN}:
             proven = self._proven_detection(action)
@@ -2208,7 +2208,7 @@ class SkillExecutionMixin:
         match = MatchResult(0.0, (x - side // 2, y - side // 2), (side, side))
         by_count = f"以次数 {count[0]}/{count[1]} 为准" if steady else "次数没读稳，看游戏的反应"
         if by_siblings:
-            seen = "图标没认出来（其他采集技能在栏上）"
+            seen = "图标未识别出来（其他采集技能在栏上）"
         elif seen_bright:
             seen = "是亮的，但连看几次都不一样"
         else:
@@ -2758,7 +2758,7 @@ class SkillExecutionMixin:
         if toast_took:
             self._status(
                 f"{action.name}状态",
-                f"游戏提示成功（{feedback.text}），按后图标一时没认出，次数稍后再对",
+                f"游戏提示成功（{feedback.text}），按后图标一时未识别出，次数稍后再对",
             )
         # On a count read full no +1 can show, and 压制 stays bright after a
         # press that took: the game's own success toast for this skill is
@@ -3128,4 +3128,4 @@ class SkillExecutionMixin:
             seen = "、".join(f"{used}/{limit}" for used, limit in samples)
             return f"几次读到的不一样：{seen}"
         last = getattr(self, "_last_count_read", None)
-        return last.why() if last is not None else "没读到数字"
+        return last.why() if last is not None else "未识别到数字"

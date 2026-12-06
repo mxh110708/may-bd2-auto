@@ -56,9 +56,9 @@ class SummaryTextTest(unittest.TestCase):
         self.assertEqual(
             [
                 "【May BD2 Auto v0.1.11】一键完成日常 · 手动停止",
-                "停在：每周跑图 · 切换卡带找第 12 章 · 手动停止",
-                "画面：1467×824 窗口化 · 缩放 125% · HDR 关 · 简体中文 · 没用分身",
-                "最后：认不到卡带编号（相似度 0.81，要 0.95），重复 36 次",
+                "异常位置：每周跑图 · 切换卡带找第 12 章 · 手动停止",
+                "运行环境：1467×824 窗口化 · 缩放 125% · HDR 关闭 · 简体中文 · 桌面分身：未启用",
+                "最后日志：认不到卡带编号（相似度 0.81，要 0.95），重复 36 次",
             ],
             lines,
         )
@@ -67,8 +67,8 @@ class SummaryTextTest(unittest.TestCase):
         good = record(ended="done", problem=None, env={"game_size": [1920, 1080]}, logs=[])
         lines = problem_image.summary_text(good).splitlines()
         self.assertEqual("【May BD2 Auto】一键完成日常 · 全部完成", lines[0])
-        self.assertEqual("没有失败，也没有中途停下", lines[1])
-        self.assertEqual("画面：1920×1080", lines[2])
+        self.assertEqual("运行结果：运行正常，未出现异常或中断", lines[1])
+        self.assertEqual("运行环境：1920×1080", lines[2])
         self.assertEqual(3, len(lines))
 
     def test_version_has_one_v(self):

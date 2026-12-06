@@ -159,7 +159,7 @@ def _close_channel_dialog(task) -> bool:
     tap_escape = getattr(task, "tap_escape", None)
     if not callable(tap_escape):
         return False
-    task.log_info("恢复主页：选择频道的「取消」没读到，按 Esc 关掉。")
+    task.log_info("恢复主页：选择频道的「取消」未识别到，按 Esc 关掉。")
     return bool(tap_escape(after_sleep=1.0))
 
 

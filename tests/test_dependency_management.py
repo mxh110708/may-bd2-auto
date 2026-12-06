@@ -47,12 +47,11 @@ class DependencyManagementTest(unittest.TestCase):
     def test_s1_dependency_pins_remain_unchanged(self):
         dependencies = self.pyproject["project"]["dependencies"]
         self.assertIn("ok-script[ocr,qt]==2.0.6", dependencies)
-        self.assertIn("pyappify==1.0.13", dependencies)
+        self.assertNotIn("pyappify==1.0.13", dependencies)
         self.assertIn("msvc-runtime>=14.44.35112", dependencies)
 
         for name, version in (
             ("ok-script", "2.0.6"),
-            ("pyappify", "1.0.13"),
             ("msvc-runtime", "14.44.35112"),
         ):
             with self.subTest(name=name):

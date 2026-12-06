@@ -546,7 +546,7 @@ class ClaimPageMixin(TaskVisionMixin):
             self.log_info(f"{label}：等待页面标题 {'/'.join(title_keywords)} 超时。")
             self._note_why(
                 f"没进到「{label}」页面（{monotonic() - started:.0f}秒内左上角标题读到"
-                f"「{last_text or '没读到字'}」）"
+                f"「{last_text or '未识别到文字'}」）"
             )
             self._save_flow_diagnostic(f"{self.claim_log_name}_{label}_title_failed")
         return False
@@ -616,7 +616,7 @@ class ClaimPageMixin(TaskVisionMixin):
         return self._settle_after_claim(label, title_keywords, baseline)
 
     def _save_reward_picture(self, frame) -> None:
-        """Keep the reward popup for the 跑完的结算 page (mail only so far)."""
+        """Keep the reward popup for the 完成的结算 page (mail only so far)."""
         kind = getattr(self, "report_picture_kind", None)
         if not kind:
             return
@@ -699,7 +699,7 @@ class ClaimPageMixin(TaskVisionMixin):
                 baseline_brightness = brightness
                 dimmed = False
             if not title_visible:
-                last_seen = "左上角没读到页面标题（弹窗或提示还盖着）"
+                last_seen = "左上角未识别到页面标题（弹窗或提示还盖着）"
             elif dimmed:
                 last_seen = (
                     f"页面在但偏暗（亮度 {brightness:.0f}，领取前 {baseline_brightness:.0f}），"
@@ -765,7 +765,7 @@ class ClaimPageMixin(TaskVisionMixin):
                 break
             self.log_info(f"{label}：第{attempt}次返回未生效，重试。")
         self.log_info(f"{label}：未能确认返回主页。")
-        self._note_why(f"从「{label}」按了返回，没认出主页")
+        self._note_why(f"从「{label}」按了返回，未识别出主页")
         self._save_flow_diagnostic(f"{self.claim_log_name}_{label}_home_failed")
         return False
 

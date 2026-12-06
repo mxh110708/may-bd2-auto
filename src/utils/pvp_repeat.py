@@ -17,7 +17,7 @@ The 简中 client words it differently (Leo's 4K 简中 live test 2026-12-05,
 frames in .local-dev/bg-1205): the toast 「镜中之战自动战斗已开始。」, the
 icon 「0/3 自动战斗」 → 「完成 自动战斗」, the card 「自动战斗中 0/3」 →
 「自动战斗结束 3/3」; its 说明 row is 「后台模式」.  The 繁中 words come in as
-重复战斗 (OpenCC).  自动战斗 is also the PVP stage button and the dialog's
+重复战斗。自动战斗 is also the PVP stage button and the dialog's
 title, so these words are only read in the 主页 icon / card boxes.
 """
 

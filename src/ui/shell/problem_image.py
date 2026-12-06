@@ -53,7 +53,7 @@ def tf(template: str, **values) -> str:
     return template.format(**values)
 
 
-HOW_TEXT = {"stop": "手动停止", "error": "程序出错", "fail": "失败"}
+HOW_TEXT = {"stop": "手动停止", "error": "程序异常", "fail": "执行失败"}
 
 
 # ------------------------------------------------------------------ facts
@@ -68,14 +68,14 @@ def _size_supported(size) -> bool:
 
 
 def ended_text(record: dict) -> str:
-    return t(problem_report.ENDED_TEXT.get(record.get("ended") or "", "跑完了"))
+    return t(problem_report.ENDED_TEXT.get(record.get("ended") or "", "已完成"))
 
 
 def where_text(record: dict) -> str:
-    """'每周跑图 · 找不到第 12 章卡带' for where the run stopped."""
+    """'每周跑图 · 未找到第 12 章卡带' for where the run stopped."""
     problem = record.get("problem") or {}
     if not problem:
-        return t("没有失败，也没有中途停下")
+        return t("运行正常，未出现异常或中断")
     reason = problem.get("stage") or problem.get("note") or t(HOW_TEXT.get(problem.get("how"), ""))
     parts = [t(problem.get("task") or ""), t(reason)]
     if problem.get("stage") and problem.get("note") and problem["note"] not in problem["stage"]:
@@ -97,17 +97,17 @@ def screen_parts(env: dict) -> list[str]:
     if env.get("scaling"):
         parts.append(tf("缩放 {n}%", n=env["scaling"]))
     if "hdr" in env:
-        parts.append(t("HDR 开") if env["hdr"] else t("HDR 关"))
+        parts.append(t("HDR 开启") if env["hdr"] else t("HDR 关闭"))
     if env.get("ui_language"):
         parts.append(env["ui_language"])
     if env.get("game_language"):
-        parts.append(tf("游戏：{name}", name=t(env["game_language"])))
+        parts.append(tf("游戏语言：{name}", name=t(env["game_language"])))
     if "clone" in env:
-        parts.append(t("用了桌面分身") if env["clone"] else t("没用分身"))
+        parts.append(t("桌面分身：已启用") if env["clone"] else t("桌面分身：未启用"))
     if env.get("fps_tools"):
         from src.utils import fps_tools
 
-        parts.append(tf("开着 {names}", names=fps_tools.joined(env["fps_tools"])))
+        parts.append(tf("检测到叠加层：{names}", names=fps_tools.joined(env["fps_tools"])))
     return parts
 
 
@@ -150,23 +150,21 @@ def version_text(env: dict) -> str:
 
 
 def summary_text(record: dict) -> str:
-    """The four lines 「复制文字」 puts on the clipboard."""
+    """The short lines 「复制文字」 puts on the clipboard."""
     env = problem_report.env_of(record)
     head = f"【May BD2 Auto {version_text(env)}】".replace(" 】", "】")
     lines = [f"{head}{t(record.get('label') or '')} · {ended_text(record)}"]
-    if record.get("upload_code"):
-        lines.append(tf("上传代号：{code}", code=record["upload_code"]))
     where = where_text(record)
-    lines.append(tf("停在：{where}", where=where) if record.get("problem") else where)
+    lines.append(tf("异常位置：{where}", where=where) if record.get("problem") else tf("运行结果：{where}", where=where))
     parts = screen_parts(env)
     if parts:
-        lines.append(tf("画面：{parts}", parts=" · ".join(parts)))
+        lines.append(tf("运行环境：{parts}", parts=" · ".join(parts)))
     last = last_line(record)
     if last:
-        lines.append(tf("最后：{text}", text=last))
+        lines.append(tf("最后日志：{text}", text=last))
     read = read_line(record)
     if read:
-        lines.append(tf("读到：{text}", text=read))
+        lines.append(tf("识别结果：{text}", text=read))
     return "\n".join(lines)
 
 
@@ -255,17 +253,14 @@ def _paint(pen: _Pen, record: dict, frame, before=()) -> float:
             "完成 {done} · 跳过 {skip} · 失败 {fail}",
             done=counts.get("done", 0), skip=counts.get("skip", 0), fail=counts.get("fail", 0),
         ) + "）"
-    rows.append((t("这次跑的"), run, None))
-    if record.get("upload_code"):
-        # 匿名上传后拿到的代号：作者用它看完整记录（Leo 2026-11-05）.
-        rows.insert(0, (t("上传代号"), str(record["upload_code"]), ACCENT))
-    rows.append((t("停在") if record.get("problem") else t("结果"), where_text(record),
+    rows.append((t("运行项目"), run, None))
+    rows.append((t("异常位置") if record.get("problem") else t("运行结果"), where_text(record),
                  BAD if record.get("problem") else None))
     size = env.get("game_size")
     if size:
         shown = size_text(env)
         if not _size_supported(size):
-            shown += "  " + t("（请改成：1920×1080、2560×1440、3840×2160）")
+            shown += "  " + t("（建议调整为：1920×1080、2560×1440 或 3840×2160）")
         rows.append((t("游戏画面"), shown, None if _size_supported(size) else WARN))
     screen = []
     if env.get("monitor"):
@@ -273,59 +268,58 @@ def _paint(pen: _Pen, record: dict, frame, before=()) -> float:
     if env.get("scaling"):
         screen.append(tf("缩放 {n}%", n=env["scaling"]))
     if "hdr" in env:
-        screen.append(t("HDR 开") if env["hdr"] else t("HDR 关"))
+        screen.append(t("HDR 开启") if env["hdr"] else t("HDR 关闭"))
     if screen:
         rows.append((t("显示器"), " · ".join(screen), None))
     if env.get("fps_tools"):
-        # Leo 2026-11-04: an FPS tool draws on the picture the tool reads.
         from src.utils import fps_tools
 
-        rows.append((t("FPS 工具"), fps_tools.joined(env["fps_tools"]), WARN))
+        rows.append((t("叠加层工具"), fps_tools.joined(env["fps_tools"]), WARN))
     other = []
     if env.get("ui_language"):
-        other.append(tf("工具语言：{name}", name=env["ui_language"]))
+        other.append(tf("界面语言：{name}", name=env["ui_language"]))
     if env.get("game_language"):
         other.append(tf("游戏语言：{name}", name=t(env["game_language"])))
     if "clone" in env:
-        other.append(t("用了桌面分身") if env["clone"] else t("没用分身"))
+        other.append(t("桌面分身：已启用") if env["clone"] else t("桌面分身：未启用"))
     if other:
-        rows.append((t("其他"), " · ".join(other), None))
+        rows.append((t("运行环境"), " · ".join(other), None))
     y = _card(pen, y, inner, lambda p, top: _rows(p, top, inner, rows))
 
-    # How the run got there: its last steps (Leo 2026-11-05).
+    # Execution steps before stopping.
     steps = problem_report.steps_of(record)
     if steps:
         y = _card(pen, y, inner, lambda p, top: _steps(p, top, inner, steps))
 
-    # What each check read (Leo 2026-11-05 「常常用户log发过来也找不到原因」).
+    # Recognition reads before stopping.
     reads = problem_report.reads_of(record)
     if reads:
         y = _card(pen, y, inner, lambda p, top: _reads(p, top, inner, reads))
 
-    # The last lines.
+    # Recent log lines.
     logs = problem_report.logs_of(record)
     if logs:
-        title = t("停下前的记录") if record.get("problem") else t("最后的记录")
+        title = t("异常前日志") if record.get("problem") else t("近期日志")
         y = _card(pen, y, inner, lambda p, top: _logs(p, top, inner, title, logs))
 
-    # The seconds before, oldest first.
+    # Frames before stopping, oldest first.
     shots = [(at, image) for at, image in before if image is not None and not image.isNull()]
     if shots:
         at = float((record.get("problem") or {}).get("at") or record.get("finished") or 0)
         y = _card(pen, y, inner, lambda p, top: _strip(p, top, inner, shots, at))
 
-    # The game at that moment.
+    # Game frame at the moment of stopping.
     if frame is not None and not frame.isNull():
         def picture(p, top):
             width = inner - 2 * CARD_PAD
-            height = p.text(PAD + CARD_PAD, top, width, t("停下前的游戏画面"), p.font(14), INK3)
+            height = p.text(PAD + CARD_PAD, top, width, t("异常时的游戏画面"), p.font(14), INK3)
             shown = width * frame.height() / max(1, frame.width())
             if p.p is not None:
                 p.p.drawImage(QRectF(PAD + CARD_PAD, top + height + 8, width, shown), frame)
             return height + 8 + shown
         y = _card(pen, y, inner, picture)
 
-    y += pen.text(PAD, y, inner, t("由 May BD2 Auto 生成 · 不含账号和电脑用户名"), pen.font(12), INK3,
+    y += pen.text(PAD, y, inner, t("由 May BD2 Auto 生成 · 不含账号与电脑用户名"), pen.font(12), INK3,
                   Qt.AlignHCenter)
     return y + PAD
 
@@ -377,7 +371,7 @@ def _logs(pen: _Pen, top: float, inner: float, title: str, logs) -> float:
 def _reads(pen: _Pen, top: float, inner: float, reads) -> float:
     x = PAD + CARD_PAD
     width = inner - 2 * CARD_PAD
-    used = pen.text(x, top, width, t("停下前每个检查读到的"), pen.font(14), INK3) + 8
+    used = pen.text(x, top, width, t("异常前识别结果"), pen.font(14), INK3) + 8
     font = pen.font(13.5, mono=True)
     for entry in reads:
         moment = _local(float(entry.get("at") or 0))
@@ -399,7 +393,7 @@ def step_text(entry: dict, task: str = "") -> str:
 def _steps(pen: _Pen, top: float, inner: float, steps) -> float:
     x = PAD + CARD_PAD
     width = inner - 2 * CARD_PAD
-    used = pen.text(x, top, width, t("停下前走过的步骤（从早到晚）"), pen.font(14), INK3) + 8
+    used = pen.text(x, top, width, t("异常前执行步骤（按时间顺序）"), pen.font(14), INK3) + 8
     font = pen.font(13.5, mono=True)
     for index, entry in enumerate(steps):
         colour = BAD if index == len(steps) - 1 else INK2
@@ -411,10 +405,10 @@ STRIP_GAP = 8
 
 
 def _strip(pen: _Pen, top: float, inner: float, shots, at: float) -> float:
-    """「停下前几秒」: the small frames in a row, each with how long before."""
+    """Small frames captured before stopping, oldest first."""
     x = PAD + CARD_PAD
     width = inner - 2 * CARD_PAD
-    used = pen.text(x, top, width, t("停下前几秒（从早到晚）"), pen.font(14), INK3) + 8
+    used = pen.text(x, top, width, t("异常前画面回放（按时间顺序）"), pen.font(14), INK3) + 8
     count = problem_report.BEFORE_FRAMES
     thumb = (width - STRIP_GAP * (count - 1)) / count
     tall = max(
@@ -493,14 +487,14 @@ def full_log_text(record: dict) -> str | None:
     parts = [summary_text(record)]
     steps = problem_report.steps_of(record)
     if steps:
-        parts.append("\n".join([t("停下前走过的步骤")] + [step_text(entry) for entry in steps]))
+        parts.append("\n".join([t("异常前执行步骤")] + [step_text(entry) for entry in steps]))
     reads = problem_report.reads_of(record)
     if reads:
         parts.append("\n".join(
-            [t("停下前每个检查读到的")]
+            [t("异常前识别结果")]
             + [f"{_local(float(r.get('at') or 0)):%H:%M:%S}  {r.get('key')}：{r.get('text')}" for r in reads]
         ))
-    parts.append(t("完整记录（! = 警告）") + "\n" + log.rstrip("\n"))
+    parts.append(t("完整日志（! = 警告）") + "\n" + log.rstrip("\n"))
     return "\n\n".join(parts) + "\n"
 
 

@@ -13,7 +13,7 @@ from ok import Logger
 
 logger = Logger.get_logger(__name__)
 
-PATCH_MARKER = "_ok_bd2_quiet_scheduled_open"
+PATCH_MARKER = "_may_bd2_quiet_scheduled_open"
 
 
 def scheduled() -> bool:

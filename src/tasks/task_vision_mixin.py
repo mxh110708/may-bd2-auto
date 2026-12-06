@@ -443,7 +443,7 @@ class TaskVisionMixin:
             self.sleep(interval)
 
         self.log_info(
-            f"{name}：还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上），"
+            f"{name}：未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}/{self._home_p95_threshold():.0f}, "
             f"ocr={last_gacha_text or '-'}。"
@@ -527,7 +527,7 @@ class TaskVisionMixin:
             reported = self.__dict__.setdefault("_ocr_error_names", set())
             if name not in reported:
                 reported.add(name)
-                self.log_warning(f"{name}：文字识别出错，当作没读到字；{exc}")
+                self.log_warning(f"{name}：文字识别出错，当作未识别到文字；{exc}")
             return ""
 
         return " ".join(box.name for box in boxes if getattr(box, "name", ""))

@@ -327,9 +327,7 @@ static class Program
         }
         catch { return new Size(targetW, targetH); }
     }
-    // zh_TW, ...). The viewer's words are written in 繁中 and shown in 简中
-    // when the tool is in 简中: a 简中 player could not read the sign-in
-    // errors (player 2026-12-03). Without the file, Windows' own language.
+    // Current UI language written by the tool (zh_CN or en_US).
     static readonly string languagePath = Path.Combine(dataDir, "language.txt");
 
     // 设置「最小化到托盘」, written by the tool (src/utils/tray_mode.py): there

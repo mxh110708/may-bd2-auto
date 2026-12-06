@@ -4,7 +4,7 @@
 ok-script 的「正在启动，N 秒后超时」却一直不结束，倒数完只换成「加载中」，
 工具不按标题、不开跑，也没有报错。ok 的每一段等待都有上限，到时会报超时
 并关掉等待窗；一直不关，表示启动流程的某一步本身没有返回（是哪一步，要
-玩家的 ok-bd2.log 才能确定）。这里不猜是哪一步，对整个启动流程做三件事：
+玩家的 may-bd2-auto.log 才能确定）。这里不猜是哪一步，对整个启动流程做三件事：
 
 1. 每一步记进日志（「启动：等游戏视窗出现…」），慢的步骤记耗时。
 2. 看门狗：某一步超过它的上限还没结束，日志写下卡在哪一步和当时的调用
@@ -44,23 +44,18 @@ from src.utils import wait_settings
 
 logger = Logger.get_logger(__name__)
 
-_MARKER = "_ok_bd2_start_watchdog"
+_MARKER = "_may_bd2_start_watchdog"
 
-# Each step in the player's words.
 STEP_REFRESH = "查找游戏窗口"
-STEP_LAUNCH = "打开游戏"
+STEP_LAUNCH = "启动游戏"
 STEP_WINDOW = "等待游戏窗口出现"
-STEP_READY = "等游戏可以截图"
-STEP_CHECK = "检查游戏画面"
-STEP_CAPTURE = "截一张游戏画面"
-STEP_RESIZE = "调整游戏窗口大小"
-STEP_GPU = "检查显卡滤镜设定"
-STEP_EXECUTOR = "开始执行任务"
+STEP_READY = "等待游戏画面就绪"
+STEP_CHECK = "校验游戏画面"
+STEP_CAPTURE = "采集游戏画面"
+STEP_RESIZE = "调整游戏窗口尺寸"
+STEP_GPU = "检查显卡滤镜设置"
+STEP_EXECUTOR = "启动任务执行器"
 WAIT_STEPS = (STEP_WINDOW, STEP_READY)
-# How long one step may take before it counts as stuck.  The two waits stop
-# themselves after the player's 打开游戏最长等多久; one look at the game takes
-# well under a minute even on a slow PC (capture 5 s, frame check 8 s,
-# resize 5 s).
 WAIT_GRACE_SECONDS = 60.0
 STEP_LIMIT_SECONDS = {
     STEP_REFRESH: 60.0,
@@ -71,38 +66,33 @@ STEP_LIMIT_SECONDS = {
     STEP_GPU: 30.0,
     STEP_EXECUTOR: 30.0,
 }
-# Steps logged when they start; the others only when slow.
 ANNOUNCED_STEPS = (STEP_LAUNCH, STEP_WINDOW, STEP_READY, STEP_GPU, STEP_EXECUTOR)
 SLOW_STEP_SECONDS = 5.0
 POLL_SECONDS = 1.0
 READY_CHECK_SECONDS = 10.0
-# 等游戏可以截图 ends early once the game has been gone this long.  The
-# starter may close its first game window and open the game again (via
-# Google Play Games): about 8 s without a game (live 2026-11-17).
 GAME_GONE_SECONDS = 20.0
 
-SETTING_HINT = "网络或电脑慢的话，可以在「设置 → 网络慢时的等待」把时间调长。"
-TIMEOUT_MESSAGE = "打开游戏等了 {seconds} 秒，{what}。" + SETTING_HINT
-STUCK_TAKEN_OVER = "打开游戏时「{step}」卡了 {seconds} 秒没反应；游戏已经连上，直接开始跑。"
+SETTING_HINT = "若网络或设备较慢，可在「设置 → 网络慢时的等待」中调大超时时间。"
+TIMEOUT_MESSAGE = "启动游戏等待 {seconds} 秒后超时：{what}。" + SETTING_HINT
+STUCK_TAKEN_OVER = "启动游戏时「{step}」无响应已达 {seconds} 秒；游戏已连接，继续执行任务。"
 STUCK_MESSAGE = (
-    "打开游戏时「{step}」卡了 {seconds} 秒没反应，{state}，这次没有开始。"
-    "请关掉游戏再按开始；还是一样的话，把「看日志」里的 ok-bd2.log 传给开发者。"
+    "启动游戏时「{step}」无响应已达 {seconds} 秒（{state}），本次未启动。"
+    "请关闭游戏后重试；若问题持续，请将日志目录中的 may-bd2-auto.log 附在反馈中。"
 )
 GAME_GONE_MESSAGE = (
-    "游戏打开后又关掉了，这次没有开始。请再按一次开始；"
-    "一直这样的话，先自己打开一次游戏，看看游戏有没有跳出错误。"
+    "游戏启动后意外关闭，本次未启动。请重试；"
+    "若多次复现，请先手动启动一次游戏，确认客户端是否存在报错。"
 )
-STATE_NOT_CONNECTED = "游戏也还没连上"
-STATE_EXECUTOR = "任务没能开始执行"
+STATE_NOT_CONNECTED = "游戏尚未连接"
+STATE_EXECUTOR = "任务执行器未能启动"
 CANCEL_BUTTON = "取消"
-CANCELLED_TITLE = "打开游戏"
-CANCELLED_MESSAGE = "已取消这次打开游戏，没有开始跑。要跑的话再按一次开始。"
-# 等待窗开着却已经没有启动在进行：每隔这么久看一次，连续几次就关掉。
+CANCELLED_TITLE = "启动游戏"
+CANCELLED_MESSAGE = "已取消本次游戏启动，未执行任务。如需运行请重新点击开始。"
 STALE_CHECK_MS = 2000
 STALE_CHECKS = 2
 WAITING_FOR = {
     STEP_WINDOW: "游戏窗口长时间未出现",
-    STEP_READY: "游戏还是截不到画面",
+    STEP_READY: "长时间未能采集到游戏画面",
 }
 
 
@@ -265,9 +255,9 @@ def _wrap_do_start(original):
         run = StartRun(self, task, exit_after)
         with _runs_lock:
             _runs[run.thread_ident] = run
-        self._ok_bd2_start_run = run
+        self._may_bd2_start_run = run
         watchdog = threading.Thread(
-            target=_watch, args=(run,), name="ok-bd2-start-watchdog", daemon=True
+            target=_watch, args=(run,), name="may-bd2-start-watchdog", daemon=True
         )
         watchdog.start()
         try:
@@ -467,7 +457,7 @@ def _game_ready() -> bool:
             logger.info(f"启动：看不出游戏是否连上（{exc}）")
             answer.append(False)
 
-    looker = threading.Thread(target=look, name="ok-bd2-start-ready", daemon=True)
+    looker = threading.Thread(target=look, name="may-bd2-start-ready", daemon=True)
     looker.start()
     looker.join(READY_CHECK_SECONDS)
     return bool(answer and answer[0])
@@ -544,7 +534,7 @@ def cancel_start(controller=None) -> bool:
     never in the player's way.
     """
     controller = controller if controller is not None else _start_controller()
-    run = getattr(controller, "_ok_bd2_start_run", None)
+    run = getattr(controller, "_may_bd2_start_run", None)
     running = run is not None and not run.finished and not run.abandoned
     step = None
     if running:
@@ -586,14 +576,14 @@ def start_in_progress(controller=None) -> bool:
         return False
     # ok's flag stays up while a given-up start is still inside its stuck
     # step; that start shows nothing any more.
-    last = getattr(controller, "_ok_bd2_start_run", None)
+    last = getattr(controller, "_may_bd2_start_run", None)
     return not (last is not None and last.abandoned and not last.finished)
 
 
 def _add_cancel_button(window) -> None:
     """Give ok's start dialog a 取消 and a check that it is still needed."""
     dialog = getattr(window, "emulator_starting_dialog", None)
-    if dialog is None or getattr(dialog, "_ok_bd2_cancel", None) is not None:
+    if dialog is None or getattr(dialog, "_may_bd2_cancel", None) is not None:
         return
     from PySide6.QtCore import QTimer
     from qfluentwidgets import PushButton
@@ -605,32 +595,32 @@ def _add_cancel_button(window) -> None:
         # spinner, label, then 取消 (before the closing stretch)
         layout.insertSpacing(max(0, layout.count() - 1), 16)
         layout.insertWidget(max(0, layout.count() - 1), button)
-    dialog._ok_bd2_cancel = button
-    dialog._ok_bd2_idle_checks = 0
+    dialog._may_bd2_cancel = button
+    dialog._may_bd2_idle_checks = 0
     timer = QTimer(dialog)
     timer.setInterval(STALE_CHECK_MS)
     timer.timeout.connect(lambda: _close_if_stale(dialog))
     timer.start()
-    dialog._ok_bd2_stale_timer = timer
+    dialog._may_bd2_stale_timer = timer
 
 
 def _close_if_stale(dialog) -> None:
     try:
         if not dialog.isVisible() or start_in_progress():
-            dialog._ok_bd2_idle_checks = 0
-            dialog._ok_bd2_stale_closed = False
+            dialog._may_bd2_idle_checks = 0
+            dialog._may_bd2_stale_closed = False
             return
-        dialog._ok_bd2_idle_checks += 1
-        if dialog._ok_bd2_idle_checks < STALE_CHECKS:
+        dialog._may_bd2_idle_checks += 1
+        if dialog._may_bd2_idle_checks < STALE_CHECKS:
             return
-        dialog._ok_bd2_idle_checks = 0
-        if getattr(dialog, "_ok_bd2_stale_closed", False):
+        dialog._may_bd2_idle_checks = 0
+        if getattr(dialog, "_may_bd2_stale_closed", False):
             # The fade-out of the last close never ended: hide it outright.
             logger.warning("启动：等待窗关了还在，直接藏起来")
             dialog.hide()
             return
-        dialog._ok_bd2_stale_closed = True
-        logger.warning("启动：等待窗还开着，但已经没有在打开游戏，关掉等待窗")
+        dialog._may_bd2_stale_closed = True
+        logger.warning("启动：等待窗口仍处于打开状态，但已无进行中的启动流程，已自动关闭")
         dialog.close()
     except Exception as exc:
         logger.error("启动：检查等待窗失败", exc)
@@ -642,14 +632,14 @@ def _close_if_stale(dialog) -> None:
 def _wrap_start(original):
     @wraps(original)
     def start_not_behind_stuck(self, task=None, exit_after=False):
-        run = getattr(self, "_ok_bd2_start_run", None)
+        run = getattr(self, "_may_bd2_start_run", None)
         if run is not None and run.abandoned and not run.finished:
             # The handler thread is still inside the stuck step: a new press
             # would wait behind it forever.
             logger.info("启动：上一次启动还卡着，这次另外开始")
             self.starting = True
             threading.Thread(
-                target=self.do_start, args=(task, exit_after), name="ok-bd2-start", daemon=True
+                target=self.do_start, args=(task, exit_after), name="may-bd2-start", daemon=True
             ).start()
             return
         return original(self, task, exit_after)

@@ -117,7 +117,7 @@ NO_PANEL = "no_panel"
 def no_panel_note(costumes: list[str]) -> str:
     """Why costumes on the list were left alone (YES-BD2 #58)."""
     names = "、".join(f"「{name}」" for name in dict.fromkeys(costumes))
-    return f"点了{names}没出现谈心面板（可能还没拥有这件服装），跳过了，其他服装照常谈心。"
+    return f"点了{names}未出现谈心面板（可能还没拥有这件服装），跳过了，其他服装照常谈心。"
 
 
 def unowned_note(costumes: list[str]) -> str:
@@ -156,7 +156,7 @@ class AffinityTalkTask(_ClaimTaskBase):
             return self._claim_fail("打开亲密度")
         cards, talks_left = self._read_list()
         if not cards:
-            self._note_why("亲密度列表上没读到任何服装")
+            self._note_why("亲密度列表上未识别到任何服装")
             self._save_flow_diagnostic("affinity_list_unread")
             self._go_home()
             return self._claim_fail("读取服装列表")
@@ -395,7 +395,7 @@ class AffinityTalkTask(_ClaimTaskBase):
         talks_left = read[0] if read else None
         if talks_left is None:
             # Unread: each costume's own 1/1 still decides, so nothing is pressed blind.
-            self.log_info(f"{LABEL}：没读到今日剩余谈心次数，改看每件服装的 1/1。")
+            self.log_info(f"{LABEL}：未识别到今日剩余谈心次数，改看每件服装的 1/1。")
         cards = self._grid_cards()
         # A card whose Lv line went unread on one frame is missing from that
         # read: a second read, the fuller one counts.
@@ -516,7 +516,7 @@ class AffinityTalkTask(_ClaimTaskBase):
             # Still on the list: the press was lost; once more.
             self.log_info(f"{LABEL}：点了「{card.costume}」还在列表，再点一次。")
         if not detail:
-            self.log_info(f"{LABEL}：点了「{card.costume}」，没读到它的谈心面板。")
+            self.log_info(f"{LABEL}：点了「{card.costume}」，未识别到它的谈心面板。")
             # Back on the list: skip this one and go on with the others.
             return NO_PANEL if self._back_to_list() else None
         return self._read_new_story(card, detail)
@@ -1010,7 +1010,7 @@ class AffinityTalkTask(_ClaimTaskBase):
                     self._save_flow_diagnostic("affinity_talk_choice_unread")
                 if fallback_step == 1 and CHOICE_KEYS and self._key(CHOICE_KEYS[0], after_sleep=1.0):
                     self.log_info(
-                        f"{LABEL}：「{card.costume}」一直没认出选项，按 {CHOICE_KEYS[0]} 选第一个。"
+                        f"{LABEL}：「{card.costume}」一直未识别出选项，按 {CHOICE_KEYS[0]} 选第一个。"
                     )
                 else:
                     fallback_step = 2

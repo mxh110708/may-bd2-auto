@@ -1,1337 +1,1310 @@
 {
- "换语言": {
-  "en": "Change language"
- },
- "要现在重新打开工具吗？": {
-  "en": "Reopen the tool now?"
- },
- "现在重开": {
-  "en": "Reopen now"
- },
- "等一下": {
-  "en": "Later"
- },
- "正在跑，跑完后重新打开工具就会换成新语言": {
-  "en": "A run is going. Reopen the tool after it ends to switch language."
- },
- "没办法自动重开，请自己关掉工具再打开": {
-  "en": "Couldn't reopen automatically. Close the tool and open it again."
- },
- "出售日历": {
-  "en": "Sale calendar"
- },
- "出售保险": {
-  "en": "Sell safety"
- },
- "买什么、做哪些料理、每天卖什么都在那里设定": {
-  "en": "What to buy, which dishes to cook and what to sell each day are set there"
- },
- "公会、小屋、酒馆": {
-  "en": "Guild, House, Tavern"
- },
- "一键日常里紧接免费抽抽乐时，先只处理带黄色!的新装备，不动背包筛选和排序；没有拆到时，背包先筛选出 R、再筛选出 SR（按获得时间排序），看最前面几件：强化到 +7 并自动分解；SR 会点开核对，只拆 3★/4★ 角色专用的；设定里开启 5★ 后，SR 不点开直接拆；上锁、穿戴中、已强化的一律保留，UR 不碰。背包筛选和排序会改回原样。没有可分解的低星装备时，做一件 N 装备强化后分解（每日任务）。": {
-  "en": "Right after the free Gacha in Daily One-Click, it first handles only the new Gear with the yellow !, leaving the bag filter and sort as they are. If none is dismantled, it filters the bag to R, then SR (sorted by time acquired), and checks the Gear at the front: it is upgraded to +7 and dismantled automatically. SR is opened and checked first, and only 3★/4★ Characters' Exclusive Gear is dismantled ; with 5★ turned on in the settings, SR is dismantled without opening it; locked, equipped or already upgraded Gear is always kept, and UR is never touched. The bag filter and sort are put back afterwards. With nothing to dismantle, one N Gear is crafted, upgraded and dismantled (daily mission)."
- },
- "执行公会签到、小屋签到和酒馆一键收菜。": {
-  "en": "Does the Guild Check-in, House Check-in and Tavern Collect All."
- },
- "按周进度跑剧情卡带；每天最多7张，每张安全区吸收1次，战斗区域1、2各先压制，再吸收、召集。": {
-  "en": "Farms Story Packs by weekly progress; up to 7 a day. Each Pack: Absorb once in the Safe area; in Battle areas 1 and 2, Overpower first, then Absorb and Assemble."
- },
- "每日按配置依次执行购买、制作料理和出售。": {
-  "en": "Each day, buys, cooks and sells in order, as configured."
- },
- "背包 → 装备制作 → 第一件 N 装备，开启自动分解、强化到 +5 后按「强化」：制作、强化、分解一次完成（每周任务：制作装备）。只做 N 装备。": {
-  "en": "Bag → Craft Gear → first N Gear, turn on auto-dismantle, set upgrade to +5 and press \"Upgrade\": crafts, upgrades and dismantles in one go (Weekly Quest: Craft Gear). Only crafts N Gear."
- },
- "跑哪些卡带、每次最多跑几张都在那里设定": {
-  "en": "Which Packs to farm and how many per run are set there"
- },
- "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢\n\n第一次要先设定：\n• 会跳出 Windows 确认，请按「是」\n• 设定好后再按一次这个按钮": {
-  "en": "• Runs fully in the background: the game plays in its own clone window, and keeps going when minimized\n• Keep using your PC; your mouse and keyboard stay yours\n\nFirst-time setup:\n• Windows will ask for confirmation; press \"Yes\"\n• When it's done, press this button again"
- },
- "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢\n\n要先改一个登录设定：\n• 分身要用帐户密码登录，现在只允许 Windows Hello\n• 在「登录选项」最下面的「其他设置」，关掉「仅允许对此设备上的 Microsoft 帐户使用 Windows Hello 登录」\n• 人脸和 PIN 不用关\n• 改好后再按一次这个按钮": {
-  "en": "• Runs fully in the background: the game plays in its own clone window, and keeps going when minimized\n• Keep using your PC; your mouse and keyboard stay yours\n\nOne sign-in setting must change first:\n• The clone signs in with your account password; right now this PC only allows Windows Hello\n• In \"Sign-in options\", under \"Additional settings\" at the bottom, turn off \"For improved security, only allow Windows Hello sign-in for Microsoft accounts on this device\"\n• Face and PIN can stay on\n• Then press this button again"
- },
- "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢\n\n按「前往」后：\n• Windows 确认请按「是」\n• 第一次要打账户密码（不是 PIN），之后会记住\n• 游戏和日常自动开始，进度在这里看": {
-  "en": "• Runs fully in the background: the game plays in its own clone window, and keeps going when minimized\n• Keep using your PC; your mouse and keyboard stay yours\n\nAfter you press \"Go\":\n• Press \"Yes\" on the Windows confirmation\n• The first time, type your account password (not the PIN); it's remembered after that\n• The game and the Dailies start by themselves; follow the progress here"
- },
- "纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑；你照常用电脑，鼠标键盘不会被抢": {
-  "en": "Runs fully in the background: the game plays in its own clone window and keeps going when minimized; keep using your PC, your mouse and keyboard stay yours"
- },
- "在桌面分身跑": {
-  "en": "Run on Clone Desktop"
- },
- "前往": {
-  "en": "Go"
- },
- "第一次设定": {
-  "en": "First-time setup"
- },
- "打开登录选项": {
-  "en": "Open sign-in options"
- },
- "取消": {
-  "en": "Cancel"
- },
- "一般执行时请别动键盘和鼠标": {
-  "en": "During a normal run, please don't touch the keyboard or mouse"
- },
- "游戏还没开": {
-  "en": "The game isn't open"
- },
- "要帮你打开游戏并开始跑吗？": {
-  "en": "Open the game and start the run for you?"
- },
- "打开并开始": {
-  "en": "Open and start"
- },
- "领取活动奖励": {
-  "en": "Claim Event rewards"
- },
- "活动奖励": {
-  "en": "Event rewards"
- },
- "打开活动页，依序领取有红点的活动：任务（全部领取）、兑换所（用完代币）、转盘（转到不能转）、骰子（自动进行）。有钻石或付费字样的页面一律不碰。": {
-  "en": "Opens the Events page and claims each Event with a red badge: tasks (Claim All), exchange shops (spend all tokens), wheels (spin until you can't), dice (auto play). Pages showing Diamonds or paid text are never touched."
- },
- "版本、更新和致谢": {
-  "en": "Version, updates and credits"
- },
- "版本": {
-  "en": "Version"
- },
- "版本 {version}": {
-  "en": "Version {version}"
- },
- "有新版本": {
-  "en": "Update available"
- },
- "新": {
-  "en": "New"
- },
- "更新内容": {
-  "en": "What's new"
- },
- "使用须知": {
-  "en": "Before you use it"
- },
- "这个工具免费、开源，不收任何费用。": {
-  "en": "This tool is free and open source. It never costs anything."
- },
- "不是游戏官方的工具，跟游戏公司没有关系。": {
-  "en": "It is not an official game tool and has nothing to do with the game company."
- },
- "自动操作有帐号风险，请了解后自己决定要不要用。": {
-  "en": "Automation can put your account at risk. Understand that before deciding to use it."
- },
- "致谢（参考或使用了这些项目）": {
-  "en": "Credits (projects we learned from or use)"
- },
- "这个工具的起点": {
-  "en": "Where this tool started"
- },
- "底层框架和一键更新": {
-  "en": "Framework and one-click updates"
- },
- "界面元件": {
-  "en": "UI components"
- },
- "桌面分身的做法": {
-  "en": "How Clone Desktop works"
- },
- "桌面分身的画面窗口": {
-  "en": "Clone Desktop viewer window"
- },
- "跑图路线的想法": {
-  "en": "Ideas for Farming routes"
- },
- "BD2DB 图鉴": {
-  "en": "BD2DB Database"
- },
- "游戏名称、角色和装备资料": {
-  "en": "Game names, characters and gear data"
- },
- "跑商售卖物品表": {
-  "en": "Trade Run sell list"
- },
- "跑商要卖哪些东西": {
-  "en": "What Trade Run sells"
- },
- "文字辨识": {
-  "en": "Text recognition (OCR)"
- },
- "简繁转换": {
-  "en": "Simplified/Traditional Chinese conversion"
- },
- "思源黑体 Noto Sans": {
-  "en": "Noto Sans TC / SC"
- },
- "界面字体（SIL OFL 1.1）": {
-  "en": "UI font (SIL OFL 1.1)"
- },
- "源代码、下载、回报问题": {
-  "en": "Source code, downloads, bug reports"
- },
- "今天 {time}": {
-  "en": "Today {time}"
- },
- "下周{weekday} {time} 刷新": {
-  "en": "Resets next {weekday} {time}"
- },
- "每周{weekday} {time} 重新开始 · 每张卡带一周跑一次": {
-  "en": "Resets every {weekday} {time} · each Pack runs once a week"
- },
- "每天 {time} 重置": {
-  "en": "Resets daily at {time}"
- },
- "{date} · 游戏日从 {time} 开始": {
-  "en": "{date} · the game day starts at {time}"
- },
- "{month} 月 · {time} 更新 · 点一天看要卖什么": {
-  "en": "Month {month} · updates at {time} · click a day to see what to sell"
- },
- "使用说明": {
-  "en": "Guide"
- },
- "第一次用，先花一分钟看完": {
-  "en": "New here? Take a minute to read this"
- },
- "日常有两种跑法": {
-  "en": "Two ways to run the dailies"
- },
- "最常用": {
-  "en": "Most used"
- },
- "边跑边用电脑": {
-  "en": "Use the PC meanwhile"
- },
- "游戏开在前面，工具直接点游戏": {
-  "en": "The game stays in front; the tool clicks it"
- },
- "跑的时候不要动鼠标、键盘": {
-  "en": "Don't touch the mouse or keyboard while it runs"
- },
- "游戏没开会先问你，再帮你开": {
-  "en": "If the game isn't open, it asks, then opens it"
- },
- "游戏在另一个分身窗口里跑，缩小也照跑": {
-  "en": "The game runs in a separate clone window, even minimised"
- },
- "电脑照常用，鼠标键盘不会被抢": {
-  "en": "Keep using the PC; mouse and keyboard stay yours"
- },
- "要 Windows 专业版；第一次要设定，并输入微软账户密码": {
-  "en": "Needs Windows Pro; first time: set it up and enter your Microsoft account password"
- },
- "两个按钮都在「首页」。": {
-  "en": "Both buttons are on \"Home\"."
- },
- "先看一次设定": {
-  "en": "Check the settings once"
- },
- "照自己的习惯调好再跑": {
-  "en": "Set it up your way before running"
- },
- "要跑哪些、跑几次、要不要做料理，都在这几页": {
-  "en": "What to run, how many times, whether to cook: it's all on these pages"
- },
- "跑图前，游戏里先设好这三样": {
-  "en": "Before Farming, set these three things in the game"
- },
- "四个技能放同一组": {
-  "en": "Put the four skills in one set"
- },
- "右下角技能：探查、吸收、召集、压制四个放在同一组（哪一格都可以）": {
-  "en": "Bottom-right skills: Search, Absorb, Assemble and Overpower in the same set (any slot)"
- },
- "战斗区域先按压制清怪，再按探查、吸收、召集": {
-  "en": "In battle areas, Overpower goes first to clear the monsters, then Search, Absorb, Assemble"
- },
- "用哪一组技能（TAB 切换的 1/2/3）都可以": {
-  "en": "Any skill set (1/2/3, switched with TAB) is fine"
- },
- "跑商要做料理：料理技能也要放在右下角（哪一组、哪一格都可以）": {
-  "en": "Trade Run cooks dishes: put the Cook skill in the bottom-right skills too (any set, any slot)"
- },
- "建议跑之前先放好": {
-  "en": "Best to set them before running"
- },
- "左上角保持小地图": {
-  "en": "Keep the top-left map small"
- },
- "✓ 保持小地图": {
-  "en": "✓ Keep it small"
- },
- "✗ 不要放大": {
-  "en": "✗ Don't enlarge"
- },
- "地图放大了，按小地图旁边的「−」缩回来": {
-  "en": "If the map is enlarged, press the \"−\" beside it to shrink it back"
- },
- "战场角色设定": {
-  "en": "Battlefield character setting"
- },
- "重要": {
-  "en": "Important"
- },
- "点画面最下面中间的按钮": {
-  "en": "Click the middle button at the bottom of the screen"
- },
- "「天赋技能使用角色设置」一定要选右边的「战场角色」": {
-  "en": "Under the talent-skill character setting, always pick the right option, \"battlefield character\""
- },
- "上面的阵形选哪个都可以": {
-  "en": "Any formation above is fine"
- },
- "必看": {
-  "en": "Read me"
- },
- "先在游戏里把要买的商品加入收藏": {
-  "en": "First add the items to buy to Favorites in the game"
- },
- "工具只买「收藏」里的商品": {
-  "en": "The tool buys only Favorite items"
- },
- "只卖出售日历里当天勾选的商品": {
-  "en": "Sells only the items ticked for that day in the sale calendar"
- },
- "标「留」的商品会留下那个数量，其余卖掉": {
-  "en": "Items marked \"Keep\" keep that many; the rest are sold"
- },
- "等待截图": {
-  "en": "Waiting for a screenshot"
- },
- "等待选择窗口": {
-  "en": "Waiting for a window to be chosen"
- },
- "截图超时，正在重试": {
-  "en": "Screenshot timed out, retrying"
- },
- "截图失败：{error}": {
-  "en": "Screenshot failed: {error}"
- },
- "设备管理未就绪": {
-  "en": "Device manager not ready"
- },
- "等待选择截图方式": {
-  "en": "Waiting for a capture method to be chosen"
- },
- "截图方式未连接": {
-  "en": "Capture method not connected"
- },
- "暂无截图": {
-  "en": "No screenshot yet"
- },
- "任务正在运行，请先暂停任务再调整分辨率。": {
-  "en": "A task is running. Pause it before changing the size."
- },
- "调整已取消。": {
-  "en": "Resize cancelled."
- },
- "当前显示器无法容纳 {size} 游戏客户区。": {
-  "en": "This monitor can't fit a {size} game window."
- },
- "不支持的目标分辨率：{size}。": {
-  "en": "Unsupported size: {size}."
- },
- "请先在首页选择并连接 PC 游戏窗口。": {
-  "en": "Choose and connect the PC game window on Home first."
- },
- "游戏窗口管理器尚未就绪，请先刷新窗口列表。": {
-  "en": "The game window manager isn't ready. Refresh the window list first."
- },
- "当前游戏窗口已失效，请刷新后重新选择。": {
-  "en": "The game window is no longer valid. Refresh and choose it again."
- },
- "游戏窗口已最小化，请先恢复窗口。": {
-  "en": "The game window is minimized. Restore it first."
- },
- "游戏窗口无法退出最大化状态，请先手动还原窗口。": {
-  "en": "The game window won't leave maximized. Restore it by hand first."
- },
- "窗口没有稳定到目标分辨率，当前客户区为 {size}。": {
-  "en": "The window didn't settle at the target size; it is now {size}."
- },
- "上一次调整仍在等待系统调用结束，请稍后重试。": {
-  "en": "The last resize is still waiting on Windows. Try again shortly."
- },
- "设备管理器尚未就绪。": {
-  "en": "Device manager not ready."
- },
- "正在调整到 {size}…": {
-  "en": "Resizing to {size}…"
- },
- "（尺寸已是目标值）": {
-  "en": " (already this size)"
- },
- "当前游戏窗口：{size}": {
-  "en": "Game window: {size}"
- },
- "游戏窗口已调整为 {size}。": {
-  "en": "Game window resized to {size}."
- },
- "系统窗口调用超时，已停止后续步骤；请稍后重试。": {
-  "en": "Windows took too long; stopped here. Try again shortly."
- },
- "调整失败：{error}": {
-  "en": "Resize failed: {error}"
- },
- "手动调整分辨率失败：{error}": {
-  "en": "Resizing the game window failed: {error}"
- },
- "找不到这个任务，请重开工具再试": {
-  "en": "Can't find this task. Reopen the tool and try again."
- },
- "其他任务": {
-  "en": "Another task"
- },
- "「{name}」还在执行，等它结束或先按停止再开始": {
-  "en": "\"{name}\" is still running. Wait for it to end, or press Stop first."
- },
- "工具正在桌面分身里跑，要在这里跑请先按停止": {
-  "en": "The tool is running on the Clone Desktop. Press Stop first to run here."
- },
- "开始失败：{error}": {
-  "en": "Couldn't start: {error}"
- },
- "没有开始": {
-  "en": "Not started"
- },
- "工具已经在分身里开始跑，这里可以看进度和报告": {
-  "en": "The tool has started on the Clone Desktop. Follow progress and reports here."
- },
- "分身里没能自动打开工具（{reason}），请在分身里自己打开": {
-  "en": "Couldn't open the tool on the Clone Desktop ({reason}). Open it there yourself."
- },
- "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢": {
-  "en": "• Fully in the background: the game runs in its own clone window, even minimized\n• Keep using your PC; the mouse and keyboard stay yours"
- },
- "第一次要先设定：\n• 会跳出 Windows 确认，请按「是」\n• 设定好后再按一次这个按钮": {
-  "en": "First, a one-time setup:\n• Windows will ask to confirm; click \"Yes\"\n• When it's done, press this button again"
- },
- "要先关掉一个 Windows 设定：\n• 分身要用帐户密码登录，这台电脑现在只允许 Windows Hello\n• 按「帮我关掉」，Windows 确认请按「是」\n• 第一次进分身要打帐户密码（不是 PIN），之后会记住": {
-  "en": "One Windows setting must be turned off first:\n• The clone signs in with your account password, but this PC only allows Windows Hello now\n• Press \"Turn it off for me\" and click \"Yes\" when Windows asks\n• The first time in the clone, type your account password (not the PIN); it's remembered after that"
- },
- "按「前往」后：\n• Windows 确认请按「是」\n• 第一次要打账户密码（不是 PIN），之后会记住\n• 游戏和日常自动开始，进度在这里看": {
-  "en": "After you press \"Go\":\n• Click \"Yes\" when Windows asks to confirm\n• The first time, type your account password (not the PIN); it's remembered after that\n• The game and dailies start by themselves; follow progress here"
- },
- "交给桌面分身里的工具跑，进度在这里看": {
-  "en": "Handed to the tool on the Clone Desktop; follow progress here"
- },
- "分身里现在没在跑任务，但分身还开着。\n要在这里跑，得先关掉分身（分身里的游戏和工具会一起关）。": {
-  "en": "Nothing is running on the Clone Desktop, but it is still open.\nTo run here, close it first (its game and tool close with it)."
- },
- "桌面分身还开着": {
-  "en": "The Clone Desktop is still open"
- },
- "关掉分身并开始": {
-  "en": "Close it and start"
- },
- "分身里刚开始跑任务，这里先不开始": {
-  "en": "A run just started on the Clone Desktop, so nothing starts here"
- },
- "没能关掉分身，请在分身窗口按右上角的 X 关掉再开始": {
-  "en": "Couldn't close the Clone Desktop. Close it with the X at the top right of its window, then start."
- },
- "桌面分身还没设定好，请先到「设置」按「第一次设定」": {
-  "en": "The Clone Desktop isn't set up yet. Go to Settings and press \"First-time setup\"."
- },
- "没有打开分身（Windows 的确认按了「否」）": {
-  "en": "The Clone Desktop didn't open (\"No\" was clicked in the Windows prompt)"
- },
- "等待自动登录完成": {
-  "en": "Waiting for the automatic sign-in"
- },
- "桌面分身": {
-  "en": "Clone Desktop"
- },
- "日常的结果": {
-  "en": "Dailies results"
- },
- "周常的结果": {
-  "en": "Weeklies results"
- },
- "日常": {
-  "en": "Dailies"
- },
- "单独执行": {
-  "en": "On its own"
- },
- "勾选：一键完成日常会跑这项": {
-  "en": "Ticked: Run All Dailies runs this item"
- },
- "看今日报表": {
-  "en": "See today's report"
- },
- "今日报表": {
-  "en": "Today's Report"
- },
- "工具正在桌面分身里跑，这里会跟着更新": {
-  "en": "The tool is running on the Clone Desktop; this page follows along"
- },
- "项 · 最后 {time}": {
-  "en": "items · last {time}"
- },
- "完成 {done} 项 · 失败 {failed} 项 · 点这里看全部": {
-  "en": "{done} done · {failed} failed · click to see all"
- },
- "跑完会在这里看到今天的结果": {
-  "en": "Today's results show up here after a run"
- },
- "加入一键完成日常": {
-  "en": "Include in Run All Dailies"
- },
- "跑了 {n} 次": {
-  "en": "Ran {n} times"
- },
- "跑过的项目": {
-  "en": "Items run"
- },
- "执行次数": {
-  "en": "Runs"
- },
- "今天还没跑过任务": {
-  "en": "Nothing has run today"
- },
- "每次跑完（一键日常、周常或单独执行）都会记在这里。": {
-  "en": "Every run (Run All Dailies, Weeklies or a single item) is recorded here."
- },
- "{task} · 点图看大图": {
-  "en": "{task} · click a picture to enlarge"
- },
- "颜色、语言、通知和工具": {
-  "en": "Colors, language, notifications and tools"
- },
- "跑完、出错时在 Windows 右下角跳出通知": {
-  "en": "Show a notification at the bottom right of Windows when a run ends or fails"
- },
- "关掉弹窗、按返回，把游戏带回主页（卡住时用）": {
-  "en": "Closes popups and presses Back to bring the game to Home (use when stuck)"
- },
- "还原桌面分身": {
-  "en": "Undo Clone Desktop setup"
- },
- "把第一次设定改的 Windows 设定全部改回去": {
-  "en": "Puts back every Windows setting the first-time setup changed"
- },
- "还原": {
-  "en": "Undo"
- },
- "要把桌面分身的设定改回去吗？分身里的游戏和工具会被关掉。": {
-  "en": "Undo the Clone Desktop settings? The game and tool on the Clone Desktop will be closed."
- },
- "魔兽追踪者": {
-  "en": "Fiend Hunter"
- },
- "桌面分身：这次由工具自动登录。": {
-  "en": "Clone Desktop: the tool signs in this time."
- },
- "分身程序不见了，可能被防毒软件（例如 360、火绒）删掉了：\n• 在防毒软件把这个文件夹设为信任：{folder}\n• 再按「第一次设定」重新建立": {
-  "en": "The Clone Desktop program is gone. An antivirus (such as 360 or Huorong) may have removed it:\n• In your antivirus, mark this folder as trusted: {folder}\n• Then press \"First-time setup\" to build it again"
- },
- "分身程序打不开，可能被防毒软件挡住了：请把 {folder} 设为信任，再到「设置」按「第一次设定」": {
-  "en": "The Clone Desktop program couldn't start; an antivirus may be blocking it. Mark {folder} as trusted, then press \"First-time setup\" in Settings."
- },
- "启动器更新中": {
-  "en": "Updating the launcher"
- },
- "在后台进行，关掉工具也会完成，下次打开生效": {
-  "en": "Runs in the background and finishes even if you close the tool. Takes effect next time you open it."
- },
- "测试中，可能较不稳定": {
-  "en": "In testing, may be less stable"
- },
- "活动卡带": {
-  "en": "Event Pack"
- },
- "跑没跑完的": {
-  "en": "Unfinished"
- },
- "跑勾选的": {
-  "en": "Ticked"
- },
- "跑没跑完的 {n} 项": {
-  "en": "Unfinished · {n}"
- },
- "跑勾选的 {n} 项": {
-  "en": "Ticked · {n}"
- },
- "做完的会跳过，没勾的不跑": {
-  "en": "Done items are skipped; unticked ones never run."
- },
- "勾到的都跑，做完的也会再跑一次": {
-  "en": "Every ticked item runs, even ones already done."
- },
- "开始 {n} 项": {
-  "en": "Start {n}"
- },
- "游戏在分身窗口里跑，你照常用电脑": {
-  "en": "The game runs on Clone Desktop; keep using your PC."
- },
- "会跳出 Windows 确认，请按「是」": {
-  "en": "Windows will ask to confirm; press Yes."
- },
- "执行时请别动键盘和鼠标": {
-  "en": "Don't touch the keyboard or mouse while it runs"
- },
- "一动就会停下，想边跑边用电脑请用桌面分身": {
-  "en": "Any input stops the run. To use your PC meanwhile, run it on Clone Desktop."
- },
- "全选": {
-  "en": "Select all"
- },
- "账号 {n}": {
-  "en": "Account {n}"
- },
- "账号": {
-  "en": "Accounts"
- },
- "账号：{name}": {
-  "en": "Account: {name}"
- },
- "切换账号：每个账号各自记日常、周常、跑图、跑商和勾选": {
-  "en": "Switch account: each account keeps its own dailies, weeklies, map runs, trading and ticks"
- },
- "每个账号各自记日常、周常、跑图、跑商和勾选": {
-  "en": "Each account keeps its own dailies, weeklies, map runs, trading and ticks"
- },
- "跑图 {done}/{total}": {
-  "en": "Maps {done}/{total}"
- },
- "最多 {n} 个账号": {
-  "en": "Up to {n} accounts"
- },
- "新增账号": {
-  "en": "Add account"
- },
- "改名、换头像、删除": {
-  "en": "Rename, picture, delete"
- },
- "换头像（8MB 以内的图片）": {
-  "en": "Change picture (image up to 8 MB)"
- },
- "正在用的账号不能删除，先切到别的账号": {
-  "en": "The account in use can't be deleted. Switch to another first."
- },
- "删除这个账号和它的记录": {
-  "en": "Delete this account and its records"
- },
- "选一张头像图片": {
-  "en": "Pick a picture"
- },
- "图片": {
-  "en": "Images"
- },
- "读不到这张图片": {
-  "en": "Couldn't read this image"
- },
- "图片要在 8MB 以内": {
-  "en": "The image must be 8 MB or smaller"
- },
- "看不懂这张图片，换一张 PNG 或 JPG 试试": {
-  "en": "This image can't be opened. Try a PNG or JPG."
- },
- "头像没存好，再试一次": {
-  "en": "The picture wasn't saved. Try again."
- },
- "确定删除？": {
-  "en": "Delete?"
- },
- "点头像可以换图片（8MB 以内）。在游戏里换账号后，记得在这里也换。": {
-  "en": "Click a picture to change it (up to 8 MB). After switching accounts in the game, switch here too."
- },
- "是不是换了账号？": {
-  "en": "Did you switch accounts?"
- },
- "「{name}」本周跑图的记录说已经跑完，但游戏里的卡带还没完成。": {
-  "en": "\"{name}\" has this week's map runs recorded as done, but the cartridges in the game aren't finished."
- },
- "跑图先停下了，没有按任何技能。": {
-  "en": "Map runs stopped without pressing any skill."
- },
- "请在右上角选对账号，再按开始。": {
-  "en": "Pick the right account at the top right, then press Start."
- },
- "就是这个账号，重新看画面": {
-  "en": "It's this account, check the screen again"
- },
- "切换账号": {
-  "en": "Switch account"
- },
- "跑的时候游戏静音": {
-  "en": "Mute the game while running"
- },
- "开跑时关掉游戏声音，跑完恢复": {
-  "en": "Turns the game sound off when a run starts and back on when it ends"
- },
- "本周代跑 {time}": {
-  "en": "Ran for you this week: {time}"
- },
- "没有开始跑": {
-  "en": "Didn't start"
- },
- "画面颜色和游戏原本的差很多，可能开着 HDR 或显卡的颜色滤镜，有些判断可能不准。建议关掉后再跑，这次照常执行。": {
-  "en": "The picture's colours are far from the game's own, maybe because HDR or a graphics-card colour filter is on, so some checks may be off. Turning it off is recommended; this run goes on as usual."
- },
- "卖了": {
-  "en": "Sold"
- },
- "做了": {
-  "en": "Cooked"
- },
- "5星": {
-  "en": "5★"
- },
- "正在停止…": {
-  "en": "Stopping…"
- },
- "正在停止：{name}": {
-  "en": "Stopping: {name}"
- },
- "正在收尾，请稍等": {
-  "en": "Finishing the current step, one moment"
- },
- "帮我关掉": {
-  "en": "Turn it off for me"
- },
- "游戏现在是全屏，会自己撑满整个屏幕（{size}），工具改不了它的大小。请在游戏里打开 设置 → 图像 → 画面模式，改成「窗口模式」，再按「调整」。": {
-  "en": "The game is in full screen and keeps filling the whole screen ({size}), so the tool can't resize it. In the game, open Settings → Graphics → Screen Mode, choose Windowed, then press Resize again."
- },
- "识别后等待秒数": {
-  "en": "Wait after recognition (seconds)"
- },
- "认出按钮后，点下去之前等多久（秒）。": {
-  "en": "How long to wait after a button is recognized before pressing it (seconds)."
- },
- "只刷普通难度": {
-  "en": "Normal only"
- },
- "挑战战斗最高关卡": {
-  "en": "Highest Challenge stage"
- },
- "完全不打挑战战斗；普通战斗通关后，剩下的AP用快速战斗刷普通战斗15。": {
-  "en": "Skips Challenge Battle entirely; once Normal Battle is cleared, the AP left goes to Quick Battle on Normal Battle 15."
- },
- "挑战战斗只推到这一关（快速战斗只有第5、10、15关）；到了之后剩下的AP用快速战斗刷这一关。": {
-  "en": "Challenge Battle is only pushed up to this stage (Quick Battle exists only on stages 5, 10 and 15); after that, the AP left goes to Quick Battle on this stage."
- },
- "推不动时（都通关或到了设定的关卡），剩下的AP用快速战斗刷那一关；打输了就直接回主页。": {
-  "en": "When it can't push further (all cleared or the set stage reached), the AP left goes to Quick Battle on that stage; after a lost battle it goes straight back to the home screen."
- },
- "连不上桌面分身（Windows 代码 {code}），不是密码的问题。请依序试：重开工具再按一次 → 重新开机再试 → 还不行请把 {folder} 里的 viewer.log 传给我们": {
-  "en": "Couldn't reach the clone desktop (Windows code {code}). It's not a password problem. Try in order: reopen the tool and press again → restart the PC and try again → if it still fails, send us viewer.log from {folder}"
- },
- "这台电脑不能用桌面分身：\n• 分身要靠 Windows 的「远程桌面服务」，这台电脑没有这个服务\n• 常见于精简版 Windows，或用过系统优化／精简工具\n• 请改用一般模式": {
-  "en": "This PC can't use the clone desktop:\n• The clone needs Windows' \"Remote Desktop Services\", and this PC doesn't have it\n• This is common on trimmed Windows builds or after system optimizer/cleanup tools\n• Please use normal mode instead"
- },
- "要先打开一个 Windows 服务：\n• 分身要靠「远程桌面服务」开第二个桌面，这台电脑把它停用了\n• 按「帮我打开」，Windows 确认请按「是」\n• 只是让服务能启动，别的电脑还是连不进来": {
-  "en": "One Windows service must be turned on first:\n• The clone opens its second desktop through \"Remote Desktop Services\", which is disabled on this PC\n• Press \"Turn it on for me\" and click \"Yes\" when Windows asks\n• This only lets the service start; other PCs still can't connect"
- },
- "帮我打开": {
-  "en": "Turn it on for me"
- },
- "「远程桌面服务」没有打开（Windows 的确认按了「否」或改不了）": {
-  "en": "\"Remote Desktop Services\" was not turned on (\"No\" was pressed in the Windows prompt, or it couldn't be changed)"
- },
- "「远程桌面服务」已经打开，请再按一次「在桌面分身跑」": {
-  "en": "\"Remote Desktop Services\" is on. Press \"Run on Clone Desktop\" again"
- },
- "切换版本": {
-  "en": "Switch version"
- },
- "包含测试版": {
-  "en": "Include test versions"
- },
- "检查更新": {
-  "en": "Check for updates"
- },
- "Windows 帐户的密码，不是 PIN": {
-  "en": "Your Windows account password, not the PIN"
- },
- "Windows 确认按「是」": {
-  "en": "Press \"Yes\" when Windows asks"
- },
- "「远程桌面服务」已经打开": {
-  "en": "\"Remote Desktop Services\" is on"
- },
- "不见了，可能被防毒软件删掉": {
-  "en": "Missing, maybe deleted by antivirus"
- },
- "专业版，可以用": {
-  "en": "Pro edition, can use it"
- },
- "关掉工具，重新打开再按一次": {
-  "en": "Close the tool, reopen it and press again"
- },
- "再按一次首页的「在桌面分身跑」": {
-  "en": "Press \"Run on Clone Desktop\" on Home again"
- },
- "分身程序": {
-  "en": "Clone program"
- },
- "到 Windows「设置 > 帐户 > 登录选项」加一组密码": {
-  "en": "Add a password in Windows \"Settings > Accounts > Sign-in options\""
- },
- "只允许 Windows Hello 登录": {
-  "en": "Only Windows Hello sign-in is allowed"
- },
- "可以用密码登录": {
-  "en": "Password sign-in allowed"
- },
- "在左边「回报问题」送出": {
-  "en": "Send it from \"Report a problem\" on the left"
- },
- "在防毒软件（例如 360、火绒）把分身文件夹设为信任": {
-  "en": "Mark the clone folder as trusted in your antivirus (e.g. 360, Huorong)"
- },
- "家庭版不能用桌面分身，请用「一键完成日常」": {
-  "en": "Home edition can't use the Clone Desktop; use \"Run All Dailies\""
- },
- "密码打上面「要打的密码」那组，不是 PIN": {
-  "en": "Type the password shown under \"Password to type\" above, not the PIN"
- },
- "已经关掉": {
-  "en": "Turned off"
- },
- "已设定": {
-  "en": "Set up"
- },
- "帐户没有设密码": {
-  "en": "The account has no password"
- },
- "平常只用 PIN 或人脸开机：按 Win+L，选钥匙图示，用密码登录电脑一次": {
-  "en": "If you only sign in with PIN or face: press Win+L, pick the key icon and sign in once with the password"
- },
- "微软帐号的密码（登录微软网站用的那组），不是 PIN": {
-  "en": "Your Microsoft account password (the one for Microsoft websites), not the PIN"
- },
- "微软帐户 {name}": {
-  "en": "Microsoft account {name}"
- },
- "或把分身文件夹里的 viewer.log 传给我们": {
-  "en": "Or send us viewer.log from the clone folder"
- },
- "打上面写的密码，勾「记住」": {
-  "en": "Type the password shown above and tick \"Remember\""
- },
- "打开分身文件夹": {
-  "en": "Open clone folder"
- },
- "按上面的「第一次设定」重新建立": {
-  "en": "Press \"First-time setup\" above to set it up again"
- },
- "提示「分身程序不见了」": {
-  "en": "Says the clone program is missing"
- },
- "提示「登录失败」": {
-  "en": "Says sign-in failed"
- },
- "提示「连不上桌面分身」（代码 516 等）": {
-  "en": "Says it can't connect (code 516 etc.)"
- },
- "本地帐户 {name}": {
-  "en": "Local account {name}"
- },
- "桌面分身要 Windows 专业版，家庭版没有": {
-  "en": "The clone desktop needs Windows Pro; Home doesn't have it"
- },
- "正常": {
-  "en": "OK"
- },
- "没有关掉（Windows 的确认按了「否」或改不了）": {
-  "en": "Not turned off (\"No\" was pressed, or it can't be changed)"
- },
- "没有密码的帐户进不了分身（Windows 的规定）": {
-  "en": "An account without a password can't sign in to the clone (a Windows rule)"
- },
- "没有打开（Windows 的确认按了「否」或改不了）": {
-  "en": "Not turned on (\"No\" was pressed, or it can't be changed)"
- },
- "没有输入密码，桌面分身没有打开": {
-  "en": "No password typed, so the Clone Desktop didn't open"
- },
- "没能登录桌面分身，请看左边「桌面分身」页的「登录失败」": {
-  "en": "Couldn't sign in to the Clone Desktop. See \"Sign-in failed\" on the \"Clone Desktop\" page on the left"
- },
- "用过系统优化／精简工具或 RDP Wrapper 的电脑，可能不能用": {
-  "en": "PCs that used system optimiser/trimming tools or RDP Wrapper may not work"
- },
- "登录帐户": {
-  "en": "Sign-in account"
- },
- "第一次怎么用": {
-  "en": "First time"
- },
- "被停用了": {
-  "en": "Disabled"
- },
- "要 Windows 专业版；怎么设定看左边「桌面分身」页": {
-  "en": "Needs Windows Pro; see the \"Clone Desktop\" page on the left for setup"
- },
- "要打的密码": {
-  "en": "Password to type"
- },
- "认不出是哪种帐户": {
-  "en": "Can't tell the account type"
- },
- "设定好后，回来这页看一次": {
-  "en": "After setup, come back to this page"
- },
- "请用「一键完成日常」": {
-  "en": "Use \"Run All Dailies\""
- },
- "边跑边用电脑；进不去就照这页做": {
-  "en": "Use your PC while it runs; can't get in? Follow this page"
- },
- "还是不行": {
-  "en": "Still not working"
- },
- "还没设定": {
-  "en": "Not set up yet"
- },
- "这台电脑没有（精简版 Windows），不能用": {
-  "en": "This PC doesn't have it (trimmed Windows), can't use"
- },
- "这台电脑的开机密码，不是 PIN": {
-  "en": "This PC's sign-in password, not the PIN"
- },
- "这台电脑（自动检查）": {
-  "en": "This PC (checked automatically)"
- },
- "远程桌面服务": {
-  "en": "Remote Desktop Services"
- },
- "遇到问题（点开看做法）": {
-  "en": "Problems (click for steps)"
- },
- "重新开机后再试（刚设定完常要重新开机）": {
-  "en": "Restart the PC and try again (often needed right after setup)"
- },
- "首页按「在桌面分身跑」": {
-  "en": "Press \"Run on Clone Desktop\" on Home"
- },
- "首页没有「在桌面分身跑」": {
-  "en": "No \"Run on Clone Desktop\" on Home"
- },
- "进不去？看教学": {
-  "en": "Can't get in? See guide"
- },
- "无": {
-  "en": "None"
- },
- "按 {pause} 暂停，可在设置里改": {
-  "en": "Press {pause} to pause (change it in Settings)"
- },
- "按 {stop} 停止，可在设置里改": {
-  "en": "Press {stop} to stop (change it in Settings)"
- },
- "快捷键已关闭，可在设置里改": {
-  "en": "Hotkeys are off (change them in Settings)"
- },
- "停止键已关闭，可在首页按「停止」": {
-  "en": "The stop key is off; press \"Stop\" on Home"
- },
- "录制按键是「无」：先选一个键才能录制": {
-  "en": "Record key is set to \"None\": pick a key to record"
- },
- "录制按键是「无」：先在设置或「魔兽追踪者」页选一个键才能录制": {
-  "en": "Record key is set to \"None\": pick a key in Settings or on the Fiend Hunter page to record"
- },
- "移到最前面，一键日常先跑它": {
-  "en": "Move to the front: Run All Dailies runs it first"
- },
- "移回最后面，一键日常最后跑它": {
-  "en": "Move back to the end: Run All Dailies runs it last"
- },
- "跑图顺序：最先跑": {
-  "en": "Farming: first"
- },
- "跑图顺序：最后跑": {
-  "en": "Farming: last"
- },
- "每周跑图改成最先跑": {
-  "en": "Weekly Farming now runs first"
- },
- "每周跑图改成最后跑": {
-  "en": "Weekly Farming now runs last"
- },
- "微信通知（跑完通知）": {
-  "en": "WeChat notice (after a run)"
- },
- "一键完成日常跑完，结果自动发到你自己的微信": {
-  "en": "When Run All Dailies ends, the result goes to your own WeChat"
- },
- "打开 Server酱 网站：sct.ftqq.com/sendkey": {
-  "en": "Open the ServerChan site: sct.ftqq.com/sendkey"
- },
- "回到工具：左边「设置」→「通知」→「跑完发到微信」，点「设定」": {
-  "en": "Back in the tool: Settings on the left → Notifications → Send results to WeChat, click Setup"
- },
- "贴上 SendKey，按「发测试」": {
-  "en": "Paste the SendKey and press Send test"
- },
- "微信收到测试后按「完成」，以后每次跑完都会发": {
-  "en": "Once the test reaches WeChat, press Done. Every run sends one from then on"
- },
- "去设置": {
-  "en": "Go to Settings"
- },
- "免费版每天 5 则，一天跑一次只用 1 则。只发完成几项、失败原因和用时，不发账号名称。": {
-  "en": "The free plan allows 5 messages a day; one run a day uses 1. Only the count done, failure reasons and time are sent, never account names."
- },
- "开始跑日常": {
-  "en": "Run the dailies"
- },
- "两种跑法，两个按钮都在「首页」": {
-  "en": "Two ways to run; both buttons are on Home"
- },
- "在游戏里设一次就好": {
-  "en": "Set them once in the game"
- },
- "微信通知": {
-  "en": "WeChat notice"
- },
- "跑图设定": {
-  "en": "Farming setup"
- },
- "跑图前，游戏里先设好这三样（{n}/3）": {
-  "en": "Set these three in the game before farming ({n}/3)"
- },
- "网络慢时的等待": {
-  "en": "Waits on a slow network"
- },
- "打开游戏 {start} 秒 · 登录 {login} 秒": {
-  "en": "Open game {start} s · Login {login} s"
- },
- "网络或电脑慢、常常等到超时的话调大。默认值已经偏保守，一般不用改。": {
-  "en": "Raise these if a slow network or PC often runs into timeouts. The defaults are already generous, so most players never change them."
- },
- "{sub}（{low}–{high} {unit}，默认 {default}）": {
-  "en": "{sub} ({low}–{high} {unit}, default {default})"
- },
- "秒": {
-  "en": "s"
- },
- "次": {
-  "en": "times"
- },
- "打开游戏最长等多久": {
-  "en": "Longest wait to open the game"
- },
- "等游戏视窗出现、等到能截图，各自最多等这么久": {
-  "en": "Waiting for the game window and for a first screenshot each take at most this long"
- },
- "打开游戏没好，再等几轮": {
-  "en": "Extra rounds when the game is not ready"
- },
- "等太久时自动再等一轮，游戏开着就不会再开一次": {
-  "en": "Waits another round after a timeout; a game that is already open is not opened again"
- },
- "登录后等主页最长多久": {
-  "en": "Longest wait for Home after login"
- },
- "按了 TOUCH TO START 之后，最多等这么久进主页": {
-  "en": "After TOUCH TO START is pressed, waits at most this long for Home"
- },
- "登录没进主页，重试几次": {
-  "en": "Login retries before giving up"
- },
- "连续这么多次没进主页，就取消这次一键日常/周常": {
-  "en": "After this many misses in a row, this Run All Dailies / Weeklies is cancelled"
- },
- "游戏里显示执行状态": {
-  "en": "Show run status in the game"
- },
- "跑的时候在游戏画面上方显示进度，不挡点击、不影响辨识": {
-  "en": "Shows progress at the top of the game while running. It never blocks clicks or recognition."
- },
- "正在停止": {
-  "en": "Stopping"
- },
- "跑完": {
-  "en": "Finished"
- },
- "已停止": {
-  "en": "Stopped"
- },
- "第 {n} / {total} 项": {
-  "en": "Item {n} / {total}"
- },
- "完成 {n}": {
-  "en": "{n} done"
- },
- "跳过 {n}": {
-  "en": "{n} skipped"
- },
- "失败 {n}": {
-  "en": "{n} failed"
- },
- "回到工具看结算": {
-  "en": "See the summary in the tool"
- },
- "{done} / {total} 项": {
-  "en": "{done} / {total} items"
- },
- "游戏里可以显示执行状态": {
-  "en": "Run status can show in the game"
- },
- "跑的时候在游戏画面上方显示正在跑什么、跑到第几项，还有暂停、停止按钮。默认关闭，在「设置」里打开。": {
-  "en": "While running, the top of the game shows what is running, which item it is on, and Pause/Stop buttons. Off by default; turn it on in Settings."
- },
- "打开右边的开关就好。它不挡点击、截图拍不到，不会影响辨识。": {
-  "en": "Just turn on the switch on the right. It never blocks clicks and never shows in screenshots, so recognition is not affected."
- },
- "第 {n} 关": {
-  "en": "Stage {n}"
- },
- "按继续改打第 {n} 关": {
-  "en": "Resume to play Stage {n} instead"
- },
- "已通关": {
-  "en": "cleared"
- },
- "连不上上传站，请检查网络后再按一次": {
-  "en": "Can't reach the upload site. Check the network and press again."
- },
- "这次的记录太大，没能上传": {
-  "en": "This log is too big to upload"
- },
- "这一次没有可以上传的记录": {
-  "en": "There is no log to upload for this run"
- },
- "会先匿名上传这次的完整记录，图片里有代号。不含账号和电脑用户名": {
-  "en": "First uploads this run's full log anonymously; the picture shows its code. No account or PC user names."
- },
- "正在上传这次的完整记录…": {
-  "en": "Uploading this run's full log…"
- },
- "{done}（没有代号：{why}）": {
-  "en": "{done} (no code: {why})"
- },
- "移动方式": {
-  "en": "Movement"
- },
- "点击": {
-  "en": "Click"
- },
- "镜中之战、末日之书、救赎之塔走到战斗点的方式，跟游戏里的设定一样": {
-  "en": "How Mirror Wars, Last Night and Tower of Redemption walk to the battle spot. Match your game setting"
- },
- "点了画面没动，改用 WASD 才走到。移动方式可能设错了，请到「设置 → 移动方式」改成 WASD": {
-  "en": "Clicking didn't move the screen, so it walked there with WASD. Your movement setting may be wrong: set Settings → Movement to WASD"
- },
- "派遣：已领": {
-  "en": "Dispatch: claimed"
- },
- "派遣：按了「!」没消失，可能没领到": {
-  "en": "Dispatch: pressed \"!\" but it stayed, maybe not claimed"
- },
- "派遣：没看到「!」，照样按了一次 F": {
-  "en": "Dispatch: no \"!\" seen, pressed F once anyway"
- },
- "派遣：没看到「!」": {
-  "en": "Dispatch: no \"!\" seen"
- },
- "额外料理": {
-  "en": "Extra dishes"
- },
- "最后才做": {
-  "en": "Cooked last"
- },
- "{month}/{day} 改版后才做": {
-  "en": "Cooked from the {month}/{day} update"
- },
- "一道料理一次最多做 10000 个，材料还够会接着再做": {
-  "en": "One batch makes at most 10000; with ingredients left it cooks again"
- },
- "额外料理排在最后，不想做的点一下就取消": {
-  "en": "Extra dishes come last; click one to skip it"
- },
- "同一区照点选的先后做，取消再点就排到最后": {
-  "en": "Each group is cooked in the order you picked; pick a dish again to move it last"
- },
- "招募书": {
-  "en": "Contracts"
- },
- "史莱姆": {
-  "en": "Slimes"
- },
- "个 5 星": {
-  "en": "5★"
- },
- "工具会自动计算招募书数量进行贩售": {
-  "en": "The tool works out how many contracts to sell"
- },
- "不卖": {
-  "en": "Not sold"
- },
- "还没填，不会卖": {
-  "en": "Nothing entered: not sold"
- },
- "填 0 会全卖": {
-  "en": "0 sells everything"
- },
- "每月 {day} 号卖，留着能招募": {
-  "en": "Sold on day {day}; keeps enough to recruit"
- },
- "每月 {day} 号卖，各留这么多": {
-  "en": "Sold on day {day}; keeps this many of each"
- },
- "招募书、史莱姆要打开并填数量才卖，没填就不卖，填 0 是全卖": {
-  "en": "Contracts and slimes are sold only when switched on with a number; empty = not sold, 0 = sell all"
- },
- "填 0 代表全卖，请谨慎设置": {
-  "en": "0 means sell everything. Set it with care"
- },
- "全卖": {
-  "en": "Sell all"
- },
- "留 {n} 个 5 星": {
-  "en": "Keep {n} 5★"
- },
- "这是 {month}/{day} 游戏改版后的内容，到那天才能改勾选": {
-  "en": "This is the list after the {month}/{day} game update; the ticks can be changed from that day"
- },
- "{month}/{day} 起换成改版后的内容": {
-  "en": "New list from {month}/{day}"
- },
- "藏红花甜茶": {
-  "en": "Saffron Sweet Tea"
- },
- "黑啤酒炖锅": {
-  "en": "Dark Beer Stew"
- },
- "土豆汤": {
-  "en": "Potato Soup"
- },
- "三文鱼芥末寿司": {
-  "en": "Salmon Wasabi Sushi"
- },
- "凯洛养身汤": {
-  "en": "Kailac Wellness Soup"
- },
- "水果冰沙": {
-  "en": "Fruit Smoothie"
- },
- "巧克力面包": {
-  "en": "Chocolate Bread"
- },
- "黄色史莱姆": {
-  "en": "Yellow Slime"
- },
- "蓝色史莱姆": {
-  "en": "Blue Slime"
- },
- "红色史莱姆": {
-  "en": "Red Slime"
- },
- "顶级招募契约书": {
-  "en": "Top Contract"
- },
- "高级招募契约书": {
-  "en": "Advanced Contract"
- },
- "普通招募契约书": {
-  "en": "Normal Contract"
- },
- "广场卡带": {
-  "en": "Square Pack"
- },
- "收藏清单": {
-  "en": "Favorites chart"
- },
- "看要收藏哪些商品": {
-  "en": "See which items to Favorite"
- },
- "照着在游戏商店里点星星": {
-  "en": "Tap the same stars in the in-game shop"
- },
- "要收藏": {
-  "en": "Favorite"
- },
- "不用收藏": {
-  "en": "Skip"
- },
- "出发前请把料理技能放在任一个技能格上": {
-  "en": "Before starting, put the Cooking skill in any skill slot"
- },
- "斜线格是高价的蘑菇、虾、袋装鸡胸肉，做完料理还剩很多时可以取消收藏": {
-  "en": "Striped cells are the high-price Mushroom, Shrimp and Chicken Breast Pack: unfavourite them if plenty is left after cooking"
- },
- "有剩可取消": {
-  "en": "Can drop if plenty"
- },
- "小条": {
-  "en": "Status bar"
- },
- "游戏上显示小条": {
-  "en": "Show the bar on the game"
- },
- "小条右边的眼睛可以把它藏起来": {
-  "en": "The eye on the bar's right hides it"
- },
- "已隐藏：用这页的按钮停止，或按 {key}": {
-  "en": "Hidden: stop with the button on this page, or press {key}"
- },
- "已隐藏：用这页的按钮停止": {
-  "en": "Hidden: stop with the button on this page"
- },
- "按小条或这页的「继续」接着跑": {
-  "en": "Press Continue on the bar or this page to go on"
- },
- "在分身窗口进到剧情；在主页会先暂停，进去后按继续": {
-  "en": "Enter the story in the clone window; it pauses on the home screen, press Continue once you're in"
- },
- "看影片": {
-  "en": "Watch video"
- },
- "收藏清单更新了": {
-  "en": "Favorites chart updated"
- },
- "跑商改版了：高价的蘑菇、虾、袋装鸡胸肉，做完料理还剩很多时可以取消收藏。": {
-  "en": "Trade Run changed: the high-price Mushroom, Shrimp and Chicken Breast Pack can be unfavourited when plenty is left after cooking."
- },
- "打开收藏清单": {
-  "en": "Open the favorites chart"
- },
- "点这里打开，斜线格就是可以取消收藏的。里面也有新规则的影片可以看。": {
-  "en": "Click here to open it. Striped cells are the ones you can unfavourite. There is also a video on the new rules."
- },
- "塔洛斯更新了": {
-  "en": "Talos updated"
- },
- "塔洛斯战术教材换新的一期了，工具里的轴也更新好了（共 {n} 关）。": {
-  "en": "Talos Tactical Manual has a new season, and the tool's battle plans are updated too ({n} stages)."
- },
- "在这里开始打": {
-  "en": "Start here"
- },
- "勾选要打的关，游戏停在主页时按这里就会照顺序打，打过的关会自己跳过。": {
-  "en": "Tick the stages to fight. With the game on the home screen, press here and they are fought in order; cleared stages are skipped."
- },
- "提示「身份验证错误」「无法连接到本地安全机构」": {
-  "en": "Says \"An authentication error has occurred\" / \"The Local Security Authority cannot be contacted\""
- },
- "密码过期：按 Ctrl+Alt+Del，选「更改密码」换一组新密码": {
-  "en": "Password expired: press Ctrl+Alt+Del, choose \"Change a password\" and set a new one"
- },
- "公司或学校的电脑：连上公司或学校的网络再试，不行就用一般模式": {
-  "en": "Work or school PC: connect to the work or school network and try again, otherwise use normal mode"
- },
- "其他情况照分身跳出的说明做": {
-  "en": "Otherwise follow what the clone's message says"
- },
- "提示「你的凭据不工作」「登录没有成功」（微软帐户）": {
-  "en": "Says \"Your credentials did not work\" / \"The logon attempt failed\" (Microsoft account)"
- },
- "密码打微软帐户的密码（登录 account.microsoft.com 那组），不是 PIN": {
-  "en": "Type your Microsoft account password (the one for account.microsoft.com), not the PIN"
- },
- "按 Win+R，输入 runas /u:MicrosoftAccount\\你的微软邮箱 winver 再按确定": {
-  "en": "Press Win+R, type runas /u:MicrosoftAccount\\your-Microsoft-email winver and press OK"
- },
- "黑色窗口里打一次微软密码（打字不会显示）按 Enter，跳出 Windows 版本窗口就好了": {
-  "en": "In the black window type the Microsoft password once (nothing shows while typing) and press Enter; when the Windows version window opens it is fixed"
- }
+  "换语言": {
+    "en": "Change language"
+  },
+  "要现在重新打开工具吗？": {
+    "en": "Reopen the tool now?"
+  },
+  "现在重开": {
+    "en": "Reopen now"
+  },
+  "等一下": {
+    "en": "Later"
+  },
+  "正在跑，跑完后重新打开工具就会换成新语言": {
+    "en": "A run is going. Reopen the tool after it ends to switch language."
+  },
+  "没办法自动重开，请自己关掉工具再打开": {
+    "en": "Couldn't reopen automatically. Close the tool and open it again."
+  },
+  "出售日历": {
+    "en": "Sale calendar"
+  },
+  "出售保险": {
+    "en": "Sell safety"
+  },
+  "买什么、做哪些料理、每天卖什么都在那里设定": {
+    "en": "What to buy, which dishes to cook and what to sell each day are set there"
+  },
+  "公会、小屋、酒馆": {
+    "en": "Guild, House, Tavern"
+  },
+  "一键日常里紧接免费抽抽乐时，先只处理带黄色!的新装备，不动背包筛选和排序；没有拆到时，背包先筛选出 R、再筛选出 SR（按获得时间排序），看最前面几件：强化到 +7 并自动分解；SR 会点开核对，只拆 3★/4★ 角色专用的；设定里开启 5★ 后，SR 不点开直接拆；上锁、穿戴中、已强化的一律保留，UR 不碰。背包筛选和排序会改回原样。没有可分解的低星装备时，做一件 N 装备强化后分解（每日任务）。": {
+    "en": "Right after the free Gacha in Daily One-Click, it first handles only the new Gear with the yellow !, leaving the bag filter and sort as they are. If none is dismantled, it filters the bag to R, then SR (sorted by time acquired), and checks the Gear at the front: it is upgraded to +7 and dismantled automatically. SR is opened and checked first, and only 3★/4★ Characters' Exclusive Gear is dismantled ; with 5★ turned on in the settings, SR is dismantled without opening it; locked, equipped or already upgraded Gear is always kept, and UR is never touched. The bag filter and sort are put back afterwards. With nothing to dismantle, one N Gear is crafted, upgraded and dismantled (daily mission)."
+  },
+  "执行公会签到、小屋签到和酒馆一键收菜。": {
+    "en": "Does the Guild Check-in, House Check-in and Tavern Collect All."
+  },
+  "按周进度跑剧情卡带；每天最多7张，每张安全区吸收1次，战斗区域1、2各先压制，再吸收、召集。": {
+    "en": "Farms Story Packs by weekly progress; up to 7 a day. Each Pack: Absorb once in the Safe area; in Battle areas 1 and 2, Overpower first, then Absorb and Assemble."
+  },
+  "每日按配置依次执行购买、制作料理和出售。": {
+    "en": "Each day, buys, cooks and sells in order, as configured."
+  },
+  "背包 → 装备制作 → 第一件 N 装备，开启自动分解、强化到 +5 后按「强化」：制作、强化、分解一次完成（每周任务：制作装备）。只做 N 装备。": {
+    "en": "Bag → Craft Gear → first N Gear, turn on auto-dismantle, set upgrade to +5 and press \"Upgrade\": crafts, upgrades and dismantles in one go (Weekly Quest: Craft Gear). Only crafts N Gear."
+  },
+  "跑哪些卡带、每次最多跑几张都在那里设定": {
+    "en": "Which Packs to farm and how many per run are set there"
+  },
+  "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢\n\n第一次要先设定：\n• 会跳出 Windows 确认，请按「是」\n• 设定好后再按一次这个按钮": {
+    "en": "• Runs fully in the background: the game plays in its own clone window, and keeps going when minimized\n• Keep using your PC; your mouse and keyboard stay yours\n\nFirst-time setup:\n• Windows will ask for confirmation; press \"Yes\"\n• When it's done, press this button again"
+  },
+  "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢\n\n要先改一个登录设定：\n• 分身要用帐户密码登录，现在只允许 Windows Hello\n• 在「登录选项」最下面的「其他设置」，关掉「仅允许对此设备上的 Microsoft 帐户使用 Windows Hello 登录」\n• 人脸和 PIN 不用关\n• 改好后再按一次这个按钮": {
+    "en": "• Runs fully in the background: the game plays in its own clone window, and keeps going when minimized\n• Keep using your PC; your mouse and keyboard stay yours\n\nOne sign-in setting must change first:\n• The clone signs in with your account password; right now this PC only allows Windows Hello\n• In \"Sign-in options\", under \"Additional settings\" at the bottom, turn off \"For improved security, only allow Windows Hello sign-in for Microsoft accounts on this device\"\n• Face and PIN can stay on\n• Then press this button again"
+  },
+  "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢\n\n按「前往」后：\n• Windows 确认请按「是」\n• 第一次要打账户密码（不是 PIN），之后会记住\n• 游戏和日常自动开始，进度在这里看": {
+    "en": "• Runs fully in the background: the game plays in its own clone window, and keeps going when minimized\n• Keep using your PC; your mouse and keyboard stay yours\n\nAfter you press \"Go\":\n• Press \"Yes\" on the Windows confirmation\n• The first time, type your account password (not the PIN); it's remembered after that\n• The game and the Dailies start by themselves; follow the progress here"
+  },
+  "纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑；你照常用电脑，鼠标键盘不会被抢": {
+    "en": "Runs fully in the background: the game plays in its own clone window and keeps going when minimized; keep using your PC, your mouse and keyboard stay yours"
+  },
+  "在桌面分身跑": {
+    "en": "Run on Clone Desktop"
+  },
+  "前往": {
+    "en": "Go"
+  },
+  "第一次设定": {
+    "en": "First-time setup"
+  },
+  "打开登录选项": {
+    "en": "Open sign-in options"
+  },
+  "取消": {
+    "en": "Cancel"
+  },
+  "一般执行时请别动键盘和鼠标": {
+    "en": "During a normal run, please don't touch the keyboard or mouse"
+  },
+  "游戏还没开": {
+    "en": "The game isn't open"
+  },
+  "要帮你打开游戏并开始跑吗？": {
+    "en": "Open the game and start the run for you?"
+  },
+  "打开并开始": {
+    "en": "Open and start"
+  },
+  "领取活动奖励": {
+    "en": "Claim Event rewards"
+  },
+  "活动奖励": {
+    "en": "Event rewards"
+  },
+  "打开活动页，依序领取有红点的活动：任务（全部领取）、兑换所（用完代币）、转盘（转到不能转）、骰子（自动进行）。有钻石或付费字样的页面一律不碰。": {
+    "en": "Opens the Events page and claims each Event with a red badge: tasks (Claim All), exchange shops (spend all tokens), wheels (spin until you can't), dice (auto play). Pages showing Diamonds or paid text are never touched."
+  },
+  "版本、更新和致谢": {
+    "en": "Version, updates and credits"
+  },
+  "版本": {
+    "en": "Version"
+  },
+  "版本 {version}": {
+    "en": "Version {version}"
+  },
+  "有新版本": {
+    "en": "Update available"
+  },
+  "新": {
+    "en": "New"
+  },
+  "更新内容": {
+    "en": "What's new"
+  },
+  "使用须知": {
+    "en": "Before you use it"
+  },
+  "这个工具免费、开源，不收任何费用。": {
+    "en": "This tool is free and open source. It never costs anything."
+  },
+  "不是游戏官方的工具，跟游戏公司没有关系。": {
+    "en": "It is not an official game tool and has nothing to do with the game company."
+  },
+  "自动操作有帐号风险，请了解后自己决定要不要用。": {
+    "en": "Automation can put your account at risk. Understand that before deciding to use it."
+  },
+  "致谢（参考或使用了这些项目）": {
+    "en": "Credits (projects we learned from or use)"
+  },
+  "这个工具的起点": {
+    "en": "Where this tool started"
+  },
+  "底层框架和一键更新": {
+    "en": "Framework and one-click updates"
+  },
+  "界面元件": {
+    "en": "UI components"
+  },
+  "桌面分身的做法": {
+    "en": "How Clone Desktop works"
+  },
+  "桌面分身的画面窗口": {
+    "en": "Clone Desktop viewer window"
+  },
+  "跑图路线的想法": {
+    "en": "Ideas for Farming routes"
+  },
+  "BD2DB 图鉴": {
+    "en": "BD2DB Database"
+  },
+  "游戏名称、角色和装备资料": {
+    "en": "Game names, characters and gear data"
+  },
+  "跑商售卖物品表": {
+    "en": "Trade Run sell list"
+  },
+  "跑商要卖哪些东西": {
+    "en": "What Trade Run sells"
+  },
+  "文字辨识": {
+    "en": "Text recognition (OCR)"
+  },
+  "简繁转换": {
+    "en": "Simplified/Traditional Chinese conversion"
+  },
+  "思源黑体 Noto Sans": {
+    "en": "Noto Sans TC / SC"
+  },
+  "界面字体（SIL OFL 1.1）": {
+    "en": "UI font (SIL OFL 1.1)"
+  },
+  "今天 {time}": {
+    "en": "Today {time}"
+  },
+  "下周{weekday} {time} 刷新": {
+    "en": "Resets next {weekday} {time}"
+  },
+  "每周{weekday} {time} 重新开始 · 每张卡带一周跑一次": {
+    "en": "Resets every {weekday} {time} · each Pack runs once a week"
+  },
+  "每天 {time} 重置": {
+    "en": "Resets daily at {time}"
+  },
+  "{date} · 游戏日从 {time} 开始": {
+    "en": "{date} · the game day starts at {time}"
+  },
+  "{month} 月 · {time} 更新 · 点一天看要卖什么": {
+    "en": "Month {month} · updates at {time} · click a day to see what to sell"
+  },
+  "使用说明": {
+    "en": "Guide"
+  },
+  "第一次用，先花一分钟看完": {
+    "en": "New here? Take a minute to read this"
+  },
+  "日常有两种跑法": {
+    "en": "Two ways to run the dailies"
+  },
+  "最常用": {
+    "en": "Most used"
+  },
+  "边跑边用电脑": {
+    "en": "Use the PC meanwhile"
+  },
+  "游戏开在前面，工具直接点游戏": {
+    "en": "The game stays in front; the tool clicks it"
+  },
+  "跑的时候不要动鼠标、键盘": {
+    "en": "Don't touch the mouse or keyboard while it runs"
+  },
+  "游戏没开会先问你，再帮你开": {
+    "en": "If the game isn't open, it asks, then opens it"
+  },
+  "游戏在另一个分身窗口里跑，缩小也照跑": {
+    "en": "The game runs in a separate clone window, even minimised"
+  },
+  "电脑照常用，鼠标键盘不会被抢": {
+    "en": "Keep using the PC; mouse and keyboard stay yours"
+  },
+  "要 Windows 专业版；第一次要设定，并输入微软账户密码": {
+    "en": "Needs Windows Pro; first time: set it up and enter your Microsoft account password"
+  },
+  "两个按钮都在「首页」。": {
+    "en": "Both buttons are on \"Home\"."
+  },
+  "先看一次设定": {
+    "en": "Check the settings once"
+  },
+  "照自己的习惯调好再跑": {
+    "en": "Set it up your way before running"
+  },
+  "要跑哪些、跑几次、要不要做料理，都在这几页": {
+    "en": "What to run, how many times, whether to cook: it's all on these pages"
+  },
+  "跑图前，游戏里先设好这三样": {
+    "en": "Before Farming, set these three things in the game"
+  },
+  "四个技能放同一组": {
+    "en": "Put the four skills in one set"
+  },
+  "右下角技能：探查、吸收、召集、压制四个放在同一组（哪一格都可以）": {
+    "en": "Bottom-right skills: Search, Absorb, Assemble and Overpower in the same set (any slot)"
+  },
+  "战斗区域先按压制清怪，再按探查、吸收、召集": {
+    "en": "In battle areas, Overpower goes first to clear the monsters, then Search, Absorb, Assemble"
+  },
+  "用哪一组技能（TAB 切换的 1/2/3）都可以": {
+    "en": "Any skill set (1/2/3, switched with TAB) is fine"
+  },
+  "跑商要做料理：料理技能也要放在右下角（哪一组、哪一格都可以）": {
+    "en": "Trade Run cooks dishes: put the Cook skill in the bottom-right skills too (any set, any slot)"
+  },
+  "建议跑之前先放好": {
+    "en": "Best to set them before running"
+  },
+  "左上角保持小地图": {
+    "en": "Keep the top-left map small"
+  },
+  "✓ 保持小地图": {
+    "en": "✓ Keep it small"
+  },
+  "✗ 不要放大": {
+    "en": "✗ Don't enlarge"
+  },
+  "地图放大了，按小地图旁边的「−」缩回来": {
+    "en": "If the map is enlarged, press the \"−\" beside it to shrink it back"
+  },
+  "战场角色设定": {
+    "en": "Battlefield character setting"
+  },
+  "重要": {
+    "en": "Important"
+  },
+  "点画面最下面中间的按钮": {
+    "en": "Click the middle button at the bottom of the screen"
+  },
+  "「天赋技能使用角色设置」一定要选右边的「战场角色」": {
+    "en": "Under the talent-skill character setting, always pick the right option, \"battlefield character\""
+  },
+  "上面的阵形选哪个都可以": {
+    "en": "Any formation above is fine"
+  },
+  "必看": {
+    "en": "Read me"
+  },
+  "先在游戏里把要买的商品加入收藏": {
+    "en": "First add the items to buy to Favorites in the game"
+  },
+  "工具只买「收藏」里的商品": {
+    "en": "The tool buys only Favorite items"
+  },
+  "只卖出售日历里当天勾选的商品": {
+    "en": "Sells only the items ticked for that day in the sale calendar"
+  },
+  "标「留」的商品会留下那个数量，其余卖掉": {
+    "en": "Items marked \"Keep\" keep that many; the rest are sold"
+  },
+  "等待截图": {
+    "en": "Waiting for a screenshot"
+  },
+  "等待选择窗口": {
+    "en": "Waiting for a window to be chosen"
+  },
+  "截图超时，正在重试": {
+    "en": "Screenshot timed out, retrying"
+  },
+  "截图失败：{error}": {
+    "en": "Screenshot failed: {error}"
+  },
+  "设备管理未就绪": {
+    "en": "Device manager not ready"
+  },
+  "等待选择截图方式": {
+    "en": "Waiting for a capture method to be chosen"
+  },
+  "截图方式未连接": {
+    "en": "Capture method not connected"
+  },
+  "暂无截图": {
+    "en": "No screenshot yet"
+  },
+  "任务正在运行，请先暂停任务再调整分辨率。": {
+    "en": "A task is running. Pause it before changing the size."
+  },
+  "调整已取消。": {
+    "en": "Resize cancelled."
+  },
+  "当前显示器无法容纳 {size} 游戏客户区。": {
+    "en": "This monitor can't fit a {size} game window."
+  },
+  "不支持的目标分辨率：{size}。": {
+    "en": "Unsupported size: {size}."
+  },
+  "请先在首页选择并连接 PC 游戏窗口。": {
+    "en": "Choose and connect the PC game window on Home first."
+  },
+  "游戏窗口管理器尚未就绪，请先刷新窗口列表。": {
+    "en": "The game window manager isn't ready. Refresh the window list first."
+  },
+  "当前游戏窗口已失效，请刷新后重新选择。": {
+    "en": "The game window is no longer valid. Refresh and choose it again."
+  },
+  "游戏窗口已最小化，请先恢复窗口。": {
+    "en": "The game window is minimized. Restore it first."
+  },
+  "游戏窗口无法退出最大化状态，请先手动还原窗口。": {
+    "en": "The game window won't leave maximized. Restore it by hand first."
+  },
+  "窗口没有稳定到目标分辨率，当前客户区为 {size}。": {
+    "en": "The window didn't settle at the target size; it is now {size}."
+  },
+  "上一次调整仍在等待系统调用结束，请稍后重试。": {
+    "en": "The last resize is still waiting on Windows. Try again shortly."
+  },
+  "设备管理器尚未就绪。": {
+    "en": "Device manager not ready."
+  },
+  "正在调整到 {size}…": {
+    "en": "Resizing to {size}…"
+  },
+  "（尺寸已是目标值）": {
+    "en": " (already this size)"
+  },
+  "当前游戏窗口：{size}": {
+    "en": "Game window: {size}"
+  },
+  "游戏窗口已调整为 {size}。": {
+    "en": "Game window resized to {size}."
+  },
+  "系统窗口调用超时，已停止后续步骤；请稍后重试。": {
+    "en": "Windows took too long; stopped here. Try again shortly."
+  },
+  "调整失败：{error}": {
+    "en": "Resize failed: {error}"
+  },
+  "手动调整分辨率失败：{error}": {
+    "en": "Resizing the game window failed: {error}"
+  },
+  "找不到这个任务，请重开工具再试": {
+    "en": "Can't find this task. Reopen the tool and try again."
+  },
+  "其他任务": {
+    "en": "Another task"
+  },
+  "「{name}」还在执行，等它结束或先按停止再开始": {
+    "en": "\"{name}\" is still running. Wait for it to end, or press Stop first."
+  },
+  "工具正在桌面分身里跑，要在这里跑请先按停止": {
+    "en": "The tool is running on the Clone Desktop. Press Stop first to run here."
+  },
+  "开始失败：{error}": {
+    "en": "Couldn't start: {error}"
+  },
+  "没有开始": {
+    "en": "Not started"
+  },
+  "工具已经在分身里开始跑，这里可以看进度和报告": {
+    "en": "The tool has started on the Clone Desktop. Follow progress and reports here."
+  },
+  "分身里没能自动打开工具（{reason}），请在分身里自己打开": {
+    "en": "Couldn't open the tool on the Clone Desktop ({reason}). Open it there yourself."
+  },
+  "• 纯后台执行：游戏在独立的分身窗口里跑，缩小也照跑\n• 照常用电脑，鼠标键盘不会被抢": {
+    "en": "• Fully in the background: the game runs in its own clone window, even minimized\n• Keep using your PC; the mouse and keyboard stay yours"
+  },
+  "第一次要先设定：\n• 会跳出 Windows 确认，请按「是」\n• 设定好后再按一次这个按钮": {
+    "en": "First, a one-time setup:\n• Windows will ask to confirm; click \"Yes\"\n• When it's done, press this button again"
+  },
+  "要先关掉一个 Windows 设定：\n• 分身要用帐户密码登录，这台电脑现在只允许 Windows Hello\n• 按「帮我关掉」，Windows 确认请按「是」\n• 第一次进分身要打帐户密码（不是 PIN），之后会记住": {
+    "en": "One Windows setting must be turned off first:\n• The clone signs in with your account password, but this PC only allows Windows Hello now\n• Press \"Turn it off for me\" and click \"Yes\" when Windows asks\n• The first time in the clone, type your account password (not the PIN); it's remembered after that"
+  },
+  "按「前往」后：\n• Windows 确认请按「是」\n• 第一次要打账户密码（不是 PIN），之后会记住\n• 游戏和日常自动开始，进度在这里看": {
+    "en": "After you press \"Go\":\n• Click \"Yes\" when Windows asks to confirm\n• The first time, type your account password (not the PIN); it's remembered after that\n• The game and dailies start by themselves; follow progress here"
+  },
+  "交给桌面分身里的工具跑，进度在这里看": {
+    "en": "Handed to the tool on the Clone Desktop; follow progress here"
+  },
+  "分身里现在没在跑任务，但分身还开着。\n要在这里跑，得先关掉分身（分身里的游戏和工具会一起关）。": {
+    "en": "Nothing is running on the Clone Desktop, but it is still open.\nTo run here, close it first (its game and tool close with it)."
+  },
+  "桌面分身还开着": {
+    "en": "The Clone Desktop is still open"
+  },
+  "关掉分身并开始": {
+    "en": "Close it and start"
+  },
+  "分身里刚开始跑任务，这里先不开始": {
+    "en": "A run just started on the Clone Desktop, so nothing starts here"
+  },
+  "没能关掉分身，请在分身窗口按右上角的 X 关掉再开始": {
+    "en": "Couldn't close the Clone Desktop. Close it with the X at the top right of its window, then start."
+  },
+  "桌面分身还没设定好，请先到「设置」按「第一次设定」": {
+    "en": "The Clone Desktop isn't set up yet. Go to Settings and press \"First-time setup\"."
+  },
+  "没有打开分身（Windows 的确认按了「否」）": {
+    "en": "The Clone Desktop didn't open (\"No\" was clicked in the Windows prompt)"
+  },
+  "等待自动登录完成": {
+    "en": "Waiting for the automatic sign-in"
+  },
+  "桌面分身": {
+    "en": "Clone Desktop"
+  },
+  "日常的结果": {
+    "en": "Dailies results"
+  },
+  "周常的结果": {
+    "en": "Weeklies results"
+  },
+  "日常": {
+    "en": "Dailies"
+  },
+  "单独执行": {
+    "en": "On its own"
+  },
+  "勾选：一键完成日常会跑这项": {
+    "en": "Ticked: Run All Dailies runs this item"
+  },
+  "看今日报表": {
+    "en": "See today's report"
+  },
+  "今日报表": {
+    "en": "Today's Report"
+  },
+  "工具正在桌面分身里跑，这里会跟着更新": {
+    "en": "The tool is running on the Clone Desktop; this page follows along"
+  },
+  "项 · 最后 {time}": {
+    "en": "items · last {time}"
+  },
+  "完成 {done} 项 · 失败 {failed} 项 · 点这里看全部": {
+    "en": "{done} done · {failed} failed · click to see all"
+  },
+  "跑完会在这里看到今天的结果": {
+    "en": "Today's results show up here after a run"
+  },
+  "加入一键完成日常": {
+    "en": "Include in Run All Dailies"
+  },
+  "跑了 {n} 次": {
+    "en": "Ran {n} times"
+  },
+  "跑过的项目": {
+    "en": "Items run"
+  },
+  "执行次数": {
+    "en": "Runs"
+  },
+  "今天还没跑过任务": {
+    "en": "Nothing has run today"
+  },
+  "每次跑完（一键日常、周常或单独执行）都会记在这里。": {
+    "en": "Every run (Run All Dailies, Weeklies or a single item) is recorded here."
+  },
+  "{task} · 点图看大图": {
+    "en": "{task} · click a picture to enlarge"
+  },
+  "颜色、语言、通知和工具": {
+    "en": "Colors, language, notifications and tools"
+  },
+  "跑完、出错时在 Windows 右下角跳出通知": {
+    "en": "Show a notification at the bottom right of Windows when a run ends or fails"
+  },
+  "关掉弹窗、按返回，把游戏带回主页（卡住时用）": {
+    "en": "Closes popups and presses Back to bring the game to Home (use when stuck)"
+  },
+  "还原桌面分身": {
+    "en": "Undo Clone Desktop setup"
+  },
+  "把第一次设定改的 Windows 设定全部改回去": {
+    "en": "Puts back every Windows setting the first-time setup changed"
+  },
+  "还原": {
+    "en": "Undo"
+  },
+  "要把桌面分身的设定改回去吗？分身里的游戏和工具会被关掉。": {
+    "en": "Undo the Clone Desktop settings? The game and tool on the Clone Desktop will be closed."
+  },
+  "魔兽追踪者": {
+    "en": "Fiend Hunter"
+  },
+  "桌面分身：这次由工具自动登录。": {
+    "en": "Clone Desktop: the tool signs in this time."
+  },
+  "分身程序不见了，可能被防毒软件（例如 360、火绒）删掉了：\n• 在防毒软件把这个文件夹设为信任：{folder}\n• 再按「第一次设定」重新建立": {
+    "en": "The Clone Desktop program is gone. An antivirus (such as 360 or Huorong) may have removed it:\n• In your antivirus, mark this folder as trusted: {folder}\n• Then press \"First-time setup\" to build it again"
+  },
+  "分身程序打不开，可能被防毒软件挡住了：请把 {folder} 设为信任，再到「设置」按「第一次设定」": {
+    "en": "The Clone Desktop program couldn't start; an antivirus may be blocking it. Mark {folder} as trusted, then press \"First-time setup\" in Settings."
+  },
+  "启动器更新中": {
+    "en": "Updating the launcher"
+  },
+  "在后台进行，关掉工具也会完成，下次打开生效": {
+    "en": "Runs in the background and finishes even if you close the tool. Takes effect next time you open it."
+  },
+  "测试中，可能较不稳定": {
+    "en": "In testing, may be less stable"
+  },
+  "活动卡带": {
+    "en": "Event Pack"
+  },
+  "跑没跑完的": {
+    "en": "Unfinished"
+  },
+  "跑勾选的": {
+    "en": "Ticked"
+  },
+  "跑没跑完的 {n} 项": {
+    "en": "Unfinished · {n}"
+  },
+  "跑勾选的 {n} 项": {
+    "en": "Ticked · {n}"
+  },
+  "做完的会跳过，没勾的不跑": {
+    "en": "Done items are skipped; unticked ones never run."
+  },
+  "勾到的都跑，做完的也会再跑一次": {
+    "en": "Every ticked item runs, even ones already done."
+  },
+  "开始 {n} 项": {
+    "en": "Start {n}"
+  },
+  "游戏在分身窗口里跑，你照常用电脑": {
+    "en": "The game runs on Clone Desktop; keep using your PC."
+  },
+  "会跳出 Windows 确认，请按「是」": {
+    "en": "Windows will ask to confirm; press Yes."
+  },
+  "执行时请别动键盘和鼠标": {
+    "en": "Don't touch the keyboard or mouse while it runs"
+  },
+  "一动就会停下，想边跑边用电脑请用桌面分身": {
+    "en": "Any input stops the run. To use your PC meanwhile, run it on Clone Desktop."
+  },
+  "全选": {
+    "en": "Select all"
+  },
+  "账号 {n}": {
+    "en": "Account {n}"
+  },
+  "账号": {
+    "en": "Accounts"
+  },
+  "账号：{name}": {
+    "en": "Account: {name}"
+  },
+  "切换账号：每个账号各自记日常、周常、跑图、跑商和勾选": {
+    "en": "Switch account: each account keeps its own dailies, weeklies, map runs, trading and ticks"
+  },
+  "每个账号各自记日常、周常、跑图、跑商和勾选": {
+    "en": "Each account keeps its own dailies, weeklies, map runs, trading and ticks"
+  },
+  "跑图 {done}/{total}": {
+    "en": "Maps {done}/{total}"
+  },
+  "最多 {n} 个账号": {
+    "en": "Up to {n} accounts"
+  },
+  "新增账号": {
+    "en": "Add account"
+  },
+  "改名、换头像、删除": {
+    "en": "Rename, picture, delete"
+  },
+  "换头像（8MB 以内的图片）": {
+    "en": "Change picture (image up to 8 MB)"
+  },
+  "正在用的账号不能删除，先切到别的账号": {
+    "en": "The account in use can't be deleted. Switch to another first."
+  },
+  "删除这个账号和它的记录": {
+    "en": "Delete this account and its records"
+  },
+  "选一张头像图片": {
+    "en": "Pick a picture"
+  },
+  "图片": {
+    "en": "Images"
+  },
+  "读不到这张图片": {
+    "en": "Couldn't read this image"
+  },
+  "图片要在 8MB 以内": {
+    "en": "The image must be 8 MB or smaller"
+  },
+  "看不懂这张图片，换一张 PNG 或 JPG 试试": {
+    "en": "This image can't be opened. Try a PNG or JPG."
+  },
+  "头像没存好，再试一次": {
+    "en": "The picture wasn't saved. Try again."
+  },
+  "确定删除？": {
+    "en": "Delete?"
+  },
+  "点头像可以换图片（8MB 以内）。在游戏里换账号后，记得在这里也换。": {
+    "en": "Click a picture to change it (up to 8 MB). After switching accounts in the game, switch here too."
+  },
+  "是不是换了账号？": {
+    "en": "Did you switch accounts?"
+  },
+  "「{name}」本周跑图的记录说已经跑完，但游戏里的卡带还没完成。": {
+    "en": "\"{name}\" has this week's map runs recorded as done, but the cartridges in the game aren't finished."
+  },
+  "跑图先停下了，没有按任何技能。": {
+    "en": "Map runs stopped without pressing any skill."
+  },
+  "请在右上角选对账号，再按开始。": {
+    "en": "Pick the right account at the top right, then press Start."
+  },
+  "就是这个账号，重新看画面": {
+    "en": "It's this account, check the screen again"
+  },
+  "切换账号": {
+    "en": "Switch account"
+  },
+  "跑的时候游戏静音": {
+    "en": "Mute the game while running"
+  },
+  "开跑时关掉游戏声音，跑完恢复": {
+    "en": "Turns the game sound off when a run starts and back on when it ends"
+  },
+  "本周代跑 {time}": {
+    "en": "Ran for you this week: {time}"
+  },
+  "没有开始跑": {
+    "en": "Didn't start"
+  },
+  "画面颜色和游戏原本的差很多，可能开着 HDR 或显卡的颜色滤镜，有些判断可能不准。建议关掉后再跑，这次照常执行。": {
+    "en": "The picture's colours are far from the game's own, maybe because HDR or a graphics-card colour filter is on, so some checks may be off. Turning it off is recommended; this run goes on as usual."
+  },
+  "卖了": {
+    "en": "Sold"
+  },
+  "做了": {
+    "en": "Cooked"
+  },
+  "5星": {
+    "en": "5★"
+  },
+  "正在停止…": {
+    "en": "Stopping…"
+  },
+  "正在停止：{name}": {
+    "en": "Stopping: {name}"
+  },
+  "正在收尾，请稍等": {
+    "en": "Finishing the current step, one moment"
+  },
+  "帮我关掉": {
+    "en": "Turn it off for me"
+  },
+  "游戏现在是全屏，会自己撑满整个屏幕（{size}），工具改不了它的大小。请在游戏里打开 设置 → 图像 → 画面模式，改成「窗口模式」，再按「调整」。": {
+    "en": "The game is in full screen and keeps filling the whole screen ({size}), so the tool can't resize it. In the game, open Settings → Graphics → Screen Mode, choose Windowed, then press Resize again."
+  },
+  "识别后等待秒数": {
+    "en": "Wait after recognition (seconds)"
+  },
+  "认出按钮后，点下去之前等多久（秒）。": {
+    "en": "How long to wait after a button is recognized before pressing it (seconds)."
+  },
+  "只刷普通难度": {
+    "en": "Normal only"
+  },
+  "挑战战斗最高关卡": {
+    "en": "Highest Challenge stage"
+  },
+  "完全不打挑战战斗；普通战斗通关后，剩下的AP用快速战斗刷普通战斗15。": {
+    "en": "Skips Challenge Battle entirely; once Normal Battle is cleared, the AP left goes to Quick Battle on Normal Battle 15."
+  },
+  "挑战战斗只推到这一关（快速战斗只有第5、10、15关）；到了之后剩下的AP用快速战斗刷这一关。": {
+    "en": "Challenge Battle is only pushed up to this stage (Quick Battle exists only on stages 5, 10 and 15); after that, the AP left goes to Quick Battle on this stage."
+  },
+  "推不动时（都通关或到了设定的关卡），剩下的AP用快速战斗刷那一关；打输了就直接回主页。": {
+    "en": "When it can't push further (all cleared or the set stage reached), the AP left goes to Quick Battle on that stage; after a lost battle it goes straight back to the home screen."
+  },
+  "连不上桌面分身（Windows 代码 {code}），不是密码的问题。请依序试：重开工具再按一次 → 重新开机再试 → 还不行请把 {folder} 里的 viewer.log 传给我们": {
+    "en": "Couldn't reach the clone desktop (Windows code {code}). It's not a password problem. Try in order: reopen the tool and press again → restart the PC and try again → if it still fails, send us viewer.log from {folder}"
+  },
+  "这台电脑不能用桌面分身：\n• 分身要靠 Windows 的「远程桌面服务」，这台电脑没有这个服务\n• 常见于精简版 Windows，或用过系统优化／精简工具\n• 请改用一般模式": {
+    "en": "This PC can't use the clone desktop:\n• The clone needs Windows' \"Remote Desktop Services\", and this PC doesn't have it\n• This is common on trimmed Windows builds or after system optimizer/cleanup tools\n• Please use normal mode instead"
+  },
+  "要先打开一个 Windows 服务：\n• 分身要靠「远程桌面服务」开第二个桌面，这台电脑把它停用了\n• 按「帮我打开」，Windows 确认请按「是」\n• 只是让服务能启动，别的电脑还是连不进来": {
+    "en": "One Windows service must be turned on first:\n• The clone opens its second desktop through \"Remote Desktop Services\", which is disabled on this PC\n• Press \"Turn it on for me\" and click \"Yes\" when Windows asks\n• This only lets the service start; other PCs still can't connect"
+  },
+  "帮我打开": {
+    "en": "Turn it on for me"
+  },
+  "「远程桌面服务」没有打开（Windows 的确认按了「否」或改不了）": {
+    "en": "\"Remote Desktop Services\" was not turned on (\"No\" was pressed in the Windows prompt, or it couldn't be changed)"
+  },
+  "「远程桌面服务」已经打开，请再按一次「在桌面分身跑」": {
+    "en": "\"Remote Desktop Services\" is on. Press \"Run on Clone Desktop\" again"
+  },
+  "切换版本": {
+    "en": "Switch version"
+  },
+  "包含测试版": {
+    "en": "Include test versions"
+  },
+  "检查更新": {
+    "en": "Check for updates"
+  },
+  "Windows 帐户的密码，不是 PIN": {
+    "en": "Your Windows account password, not the PIN"
+  },
+  "Windows 确认按「是」": {
+    "en": "Press \"Yes\" when Windows asks"
+  },
+  "「远程桌面服务」已经打开": {
+    "en": "\"Remote Desktop Services\" is on"
+  },
+  "不见了，可能被防毒软件删掉": {
+    "en": "Missing, maybe deleted by antivirus"
+  },
+  "专业版，可以用": {
+    "en": "Pro edition, can use it"
+  },
+  "关掉工具，重新打开再按一次": {
+    "en": "Close the tool, reopen it and press again"
+  },
+  "再按一次首页的「在桌面分身跑」": {
+    "en": "Press \"Run on Clone Desktop\" on Home again"
+  },
+  "分身程序": {
+    "en": "Clone program"
+  },
+  "到 Windows「设置 > 帐户 > 登录选项」加一组密码": {
+    "en": "Add a password in Windows \"Settings > Accounts > Sign-in options\""
+  },
+  "只允许 Windows Hello 登录": {
+    "en": "Only Windows Hello sign-in is allowed"
+  },
+  "可以用密码登录": {
+    "en": "Password sign-in allowed"
+  },
+  "在防毒软件（例如 360、火绒）把分身文件夹设为信任": {
+    "en": "Mark the clone folder as trusted in your antivirus (e.g. 360, Huorong)"
+  },
+  "家庭版不能用桌面分身，请用「一键完成日常」": {
+    "en": "Home edition can't use the Clone Desktop; use \"Run All Dailies\""
+  },
+  "密码打上面「要打的密码」那组，不是 PIN": {
+    "en": "Type the password shown under \"Password to type\" above, not the PIN"
+  },
+  "已经关掉": {
+    "en": "Turned off"
+  },
+  "已设定": {
+    "en": "Set up"
+  },
+  "帐户没有设密码": {
+    "en": "The account has no password"
+  },
+  "微软帐号的密码（登录微软网站用的那组），不是 PIN": {
+    "en": "Your Microsoft account password (the one for Microsoft websites), not the PIN"
+  },
+  "微软帐户 {name}": {
+    "en": "Microsoft account {name}"
+  },
+  "或把分身文件夹里的 viewer.log 传给我们": {
+    "en": "Or send us viewer.log from the clone folder"
+  },
+  "打上面写的密码，勾「记住」": {
+    "en": "Type the password shown above and tick \"Remember\""
+  },
+  "打开分身文件夹": {
+    "en": "Open clone folder"
+  },
+  "按上面的「第一次设定」重新建立": {
+    "en": "Press \"First-time setup\" above to set it up again"
+  },
+  "提示「分身程序不见了」": {
+    "en": "Says the clone program is missing"
+  },
+  "提示「登录失败」": {
+    "en": "Says sign-in failed"
+  },
+  "提示「连不上桌面分身」（代码 516 等）": {
+    "en": "Says it can't connect (code 516 etc.)"
+  },
+  "本地帐户 {name}": {
+    "en": "Local account {name}"
+  },
+  "桌面分身要 Windows 专业版，家庭版没有": {
+    "en": "The clone desktop needs Windows Pro; Home doesn't have it"
+  },
+  "正常": {
+    "en": "OK"
+  },
+  "没有关掉（Windows 的确认按了「否」或改不了）": {
+    "en": "Not turned off (\"No\" was pressed, or it can't be changed)"
+  },
+  "没有密码的帐户进不了分身（Windows 的规定）": {
+    "en": "An account without a password can't sign in to the clone (a Windows rule)"
+  },
+  "没有打开（Windows 的确认按了「否」或改不了）": {
+    "en": "Not turned on (\"No\" was pressed, or it can't be changed)"
+  },
+  "没有输入密码，桌面分身没有打开": {
+    "en": "No password typed, so the Clone Desktop didn't open"
+  },
+  "没能登录桌面分身，请看左边「桌面分身」页的「登录失败」": {
+    "en": "Couldn't sign in to the Clone Desktop. See \"Sign-in failed\" on the \"Clone Desktop\" page on the left"
+  },
+  "用过系统优化／精简工具或 RDP Wrapper 的电脑，可能不能用": {
+    "en": "PCs that used system optimiser/trimming tools or RDP Wrapper may not work"
+  },
+  "登录帐户": {
+    "en": "Sign-in account"
+  },
+  "第一次怎么用": {
+    "en": "First time"
+  },
+  "被停用了": {
+    "en": "Disabled"
+  },
+  "要 Windows 专业版；怎么设定看左边「桌面分身」页": {
+    "en": "Needs Windows Pro; see the \"Clone Desktop\" page on the left for setup"
+  },
+  "要打的密码": {
+    "en": "Password to type"
+  },
+  "认不出是哪种帐户": {
+    "en": "Can't tell the account type"
+  },
+  "设定好后，回来这页看一次": {
+    "en": "After setup, come back to this page"
+  },
+  "请用「一键完成日常」": {
+    "en": "Use \"Run All Dailies\""
+  },
+  "边跑边用电脑；进不去就照这页做": {
+    "en": "Use your PC while it runs; can't get in? Follow this page"
+  },
+  "还是不行": {
+    "en": "Still not working"
+  },
+  "还没设定": {
+    "en": "Not set up yet"
+  },
+  "这台电脑没有（精简版 Windows），不能用": {
+    "en": "This PC doesn't have it (trimmed Windows), can't use"
+  },
+  "这台电脑的开机密码，不是 PIN": {
+    "en": "This PC's sign-in password, not the PIN"
+  },
+  "这台电脑（自动检查）": {
+    "en": "This PC (checked automatically)"
+  },
+  "远程桌面服务": {
+    "en": "Remote Desktop Services"
+  },
+  "遇到问题（点开看做法）": {
+    "en": "Problems (click for steps)"
+  },
+  "重新开机后再试（刚设定完常要重新开机）": {
+    "en": "Restart the PC and try again (often needed right after setup)"
+  },
+  "首页按「在桌面分身跑」": {
+    "en": "Press \"Run on Clone Desktop\" on Home"
+  },
+  "首页没有「在桌面分身跑」": {
+    "en": "No \"Run on Clone Desktop\" on Home"
+  },
+  "进不去？看教学": {
+    "en": "Can't get in? See guide"
+  },
+  "无": {
+    "en": "None"
+  },
+  "按 {pause} 暂停，可在设置里改": {
+    "en": "Press {pause} to pause (change it in Settings)"
+  },
+  "按 {stop} 停止，可在设置里改": {
+    "en": "Press {stop} to stop (change it in Settings)"
+  },
+  "快捷键已关闭，可在设置里改": {
+    "en": "Hotkeys are off (change them in Settings)"
+  },
+  "停止键已关闭，可在首页按「停止」": {
+    "en": "The stop key is off; press \"Stop\" on Home"
+  },
+  "录制按键是「无」：先选一个键才能录制": {
+    "en": "Record key is set to \"None\": pick a key to record"
+  },
+  "录制按键是「无」：先在设置或「魔兽追踪者」页选一个键才能录制": {
+    "en": "Record key is set to \"None\": pick a key in Settings or on the Fiend Hunter page to record"
+  },
+  "移到最前面，一键日常先跑它": {
+    "en": "Move to the front: Run All Dailies runs it first"
+  },
+  "移回最后面，一键日常最后跑它": {
+    "en": "Move back to the end: Run All Dailies runs it last"
+  },
+  "跑图顺序：最先跑": {
+    "en": "Farming: first"
+  },
+  "跑图顺序：最后跑": {
+    "en": "Farming: last"
+  },
+  "每周跑图改成最先跑": {
+    "en": "Weekly Farming now runs first"
+  },
+  "每周跑图改成最后跑": {
+    "en": "Weekly Farming now runs last"
+  },
+  "打开 Server酱 网站：sct.ftqq.com/sendkey": {
+    "en": "Open the ServerChan site: sct.ftqq.com/sendkey"
+  },
+  "贴上 SendKey，按「发测试」": {
+    "en": "Paste the SendKey and press Send test"
+  },
+  "去设置": {
+    "en": "Go to Settings"
+  },
+  "免费版每天 5 则，一天跑一次只用 1 则。只发完成几项、失败原因和用时，不发账号名称。": {
+    "en": "The free plan allows 5 messages a day; one run a day uses 1. Only the count done, failure reasons and time are sent, never account names."
+  },
+  "开始跑日常": {
+    "en": "Run the dailies"
+  },
+  "两种跑法，两个按钮都在「首页」": {
+    "en": "Two ways to run; both buttons are on Home"
+  },
+  "在游戏里设一次就好": {
+    "en": "Set them once in the game"
+  },
+  "跑图设定": {
+    "en": "Farming setup"
+  },
+  "跑图前，游戏里先设好这三样（{n}/3）": {
+    "en": "Set these three in the game before farming ({n}/3)"
+  },
+  "网络慢时的等待": {
+    "en": "Waits on a slow network"
+  },
+  "打开游戏 {start} 秒 · 登录 {login} 秒": {
+    "en": "Open game {start} s · Login {login} s"
+  },
+  "网络或电脑慢、常常等到超时的话调大。默认值已经偏保守，一般不用改。": {
+    "en": "Raise these if a slow network or PC often runs into timeouts. The defaults are already generous, so most players never change them."
+  },
+  "{sub}（{low}–{high} {unit}，默认 {default}）": {
+    "en": "{sub} ({low}–{high} {unit}, default {default})"
+  },
+  "秒": {
+    "en": "s"
+  },
+  "次": {
+    "en": "times"
+  },
+  "打开游戏最长等多久": {
+    "en": "Longest wait to open the game"
+  },
+  "等游戏视窗出现、等到能截图，各自最多等这么久": {
+    "en": "Waiting for the game window and for a first screenshot each take at most this long"
+  },
+  "打开游戏没好，再等几轮": {
+    "en": "Extra rounds when the game is not ready"
+  },
+  "等太久时自动再等一轮，游戏开着就不会再开一次": {
+    "en": "Waits another round after a timeout; a game that is already open is not opened again"
+  },
+  "登录后等主页最长多久": {
+    "en": "Longest wait for Home after login"
+  },
+  "按了 TOUCH TO START 之后，最多等这么久进主页": {
+    "en": "After TOUCH TO START is pressed, waits at most this long for Home"
+  },
+  "登录没进主页，重试几次": {
+    "en": "Login retries before giving up"
+  },
+  "连续这么多次没进主页，就取消这次一键日常/周常": {
+    "en": "After this many misses in a row, this Run All Dailies / Weeklies is cancelled"
+  },
+  "游戏里显示执行状态": {
+    "en": "Show run status in the game"
+  },
+  "跑的时候在游戏画面上方显示进度，不挡点击、不影响辨识": {
+    "en": "Shows progress at the top of the game while running. It never blocks clicks or recognition."
+  },
+  "正在停止": {
+    "en": "Stopping"
+  },
+  "跑完": {
+    "en": "Finished"
+  },
+  "已停止": {
+    "en": "Stopped"
+  },
+  "第 {n} / {total} 项": {
+    "en": "Item {n} / {total}"
+  },
+  "完成 {n}": {
+    "en": "{n} done"
+  },
+  "跳过 {n}": {
+    "en": "{n} skipped"
+  },
+  "失败 {n}": {
+    "en": "{n} failed"
+  },
+  "回到工具看结算": {
+    "en": "See the summary in the tool"
+  },
+  "{done} / {total} 项": {
+    "en": "{done} / {total} items"
+  },
+  "游戏里可以显示执行状态": {
+    "en": "Run status can show in the game"
+  },
+  "跑的时候在游戏画面上方显示正在跑什么、跑到第几项，还有暂停、停止按钮。默认关闭，在「设置」里打开。": {
+    "en": "While running, the top of the game shows what is running, which item it is on, and Pause/Stop buttons. Off by default; turn it on in Settings."
+  },
+  "打开右边的开关就好。它不挡点击、截图拍不到，不会影响辨识。": {
+    "en": "Just turn on the switch on the right. It never blocks clicks and never shows in screenshots, so recognition is not affected."
+  },
+  "第 {n} 关": {
+    "en": "Stage {n}"
+  },
+  "按继续改打第 {n} 关": {
+    "en": "Resume to play Stage {n} instead"
+  },
+  "已通关": {
+    "en": "cleared"
+  },
+  "连不上上传站，请检查网络后再按一次": {
+    "en": "Can't reach the upload site. Check the network and press again."
+  },
+  "这次的记录太大，没能上传": {
+    "en": "This log is too big to upload"
+  },
+  "这一次没有可以上传的记录": {
+    "en": "There is no log to upload for this run"
+  },
+  "正在上传这次的完整记录…": {
+    "en": "Uploading this run's full log…"
+  },
+  "{done}（没有代号：{why}）": {
+    "en": "{done} (no code: {why})"
+  },
+  "移动方式": {
+    "en": "Movement"
+  },
+  "点击": {
+    "en": "Click"
+  },
+  "镜中之战、末日之书、救赎之塔走到战斗点的方式，跟游戏里的设定一样": {
+    "en": "How Mirror Wars, Last Night and Tower of Redemption walk to the battle spot. Match your game setting"
+  },
+  "点了画面没动，改用 WASD 才走到。移动方式可能设错了，请到「设置 → 移动方式」改成 WASD": {
+    "en": "Clicking didn't move the screen, so it walked there with WASD. Your movement setting may be wrong: set Settings → Movement to WASD"
+  },
+  "派遣：已领": {
+    "en": "Dispatch: claimed"
+  },
+  "派遣：按了「!」没消失，可能没领到": {
+    "en": "Dispatch: pressed \"!\" but it stayed, maybe not claimed"
+  },
+  "派遣：没看到「!」，照样按了一次 F": {
+    "en": "Dispatch: no \"!\" seen, pressed F once anyway"
+  },
+  "派遣：没看到「!」": {
+    "en": "Dispatch: no \"!\" seen"
+  },
+  "额外料理": {
+    "en": "Extra dishes"
+  },
+  "最后才做": {
+    "en": "Cooked last"
+  },
+  "{month}/{day} 改版后才做": {
+    "en": "Cooked from the {month}/{day} update"
+  },
+  "一道料理一次最多做 10000 个，材料还够会接着再做": {
+    "en": "One batch makes at most 10000; with ingredients left it cooks again"
+  },
+  "额外料理排在最后，不想做的点一下就取消": {
+    "en": "Extra dishes come last; click one to skip it"
+  },
+  "同一区照点选的先后做，取消再点就排到最后": {
+    "en": "Each group is cooked in the order you picked; pick a dish again to move it last"
+  },
+  "招募书": {
+    "en": "Contracts"
+  },
+  "史莱姆": {
+    "en": "Slimes"
+  },
+  "个 5 星": {
+    "en": "5★"
+  },
+  "工具会自动计算招募书数量进行贩售": {
+    "en": "The tool works out how many contracts to sell"
+  },
+  "不卖": {
+    "en": "Not sold"
+  },
+  "还没填，不会卖": {
+    "en": "Nothing entered: not sold"
+  },
+  "填 0 会全卖": {
+    "en": "0 sells everything"
+  },
+  "每月 {day} 号卖，留着能招募": {
+    "en": "Sold on day {day}; keeps enough to recruit"
+  },
+  "每月 {day} 号卖，各留这么多": {
+    "en": "Sold on day {day}; keeps this many of each"
+  },
+  "招募书、史莱姆要打开并填数量才卖，没填就不卖，填 0 是全卖": {
+    "en": "Contracts and slimes are sold only when switched on with a number; empty = not sold, 0 = sell all"
+  },
+  "填 0 代表全卖，请谨慎设置": {
+    "en": "0 means sell everything. Set it with care"
+  },
+  "全卖": {
+    "en": "Sell all"
+  },
+  "留 {n} 个 5 星": {
+    "en": "Keep {n} 5★"
+  },
+  "这是 {month}/{day} 游戏改版后的内容，到那天才能改勾选": {
+    "en": "This is the list after the {month}/{day} game update; the ticks can be changed from that day"
+  },
+  "{month}/{day} 起换成改版后的内容": {
+    "en": "New list from {month}/{day}"
+  },
+  "藏红花甜茶": {
+    "en": "Saffron Sweet Tea"
+  },
+  "黑啤酒炖锅": {
+    "en": "Dark Beer Stew"
+  },
+  "土豆汤": {
+    "en": "Potato Soup"
+  },
+  "三文鱼芥末寿司": {
+    "en": "Salmon Wasabi Sushi"
+  },
+  "凯洛养身汤": {
+    "en": "Kailac Wellness Soup"
+  },
+  "水果冰沙": {
+    "en": "Fruit Smoothie"
+  },
+  "巧克力面包": {
+    "en": "Chocolate Bread"
+  },
+  "黄色史莱姆": {
+    "en": "Yellow Slime"
+  },
+  "蓝色史莱姆": {
+    "en": "Blue Slime"
+  },
+  "红色史莱姆": {
+    "en": "Red Slime"
+  },
+  "顶级招募契约书": {
+    "en": "Top Contract"
+  },
+  "高级招募契约书": {
+    "en": "Advanced Contract"
+  },
+  "普通招募契约书": {
+    "en": "Normal Contract"
+  },
+  "广场卡带": {
+    "en": "Square Pack"
+  },
+  "收藏清单": {
+    "en": "Favorites chart"
+  },
+  "看要收藏哪些商品": {
+    "en": "See which items to Favorite"
+  },
+  "照着在游戏商店里点星星": {
+    "en": "Tap the same stars in the in-game shop"
+  },
+  "要收藏": {
+    "en": "Favorite"
+  },
+  "不用收藏": {
+    "en": "Skip"
+  },
+  "出发前请把料理技能放在任一个技能格上": {
+    "en": "Before starting, put the Cooking skill in any skill slot"
+  },
+  "斜线格是高价的蘑菇、虾、袋装鸡胸肉，做完料理还剩很多时可以取消收藏": {
+    "en": "Striped cells are the high-price Mushroom, Shrimp and Chicken Breast Pack: unfavourite them if plenty is left after cooking"
+  },
+  "有剩可取消": {
+    "en": "Can drop if plenty"
+  },
+  "小条": {
+    "en": "Status bar"
+  },
+  "游戏上显示小条": {
+    "en": "Show the bar on the game"
+  },
+  "小条右边的眼睛可以把它藏起来": {
+    "en": "The eye on the bar's right hides it"
+  },
+  "已隐藏：用这页的按钮停止，或按 {key}": {
+    "en": "Hidden: stop with the button on this page, or press {key}"
+  },
+  "已隐藏：用这页的按钮停止": {
+    "en": "Hidden: stop with the button on this page"
+  },
+  "按小条或这页的「继续」接着跑": {
+    "en": "Press Continue on the bar or this page to go on"
+  },
+  "在分身窗口进到剧情；在主页会先暂停，进去后按继续": {
+    "en": "Enter the story in the clone window; it pauses on the home screen, press Continue once you're in"
+  },
+  "看影片": {
+    "en": "Watch video"
+  },
+  "收藏清单更新了": {
+    "en": "Favorites chart updated"
+  },
+  "跑商改版了：高价的蘑菇、虾、袋装鸡胸肉，做完料理还剩很多时可以取消收藏。": {
+    "en": "Trade Run changed: the high-price Mushroom, Shrimp and Chicken Breast Pack can be unfavourited when plenty is left after cooking."
+  },
+  "打开收藏清单": {
+    "en": "Open the favorites chart"
+  },
+  "点这里打开，斜线格就是可以取消收藏的。里面也有新规则的影片可以看。": {
+    "en": "Click here to open it. Striped cells are the ones you can unfavourite. There is also a video on the new rules."
+  },
+  "塔洛斯更新了": {
+    "en": "Talos updated"
+  },
+  "塔洛斯战术教材换新的一期了，工具里的轴也更新好了（共 {n} 关）。": {
+    "en": "Talos Tactical Manual has a new season, and the tool's battle plans are updated too ({n} stages)."
+  },
+  "在这里开始打": {
+    "en": "Start here"
+  },
+  "勾选要打的关，游戏停在主页时按这里就会照顺序打，打过的关会自己跳过。": {
+    "en": "Tick the stages to fight. With the game on the home screen, press here and they are fought in order; cleared stages are skipped."
+  },
+  "提示「身份验证错误」「无法连接到本地安全机构」": {
+    "en": "Says \"An authentication error has occurred\" / \"The Local Security Authority cannot be contacted\""
+  },
+  "密码过期：按 Ctrl+Alt+Del，选「更改密码」换一组新密码": {
+    "en": "Password expired: press Ctrl+Alt+Del, choose \"Change a password\" and set a new one"
+  },
+  "公司或学校的电脑：连上公司或学校的网络再试，不行就用一般模式": {
+    "en": "Work or school PC: connect to the work or school network and try again, otherwise use normal mode"
+  },
+  "其他情况照分身跳出的说明做": {
+    "en": "Otherwise follow what the clone's message says"
+  },
+  "提示「你的凭据不工作」「登录没有成功」（微软帐户）": {
+    "en": "Says \"Your credentials did not work\" / \"The logon attempt failed\" (Microsoft account)"
+  },
+  "密码打微软帐户的密码（登录 account.microsoft.com 那组），不是 PIN": {
+    "en": "Type your Microsoft account password (the one for account.microsoft.com), not the PIN"
+  },
+  "按 Win+R，输入 runas /u:MicrosoftAccount\\你的微软邮箱 winver 再按确定": {
+    "en": "Press Win+R, type runas /u:MicrosoftAccount\\your-Microsoft-email winver and press OK"
+  },
+  "黑色窗口里打一次微软密码（打字不会显示）按 Enter，跳出 Windows 版本窗口就好了": {
+    "en": "In the black window type the Microsoft password once (nothing shows while typing) and press Enter; when the Windows version window opens it is fixed"
+  }
 }

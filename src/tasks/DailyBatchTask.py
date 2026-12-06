@@ -44,7 +44,6 @@ SHUTDOWN_COUNTDOWN_SECONDS = 60
 # Leo 2026-10-20: the player may have the game closed once everything is done
 # with no failure (off by default); the tool says so once after the update.
 CLOSE_GAME_KEY = "完成日常后关闭游戏"
-CLOSE_GAME_NOTICE_KEY = "_关闭游戏新设定提示"
 # A player asked (2026-11-02, Leo 「让他选择」): close the game when the run
 # ends even if some item failed.  The old rule stays the default.
 CLOSE_GAME_WHEN_KEY = "关闭游戏时机"
@@ -70,23 +69,15 @@ CLOSE_CLONE_KEEP = "不关"
 CLOSE_CLONE_JUST = "关闭游戏"
 CLOSE_CLONE_MOVE = "在桌面重开"
 CLOSE_CLONE_HOW_OPTIONS = (CLOSE_CLONE_JUST, CLOSE_CLONE_MOVE)
-CLOSE_CLONE_NOTE = "跑完了，照设定关闭桌面分身"
+CLOSE_CLONE_NOTE = "已完成，已按设置关闭桌面分身"
 # The 结算 report and the 跑完通知 go out first.
 CLOSE_CLONE_DELAY_SECONDS = 5.0
-# 定时启动 (首页) likewise (Leo 2026-10-22, release handover: 「新功能要跳窗」).
-SCHEDULE_NOTICE_KEY = "_定时启动新设定提示"
-# 游戏里显示执行状态 (设置) likewise (Leo 2026-10-28 「预设关闭 但是更新后要提示用户
-# 这里可以开启」).
-STATUS_BAR_NOTICE_KEY = "_游戏状态条新设定提示"
-CLOSE_GAME_NOTE = "全部做完了，照设定关闭了游戏"
-CLOSE_GAME_FAILED_NOTE = "全部做完了，但游戏没能关掉，请自己关闭"
-CLOSE_GAME_AFTER_FAIL_NOTE = "跑完了（有几项失败），照设定关闭了游戏"
-CLOSE_GAME_AFTER_FAIL_FAILED_NOTE = "跑完了，但游戏没能关掉，请自己关闭"
-# Leo 2026-10-21 「这次新增两个功能 更新上去和以前一样 要跳窗告诉用户」: a
-# player from before 救赎之塔 and 亲密度谈心 is shown them once.
+CLOSE_GAME_NOTE = "全部完成，已按设置关闭游戏"
+CLOSE_GAME_FAILED_NOTE = "全部完成，但未能关闭游戏，请手动关闭"
+CLOSE_GAME_AFTER_FAIL_NOTE = "运行结束（存在失败项），已按设置关闭游戏"
+CLOSE_GAME_AFTER_FAIL_FAILED_NOTE = "运行结束，但未能关闭游戏，请手动关闭"
 NEW_DAILIES = ("救赎之塔", "亲密度谈心")
-NEW_DAILIES_NOTICE_KEY = "_救赎之塔亲密度新功能提示"
-CLONE_NO_SHUTDOWN_NOTE = "设置了做完自动关机，但这次是在桌面分身里跑（你在用电脑），所以没有关机"
+CLONE_NO_SHUTDOWN_NOTE = "已开启完成后自动关机，但本次运行在桌面分身中，已跳过关机"
 # 游戏闪退或回到标题画面后最多接着跑几次（同一次开始的一键日常里）；再有就停下。
 CRASH_RESTARTS_MAX = 2
 # A closed game may be the player's doing (the taskbar, the window's X): this
@@ -163,7 +154,7 @@ class DailyBatchChild:
 
 
 # The item whose 一键进行 does the free 抽抽乐 (Leo 12-03 「我用了新帐号测试了
-# 点一键进行 也会抽抽乐 所以抽抽乐也可以移除了」): 烂装 after it looks at the
+# 点一键进行 也会抽抽乐 所以抽抽乐也可以移除了」): 低星装备 after it looks at the
 # new 「!」 gear first.
 GACHA_CHILD_KEY = "快速狩猎"
 GUILD_CHILD_KEY = "公会、小屋、酒馆"
@@ -171,11 +162,11 @@ GUILD_CHILD_KEY = "公会、小屋、酒馆"
 GUILD_SETTLE_STEPS = ("执行一键收菜", "执行游戏内容奖励")
 
 DAILY_BATCH_CHILDREN = (
-    # Order (Leo 2026-12-03 「你没有抽抽乐 怎么强化分解烂装」, then 「每日结算
-    # 先好了 而且你怎么又把烂装分解排在抽抽乐前面」): the 每日结算 card first
+    # Order (Leo 2026-12-03 「你没有抽抽乐 怎么强化分解低星装备」, then 「每日结算
+    # 先好了 而且你怎么又把低星装备分解排在抽抽乐前面」): the 每日结算 card first
     # (快速狩猎's 一键进行 with the free 抽抽乐) and 公会签到, so the gear it
     # gives is
-    # there for 烂装 later; then the battles, 烂装 on all that gear, 精炼 on
+    # there for 低星装备 later; then the battles, 低星装备 on all that gear, 精炼 on
     # what it gave, the other mission items, and 任务奖励 (the card's last
     # item) after all of them so every mission of the run is claimed; then
     # 通行证 (it needs the missions claimed), mail, 活动, and the map run.
@@ -200,11 +191,11 @@ DAILY_BATCH_CHILDREN = (
     DailyBatchChild("末日之书", DoomBookTask, weekly=True),
     # On the gear the 抽抽乐 and the battles above just gave.
     DailyBatchChild("低星装备强化分解", JunkGearTask),
-    # After 烂装: refines with what the dismantling gave.  Out of the daily run
+    # After 低星装备: refines with what the dismantling gave.  Out of the daily run
     # on 12-03 (Leo 「现在不需要每日精炼了」), back on 12-04 (Leo 「然后把每日
     # 炼制加回来」).
     DailyBatchChild("每日精炼一次", DailyRefineTask),
-    # After 烂装, so the gear just made is never dismantled.
+    # After 低星装备, so the gear just made is never dismantled.
     DailyBatchChild("制作装备", CraftGearTask, weekly=True),
     # Leo 2026-10-21: LV20 costumes talked up to 15/15, three talks a day below.
     DailyBatchChild("亲密度谈心", AffinityTalkTask),
@@ -297,10 +288,6 @@ class ChildBatchTask(BaseTask):
                 CLOSE_CLONE_KEY: False,
                 CLOSE_CLONE_HOW_KEY: CLOSE_CLONE_JUST,
                 "完成日常后自动关机": False,
-                CLOSE_GAME_NOTICE_KEY: False,
-                NEW_DAILIES_NOTICE_KEY: False,
-                SCHEDULE_NOTICE_KEY: False,
-                STATUS_BAR_NOTICE_KEY: False,
                 # Ticked on 首页 (src/ui/shell/autorun.py, Leo 2026-10-09).
                 "打开工具时自动开始": False,
                 AUTO_WHERE_KEY: AUTO_WHERE_HERE,
@@ -313,9 +300,9 @@ class ChildBatchTask(BaseTask):
                     "某个子任务失败时，先尝试回到主页（关闭弹窗、按返回、从地图回主页），"
                     "成功回到主页就继续执行后面的子任务；回不到主页才停止。"
                 ),
-                CLOSE_GAME_KEY: "一键完成日常跑完后关闭游戏。",
+                CLOSE_GAME_KEY: "一键完成日常完成后关闭游戏。",
                 CLOSE_CLONE_KEY: (
-                    "在桌面分身里跑时，跑完关掉桌面分身（分身里的游戏和工具一起关）；"
+                    "在桌面分身里跑时，完成关掉桌面分身（分身里的游戏和工具一起关）；"
                     "在自己桌面跑时不做。什么时候关照上面的选择。"
                 ),
                 CLOSE_CLONE_HOW_KEY: (
@@ -324,11 +311,11 @@ class ChildBatchTask(BaseTask):
                 ),
                 CLOSE_GAME_WHEN_KEY: (
                     "全部成功才关：没有任何一项跑失败、且全部已启用子任务今日均已完成才关。"
-                    "跑失败也关：跑完就关，有项目跑失败或中途出错停下也关。"
+                    "跑失败也关：完成就关，有项目跑失败或中途出错停下也关。"
                     "关闭游戏、关闭分身、自动关机都照这个。"
                 ),
                 "完成日常后自动关机": (
-                    "跑完后 60 秒倒计时自动关机，什么时候关照上面的选择："
+                    "完成后 60 秒倒计时自动关机，什么时候关照上面的选择："
                     "全部成功才关是没有失败且全部已启用子任务今日均已完成"
                     "（含运行前就已完成的项目）；跑失败也关是有项目失败也关机。"
                     "期间在系统命令行执行 shutdown /a 可取消。"
@@ -1190,7 +1177,7 @@ class ChildBatchTask(BaseTask):
         return True
 
     def _others_in_line(self, action: str) -> bool:
-        """定时启动 has another 帐号 to run right after this one (two 帐号 at
+        """定时启动 has another 账号 to run right after this one (two 账号 at
         one time): ``action`` waits for the last of them."""
         if not scheduled_start.queued:
             return False
@@ -1251,7 +1238,7 @@ class ChildBatchTask(BaseTask):
         if self._others_in_line("关闭游戏"):
             return
         if self._close_game(CLOSE_GAME_AFTER_FAIL_FAILED_NOTE):
-            self.info_set("状态", f"{self.batch_label}跑完了，有几项失败，已关闭游戏。")
+            self.info_set("状态", f"{self.batch_label}已完成，有几项失败，已关闭游戏。")
             self.log_info(f"{self.batch_label}：{CLOSE_GAME_AFTER_FAIL_NOTE}。")
             run_report.set_notice(CLOSE_GAME_AFTER_FAIL_NOTE)
 
@@ -1326,7 +1313,7 @@ class ChildBatchTask(BaseTask):
             return
         if not ended:
             self.log_warning(
-                f"{self.batch_label}：没能关掉桌面分身，请在分身窗口按右上角的 X 关掉。"
+                f"{self.batch_label}：未能关闭桌面分身，请在分身窗口按右上角的 X 关掉。"
             )
 
     def _shutdown_wanted(self) -> bool:
@@ -1355,7 +1342,7 @@ class ChildBatchTask(BaseTask):
             return
         if self._close_even_after_failure():
             self._shutdown_now(
-                f"{self.batch_label}跑完了，{SHUTDOWN_COUNTDOWN_SECONDS} 秒后照设定自动关机。"
+                f"{self.batch_label}已完成，{SHUTDOWN_COUNTDOWN_SECONDS} 秒后已按设置自动关机。"
             )
             return
         if not self._all_done_today(completed, pre_completed, "自动关机"):
@@ -1379,7 +1366,7 @@ class ChildBatchTask(BaseTask):
         if self._others_in_line("自动关机"):
             return
         self._shutdown_now(
-            f"{self.batch_label}跑完了，有几项失败，{SHUTDOWN_COUNTDOWN_SECONDS} 秒后照设定自动关机。"
+            f"{self.batch_label}已完成，有几项失败，{SHUTDOWN_COUNTDOWN_SECONDS} 秒后已按设置自动关机。"
         )
 
     def _shutdown_now(self, status: str) -> None:
@@ -1437,16 +1424,6 @@ class DailyBatchTask(ChildBatchTask):
         own = _read_json(_config_file(self.__class__.__name__))
         weekly = _read_json(_config_file(WeeklyBatchTask.__name__))
         super().load_config()
-        if own and CLOSE_GAME_KEY not in own:
-            # A player from before 关闭游戏 was added: shown once (Leo
-            # 2026-10-20 「更新后提醒用户有改动」); new installs are not asked.
-            self.config[CLOSE_GAME_NOTICE_KEY] = True
-        if own and any(key not in own for key in NEW_DAILIES):
-            self.config[NEW_DAILIES_NOTICE_KEY] = True
-        if own and SCHEDULE_NOTICE_KEY not in own:
-            self.config[SCHEDULE_NOTICE_KEY] = True
-        if own and STATUS_BAR_NOTICE_KEY not in own:
-            self.config[STATUS_BAR_NOTICE_KEY] = True
         for child in self.child_tasks:
             key = child.config_key
             if child.weekly and key not in own and isinstance(weekly.get(key), bool):
@@ -1494,10 +1471,6 @@ class WeeklyBatchTask(ChildBatchTask):
         # Shutdown and auto-run on open are daily-batch features.
         for key in (
             CLOSE_GAME_KEY,
-            CLOSE_GAME_NOTICE_KEY,
-            NEW_DAILIES_NOTICE_KEY,
-            SCHEDULE_NOTICE_KEY,
-            STATUS_BAR_NOTICE_KEY,
             "完成日常后自动关机",
             "打开工具时自动开始",
             AUTO_WHERE_KEY,

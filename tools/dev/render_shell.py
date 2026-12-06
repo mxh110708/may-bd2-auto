@@ -209,29 +209,12 @@ def dialogs(shell):
     """(name, open it) pairs; each either exec()s a dialog or returns an overlay."""
     from qfluentwidgets import MessageBox
 
-    from src.ui.shell import accounts_ui, actions, clone_flow, data, new_setting_notice
+    from src.ui.shell import accounts_ui, actions, clone_flow, data
     from src.ui.shell import map_week_reset, run_confirm, skill_interval_dialog
     from src.ui.shell import wait_settings_dialog
 
     window = shell.window
     batch = data.task_by_name(data.DAILY_BATCH)
-
-    def tours():
-        found = []
-        for show in new_setting_notice.NOTICES:
-            name = show.__name__.replace("show_", "").replace("_notice", "")
-            steps = getattr(new_setting_notice, name + "_steps", None)
-            if steps is not None:
-                found.append((name, steps))
-        return found
-
-    def tour(steps):
-        def open_it():
-            marks = new_setting_notice.CoachMarks(window, steps(shell), lambda: None)
-            marks.start()
-            return marks
-
-        return open_it
 
     from src.ui.shell import fps_notice, schedule_ui, schedule_week
     from src.ui.shell.widgets import shell_buttons
@@ -354,7 +337,6 @@ def dialogs(shell):
         ("bargain", lambda: shell.pages["trade"]._bargain_dialog(data.task_by_class_name("BargainLoopTask"))[0].exec()),
         ("message", message),
     ]
-    items += [(f"tour-{name}", tour(steps)) for name, steps in tours()]
     return items
 
 

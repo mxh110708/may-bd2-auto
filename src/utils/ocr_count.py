@@ -82,7 +82,7 @@ class CountRead:
         """Why no value, in player words (for the skip reason)."""
         seen = [text for text in self.texts if text.strip()]
         if not seen:
-            return "没读到数字"
+            return "未识别到数字"
         return f"读到「{seen[0].strip()}」，看不出是多少"
 
 

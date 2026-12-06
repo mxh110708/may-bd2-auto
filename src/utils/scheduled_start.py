@@ -31,7 +31,7 @@ from src.utils.game_day import DAILY_REFRESH_HOUR, GAME_TZ
 
 FLAG = "--scheduled-start"
 SETTINGS_FILE = Path("configs") / "scheduled_start.json"
-TASK_FOLDER = "YES-BD2"
+TASK_FOLDER = "MayBD2Auto"
 # 「游戏每天重置后」 starts this long after the reset: the server needs a
 # moment and the reset popups come first.
 RESET_DELAY_MINUTES = 5
@@ -533,8 +533,8 @@ def task_xml(
     return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Author>YES-BD2</Author>
-    <Description>YES-BD2 定时启动：打开工具并跑今天还没做的日常。在 YES-BD2 首页「定时启动」关掉就会删除。</Description>
+    <Author>May BD2 Auto</Author>
+    <Description>May BD2 Auto 定时启动：自动打开程序并执行今日尚未完成的日常任务。可在首页「定时启动」中关闭并删除。</Description>
   </RegistrationInfo>
   <Triggers>{triggers}</Triggers>
   <Principals>

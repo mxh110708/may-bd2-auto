@@ -603,7 +603,7 @@ class VoteRewardTask(_ClaimTaskBase):
         if missions is None:
             # Not read: the button where it was measured (4K 12-03), and the
             # popup it opens confirms the press either way.
-            self.log_info("人气投票：没读到「投票券任务」字样，按量到的位置。")
+            self.log_info("人气投票：未识别到「投票券任务」字样，按量到的位置。")
             press = lambda: self._click_reference(*VOTE_MISSIONS_POINT, after_sleep=0.8)  # noqa: E731  # 不用确认：press_and_confirm 看弹窗
         else:
             press = lambda: self._click_reference_box(missions, after_sleep=0.8)  # noqa: E731  # 不用确认：press_and_confirm 看弹窗
@@ -646,6 +646,6 @@ class VoteRewardTask(_ClaimTaskBase):
 
         if recover_to_home(self) and self._wait_for_home_confirmation("人气投票返回主页", timeout=5.0):
             return True
-        self._note_why("从「人气投票」按了返回，没认出主页")
+        self._note_why("从「人气投票」按了返回，未识别出主页")
         self._save_flow_diagnostic("vote_home_failed")
         return self._claim_fail("人气投票返回主页")

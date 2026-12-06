@@ -167,7 +167,7 @@ def message(wrong: list[tuple[int, str, str]]) -> str:
     missing = "、".join(dict.fromkeys(should for _number, _seen, should in wrong))
     slots = "、".join(f"第{number}格是{seen}" for number, seen, _should in wrong)
     return (
-        f"这组技能栏没找到{missing}（{slots}，其他格也没认出{missing}；"
+        f"这组技能栏没找到{missing}（{slots}，其他格也未识别出{missing}；"
         f"被角色或特效挡住也会认不出）。{SETUP_TEXT}。"
         "请在游戏里放好技能再开始，这次先不跑。"
     )

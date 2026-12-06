@@ -6,7 +6,7 @@ from functools import wraps
 
 from src.game_path import get_launch_game_id, get_launcher_exe_names
 
-_PATCH_MARKER = "_ok_bd2_starter_uri_enabled"
+_PATCH_MARKER = "_may_bd2_starter_uri_enabled"
 
 
 def starter_launch_uri() -> str:

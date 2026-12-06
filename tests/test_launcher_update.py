@@ -47,7 +47,7 @@ class LauncherUpdateConfigTest(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
-                "OK_BD2_LAUNCHER_EXE": (
+                "MAY_BD2_LAUNCHER_EXE": (
                     "PrimaryStarter.exe, FallbackStarter.exe"
                 )
             },

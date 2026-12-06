@@ -18,7 +18,7 @@ def _link_for(target: str) -> str | None:
     import hashlib
     import os
 
-    base = os.path.join(os.environ.get("ProgramData") or r"C:\ProgramData", "YES-BD2", "links")
+    base = os.path.join(os.environ.get("ProgramData") or r"C:\ProgramData", "MayBD2Auto", "links")
     if not base.isascii():
         return None
     link = os.path.join(base, hashlib.sha1(target.lower().encode("utf-8")).hexdigest()[:10])
@@ -35,13 +35,11 @@ def _link_for(target: str) -> str | None:
 
 
 def use_ascii_paths() -> None:
-    """安装文件夹有中文（例如 C:\\Users\\<中文用户名>\\AppData\\Local\\yes-bd2）时，经由英文路径的连结打开。
+    """当程序所在目录包含中文时，通过纯 ASCII 路径的目录联接打开。
 
-    ok-script 遇到非英文路径就不启动，OpenCV 也读不了这种路径的图片。中文
-    Windows 给中文文件夹的短名仍是中文（4K 实测 10-09：中文路~1），所以在
-    C:\\ProgramData\\YES-BD2\\links 建一个指向安装文件夹的连结，在导入任何
-    src 模块之前把路径都换成经由它的路径（2026-10-09 检查）。路径本来就是
-    英文时什么都不做。
+    ok-script 与 OpenCV 在非 ASCII 路径下会异常，因此在
+    C:\\ProgramData\\MayBD2Auto\\links 下创建指向程序目录的目录联接，
+    并在导入 src 模块之前将运行路径切换过去。若原路径本就为纯英文则不做处理。
     """
     import os
     import sys
@@ -116,9 +114,9 @@ def quiet_pyside_source_scan() -> bool:
         import shibokensupport.feature as feature
     except Exception:
         return False
-    if getattr(feature._mod_uses_pyside, "_ok_bd2_quiet", False):
+    if getattr(feature._mod_uses_pyside, "_may_bd2_quiet", False):
         return True
-    _uses_pyside._ok_bd2_quiet = True
+    _uses_pyside._may_bd2_quiet = True
     feature._mod_uses_pyside = _uses_pyside
     return True
 
@@ -172,7 +170,7 @@ def report_startup_error() -> str | None:
     path = None
     for candidate in (
         os.path.join("logs", STARTUP_ERROR_LOG),
-        os.path.join(tempfile.gettempdir(), f"YES-BD2-{STARTUP_ERROR_LOG}"),
+        os.path.join(tempfile.gettempdir(), f"MayBD2Auto-{STARTUP_ERROR_LOG}"),
     ):
         try:
             candidate = os.path.abspath(candidate)
@@ -210,10 +208,8 @@ if __name__ == "__main__":
         if relaunch_as_admin():
             raise SystemExit(0)
 
-        # 已经开着时把开着的那个叫到前面，自己退出。ok-script 自己的检查等 5 秒
-        # 就强制关掉开着的那个，跑到一半的日常也一样（2026-10-09 检查）。
-        # 工作列按钮用 YES-BD2 自己的身分和图示，不是 pythonw 的白纸（Leo 4K
-        # 2026-10-14）。必须在任何视窗出来之前。
+        # 为任务栏按钮设置独立 AppUserModelID 与图标，避免显示 pythonw 默认图标。
+        # 必须在创建任何窗口之前调用。
         from src.compat.taskbar_icon import set_process_app_id
 
         set_process_app_id()

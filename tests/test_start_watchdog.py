@@ -104,19 +104,19 @@ class StuckStepTest(_WatchdogCase):
         self.assertEqual(1, len(started))
         self.assertEqual("task", started[0].task)
         ((message, title, *_rest),) = self.bus.emitted("notification")
-        self.assertIn("「检查显卡滤镜设定」卡了", message)
-        self.assertIn("直接开始跑", message)
+        self.assertIn("「检查显卡滤镜设置」无响应已达", message)
+        self.assertIn("继续执行任务", message)
         # The stuck step returned later: its own done is not shown again.
-        self.assertTrue(controller._ok_bd2_start_run.finished)
+        self.assertTrue(controller._may_bd2_start_run.finished)
 
     def test_a_stuck_step_without_the_game_says_where_it_stuck(self):
         _controller, started = self._run_stuck(ready=False)
         self.assertEqual([], started)
         ((done, error, _seconds),) = self.bus.emitted("starting")
         self.assertTrue(done)
-        self.assertIn("「检查显卡滤镜设定」卡了", error)
-        self.assertIn("游戏也还没连上", error)
-        self.assertIn("ok-bd2.log", error)
+        self.assertIn("「检查显卡滤镜设置」无响应已达", error)
+        self.assertIn("游戏尚未连接", error)
+        self.assertIn("may-bd2-auto.log", error)
 
     def test_a_stuck_task_start_is_not_started_again(self):
         with mock.patch.dict(watchdog.STEP_LIMIT_SECONDS, {watchdog.STEP_EXECUTOR: 0.2}):
@@ -135,7 +135,7 @@ class StuckStepTest(_WatchdogCase):
                 thread.join(3)
         ready.assert_not_called()
         ((_done, error, _seconds),) = self.bus.emitted("starting")
-        self.assertIn("任务没能开始执行", error)
+        self.assertIn("任务执行器未能启动", error)
 
     def test_a_step_that_returns_in_time_changes_nothing(self):
         quick = watchdog._step(watchdog.STEP_GPU, lambda: "ok")
@@ -201,8 +201,8 @@ class TimeoutTest(_WatchdogCase):
         self.assertEqual(2, len(calls))  # 1 retry by default
         done, error, _ = self.bus.emitted("starting")[-1]
         self.assertTrue(done)
-        self.assertIn("等了 180 秒", error)
-        self.assertIn("游戏还是截不到画面（BrownDust II 没有连上）", error)
+        self.assertIn("等待 180 秒后超时", error)
+        self.assertIn("长时间未能采集到游戏画面（BrownDust II 没有连上）", error)
         self.assertIn("网络慢时的等待", error)
         self.assertNotIn("Start game timeout", error)
 
@@ -320,14 +320,14 @@ class GameGoneTest(_WatchdogCase):
         self.assertEqual(100, len(looks))
         self.assertFalse(run.game_gone)
         done, error, _ = self.bus.emitted("starting")[-1]
-        self.assertIn("等了 180 秒", error)
+        self.assertIn("等待 180 秒后超时", error)
 
 
 class StartAgainTest(unittest.TestCase):
     def test_a_new_press_does_not_wait_behind_a_stuck_start(self):
         ran = threading.Event()
         controller = SimpleNamespace(
-            _ok_bd2_start_run=SimpleNamespace(abandoned=True, finished=False),
+            _may_bd2_start_run=SimpleNamespace(abandoned=True, finished=False),
             do_start=lambda task, exit_after: ran.set(),
             starting=False,
         )
@@ -337,7 +337,7 @@ class StartAgainTest(unittest.TestCase):
         original.assert_not_called()
 
     def test_a_normal_press_goes_through_ok(self):
-        controller = SimpleNamespace(_ok_bd2_start_run=None)
+        controller = SimpleNamespace(_may_bd2_start_run=None)
         original = mock.Mock()
         watchdog._wrap_start(original)(controller, "task")
         original.assert_called_once_with(controller, "task", False)
@@ -464,7 +464,7 @@ class RealStartFlowTest(unittest.TestCase):
         self.assertEqual((False, None, 180), starting[0])
         self.assertIn((True, None, 0), starting)
         ((message, *_rest),) = bus.emitted("notification")
-        self.assertIn("「截一张游戏画面」卡了", message)
+        self.assertIn("「采集游戏画面」无响应已达", message)
 
 
     def test_ok_wait_ends_once_the_game_is_gone(self):
@@ -567,8 +567,8 @@ class CancelStartTest(unittest.TestCase):
             thread.start()
             self.assertTrue(
                 _wait_for(
-                    lambda: getattr(controller, "_ok_bd2_start_run", None) is not None
-                    and controller._ok_bd2_start_run.current_wait() == watchdog.STEP_WINDOW
+                    lambda: getattr(controller, "_may_bd2_start_run", None) is not None
+                    and controller._may_bd2_start_run.current_wait() == watchdog.STEP_WINDOW
                 )
             )
             self.assertTrue(watchdog.start_in_progress(controller))
@@ -591,7 +591,7 @@ class CancelStartTest(unittest.TestCase):
 
     def test_cancel_without_a_start_still_closes_the_dialog(self):
         bus = _Bus()
-        controller = SimpleNamespace(_ok_bd2_start_run=None, starting=False)
+        controller = SimpleNamespace(_may_bd2_start_run=None, starting=False)
         with (
             mock.patch.object(watchdog, "_real_communicate", lambda: bus),
             mock.patch.object(watchdog, "_cancel_waiting_runs", mock.Mock()),
@@ -601,10 +601,10 @@ class CancelStartTest(unittest.TestCase):
 
     def test_a_given_up_start_is_not_counted_as_starting(self):
         given_up = SimpleNamespace(abandoned=True, finished=False)
-        controller = SimpleNamespace(_ok_bd2_start_run=given_up, starting=True)
+        controller = SimpleNamespace(_may_bd2_start_run=given_up, starting=True)
         self.assertFalse(watchdog.start_in_progress(controller))
         controller.starting = False
-        controller._ok_bd2_start_run = None
+        controller._may_bd2_start_run = None
         self.assertFalse(watchdog.start_in_progress(controller))
         controller.starting = True  # pressed, not on the handler thread yet
         self.assertTrue(watchdog.start_in_progress(controller))

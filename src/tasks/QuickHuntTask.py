@@ -1,24 +1,12 @@
-import json
-from pathlib import Path
-
-from ok import Config
-from ok.util.file import get_relative_path
 from qfluentwidgets import FluentIcon
 
 from src.tasks import problem_report
 from src.tasks.BaseBD2Task import RECOGNITION_SETTLE_KEY, BaseBD2Task
 from src.tasks.quick_hunt import (
     QUICK_HUNT_CHILD_CONFIG_KEYS,
-    QUICK_HUNT_STONE_KEY,
     QuickHuntConfigMixin,
     QuickHuntFeatureMixin,
-    quick_hunt_targets_from_legacy,
 )
-
-# Set when an update moved old settings over; src/ui/shell/new_setting_notice.py.
-QUICK_HUNT_NOTICE_KEY = "_米饭目标新设定提示"
-# Set once for players who had the tool before 圣石属性 could be picked.
-STONE_NOTICE_KEY = "_圣石属性新设定提示"
 from src.tasks.settle_quick_hunt import SettleQuickHuntMixin
 from src.tasks.task_vision_mixin import TaskVisionMixin
 from src.utils.home_confirmation import HOME_DIMMED_P95_THRESHOLD_DEFAULT
@@ -126,8 +114,6 @@ class QuickHuntTask(
         ocr_index = visible_keys.index("快速狩猎像素相似度阈值") + 1
         visible_keys.insert(ocr_index, "快速狩猎 OCR 阈值")
         visible_keys.extend(("主页压暗阈值", "主页确认等待秒数"))
-        self.default_config[QUICK_HUNT_NOTICE_KEY] = False
-        self.default_config[STONE_NOTICE_KEY] = False
         ordered_keys = tuple(visible_keys)
         self.default_config = {
             **{
@@ -141,27 +127,6 @@ class QuickHuntTask(
                 if key not in ordered_keys
             },
         }
-
-    def load_config(self):
-        # A saved 双倍策略/资源倾向 becomes the per-case targets once, so the
-        # rice goes where it went before (ok-script drops the old keys).
-        path = Path(get_relative_path(Config.config_folder, f"{self.__class__.__name__}.json"))
-        try:
-            legacy = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, TypeError, ValueError):
-            legacy = {}
-        migrated = quick_hunt_targets_from_legacy(legacy if isinstance(legacy, dict) else {})
-        super().load_config()
-        for key, value in migrated.items():
-            self.config[key] = value
-        if migrated:
-            # The tool shows the new rows once at the next start (Leo 2026-10-12:
-            # 「更新完第一次开工具 指引用户去点这个设定」).
-            self.config[QUICK_HUNT_NOTICE_KEY] = True
-        if isinstance(legacy, dict) and legacy and QUICK_HUNT_STONE_KEY not in legacy:
-            # Leo 2026-10-20: the torches still go to the least held element
-            # (the default), and the tool shows the new row once.
-            self.config[STONE_NOTICE_KEY] = True
 
     def run(self):
         test_action = getattr(self, "_quick_hunt_test_action", None)

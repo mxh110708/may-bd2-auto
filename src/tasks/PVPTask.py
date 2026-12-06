@@ -677,7 +677,7 @@ class PVPTask(BaseBD2Task):
         point = self._find_collection_row_card(BATTLE_ROW_PATTERNS)
         if point is None:
             self.log_info(
-                "镜中之战：游戏卡珍藏集里没认出「战斗玩法游戏卡带」那一排，没有点卡带。"
+                "镜中之战：游戏卡珍藏集里未识别出「战斗玩法游戏卡带」那一排，没有点卡带。"
             )
             self._save_flow_diagnostic("pvp_collection_row_missing")
             return False
@@ -1126,7 +1126,7 @@ class PVPTask(BaseBD2Task):
         """Second way to find the stage for players who move by mouse: its
         red top's shape (stage_walk.find_stage), when the stage picture is
         not matched (BUG-20260908-04: the template's thin strip missed).
-        Leo 2026-11-05 「记得滑鼠移动的也要做好」."""
+        Leo 2026-11-05 「记得鼠标移动的也要做好」."""
         if self._pre_battle_visible():
             self.info_set("PVP 舞台", "已在战前画面")
             return True
@@ -1712,7 +1712,7 @@ class PVPTask(BaseBD2Task):
             return "started"
 
         ap_text = self._ocr_text(frame, name="PVP AP不足")
-        if getattr(self, "_background_on", False) and started_toast_read(ap_text):  # 有备案：没读到提示就看主页的自动战斗图标
+        if getattr(self, "_background_on", False) and started_toast_read(ap_text):  # 有备案：未识别到提示就看主页的自动战斗图标
             self.info_set("PVP 背景开打提示", ap_text)
             return "background"
         if self._matches_any(ap_text, [PVP_AP_SHORTAGE_PATTERN]):
@@ -1870,7 +1870,7 @@ class PVPTask(BaseBD2Task):
         self.info_set("PVP 背景模式 OCR", row_text or "-")
         if not background_row_read(row_text):  # 有备案：没读到这一行就不按，照旧在前台打完等结算
             self.log_info(
-                f"镜中之战：开关位置没读到「背景模式」（读到：{row_text or '无'}），"
+                f"镜中之战：开关位置未识别到「背景模式」（读到：{row_text or '无'}），"
                 "不去按它，照旧在战斗画面等结算。"
             )
             return False
@@ -1905,7 +1905,7 @@ class PVPTask(BaseBD2Task):
         # number as the cost of one battle.
         if self._start_cost_is(multiplier):
             self.log_info(
-                f"镜中之战：倍率处没读到 {multiplier}，"
+                f"镜中之战：倍率处未识别到 {multiplier}，"
                 f"战斗开始上每场消耗是 {multiplier}，倍率已经是 {multiplier}。"
             )
             return True
@@ -2014,7 +2014,7 @@ class PVPTask(BaseBD2Task):
             seen = str(getattr(self, "_multiplier_last_text", "") or "").strip()
             self.log_info(
                 f"镜中之战：按了{'MAX' if option_value == 40 else 'MIN'}后，"
-                f"倍率设置里没读到 {option_value}（读到「{seen or '没有字'}」），"
+                f"倍率设置里未识别到 {option_value}（读到「{seen or '没有字'}」），"
                 f"第{attempt}/{PVP_CLICK_VERIFY_ATTEMPTS}次"
                 + ("，重试。" if attempt < PVP_CLICK_VERIFY_ATTEMPTS else "。")
             )
@@ -2067,7 +2067,7 @@ class PVPTask(BaseBD2Task):
         # multiplier and the cost on 战斗开始, which must both agree.
         self.info_set("PVP 倍率 OCR", "未确认")
         self.log_info(
-            f"镜中之战：倍率设置里没读到 {multiplier}，按确认后看主弹窗和战斗开始的消耗。"
+            f"镜中之战：倍率设置里未识别到 {multiplier}，按确认后看主弹窗和战斗开始的消耗。"
         )
         return True
 
@@ -2098,7 +2098,7 @@ class PVPTask(BaseBD2Task):
             if not self._setting_dialog_open(multiplier):
                 if self._start_cost_is(multiplier):
                     self.log_info(
-                        f"镜中之战：倍率处没读到 {multiplier}，"
+                        f"镜中之战：倍率处未识别到 {multiplier}，"
                         f"战斗开始上每场消耗是 {multiplier}，倍率已设好。"
                     )
                     return True
@@ -2313,11 +2313,11 @@ class PVPTask(BaseBD2Task):
         if cost is None:
             start_text = " | ".join(t for t in getattr(self, "_start_cost_texts", ()) or () if t)
             unread.append(
-                f"「战斗开始」按钮上没认出每场花几杯（读到：{start_text or '没有字'}）"
+                f"「战斗开始」按钮上未识别出每场花几杯（读到：{start_text or '没有字'}）"
             )
         if battles is None:
             count_text = getattr(self, "_battle_count_text", "") or ""
-            unread.append(f"没认出「自动战斗N次」的场数（读到：{count_text or '没有字'}）")
+            unread.append(f"未识别出「自动战斗N次」的场数（读到：{count_text or '没有字'}）")
         if free is None:
             unread.append(free_cocktails_problem(free_text))
         if unread:

@@ -166,8 +166,8 @@ config = {
         <p>本软件使用 LXGW WenKai Screen（霞鹜文楷，SIL Open Font License 1.1）字体。
         许可协议随附于 assets/fonts/OFL.txt。</p>
     """,
-    "log_file": "logs/ok-bd2.log",
-    "error_log_file": "logs/ok-bd2_error.log",
+    "log_file": "logs/may-bd2-auto.log",
+    "error_log_file": "logs/may-bd2-auto_error.log",
     "screenshots_folder": "screenshots",
     "gui_title": "May BD2 Auto",
     "template_matching": {

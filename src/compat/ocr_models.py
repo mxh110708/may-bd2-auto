@@ -16,7 +16,7 @@ from pathlib import Path
 RECOGNIZER_DIR = Path(__file__).resolve().parents[2] / "assets" / "ocr" / "ppocrv6_small_rec"
 RECOGNIZER_MODEL = RECOGNIZER_DIR / "rec.onnx"
 RECOGNIZER_DICT = RECOGNIZER_DIR / "ppocrv6_dict.txt"
-_PATCH_MARKER = "_ok_bd2_v6_recognizer"
+_PATCH_MARKER = "_may_bd2_v6_recognizer"
 
 
 def patch_ocr_class(ocr_class: type) -> None:

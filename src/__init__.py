@@ -38,4 +38,4 @@ install_v6_recognizer()
 GAME_NAME = "BD2"
 GAME_EXE = get_game_exe_config_value()
 LAUNCHER_EXE = get_launcher_exe_config_value()
-HWND_CLASS = os.environ.get("OK_BD2_HWND_CLASS", "UnityWndClass")
+HWND_CLASS = os.environ.get("MAY_BD2_HWND_CLASS", "UnityWndClass")

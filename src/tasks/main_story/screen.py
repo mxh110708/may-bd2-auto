@@ -219,7 +219,7 @@ BOOK_WORDS = ("冒险指南",)
 BOOK_NEXT_WORDS = ("可进行",)
 BOOK_DONE_WORD = "完成"
 DIFFICULTIES = 3
-ALL_DONE = "三个难度都完成"
+ALL_DONE = "全部难度已完成"
 # Short on purpose: live OCR read the title 「游戏卡带收藏集？」.
 SHELF_WORDS = ("收藏集", "珍藏集")
 BOOK_GO_BOX = (1400, 920, 1920, 1080)
@@ -267,7 +267,7 @@ class Kind(Enum):
     SKIP_DIALOG = "跳过对话确认"  # Enter
     QUICK = "快速进行任务"  # click
     QUICK_ASK = "前往快速探索"  # click 立刻前往
-    CHAPTER_DONE = "这一章打完了"  # the end
+    CHAPTER_DONE = "当前章节已通关"  # the end
     EXIT_MENU = "只按 Esc 的菜单"  # Esc only
     LIST_AUTO = "自动进行"  # click
     LIST_BATTLE = "战斗"  # click
@@ -357,11 +357,11 @@ def skip_row(frame_1080: np.ndarray) -> tuple[bool, tuple[int, int], str]:
     """The story's F1/F2/F3 row by either picture (any one is enough)."""
     score, point = skip_icon(frame_1080)
     if score >= SKIP_MIN:
-        return True, point, f"跳过图示 {score:.2f}"
+        return True, point, f"跳过图标 {score:.2f}"
     keys, keys_point = skip_keys(frame_1080)
     if keys >= SKIP_KEYS_MIN:
-        return True, keys_point, f"F1F2F3 键帽 {keys:.2f}（跳过图示 {score:.2f}）"
-    return False, point, f"跳过图示 {score:.2f} / 键帽 {keys:.2f}"
+        return True, keys_point, f"F1/F2/F3 键帽 {keys:.2f}（跳过图标 {score:.2f}）"
+    return False, point, f"跳过图标 {score:.2f} / 键帽 {keys:.2f}"
 
 
 # More pictures, looked at before any text (Leo 2026-11-06 「要频繁辨识 最好
@@ -697,7 +697,7 @@ def read_pictures(frame_1080: np.ndarray) -> Reading | None:
     seen, point, score = picture_seen(frame_1080, Kind.SKIP_DIALOG)
     if seen:
         confirm = (point[0] + DIALOG_CONFIRM_FROM_KEYS[0], point[1] + DIALOG_CONFIRM_FROM_KEYS[1])
-        return Reading(Kind.SKIP_DIALOG, confirm, f"跳过对话按键图 {score:.2f}")
+        return Reading(Kind.SKIP_DIALOG, confirm, f"跳过确认按钮图 {score:.2f}")
     seen, skip_point, why = skip_row(frame_1080)
     if seen:
         return Reading(Kind.SKIP, skip_point, why)

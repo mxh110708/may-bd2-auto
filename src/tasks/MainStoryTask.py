@@ -5,7 +5,7 @@ wherever they are in the story; it looks at the screen again and again and
 answers each look with one press (main_story/screen.py says which).  It is
 not a 主页 task: it neither goes home first nor goes home when it ends.
 
-- 「这是一个状态 用户按键盘滑鼠 都不会中断操作」: the player's own keyboard and
+- 「这是一个状态 用户按键盘鼠标 都不会中断操作」: the player's own keyboard and
   mouse never stop it (``player_plays_along``); 停止 on the game's status
   bar or in the tool does.  The bar shows while it is on, whatever 设置 says.
 - 「战斗那边我决定不要按自动战斗 让玩家去操作」: nothing is pressed in a battle.
@@ -69,10 +69,10 @@ ENTER, SPACE, ESC = 0x0D, 0x20, 0x1B
 # 「其他画面就按 Enter」 is held back on a screen with any of these (a shop or
 # a spending dialog the player opened while the state is on).
 SPEND_WORDS = (
-    "购买", "购买", "消耗", "钻石", "钻石", "付费", "付费", "支付", "花费", "花费",
-    "确定购买", "确定购买", "结帐", "结账", "结帐", "储值", "储值", "抽取", "分解", "出售",
+    "购买", "消耗", "钻石", "付费", "支付", "花费",
+    "确定购买", "结账", "结帐", "充值", "储值", "抽取", "分解", "出售",
     # Legal and terms dialogs are never pressed (product rule).
-    "条款", "条款", "同意", "隐私", "隐私",
+    "条款", "同意", "隐私",
     # Leaving the game: never Enter there either.
     *screen.EXIT_WORDS,
 )
@@ -376,7 +376,7 @@ class MainStoryTask(_ClaimTaskBase):
 
         waited = borrow.wait_mouse_quiet(win32api.GetCursorPos, self._mouse_button_held, self._mouse_wait)
         if waited > 2 * borrow.MOUSE_QUIET:
-            self.log_info(f"{LABEL}：等鼠标停下 {waited:.1f} 秒。")
+            self.log_info(f"{LABEL}：检测到鼠标移动，已等待 {waited:.1f} 秒。")
 
     def _borrowing(self, action) -> bool:
         """``action`` with the game taking keys for a moment, once the player's
@@ -394,9 +394,9 @@ class MainStoryTask(_ClaimTaskBase):
             game, action, win32gui.GetForegroundWindow, _set_foreground_attached, time.sleep, borrow.pin_on_top
         )
         if not ran:
-            self.log_info(f"{LABEL}：游戏窗口没能到最前面，这一下没按。")
+            self.log_info(f"{LABEL}：游戏窗口未能置顶，本次操作已跳过。")
         elif not returned:
-            self.log_warning(f"{LABEL}：按完没能把原来的窗口换回前面。")
+            self.log_warning(f"{LABEL}：操作完成后未能恢复原前景窗口。")
         return ran
 
     def _mouse_wait(self, seconds: float) -> None:
@@ -428,7 +428,7 @@ class MainStoryTask(_ClaimTaskBase):
 
     def _key(self, code: int, label: str) -> bool:
         if not self._send_game_key(code, KEY_TAP_SECONDS):
-            self.info_set("快捷键", f"{label} 未发送：游戏窗口不在最前面")
+            self.info_set("快捷键", f"{label} 未发送：游戏窗口未置于前台")
             return False
         self.info_set("快捷键", label)
         return True
@@ -449,7 +449,7 @@ class MainStoryTask(_ClaimTaskBase):
         if kind == "click" and reading.point is not None:
             x, y = reading.point
             self._click_reference(x, y)  # 不用确认：下一次看画面就是确认，没变会换下一招
-            return f"点 {reading.kind.value} ({x},{y})"
+            return f"点击「{reading.kind.value}」({x}, {y})"
         return ""
 
     # -- the state -------------------------------------------------------
@@ -460,7 +460,7 @@ class MainStoryTask(_ClaimTaskBase):
 
     def run_state(self) -> bool:
         self.player_plays_along = True
-        self.log_info(f"{LABEL}：已开启。按键盘鼠标不会停，按停止才停；战斗请自己打。")
+        self.log_info(f"{LABEL}：已开启。手动操作键鼠不会中断流程，点击「停止」可结束；战斗请手动操作。")
         last_small = None
         last_change = time.monotonic()
         last_kind: Kind | None = None
@@ -543,7 +543,7 @@ class MainStoryTask(_ClaimTaskBase):
                 arrived_watch.look(kind, screen.arrived(boxes))
                 if kind == Kind.MANUAL and player_step is None:
                     player_step = screen.quest_text(boxes)
-                    self._call_player(f"{LABEL}：游戏说这一步无法自动进行，要你自己做。做完会自动接着推。")
+                    self._call_player(f"{LABEL}：游戏提示当前步骤无法自动进行，请手动完成，完成后将自动继续。")
                 waiting = player_step is not None or lost
                 if progress.look(now, kind, screen.quest_text(boxes), new_line, waiting):
                     self._call_stalled(kind, progress.waited(now))
@@ -555,36 +555,36 @@ class MainStoryTask(_ClaimTaskBase):
                     tester = os.environ.get(NO_QUICK_ENV) == "1" and kind in (Kind.LIST_AUTO, Kind.LIST_BATTLE)
                     if tester or not player_step_over(kind, quest, player_step, player_new):
                         player_new = quest if new_quest(quest, player_step) else ""
-                        self.info_set("状态", "等你做完这一步")
+                        self.info_set("状态", "等待手动完成当前步骤")
                         self.sleep(1.0)
                         continue
-                    self.log_info(f"{LABEL}：这一步做完了（{kind.value}，{player_step} → {quest}），接着推。")
+                    self.log_info(f"{LABEL}：当前步骤已完成（{kind.value}，{player_step} → {quest}），继续推进。")
                     player_step = None
                     player_new = ""
                     self.waiting_for_player = False
                     last_change = now
                     step = 0
                 if kind == Kind.CHAPTER_DONE:
-                    self.info_set("状态", "这一章打完了")
-                    self.log_info(f"{LABEL}：这一章打完了（{reading.why}），推剧情结束。", notify=True)
+                    self.info_set("状态", "当前章节已通关")
+                    self.log_info(f"{LABEL}：当前章节已通关（{reading.why}），推剧情结束。", notify=True)
                     return True
                 if kind == Kind.BOOK and reading.why == screen.ALL_DONE:
-                    self.info_set("状态", "三个难度都完成了")
-                    self.log_info(f"{LABEL}：这张卡带的三个难度都完成了，推剧情结束。", notify=True)
+                    self.info_set("状态", "全部难度已完成")
+                    self.log_info(f"{LABEL}：当前卡带的全部难度均已通关，推剧情结束。", notify=True)
                     return True
                 if kind == Kind.SHELF and reading.point is None:
-                    note = "收藏集上没认出「游戏中」的卡带，不按别的卡带，等画面变化"
+                    note = "收藏集中未识别出「游戏中」的卡带，等待画面切换"
                     if note != idle_noted:
                         self.log_info(f"{LABEL}：{note}。")
                         idle_noted = note
-                    self.info_set("状态", "等画面变化")
+                    self.info_set("状态", "等待画面切换")
                     self.sleep(LOOK_GAP)
                     continue
                 if kind == Kind.DEFEAT or (lost and kind == Kind.OTHER):
                     # 重新挑战 may ask first: an unknown screen is theirs too.
                     if not lost:
                         lost = True
-                        self._call_player(f"{LABEL}：战斗输了，等你重新挑战，打赢会自动接着推。")
+                        self._call_player(f"{LABEL}：战斗失败，请手动重新挑战，胜利后将自动继续。")
                     self.waiting_for_player = True
                     self.info_set("状态", "战斗失败")
                     last_change = battle_at = now
@@ -594,7 +594,7 @@ class MainStoryTask(_ClaimTaskBase):
                 if lost:
                     lost = False
                     self.waiting_for_player = False
-                    self.log_info(f"{LABEL}：看到{kind.value}，接着推。")
+                    self.log_info(f"{LABEL}：识别到{kind.value}，继续推进。")
                 if kind in (Kind.OTHER, Kind.FIELD):
                     home = screen.home_seen(boxes)
                     if not home and now - home_look_at >= HOME_LOOK_EVERY:
@@ -608,7 +608,7 @@ class MainStoryTask(_ClaimTaskBase):
                     if esc_at is None:
                         esc_at = now
                         self._key(ESC, "Esc")
-                        self.log_info(f"{LABEL}：{kind.value}一直没变化，按 Esc。")
+                        self.log_info(f"{LABEL}：{kind.value}画面持续无变化，按下 Esc。")
                         self.sleep(LOOK_GAP)
                         continue
                     if now - esc_at >= ESC_WAIT:
@@ -642,7 +642,7 @@ class MainStoryTask(_ClaimTaskBase):
                             last_small, step = None, 0
                             spend_held.reset()
                             continue
-                        self.info_set("状态", "等画面变化")
+                        self.info_set("状态", "等待画面切换")
                         self.sleep(LOOK_GAP)
                         continue
                 ladder = LADDERS.get(kind, ())
@@ -659,24 +659,24 @@ class MainStoryTask(_ClaimTaskBase):
                     # (第5章 「找来东西塞住凹槽」).  Esc on the field only opens 结束游戏.
                     player_step = screen.quest_text(boxes) or arrived_watch.quest
                     arrived_watch = ArrivedWatch()
-                    self._call_player(f"{LABEL}：「{player_step}」E 走不下去了，要你自己做。做完会自动接着推。")
+                    self._call_player(f"{LABEL}：「{player_step}」按 E 无法继续推进，请手动完成，完成后将自动继续。")
                     continue
                 if step >= len(ladder) or (kind != Kind.DIALOG and presses >= MANY_PRESSES):
                     if esc_at is None:
                         esc_at = now
                         self._key(ESC, "Esc")
-                        self.log_info(f"{LABEL}：{kind.value}按了 {len(ladder)} 种方法都没变化，按 Esc。")
+                        self.log_info(f"{LABEL}：{kind.value}已尝试全部 {len(ladder)} 种操作仍无变化，按下 Esc。")
                     elif now - esc_at >= ESC_WAIT:
                         self._pause_stuck(kind)
                         last_small, step, esc_at = None, 0, None
                         continue
-                    self.info_set("状态", "等画面变化")
+                    self.info_set("状态", "等待画面切换")
                     self.sleep(LOOK_GAP)
                     continue
                 if ladder[step][0] == "e" and arrived_watch.pressed(screen.quest_text(boxes)):
                     player_step = arrived_watch.quest
                     arrived_watch = ArrivedWatch()
-                    self._call_player(f"{LABEL}：「{player_step}」E 走不下去了，要你自己做。做完会自动接着推。")
+                    self._call_player(f"{LABEL}：「{player_step}」按 E 无法继续推进，请手动完成，完成后将自动继续。")
                     continue
                 pressed = self._press_step(ladder[step], reading, frame.shape[:2])  # 不用确认：下一次看画面就是确认，没变按下一招
                 step += 1
@@ -685,8 +685,9 @@ class MainStoryTask(_ClaimTaskBase):
                 idle_noted = ""
                 if pressed:
                     self.info_set("状态", kind.value)
+                    detail = f"（{reading.why}）" if reading.why else ""
                     self.log_info(
-                        f"{LABEL}：{kind.value}（{reading.why or '-'}）→ {pressed}"
+                        f"{LABEL}：{kind.value}{detail} → {pressed}"
                         + (f"（第 {step} 次）" if step > 1 else "")
                     )
                 self.sleep(LOOK_GAP)
@@ -699,8 +700,8 @@ class MainStoryTask(_ClaimTaskBase):
         way, the same button a little to its side."""
         x, y = screen.AUTO_POINT
         self._click_reference(x + (0 if nth == 1 else 8), y)  # 不用确认：下一次看画面就是确认，TURN.1 还在才有第二次
-        self.info_set("状态", "按了自动战斗")
-        self.log_info(f"{LABEL}：TURN 1 过了 {int(AUTO_AFTER)} 秒没开始，按自动战斗（第 {nth} 次）。")
+        self.info_set("状态", "已点击自动战斗")
+        self.log_info(f"{LABEL}：第 1 回合已等待 {int(AUTO_AFTER)} 秒未开始，点击自动战斗（第 {nth} 次）。")
 
     def _test_shot(self, small, reading: screen.Reading) -> None:
         folder = os.environ.get(SHOTS_ENV, "")
@@ -719,8 +720,8 @@ class MainStoryTask(_ClaimTaskBase):
 
     def _pause_stuck(self, kind: Kind) -> None:
         """Everything tried, Esc last: pause and say where."""
-        self.info_set("状态", f"卡住了，停在：{kind.value}")
-        self._call_player(f"{LABEL}：卡住了，停在：{kind.value}。已暂停，按继续接着推。")
+        self.info_set("状态", f"流程受阻，当前画面：{kind.value}")
+        self._call_player(f"{LABEL}：流程受阻（{kind.value}），已自动暂停，处理后点击「继续」恢复。")
         self.pause()
 
     def _walk_remedy(self, rung: int, reading: screen.Reading, small, boxes) -> None:
@@ -738,12 +739,12 @@ class MainStoryTask(_ClaimTaskBase):
             point = screen.quick_point(small, boxes)
         if point is not None:
             self._click_reference(*point)  # 不用确认：还卡着就换下一招，全试过就暂停
-        self.info_set("状态", "自动寻路卡住了，换一招")
-        self.log_info(f"{LABEL}：自动寻路卡住了，第 {rung} 招。")
+        self.info_set("状态", "自动寻路受阻，尝试恢复")
+        self.log_info(f"{LABEL}：自动寻路受阻，执行第 {rung} 步恢复操作。")
 
     def _pause_walk_stuck(self) -> None:
-        self.info_set("状态", "自动寻路卡住了")
-        self._call_player(f"{LABEL}：自动寻路卡住了，试过都不动，已暂停。按继续接着推。")
+        self.info_set("状态", "自动寻路受阻")
+        self._call_player(f"{LABEL}：自动寻路受阻且多次恢复无效，已暂停。请手动处理后点击「继续」。")
         self.pause()
 
     def _call_player(self, message: str) -> None:
@@ -752,10 +753,10 @@ class MainStoryTask(_ClaimTaskBase):
 
     def _call_stalled(self, kind: Kind, waited: str) -> None:
         """Nothing moved on for long: call, press on (a change goes on by itself)."""
-        self.info_set("状态", f"{waited}没有进展，等你看看")
-        where = "请到桌面分身窗口里看看" if self._in_clone() else "请看一下游戏"
+        self.info_set("状态", f"已 {waited} 无进展，请确认画面")
+        where = "请在桌面分身窗口中查看" if self._in_clone() else "请切换至游戏窗口查看"
         self._call_player(
-            f"{LABEL}：画面停在「{kind.value}」{waited}没有进展，{where}。有变化会自动接着推。"
+            f"{LABEL}：画面停留在「{kind.value}」已 {waited} 无进展，{where}；画面变化后将自动继续。"
         )
 
     def _in_clone(self) -> bool:
@@ -772,9 +773,9 @@ class MainStoryTask(_ClaimTaskBase):
         self.info_set("状态", "商店或花费页面，已暂停")
         if self._in_clone():
             # Player 2026-12-03: paused in the clone with nothing said.
-            self._call_player(f"{LABEL}：画面上有「{word}」，自动暂停。请在桌面分身窗口里处理，再按继续接着推。")
+            self._call_player(f"{LABEL}：检测到「{word}」，已自动暂停。请在桌面分身窗口中处理后点击「继续」。")
         else:
-            self.log_info(f"{LABEL}：画面上有「{word}」，自动暂停。按继续接着推。")
+            self.log_info(f"{LABEL}：检测到「{word}」，已自动暂停。处理后点击「继续」即可恢复。")
         self.pause()
 
     def _pause_on_home(self) -> None:
@@ -783,7 +784,7 @@ class MainStoryTask(_ClaimTaskBase):
         if self._in_clone():
             # The clone's game always opens on 主页 (player 2026-12-03: it sat
             # there unannounced); the player goes into the story there.
-            self._call_player(f"{LABEL}：看到主页，自动暂停。请在桌面分身窗口里进到剧情，再按继续接着推。")
+            self._call_player(f"{LABEL}：检测到游戏主页，已自动暂停。请在桌面分身窗口进入剧情后点击「继续」。")
         else:
-            self.log_info(f"{LABEL}：看到主页，自动暂停。按继续接着推。")
+            self.log_info(f"{LABEL}：检测到游戏主页，已自动暂停。返回剧情后点击「继续」即可恢复。")
         self.pause()

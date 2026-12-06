@@ -22,7 +22,7 @@ logger = Logger.get_logger(__name__)
 
 CPU_RUNTIME_CACHE_CAPACITY = 100
 CACHE_CAPACITY_KEY = "CPU_RUNTIME_CACHE_CAPACITY"
-_PATCH_MARKER = "_ok_bd2_runtime_cache_capped"
+_PATCH_MARKER = "_may_bd2_runtime_cache_capped"
 
 
 def _is_cpu(device_name: object) -> bool:

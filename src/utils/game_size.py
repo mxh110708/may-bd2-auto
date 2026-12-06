@@ -201,7 +201,7 @@ def message(size: tuple[int, int], reason: str = "") -> str:
         return f"{head}没能自动调成 1920×1080：{reason}这次照常执行。"
     why = f"没能自动调成 1920×1080（{reason}）。" if reason else ""
     return (
-        f"{head}{why}建议把游戏改成全屏，或在首页「游戏视窗大小」"
+        f"{head}{why}建议将游戏调整为全屏，或在首页「游戏窗口大小」"
         "按「调整」。这次照常执行。"
     )
 
@@ -213,11 +213,11 @@ def fixed_message(size: tuple[int, int], covers_screen: bool = False) -> str:
     )
     if covers_screen:
         text += "（屏幕放不下带标题栏的 1920×1080 窗口，跑的时候会铺满屏幕）"
-    return text + "，跑完会改回原来的窗口。"
+    return text + "，任务完成后将恢复原窗口尺寸。"
 
 
 def restored_message() -> str:
-    return "跑完了，游戏窗口已改回原来的大小。"
+    return "任务已完成，游戏窗口已恢复原尺寸。"
 
 
 def resize_to_fix(executor) -> str:

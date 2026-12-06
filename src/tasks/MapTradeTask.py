@@ -27,7 +27,6 @@ from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.phase_ledger import ONLY_INCOMPLETE_KEY, PhaseDeferred, PhaseLedger
 from src.tasks.map_trade.progress import ProgressStore
 from src.tasks.map_trade.sale_days import (
-    OLD_TABLE,
     SALE_TABLE_KEY,
     bundled_sale_days,
     carry_checklists_over,
@@ -45,8 +44,6 @@ from src.tasks.map_trade.vision import Vision
 from src.utils.frozen_screen import FrozenScreen, FrozenWatch
 from src.utils.wait_limits import LOADING_MAX_SECONDS
 
-LEGACY_VISION_THRESHOLD_KEY = "跑图跑商识图阈值"
-LEGACY_OCR_THRESHOLD_KEY = "跑图跑商 OCR 阈值"
 TRADE_VISION_THRESHOLD_KEY = "跑商识图阈值"
 TRADE_OCR_THRESHOLD_KEY = "跑商 OCR 阈值"
 MAP_VISION_THRESHOLD_KEY = "跑图识图阈值"
@@ -54,6 +51,7 @@ MAP_OCR_THRESHOLD_KEY = "跑图 OCR 阈值"
 # How much of a failed phase's reason the 状态 line carries; the 问题摘要
 # keeps the whole of it.
 STATUS_WHY_CHARS = 120
+
 
 def _config_path(name: str) -> Path:
     return Path(get_relative_path(Config.config_folder, f"{name}.json"))
@@ -67,86 +65,31 @@ def _read_config(path: Path) -> dict:
     return value if isinstance(value, dict) else {}
 
 
-def _trade_section_migration_values(legacy: dict) -> dict[str, bool]:
-    """Map the previous trade switches to the three top-level sections."""
-
-    migrated: dict[str, bool] = {}
-    trade_enabled = bool(legacy.get("执行跑商", True))
-    if "买" not in legacy and ({"执行跑商", "低价进货"} & legacy.keys()):
-        migrated["买"] = trade_enabled and bool(legacy.get("低价进货", True))
-    if "卖" not in legacy and ({"执行跑商", "最高价出售"} & legacy.keys()):
-        migrated["卖"] = trade_enabled and bool(legacy.get("最高价出售", True))
-    return migrated
-
-
 # Hidden setting (ok-script hides "_" keys): the 额外料理 the saved ticks were
 # chosen from, so a dish added later starts ticked like the first ones did.
 EXTRA_COOKING_OPTIONS_KEY = "_额外料理选项"
-# 收藏清单 got striped 「有剩可取消」 cells and a video link (2026-11-19): players
-# who had the tool before are walked to it once after the update (Leo
-# 2026-11-19 「更新后提醒用户去打开新的收藏清单」; src/ui/shell/new_setting_notice.py).
-FAVORITES_NOTICE_KEY = "_收藏清单更新提示"
 
 
-def _tick_new_extra_dishes(legacy: dict, config) -> None:
-    """Tick the 额外料理 added since the player's settings were saved.
+def _tick_new_extra_dishes(saved_cfg: dict, config) -> None:
+    """Tick newly added 额外料理 dishes once while preserving user choices."""
 
-    The setting stores the TICKED dishes, so 三文鱼芥末寿司 (Leo's sheet of
-    2026-11-19) would read as switched off for everyone who saved the first
-    six and never be cooked.  Once per added dish: a dish the player
-    unticked stays unticked, and a dish unticked after this stays so.
-    """
-
-    known = legacy.get(EXTRA_COOKING_OPTIONS_KEY)
+    known = saved_cfg.get(EXTRA_COOKING_OPTIONS_KEY)
     if not isinstance(known, list):
-        known = list(EXTRA_COOKING_FIRST_SIX) if EXTRA_COOKING_KEY in legacy else None
-    saved = legacy.get(EXTRA_COOKING_KEY)
+        known = list(EXTRA_COOKING_FIRST_SIX) if EXTRA_COOKING_KEY in saved_cfg else None
+    saved = saved_cfg.get(EXTRA_COOKING_KEY)
     if known is not None and isinstance(saved, (list, str)):
         raw = saved if isinstance(saved, str) else tuple(saved)
-        # The saved order is the order the player ticked them = the cooking
-        # order (2026-12-01): kept, the newly added dishes go at the end.
         ticked = [dish for dish in split_items(raw) if dish in EXTRA_COOKING_RECIPES]
         ticked += [dish for dish in EXTRA_COOKING_RECIPES if dish not in known]
         config[EXTRA_COOKING_KEY] = list(dict.fromkeys(ticked))
     config[EXTRA_COOKING_OPTIONS_KEY] = list(EXTRA_COOKING_RECIPES)
 
 
-def _migrate_collection_config(legacy: dict) -> None:
-    """Seed the new weekly card from the previous combined task config once."""
-
-    target = _config_path("MapCollectionTask")
-    if target.exists() or not legacy:
-        return
-
-    key_map = {
-        "识别成功后等待秒数": "识别成功后等待秒数",
-        LEGACY_VISION_THRESHOLD_KEY: MAP_VISION_THRESHOLD_KEY,
-        LEGACY_OCR_THRESHOLD_KEY: MAP_OCR_THRESHOLD_KEY,
-        "加载页面等待秒数": "加载页面等待秒数",
-        "卡带单步重试次数": "卡带单步重试次数",
-    }
-    migrated = {
-        new_key: legacy[old_key]
-        for old_key, new_key in key_map.items()
-        if old_key in legacy
-    }
-    if not migrated:
-        return
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_suffix(target.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(migrated, ensure_ascii=False, indent=4),
-        encoding="utf-8",
-    )
-    temporary.replace(target)
-
-
 class MapAutomationTaskBase(BaseBD2Task):
     """Shared mouse-only plumbing for the daily trade and weekly map cards."""
 
-    vision_threshold_key = LEGACY_VISION_THRESHOLD_KEY
-    ocr_threshold_key = LEGACY_OCR_THRESHOLD_KEY
+    vision_threshold_key = TRADE_VISION_THRESHOLD_KEY
+    ocr_threshold_key = TRADE_OCR_THRESHOLD_KEY
     task_log_name = "跑图跑商"
     diagnostic_prefix = "map_trade"
 
@@ -349,7 +292,7 @@ class MapAutomationTaskBase(BaseBD2Task):
 class MapTradeTask(MapAutomationTaskBase):
     """Daily merchant task, separated from weekly map collection."""
     recover_home_on_failure = True
-    # Leo 2026-11-05 「精炼 制作 烂装跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
+    # Leo 2026-11-05 「精炼 制作 低星装备跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
     # a failed or frozen run goes home and runs once more, like the others.
     frozen_retry = True
     # Started on another page (live 4K 2026-10-11, the Loyal Maid event page):
@@ -407,12 +350,7 @@ class MapTradeTask(MapAutomationTaskBase):
                 # Cooked last, from the game's 2026-11-19 update on.
                 EXTRA_COOKING_KEY: list(EXTRA_COOKING_RECIPES),
                 EXTRA_COOKING_OPTIONS_KEY: list(EXTRA_COOKING_RECIPES),
-                FAVORITES_NOTICE_KEY: False,
-                # 收藏重建周期 and 出售保险 were removed from the settings (Leo,
-                # 2026-10-05: 「用处不大」); a saved value is dropped on load and
-                # the trader falls back to never rebuilding / selling MAX.
-                # Where to meet the merchant (Leo 2026-11-18): 广场 or 第一章;
-                # the other place is the way out when the picked one fails.
+                # 跑商地点：广场或第一章；首选地点异常时自动回退另一地点。
                 TRADE_PLACE_KEY: DEFAULT_TRADE_PLACE,
                 "买": True,
                 "卖": True,
@@ -517,33 +455,16 @@ class MapTradeTask(MapAutomationTaskBase):
             }
         )
     def load_config(self):
-        legacy = _read_config(_config_path(self.__class__.__name__))
+        saved_cfg = _read_config(_config_path(self.__class__.__name__))
         if not self._sale_day_keys:
-            # The price table could not be read this time: keep the saved 不卖
-            # choices, which ok-script would drop as unknown keys.
+            # 价格表未加载时保留已保存的每日出售配置。
             for day in range(1, 32):
                 key = sale_day_key(day)
-                if isinstance(legacy.get(key), list):
-                    self.default_config[key] = legacy[key]
-        section_values = _trade_section_migration_values(legacy)
-        _migrate_collection_config(legacy)
+                if isinstance(saved_cfg.get(key), list):
+                    self.default_config[key] = saved_cfg[key]
         super().load_config()
-        if legacy and SALE_TABLE_KEY not in legacy:
-            # Saved before there were two tables: its ticks fit the old one.
-            self.config[SALE_TABLE_KEY] = OLD_TABLE
         carry_checklists_over(self.config)
-        _tick_new_extra_dishes(legacy, self.config)
-        if legacy and FAVORITES_NOTICE_KEY not in legacy:
-            self.config[FAVORITES_NOTICE_KEY] = True
-        for key, value in section_values.items():
-            self.config[key] = value
-        key_map = {
-            LEGACY_VISION_THRESHOLD_KEY: TRADE_VISION_THRESHOLD_KEY,
-            LEGACY_OCR_THRESHOLD_KEY: TRADE_OCR_THRESHOLD_KEY,
-        }
-        for old_key, new_key in key_map.items():
-            if new_key not in legacy and old_key in legacy:
-                self.config[new_key] = legacy[old_key]
+        _tick_new_extra_dishes(saved_cfg, self.config)
 
     def _once_more_from_home(self, navigator, trader, name, run, again):
         """Run a phase; a failed one goes home and runs once more.

@@ -19,9 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-# 避免沿用旧 ID 触发 Windows 任务栏图标缓存残留。
 APP_ID = "mxh110708.MayBD2Auto.App"
-RETIRED_APP_IDS = ("nobell001.YES-BD2", "nobell001.YES-BD2.App")
 DISPLAY_NAME = "May BD2 Auto"
 PORTABLE_EXE = "MayBD2Auto.exe"
 ICON_FILE = Path("icons") / "icon.ico"

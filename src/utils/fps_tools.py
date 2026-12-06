@@ -31,7 +31,7 @@ KNOWN: dict[str, str] = {
 
 
 # Under a failed run in 今日报表 and on the results page (Leo 「报表要说明清楚」).
-FAILED_WITH = "当时开着 FPS 工具（{names}），可能让工具认错画面，关掉再跑试试"
+FAILED_WITH = "检测到运行期间开启了叠加层工具（{names}），可能干扰画面识别，建议关闭后重试。"
 
 
 def names_of(process_names) -> list[str]:
