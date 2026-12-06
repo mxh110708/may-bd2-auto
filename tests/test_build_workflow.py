@@ -115,7 +115,7 @@ class BuildWorkflowTest(unittest.TestCase):
         for workflow in (self.workflow, self.test_workflow):
             with self.subTest(workflow=workflow[:20]):
                 self.assertIn(action, workflow)
-                self.assertIn('version: "0.11.21"', workflow)
+                self.assertIn('version: "0.13.13"', workflow)
                 self.assertIn(r".\scripts\check_dependency_exports.ps1", workflow)
 
     def test_build_tests_do_not_receive_release_credentials(self):
