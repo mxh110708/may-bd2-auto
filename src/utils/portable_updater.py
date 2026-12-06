@@ -8,10 +8,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import urllib.parse
 import urllib.request
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -22,9 +23,24 @@ DEFAULT_BRANCH = "main"
 VERSION_META_FILE = ".portable_version.json"
 UPDATE_MANIFEST_FILE = ".update_manifest.json"
 CONFIG_REL_PATH = Path("configs") / "updater.json"
+SKIP_STARTUP_UPDATE_FLAG = "--skip-startup-update"
 PROXY_MODES = ("system", "manual", "direct")
 COMPARE_API_FILE_LIMIT = 300
 MAX_INCREMENTAL_FILES = 80
+
+
+class UpdateCancelledError(RuntimeError):
+    """Raised when an in-flight update download is cancelled by the user."""
+
+
+def format_transfer_size(num_bytes: int) -> str:
+    if num_bytes >= 1024 * 1024:
+        return f"{num_bytes / (1024 * 1024):.1f} MB"
+    if num_bytes >= 1024:
+        return f"{num_bytes / 1024:.0f} KB"
+    if num_bytes > 0:
+        return f"{num_bytes} B"
+    return "0 KB"
 
 UPDATE_PATHS = (
     "main.py",
@@ -408,6 +424,7 @@ def check_updates(
     root: Path | None = None,
     cfg: dict[str, Any] | None = None,
     limit: int = 15,
+    timeout: int = 15,
     session=None,
 ) -> dict[str, Any]:
     base = Path(root) if root is not None else app_root()
@@ -419,6 +436,7 @@ def check_updates(
         branch=settings["branch"],
         proxy_url=proxy_url,
         limit=limit,
+        timeout=timeout,
         session=session,
     )
     remote = commits[0]
@@ -524,6 +542,16 @@ def fetch_compare_plan(
     return upsert, delete
 
 
+def _check_cancelled(
+    cancel_event: threading.Event | None,
+    cleanup_dir: Path | None = None,
+) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        if cleanup_dir is not None and cleanup_dir.exists():
+            shutil.rmtree(cleanup_dir, ignore_errors=True)
+        raise UpdateCancelledError("已跳过本次更新")
+
+
 def _download_incremental_stage(
     client,
     target: CommitInfo,
@@ -534,9 +562,11 @@ def _download_incremental_stage(
     progress_cb: Callable[[int, int], None] | None,
     status_cb: Callable[[str], None] | None,
     timeout: int,
+    cancel_event: threading.Event | None = None,
 ) -> Path | None:
     import requests
 
+    _check_cancelled(cancel_event, staging_parent)
     plan = fetch_compare_plan(
         base_sha=base_sha,
         target_sha=target.sha,
@@ -546,6 +576,7 @@ def _download_incremental_stage(
     )
     if plan is None:
         return None
+    _check_cancelled(cancel_event, staging_parent)
 
     upsert, delete = plan
     staging_root = staging_parent / "patch"
@@ -555,6 +586,7 @@ def _download_incremental_stage(
 
     try:
         for idx, rel in enumerate(upsert, start=1):
+            _check_cancelled(cancel_event, staging_parent)
             if status_cb is not None:
                 status_cb(f"正在增量更新（{idx}/{total_files}）…")
             encoded = urllib.parse.quote(rel, safe="/")
@@ -567,12 +599,16 @@ def _download_incremental_stage(
                 dst_path.parent.mkdir(parents=True, exist_ok=True)
                 with dst_path.open("wb") as fh:
                     for chunk in resp.iter_content(chunk_size=65536):
+                        _check_cancelled(cancel_event, staging_parent)
                         if not chunk:
                             continue
                         fh.write(chunk)
                         downloaded += len(chunk)
                         if progress_cb is not None:
                             progress_cb(downloaded, 0)
+    except UpdateCancelledError:
+        shutil.rmtree(staging_parent, ignore_errors=True)
+        raise
     except requests.exceptions.RequestException:
         shutil.rmtree(staging_root, ignore_errors=True)
         return None
@@ -611,9 +647,11 @@ def _download_full_zip_stage(
     staging_parent: Path,
     progress_cb: Callable[[int, int], None] | None,
     timeout: int,
+    cancel_event: threading.Event | None = None,
 ) -> Path:
     import requests
 
+    _check_cancelled(cancel_event, staging_parent)
     zip_path = staging_parent / "update.zip"
     extract_dir = staging_parent / "extract"
     ref = target.sha or branch
@@ -626,15 +664,20 @@ def _download_full_zip_stage(
             downloaded = 0
             with zip_path.open("wb") as fh:
                 for chunk in resp.iter_content(chunk_size=65536):
+                    _check_cancelled(cancel_event, staging_parent)
                     if not chunk:
                         continue
                     fh.write(chunk)
                     downloaded += len(chunk)
                     if progress_cb is not None:
                         progress_cb(downloaded, total)
+    except UpdateCancelledError:
+        shutil.rmtree(staging_parent, ignore_errors=True)
+        raise
     except requests.exceptions.RequestException as exc:
         raise RuntimeError(f"下载更新包失败，请检查网络或代理设置：{exc}") from exc
 
+    _check_cancelled(cancel_event, staging_parent)
     with zipfile.ZipFile(zip_path, "r") as archive:
         archive.extractall(extract_dir)
 
@@ -674,6 +717,7 @@ def download_and_stage_update(
     timeout: int = 30,
     base_sha: str | None = None,
     status_cb: Callable[[str], None] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> Path:
     base = Path(root) if root is not None else app_root()
     if base_sha is not None:
@@ -689,6 +733,7 @@ def download_and_stage_update(
     staging_parent = base / "_update_staging"
     if staging_parent.exists():
         shutil.rmtree(staging_parent, ignore_errors=True)
+    _check_cancelled(cancel_event, staging_parent)
     staging_parent.mkdir(parents=True, exist_ok=True)
 
     own_session = session is None
@@ -699,6 +744,7 @@ def download_and_stage_update(
             and _is_valid_sha(target.sha)
             and effective_base_sha != target.sha
         ):
+            _check_cancelled(cancel_event, staging_parent)
             if status_cb is not None:
                 status_cb("正在检查增量变更…")
             staged = _download_incremental_stage(
@@ -711,9 +757,11 @@ def download_and_stage_update(
                 progress_cb=progress_cb,
                 status_cb=status_cb,
                 timeout=timeout,
+                cancel_event=cancel_event,
             )
             if staged is not None:
                 return staged
+            _check_cancelled(cancel_event, staging_parent)
             if staging_parent.exists():
                 shutil.rmtree(staging_parent, ignore_errors=True)
             staging_parent.mkdir(parents=True, exist_ok=True)
@@ -728,6 +776,7 @@ def download_and_stage_update(
             staging_parent=staging_parent,
             progress_cb=progress_cb,
             timeout=timeout,
+            cancel_event=cancel_event,
         )
     finally:
         if own_session:
@@ -964,6 +1013,7 @@ def main() -> int:
     pid = int(sys.argv[1])
     app_dir = Path(sys.argv[2]).resolve()
     staging_dir = Path(sys.argv[3]).resolve()
+    relaunch_args = sys.argv[4:]
     log_path = app_dir / "logs" / "portable-update.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -975,7 +1025,7 @@ def main() -> int:
     log(f"waiting for pid={{pid}} to exit")
     deadline = time.monotonic() + 20.0
     while _pid_alive(pid) and time.monotonic() < deadline:
-        time.sleep(0.25)
+        time.sleep(0.1)
 
     try:
         apply_update(app_dir, staging_dir)
@@ -992,11 +1042,11 @@ def main() -> int:
             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         )
     if portable_exe.is_file():
-        subprocess.Popen([str(portable_exe)], **kwargs)
+        subprocess.Popen([str(portable_exe), *relaunch_args], **kwargs)
     else:
         pythonw = Path(sys.executable).with_name("pythonw.exe")
         exe = str(pythonw if pythonw.is_file() else Path(sys.executable))
-        subprocess.Popen([exe, str(app_dir / "main.py")], **kwargs)
+        subprocess.Popen([exe, str(app_dir / "main.py"), *relaunch_args], **kwargs)
     log("relaunched application")
     return 0
 
@@ -1011,6 +1061,7 @@ def launch_detached_apply(
     staging_dir: Path,
     pid: int | None = None,
     popen=subprocess.Popen,
+    extra_args: Sequence[str] = (),
 ) -> Path:
     helper = Path(tempfile.gettempdir()) / "may_bd2_apply_update.py"
     helper.write_text(
@@ -1030,8 +1081,13 @@ def launch_detached_apply(
             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             | getattr(subprocess, "CREATE_NO_WINDOW", 0)
         )
-    popen(
-        [sys.executable, str(helper), str(target_pid), str(app_dir), str(staging_dir)],
-        **kwargs,
-    )
+    cmd = [
+        sys.executable,
+        str(helper),
+        str(target_pid),
+        str(app_dir),
+        str(staging_dir),
+        *[str(arg) for arg in extra_args],
+    ]
+    popen(cmd, **kwargs)
     return helper

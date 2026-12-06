@@ -217,7 +217,7 @@ if __name__ == "__main__":
         import sys
 
         from src.compat import single_instance
-        from src.utils import scheduled_start
+        from src.utils import scheduled_start, startup_update
 
         # 定时启动 opens the tool with this flag (Leo 2026-10-22).  Taken off
         # here, after the Administrator copy got it, so a language change or
@@ -226,10 +226,27 @@ if __name__ == "__main__":
         if scheduled_start.launched_by_schedule:
             scheduled_start.opened_at = scheduled_start.local_now()
 
+        # 更新完成后重启会携带跳过标记，避免重复弹窗检查。
+        _skip_startup_update = startup_update.take_skip_flag(sys.argv)
+
         if not single_instance.acquire():
             # From 定时启动: the open tool starts the run itself, no message.
             if not scheduled_start.launched_by_schedule:
                 single_instance.show_existing()
+            raise SystemExit(0)
+
+        # 开启「启动时自动更新」时，在主窗口打开前先检查更新；有新版本则先弹出
+        # 更新窗口，下载并应用更新后再自动打开主程序。
+        from src.utils.clone_desktop import in_clone as _in_clone
+
+        if (
+            startup_update.run_prelaunch_update(
+                skip_flag=_skip_startup_update,
+                in_clone=_in_clone(),
+                scheduled=scheduled_start.launched_by_schedule,
+            )
+            == startup_update.ACTION_EXIT_FOR_APPLY
+        ):
             raise SystemExit(0)
 
         # 原生崩溃（如 0xc0000005）不经过 Python 异常，必须在导入 ok 之前

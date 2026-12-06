@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
@@ -18,7 +19,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
 
 from src.ui.shell.about_page import AboutPage, PortableUpdaterPanel
-from src.utils import portable_updater
+from src.ui.shell.startup_update_dialog import StartupUpdateDialog
+from src.utils import portable_updater, startup_update
 
 
 class _FakeResponse:
@@ -586,6 +588,97 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
             self.assertFalse((full_root / "src" / "old.py").exists())
             self.assertFalse((full_root / "_update_staging").exists())
 
+    def test_check_updates_forwards_timeout_and_cancel_event_aborts_download(self):
+        base_sha = "1111111111111111111111111111111111111111"
+        target_sha = "2222222222222222222222222222222222222222"
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            fake_session = mock.MagicMock()
+            fake_session.get.return_value = _FakeResponse(
+                200,
+                json_data=[
+                    {
+                        "sha": target_sha,
+                        "commit": {
+                            "author": {"name": "mxh", "date": "2026-12-06T12:00:00Z"},
+                            "message": "newest",
+                        },
+                    }
+                ],
+            )
+            portable_updater.check_updates(
+                root=root,
+                cfg={
+                    "proxy_mode": "direct",
+                    "proxy_url": "",
+                    "repo": portable_updater.DEFAULT_REPO,
+                    "branch": "main",
+                },
+                timeout=6,
+                session=fake_session,
+            )
+            self.assertEqual(6, fake_session.get.call_args.kwargs["timeout"])
+
+            # Incremental path cancel
+            (root / portable_updater.VERSION_META_FILE).write_text(
+                json.dumps({"repo": portable_updater.DEFAULT_REPO, "branch": "main", "sha": base_sha}),
+                encoding="utf-8",
+            )
+            cancel = threading.Event()
+            cancel.set()
+            target = portable_updater.CommitInfo(target_sha, "2222222", "mxh", "2026-12-06 16:00:00", "cancel")
+            with self.assertRaises(portable_updater.UpdateCancelledError):
+                portable_updater.download_and_stage_update(
+                    target=target,
+                    root=root,
+                    session=fake_session,
+                    cancel_event=cancel,
+                )
+            self.assertFalse((root / "_update_staging").exists())
+
+            # Full-zip path cancel mid-stream
+            (root / portable_updater.VERSION_META_FILE).unlink()
+            cancel_mid = threading.Event()
+
+            class _SlowZipResponse(_FakeResponse):
+                def iter_content(self, chunk_size: int = 65536):
+                    yield b"chunk1"
+                    cancel_mid.set()
+                    yield b"chunk2"
+
+            fake_session.get.return_value = _SlowZipResponse(200, content=b"chunk1chunk2")
+            with self.assertRaises(portable_updater.UpdateCancelledError):
+                portable_updater.download_and_stage_update(
+                    target=target,
+                    root=root,
+                    session=fake_session,
+                    cancel_event=cancel_mid,
+                )
+            self.assertFalse((root / "_update_staging").exists())
+
+    def test_launch_detached_apply_forwards_extra_args_to_relaunch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            captured_cmds: list[list[str]] = []
+
+            def fake_popen(cmd, **_kwargs):
+                captured_cmds.append(list(cmd))
+
+            helper_path = portable_updater.launch_detached_apply(
+                base,
+                base / "_update_staging",
+                pid=0,
+                popen=fake_popen,
+                extra_args=(portable_updater.SKIP_STARTUP_UPDATE_FLAG,),
+            )
+            self.assertEqual(1, len(captured_cmds))
+            self.assertEqual(portable_updater.SKIP_STARTUP_UPDATE_FLAG, captured_cmds[0][-1])
+
+            script_text = helper_path.read_text(encoding="utf-8")
+            self.assertIn("relaunch_args = sys.argv[4:]", script_text)
+            self.assertIn("*relaunch_args", script_text)
+
 
 class PortableUpdaterUiTest(unittest.TestCase):
     @classmethod
@@ -696,10 +789,12 @@ class PortableUpdaterUiTest(unittest.TestCase):
             reloaded.set_auto_update_on_start(False)
             self.assertFalse(portable_updater.load_updater_config(root)["auto_update_on_start"])
 
-    def test_startup_auto_update_triggers_download_and_apply_when_enabled_and_idle(self):
+    def test_about_page_schedule_reflects_prelaunch_skip_and_never_auto_restarts(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            page = AboutPage(SimpleNamespace(about_tab=None))
+            item = SimpleNamespace(badge="", set_badge=lambda text, _kind="": setattr(item, "badge", text))
+            sidebar = SimpleNamespace(items={"about": item})
+            page = AboutPage(SimpleNamespace(about_tab=None), sidebar=sidebar)
             page.portable_updater._app_dir = root
             page.portable_updater.set_auto_update_on_start(True)
 
@@ -714,127 +809,263 @@ class PortableUpdaterUiTest(unittest.TestCase):
             }
 
             with (
+                mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False),
+                mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
                 mock.patch.object(page.portable_updater, "check_for_updates") as check_mock,
                 mock.patch.object(page.portable_updater, "start_update") as start_mock,
+                mock.patch("src.ui.shell.about_page.QTimer.singleShot") as timer_mock,
+                mock.patch.object(startup_update, "skipped_by_flag", False),
+                mock.patch.object(startup_update, "prelaunch_checked", True),
+                mock.patch.object(startup_update, "prelaunch_result", result),
+                mock.patch.object(startup_update, "prelaunch_error", None),
+            ):
+                page.schedule_portable_check()
+                check_mock.assert_not_called()
+                start_mock.assert_not_called()
+                timer_mock.assert_not_called()
+                self.assertEqual("新", item.badge)
+                self.assertFalse(page.portable_update_button.isHidden())
+
+            # When relaunched right after applying an update (--skip-startup-update), skip scheduling
+            with (
+                mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False),
                 mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
-                mock.patch.object(page, "_is_busy_for_auto_update", return_value=False),
+                mock.patch("src.ui.shell.about_page.QTimer.singleShot") as timer_mock,
+                mock.patch.object(startup_update, "skipped_by_flag", True),
+                mock.patch.object(startup_update, "prelaunch_checked", False),
+            ):
+                page.schedule_portable_check()
+                timer_mock.assert_not_called()
+
+            # When auto_update_on_start is False and auto_check_on_start is True, schedule check-only
+            page.portable_updater.set_auto_update_on_start(False)
+            with (
+                mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False),
+                mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
+                mock.patch("src.ui.shell.about_page.QTimer.singleShot") as timer_mock,
+                mock.patch.object(startup_update, "skipped_by_flag", False),
+                mock.patch.object(startup_update, "prelaunch_checked", False),
+            ):
+                page.schedule_portable_check()
+                timer_mock.assert_called_once_with(2500, page.start_startup_check)
+
+    def test_manual_update_staged_passes_skip_startup_flag(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            page = AboutPage(SimpleNamespace(about_tab=None))
+            page.portable_updater._app_dir = root
+            staging = root / "_update_staging" / "patch"
+            staging.mkdir(parents=True)
+            with (
                 mock.patch.object(portable_updater, "launch_detached_apply") as launch_mock,
                 mock.patch("src.ui.shell.about_page.QTimer.singleShot") as timer_mock,
             ):
-                page.start_startup_check(auto_update=True)
-                check_mock.assert_called_once()
-                page._portable_check_finished(result)
-                start_mock.assert_called_once()
-                self.assertTrue(page._auto_updating)
-
-                staging = root / "_update_staging" / "patch"
-                staging.mkdir(parents=True)
                 page._portable_update_staged(str(staging))
-                launch_mock.assert_called_once_with(root, staging)
+                launch_mock.assert_called_once_with(
+                    root,
+                    staging,
+                    extra_args=(portable_updater.SKIP_STARTUP_UPDATE_FLAG,),
+                )
                 timer_mock.assert_called_once()
 
-    def test_startup_check_does_not_auto_download_when_disabled(self):
+    def test_startup_check_network_failure_skips_silently_while_manual_shows_error(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             page = AboutPage(SimpleNamespace(about_tab=None))
             page.portable_updater._app_dir = root
-            page.portable_updater.set_auto_update_on_start(False)
 
-            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
-            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
-            result = {
-                "local": local,
-                "remote": remote,
-                "commits": [remote, local],
-                "has_update": True,
-                "behind_count": 1,
-            }
-
-            with (
-                mock.patch.object(page.portable_updater, "check_for_updates"),
-                mock.patch.object(page.portable_updater, "start_update") as start_mock,
-                mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
-                mock.patch.object(page, "_is_busy_for_auto_update", return_value=False),
-            ):
-                page.start_startup_check(auto_update=False)
-                page._portable_check_finished(result)
-                start_mock.assert_not_called()
-                self.assertFalse(page.portable_update_button.isHidden())
-
-    def test_startup_network_failure_skips_update_without_blocking_ui(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            page = AboutPage(SimpleNamespace(about_tab=None))
-            page.portable_updater._app_dir = root
-            page.portable_updater.set_auto_update_on_start(True)
-
-            with (
-                mock.patch.object(page.portable_updater, "check_for_updates"),
-                mock.patch.object(page.portable_updater, "start_update") as start_mock,
-                mock.patch.object(portable_updater, "launch_detached_apply") as launch_mock,
-            ):
-                # Startup check network failure skips silently
-                page.start_startup_check(auto_update=True)
+            with mock.patch.object(page.portable_updater, "check_for_updates"):
+                page.start_startup_check()
                 page._portable_check_failed("连接 GitHub 超时")
                 self.assertTrue(page.error_text.isHidden())
                 self.assertIn("已跳过", page.portable_updater.status_hint.text())
-                self.assertFalse(page._pending_startup_auto_update)
-                start_mock.assert_not_called()
 
-                # Startup auto-download network failure skips silently & re-enables buttons
-                page._start_portable_update(auto=True)
-                page._portable_update_failed("下载更新包失败")
-                self.assertTrue(page.error_text.isHidden())
-                self.assertIn("已跳过", page.portable_updater.status_hint.text())
-                self.assertTrue(page.check_button.isEnabled())
-                self.assertTrue(page.portable_update_button.isEnabled())
-                launch_mock.assert_not_called()
-
-                # Manual check failure still displays error_text
                 page.check_for_updates()
                 page._portable_check_failed("manual offline error")
                 self.assertFalse(page.error_text.isHidden())
                 self.assertIn("manual offline error", page.error_text.text())
 
-    def test_startup_auto_update_skips_when_app_is_busy(self):
+
+class PrelaunchAutoUpdateTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_take_skip_flag_removes_all_occurrences(self):
+        argv = ["main.py", "--skip-startup-update", "--other", "--skip-startup-update"]
+        self.assertTrue(startup_update.take_skip_flag(argv))
+        self.assertEqual(["main.py", "--other"], argv)
+        self.assertFalse(startup_update.take_skip_flag(argv))
+
+    def test_should_run_prelaunch_guards(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            page = AboutPage(SimpleNamespace(about_tab=None))
-            page.portable_updater._app_dir = root
-            page.portable_updater.set_auto_update_on_start(True)
+            portable_updater.save_updater_config({"auto_update_on_start": True}, root)
+
+            with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
+                self.assertTrue(startup_update.should_run_prelaunch(root))
+                self.assertFalse(startup_update.should_run_prelaunch(root, skip_flag=True))
+                self.assertFalse(startup_update.should_run_prelaunch(root, in_clone=True))
+                self.assertFalse(startup_update.should_run_prelaunch(root, scheduled=True))
+
+            with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "offscreen"}, clear=False):
+                self.assertFalse(startup_update.should_run_prelaunch(root))
+
+            portable_updater.save_updater_config({"auto_update_on_start": False}, root)
+            with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
+                self.assertFalse(startup_update.should_run_prelaunch(root))
+
+            portable_updater.save_updater_config({"auto_update_on_start": True}, root)
+            (root / ".git").mkdir()
+            with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
+                self.assertFalse(startup_update.should_run_prelaunch(root))
+
+    def test_run_prelaunch_update_opens_dialog_and_exits_for_apply_when_update_ready(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            portable_updater.save_updater_config({"auto_update_on_start": True}, root)
+            staging = root / "_update_staging" / "patch"
+            staging.mkdir(parents=True)
 
             local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
             remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
-            result = {
+            check_result = {
                 "local": local,
                 "remote": remote,
                 "commits": [remote, local],
                 "has_update": True,
                 "behind_count": 1,
+                "proxy_label": "系统代理",
             }
+            launch_mock = mock.MagicMock()
 
-            with (
-                mock.patch.object(page.portable_updater, "check_for_updates"),
-                mock.patch.object(page.portable_updater, "start_update") as start_mock,
-                mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
-                mock.patch.object(page, "_is_busy_for_auto_update", return_value=True),
-                mock.patch.object(portable_updater, "launch_detached_apply") as launch_mock,
-            ):
-                # Busy when check finishes -> does not auto-download
-                page.start_startup_check(auto_update=True)
-                page._portable_check_finished(result)
-                start_mock.assert_not_called()
-                self.assertIn("任务运行中", page.portable_updater.status_hint.text())
+            with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
+                outcome = startup_update.run_prelaunch_update(
+                    root=root,
+                    check_fn=lambda **_kw: check_result,
+                    dialog_runner=lambda _app_dir, _cfg, _res: ("apply", staging),
+                    launch_apply=launch_mock,
+                )
+            self.assertEqual(startup_update.ACTION_EXIT_FOR_APPLY, outcome)
+            launch_mock.assert_called_once_with(
+                root,
+                staging,
+                extra_args=(startup_update.SKIP_FLAG,),
+            )
 
-                # Becomes busy before download finishes -> cancels auto-restart and cleans staging
-                staging = root / "_update_staging" / "patch"
-                staging.mkdir(parents=True)
-                page._auto_updating = True
-                page._portable_update_staged(str(staging))
-                launch_mock.assert_not_called()
-                self.assertFalse((root / "_update_staging").exists())
-                self.assertTrue(page.check_button.isEnabled())
-                self.assertTrue(page.portable_update_button.isEnabled())
+    def test_run_prelaunch_update_handles_skip_no_update_and_network_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            portable_updater.save_updater_config({"auto_update_on_start": True}, root)
+            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
+            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
+
+            # User skips in dialog -> cleans staging, records result, continues opening app
+            (root / "_update_staging" / "partial").mkdir(parents=True)
+            launch_mock = mock.MagicMock()
+            with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
+                outcome = startup_update.run_prelaunch_update(
+                    root=root,
+                    check_fn=lambda **_kw: {"local": local, "remote": remote, "has_update": True, "behind_count": 1},
+                    dialog_runner=lambda _app_dir, _cfg, _res: ("skip", None),
+                    launch_apply=launch_mock,
+                )
+            self.assertEqual(startup_update.ACTION_CONTINUE, outcome)
+            self.assertTrue(startup_update.prelaunch_checked)
+            self.assertTrue(startup_update.prelaunch_result["has_update"])
+            self.assertFalse((root / "_update_staging").exists())
+            launch_mock.assert_not_called()
+
+            # Already up to date -> dialog never opened
+            dialog_mock = mock.MagicMock()
+            with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
+                outcome = startup_update.run_prelaunch_update(
+                    root=root,
+                    check_fn=lambda **_kw: {"local": remote, "remote": remote, "has_update": False, "behind_count": 0},
+                    dialog_runner=dialog_mock,
+                    launch_apply=launch_mock,
+                )
+            self.assertEqual(startup_update.ACTION_CONTINUE, outcome)
+            dialog_mock.assert_not_called()
+
+            # Network error -> dialog never opened, records error, continues opening app
+            with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
+                outcome = startup_update.run_prelaunch_update(
+                    root=root,
+                    check_fn=mock.MagicMock(side_effect=RuntimeError("连接 GitHub 超时")),
+                    dialog_runner=dialog_mock,
+                    launch_apply=launch_mock,
+                )
+            self.assertEqual(startup_update.ACTION_CONTINUE, outcome)
+            self.assertTrue(startup_update.prelaunch_checked)
+            self.assertIn("超时", startup_update.prelaunch_error or "")
+            dialog_mock.assert_not_called()
+
+    def test_startup_update_dialog_progress_apply_skip_and_retry(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            local = portable_updater.CommitInfo("1111111", "1111111", "mxh", "2026-12-06 10:00:00", "old")
+            remote = portable_updater.CommitInfo("2222222", "2222222", "mxh", "2026-12-06 12:00:00", "fix startup")
+            cfg = portable_updater.load_updater_config(root)
+
+            dialog = StartupUpdateDialog(
+                app_dir=root,
+                cfg=cfg,
+                local=local,
+                remote=remote,
+                behind_count=2,
+                proxy_label="系统代理 (http://127.0.0.1:2080)",
+                auto_start=False,
+            )
+            self.assertTrue(dialog.windowTitle().startswith("May BD2 Auto "))
+            self.assertIn("1111111", dialog.version_label.text())
+            self.assertIn("2222222", dialog.version_label.text())
+            self.assertIn("落后 2 个提交", dialog.version_label.text())
+
+            dialog._on_status("正在增量更新（1/3）…")
+            dialog._on_progress(32 * 1024, 0)
+            self.assertIn("32 KB", dialog.status_label.text())
+            dialog._on_progress(5 * 1024 * 1024, 20 * 1024 * 1024)
+            self.assertIn("5.0 MB / 20.0 MB (25%)", dialog.status_label.text())
+            self.assertEqual(25, dialog.progress_bar.value())
+
+            # Failure shows error + retry button + auto-skip countdown
+            dialog._on_failed("连接超时")
+            self.assertFalse(dialog.error_label.isHidden())
+            self.assertFalse(dialog.retry_button.isHidden())
+            self.assertIn("连接超时", dialog.error_label.text())
+            self.assertTrue(dialog._auto_skip_timer.isActive())
+
+            # Skip stops timer, sets cancel event, sets action="skip"
+            dialog.skip_update()
+            self.assertFalse(dialog._auto_skip_timer.isActive())
+            self.assertTrue(dialog._cancel_event.is_set())
+            self.assertEqual("skip", dialog.action)
+
+            # Staged sets action="apply" and staging_dir
+            dialog2 = StartupUpdateDialog(
+                app_dir=root,
+                cfg=cfg,
+                local=local,
+                remote=remote,
+                behind_count=1,
+                auto_start=False,
+            )
+            with mock.patch("src.ui.shell.startup_update_dialog.QTimer.singleShot") as timer_mock:
+                dialog2._on_staged(str(root / "_update_staging" / "patch"))
+                self.assertEqual("apply", dialog2.action)
+                self.assertEqual(str(root / "_update_staging" / "patch"), dialog2.staging_dir)
+                self.assertEqual(100, dialog2.progress_bar.value())
+                self.assertFalse(dialog2.skip_button.isEnabled())
+                timer_mock.assert_called_once()
+
+    def test_main_py_runs_prelaunch_update_before_importing_ok(self):
+        main_src = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+        prelaunch_pos = main_src.index("startup_update.run_prelaunch_update(")
+        import_ok_pos = main_src.index("import ok")
+        ok_init_pos = main_src.index("ok_instance = ok.OK(config)")
+        self.assertLess(prelaunch_pos, import_ok_pos)
+        self.assertLess(prelaunch_pos, ok_init_pos)
 
 
 if __name__ == "__main__":
