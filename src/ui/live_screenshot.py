@@ -8,7 +8,7 @@ from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 from qfluentwidgets import CaptionLabel
 
-from src.ui.traditional import ui_text
+from src.ui.i18n import ui_text
 
 PREVIEW_INTERVAL_MS = 50
 PREVIEW_MIN_WIDTH = 240

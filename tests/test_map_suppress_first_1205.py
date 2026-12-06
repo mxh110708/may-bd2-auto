@@ -2,10 +2,10 @@
 
 Leo 2026-12-05:
 
-    跑圖可以改成 先壓制 然後 探查 吸收 召集
-    探查開著 就 壓制 吸收 召集
-    總之 壓制要是最先的 可以減少遇到怪的機率
-    然後只要技能欄這四個技能有在同一個tab裡面就好 不用照順序排
+    跑图可以改成 先压制 然后 探查 吸收 召集
+    探查开著 就 压制 吸收 召集
+    总之 压制要是最先的 可以减少遇到怪的机率
+    然后只要技能栏这四个技能有在同一个tab里面就好 不用照顺序排
 
 Before, a battle area went 探查 -> 吸收 -> 召集 -> 压制, and another skill
 group was taken only when it held the four in slots 1-4 bottom to top.  Now
@@ -36,7 +36,6 @@ from src.tasks.map_trade.card_status import (
     CollectionCardSelectionResult,
 )
 from src.tasks.map_trade.progress import UTC_PLUS_8, ProgressStore
-from src.utils.chinese import to_simplified
 from tests.test_map_count_never_blocks import CARD
 from tests.test_map_skill_in_other_group import (
     PLAYER_GROUP_ONE,
@@ -59,10 +58,10 @@ TOASTS = {
         "压制": "已制伏地图内所有怪物。",
     },
     "繁中": {
-        "探查": "在87秒內確認隱藏物品的位置。",
-        "吸收": "吸收周圍的拾取物。",
-        "召集": "召集帶獎勵的戰場怪物。",
-        "压制": "已消滅地圖內所有怪獸。",
+        "探查": "在87秒内确认隐藏物品的位置。",
+        "吸收": "吸收周围的拾取物。",
+        "召集": "召集带奖励的战场怪物。",
+        "压制": "已消灭地图内所有怪兽。",
     },
 }
 
@@ -112,7 +111,7 @@ class SuppressFirstTest(_Run):
         self.assertEqual([], bar.group_clicks)
 
     def test_search_already_counting_down_is_not_pressed_again(self):
-        # 「探查開著 就 壓制 吸收 召集」.
+        # 「探查开著 就 压制 吸收 召集」.
         bar = _Bar({1: dict(STANDARD), 2: {}, 3: {}}, searching=True)
         first, searched, rest = self.battle_area(self.collector(bar))
         self.assertTrue(first.completed and rest.completed, (first.message, rest.message))
@@ -150,7 +149,7 @@ class ToastsInBothClientsTest(_Run):
             return observation
 
         collector.vision.ocr_text = ocr_text
-        collector.vision.simplify = to_simplified
+        collector.vision.simplify = str
         collector._read_action_feedback = feedback
         first, searched, rest = self.battle_area(collector)
         self.assertTrue(first.completed, first.message)
@@ -176,7 +175,7 @@ class ToastsInBothClientsTest(_Run):
 
 
 class AnySlotOfOneGroupTest(_Run):
-    """「只要技能欄這四個技能有在同一個tab裡面就好 不用照順序排」."""
+    """「只要技能栏这四个技能有在同一个tab里面就好 不用照顺序排」."""
 
     MIXED = {"search": "召集", "absorb": "压制", "summon": "探查", "subdue": "吸收"}
 

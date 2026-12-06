@@ -236,7 +236,7 @@ class PriceListMixin:
         tap_escape = getattr(self.task, "tap_escape", None)
         if not callable(tap_escape) or not self._price_list_open():
             return False
-        # Leo 「關不掉 就按ESC做備案」: Esc closes only the list on top.
+        # Leo 「关不掉 就按ESC做备案」: Esc closes only the list on top.
         self.task.log_info("卖：价目表按了两次✕还开着，改按 Esc。")
         if not (tap_escape(after_sleep=0.6) and self._wait_price_list(False)):
             return False

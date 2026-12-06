@@ -96,7 +96,7 @@ ACTION_SUCCESS_FEEDBACK = {
     "压制": (
         "已制伏地图内所有怪物",
         "已制伏地图内所有的怪物",
-        # 繁中 client (live 4K 2026-11-09): 「已消滅地圖內所有怪獸」.
+        # 繁中 client (live 4K 2026-11-09): 「已消灭地图内所有怪兽」.
         "已消灭地图内所有怪兽",
     ),
 }
@@ -175,8 +175,8 @@ SUPPRESS_ACTION = SkillAction(
     SUBDUE_ICON,
     fixed_count_relative_roi=SKILL_FIXED_COUNT_RELATIVE_ROIS["压制"],
 )
-# A battle area's skills in press order.  Leo 2026-12-05 「壓制要是最先的
-# 可以減少遇到怪的機率」「探查開著 就 壓制 吸收 召集」: 压制 first, then 探查
+# A battle area's skills in press order.  Leo 2026-12-05 「压制要是最先的
+# 可以减少遇到怪的机率」「探查开著 就 压制 吸收 召集」: 压制 first, then 探查
 # (when it is not counting down already), then 吸收 and 召集.  The collector
 # presses 压制 on its own before 探查 (Collector._suppress_first) and the
 # rest after it.

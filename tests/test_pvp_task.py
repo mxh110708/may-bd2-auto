@@ -716,7 +716,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         )
 
     def test_pvp_return_home_presses_h_when_nothing_reads(self):
-        # Leo 2026-10-11 「鏡中之戰H 也是回主頁」
+        # Leo 2026-10-11 「镜中之战H 也是回主页」
         task = object.__new__(PVPTask)
         task.config = {"PVP 返回箱庭等待秒数": 1.0, "PVP 返回主页等待秒数": 2.0}
         task.info_set = lambda *_args, **_kwargs: None
@@ -1831,7 +1831,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         task._return_home_from_pvp_hub = lambda: True
 
         self.assertTrue(PVPTask._wait_result_and_leave(task, 40))
-        # Leo 2026-10-14 「頂多等8秒到10秒」: no result and no battle for
+        # Leo 2026-10-14 「顶多等8秒到10秒」: no result and no battle for
         # 10 s ends the wait; a running battle holds it up to the cap.
         self.assertEqual(PVP_BATTLE_STUCK_SECONDS, calls["timeout"])
         self.assertEqual(180, calls["cap"])
@@ -2118,7 +2118,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         self.assertEqual([0.5, 0.5], sleeps)
 
     def test_clear_pvp_hub_notice_no_longer_waits_for_followers(self):
-        # Leo 2026-12-04 「現在鏡中之戰已經不用等小精靈了」: since the 12-03
+        # Leo 2026-12-04 「现在镜中之战已经不用等小精灵了」: since the 12-03
         # game update 派遣 comes from 每日结算, so the hub entry has no 5 s
         # stand and no blind F + 1 s any more, only the quick look of
         # clear_followers_in_way (it still sends a crowd that is there away).
@@ -2301,7 +2301,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         )
         # No idle wait for a loading screen: the home poll covers it.
         self.assertEqual([], loading_calls)
-        # Leo 2026-10-14 「頂多等8秒到10秒」: 10 s in all (was 20 s), half
+        # Leo 2026-10-14 「顶多等8秒到10秒」: 10 s in all (was 20 s), half
         # before the second press.
         self.assertEqual([5.0], home_calls)
 
@@ -3798,7 +3798,7 @@ class PvpFreeCocktailGuardTest(unittest.TestCase):
 
     def test_unread_number_is_named_with_what_was_read(self):
         # Player v0.2.11 2026-10-24: the message could not say which number
-        # failed, then Leo 「錯誤要寫原因 不要寫讀不到」.
+        # failed, then Leo 「错误要写原因 不要写读不到」.
         task = self._task("10倍战斗开始10", "+1.42K", "自动战斗 2次")
         self.assertFalse(PVPTask._verify_free_cost(task, 10, 2))
         message = task.log_warning.call_args.args[0]
@@ -3896,7 +3896,7 @@ class PvpFreeCocktailGuardTest(unittest.TestCase):
         self.assertLessEqual(len(presses), 3)
 
     def test_min_not_taken_is_pressed_once_more(self):
-        # Leo 2026-11-05 「所有地方都要有補救方案」: a swallowed MIN left the
+        # Leo 2026-11-05 「所有地方都要有补救方案」: a swallowed MIN left the
         # old count (6) and stepping stopped there, short of the target (2).
         from src.tasks.PVPTask import PVP_COUNT_MIN_POINT, PVP_COUNT_STEP_POINTS
 

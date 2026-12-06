@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://browndust2-db.souseha.com"
 OUT = ROOT / "src" / "tasks" / "affinity" / "data" / "counseling.json"
 CHARACTERS = ROOT / "src" / "tasks" / "fiend_hunt" / "data" / "characters.json"
-# The tool reads the 简体 and 繁體 clients only.
+# The tool reads the 简体 and 繁体 clients only.
 LANGUAGES = ("cn", "tw")
 
 NODE_DUMP = """

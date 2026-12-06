@@ -10,7 +10,7 @@ The title is known by any one of (extra cues only help, Leo 2026-11-06):
    (「v2.38.11(FHD-902:727)」 over 「UID:20756418」, live 2K 2026-11-09,
    tests/fixtures/title/).  Both are needed: a profile page may show a UID.
 
-While 「啟動遊戲中」 (the spinner's words) shows, the game is still starting:
+While 「启动游戏中」 (the spinner's words) shows, the game is still starting:
 nothing is pressed (the player's own suggestion: wait for the spinner to go,
 then tap the screen).  Any tap on the title logs in (live 2K 2026-11-09: one
 tap on the blank upper middle went straight to the loading logo and home).
@@ -33,10 +33,10 @@ CORNER_MAX_Y = 0.15
 # 2026-11-09, #528) and reads UID as JID: the digits stay exact.
 VERSION_PATTERN = re.compile(r"^\W?v?\d+\.\d+\.\d+")
 UID_PATTERN = re.compile(r"^[uj][il1|]d[:：;]?\d{5,}")
-# The spinner's words while the title is still starting.  啟動遊戲中 is the
+# The spinner's words while the title is still starting.  启动游戏中 is the
 # live 繁中 frame; the others are the same words in the other languages
 # (not seen yet).
-STARTING_WORDS = ("啟動遊戲中", "启动游戏中", "ゲーム起動中", "게임시작중", "startinggame")
+STARTING_WORDS = ("启动游戏中", "ゲーム起动中", "게임시작중", "startinggame")
 # Where a wake tap goes: the blank upper middle of the title (the live test
 # point, 960,200 at 1920x1080), away from the corner buttons (power,
 # settings) and the logo.
@@ -82,6 +82,6 @@ def shown(boxes, shape) -> bool:
 
 
 def still_starting(boxes) -> bool:
-    """The spinner's 「啟動遊戲中」: the title is still loading."""
+    """The spinner's 「启动游戏中」: the title is still loading."""
     text = "".join(_text(box) for box in boxes or ())
     return any(word in text for word in STARTING_WORDS)

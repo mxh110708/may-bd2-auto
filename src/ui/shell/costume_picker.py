@@ -1,8 +1,8 @@
 """选服装: the 魔兽 team editor's look, for costumes (Leo 2026-12-04
-「選希望角色的介面UI就用我之前魔獸的那個」).
+「选希望角色的介面UI就用我之前魔兽的那个」).
 
 The 魔兽追踪者 「编辑队伍」 dialog (removed 2026-11-08, mockup
-/mnt/project-files/ui-redesign/2026-10-06-魔獸戰/淡紫_19_編輯隊伍.png): the
+/mnt/project-files/ui-redesign/2026-10-06-魔兽战/淡紫_19_编辑队伍.png): the
 chosen ones on top as portraits with a ×, then a search box, star and
 element filters and every portrait of the built-in list, by star.  Here a
 tile is one costume (each with its own picture, as the result page shows
@@ -41,7 +41,7 @@ ELEMENTS = (
     ("dark", "moon", "暗"),
 )
 STARS = {"all": "全部", "5": "5★", "4": "4★", "3": "3★"}
-MAX_CHOSEN = 5  # Leo 2026-12-04 「想要服裝最多5套」 (infinite_gacha.MAX_WANTED)
+MAX_CHOSEN = 5  # Leo 2026-12-04 「想要服装最多5套」 (infinite_gacha.MAX_WANTED)
 
 
 class Entry:
@@ -89,7 +89,7 @@ def portrait(costume_id: str) -> QPixmap:
 
 def warm_up(batch: int = 12) -> None:
     """Read the portraits a few at a time while the page is idle, so the
-    picker opens without reading ~190 files first (Leo 2026-12-04 「彈出很卡」)."""
+    picker opens without reading ~190 files first (Leo 2026-12-04 「弹出很卡」)."""
     from PySide6.QtCore import QTimer
 
     ids = [entry.id for entry in entries()]
@@ -125,7 +125,7 @@ _faces: dict[tuple, QPixmap] = {}
 def _face(painter: QPainter, rect: QRectF, pixmap: QPixmap, radius: float, dim: bool, back: QColor) -> None:
     """The portrait on its wash in a rounded square, made once per look.
 
-    Leo 2026-12-04 「選服裝視窗彈出滑動都很卡」: every tile clipped, filled and
+    Leo 2026-12-04 「选服装视窗弹出滑动都很卡」: every tile clipped, filled and
     drew its portrait on each scroll frame (~0.6 ms a tile, ~50 tiles a frame
     at 2x).  Now the finished square is kept and a paint is one drawPixmap."""
     device = painter.device()
@@ -449,7 +449,7 @@ class CostumePicker(QWidget):
             self.chosen.remove(costume_id)
             self.full_hint = False
         elif len(self.chosen) >= MAX_CHOSEN:
-            self.full_hint = True  # Leo 2026-12-04 「想要服裝最多5套」
+            self.full_hint = True  # Leo 2026-12-04 「想要服装最多5套」
         else:
             self.chosen.append(costume_id)
             self.full_hint = False

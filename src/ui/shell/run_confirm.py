@@ -290,7 +290,7 @@ class RunConfirm(Floating):
             )
         hint_row.addLayout(hint_text, 1)
         if clone and open_guide is not None:
-            # Leo 2026-10-14 「這裡要可以引導到教學」: the 桌面分身 page.
+            # Leo 2026-10-14 「这里要可以引导到教学」: the 桌面分身 page.
             hint_row.addWidget(
                 Button("无法进入？查看排查指南", "secondary", "book-open", "sm", on_click=self._to_guide),
                 0,
@@ -299,7 +299,7 @@ class RunConfirm(Floating):
         column.addWidget(hint)
 
         buttons = hbox(None, (0, 2, 0, 0), 10)
-        # Leo 2026-10-21 「藏在...誰看的到 改放這裡」: 关闭游戏 next to 开始.
+        # Leo 2026-10-21 「藏在...谁看的到 改放这里」: 关闭游戏 next to 开始.
         self.close_game = None
         self.close_when = None
         self.close_clone = None
@@ -310,7 +310,7 @@ class RunConfirm(Floating):
             if not in_clone_choice:
                 buttons.addWidget(self.close_game, 0, Qt.AlignVCenter)
             else:
-                # Leo 2026-11-08 「選項是 完成後關閉遊戲 或是完成後在桌面重開」: a
+                # Leo 2026-11-08 「选项是 完成后关闭游戏 或是完成后在桌面重开」: a
                 # 桌面分身 run ends the clone as its X does, 关闭游戏 (the clone
                 # closes with the game) or 在桌面重开 (the game opens again on
                 # the player's own desktop).  The plain box would leave an
@@ -323,7 +323,7 @@ class RunConfirm(Floating):
                 )
 
                 # One sliding switch, every choice in sight (Leo 2026-11-08
-                # 「用好看直覺的切換開關」).
+                # 「用好看直觉的切换开关」).
                 self.close_clone_keep = CLOSE_CLONE_KEEP
                 current = (close_clone_how or CLOSE_CLONE_JUST) if close_clone else CLOSE_CLONE_KEEP
                 done_label = Text("完成后", "muted")
@@ -336,7 +336,7 @@ class RunConfirm(Floating):
                 )
                 buttons.addWidget(self.close_clone, 0, Qt.AlignVCenter)
             # A player asked to close even after a failure (Leo 2026-11-02
-            # 「讓他選擇」); shown only while a close box is ticked.
+            # 「让他选择」); shown only while a close box is ticked.
             from src.tasks.DailyBatchTask import CLOSE_WHEN_CLEAN, CLOSE_WHEN_OPTIONS
 
             self.close_when_options = CLOSE_WHEN_OPTIONS

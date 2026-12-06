@@ -1,8 +1,8 @@
 """No step waits longer than STUCK_SECONDS for a screen that does not come.
 
-Leo 2026-10-14: 「還有沒有任何地方萬一卡住或者等待的地方要等很久例如20 30秒的
-都把它改掉改成頂多等8秒到10秒」「卡住了按按鈕也返回不回去或者說一直沒有識別到
-那就按esc 而且要跟用戶說明是哪裡卡住觸發了這個」.
+Leo 2026-10-14: 「还有没有任何地方万一卡住或者等待的地方要等很久例如20 30秒的
+都把它改掉改成顶多等8秒到10秒」「卡住了按按钮也返回不回去或者说一直没有识别到
+那就按esc 而且要跟用户说明是哪里卡住触发了这个」.
 
 Every wait for a page, a dialog, a loading screen to end or a result to show
 gives up after at most STUCK_SECONDS.  Only waits whose screen keeps moving
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 STUCK_SECONDS = 10.0
 
-# Leo 2026-10-15 「我說的10秒是卡死 或者辨識不到」「一定會超過10秒甚至15秒」:
+# Leo 2026-10-15 「我说的10秒是卡死 或者辨识不到」「一定会超过10秒甚至15秒」:
 # a loading screen or a picture that keeps moving is the game working and
 # does not count towards STUCK_SECONDS; it is still not waited for past this.
 # Leo 2026-10-20 「改成45秒」 (was 30 s: a 1080p player's 「MIRROR WARS」
@@ -261,7 +261,7 @@ def close_popup() -> bool:
 class ProgressWait:
     """A wait that ends after STUCK_SECONDS without progress, or after
     LOADING_MAX_SECONDS in all.  A loading screen or a moving picture is
-    progress; a still screen that is not the target is not (卡死／辨識不到).
+    progress; a still screen that is not the target is not (卡死／辨识不到).
 
     With ``before`` (the screen right before the press, ``scene_at_press``),
     a still screen that the press changed is loading and stops only after
@@ -300,7 +300,7 @@ class ProgressWait:
             limit = max(limit, CHANGED_LOAD_SECONDS)
         if self.still.still_for(frame, now) < limit:
             return False
-        # Leo 2026-10-20 「10秒限制 不該在這種時候」: a still screen that shows
+        # Leo 2026-10-20 「10秒限制 不该在这种时候」: a still screen that shows
         # the loading ring's percent or a loading word is loading, not stuck.
         if read_loading_sign(frame):
             self.still.reset()
@@ -321,7 +321,7 @@ class ProgressWait:
 
 def load_wait(now: float, seconds, before=None, popups: bool = True) -> ProgressWait:
     """A wait for a page that comes after a loading screen (Leo 2026-10-15
-    「你單純等載入怎麼可以改成只等10秒」): ``seconds`` (a saved setting) or
+    「你单纯等载入怎么可以改成只等10秒」): ``seconds`` (a saved setting) or
     LOADING_MAX_SECONDS in all, whichever is longer; it gives up sooner only
     on a screen that stands still, not loading, for STUCK_SECONDS (or the
     shorter ``seconds``), or CHANGED_LOAD_SECONDS when ``before`` shows the

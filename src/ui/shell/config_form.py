@@ -36,7 +36,7 @@ SEGMENTED_MAX_TEXT = 26
 # middle control height).
 SLIDER_WIDTH = theme.size("control_md") * 8
 # Task class -> the only settings that keep their ⓘ hint (Leo, 2026-10-04:
-# 「日常設定 下面的備注 ... 不需要」).  Only the hint goes; the setting stays.
+# 「日常设定 下面的备注 ... 不需要」).  Only the hint goes; the setting stays.
 HINTS_KEPT = {
     "DailyTask": (),
     "QuickHuntTask": (),
@@ -230,7 +230,7 @@ class ConfigForm(QWidget):
         bounded = "min" in the_type and "max" in the_type
         if isinstance(value, (int, float)) and bounded:
             # A number with both ends known: a slider with the number shown
-            # (Leo 2026-11-09 「數字類可以用 SLIDER 加顯示數字」).
+            # (Leo 2026-11-09 「数字类可以用 SLIDER 加显示数字」).
             is_float = isinstance(value, float)
             step = the_type.get("step", 0.1 if is_float else 1)
             decimals = 0
@@ -296,7 +296,7 @@ class ConfigForm(QWidget):
 
     def _segmented(self, key: str, options: list[str]):
         # The chosen option filled violet like a lit switch, so it reads at a
-        # glance (Leo 2026-10-20 「選取的選項要深紫色」).
+        # glance (Leo 2026-10-20 「选取的选项要深紫色」).
         segmented = Segmented(options, str(self.task.config.get(key)), self, accent=True)
         segmented.changed.connect(lambda v, k=key: self._set(k, v))
         return segmented, lambda: segmented.set_value(str(self.task.config.get(key)))

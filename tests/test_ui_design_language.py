@@ -1,5 +1,5 @@
-"""One design language for the tool's pages (Leo 2026-11-09: 「統一的設計語言」,
-pages that don't look 「拼裝」).
+"""One design language for the tool's pages (Leo 2026-11-09: 「统一的设计语言」,
+pages that don't look 「拼装」).
 
 Colours come from theme.LIGHT / theme.DARK and sizes from theme.SIZES, so a
 part added later sits in the same system.  These checks keep it that way:

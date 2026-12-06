@@ -1,5 +1,5 @@
-"""Loading time does not count as stuck (Leo 2026-10-15 「我說的10秒是卡死 或者
-辨識不到」「一定會超過10秒甚至15秒」「你單純等載入怎麼可以改成只等10秒」).
+"""Loading time does not count as stuck (Leo 2026-10-15 「我说的10秒是卡死 或者
+辨识不到」「一定会超过10秒甚至15秒」「你单纯等载入怎么可以改成只等10秒」).
 
 Each wait below sees 20 s of the black loading screen and then its target:
 it must pass.  A still screen that is neither loading nor the target still

@@ -283,8 +283,8 @@ class SkipBrokenCardTest(unittest.TestCase):
         self.assertTrue(state.card_verified("Q_sp2"))
 
     def test_an_unconfirmed_map_goes_on_and_the_card_is_retried_once(self):
-        # Leo 2026-10-20 「沒記錄到 那也是要跑下一章吧」「一個卡帶就三張地圖而以
-        # 不要讓工具判斷錯誤導致沒有完成」.
+        # Leo 2026-10-20 「没记录到 那也是要跑下一章吧」「一个卡带就三张地图而以
+        # 不要让工具判断错误导致没有完成」.
         def use_actions(progress, events, actions, *, card_id, map_role):
             events.append(("collect", card_id, map_role.value))
             if card_id == "Q_sp1":

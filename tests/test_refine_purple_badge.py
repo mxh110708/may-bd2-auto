@@ -1,8 +1,8 @@
 """每日精炼: 18-20 are tried first, the purple star backing the number.
 
-Leo 2026-10-11 on his 4K bag: 「右下有數字就是強化滿的」「可以請程式先優先抓 18 19
-20這三個」「18 19 20 底都是紫色」「以數字為主 有辨識到 18 19 20 就可以點開了 沒有的話
-就點24(不包含24)以下的數字」.
+Leo 2026-10-11 on his 4K bag: 「右下有数字就是强化满的」「可以请程式先优先抓 18 19
+20这三个」「18 19 20 底都是紫色」「以数字为主 有辨识到 18 19 20 就可以点开了 没有的话
+就点24(不包含24)以下的数字」.
 
 The fixture is the item grid only (GRID_ROI), cut from his 3840x2160 frame and
 scaled to 1080.

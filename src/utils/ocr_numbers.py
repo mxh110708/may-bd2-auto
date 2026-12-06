@@ -1,5 +1,5 @@
-"""Plausible ranges for numbers read by OCR (Leo 2026-10-14: 「不要再有這種讀5位數的了
-你應該給每個數值設合理的範圍」).
+"""Plausible ranges for numbers read by OCR (Leo 2026-10-14: 「不要再有这种读5位数的了
+你应该给每个数值设合理的范围」).
 
 A value outside its range is refused, never guessed: the caller reads it
 again or stops without spending anything.

@@ -252,7 +252,7 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         self.assertEqual([], presses)
 
     def test_page_on_equipment_pool_presses_the_clothing_tab(self):
-        # Leo 2026-11-05 「一個地方沒辨識到就出錯」: this used to end the chore.
+        # Leo 2026-11-05 「一个地方没辨识到就出错」: this used to end the chore.
         with self._clothing_patches():
             task, presses, _logs = self._clothing_task(["equipment", "clothing"])
             self.assertTrue(FreeGachaTask._ensure_clothing_pool(task, "确认服装池"))
@@ -285,7 +285,7 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         self.assertLess(clothing[1], equipment[1])
 
     def test_unknown_screen_without_home_still_gets_one_more_press(self):
-        # Leo 2026-10-31 「總之最少都要補按」.
+        # Leo 2026-10-31 「总之最少都要补按」.
         with self._fake_clock():
             task, presses, waits, _logs = self._return_home_task(["popup"])
             results = iter([False, True])
@@ -579,7 +579,7 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         found, clicks, ended = self._slow_result_run(lambda t: page if t >= 6 else "")
         self.assertFalse(found)
         # A page that does not move ends 10 s after the burst, not at 30 s
-        # (Leo 2026-10-14 「頂多等8秒到10秒」).
+        # (Leo 2026-10-14 「顶多等8秒到10秒」).
         self.assertTrue(13.9 <= ended <= 14.5, ended)
         self.assertFalse([t for t in clicks if t >= 4.0])
 
@@ -733,7 +733,7 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
     def test_entry_off_home_goes_home_and_presses_once_more(self):
         # Player 2026-11-02 (v0.2.26): 「进入抽卡页：未确认抽卡页面」; off home
         # and off the gacha page the entry was never pressed again (Leo
-        # 2026-10-31 「總之最少都要補按」).
+        # 2026-10-31 「总之最少都要补按」).
         task, presses, long_waits = self._entry_task(
             [("none", False, ""), ("target", True, "抽抽乐")], [False], home_again=True
         )
@@ -1125,7 +1125,7 @@ class GachaPageKeywordRegionTest(unittest.TestCase):
         text = (
             "装备抽抽乐 抽抽乐记录 付费891 免费 87,152 154 D-11 查看概率+ 服装 SPECIAL "
             "UR拥有 装备 SPECIAL 恋的头饰 山城恋专用装备Pickup 抽抽乐点数 54 兑换 "
-            "象及程可能會在後續有所變動。和装備在未來可能會透過其他式重新販售或發放。"
+            "象及程可能会在后续有所变动。和装备在未来可能会透过其他式重新贩售或发放。"
         )
         self.assertGreaterEqual(FreeGachaTask._keyword_match_count(text, GACHA_PAGE_KEYWORDS), 3)
 

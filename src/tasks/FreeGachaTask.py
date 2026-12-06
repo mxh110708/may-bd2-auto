@@ -54,8 +54,8 @@ RESULT_TOTAL_SECONDS = 30.0
 # The skip corner is only pressed on an unknown (animation) screen: never on
 # the gacha page (currency bar), the confirm dialog, or anything that sells.
 SKIP_UNSAFE_KEYWORDS = ["购买", "充值"]
-# Both pools' free draws done this game day (Leo 2026-10-31 「都已經成功抽了
-# 工具應該要紀錄起來吧」): kept the moment the draws end, however the run ends.
+# Both pools' free draws done this game day (Leo 2026-10-31 「都已经成功抽了
+# 工具应该要纪录起来吧」): kept the moment the draws end, however the run ends.
 DRAWN_RECORD_PATH = Path("configs") / "free_gacha_drawn.json"
 
 
@@ -200,7 +200,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
             if self._wait_for_gacha_page(name):
                 return True
             # Neither home nor the gacha page: the press opened something
-            # else, or the page did not read.  Leo 2026-10-31 「總之最少都要補按」:
+            # else, or the page did not read.  Leo 2026-10-31 「总之最少都要补按」:
             # back to 主页 and press the entry once more, once.
             if not from_home_again:
                 return False
@@ -226,7 +226,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
 
         The game opens on 服装 (2K clone 2026-11-03, 繁中 and 简中), but a
         title read badly once, or a page left on 装备, used to end the whole
-        chore here with no remedy (Leo 2026-11-05 「一個地方沒辨識到就出錯」).
+        chore here with no remedy (Leo 2026-11-05 「一个地方没辨识到就出错」).
         Now: a short look for the title; else press the 服装 tab (a tab,
         harmless) and expect 服装抽抽乐, re-press while 装备抽抽乐 still
         shows; then the long wait; then one more press on any screen.  The
@@ -264,7 +264,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
             return False
         if self._wait_for_clothing_pool_page(name):
             return True
-        # Leo 2026-10-31 「總之最少都要補按」: one more press on any screen.
+        # Leo 2026-10-31 「总之最少都要补按」: one more press on any screen.
         self.log_info(f"{name}：点了服装页签没看到服装抽抽乐（{outcome.screen}），补点一次。")
         self._click_reference(*CLOTHING_TAB_REFERENCE_POINT, after_sleep=0.8)  # 不用确认：下面等服装抽抽乐标题
         return self._wait_for_clothing_pool_page(name)
@@ -298,7 +298,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
             return False
         if self._wait_for_equipment_pool_page(name):
             return True
-        # Leo 2026-10-31 「總之最少都要補按」: one more press on any screen.
+        # Leo 2026-10-31 「总之最少都要补按」: one more press on any screen.
         self.log_info(f"{name}：点了装备页签没看到装备抽抽乐（{outcome.screen}），补点一次。")
         self._click_reference(*EQUIPMENT_TAB_REFERENCE_POINT, after_sleep=0.8)
         return self._wait_for_equipment_pool_page(name)
@@ -496,7 +496,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
     def _gacha_page_seconds(self) -> float:
         # A page after the gacha loading: a load wait, at least
         # LOADING_MAX_SECONDS while the screen loads or moves (Leo 2026-10-15
-        # 「你單純等載入怎麼可以改成只等10秒」); see load_wait.
+        # 「你单纯等载入怎么可以改成只等10秒」); see load_wait.
         try:
             return float(self.config.get("抽卡页面等待秒数", LOADING_MAX_SECONDS))
         except (TypeError, ValueError):
@@ -609,7 +609,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         """确认弹窗是否仍在；loading 视为提交已生效进入转场。
 
         没看到弹窗时隔 0.5 秒再看一帧：慢电脑重绘中的一帧会漏读弹窗，接着的
-        跳过连点就会点在弹窗上（Leo 2026-10-10「都可以適當加個1~2秒等看看」）。
+        跳过连点就会点在弹窗上（Leo 2026-10-10「都可以适当加个1~2秒等看看」）。
         看到 loading 或弹窗就立刻下结论。
         """
         for look in range(2):
@@ -781,7 +781,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         pressing = True
         text = ""
         # Skip keeps being pressed, so only a screen that stopped moving tells
-        # a stuck result from a long animation (Leo 2026-10-14 「頂多等8秒到10秒」).
+        # a stuck result from a long animation (Leo 2026-10-14 「顶多等8秒到10秒」).
         still = StillTimer()
         while True:
             frame = self.capture_frame()
@@ -827,7 +827,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         loading_extends: bool = False,
     ) -> tuple[bool, str]:
         """``loading_extends``: the page comes after the gacha loading (Leo
-        2026-10-15 「你單純等載入怎麼可以改成只等10秒」): see load_wait."""
+        2026-10-15 「你单纯等载入怎么可以改成只等10秒」): see load_wait."""
         end_at = monotonic() + max(0.0, timeout)
         wait = load_wait(monotonic(), timeout, before=scene_at_press(self)) if loading_extends else None
         last_text = ""
@@ -884,7 +884,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         return keyword_match_count(text, keywords, fuzzy_ratio=KEYWORD_MATCH_RATIO)
 
 # The two disclaimer lines render in Traditional characters on some accounts
-# (e.g. Taiwan: "本抽抽樂的Pickup對象..."), and 服装抽抽乐 is absent on the
+# (e.g. Taiwan: "本抽抽乐的Pickup对象..."), and 服装抽抽乐 is absent on the
 # equipment pool, so the equipment page could only reach 2/5 and the return
 # check failed every day (2026-09-26).  查看概率 / 抽抽乐记录 / 装备抽抽乐 are
 # on the gacha pages regardless of region.
@@ -918,7 +918,7 @@ TICKET_POPUP_MIN_HITS = 2
 # 主页's bottom button 「付费商店」 is no 「付费」 currency: under the 通行证
 # page (drawn over a dimmed 主页) it read with the pass's 「20/24」 as a result
 # page (player 4K v0.4.1 2026-11-19, tests/test_page_lookalikes.py).
-NOT_CURRENCY_WORDS = ("付费商店", "付費商店")
+NOT_CURRENCY_WORDS = ("付费商店",)
 
 
 def result_page_text(text: str) -> bool:

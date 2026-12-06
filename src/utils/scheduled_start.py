@@ -38,16 +38,16 @@ RESET_DELAY_MINUTES = 5
 # The open tool starts a slot it noticed this late at the latest; a PC that
 # slept through a slot and was woken by the player later does not start then.
 LATE_LIMIT = timedelta(minutes=5)
-MAX_SLOTS = 5  # Leo 2026-10-22 「最多可以設定5個時間」: per 帳號
-# All 帳號 together (accounts.MAX_ACCOUNTS of them).
+MAX_SLOTS = 5  # Leo 2026-10-22 「最多可以设定5个时间」: per 帐号
+# All 帐号 together (accounts.MAX_ACCOUNTS of them).
 MAX_ALL_SLOTS = MAX_SLOTS * 5
-# Minutes come in quarters (Leo 2026-10-22 「分鐘改成每15分鐘間隔」).
+# Minutes come in quarters (Leo 2026-10-22 「分钟改成每15分钟间隔」).
 MINUTE_STEP = 15
-# Two slots at least this far apart (Leo 2026-10-22 picked 「擋下來」 for
-# slots under an hour apart, and 「時間不可以衝突吧」 for the same time).
+# Two slots at least this far apart (Leo 2026-10-22 picked 「挡下来」 for
+# slots under an hour apart, and 「时间不可以冲突吧」 for the same time).
 MIN_GAP_MINUTES = 60
-# Two 帳號 at least this far apart (Leo 2026-10-29 「不同帳號 也要間隔至少
-# 半小時」); the second waits for the first run to end all the same.
+# Two 帐号 at least this far apart (Leo 2026-10-29 「不同帐号 也要间隔至少
+# 半小时」); the second waits for the first run to end all the same.
 MIN_GAP_OTHER_MINUTES = 30
 DAY_MINUTES = 24 * 60
 WEEK_MINUTES = 7 * DAY_MINUTES
@@ -77,16 +77,16 @@ CREATE_NO_WINDOW = 0x08000000
 # language change or the 桌面分身 does not start a run again).
 launched_by_schedule = False
 # When the task opened it: after an update the launcher opens it again later,
-# and the slot (its 帳號) is the one that fired then.  None = just now.
+# and the slot (its 帐号) is the one that fired then.  None = just now.
 opened_at: datetime | None = None
 # 定时启动 started 一键日常 and its run has not begun yet (it may wait for the
 # login first); DailyBatchTask takes it when the run begins.
 _run_pending = False
-# The items that run picks (a slot's own list), None = the 帳號's ticks.
+# The items that run picks (a slot's own list), None = the 帐号's ticks.
 _run_tasks: list[str] | None = None
 # Item -> its settings for that run only (镜中之战's 倍数 ...).
 _run_settings: dict[str, dict] = {}
-# Other 帳號 waiting to run right after this one (autorun's line): 做完关闭
+# Other 帐号 waiting to run right after this one (autorun's line): 做完关闭
 # 游戏 / 做完关机 wait for the last.
 queued = 0
 
@@ -137,14 +137,14 @@ class Slot:
     minute: int = 0
     days: list[int] = field(default_factory=lambda: list(range(7)))  # 0 = Monday
     on: bool = True
-    # Which 帳號 this slot runs, with its own ticks (YES-BD2 #64, Leo
-    # 2026-10-28: one 帳號 at one time, another at another); "" = the current one.
+    # Which 帐号 this slot runs, with its own ticks (YES-BD2 #64, Leo
+    # 2026-10-28: one 帐号 at one time, another at another); "" = the current one.
     account: str = ""
-    # What it runs (Leo 2026-10-29 「也要選擇該時段進行的任務」): 一键日常's
-    # item names; None = what the 帳號 has ticked.
+    # What it runs (Leo 2026-10-29 「也要选择该时段进行的任务」): 一键日常's
+    # item names; None = what the 帐号 has ticked.
     tasks: list[str] | None = None
     # Item -> {setting: value} for this slot's runs only (Leo 2026-10-29
-    # 「鏡中之戰也可以選倍數那些」); the items' own settings stay as they are.
+    # 「镜中之战也可以选倍数那些」); the items' own settings stay as they are.
     settings: dict[str, dict] = field(default_factory=dict)
 
     def to_json(self) -> dict:
@@ -170,7 +170,7 @@ class Slot:
             return None
         on = bool(value.get("on", True))
         if value.get("kind") == KIND_RESET:
-            # 「游戏每天重置后」 is gone (Leo 2026-10-22 「預設每天重製那個要去掉」).
+            # 「游戏每天重置后」 is gone (Leo 2026-10-22 「预设每天重制那个要去掉」).
             return None
         match = re.fullmatch(r"(\d{1,2}):(\d{2})", str(value.get("time", "")))
         if not match:
@@ -199,15 +199,15 @@ class Slot:
         return [day * DAY_MINUTES + self.hour * 60 + self.minute for day in self.days]
 
     def runs(self, current: str) -> str:
-        """The 帳號 it runs, "" (the current one) read as ``current``."""
+        """The 帐号 it runs, "" (the current one) read as ``current``."""
         return self.account or current
 
     def clashes_with(self, other: Slot, current: str | None = None) -> bool:
         """Both on and too close on some day (over midnight too): under
-        ``MIN_GAP_MINUTES`` for the same 帳號 (its run would still be going),
-        under ``MIN_GAP_OTHER_MINUTES`` for two 帳號 (Leo 2026-10-29 「同時段
-        同帳號不能重疊 不同帳號可以」「不同帳號 也要間隔至少半小時」: the
-        later one waits for the run before it).  ``current``: the 帳號 ""
+        ``MIN_GAP_MINUTES`` for the same 帐号 (its run would still be going),
+        under ``MIN_GAP_OTHER_MINUTES`` for two 帐号 (Leo 2026-10-29 「同时段
+        同帐号不能重叠 不同帐号可以」「不同帐号 也要间隔至少半小时」: the
+        later one waits for the run before it).  ``current``: the 帐号 ""
         stands for (None = now's)."""
         if not (self.on and other.on):
             return False
@@ -229,17 +229,17 @@ class Slot:
 class Settings:
     enabled: bool = False
     wake: bool = True
-    # No slot until the player adds one (Leo 2026-10-22 「預設的8:05不要」).
+    # No slot until the player adds one (Leo 2026-10-22 「预设的8:05不要」).
     slots: list[Slot] = field(default_factory=list)
     # For a scheduled run only, on top of 一键日常's own settings: Leo
-    # 2026-10-22 「設定好定時就不管他」, so the game closes after a clean run.
+    # 2026-10-22 「设定好定时就不管他」, so the game closes after a clean run.
     close_game: bool = True
     shutdown: bool = False
-    # 帳號 switched off on the week calendar (Leo 2026-10-29 「點帳號可以讓
-    # 該帳號變淺變深 變淺該帳號行程隱藏(失效)」): their slots do not run.
+    # 帐号 switched off on the week calendar (Leo 2026-10-29 「点帐号可以让
+    # 该帐号变浅变深 变浅该帐号行程隐藏(失效)」): their slots do not run.
     paused: list[str] = field(default_factory=list)
-    # 在桌面分身跑 instead of the desktop (玩家 2026-11-16, Leo 「開啟程式就跑
-    # 和定時跑 都可以選擇」): its own choice, apart from 首页's 打开就跑.
+    # 在桌面分身跑 instead of the desktop (玩家 2026-11-16, Leo 「开启程式就跑
+    # 和定时跑 都可以选择」): its own choice, apart from 首页's 打开就跑.
     in_clone: bool = False
     migrated: bool = field(default=False, compare=False, repr=False)
 
@@ -410,7 +410,7 @@ def due_between(settings: Settings, last: datetime, now: datetime) -> datetime |
 def slots_at(settings: Settings, moment: datetime) -> list[Slot]:
     """The slots that fired last at or before ``moment``: the ones that
     opened the tool (its start may come late after an update).  Several
-    when 帳號 share a time; they run one after the other, in their order."""
+    when 帐号 share a time; they run one after the other, in their order."""
     found = [
         (fired, slot)
         for slot in settings.active_slots()
@@ -429,13 +429,13 @@ def slot_at(settings: Settings, moment: datetime) -> Slot | None:
 
 
 def account_at(settings: Settings, moment: datetime) -> str:
-    """The 帳號 the slot at ``moment`` runs ("" = the current one)."""
+    """The 帐号 the slot at ``moment`` runs ("" = the current one)."""
     slot = slot_at(settings, moment)
     return slot.account if slot is not None else ""
 
 
 def tasks_at(settings: Settings, moment: datetime) -> list[str] | None:
-    """What the slot at ``moment`` runs (None = the 帳號's ticks)."""
+    """What the slot at ``moment`` runs (None = the 帐号's ticks)."""
     slot = slot_at(settings, moment)
     return None if slot is None or slot.tasks is None else list(slot.tasks)
 
@@ -448,7 +448,7 @@ def item_settings_at(settings: Settings, moment: datetime) -> dict[str, dict]:
 
 def jobs_at(settings: Settings, moment: datetime) -> list[dict]:
     """What each slot at ``moment`` runs, for ``autorun.schedule``: one per
-    帳號 (the first slot of a 帳號 wins), in the slots' order."""
+    帐号 (the first slot of a 帐号 wins), in the slots' order."""
     jobs, seen = [], set()
     for slot in slots_at(settings, moment):
         if slot.account in seen:

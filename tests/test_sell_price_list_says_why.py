@@ -58,7 +58,7 @@ class UnreadBadgeTest(unittest.TestCase):
         )
 
     def test_traditional_rows_read_the_same(self):
-        # A 繁中 game: 當前 and 番茄/大麥 (the reader simplifies before this).
+        # A 繁中 game: 当前 and 番茄/大麦 (the reader simplifies before this).
         boxes = row("番茄", 394, None, "当前") + row("大麦", 504, 120, "当前")
         self.assertEqual([("番茄", None), ("大麦", True)], owned_rates(boxes))
 
@@ -148,7 +148,7 @@ class ReportSaysWhyTest(unittest.TestCase):
         self.assertTrue(any("价目表读到的已拥有道具：番茄、风圣石↑120" in line for line in logs))
 
     def test_traditional_names_on_the_list_are_matched(self):
-        trader, _ = self._trader({"大麥": False})
+        trader, _ = self._trader({"大麦": False})
         trader._keep_owned_at_max_rate([CalendarEntry("大麦", "S1")])
         self.assertEqual(
             ["卖：12月4号出售日历上的大麦，价目表显示今天不是↑120%，所以没卖"], self.notes

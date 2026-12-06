@@ -1,5 +1,5 @@
 """第13章 (snow): the success toast proves a press, no wait for a grey icon
-(Leo 2026-10-21 「只有雪山這樣 其他不用改」; 2K 2026-10-20 ~12 s a skill)."""
+(Leo 2026-10-21 「只有雪山这样 其他不用改」; 2K 2026-10-20 ~12 s a skill)."""
 
 import unittest
 from types import SimpleNamespace

@@ -139,7 +139,7 @@ class AreaMapLeftOpenTest(unittest.TestCase):
         self.assertEqual(2, len(navigator.task.clicks))  # the press and one more
 
     def test_a_missed_menu_button_says_why(self):
-        """Leo 2026-10-24 「錯誤要寫原因 不要寫讀不到」."""
+        """Leo 2026-10-24 「错误要写原因 不要写读不到」."""
         for map_open, why in (
             (True, "区域地图按返回也关不掉，挡住了≡按钮"),
             (False, "画面上看不到地图界面的按键提示"),

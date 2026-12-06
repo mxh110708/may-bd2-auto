@@ -139,7 +139,7 @@ class ClaimAllConfirmTest(unittest.TestCase):
 class SettleEscapeTest(unittest.TestCase):
     """Player 2026-10-12 (特别赛季通行证, 2560x1440 window): after the first
     claim an overlay stayed through three blank-space taps and the run
-    stopped.  Leo 「關不掉 就按ESC做備案」: one Esc after the taps."""
+    stopped.  Leo 「关不掉 就按ESC做备案」: one Esc after the taps."""
 
     def _task(self, closes_on_escape):
         from types import SimpleNamespace

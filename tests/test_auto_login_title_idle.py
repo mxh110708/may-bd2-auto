@@ -4,7 +4,7 @@ A player: when the title loads slowly it goes into a standby that hides
 TOUCH TO START for good, and the login waited forever (it only looked for
 those words).  Live 2K 2026-11-09 (tests/fixtures/title/): any tap on the
 title logs in.  Now the title is also known by its version + UID lines; once
-「啟動遊戲中」 is gone and the words stay missing 10 s, the blank upper
+「启动游戏中」 is gone and the words stay missing 10 s, the blank upper
 middle is tapped (at most 3 times, 10 s apart), then the player is told.
 """
 
@@ -27,9 +27,9 @@ def box(name, x, y):
 
 
 CORNER = [box("v2.38.11(FHD-902:727)", 274, 50), box("UID:12345678", 278, 73)]
-LOGO = [box("BROWN DUSTII", 1140, 317), box("棕色塵埃2", 1154, 435)]
+LOGO = [box("BROWN DUSTII", 1140, 317), box("棕色尘埃2", 1154, 435)]
 TITLE_NO_TOUCH = CORNER + LOGO
-TITLE_STARTING = CORNER + LOGO + [box("啟動遊戲中", 1336, 695)]
+TITLE_STARTING = CORNER + LOGO + [box("启动游戏中", 1336, 695)]
 TITLE_TOUCH = CORNER + LOGO + [box("TOUCH TO START", 1190, 667)]
 
 

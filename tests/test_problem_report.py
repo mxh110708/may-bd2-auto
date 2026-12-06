@@ -111,7 +111,7 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(["抽完了"], [line["text"] for line in record["logs"]])
 
     def test_the_first_problem_of_a_batch_wins(self):
-        batch, first, second = Task("一键完成日常"), Task("烂装强化分解"), Task("每周跑图")
+        batch, first, second = Task("一键完成日常"), Task("低星装备强化分解"), Task("每周跑图")
         with problem_report.run_scope(batch):
             with problem_report.run_scope(first):
                 problem_report.note_problem(first, "fail")
@@ -119,7 +119,7 @@ class RecordTest(unittest.TestCase):
                 problem_report.note_problem(second, "fail")
         [record] = self.saved()
         self.assertEqual("一键完成日常", record["label"])
-        self.assertEqual("烂装强化分解", record["problem"]["task"])
+        self.assertEqual("低星装备强化分解", record["problem"]["task"])
 
     def test_info_set_lines_stay_out(self):
         # YES-BD2 issue #5: the lines of going home after the failure were all

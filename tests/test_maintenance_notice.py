@@ -85,14 +85,14 @@ class ParseTest(unittest.TestCase):
         self.assertEqual((at(7, 50), at(11)), window)
 
     def test_traditional_chinese(self):
-        notice = maintenance_notice.read("維護時間：10月22日（四）上午7:50～11:00 遊戲啟動中", DURING)
+        notice = maintenance_notice.read("维护时间：10月22日（四）上午7:50～11:00 游戏启动中", DURING)
         self.assertEqual((at(7, 50), at(11)), (notice.start, notice.end))
 
     def test_no_maintenance_word_is_no_notice(self):
         self.assertIsNone(maintenance_notice.read("活动时间：10月22日 上午7:50~11:00 游戏启动中", DURING))
 
     def test_a_notice_inside_the_game_is_not_looked_at(self):
-        # Leo 「只有登入畫面喔 不要點進去看到彈窗公告也判定」.
+        # Leo 「只有登入画面喔 不要点进去看到弹窗公告也判定」.
         inside = [line for line in NOTICE_SCREEN if line not in ("游戏启动中", "v2.37.11(FHD-802:514)")]
         self.assertIsNone(maintenance_notice.read(" ".join(inside), DURING))
         self.assertIsNotNone(maintenance_notice.read(" ".join(inside + ["v2.37.11(FHD-802:514)"]), DURING))

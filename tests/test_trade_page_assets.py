@@ -61,8 +61,8 @@ class TradePageAssetsTest(unittest.TestCase):
         )
         self.assertEqual("", page.contract_box.text())
         self.assertTrue(all(box.text() == "" for box in page.slime_boxes.values()))
-        self.assertEqual("还没填，不会卖", page.slime_block.state.full_text())
-        self.assertEqual("还没填，不会卖", page.contract_block.state.full_text())
+        self.assertEqual("未填写保留数量，暂不出售", page.slime_block.state.full_text())
+        self.assertEqual("未填写保留数量，暂不出售", page.contract_block.state.full_text())
         self.assertEqual({}, data.asset_sale_days(task.config))
 
     def test_typing_saves_what_the_box_shows(self):
@@ -86,7 +86,7 @@ class TradePageAssetsTest(unittest.TestCase):
         box.edit.setText("0")
         box.edit.textEdited.emit("0")
         self.assertTrue(box.is_zero())
-        self.assertEqual("填 0 会全卖", page.slime_block.state.full_text())
+        self.assertEqual("填 0 表示全部出售", page.slime_block.state.full_text())
         self.assertIsNone(page.zero_note.anchor())
         box.settled.emit()  # typing paused
         self.assertIs(box, page.zero_note.anchor())
@@ -133,11 +133,11 @@ class TradePageAssetsTest(unittest.TestCase):
         self.assertIs(box, page.zero_note.anchor())
         box._nudge(-1)
         self.assertEqual("0", box.text())
-        self.assertEqual("填 0 会全卖", page.contract_block.state.full_text())
+        self.assertEqual("填 0 表示全部出售", page.contract_block.state.full_text())
 
     def test_the_contract_row_carries_the_hint(self):
         page, _task = self.page()
-        self.assertIn("工具会自动计算招募书数量进行贩售", page.contract_block.info.toolTip())
+        self.assertIn("程序将按当前持有量自动计算并出售招募书", page.contract_block.info.toolTip())
 
     def test_switches_save_and_hide_the_boxes(self):
         page, task = self.page()
@@ -191,11 +191,11 @@ class TradePageAssetsTest(unittest.TestCase):
         self.assertEqual(asset_keep.CONTRACTS_NAME, page._cells[1].items[-1])
         self.assertNotIn("蓝色史莱姆", page._cells[10].items)  # not filled in: not sold
         bundled = len(sale_days.bundled_sale_days(BEFORE).get(10, ()))
-        self.assertEqual(f"今天卖 {bundled + 2} 件", page.sell_title.full_text())
+        self.assertEqual(f"今日出售 {bundled + 2} 件", page.sell_title.full_text())
         # Switched off again: gone from the calendar.
         page.slime_block.toggle.click()
         self.assertNotIn("黄色史莱姆", page._cells[10].items)
-        self.assertEqual(f"今天卖 {bundled} 件", page.sell_title.full_text())
+        self.assertEqual(f"今日出售 {bundled} 件", page.sell_title.full_text())
 
     def test_dates_after_the_change_show_the_new_table_and_wait(self):
         page, task = self.page()
@@ -218,7 +218,7 @@ class TradePageAssetsTest(unittest.TestCase):
         new = sale_days._table_days(sale_days.NEXT_TABLE)
         self.assertEqual(sale_days.day_items(new[2]), page._cells[2].items)
         self.assertTrue(page.cal_change.isHidden())
-        self.assertEqual("最后才做", page.extra_note.full_text())
+        self.assertEqual("排至最后制作", page.extra_note.full_text())
 
     # ------------------------------------------------------------ dishes
 

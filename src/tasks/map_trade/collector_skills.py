@@ -77,10 +77,10 @@ SKILL_DAILY_LIMITS = {
 
 # Pause between back-to-back skill presses (Leo 2026-09-29: 0.5 s; 10-09
 # 0.8 s after a player's 「召集点的太快了经常点不上」 on a slower PC; 10-11
-# 1.2 s 「現在跑圖間隔是0.8秒 可以先改成1.2秒」 after a player's 吸收 was only
+# 1.2 s 「现在跑图间隔是0.8秒 可以先改成1.2秒」 after a player's 吸收 was only
 # pressed at the end).
 PIPELINE_CLICK_INTERVAL = 1.2
-# Leo 2026-10-14: the player sets it (「這個數字要讓用戶可以編輯 (0.5~2秒)」).
+# Leo 2026-10-14: the player sets it (「这个数字要让用户可以编辑 (0.5~2秒)」).
 SKILL_INTERVAL_KEY = "技能间隔秒数"
 SKILL_INTERVAL_DEFAULT = PIPELINE_CLICK_INTERVAL
 SKILL_INTERVAL_RANGE = (0.5, 2.0)
@@ -131,7 +131,7 @@ SEARCH_RETRY_PAUSE_SECONDS = 1.0
 # Digits over a still-bright 探查 glyph must tick down within this pause.
 SEARCH_TICK_CONFIRM_SECONDS = 1.2
 SEARCH_TICK_MAX_DROP = 3
-# Leo 2026-11-02 「要有探查在倒數才吸收」: 吸收 is pressed only with at least
+# Leo 2026-11-02 「要有探查在倒数才吸收」: 吸收 is pressed only with at least
 # this many seconds left on 探查's countdown (the read and the press are
 # ~0.5 s apart).  Less: wait for it to end, start 探查 again, then 吸收.
 ABSORB_MIN_SEARCH_SECONDS = 3
@@ -462,8 +462,8 @@ class SkillExecutionMixin:
         missing.  Player v0.5.15 (1920x1080, 简中, 2026-12-05): in a village
         压制 is dark (it cannot be used there), so it read in no slot while
         slot 4 held 召集 (any slot is fine since #708) and the 探查/吸收 menu
-        stopped the run with 「这组技能栏没找到压制」.  Leo: 「村莊不應該要認
-        壓制」 -- 压制 is judged only on a battle area, where its menu asks
+        stopped the run with 「这组技能栏没找到压制」.  Leo: 「村庄不应该要认
+        压制」 -- 压制 is judged only on a battle area, where its menu asks
         for it.  The places of the skills seen are taken from any menu.
         """
         if getattr(self, "_skill_layout_checked", True):
@@ -512,7 +512,7 @@ class SkillExecutionMixin:
     def _skills_found_elsewhere(self, expected_icons) -> bool:
         """The expected icons were not seen where they were looked for: two
         layout reads of slots 1-5 place each collection skill seen in one
-        slot on both (any order, Leo 2026-12-05 「不用照順序排」).  True when
+        slot on both (any order, Leo 2026-12-05 「不用照顺序排」).  True when
         one of ``expected_icons`` got a new place."""
         wanted = {ICON_SKILL.get(icon.name) for icon in expected_icons}
         reads = []
@@ -541,8 +541,8 @@ class SkillExecutionMixin:
     # slot, or neither its icon nor a number under it, and its icon in no
     # other slot 1-5) sends the tool to the other groups once a run; a group
     # is kept when two looks show the skill among the collection skills, in
-    # any slot (Leo 2026-12-05 「只要技能欄這四個技能有在同一個tab裡面就好
-    # 不用照順序排」, replacing 12-04's fixed order), and the player's group
+    # any slot (Leo 2026-12-05 「只要技能栏这四个技能有在同一个tab里面就好
+    # 不用照顺序排」, replacing 12-04's fixed order), and the player's group
     # is put back at the end (SkillGroupKeeper).
 
     def _menu_confirmed(self, expected_icons) -> None:
@@ -561,7 +561,7 @@ class SkillExecutionMixin:
             return
         # A skill once seen in this group (its icon in a slot, or a number
         # under it) is not looked at again this run: the bar's other menus
-        # on this and later maps skip the check (Leo 2026-12-04 「這樣效率很差
+        # on this and later maps skip the check (Leo 2026-12-04 「这样效率很差
         # 吧」).  A group switch forgets it (_use_group, the group search).
         present = getattr(self, "_present_in_group", None)
         if present is None:
@@ -651,8 +651,8 @@ class SkillExecutionMixin:
     def _group_shows(self, actions):
         """Two layout reads of the group on screen when both show each of
         ``actions`` in some slot 1-5 among the collection skills (at least
-        two seen).  Any order (Leo 2026-12-05 「只要技能欄這四個技能有在同一
-        個tab裡面就好 不用照順序排」); the slots are placed afterwards
+        two seen).  Any order (Leo 2026-12-05 「只要技能栏这四个技能有在同一
+        个tab里面就好 不用照顺序排」); the slots are placed afterwards
         (_check_skill_layout on the new group)."""
         reads = []
         for look in range(2):
@@ -770,11 +770,11 @@ class SkillExecutionMixin:
                 return frame, replace(detection, stable=True, sample_count=2)
         return None
 
-    # Leo 2026-11-09 「就算前面辨識失敗 就算照常按 有成功了 後面就不用再檢查
-    # 就點那個位置避免出錯」: once the game took a press of a skill this run,
+    # Leo 2026-11-09 「就算前面辨识失败 就算照常按 有成功了 后面就不用再检查
+    # 就点那个位置避免出错」: once the game took a press of a skill this run,
     # later maps press the same point without asking the icon matcher first.
-    # Guard (Leo 2026-11-09 「無論如何技能圖標下方都要有數字 沒數字 代表根本不
-    # 是 吸收召集壓制這三個」): a point is pressed blind only while a number
+    # Guard (Leo 2026-11-09 「无论如何技能图标下方都要有数字 没数字 代表根本不
+    # 是 吸收召集压制这三个」): a point is pressed blind only while a number
     # shows under it (a shop, a dialogue or another skill group has none).
     # The press is still judged by the game afterwards (grey, +1, toast), and
     # a grey icon is still the game saying "used", so it is not pressed.
@@ -814,7 +814,7 @@ class SkillExecutionMixin:
         """A press made without its icon seen opened another page (live 4K
         2026-11-09: a potion skill in slot 4 opened 炼金术): the skill bar is
         gone on two looks.  Then Esc once, and the slot is not pressed blind
-        again this run (Leo 2026-11-09 「修完 不要再有同類錯誤」): "page".
+        again this run (Leo 2026-11-09 「修完 不要再有同类错误」): "page".
 
         "battle" when the bar is gone because a field battle began (player
         summary v0.4.19 2026-11-27 21:00, 第14章战斗区域2): no Esc (in a
@@ -850,7 +850,7 @@ class SkillExecutionMixin:
     def suppress_after_flee(self, label: str) -> str:
         """压制 straight after running from a field battle, before anything
         else (Leo 2026-12-01 「跑图撞完怪退出后应该直接压制，不然会一直卡在进战斗
-        然后退出」; 2026-11-18 「撞怪後 逃跑 然後清怪」, 「壓制後 怪就消失了」).
+        然后退出」; 2026-11-18 「撞怪后 逃跑 然后清怪」, 「压制后 怪就消失了」).
 
         The monster run from still stands by the character.  Until now only
         the map's own redo put 压制 first, and only after its re-checks (吸收's
@@ -1030,7 +1030,7 @@ class SkillExecutionMixin:
         stop on 2026-10-11 had 召集=absent).  吸收/召集/压制 exist only in
         the collection group, so two of them seen, or one seen with a count
         readable under any of the expected slots, is enough (Leo 2026-11-06
-        「額外線索只幫忙，不能限制」).  Each skill is then judged by its own
+        「额外线索只帮忙，不能限制」).  Each skill is then judged by its own
         icon or count; the unseen one is pressed at its fixed slot only
         while a number shows under it (``_prepare_action``).
         """
@@ -1552,7 +1552,7 @@ class SkillExecutionMixin:
     ) -> tuple[bool, SkillExecutionResult | None]:
         """(探查 pressed again, failure) right before 吸收 is pressed.
 
-        Player 2026-11-02 (Leo 「要有探查在倒數才吸收」): 探查 ran on the
+        Player 2026-11-02 (Leo 「要有探查在倒数才吸收」): 探查 ran on the
         first map, was still counting down on arrival at the second (so it
         was not pressed again), and ended just before 吸收 went: the hidden
         items there were missed.  The countdown is read again at the press;
@@ -1594,8 +1594,8 @@ class SkillExecutionMixin:
         """Leo 2026-10-05: with 吸收 already at its daily limit a map that
         still needs it is not started at all - no 探查, no 召集/压制 (ch.8
         battle 2 at 21/21 still got all three).  Only a stable count window
-        that the game agrees with stops the map (Leo 2026-10-28 「除非你確定跑
-        圖次數已經確實滿了」): 吸收 grey with 探查 running.  Before 探查 every
+        that the game agrees with stops the map (Leo 2026-10-28 「除非你确定跑
+        图次数已经确实满了」): 吸收 grey with 探查 running.  Before 探查 every
         吸收 reads grey, so 探查 (it uses no count) goes first and 吸收's own
         look decides (_prepare_action); a bright or unreadable 吸收 on a full
         count is pressed alone and the game's answer decides
@@ -1703,7 +1703,7 @@ class SkillExecutionMixin:
 
     def _suppress_first(self, card_id: str, map_role: CollectionMapRole) -> SkillExecutionResult:
         """压制 on its own, before 探查/吸收/召集 on a battle area (Leo
-        2026-12-05 「壓制要是最先的 可以減少遇到怪的機率」「探查開著 就 壓制 吸收
+        2026-12-05 「压制要是最先的 可以减少遇到怪的机率」「探查开著 就 压制 吸收
         召集」).  The same checks as any press (icon, count, toast, grey);
         a grey 压制 (already done on this map) counts as done."""
         self._status("采集进度", f"{map_role.label}：先按压制清怪，再探查、吸收、召集")
@@ -1805,8 +1805,8 @@ class SkillExecutionMixin:
         self._snow_card = card_id in SNOW_CARD_IDS
         for position, action in enumerate(actions):
             if map_done and action.name == SUPPRESS_ACTION.name:
-                # Leo 2026-10-15 「活動卡帶記憶邊緣 戰鬥區 就算沒資源能吸收 也要按
-                # 壓制」, and 10-16 the same on 戏水女王 and 角色卡7: grey
+                # Leo 2026-10-15 「活动卡带记忆边缘 战斗区 就算没资源能吸收 也要按
+                # 压制」, and 10-16 the same on 戏水女王 and 角色卡7: grey
                 # 吸收/召集 on a battle area skipped 压制 and the card stayed
                 # unfinished.  压制 is judged on its own icon on every card
                 # (a card is only entered while its badges are unfinished).
@@ -1839,15 +1839,15 @@ class SkillExecutionMixin:
                     break
                 # One skill that could not be pressed no longer stops the
                 # map's others: each goes by its own icon (Leo 2026-10-15
-                # 「就算沒資源能吸收 也要按壓制」; 2026-11-09 a 吸收 left
+                # 「就算没资源能吸收 也要按压制」; 2026-11-09 a 吸收 left
                 # unpressed kept 召集/压制 unpressed too).
                 continue
             armed.append(prepared)
             if action.name in getattr(self, "_full_reads", ()):
                 # Its count read full while the game shows it pressable: it is
                 # pressed alone and judged first, the map's other skills only
-                # once the game took it (Leo 2026-10-28 「除非你確定跑圖次數已經
-                # 確實滿了」; 2026-10-05: at 吸收's limit 召集/压制 stay unpressed).
+                # once the game took it (Leo 2026-10-28 「除非你确定跑图次数已经
+                # 确实满了」; 2026-10-05: at 吸收's limit 召集/压制 stay unpressed).
                 later = tuple(actions[position + 1 :])
                 break
         stop_after = (
@@ -1862,7 +1862,7 @@ class SkillExecutionMixin:
                 pressed_search, failure = self._search_on_for_absorb(map_role=map_role)
                 if failure is not None:
                     # Only 吸收 waits for 探查; 召集/压制 go on by their own
-                    # icons (Leo 2026-10-15 「就算沒資源能吸收 也要按壓制」).
+                    # icons (Leo 2026-10-15 「就算没资源能吸收 也要按压制」).
                     # The map is reported and done again on a later visit;
                     # its armed record is let go (it was never clicked).
                     self.progress.mark_action_void(
@@ -1968,7 +1968,7 @@ class SkillExecutionMixin:
         if later and not any(result.depleted for result in verified):
             # Taken, refused with this map's own toast, or not proven: the
             # map's other skills are judged on their own icons (Leo 2026-10-15
-            # 「就算沒資源能吸收 也要按壓制」).  Only a day the game showed used
+            # 「就算没资源能吸收 也要按压制」).  Only a day the game showed used
             # up holds them back.
             return results + verified + self._use_actions_pipelined(
                 later, card_id=card_id, map_role=map_role
@@ -2017,7 +2017,7 @@ class SkillExecutionMixin:
         # 4K 2026-10-14).
         if not taken and seen.state is ActionIconState.AVAILABLE and action.name not in pressed_again:
             # Still bright: the press was dropped.  Press it again now
-            # (Leo 2026-10-13 「按東西沒反應一定要補按吧」), once.
+            # (Leo 2026-10-13 「按东西没反应一定要补按吧」), once.
             self._status(f"{action.name}状态", "按了没反应，补按一次再按下一个")
             pressed_again.add(action.name)
             self.vision.click_client(  # 不用确认：下面看变灰，之后再核对次数
@@ -2060,8 +2060,8 @@ class SkillExecutionMixin:
         bright = detection.state is ActionIconState.AVAILABLE and detection.stable
         if bright and existing is not None:
             # The game shows the skill still to press: an older record that
-            # calls it done or pending is let go (Leo 2026-10-20 「以遊戲為
-            # 準」; a record written from a press that did not take kept the
+            # calls it done or pending is let go (Leo 2026-10-20 「以游戏为
+            # 准」; a record written from a press that did not take kept the
             # card's retry from pressing anything).  A used skill greys out,
             # so a press here is never charged twice (Leo 2026-10-07).
             self.progress.mark_action_void(
@@ -2187,7 +2187,7 @@ class SkillExecutionMixin:
         washed out but the count under it reads steadily (Leo 2026-10-06:
         decide by the text), or when it was seen bright with no two looks in
         a row agreeing (``seen_bright``): bright is pressed whatever the count
-        reads (Leo 2026-10-28 「除非你確定跑圖次數已經確實滿了」).  The press is
+        reads (Leo 2026-10-28 「除非你确定跑图次数已经确实满了」).  The press is
         then proven by an exact +1 on that count or the game's answer (the
         icon greying, its toast); a full count is pressed once and judged the
         same way (_finish_after_click)."""
@@ -2235,7 +2235,7 @@ class SkillExecutionMixin:
         pause: the bar dims for a moment, and a dimmed icon is not the game
         saying the skill is used."""
         # Only a 探查 pressed just now dims the bar, and the dim passes once
-        # for the whole bar (Leo 2026-10-15 「切換地圖後 按技能前都要罰站很久」:
+        # for the whole bar (Leo 2026-10-15 「切换地图后 按技能前都要罚站很久」:
         # 2K, 探查 already running, 召集 then 压制 each still waited ~4 s).
         pressed_at = getattr(self, "_search_pressed_at", None)
         if pressed_at is None or monotonic() - pressed_at > DIM_WAIT_VALID_SECONDS:
@@ -2393,8 +2393,8 @@ class SkillExecutionMixin:
             self._status(f"{action.name}状态", "上次点击没有生效，图标仍可按，再按一次")
             return None
         # Neither grey nor bright: the earlier press is not decided by a
-        # record any more (Leo 2026-10-20 「以遊戲為準 不要讓工具紀錄的狀況影
-        # 響跑圖」; a 2560x1440 player had ch1-3, 5, 6 all left 「今天不再按这
+        # record any more (Leo 2026-10-20 「以游戏为准 不要让工具纪录的状况影
+        # 响跑图」; a 2560x1440 player had ch1-3, 5, 6 all left 「今天不再按这
         # 张图」).  The record is let go and the icon is judged as on any map.
         self.progress.mark_action_void(
             card_id, map_role, action.name, "上次点击没确认，照游戏画面重新判断"
@@ -2440,7 +2440,7 @@ class SkillExecutionMixin:
         """(result or None, frame, detection) for a grey 吸收 with 探查 on
         whose count read full on this map (_absorb_used_up).  The day's limit
         only when the game and two ways of reading agree (Leo 2026-10-28
-        「除非你確定跑圖次數已經確實滿了」): still grey once the dim after 探查
+        「除非你确定跑图次数已经确实满了」): still grey once the dim after 探查
         passed, and the count read full again another way.  A map recorded
         done this week greys for that reason.  When it cannot be told, the
         map's skills are left for the next visit and the route goes on."""
@@ -2533,7 +2533,7 @@ class SkillExecutionMixin:
         else:
             self._last_count_window_stable = False
             before = self._read_count_window(action, detection)
-        # Leo 2026-10-28 「除非你確定跑圖次數已經確實滿了」 (and 10-15 「要以遊戲為
+        # Leo 2026-10-28 「除非你确定跑图次数已经确实满了」 (and 10-15 「要以游戏为
         # 主」): the count never holds a press back.  The game shows the skill
         # pressable, so it is pressed and the game's answer decides
         # (_finish_after_click); only a press it refuses on a full count ends
@@ -2595,8 +2595,8 @@ class SkillExecutionMixin:
         # ``before`` is None when the count did not read: the game's answer
         # (icon, toast) decides alone.  A count read full on a pressable skill
         # (_prepare_before_click) ends the day only when the game does not
-        # answer this press at all, twice (Leo 2026-10-28 「除非你確定跑圖次數
-        # 已經確實滿了」).
+        # answer this press at all, twice (Leo 2026-10-28 「除非你确定跑图次数
+        # 已经确实满了」).
         full_read = before is not None and action.name in getattr(self, "_full_reads", ())
         expect = None
         if (
@@ -2729,7 +2729,7 @@ class SkillExecutionMixin:
         # 吸收 read as bright with its toast hidden behind 探查's (player
         # 2026-10-12, Q_sp5 主城区 12/21->13/21 stopped the run as
         # 「执行证据不一致」).
-        # The game decides (Leo 2026-10-15: 「要以遊戲為主」): the icon
+        # The game decides (Leo 2026-10-15: 「要以游戏为主」): the icon
         # turning from bright to grey on this press is the game taking it,
         # whatever the count read or the toast showed.  The count is then
         # checked on a later frame.  The fixed slot's stand-in for a
@@ -2742,7 +2742,7 @@ class SkillExecutionMixin:
         )
         # The game's own success toast after pressing a bright icon that no
         # longer reads bright: the press took, even when the icon and the
-        # count could not be read right then (Leo 2026-10-20 「為什麼還會有
+        # count could not be read right then (Leo 2026-10-20 「为什么还会有
         # 吸收执行证据不一致」: ch11 战斗区域1 吸收, toast 「吸收周围的拾取物」,
         # icon "absent" on the post-press look and grey on later frames).
         # The count is checked on a later frame as with any pending press.
@@ -2811,7 +2811,7 @@ class SkillExecutionMixin:
             # The game answered nothing at all on a count read full: still
             # steadily bright, no toast, the count as before (压制 stays
             # bright after a press that took, so only its count can say).
-            # Pressed once more first (Leo 2026-10-13 「按東西沒反應一定要補按
+            # Pressed once more first (Leo 2026-10-13 「按东西没反应一定要补按
             # 吧」); the second silence is the day's uses gone.  Anything else
             # (the icon unreadable, a count that moved) is not proof either
             # way: the map is reported and the route goes on.
@@ -3122,7 +3122,7 @@ class SkillExecutionMixin:
 
     def _count_failure_reason(self) -> str:
         """Why the count window gave nothing, in player words (Leo
-        2026-10-24 「錯誤要寫原因」); it was 「次数 OCR 失败」."""
+        2026-10-24 「错误要写原因」); it was 「次数 OCR 失败」."""
         samples = getattr(self, "_last_count_samples", ())
         if samples:
             seen = "、".join(f"{used}/{limit}" for used, limit in samples)

@@ -1,4 +1,4 @@
-"""Player 2026-11-02, Leo 「要有探查在倒數才吸收」.
+"""Player 2026-11-02, Leo 「要有探查在倒数才吸收」.
 
 探查 ran on the first map and was still counting down when the second map
 was reached, so it was not pressed again; it ended just before 吸收 was

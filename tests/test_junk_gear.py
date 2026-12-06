@@ -175,52 +175,6 @@ class JunkTaskParsingTest(unittest.TestCase):
         )
 
 
-class TraditionalBagLabelsTest(unittest.TestCase):
-    """The 繁中 bag (4K clone 10-25): 依…排序, …由高至低…, and the 强化设置
-    dialog, read through the word table as the 简中 client's words."""
-
-    def _read(self, raw):
-        from src.utils import game_text
-
-        return game_text.to_tool_text(raw, True)
-
-    def test_traditional_sort_labels_read_as_the_tools_sorts(self):
-        from types import SimpleNamespace as Box
-
-        from src.tasks.JunkGearTask import (
-            NEWEST_FIRST_TEXT,
-            TIME_SORT_TEXT,
-            active_sort_label,
-            same_sort,
-            sort_category,
-        )
-
-        menu = [Box(name=self._read(raw)) for raw in ("依星級排序", "依最新獲得排序↓", "依強化階段排序")]
-        active = active_sort_label(menu)
-        self.assertIn(TIME_SORT_TEXT, active)
-        self.assertIn(NEWEST_FIRST_TEXT, active)
-        self.assertIn(TIME_SORT_TEXT, self._read("依獲得時間排序"))
-        saved = self._read("強化由高至低排序↓")
-        self.assertEqual("强化", sort_category(saved))
-        self.assertEqual("强化", sort_category(self._read("依強化階段排序")))
-        self.assertTrue(same_sort(saved, "强化从高到低排序"))
-
-    def test_traditional_enhance_dialog_reads_as_the_tools_dialog(self):
-        import re
-
-        from src.tasks.enhance_dialog import AUTO_LAYOUT_TEXT, TARGET_ROW_LABEL
-
-        text = self._read(
-            "強化設定 依選擇順序強化共4個裝備。 各目標強化值 5 "
-            "為達到目標強化值，所需的強化次數會根據機率期望值自動固定。"
-        )
-        self.assertIn("强化设置", text)
-        self.assertEqual("4", re.search(r"总计(\d+)件装备", text).group(1))
-        self.assertIn(TARGET_ROW_LABEL, text)
-        self.assertIn(AUTO_LAYOUT_TEXT, text)
-        self.assertIn("装备制作", self._read("製作裝備"))
-
-
 class JunkSafetyTest(unittest.TestCase):
     """Guards added after the 2026-09-26 stability review."""
 
@@ -291,7 +245,7 @@ class JunkSafetyTest(unittest.TestCase):
         moved = rng.integers(0, 255, (1080, 1920, 3), dtype=np.uint8)
         task.capture_frame = lambda: moved
         # Cancelled and back on the bag: this batch is not dismantled (None),
-        # the run goes on (Leo 2026-10-11 「又整個失敗吧」).
+        # the run goes on (Leo 2026-10-11 「又整个失败吧」).
         self.assertIsNone(task._enhance_and_dismantle([(0, 0)], classified))
         # Only 一键强化 and 取消: no cell was selected.
         self.assertEqual(
@@ -364,7 +318,7 @@ class JunkSafetyTest(unittest.TestCase):
 
 
 class SelectionRetryTest(unittest.TestCase):
-    """Leo 2026-10-11 「你不會又點一次沒點到 或者 沒辨識到 又整個失敗吧」: a
+    """Leo 2026-10-11 「你不会又点一次没点到 或者 没辨识到 又整个失败吧」: a
     pick tap that did not take is cancelled and picked again once; a second
     miss leaves this batch, and the run goes on.  Only the planned cells are
     ever tapped."""
@@ -694,7 +648,7 @@ class GridShortcutTest(unittest.TestCase):
             self.assertEqual([setting], seen)
 
     def test_5_star_on_skips_opening_filtered_sr(self):
-        # Leo 2026-10-15 「sr就不用點開了 直接r sr全拆」.
+        # Leo 2026-10-15 「sr就不用点开了 直接r sr全拆」.
         from unittest import mock
 
         from src.tasks.JunkGearTask import FIVE_STAR_SR_KEY
@@ -739,7 +693,7 @@ class GridShortcutTest(unittest.TestCase):
             self.assertEqual([], task._classify_cells([(0, 0)], {}, _blank(), grade="SR"))
 
     def test_a_grid_r_is_junk_without_opening_it(self):
-        # Leo 2026-10-11 「r不點開」.
+        # Leo 2026-10-11 「r不点开」.
         from unittest import mock
 
         task = self._task()
@@ -1019,7 +973,7 @@ class DetailPressTest(unittest.TestCase):
 
     def test_a_close_lost_on_the_x_is_done_by_a_blank_space_tap(self):
         # Player 2026-10-12: two ✕ presses showed nothing (the ✕ of a taller
-        # popup was elsewhere); Leo 「點空白處也可以關」.
+        # popup was elsewhere); Leo 「点空白处也可以关」.
         from src.tasks.JunkGearTask import DETAIL_BLANK_TAP_POINT
 
         task = self._task(opens_on=1, closes_on=3)
@@ -1363,7 +1317,7 @@ class AfterGachaNewMarkedTest(unittest.TestCase):
         task._read_bag_filter.assert_called_once()
 
     def test_new_items_all_kept_are_written_in_the_report(self):
-        # Leo 2026-10-13 「如果真的有這種情況 報表要寫」.
+        # Leo 2026-10-13 「如果真的有这种情况 报表要写」.
         from unittest import mock
 
         task = self._task([(0, 0), (0, 1), (0, 2)])
@@ -1386,7 +1340,7 @@ class AfterGachaNewMarkedTest(unittest.TestCase):
         with mock.patch("src.tasks.JunkGearTask.run_report.add_current_note") as note:
             self.assertTrue(task.run_claim())
         self.assertEqual(
-            "新装备 1 件都没拆；认出 1 件烂装，一键强化没选成，没拆", note.call_args_list[0].args[0]
+            "新装备 1 件都没拆；识别出 1 件低星装备，一键强化没选成，未分解", note.call_args_list[0].args[0]
         )
 
     def test_new_items_dismantled_add_no_note(self):

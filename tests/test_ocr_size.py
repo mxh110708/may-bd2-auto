@@ -14,7 +14,7 @@ class ReadSizeTest(unittest.TestCase):
         self.assertEqual(0, ocr_size.READ_HEIGHT)
 
     def test_no_text_read_names_a_shrink_height(self):
-        # 2560x1440 繁中 shrunk to 720 read 戰鬥 as 戰門 (4K PC 2026-11-06).
+        # 2560x1440 繁中 shrunk to 720 read 战斗 as 战门 (4K PC 2026-11-06).
         found = [
             f"{path.relative_to(ROOT)}:{number}"
             for path in (ROOT / "src").rglob("*.py")

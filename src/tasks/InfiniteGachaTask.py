@@ -1,6 +1,6 @@
 """特别无限抽抽乐: draw again until the result is what the player wants.
 
-Leo 2026-12-04: the 3.5 anniversary 「特別無限抽抽樂」 can be redrawn for free
+Leo 2026-12-04: the 3.5 anniversary 「特别无限抽抽乐」 can be redrawn for free
 until the player buys a result.  The player picks costumes and/or a least
 number of UR on the 无限抽抽乐 page; both set = both must hold.
 
@@ -48,7 +48,7 @@ MAX_DRAWS_LIMIT = 9999
 
 # 1920x1080 reference (Leo's 2K frames 2026-12-04).
 BUTTONS_ROI = (1320, 940, 600, 140)  # 再抽一次 + 确定结果/购买
-DIALOG_ROI = (680, 360, 560, 400)  # 「特別無限抽抽樂」 … 取消 / 確認
+DIALOG_ROI = (680, 360, 560, 400)  # 「特别无限抽抽乐」 … 取消 / 确认
 REROLL_POINT = (1462, 1000)  # measured centre, 2K clone 2026-12-04
 DIALOG_OK_POINT = (1044, 674)  # measured centre (取消 874,674)
 SKIP_POINT = (1770, 60)  # the animation's ⏭ (免费抽抽乐's skip spot)
@@ -72,15 +72,15 @@ DIALOG_CANCEL_WORDS = ("取消",)
 # A dialog with these is not ours (a shop, a payment): nothing is pressed.
 SPEND_WORDS = ("充值", "储值", "钻石", "结帐", "结账", "支付")
 
-# Leo 2026-12-04 「這個速度要快 因為要重複一直刷…我希望可以做到按鈕秒點」:
+# Leo 2026-12-04 「这个速度要快 因为要重复一直刷…我希望可以做到按钮秒点」:
 # no fixed waits, a button is pressed the moment it shows.
 LOOK_GAP = 0.05
 STABLE_GAP = 0.12  # the second read of a result page
 PRESS_AGAIN_AFTER = 1.2  # the same screen still there: press once more
-OLD_PAGE_AFTER_OK = 3.0  # after 確認 the old page may show this long
+OLD_PAGE_AFTER_OK = 3.0  # after 确认 the old page may show this long
 PRESSES_MAX = 3  # per button per round
 SKIP_GAP = 0.2
-# Fast looks: once OCR has found 再抽一次 and the dialog's title/確認, their
+# Fast looks: once OCR has found 再抽一次 and the dialog's title/确认, their
 # pixels are kept and later looks compare pixels only (a few ms, no OCR).
 SNAP_ALIKE = 0.92  # zero-mean correlation of a kept button and the frame
 SNAP_BRIGHTNESS = 0.15  # and its brightness within 15% (a dimmed page is not it)
@@ -210,9 +210,9 @@ def same_faces(a: list[np.ndarray] | None, b: list[np.ndarray] | None) -> bool:
 class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     recover_home_on_failure = False
     start_from_home = False
-    # The capsule on the game, like 推剧情's (Leo 2026-12-04 「和過劇情類似的懸
-    # 浮視窗 但狀態欄只要有抽取中以及抽取完成 然後一樣可以隱藏 設定頁打開」 +
-    # 「抽到想要的才顯示抽取完成」): its own eye hides it, the 无限抽抽乐 page
+    # The capsule on the game, like 推剧情's (Leo 2026-12-04 「和过剧情类似的悬
+    # 浮视窗 但状态栏只要有抽取中以及抽取完成 然后一样可以隐藏 设定页打开」 +
+    # 「抽到想要的才显示抽取完成」): its own eye hides it, the 无限抽抽乐 page
     # shows it again; 「抽取完成」 stays until the player moves on.
     status_bar_always = True
     status_bar_plain = True
@@ -256,7 +256,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         return "抽取完成" if self.got_it else None
 
     def _forget_buttons(self) -> None:
-        self.kept = {}  # name -> (roi, pixels): 再抽一次, dialog title, 確認
+        self.kept = {}  # name -> (roi, pixels): 再抽一次, dialog title, 确认
         self.last_ocr = -1e9
         self.ocr_looks = 0
 
@@ -506,13 +506,13 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         return None
 
     def _draw_again(self, old_faces) -> bool:
-        """再抽一次 → 確認 → skip the animation, until a NEW result page shows
+        """再抽一次 → 确认 → skip the animation, until a NEW result page shows
         (its faces differ from ``old_faces``: the old page showing a moment
-        after 確認 is never taken for the new one)."""
+        after 确认 is never taken for the new one)."""
         started = monotonic()
         presses = {"reroll": 0, "ok": 0}
         last_press = {"reroll": -1e9, "ok": -1e9}
-        confirmed = False  # 確認 pressed; the animation is on its way
+        confirmed = False  # 确认 pressed; the animation is on its way
         still = StillTimer()
         skip_at = 0.0
         # The result page was just read: 再抽一次 at once, no look first.
@@ -544,7 +544,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
                     if presses["reroll"]:
                         self.log_info(f"{LABEL}：结果页还是同一页，再按一次再抽一次。")
                     # The button's measured centre (2K clone 1080p: 1462,1000), not
-                    # the OCR box: the box of 「確認」 sat 24 px low and one press
+                    # the OCR box: the box of 「确认」 sat 24 px low and one press
                     # hit the button's edge and did nothing.
                     if not self._click_safe(*REROLL_POINT, "再抽一次"):  # 不用确认：这个循环每次重看，结果页还在就补按
                         return self._stop_stuck("再抽一次的位置不对")

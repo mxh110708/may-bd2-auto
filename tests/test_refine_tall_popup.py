@@ -58,7 +58,7 @@ def whole_popup():
 
 class TallPopupTest(unittest.TestCase):
     def test_refine_is_found_anywhere_in_the_whole_popup(self):
-        # Leo 2026-10-11 「只要辨別到 精煉就可了吧」: the whole popup is read and
+        # Leo 2026-10-11 「只要辨别到 精炼就可了吧」: the whole popup is read and
         # only the button reads exactly 精炼.
         boxes = read(whole_popup(), DETAIL_BUTTONS_ROI)
         button = plain_refine_box(boxes)

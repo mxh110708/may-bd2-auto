@@ -2,9 +2,9 @@
 
 An earlier run that day had bought all favourites (205 items).  The next
 一键完成日常 saw 售罄, rightly did not press 购买, but its report said only
-「完成」, so Leo read it as 「沒有按購買」.  The same run sold nothing on the
+「完成」, so Leo read it as 「没有按购买」.  The same run sold nothing on the
 29th (the price table has nothing to sell on days 29-31) and said nothing
-either: Leo 「報表要寫清楚 例如 29號不販售」.
+either: Leo 「报表要写清楚 例如 29号不贩售」.
 """
 
 import json

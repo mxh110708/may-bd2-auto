@@ -1,6 +1,6 @@
 """A step must not end in failure on one check that did not see its screen
-(Leo 2026-11-05 「你不要一個地方沒辨識到就出錯 明明有很多方法」「每有一個問題我
-就要修一次 你要有系統性 方案性的方式確認」).
+(Leo 2026-11-05 「你不要一个地方没辨识到就出错 明明有很多方法」「每有一个问题我
+就要修一次 你要有系统性 方案性的方式确认」).
 
 The shape that kept coming back::
 

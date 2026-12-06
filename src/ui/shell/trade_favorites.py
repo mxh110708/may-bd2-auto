@@ -1,5 +1,5 @@
 """跑商's 收藏清单: a chart of which shop goods to favourite, for the player to
-copy into the game (Leo 2026-11-13: 「只是讓玩家去看而已」).
+copy into the game (Leo 2026-11-13: 「只是让玩家去看而已」).
 
 The 买 card shows one row with an expand tile; pressed, a card under the three
 steps opens with every shop cartridge drawn as a grid of cells, four to a row
@@ -47,8 +47,8 @@ SHEET = (
 
 
 SPARE_FAVORITES_NOTE = "斜线标记为高价食材（蘑菇、虾、袋装鸡胸肉），若料理制作后库存充裕，可取消收藏以节省金币"
-# Leo's video on the 2026-11-19 跑商 changes (Leo 2026-11-19 「收藏清單 加個
-# 超連結連到我的新影片」).  Opens in the player's browser; nothing is fetched.
+# Leo's video on the 2026-11-19 跑商 changes (Leo 2026-11-19 「收藏清单 加个
+# 超连结连到我的新影片」).  Opens in the player's browser; nothing is fetched.
 TRADE_VIDEO_URL = "https://www.bilibili.com/video/BV1qQst6BE4e/"
 TRADE_VIDEO_LABEL = "观看视频说明"
 
@@ -78,7 +78,7 @@ def chart_label(code: str) -> str:
 def _paint_cell(painter: QPainter, rect: QRectF, lit: bool, spare: bool = False) -> None:
     """A plain square: violet = favourite it, empty = leave it (Leo 2026-11-13:
     「不要用星星 用紫色格子就好」, no rounded cards).  Violet diagonal stripes =
-    may be dropped once there is plenty (Leo 2026-11-19 「用斜紫線標註」)."""
+    may be dropped once there is plenty (Leo 2026-11-19 「用斜紫线标注」)."""
     painter.setPen(QPen(theme.color("ink3"), 1))
     painter.setBrush(theme.color("primary") if lit and not spare else theme.color("card"))
     painter.drawRect(rect)
@@ -101,7 +101,7 @@ def _paint_cell(painter: QPainter, rect: QRectF, lit: bool, spare: bool = False)
 
 class ExpandTile(QWidget):
     """The filled arrow on the 收藏清单 row.  Its ring pulses until the chart
-    has been opened once (Leo 2026-11-13: 「要做個圖示提醒用戶展開」)."""
+    has been opened once (Leo 2026-11-13: 「要做个图示提醒用户展开」)."""
 
     TILE = 30
     MARGIN = 5
@@ -282,13 +282,13 @@ class FavoritesCard(Card):
             head.addWidget(LegendCell(lit, spare))
             head.addWidget(Text(words, "muted"))
         column.addLayout(head)
-        # Leo 2026-11-13: 「裡面也要提醒用戶把料理技能放在任一個格子上」.
+        # Leo 2026-11-13: 「里面也要提醒用户把料理技能放在任一个格子上」.
         remind = Inset()
         line = hbox(remind, (12, 9, 12, 9), 10)
         line.addWidget(IconTile("chef-hat", 28, 16, kind="trade"))
         line.addWidget(Text("运行前请将料理技能放入任意技能栏位", "sub", wrap=True), 1)
         column.addWidget(remind)
-        # Leo's trade sheet of 2026-11-19 (「高價的收藏可以取消掉 要列出來」):
+        # Leo's trade sheet of 2026-11-19 (「高价的收藏可以取消掉 要列出来」):
         # these may go once the bag clearly has more than cooking needs.
         spare = Inset()
         line = hbox(spare, (12, 9, 12, 9), 10)

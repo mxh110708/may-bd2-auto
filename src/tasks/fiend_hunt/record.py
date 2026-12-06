@@ -10,7 +10,7 @@ Units are identified by the name the game shows top-left when a unit is
 selected (Simplified Chinese client).  List slots and portraits are not
 identities: the list re-sorts when someone dies (living units move up,
 dead ones drop to the bottom marked OUT) and portraits follow the costume
-in use (seen 2026-09-30 in 模擬戰鬥 on the 4K PC).
+in use (seen 2026-09-30 in 模拟战斗 on the 4K PC).
 """
 
 from __future__ import annotations

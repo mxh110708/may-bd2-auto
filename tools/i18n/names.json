@@ -1,626 +1,314 @@
 {
  "三国同盟": {
-  "tw": "三國同盟",
-  "en": "Triple Alliance",
-  "ja": "三ヵ国同盟",
-  "ko": "삼국 동맹"
+  "en": "Triple Alliance"
  },
  "三文鱼": {
-  "tw": "鮭魚",
-  "en": "Salmon",
-  "ja": "鮭",
-  "ko": "연어"
+  "en": "Salmon"
  },
  "三明治便当": {
-  "tw": "三明治便當",
-  "en": "Sandwich Lunch Box",
-  "ja": "サンドイッチ弁当",
-  "ko": "샌드위치 도시락"
+  "en": "Sandwich Lunch Box"
  },
  "兽肉": {
-  "tw": "獸肉",
-  "en": "Beast Meat",
-  "ja": "獣の肉",
-  "ko": "짐승 고기"
+  "en": "Beast Meat"
  },
  "冰镇甜点": {
-  "tw": "冰品甜點",
-  "en": "Frozen Dessert",
-  "ja": "アイスキャンディ",
-  "ko": "얼음 디저트"
+  "en": "Frozen Dessert"
  },
  "凯洛药材": {
-  "tw": "凱洛藥材",
-  "en": "Kailac Medicine",
-  "ja": "カイラック薬材",
-  "ko": "카이락 약재"
+  "en": "Kailac Medicine"
  },
  "卢戈山参烤串": {
-  "tw": "盧戈烤山蔘串",
-  "en": "Lugo Ginseng Grilled Skewer",
-  "ja": "ルーゴ高麗人参の串焼き",
-  "ko": "루고 산삼 꼬치구이"
+  "en": "Lugo Ginseng Grilled Skewer"
  },
  "合约之战": {
-  "tw": "合約之戰",
-  "en": "Contract Wars",
-  "ja": "契約戦争",
-  "ko": "계약 전쟁"
+  "en": "Contract Wars"
  },
  "吐司": {
-  "tw": "吐司",
-  "en": "Bread",
-  "ja": "食パン",
-  "ko": "식빵"
+  "en": "Bread"
  },
  "咖啡豆": {
-  "tw": "咖啡豆",
-  "en": "Coffee Bean",
-  "ja": "コーヒー豆",
-  "ko": "커피 원두"
+  "en": "Coffee Bean"
  },
  "哈密瓜": {
-  "tw": "哈密瓜",
-  "en": "Melon",
-  "ja": "メロン",
-  "ko": "멜론"
+  "en": "Melon"
  },
  "啤酒花": {
-  "tw": "啤酒花",
-  "en": "Hop",
-  "ja": "ホップ",
-  "ko": "홉"
+  "en": "Hop"
  },
  "土豆": {
-  "tw": "馬鈴薯",
-  "en": "Potato",
-  "ja": "ジャガイモ",
-  "ko": "감자"
+  "en": "Potato"
  },
  "地狱火紫菜包饭": {
-  "tw": "地獄火海苔飯捲",
-  "en": "Fire of Hell Kimbab",
-  "ja": "地獄炎キンパ",
-  "ko": "지옥불 김밥"
+  "en": "Fire of Hell Kimbab"
  },
  "复仇的誓言": {
-  "tw": "復仇的誓約",
-  "en": "Promise of Vengeance",
-  "ja": "復讐の誓い",
-  "ko": "복수의 맹세"
+  "en": "Promise of Vengeance"
  },
  "大逃脱": {
-  "tw": "大逃脫",
-  "en": "EXODUS",
-  "ja": "大脱出",
-  "ko": "엑소더스"
+  "en": "EXODUS"
  },
  "大麦": {
-  "tw": "大麥",
-  "en": "Barley",
-  "ja": "麦",
-  "ko": "보리"
+  "en": "Barley"
  },
  "奶酪": {
-  "tw": "起司",
-  "en": "Cheese",
-  "ja": "チーズ",
-  "ko": "치즈"
+  "en": "Cheese"
  },
  "姜黄": {
-  "tw": "薑黃",
-  "en": "Turmeric",
-  "ja": "ウコン",
-  "ko": "강황"
+  "en": "Turmeric"
  },
  "小麦": {
-  "tw": "小麥",
-  "en": "Wheat",
-  "ja": "小麦",
-  "ko": "밀"
+  "en": "Wheat"
  },
  "巧克力": {
-  "tw": "巧克力",
-  "en": "Chocolate",
-  "ja": "チョコレート",
-  "ko": "초콜릿"
+  "en": "Chocolate"
  },
  "巧克力鸡尾酒": {
-  "tw": "巧克力雞尾酒",
-  "en": "Chocolat Cocktail",
-  "ja": "ショコラカクテル",
-  "ko": "쇼콜라 칵테일"
+  "en": "Chocolat Cocktail"
  },
  "异教塔": {
-  "tw": "異教塔",
-  "en": "Pagan Tower",
-  "ja": "異教の塔",
-  "ko": "이교의 탑"
+  "en": "Pagan Tower"
  },
  "御剑传": {
-  "tw": "劍傳",
-  "en": "Tales of Sword",
-  "ja": "御剣伝",
-  "ko": "어검전"
+  "en": "Tales of Sword"
  },
  "愤怒天使": {
-  "tw": "憤怒的天使",
-  "en": "Fury Angel",
-  "ja": "憤怒の天使",
-  "ko": "분노의 천사"
+  "en": "Fury Angel"
  },
  "救赎": {
-  "tw": "救贖",
-  "en": "Salvation",
-  "ja": "救済",
-  "ko": "구원"
+  "en": "Salvation"
  },
  "料酒": {
-  "tw": "料酒",
-  "en": "Cooking Wine",
-  "ja": "みりん",
-  "ko": "맛술"
+  "en": "Cooking Wine"
  },
  "末日之书": {
-  "tw": "末日之書",
-  "en": "Last Night",
-  "ja": "終末の書",
-  "ko": "종말의 서"
+  "en": "Last Night"
  },
  "杏仁": {
-  "tw": "杏仁",
-  "en": "Almond",
-  "ja": "アーモンド",
-  "ko": "아몬드"
+  "en": "Almond"
  },
  "杰登之门": {
-  "tw": "傑登之門",
-  "en": "Jayden's Gate",
-  "ja": "ジェイデンズ・ゲート",
-  "ko": "제이든스 게이트"
+  "en": "Jayden's Gate"
  },
  "松露油": {
-  "tw": "松露油",
-  "en": "Truffle oil",
-  "ja": "トリュフオイル",
-  "ko": "트러플 오일"
+  "en": "Truffle oil"
  },
  "橄榄油意面": {
-  "tw": "橄欖油義大利麵",
-  "en": "Aglio e Olio",
-  "ja": "ペペロンチーノ",
-  "ko": "오일 파스타"
+  "en": "Aglio e Olio"
  },
  "水果罐头": {
-  "tw": "水果罐頭",
-  "en": "Canned Fruit",
-  "ja": "缶詰フルーツ",
-  "ko": "과일 통조림"
+  "en": "Canned Fruit"
  },
  "沙漠之花": {
-  "tw": "沙漠之花",
-  "en": "Desert Flower",
-  "ja": "砂漠の華",
-  "ko": "사막의 꽃"
+  "en": "Desert Flower"
  },
  "泰瑞丝派": {
-  "tw": "泰瑞絲派",
-  "en": "Teresse Pie",
-  "ja": "テレーゼ・パイ",
-  "ko": "테레제 파이"
+  "en": "Teresse Pie"
  },
  "火晶片": {
-  "tw": "火片",
-  "en": "Firechip",
-  "ja": "ファイヤーチップ",
-  "ko": "파이어칩"
+  "en": "Firechip"
  },
  "火烤鱼板棒": {
-  "tw": "火烤魚板棒",
-  "en": "Smoky Fish Cake bar",
-  "ja": "香ばしい棒天",
-  "ko": "불맛 핫바"
+  "en": "Smoky Fish Cake bar"
  },
  "灵魂鲜奶油": {
-  "tw": "靈魂鮮奶油",
-  "en": "Soul whipped Cream",
-  "ja": "魂生クリーム",
-  "ko": "영혼 생크림"
+  "en": "Soul whipped Cream"
  },
  "煤炭饼干": {
-  "tw": "煤炭餅乾",
-  "en": "Charcoal Cookie",
-  "ja": "黒焦げのクッキー",
-  "ko": "숯검댕 쿠키"
+  "en": "Charcoal Cookie"
  },
  "牛奶": {
-  "tw": "牛奶",
-  "en": "Milk",
-  "ja": "牛乳",
-  "ko": "우유"
+  "en": "Milk"
  },
  "玉米": {
-  "tw": "玉米",
-  "en": "Corn",
-  "ja": "トウモロコシ",
-  "ko": "옥수수"
+  "en": "Corn"
  },
  "甜椒": {
-  "tw": "甜椒",
-  "en": "Paprika",
-  "ja": "パプリカ",
-  "ko": "파프리카"
+  "en": "Paprika"
  },
  "甜辣酱": {
-  "tw": "辣醬",
-  "en": "Chili Sauce",
-  "ja": "チリソース",
-  "ko": "칠리소스"
+  "en": "Chili Sauce"
  },
  "番茄": {
-  "tw": "番茄",
-  "en": "Tomato",
-  "ja": "トマト",
-  "ko": "토마토"
+  "en": "Tomato"
  },
  "白糖": {
-  "tw": "糖",
-  "en": "Sugar",
-  "ja": "砂糖",
-  "ko": "설탕"
+  "en": "Sugar"
  },
  "眼镜与猫": {
-  "tw": "眼鏡與貓",
-  "en": "Cat Daddy",
-  "ja": "ネコとメガネ",
-  "ko": "안경과 고양이"
+  "en": "Cat Daddy"
  },
  "神圣审判": {
-  "tw": "神聖審判",
-  "en": "Trial By Ordeal",
-  "ja": "神聖裁判",
-  "ko": "신성 재판"
+  "en": "Trial By Ordeal"
  },
  "秃鹫羽毛": {
-  "tw": "禿鷲的羽毛",
-  "en": "Eagle's Feather",
-  "ja": "鷲の羽根",
-  "ko": "독수리의 깃털"
+  "en": "Eagle's Feather"
  },
  "穿山甲鳞片": {
-  "tw": "穿山甲的鱗片",
-  "en": "Pangolin Scale",
-  "ja": "鱗甲目のうろっこ",
-  "ko": "천산갑의 비늘"
+  "en": "Pangolin Scale"
  },
  "米": {
-  "tw": "米",
-  "en": "Rice",
-  "ja": "米",
-  "ko": "쌀"
+  "en": "Rice"
  },
  "维生素B浓缩液": {
-  "tw": "維生素B濃縮溶液",
-  "en": "Vita B Concentrated Solution",
-  "ja": "ビタB 濃縮溶液",
-  "ko": "비타B 농축 용액"
+  "en": "Vita B Concentrated Solution"
  },
  "胡萝卜": {
-  "tw": "紅蘿蔔",
-  "en": "Carrot",
-  "ja": "ニンジン",
-  "ko": "당근"
+  "en": "Carrot"
  },
  "能量粉末": {
-  "tw": "能量粉末",
-  "en": "Energy Boost Powder",
-  "ja": "元気粉",
-  "ko": "불끈 가루"
+  "en": "Energy Boost Powder"
  },
  "能量药水": {
-  "tw": "能量藥水",
-  "en": "Energy Boost Potion",
-  "ja": "元気ポーション",
-  "ko": "불끈 포션"
+  "en": "Energy Boost Potion"
  },
  "能量蘑菇": {
-  "tw": "能量蘑菇",
-  "en": "Energy Boost Mushroom",
-  "ja": "元気キノコ",
-  "ko": "불끈 버섯"
+  "en": "Energy Boost Mushroom"
  },
  "芥末": {
-  "tw": "芥末",
-  "en": "Wasabi",
-  "ja": "ワサビ",
-  "ko": "와사비"
+  "en": "Wasabi"
  },
  "苍蓝魔女": {
-  "tw": "蒼藍魔女",
-  "en": "Lapis Witch",
-  "ja": "蒼の魔女",
-  "ko": "푸른 마녀"
+  "en": "Lapis Witch"
  },
  "苹果": {
-  "tw": "蘋果",
-  "en": "Apple",
-  "ja": "リンゴ",
-  "ko": "사과"
+  "en": "Apple"
  },
  "萝卜缨": {
-  "tw": "蘿蔔嬰",
-  "en": "Radish",
-  "ja": "かいわれ菜",
-  "ko": "무순"
+  "en": "Radish"
  },
  "葡萄": {
-  "tw": "葡萄",
-  "en": "Grape",
-  "ja": "ブドウ",
-  "ko": "포도"
+  "en": "Grape"
  },
  "藏红花": {
-  "tw": "番紅花",
-  "en": "Saffron",
-  "ja": "サフラン",
-  "ko": "사프란"
+  "en": "Saffron"
  },
  "虚假游戏": {
-  "tw": "虛假遊戲",
-  "en": "FAKE GAME",
-  "ja": "虚言遊戯",
-  "ko": "거짓 게임"
+  "en": "FAKE GAME"
  },
  "虾": {
-  "tw": "淡水蝦",
-  "en": "Shrimp",
-  "ja": "エビ",
-  "ko": "새우"
+  "en": "Shrimp"
  },
  "蜂蜜黄油杏仁": {
-  "tw": "蜂蜜奶油杏仁",
-  "en": "Honey Butter Almond",
-  "ja": "ハニーバターアーモンド",
-  "ko": "허니버터 아몬드"
+  "en": "Honey Butter Almond"
  },
  "血之狂想曲": {
-  "tw": "血之狂想曲",
-  "en": "Bloody Rhapsody",
-  "ja": "鮮血の狂詩曲",
-  "ko": "피의 광시곡"
+  "en": "Bloody Rhapsody"
  },
  "血骑士": {
-  "tw": "血騎士",
-  "en": "Knight of Blood",
-  "ja": "鮮血の騎士",
-  "ko": "피의 기사"
+  "en": "Knight of Blood"
  },
  "街头烤鸡肉串": {
-  "tw": "街頭烤雞串",
-  "en": "Street Grilled Chicken Skewer",
-  "ja": "屋台の焼き鳥",
-  "ko": "길거리 닭꼬치 구이"
+  "en": "Street Grilled Chicken Skewer"
  },
  "袋装鸡胸肉": {
-  "tw": "雞胸肉袋",
-  "en": "Chicken Breast Pack",
-  "ja": "鶏の胸肉パック",
-  "ko": "닭가슴살 팩"
+  "en": "Chicken Breast Pack"
  },
  "被遗忘的战争": {
-  "tw": "被遺忘的戰爭",
-  "en": "Forgotten War",
-  "ja": "忘却されし戦争",
-  "ko": "잊혀진 전쟁"
+  "en": "Forgotten War"
  },
  "西蓝花": {
-  "tw": "花椰菜",
-  "en": "Broccoli",
-  "ja": "ブロッコリー",
-  "ko": "브로콜리"
+  "en": "Broccoli"
  },
  "试炼之路": {
-  "tw": "試煉之路",
-  "en": "Path of Trials",
-  "ja": "試練の道",
-  "ko": "시련의 길"
+  "en": "Path of Trials"
  },
  "调味海苔": {
-  "tw": "包裝好的海苔",
-  "en": "Seasoned Seaweed",
-  "ja": "味付け海苔",
-  "ko": "조미 김"
+  "en": "Seasoned Seaweed"
  },
  "豆子": {
-  "tw": "豆子",
-  "en": "Bean",
-  "ja": "豆",
-  "ko": "콩"
+  "en": "Bean"
  },
  "辣椒": {
-  "tw": "辣椒",
-  "en": "Chili Pepper",
-  "ja": "唐辛子",
-  "ko": "고추"
+  "en": "Chili Pepper"
  },
  "辣椒素": {
-  "tw": "辣椒素",
-  "en": "Capsaicin",
-  "ja": "カプサイシン",
-  "ko": "캡사이신"
+  "en": "Capsaicin"
  },
  "迷雾神射手": {
-  "tw": "迷霧神射手",
-  "en": "Mist Man",
-  "ja": "霧の名射手",
-  "ko": "안개의 명사수"
+  "en": "Mist Man"
  },
  "透明沙拉": {
-  "tw": "透明化沙拉",
-  "en": "Transparent Salad",
-  "ja": "透明化サラダ",
-  "ko": "투명화 샐러드"
+  "en": "Transparent Salad"
  },
  "金币": {
-  "tw": "金幣",
-  "en": "Gold",
-  "ja": "ゴールド",
-  "ko": "골드"
+  "en": "Gold"
  },
  "金枪鱼罐头": {
-  "tw": "鮪魚罐頭",
-  "en": "Canned Tuna",
-  "ja": "ツナ缶",
-  "ko": "참치 통조림"
+  "en": "Canned Tuna"
  },
  "钢铁块": {
-  "tw": "鋼鐵塊",
-  "en": "Steel ingot",
-  "ja": "鋼鉄のインゴット",
-  "ko": "강철괴"
+  "en": "Steel ingot"
  },
  "铁假面": {
-  "tw": "鐵面具",
-  "en": "Iron Mask",
-  "ja": "鉄仮面",
-  "ko": "철가면"
+  "en": "Iron Mask"
  },
  "铜块": {
-  "tw": "銅塊",
-  "en": "Copper ingot",
-  "ja": "銅のインゴット",
-  "ko": "동괴"
+  "en": "Copper ingot"
  },
  "铜矿石": {
-  "tw": "銅礦石",
-  "en": "Copper ore",
-  "ja": "銅鉱石",
-  "ko": "동광석"
+  "en": "Copper ore"
  },
  "镜中之战": {
-  "tw": "鏡中之戰",
-  "en": "Mirror Wars",
-  "ja": "鏡戦争",
-  "ko": "거울전쟁"
+  "en": "Mirror Wars"
  },
  "闪闪铁板虾": {
-  "tw": "閃耀西班牙蒜味蝦",
-  "en": "Shiny Gambas",
-  "ja": "シャイニーガンバス",
-  "ko": "샤이니 감바스"
+  "en": "Shiny Gambas"
  },
  "雪之歌": {
-  "tw": "雪之歌",
-  "en": "Song of Snow",
-  "ja": "雪の唄",
-  "ko": "눈의 노래"
+  "en": "Song of Snow"
  },
  "霍尔蒙克斯": {
-  "tw": "霍爾蒙克斯",
-  "en": "Homunculus",
-  "ja": "ホムンクルス",
-  "ko": "호문쿨루스"
+  "en": "Homunculus"
  },
  "香草牛排": {
-  "tw": "香草牛排",
-  "en": "Herb Steak",
-  "ja": "ハーブステーキ",
-  "ko": "허브 스테이크"
+  "en": "Herb Steak"
  },
  "魅惑粉末": {
-  "tw": "魅惑粉末",
-  "en": "Charm Powder",
-  "ja": "魅惑の粉",
-  "ko": "매혹의 가루"
+  "en": "Charm Powder"
  },
  "鱼子酱蛋包饭": {
-  "tw": "魚子醬蛋包飯",
-  "en": "Caviar Omelette",
-  "ja": "キャビアオムレツ",
-  "ko": "캐비어 오믈렛"
+  "en": "Caviar Omelette"
  },
  "鲁的迷宫": {
-  "tw": "魯的迷宮",
-  "en": "Rou's Labyrinth",
-  "ja": "ルゥの迷路",
-  "ko": "루의 미로"
+  "en": "Rou's Labyrinth"
  },
  "鸡蛋": {
-  "tw": "雞蛋",
-  "en": "Egg",
-  "ja": "卵",
-  "ko": "계란"
+  "en": "Egg"
  },
  "黄油": {
-  "tw": "奶油",
-  "en": "Butter",
-  "ja": "バター",
-  "ko": "버터"
+  "en": "Butter"
  },
  "黄金罗勒": {
-  "tw": "黃金羅勒",
-  "en": "Golden Basil",
-  "ja": "黄金バジル",
-  "ko": "황금 바질"
+  "en": "Golden Basil"
  },
  "黄铜块": {
-  "tw": "黃銅塊",
-  "en": "Brass ingot",
-  "ja": "黄銅のインゴット",
-  "ko": "황동괴"
+  "en": "Brass ingot"
  },
  "黑羽毛": {
-  "tw": "黑羽毛",
-  "en": "Black Feather",
-  "ja": "黒い羽根",
-  "ko": "검은 깃털"
+  "en": "Black Feather"
  },
  "三角美乃滋饭团": {
-  "tw": "三角美乃滋飯糰",
-  "en": "Triangle Mayo Rice Ball",
-  "ja": "ツナマヨおにぎり",
-  "ko": "삼각마요 주먹밥"
+  "en": "Triangle Mayo Rice Ball"
  },
  "炸三文鱼便当": {
-  "tw": "炸鮭魚便當",
-  "en": "Salmon Cutlet Lunchbox",
-  "ja": "サーモンカツ弁当",
-  "ko": "연어 커틀릿 도시락"
+  "en": "Salmon Cutlet Lunchbox"
  },
  "美丽无望": {
-  "tw": "不可能的美麗",
-  "en": "Beauty Impossible",
-  "ja": "ビューティ・インポッシブル",
-  "ko": "뷰티 임파서블"
+  "en": "Beauty Impossible"
  },
  "夏日骑士": {
-  "tw": "夏天騎士",
-  "en": "Summer Knight",
-  "ja": "サマーナイト",
-  "ko": "서머 나이트"
+  "en": "Summer Knight"
  },
  "恶梦之冬": {
-  "tw": "夢靨冬季",
-  "en": "Nightmare Winter",
-  "ja": "ナイトメア・ウィンター",
-  "ko": "나이트메어 윈터"
+  "en": "Nightmare Winter"
  },
  "海滨天使": {
-  "tw": "海邊天使",
-  "en": "Beachside Angel",
-  "ja": "ビーチサイド・エンジェル",
-  "ko": "비치사이드 엔젤"
+  "en": "Beachside Angel"
  },
  "记忆边缘": {
-  "tw": "記憶邊緣",
-  "en": "Memory's Edge",
-  "ja": "Memory's Edge",
-  "ko": "메모리즈 엣지"
+  "en": "Memory's Edge"
  },
  "戏水女王": {
-  "tw": "戲水女王",
-  "en": "Splash Queen",
-  "ja": "スプラッシュ・クイーン",
-  "ko": "스플래시 퀸"
+  "en": "Splash Queen"
  }
 }

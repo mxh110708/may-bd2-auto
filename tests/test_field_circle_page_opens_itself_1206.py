@@ -11,7 +11,7 @@ round by 艾琳 (+60 s).
 
 Now the page that opened by itself is used, after the click walk, the key
 steps, and the area-map walk alike.  简中 page (the live one) and 繁中 page
-(Leo's ch8 移動魔法陣) both; fields and area maps never count as the page.
+(Leo's ch8 移动魔法阵) both; fields and area maps never count as the page.
 """
 
 import unittest

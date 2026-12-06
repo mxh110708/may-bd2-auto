@@ -1,7 +1,7 @@
 """快速狩猎 MAX after the 2026-12-03 game update.
 
-Past 20 hunts the dialog shows one more line (每次進行20次狩獵，如果在進行
-途中結束遊戲，將歸還未使用的白飯) and grows both ways: the 狩獵 ●cost button
+Past 20 hunts the dialog shows one more line (每次进行20次狩猎，如果在进行
+途中结束游戏，将归还未使用的白饭) and grows both ways: the 狩猎 ●cost button
 text moved from y 768-796 to 796-824.  The cost band 764-805 cut it, the
 cost read empty and 快速狩猎 cancelled every MAX run (Leo's 4K PC, 繁中,
 12-03: 「消耗 None 超过或无法核对免费数量 180，取消」; nothing spent).
@@ -17,7 +17,6 @@ import cv2
 import numpy as np
 
 from src.tasks.quick_hunt import QUICK_HUNT_START_ROI, quick_hunt_cost
-from src.utils import game_text
 
 try:
     from onnxocr.onnx_paddleocr import ONNXPaddleOcr
@@ -45,7 +44,7 @@ def cost_in(frame, roi):
     crop = frame[round(top * height) : round(bottom * height), round(left * width) : round(right * width)]
     crop = cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
     found = _ENGINE.ocr(crop)[0] or []
-    text = " ".join(game_text.to_tool_text(str(item[1][0]), True) for item in found)
+    text = " ".join(str(item[1][0]) for item in found)
     return quick_hunt_cost(text)
 
 

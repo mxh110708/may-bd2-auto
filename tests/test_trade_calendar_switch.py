@@ -1,7 +1,7 @@
 """The sale table changes with the game's 2026-11-19 update.
 
-Leo 2026-11-10: 「如果今天更新 賣的部分先維持舊的直到19號」 and
-「19號之後我希望出售日曆可以自動換成新的」.  Both tables are bundled; the sale
+Leo 2026-11-10: 「如果今天更新 卖的部分先维持旧的直到19号」 and
+「19号之后我希望出售日历可以自动换成新的」.  Both tables are bundled; the sale
 date picks one, and the saved per-day ticks follow the table in use.
 """
 
@@ -316,7 +316,7 @@ class SheetOfThe19thTest(unittest.TestCase):
 
     def test_the_sushi_is_read_from_the_繁中_name(self):
         entry = next(e for e in bundled_sale_days(AFTER)[22] if e.item == "三文鱼芥末寿司")
-        self.assertIn("鮭魚芥末壽司", entry.aliases)
+        self.assertIn("鲑鱼芥末寿司", entry.aliases)
 
 
 if __name__ == "__main__":

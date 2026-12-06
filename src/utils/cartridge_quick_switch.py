@@ -14,7 +14,7 @@ QUICK_SWITCH_SEARCH_REGIONS = (
     (0.16, 0.08, 0.24, 0.19),
 )
 
-# Leo 10-11 「你一開始有認到四次為什麼不點」: two agreeing frames are enough
+# Leo 10-11 「你一开始有认到四次为什么不点」: two agreeing frames are enough
 # to press the quick-switch button; waiting for a one-second window let a
 # passing chef hide it and the search gave up (clone 一键日常, 格鲁菲餐厅).
 QUICK_SWITCH_STABLE_FRAMES = 2

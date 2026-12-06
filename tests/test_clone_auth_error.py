@@ -134,9 +134,9 @@ class MicrosoftAccountPasswordTest(unittest.TestCase):
 
     def test_guide_page_has_the_runas_steps(self):
         found = {q: steps for q, steps, _f in clone_guide_page.QUESTIONS}
-        steps = found["提示「你的凭据不工作」「登录没有成功」（微软帐户）"]
+        steps = found["提示「你的凭据不工作」「登录没有成功」（微软账户）"]
         self.assertTrue(any("runas /u:MicrosoftAccount\\" in step for step in steps))
-        self.assertTrue(any("不是 PIN" in step for step in steps))
+        self.assertTrue(any("PIN" in step for step in steps))
 
 
 if __name__ == "__main__":

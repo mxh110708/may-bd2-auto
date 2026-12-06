@@ -112,12 +112,12 @@ def next_text(now: datetime | None = None) -> tuple[str, str]:
 
 
 def account_label(account_id: str) -> str:
-    """A 帳號's name for a report, 「当前账号」 when unknown."""
+    """A 帐号's name for a report, 「当前账号」 when unknown."""
     return _account_name(account_id) or t("当前账号")
 
 
 def _account_name(account_id: str) -> str:
-    """The name of the 帳號 a slot runs ('' for the current one or one gone)."""
+    """The name of the 帐号 a slot runs ('' for the current one or one gone)."""
     if not account_id:
         return ""
     from src.ui.shell.accounts_ui import display_name
@@ -149,7 +149,7 @@ _watch_started: float | None = None
 def report_failure(note: str) -> None:
     """A scheduled start that never became a run still ends in a report.
 
-    Leo 2026-10-22: 「設定好定時就不管他 … 有問題也要說」: the 跑完通知
+    Leo 2026-10-22: 「设定好定时就不管他 … 有问题也要说」: the 跑完通知
     (run_report.finish) and the 结算 page read it like any other run.
     """
     from src.tasks import run_report
@@ -169,7 +169,7 @@ def report_failure(note: str) -> None:
 def before_start(tasks: list[str] | None = None, item_settings: dict | None = None) -> bool:
     """Checks before a scheduled 一键日常; False when it cannot run (reported).
 
-    ``tasks``: the slot's own items (None = the 帳號's ticks);
+    ``tasks``: the slot's own items (None = the 帐号's ticks);
     ``item_settings``: their settings for this run only."""
     if scheduled_start.screen_locked():
         report_failure(LOCKED_NOTE)
@@ -296,7 +296,7 @@ class DayChip(QAbstractButton):
         self.setFixedSize(self.chip_width(self.font()), self.SIZE)
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.NoFocus)
-        # The colour slides between off and on (Leo 2026-10-22 「加一點小動效」).
+        # The colour slides between off and on (Leo 2026-10-22 「加一点小动效」).
         self._fill = motion.Tween(self, self.update, 160, 1.0 if on else 0.0)
         self.toggled.connect(lambda checked: self._fill.go(1.0 if checked else 0.0))
 
@@ -463,7 +463,7 @@ def _card_parts(item) -> tuple:
 
 
 def account_ticks(account_id: str) -> set[str]:
-    """What the 帳號 has ticked: the current one's from 一键日常 itself."""
+    """What the 帐号 has ticked: the current one's from 一键日常 itself."""
     items = _batch_items()
     if not account_id or account_id == accounts.current_id():
         return {item.key for item in items if item.included}
@@ -472,7 +472,7 @@ def account_ticks(account_id: str) -> set[str]:
 
 
 class _AccountPill(QAbstractButton):
-    """One 帳號 to pick in :class:`TaskPickDialog`: picture and name in a
+    """One 帐号 to pick in :class:`TaskPickDialog`: picture and name in a
     pill; ``None`` is 「当前账号」."""
 
     HEIGHT = 36
@@ -492,7 +492,7 @@ class _AccountPill(QAbstractButton):
         avatar = Avatar(self.HEIGHT - 10)
         shown = account or accounts.current()
         if colour is not None:
-            # On the week calendar: the 帳號's own colour and number.
+            # On the week calendar: the 帐号's own colour and number.
             avatar.set_colour(colour)
             avatar.set_letter(shown.id)
         avatar.set_account(shown)
@@ -530,7 +530,7 @@ class _AccountPill(QAbstractButton):
 
 
 class _Gear(QAbstractButton):
-    """A small settings gear beside a task (Leo 2026-10-29 「齒輪太大沒質感」):
+    """A small settings gear beside a task (Leo 2026-10-29 「齿轮太大没质感」):
     a thin grey icon, a soft circle on hover, violet with a dot once the
     slot has its own settings for the task."""
 
@@ -573,10 +573,10 @@ class _Gear(QAbstractButton):
 
 
 class TaskPickDialog(Floating):
-    """What one slot runs, in a window of its own (Leo 2026-10-29 「也要選擇
-    該時段進行的任務」「跳出視窗 選擇」): which 帳號 (YES-BD2 #64, only with
-    two or more), and the slot's own ticks, starting from that 帳號's (Leo
-    2026-10-29 「按帳號勾選不要 全選全不選用打勾的 放上面」)."""
+    """What one slot runs, in a window of its own (Leo 2026-10-29 「也要选择
+    该时段进行的任务」「跳出视窗 选择」): which 帐号 (YES-BD2 #64, only with
+    two or more), and the slot's own ticks, starting from that 帐号's (Leo
+    2026-10-29 「按帐号勾选不要 全选全不选用打勾的 放上面」)."""
 
     PANEL_WIDTH = 560
     COLUMNS = 2
@@ -585,7 +585,7 @@ class TaskPickDialog(Floating):
         super().__init__(parent)
         self._known = list(known or [])
         ids = [account.id for account in self._known]
-        # A 帳號 deleted since runs the current one, and shows so here.
+        # A 帐号 deleted since runs the current one, and shows so here.
         self._account = slot.account if slot.account in ids else ""
         column = self.column
         head = hbox(None, (0, 0, 0, 0), 12)
@@ -599,8 +599,8 @@ class TaskPickDialog(Floating):
         head.addLayout(titles, 1)
         column.addLayout(head)
 
-        # Two parts, each under its own heading (Leo 2026-10-29 「帳號那邊
-        # 排的不好」): which 帳號, as pills like the 帳號 switch; then items.
+        # Two parts, each under its own heading (Leo 2026-10-29 「帐号那边
+        # 排的不好」): which 帐号, as pills like the 帐号 switch; then items.
         self.pills: list[_AccountPill] = []
         if self._known:
             column.addWidget(Text("账号", "h3"))
@@ -623,7 +623,7 @@ class TaskPickDialog(Floating):
         self.every = CheckBox("全选")
         self.every.toggled.connect(self._tick_all)
         column.addWidget(self.every)
-        # Until a box is touched, the ticks follow the 帳號 picked above.
+        # Until a box is touched, the ticks follow the 帐号 picked above.
         self._follow = slot.tasks is None
 
         self.items = _batch_cards()
@@ -679,7 +679,7 @@ class TaskPickDialog(Floating):
         self._account = account_id
         self._show_account()
         if self._follow:
-            ticked = account_ticks(account_id)  # that 帳號's own ticks
+            ticked = account_ticks(account_id)  # that 帐号's own ticks
             for item, box in zip(self.items, self.boxes):
                 box.set_checked_quietly(_card_on(item, ticked))
             self._count()
@@ -726,7 +726,7 @@ class TaskPickDialog(Floating):
         self.ok.setEnabled(any(box.isChecked() for box in self.boxes))
 
     def account(self) -> str:
-        """The 帳號 picked ("" = the current one)."""
+        """The 帐号 picked ("" = the current one)."""
         return self._account
 
     def item_settings(self) -> dict[str, dict]:
@@ -795,8 +795,8 @@ def slot_task(task, own: dict):
 
 
 class ItemSettingsDialog(Floating):
-    """One item's settings for one 定时启动 slot (Leo 2026-10-29 「鏡中之戰也
-    可以選倍數那些」): the same form as its own page, kept with the slot."""
+    """One item's settings for one 定时启动 slot (Leo 2026-10-29 「镜中之战也
+    可以选倍数那些」): the same form as its own page, kept with the slot."""
 
     PANEL_WIDTH = 520
 

@@ -4,7 +4,7 @@ The fight's taps and drags (and the sale list's) move the real cursor with
 posted clicks, so the player's own mouse must not move it meanwhile.  That
 was Windows' BlockInput, which also swallowed every key and every press on
 the in-game status bar: 暂停 there had to be pressed several times (Leo's 4K
-2026-10-28 16:29 「按好幾次才有反應」「你不應該鎖住暫停 最少要給一點反饋」).
+2026-10-28 16:29 「按好几次才有反应」「你不应该锁住暂停 最少要给一点反馈」).
 
 Now only the player's mouse is held, in the takeover monitor's mouse hook
 (src/tasks/takeover.py): moves and presses are kept off the game, keys pass
@@ -12,7 +12,7 @@ Now only the player's mouse is held, in the takeover monitor's mouse hook
 button's press.  Without the hook (not started, the 桌面分身) the caller
 falls back to BlockInput.
 
-Leo 2026-12-04 (「只改遊戲外」): the player may use the PC while a run goes on.
+Leo 2026-12-04 (「只改游戏外」): the player may use the PC while a run goes on.
 The same hook notes when the player last moved or pressed the mouse
 (``note_player_mouse``); a press waits until the mouse has stood still for
 QUIET_SECONDS (``mouse_quiet``), the way 推剧情 does (main_story/borrow.py),

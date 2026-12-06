@@ -155,7 +155,7 @@ class CalendarEntry:
     reserve: int = 0
     # The amount left after selling may lie in [keep_low, keep_high] instead
     # of the usual [reserve, reserve + slack] (slimes: Leo 2026-11-10
-    # 「留20000個 拉完條 -5%~+10% 都可以」).  None = the usual range.
+    # 「留20000个 拉完条 -5%~+10% 都可以」).  None = the usual range.
     keep_low: int | None = None
     keep_high: int | None = None
     # 史莱姆 / 招募契约书: an account asset sold by the player's own keep setting,
@@ -173,7 +173,7 @@ class NavigationResult:
     map_page_mode: MapPageMode = MapPageMode.UNKNOWN
     # A field battle met at the start of the step was run from and the step
     # stopped there: the map it stands on is to be cleared first (Leo
-    # 2026-11-18 「撞怪後 逃跑 然後清怪」).
+    # 2026-11-18 「撞怪后 逃跑 然后清怪」).
     fled_battle: bool = False
 
 
@@ -231,8 +231,8 @@ STORY_COLLECTION_MAPS = {
     15: ("科库托斯研究设施", "血刻印量产设施", "重要保管区域"),
     16: ("迪尔索特港口城市", "迪尔索特黑市", "黑市深处"),
     17: ("古代遗迹前哨基地", "试炼之路", "封印祭坛"),
-    # Leo 2026-10-10: the safe area too, from 艾琳 ("艾琳到安全區 走到戰鬥一
-    # 傳送到戰鬥二"), with the two battle maps that hold resources (09-30:
+    # Leo 2026-10-10: the safe area too, from 艾琳 ("艾琳到安全区 走到战斗一
+    # 传送到战斗二"), with the two battle maps that hold resources (09-30:
     # 战斗Ⅰ and 战斗Ⅲ).  暗黑神殿 has no teleport circle: its 圣域 exit is
     # walked (WALK_LABEL_EDGES); back from 圣域 by 艾琳 (TOWN_NAV_ENTRIES).
     # The teleport map has 10 pages (live 2K): 安全 科库托斯暗黑神殿, 安全
@@ -255,14 +255,14 @@ SUPPRESS_ONLY_VERIFIED_CARD_IDS = frozenset({"Q_sp6", "Q_sp18"})
 ABSORB_ONLY_VERIFIED_CARD_IDS = frozenset({"Q_ep2"})
 # What a suppress-only card's 吸取 badge still shows when the card is done
 # (Leo 2026-10-20, his card bar: 第6章 压制 ticked and 吸取 「2」 = done for
-# the week, 「第六章跑過就是我現在這個狀態 所以不要再跑」; both ticked is done
+# the week, 「第六章跑过就是我现在这个状态 所以不要再跑」; both ticked is done
 # too).  Another number there means a map is still left.
 ABSORB_LEFT_WHEN_DONE = {"Q_sp6": 2}
 # Snow cards: a used skill icon still reads bright on the white ground
 # (2K 2026-10-20, 第13章 记忆裂缝/华特波尔雪山/华特波尔镇: grey icons 0.81-0.83
 # against 0.58-0.61 elsewhere), so waiting for grey cost ~12 s a skill.
 # There the game's success toast is the proof and the count is checked
-# later (Leo 2026-10-21 「只有雪山這樣 其他不用改」).
+# later (Leo 2026-10-21 「只有雪山这样 其他不用改」).
 SNOW_CARD_IDS = frozenset({"Q_sp13"})
 
 
@@ -339,39 +339,39 @@ CIRCLE_EXIT_WALKS = {
 # 狩猎场, else 艾琳, for every card: navigator_constants).  Chapter 14 (11 s):
 # 左侧回廊's menu lists 艾琳.  Walking to its circle from the 中央回廊 side got
 # the character expelled by the 光明监视者 in the route test, which presses no
-# skills; Leo: "先壓制就不會碰到怪了", then "傳送艾琳比較穩 那就先傳艾琳".
+# skills; Leo: "先压制就不会碰到怪了", then "传送艾琳比较稳 那就先传艾琳".
 # Character card 3: 禁闭室's menu lists 艾琳 and no 狩猎场 (live 4K
 # 2026-10-03); 艾琳 also keeps the way back clear of 战斗Ⅰ's patrol.
 TOWN_NAV_ENTRIES = {
     "Q_sp14": "艾琳",
     "Q_cp3": "艾琳",
     # Chapter 18: 圣域 -> 艾琳 in 暗黑神殿 (free, live 4K 2026-10-10; Leo:
-    # "戰鬥二開始就 傳送到戰鬥一 然後 傳回艾琳").
+    # "战斗二开始就 传送到战斗一 然后 传回艾琳").
     "Q_sp18": "艾琳",
     # Event cards without a teleport circle (Leo 2026-10-09).
     **{card_id: "艾琳" for card_id in ("Q_ep1", "Q_ep3", "Q_ep5", "Q_ep7")},
 }
 # Cards whose town NPC trip always ends in the town: a confirmed ≡-menu trip
 # there is the arrival, no area-map name read after it.  Chapter 18 (Leo
-# 2026-11-05 「那張圖就是傳回艾琳 就一定是在神殿」「你傳到艾琳就一定在神殿 然後
-# 就可以繼續跑圖了」): a player's 回主城 failed after the trip, and the last
+# 2026-11-05 「那张图就是传回艾琳 就一定是在神殿」「你传到艾琳就一定在神殿 然后
+# 就可以继续跑图了」): a player's 回主城 failed after the trip, and the last
 # fallback teleported to 暗黑神殿, which has no circle.
 NPC_TRIP_IS_TOWN_CARD_IDS = frozenset({"Q_sp18"})
 # Restarts (a start on any map but the first or last, or a failed move) go to
 # the town through this ≡-menu entry first, even when standing on a circle.
-# Character card 3 (Leo 2026-10-03: "如果一開始 玩家在戰鬥一 或者 三 就先傳回艾琳
-# 然後再走去魔法陣繼續").
+# Character card 3 (Leo 2026-10-03: "如果一开始 玩家在战斗一 或者 三 就先传回艾琳
+# 然后再走去魔法阵继续").
 RESTART_NAV_ENTRIES = {
     "Q_cp3": "艾琳",
-    # Chapter 18 (Leo 2026-10-10: "在其他地方就 先傳回艾琳").
+    # Chapter 18 (Leo 2026-10-10: "在其他地方就 先传回艾琳").
     "Q_sp18": "艾琳",
     # Event cards: too close to an exit to click it -> 艾琳, then the exit
-    # (Leo 2026-10-09: "人物和傳送點貼太近有時候不好點 那就直接傳送回艾琳").
+    # (Leo 2026-10-09: "人物和传送点贴太近有时候不好点 那就直接传送回艾琳").
     **{card_id: "艾琳" for card_id in ("Q_ep1", "Q_ep3", "Q_ep5", "Q_ep7")},
 }
 # Cards whose patrol catch is left alone: the game reloads the map and walks
 # on by itself, so the exit walk keeps waiting instead of clicking again
-# (Leo 2026-10-03, card 3's 墨镜大叔: "最好方法就是不處理 放著總會過的").
+# (Leo 2026-10-03, card 3's 墨镜大叔: "最好方法就是不处理 放著总会过的").
 RESUMING_WALK_CARD_IDS = frozenset(
     # Event-card walks are long (Memory Edge 40 s with a field battle on
     # the way, live 4K 2026-10-09): wait for the walk to end.
@@ -387,8 +387,8 @@ LAST_MAP_THEN_TOWN_CARD_IDS = frozenset({"Q_cp3"})
 # through the middle maps -> town, and may leave the town by its ≡-menu row
 # (COVERED_CIRCLE_NAV_ENTRIES) when the area map still shows no circle.  Leo
 # 2026-11-11, 第16章: the town's circle can hide under a name or the inn; the
-# inn is its own map with its own circle; 「從戰鬥二倒回來比較順」; 「這方法僅限
-# 傳艾琳後 地圖辨識不出傳送陣 才這樣做」.
+# inn is its own map with its own circle; 「从战斗二倒回来比较顺」; 「这方法仅限
+# 传艾琳后 地图辨识不出传送阵 才这样做」.
 TOWN_THEN_LAST_CARD_IDS = frozenset({"Q_sp16"})
 # How long such a walk may keep going, catches included (Leo: 60 s); a
 # screen still for STUCK_SECONDS ends it sooner (Leo 2026-10-14).
@@ -520,7 +520,7 @@ EVENT_CARD_NAMES = {
 }
 EVENT_COLLECTION_TARGETS = {
     1: (
-        # 繁中 names the map 泳池派對 (spelled like a costume, kept as is): 泳池派对 too.
+        # 繁中 names the map 泳池派对 (spelled like a costume, kept as is): 泳池派对 too.
         CollectionMapTarget(_MAIN, "泳池派对场", aliases=("泳池派对",)),
         CollectionMapTarget(_BATTLE_1, "派对会场角落"),
     ),
@@ -559,7 +559,7 @@ WALKED_EVENT_CARD_IDS = frozenset({"Q_ep1", "Q_ep3", "Q_ep5", "Q_ep7"})
 # closes, as WALK_EDGES; a spot may open the small list of what stands
 # there (战斗区 / 旅馆 / 艾琳...), whose 战斗区 / 安全区 row then starts the
 # walk (navigator_sandbox._click_exit_picker).  Standing on the exit itself
-# the spot often does nothing (Leo: 太近不好點): the failed move restarts
+# the spot often does nothing (Leo: 太近不好点): the failed move restarts
 # from 艾琳 (RESTART_NAV_ENTRIES), from where the spot works (live 4K
 # 2026-10-09, cards 1 and 3).
 EVENT_WALK_EDGES = {
@@ -662,7 +662,7 @@ RECIPE_TEMPLATES = {
 }
 COOKING_RECIPE_TEMPLATES.update(RECIPE_TEMPLATES)
 
-# 「額外料理」 (Leo 2026-11-10): dishes the game's 2026-11-19 update starts
+# 「额外料理」 (Leo 2026-11-10): dishes the game's 2026-11-19 update starts
 # selling at ↑120%.  Lowest priority: cooked after everything else, each one
 # can be unticked.  They are old recipes, so the cards were cut from Leo's own
 # cooking list (2560x1440, 2026-11-10) at the other cards' size.  The seventh,

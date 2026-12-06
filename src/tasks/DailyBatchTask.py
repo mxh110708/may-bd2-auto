@@ -45,7 +45,7 @@ SHUTDOWN_COUNTDOWN_SECONDS = 60
 # with no failure (off by default); the tool says so once after the update.
 CLOSE_GAME_KEY = "完成日常后关闭游戏"
 CLOSE_GAME_NOTICE_KEY = "_关闭游戏新设定提示"
-# A player asked (2026-11-02, Leo 「讓他選擇」): close the game when the run
+# A player asked (2026-11-02, Leo 「让他选择」): close the game when the run
 # ends even if some item failed.  The old rule stays the default.
 CLOSE_GAME_WHEN_KEY = "关闭游戏时机"
 CLOSE_WHEN_CLEAN = "全部成功才关"
@@ -55,7 +55,7 @@ CLOSE_WHEN_OPTIONS = (CLOSE_WHEN_CLEAN, CLOSE_WHEN_ALWAYS)
 # ends the clone (game and tool with it) when done; same 什么时候关 choice.
 # Off by default; does nothing for a run on the player's own desktop.
 CLOSE_CLONE_KEY = "完成日常后关闭分身"
-# Leo 2026-11-08 「像玩家直接關閉視窗那樣 關遊戲 或是 在桌面程式端重開」: the
+# Leo 2026-11-08 「像玩家直接关闭视窗那样 关游戏 或是 在桌面程式端重开」: the
 # same two ways the clone window's X offers.
 CLOSE_CLONE_HOW_KEY = "关闭分身方式"
 # A player asked (2026-11-16, Leo forwarded it): 打开就自动跑日常 can run in
@@ -75,14 +75,14 @@ CLOSE_CLONE_NOTE = "跑完了，照设定关闭桌面分身"
 CLOSE_CLONE_DELAY_SECONDS = 5.0
 # 定时启动 (首页) likewise (Leo 2026-10-22, release handover: 「新功能要跳窗」).
 SCHEDULE_NOTICE_KEY = "_定时启动新设定提示"
-# 游戏里显示执行状态 (设置) likewise (Leo 2026-10-28 「預設關閉 但是更新後要提示用戶
-# 這裡可以開啟」).
+# 游戏里显示执行状态 (设置) likewise (Leo 2026-10-28 「预设关闭 但是更新后要提示用户
+# 这里可以开启」).
 STATUS_BAR_NOTICE_KEY = "_游戏状态条新设定提示"
 CLOSE_GAME_NOTE = "全部做完了，照设定关闭了游戏"
 CLOSE_GAME_FAILED_NOTE = "全部做完了，但游戏没能关掉，请自己关闭"
 CLOSE_GAME_AFTER_FAIL_NOTE = "跑完了（有几项失败），照设定关闭了游戏"
 CLOSE_GAME_AFTER_FAIL_FAILED_NOTE = "跑完了，但游戏没能关掉，请自己关闭"
-# Leo 2026-10-21 「這次新增兩個功能 更新上去和以前一樣 要跳窗告訴用戶」: a
+# Leo 2026-10-21 「这次新增两个功能 更新上去和以前一样 要跳窗告诉用户」: a
 # player from before 救赎之塔 and 亲密度谈心 is shown them once.
 NEW_DAILIES = ("救赎之塔", "亲密度谈心")
 NEW_DAILIES_NOTICE_KEY = "_救赎之塔亲密度新功能提示"
@@ -162,8 +162,8 @@ class DailyBatchChild:
     weekly: bool = False
 
 
-# The item whose 一键进行 does the free 抽抽乐 (Leo 12-03 「我用了新帳號測試了
-# 點一鍵進行 也會抽抽樂 所以抽抽樂也可以移除了」): 爛装 after it looks at the
+# The item whose 一键进行 does the free 抽抽乐 (Leo 12-03 「我用了新帐号测试了
+# 点一键进行 也会抽抽乐 所以抽抽乐也可以移除了」): 烂装 after it looks at the
 # new 「!」 gear first.
 GACHA_CHILD_KEY = "快速狩猎"
 GUILD_CHILD_KEY = "公会、小屋、酒馆"
@@ -171,11 +171,11 @@ GUILD_CHILD_KEY = "公会、小屋、酒馆"
 GUILD_SETTLE_STEPS = ("执行一键收菜", "执行游戏内容奖励")
 
 DAILY_BATCH_CHILDREN = (
-    # Order (Leo 2026-12-03 「你沒有抽抽樂 怎麼強化分解爛裝」, then 「每日結算
-    # 先好了 而且你怎麼又把爛裝分解排在抽抽樂前面」): the 每日结算 card first
+    # Order (Leo 2026-12-03 「你没有抽抽乐 怎么强化分解烂装」, then 「每日结算
+    # 先好了 而且你怎么又把烂装分解排在抽抽乐前面」): the 每日结算 card first
     # (快速狩猎's 一键进行 with the free 抽抽乐) and 公会签到, so the gear it
     # gives is
-    # there for 爛装 later; then the battles, 爛装 on all that gear, 精炼 on
+    # there for 烂装 later; then the battles, 烂装 on all that gear, 精炼 on
     # what it gave, the other mission items, and 任务奖励 (the card's last
     # item) after all of them so every mission of the run is claimed; then
     # 通行证 (it needs the missions claimed), mail, 活动, and the map run.
@@ -185,11 +185,11 @@ DAILY_BATCH_CHILDREN = (
     DailyBatchChild(GACHA_CHILD_KEY, QuickHuntTask),
     # 2026-12-03 game update: 每日结算's 游戏内容奖励 hands out the 派遣 and
     # 广场女神像 rewards, so the square walk is gone from the daily run (Leo
-    # 12-03 「所以以後不用等小精靈派遣 也不用去領女神像了」); 广场女神像
+    # 12-03 「所以以后不用等小精灵派遣 也不用去领女神像了」); 广场女神像
     # stays as a task of its own.  一键进行 does 收菜, 内容奖励 and 常客 too
-    # (Leo 12-03 「裡面的 公會酒館 常客 已經可以都拿掉了」): 常客圣石 is no
+    # (Leo 12-03 「里面的 公会酒馆 常客 已经可以都拿掉了」): 常客圣石 is no
     # longer an item, and 公会、小屋、酒馆 is its own small card 公会签到,
-    # on by default, outside 每日结算 (「把工會簽到拆出來一個小卡 預設打開」).
+    # on by default, outside 每日结算 (「把工会签到拆出来一个小卡 预设打开」).
     DailyBatchChild(GUILD_CHILD_KEY, DailyTask),
     DailyBatchChild("自动PVP", PVPTask),
     DailyBatchChild("活动每日战斗", EventBattleTask),
@@ -200,11 +200,11 @@ DAILY_BATCH_CHILDREN = (
     DailyBatchChild("末日之书", DoomBookTask, weekly=True),
     # On the gear the 抽抽乐 and the battles above just gave.
     DailyBatchChild("低星装备强化分解", JunkGearTask),
-    # After 爛装: refines with what the dismantling gave.  Out of the daily run
-    # on 12-03 (Leo 「現在不需要每日精煉了」), back on 12-04 (Leo 「然後把每日
-    # 煉製加回來」).
+    # After 烂装: refines with what the dismantling gave.  Out of the daily run
+    # on 12-03 (Leo 「现在不需要每日精炼了」), back on 12-04 (Leo 「然后把每日
+    # 炼制加回来」).
     DailyBatchChild("每日精炼一次", DailyRefineTask),
-    # After 爛装, so the gear just made is never dismantled.
+    # After 烂装, so the gear just made is never dismantled.
     DailyBatchChild("制作装备", CraftGearTask, weekly=True),
     # Leo 2026-10-21: LV20 costumes talked up to 15/15, three talks a day below.
     DailyBatchChild("亲密度谈心", AffinityTalkTask),
@@ -221,7 +221,7 @@ DAILY_BATCH_CHILDREN = (
     # Weekly progress, spread over the days: at most 7 cards a day.  Last of
     # all, after the mail (Leo 2026-10-03), so the long run never holds up
     # the daily rewards.
-    # 人气投票 (12-03 to about 12-30, Leo 「最後面多一個人氣投票 … 只要點領取就好」):
+    # 人气投票 (12-03 to about 12-30, Leo 「最后面多一个人气投票 … 只要点领取就好」):
     # its 投票券任务 count today's missions, 镜中之战 and 料理, so after all
     # the daily items; before the long map run, which it does not need.  It
     # ends at once when the home screen has no 人气投票 icon any more.
@@ -235,7 +235,7 @@ MAP_CHILD_KEY = "每周跑图"
 # 镜中之战 in 背景模式 (Leo 2026-12-05) goes on at 主页 while the next items
 # run.  Before these items (they count today's 镜中之战 once it is finished)
 # and at the end, one look: its result is opened only when the icon says 完成
-# (Leo 「要看到完成才點開 不然都不用管」); nothing is waited for.
+# (Leo 「要看到完成才点开 不然都不用管」); nothing is waited for.
 PVP_FINISH_BEFORE_KEYS = ("领取任务奖励", "领取人气投票")
 # The 每日结算 card's items (src.ui.shell.data.SETTLE_PARTS): one switch.
 SETTLE_CHILD_KEYS = (GACHA_CHILD_KEY, "领取任务奖励")
@@ -279,7 +279,7 @@ class ChildBatchTask(BaseTask):
         self.name = self.batch_label
         self.description = (
             "按顺序执行已开启的每日结算（快速狩猎和一键进行，抽抽乐、收菜、常客一起领）、公会签到、PVP、活动战斗、救赎之塔、"
-            "末日之书、烂装分解、精炼、制作装备、谈心、跑商，再领任务奖励、通行证和邮件。"
+            "末日之书、低星装备强化分解、精炼、制作装备、谈心、跑商，再领任务奖励、通行证和邮件。"
         )
         self.icon = FluentIcon.COMPLETED
         self.group_name = "日常/周常"
@@ -548,7 +548,7 @@ class ChildBatchTask(BaseTask):
                 self._record_stopped_progress()
                 raise
             except Exception:
-                # The tool itself broke off (Leo 2026-11-02 「跑程式失敗」):
+                # The tool itself broke off (Leo 2026-11-02 「跑程式失败」):
                 # 跑失败也关 still closes the game before the error goes on.
                 self._maybe_close_game_after_failures()
                 self._maybe_shutdown_after_failures()
@@ -565,7 +565,7 @@ class ChildBatchTask(BaseTask):
         slot = getattr(self, "_slot_ticks", None)
         if key in SETTLE_CHILD_KEYS:
             # One switch for the 每日结算 card: 一键进行 needs every row (Leo
-            # 2026-12-03 「沒有全開 就不能點一鍵了」).  An item switched off
+            # 2026-12-03 「没有全开 就不能点一键了」).  An item switched off
             # alone before that (old config, old slot list) runs with the rest.
             if slot is not None:
                 return any(part in slot for part in SETTLE_CHILD_KEYS)
@@ -585,7 +585,7 @@ class ChildBatchTask(BaseTask):
         return False
 
     def _setup_stops(self) -> bool:
-        """One look at the game's settings before the first item (差異化點子 5).
+        """One look at the game's settings before the first item (差异化点子 5).
 
         A reminder only (Leo 2026-10-09 「5提醒就好了」); the tool reads the
         繁中 game too since 繁中 support, so only a look() notice stops it.
@@ -798,7 +798,7 @@ class ChildBatchTask(BaseTask):
                 # its own top-level 启用 gate transparent to the batch runner.
                 # 执行剩余 also tells the child to skip its own finished parts
                 # (trade phases); a full run redoes everything (user,
-                # 2026-09-27: "我選擇再點一次就應該再做一次").
+                # 2026-09-27: "我选择再点一次就应该再做一次").
                 # A 定时启动 slot's own settings for this item come first;
                 # the item's saved settings are never written.
                 own = (getattr(self, "_slot_settings", None) or {}).get(child.config_key) or {}
@@ -810,7 +810,7 @@ class ChildBatchTask(BaseTask):
                     overlay[AFTER_GACHA_KEY] = GACHA_CHILD_KEY in self._gacha_finished
                 if child.config_key == GUILD_CHILD_KEY:
                     # The card is 公会签到 only, nothing on 每日结算 (Leo
-                    # 2026-12-03 「不要跑在每日結算裡面 因為他們是不同東西」).
+                    # 2026-12-03 「不要跑在每日结算里面 因为他们是不同东西」).
                     overlay["执行公会签到"] = True
                     overlay.update({key: False for key in GUILD_SETTLE_STEPS})
                 task.config = ChainMap(overlay, original_config or {})
@@ -1190,7 +1190,7 @@ class ChildBatchTask(BaseTask):
         return True
 
     def _others_in_line(self, action: str) -> bool:
-        """定时启动 has another 帳號 to run right after this one (two 帳號 at
+        """定时启动 has another 帐号 to run right after this one (two 帐号 at
         one time): ``action`` waits for the last of them."""
         if not scheduled_start.queued:
             return False
@@ -1220,7 +1220,7 @@ class ChildBatchTask(BaseTask):
         """Leo 2026-10-20: close the game once everything is done.
 
         Only called after a run with no failed child, so together with
-        _all_done_today this is 「全部完成無異常錯誤才關」.  With
+        _all_done_today this is 「全部完成无异常错误才关」.  With
         跑失败也关 the run ending is enough.
         """
         if not self._close_game_wanted():
@@ -1439,7 +1439,7 @@ class DailyBatchTask(ChildBatchTask):
         super().load_config()
         if own and CLOSE_GAME_KEY not in own:
             # A player from before 关闭游戏 was added: shown once (Leo
-            # 2026-10-20 「更新後提醒用戶有改動」); new installs are not asked.
+            # 2026-10-20 「更新后提醒用户有改动」); new installs are not asked.
             self.config[CLOSE_GAME_NOTICE_KEY] = True
         if own and any(key not in own for key in NEW_DAILIES):
             self.config[NEW_DAILIES_NOTICE_KEY] = True

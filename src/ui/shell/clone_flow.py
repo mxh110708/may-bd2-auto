@@ -161,9 +161,9 @@ def launch_failure_text(result: str) -> str:
     reason = result.partition(" ")[2]
     # The viewer's words; "the tool did not open" sent players looking in
     # the wrong place when the sign-in itself failed (Leo 2026-10-14).
-    if reason in ("沒有登入分身", "没有登录分身", "未登录桌面分身"):
+    if reason in ("未能登录分身", "没有登录分身", "未登录桌面分身"):
         return t("未能登录桌面分身，请参考左侧「桌面分身」页的「登录失败」排查步骤")
-    if reason in ("沒有輸入密碼", "没有输入密码"):
+    if reason in ("未输入密码", "没有输入密码"):
         return t("未输入密码，已取消打开桌面分身")
     return tf("分身内未能自动启动程序（{reason}），请在分身窗口中手动打开", reason=reason)
 
@@ -468,7 +468,7 @@ def open_clone(
         and hand_to_clone(window, task, run_mode, auto, stages)
     ):
         # Already open with the tool in it: opening the viewer again only
-        # showed 「桌面分身已經開著了」 (Leo 2026-10-07).
+        # showed 「桌面分身已经开著了」 (Leo 2026-10-07).
         return True
     if task is not None:
         _request_job(window, task, run_mode, auto, stages)
@@ -679,7 +679,7 @@ def _run_pending_job() -> None:
 
 def _take_stages(task, stages) -> None:
     """塔洛斯 started from its page outside: the stages ticked there (Leo
-    2026-11-19 「這個也要能在桌面分身跑」).  None: the stages not cleared."""
+    2026-11-19 「这个也要能在桌面分身跑」).  None: the stages not cleared."""
     if not hasattr(task, "chosen_stages"):
         return
     if isinstance(stages, list) and all(isinstance(stage, int) for stage in stages) and stages:
@@ -767,7 +767,7 @@ def _get_out_of_the_way() -> None:
     """Minimise this tool's windows in the clone so the game is the front window.
 
     Live 2026-10-03: with the tool's window over the game in the clone, wheel,
-    drag and key input went to the tool (爛装分解, 精炼, 镜中之战 and 跑商
+    drag and key input went to the tool (烂装分解, 精炼, 镜中之战 and 跑商
     failed), and Leo wants to watch the run outside anyway.
     """
     from PySide6.QtWidgets import QApplication

@@ -1,5 +1,5 @@
-"""跑圖 speed-ups that keep the slow-PC waits (Leo 2026-10-12:
-「穩定的前提下 再追求速度」): reads already settled are not repeated."""
+"""跑图 speed-ups that keep the slow-PC waits (Leo 2026-10-12:
+「稳定的前提下 再追求速度」): reads already settled are not repeated."""
 
 import tempfile
 import unittest

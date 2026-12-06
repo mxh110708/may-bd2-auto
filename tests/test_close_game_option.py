@@ -1,5 +1,5 @@
-"""一键日常's 完成日常后关闭游戏 (Leo 2026-10-20 「全部完成無異常錯誤才關 讓用戶選擇
-預設做完不關 更新後提醒用戶有改動」): the one-time notice and the close itself."""
+"""一键日常's 完成日常后关闭游戏 (Leo 2026-10-20 「全部完成无异常错误才关 让用户选择
+预设做完不关 更新后提醒用户有改动」): the one-time notice and the close itself."""
 
 import os
 import unittest

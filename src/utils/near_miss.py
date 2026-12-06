@@ -1,8 +1,8 @@
 """Note a check that read most of its words but not enough (差一点对上).
 
-Leo 2026-11-06 「繁中有很多和簡中表達不一樣的地方…很多地方並不是直譯」: a
-繁中 screen that says one word differently (在場域中查看 for 在战场中查看,
-雷瓦汀祕密基地 for 雷瓦汀据点) left a check at 6/7 or 1/3 and was only found
+Leo 2026-11-06 「繁中有很多和简中表达不一样的地方…很多地方并不是直译」: a
+繁中 screen that says one word differently (在场域中查看 for 在战场中查看,
+雷瓦汀秘密基地 for 雷瓦汀据点) left a check at 6/7 or 1/3 and was only found
 when the task failed.  Every such near miss is written to the log once per
 run with the words wanted and the text actually read, so a test run lists the
 words to add to the 繁中 table (tools/i18n/tw_client_ui.json) before a player

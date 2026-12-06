@@ -2,7 +2,6 @@ import unittest
 
 import numpy as np
 
-from src.utils import game_language
 from src.utils.home_confirmation import (
     HOME_ANNOUNCEMENT_CLEAR_REFERENCE_POINT,
     HOME_ANNOUNCEMENT_CLEAR_RELATIVE_POINT,
@@ -36,12 +35,6 @@ def _passing_kwargs(**overrides):
 
 
 class HomeConfirmationTest(unittest.TestCase):
-    def setUp(self):
-        # The home checks remember 繁中 text they read; don't leak that into
-        # later tests' failed runs.
-        game_language.reset()
-        self.addCleanup(game_language.reset)
-
     def test_shared_roi_matches_1920_by_1080_reference(self):
         self.assertEqual((110, 993, 95, 54), HOME_GACHA_OCR_REFERENCE_ROI)
         self.assertEqual(
@@ -62,8 +55,7 @@ class HomeConfirmationTest(unittest.TestCase):
 
     def test_ocr_match_normalizes_spacing(self):
         self.assertTrue(home_gacha_ocr_matches("抽 抽 乐"))
-        # 2026-08-29 取消繁体识别：繁体读数不再命中。
-        self.assertFalse(home_gacha_ocr_matches("抽抽樂"))
+        self.assertTrue(home_gacha_ocr_matches("抽抽乐"))
         self.assertFalse(home_gacha_ocr_matches("启动游戏"))
 
     def test_gacha_ocr_uses_bounded_upscale_fallback(self):
@@ -100,8 +92,7 @@ class HomeConfirmationTest(unittest.TestCase):
             3,
             home_left_column_hits("我的小屋 经营管理格鲁TALK 街机游戏"),
         )
-        # 粘框子串命中计 1 票；繁体读数不再命中（2026-08-29 取消繁体识别）。
-        self.assertEqual(1, home_left_column_hits("经营管理格鲁TALK 街機遊戲"))
+        self.assertEqual(2, home_left_column_hits("经营管理格鲁TALK 街机游戏"))
         self.assertEqual(1, home_left_column_hits("我的小屋"))
         self.assertEqual(0, home_left_column_hits("设置 公告"))
         self.assertEqual(len(HOME_LEFT_COLUMN_KEYWORD_GROUPS), 3)
@@ -174,7 +165,7 @@ class HomeConfirmationTest(unittest.TestCase):
         )
 
     def test_home_counts_with_enough_cues_not_every_one(self):
-        # Leo 2026-11-05 「你不要一個地方沒辨識到就出錯」: one bad read is not
+        # Leo 2026-11-05 「你不要一个地方没辨识到就出错」: one bad read is not
         # a home not seen.  Measured on 288 real pictures: no other page read
         # 抽抽乐, none more than one left word.
         self.assertTrue(home_confirmation_passes(**_passing_kwargs()))

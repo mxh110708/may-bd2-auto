@@ -1,7 +1,7 @@
 """使用说明: a short picture guide for new players (Leo, 2026-10-05).
 
-Bullets, not paragraphs (Leo: 「條列式言簡意賅…提示即可」), on cards turned
-left and right (Leo 2026-10-22 「要分類 卡片型式」「不要下拉 每個卡片左右切」):
+Bullets, not paragraphs (Leo: 「条列式言简意赅…提示即可」), on cards turned
+left and right (Leo 2026-10-22 「要分类 卡片型式」「不要下拉 每个卡片左右切」):
 the two ways to run the dailies with a nudge to look at the settings once,
 then the three game settings 跑图 depends on, one each.
 The game pictures are Leo's own screenshots with the parts to look at
@@ -228,12 +228,24 @@ class Slides(QWidget):
             self.index = index
             self._offset.go(float(index))
 
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        if not self.cards:
+            return 0
+        heights = []
+        for card in self.cards:
+            h = card.heightForWidth(width) if card.hasHeightForWidth() else card.minimumSizeHint().height()
+            heights.append(max(h, card.minimumSizeHint().height()))
+        return max(heights)
+
     def sizeHint(self) -> QSize:
-        return QSize(640, 480)
+        return QSize(640, max(480, self.heightForWidth(640)))
 
     def minimumSizeHint(self) -> QSize:
-        heights = [card.minimumSizeHint().height() for card in self.cards] or [0]
-        return QSize(320, max(heights))
+        width = max(self.width(), 320)
+        return QSize(320, self.heightForWidth(width))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -288,7 +300,7 @@ class Dots(QWidget):
 
 
 class GuidePage(Page):
-    """Leo 2026-10-22 「不要下拉 每個卡片左右切 參考shadcn」: one card at a
+    """Leo 2026-10-22 「不要下拉 每个卡片左右切 参考shadcn」: one card at a
     time, tabs for the three topics on top, arrows and dots under it."""
 
     interval = 60000
@@ -464,8 +476,8 @@ class GuidePage(Page):
         self._bullets(
             texts,
             (
-                # Leo 2026-12-05 「只要技能欄這四個技能有在同一個tab裡面就好 不用照
-                # 順序排」「壓制要是最先的」.
+                # Leo 2026-12-05 「只要技能栏这四个技能有在同一个tab里面就好 不用照
+                # 顺序排」「压制要是最先的」.
                 "右下角技能：探查、吸收、召集、压制四个放在同一组（哪一格都可以）",
                 "用哪一组技能（TAB 切换的 1/2/3）都可以",
                 "战斗区域先按压制清怪，再按探查、吸收、召集",

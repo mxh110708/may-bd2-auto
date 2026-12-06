@@ -1,4 +1,4 @@
-"""Leo 2026-11-10 「可以控制人物走去主地圖上的傳送陣嗎」: the teleport circle
+"""Leo 2026-11-10 「可以控制人物走去主地图上的传送阵吗」: the teleport circle
 in plain view on the field is clicked and walked onto, before the area map
 (whose circle icon the character's own marker can hide)."""
 
@@ -45,7 +45,7 @@ class FindFieldCircleTest(unittest.TestCase):
                 self.assertLess(abs(circle.center[1] - centre[1]), 10)
 
     def test_other_lights_and_things_in_front(self):
-        # Leo's frames 2026-11-10 「傳送陣會隨著地圖光線而不同」: night map
+        # Leo's frames 2026-11-10 「传送阵会随著地图光线而不同」: night map
         # behind a pillar, snow, a dungeon lit yellow, 第三章 with a rope across,
         # a dark subway, an office.
         for name, centre in (

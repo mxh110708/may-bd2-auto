@@ -42,8 +42,8 @@ from src.tasks.map_trade.vision import normalize_text
 
 # 点击"购买全部收藏"后等待确认弹窗出现前的停顿。
 BUY_ALL_FAVORITES_CLICK_AFTER_SLEEP = 0.3
-# What the report tells a player with no favourites (Leo 2026-10-28 「要在報告
-# 說 請玩家去設定」): why nothing was bought and where to click in the game,
+# What the report tells a player with no favourites (Leo 2026-10-28 「要在报告
+# 说 请玩家去设定」): why nothing was bought and where to click in the game,
 # step by step (player help is where to click).
 NO_FAVORITES_MESSAGE = (
     "商店里的商品全是灰星（没有收藏），所以没买。"
@@ -51,7 +51,7 @@ NO_FAVORITES_MESSAGE = (
     "把要买的商品图片右上角的星星点成黄色，下次跑商就会买"
 )
 # The shop already shows 售罄: today's stock was bought by an earlier run.
-# Said on the report so 「沒有按購買」 has its reason (Leo 2026-10-28).
+# Said on the report so 「没有按购买」 has its reason (Leo 2026-10-28).
 ALREADY_BOUGHT_NOTE = (
     "买：今天的商品已经买过了（商店显示售罄），"
     f"每天{PURCHASE_STOCK_REFRESH_HOUR:02d}:00刷新后才会再买"

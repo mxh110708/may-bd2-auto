@@ -3,7 +3,7 @@
 Since 2026-10-20 the run trades with 洛兹 in 梦幻广场 and story cartridge 1's
 无聊收集狂大叔 was only the way out when the square failed.  Players said the
 square gets stuck, so the player picks one; the other stays the way out
-(Leo 「總有替代方案」).
+(Leo 「总有替代方案」).
 """
 
 from __future__ import annotations

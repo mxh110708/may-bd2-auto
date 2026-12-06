@@ -24,10 +24,10 @@ from src.utils.press_confirm import wait_for
 from src.utils.wait_limits import LOADING_MAX_SECONDS, is_loading_dark, load_wait, scene_at_press
 
 # Where the free rice goes (all of it, MAX), one setting per double case
-# (Leo 2026-10-12: 「金幣雙倍時 / 史萊姆雙倍時 / 皆雙倍時: [金幣][史萊姆][狩獵場]
-# 用滑動切換開關 都直接max」).  Value: one of QUICK_HUNT_TARGETS, always one
-# (Leo: 「沒有那種整行都關掉都不打的狀況 一定要選一個」).  One of the routes is always doubled (Leo 2026-10-12:
-# 「不會沒有雙倍」), so no badge read means the screen was not read right.
+# (Leo 2026-10-12: 「金币双倍时 / 史莱姆双倍时 / 皆双倍时: [金币][史莱姆][狩猎场]
+# 用滑动切换开关 都直接max」).  Value: one of QUICK_HUNT_TARGETS, always one
+# (Leo: 「没有那种整行都关掉都不打的状况 一定要选一个」).  One of the routes is always doubled (Leo 2026-10-12:
+# 「不会没有双倍」), so no badge read means the screen was not read right.
 QUICK_HUNT_TARGETS = ("金币", "史莱姆", "狩猎场")
 QUICK_HUNT_TARGET_KEYS = {
     "金币": "金币双倍时",
@@ -42,8 +42,8 @@ QUICK_HUNT_TARGET_DEFAULTS = {
 # The settings these four replace (still read once from an old config file).
 QUICK_HUNT_LEGACY_TARGET_KEYS = ("快速狩猎双倍策略", "快速狩猎资源倾向")
 
-# Which cave the torches go to (Leo 2026-10-20: 「要開放可以讓用戶選擇自己想要
-# 刷的屬性，且更新後先預設一樣刷最少的」).  最少 = the element held least, read
+# Which cave the torches go to (Leo 2026-10-20: 「要开放可以让用户选择自己想要
+# 刷的属性，且更新后先预设一样刷最少的」).  最少 = the element held least, read
 # from the counts beside the cave list, as before.
 QUICK_HUNT_STONE_KEY = "圣石属性"
 QUICK_HUNT_STONE_LEAST = "最少"
@@ -51,7 +51,7 @@ QUICK_HUNT_STONE_ELEMENTS = ("火", "水", "风", "光", "暗")
 QUICK_HUNT_STONE_CHOICES = (QUICK_HUNT_STONE_LEAST, *QUICK_HUNT_STONE_ELEMENTS)
 
 # 难度 of each 每日结算 hunt row, picked in its ☰ window (Leo 2026-12-03
-# 「難度要讓用戶選 預設都極難」).
+# 「难度要让用户选 预设都极难」).
 QUICK_HUNT_DIFFICULTY_KEYS = ("狩猎场难度", "哥布林遗迹难度", "史莱姆王国难度", "圣石洞穴难度")
 QUICK_HUNT_DIFFICULTIES = ("中游", "困难", "极难")
 QUICK_HUNT_DIFFICULTY_DEFAULT = "极难"
@@ -263,7 +263,7 @@ QUICK_HUNT_MENU_PATTERN = r"圣石洞|狩猎场|冒险航线"
 QUICK_HUNT_STONE_COUNT_ROI = _quick_hunt_relative_roi(1794, 288, 1689, 80)
 # The top-right panel can be folded away: then it shows only 火把 with a round
 # ∨ button under it and no stone counts at all (Bilibili 琴烟, v0.1.17, 1080p,
-# 2026-10-10).  Leo: 「聖石如果偵測玩家收起來 就把它點開」.
+# 2026-10-10).  Leo: 「圣石如果侦测玩家收起来 就把它点开」.
 QUICK_HUNT_FOLD_BUTTON_ROI = _quick_hunt_relative_roi(1650, 78, 1800, 170)
 
 # The badges sit at about (153, 225) and (153, 321).  The box was once only
@@ -332,7 +332,7 @@ QUICK_HUNT_DOUBLE_TEMPLATE = TemplateSpec(
 
 def _miss_reason(name: str, seen: str, frame) -> str:
     """Why a press was not made, in the player's words (Leo 2026-10-24
-    「錯誤要寫原因 不要寫讀不到」; was 「未找到可点击 OCR 目标：选择金币航线」)."""
+    「错误要写原因 不要写读不到」; was 「未找到可点击 OCR 目标：选择金币航线」)."""
     words = " ".join(str(seen or "").split())[:40]
     reason = (
         f"「{name}」没按：那一区读到的字是「{words}」，不是要按的字"
@@ -790,7 +790,7 @@ class QuickHuntFeatureMixin:
                 # Neither 主页 nor the menu: most likely still loading (YES-BD2
                 # #8: 「画面还在转圈卡顿」).  Wait for the menu, press nothing.
                 self.log_info("快速狩猎：点了入口后画面还没出来，可能还在加载，再等一会。")
-                # Leo 2026-10-15 「你單純等載入怎麼可以改成只等10秒」: a load wait.
+                # Leo 2026-10-15 「你单纯等载入怎么可以改成只等10秒」: a load wait.
                 if self._quick_hunt_menu_shown(self._quick_hunt_ui_timeout(), load=True):
                     return "opened"
                 break
@@ -1326,7 +1326,7 @@ class QuickHuntFeatureMixin:
 
     def _quick_hunt_wait_result(self, stage: str) -> str:
         # The result comes after the hunt's own loading: a load wait (Leo
-        # 2026-10-15 「你單純等載入怎麼可以改成只等10秒」).
+        # 2026-10-15 「你单纯等载入怎么可以改成只等10秒」).
         try:
             seconds = float(self.config.get("快速狩猎结算等待秒数", LOADING_MAX_SECONDS))
         except (TypeError, ValueError):

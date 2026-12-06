@@ -14,7 +14,7 @@ while its usual slot 4 held 召集, so the run stopped, after flipping groups
 1-3 for 压制.  Before #708 the four skills had to sit in slots 1-4, so a dark
 压制 in its own slot 4 never counted as wrong.
 
-Leo 2026-12-05 「村莊不應該要認壓制」: a menu judges only the skills it asks
+Leo 2026-12-05 「村庄不应该要认压制」: a menu judges only the skills it asks
 for; 压制 is judged on a battle area.  The bar is told apart by icons only
 (no game text is read here), so 繁中 and 简中 clients take the same path.
 """

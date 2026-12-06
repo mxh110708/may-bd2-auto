@@ -280,12 +280,3 @@ class AccountCheckTest(_InFolder):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class TaiwanWordingTest(unittest.TestCase):
-    def test_account_reads_as_taiwan_writes_it(self):
-        from src.ui.traditional import to_traditional
-
-        # OpenCC s2twp alone gives 賬號 (live 2026-10-09).
-        self.assertEqual("新增帳號", to_traditional("新增账号"))
-        self.assertEqual("每個帳號各自記日常", to_traditional("每个账号各自记日常"))

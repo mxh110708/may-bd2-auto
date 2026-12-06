@@ -1,7 +1,7 @@
 """Every failure says why (Leo 2026-10-10).
 
-Leo 05:52Z 「以後有失敗 盡量原因要寫」; 08:39Z 「你應該確保你的log是有用的了吧 很多次用戶傳
-過來都沒有用」; 08:40Z 「像剛剛活動戰鬥失敗的那個只寫失敗 沒寫原因」.  A player's
+Leo 05:52Z 「以后有失败 尽量原因要写」; 08:39Z 「你应该确保你的log是有用的了吧 很多次用户传
+过来都没有用」; 08:40Z 「像刚刚活动战斗失败的那个只写失败 没写原因」.  A player's
 问题摘要 said only 「普通战斗失败」, and mail, missions and pass ended the same
 way: 「<task>：<step>失败。」 named the step and not what went wrong.
 """

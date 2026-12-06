@@ -22,23 +22,23 @@ CONFIG_KEY = "打开工具时自动开始"
 DELAY_MS = 5000
 # 定时启动 does not give up when the tool is not ready yet (still opening,
 # another task running): it looks again every few seconds, and only after
-# this long says it could not start (Leo 2026-10-22 「有沒有確保 打開程式
-# 就是直接開始日常」).
+# this long says it could not start (Leo 2026-10-22 「有没有确保 打开程式
+# 就是直接开始日常」).
 WAIT_RETRY_MS = 10_000
 WAIT_MINUTES = 30
-# The longest a 帳號 in line waits for the run before it.
+# The longest a 帐号 in line waits for the run before it.
 QUEUE_WAIT_MINUTES = 240
-# When another 帳號's 一键日常 was last seen running (0 = not lately).
+# When another 帐号's 一键日常 was last seen running (0 = not lately).
 _other_run_seen = 0.0
 WAIT_REASONS = ("busy", "running in the clone")
 BUSY_NOTE = "等了 {m} 分钟，工具一直在忙（有别的任务在跑），一键日常没能开始，这次没有跑。"
-# Only these are decided by the 帳號 (what is left today is its own); the
+# Only these are decided by the 帐号 (what is left today is its own); the
 # clone or a run already going is never switched under.
 ACCOUNT_REASONS = (None, "nothing left today")
 SWITCH_NOTE = "这个时段要跑账号「{name}」，但没能切换过去，这次没有跑。"
-# Another 帳號's run still going when this one's time comes: this one waits
-# for it, then 5 more minutes (Leo 2026-10-29 「他也不會幫你換帳號 無縫一定
-# 會出問題」「跑完後間隔5分鐘再繼續」).
+# Another 帐号's run still going when this one's time comes: this one waits
+# for it, then 5 more minutes (Leo 2026-10-29 「他也不会帮你换帐号 无缝一定
+# 会出问题」「跑完后间隔5分钟再继续」).
 GAP_AFTER_RUN_S = 5 * 60
 
 # When the scheduled start is due (首页 counts down to it, Leo 2026-10-09:
@@ -46,13 +46,13 @@ GAP_AFTER_RUN_S = 5 * 60
 _due: float | None = None
 # A scheduled start waiting for the tool to be free: since when.
 _waiting_since: float | None = None
-# The 帳號 the slot runs (YES-BD2 #64), switched to once the tool is free.
+# The 帐号 the slot runs (YES-BD2 #64), switched to once the tool is free.
 _account = ""
-# The slot's own items (Leo 2026-10-29), None = the 帳號's ticks.
+# The slot's own items (Leo 2026-10-29), None = the 帐号's ticks.
 _tasks: list[str] | None = None
 # And their settings for that run (镜中之战's 倍数 ...).
 _item_settings: dict = {}
-# Other 帳號 whose slot came at the same time or while this one waits or
+# Other 帐号 whose slot came at the same time or while this one waits or
 # runs: each starts once the run before it is over.
 _queue: list[dict] = []
 
@@ -169,7 +169,7 @@ def maybe_start(scheduled: bool = False) -> bool:
 
 def _start_in_clone(scheduled: bool) -> bool:
     """The run goes to the 桌面分身; False when it cannot (then it runs on
-    the desktop as before: 「目標是完成任務」)."""
+    the desktop as before: 「目标是完成任务」)."""
     from src.tasks.DailyBatchTask import RUN_MODE_INCOMPLETE
     from src.ui.shell import clone_flow, schedule_ui
     from src.ui.shell.widgets import t, tf
@@ -236,15 +236,15 @@ def schedule(
     """Count down on 首页, then start (unless the player cancels).
 
     ``scheduled``: a tool that is not free yet is waited for (:func:`_wait`).
-    ``account``: the 帳號 the slot runs ("" = the current one); switched to
-    before anything is decided, since what is left today is that 帳號's.
-    ``tasks``: the slot's own items (None = the 帳號's ticks);
+    ``account``: the 帐号 the slot runs ("" = the current one); switched to
+    before anything is decided, since what is left today is that 帐号's.
+    ``tasks``: the slot's own items (None = the 帐号's ticks);
     ``item_settings``: their settings for this run only.
     """
     global _account, _tasks, _item_settings
     if scheduled:
-        # "" is the 帳號 current when the slot comes, not after another
-        # 帳號's run has switched away.
+        # "" is the 帐号 current when the slot comes, not after another
+        # 帐号's run has switched away.
         account = account or _current_account()
     if _due is not None or _waiting_since is not None:
         if scheduled:
@@ -274,7 +274,7 @@ def schedule(
 
 def schedule_jobs(jobs: list[dict], delay_ms: int = DELAY_MS) -> bool:
     """Every slot that came at one time (:func:`scheduled_start.jobs_at`):
-    the first starts, the other 帳號 follow one after the other."""
+    the first starts, the other 帐号 follow one after the other."""
     started = False
     for job in jobs:
         started = schedule(delay_ms, scheduled=True, **job) or started
@@ -306,14 +306,14 @@ def _enqueue(account: str, tasks, item_settings) -> None:
 
 
 def _publish_queue() -> None:
-    # 做完关闭游戏 / 做完关机 wait for the last 帳號 in line.
+    # 做完关闭游戏 / 做完关机 wait for the last 帐号 in line.
     from src.utils import scheduled_start
 
     scheduled_start.queued = len(_queue)
 
 
 def _next() -> None:
-    """The next 帳號 in line, once the one before it has started or given up."""
+    """The next 帐号 in line, once the one before it has started or given up."""
     if not _queue:
         return
     job = _queue.pop(0)
@@ -322,14 +322,14 @@ def _next() -> None:
 
 
 def _behind_daily() -> bool:
-    """一键日常 is running for another 帳號 than the one this start runs."""
+    """一键日常 is running for another 帐号 than the one this start runs."""
     return bool(_account) and _account != _current_account() and data.busy() and (
         data.current_task() is data.task_by_name(data.DAILY_BATCH)
     )
 
 
 def _must_wait(reason: str | None) -> bool:
-    """Not free yet: another task, another 帳號's 一键日常 (and the 5
+    """Not free yet: another task, another 帐号's 一键日常 (and the 5
     minutes after it), or the clone."""
     global _other_run_seen
     if reason == "already running" and _behind_daily():
@@ -363,7 +363,7 @@ def _wait(delay_ms: int) -> None:
 
 
 def _take_account() -> bool:
-    """Switch to the 帳號 the slot runs: its ticks and today's records.
+    """Switch to the 帐号 the slot runs: its ticks and today's records.
 
     False (and a report that says why) when the switch did not take.
     """
@@ -446,13 +446,13 @@ def _fire(scheduled: bool = False) -> None:
 
 
 # How long a started run may take to show up (opening the game, logging in)
-# before the next 帳號 in line stops waiting for it.
+# before the next 帐号 in line stops waiting for it.
 BEGIN_LIMIT_S = 10 * 60
 
 
 def _follow(since: float) -> None:
-    """The next 帳號 in line starts only after this run has begun and ended:
-    switching 帳號 under a run would mix two 帳號's records."""
+    """The next 帐号 in line starts only after this run has begun and ended:
+    switching 帐号 under a run would mix two 帐号's records."""
     if not _queue:
         return
     from PySide6.QtCore import QTimer

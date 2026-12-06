@@ -2,7 +2,7 @@
 steps from the town's teleport circle, 「区域地图上找不到传送阵图标」.
 
 The character's own marker draws over the circle on the area map.  Leo's
-frame of that map (阿爾卡迪亞居住區域, 2026-11-10) finds the circle; the same
+frame of that map (阿尔卡迪亚居住区域, 2026-11-10) finds the circle; the same
 frame with the marker laid on the circle does not.  A short step with the
 movement keys moves the marker off, then the map is read again."""
 
@@ -54,7 +54,7 @@ class CircleUnderOwnMarkerTest(unittest.TestCase):
         self.assertLess(abs(teleport.center[1] - CIRCLE[1]), 6)
 
     def test_real_marker_touching_the_circle_is_still_found(self):
-        # Leo's frame 2026-11-10 (亞拉里克城市): the marker overlaps the
+        # Leo's frame 2026-11-10 (亚拉里克城市): the marker overlaps the
         # circle's edge; glyph 0.75 against 0.90 uncovered, still over 0.70.
         frame = cv2.imread(str(FIXTURES / "town_map_marker_beside_circle_leo_tw_fhd.jpg"))
         teleport = _navigator(frame)._sandbox_navigation_teleport(frame)

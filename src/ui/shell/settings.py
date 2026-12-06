@@ -100,7 +100,7 @@ def set_system_notification(on: bool) -> None:
         config[SYSTEM_NOTIFICATION_ENABLED] = bool(on)
 
 
-# 移动方式 (Leo 2026-11-06 「設定也要可以設定移動方式」「WASD 和點擊」): the same
+# 移动方式 (Leo 2026-11-06 「设定也要可以设定移动方式」「WASD 和点击」): the same
 # setting as 镜中之战's 「舞台移动方式」, which 末日之书 and 救赎之塔 read too.
 MOVE_KEY = "舞台移动方式"
 MOVE_LABELS = {"鼠标点击舞台": "点击", "键盘WASD走到舞台": "WASD"}
@@ -128,7 +128,7 @@ def set_move_mode(mode: str) -> None:
         pvp.config[MOVE_KEY] = mode
 
 
-# 游戏版本 (Leo 2026-12-03 「讓用戶選擇」): with 原版 and 独立客户端 both installed
+# 游戏版本 (Leo 2026-12-03 「让用户选择」): with 原版 and 独立客户端 both installed
 # under the Starter, the player picks which one the tool opens.  Shown only
 # when more than one copy is installed.
 def game_versions() -> list:
@@ -231,7 +231,7 @@ class SettingsPage(Page):
         self._window = window
 
         look = self._section("外观")
-        # 淡紫 / 深色 moved to the sidebar (Leo 2026-11-10 「移出來 放左邊側邊攔」).
+        # 淡紫 / 深色 moved to the sidebar (Leo 2026-11-10 「移出来 放左边侧边拦」).
         self.font_scale_switch = Segmented(
             theme.FONT_SCALES,
             theme.font_scale(),

@@ -116,7 +116,7 @@ LIGHT = {
     "badge_run_ink": _LAV,
     "badge_ok": "#E4F1EF",
     # 必看 on 使用说明: the dusty rose, a step deeper so the small text reads
-    # (Leo 2026-10-22 「沒那麼違和的紅字」)
+    # (Leo 2026-10-22 「没那么违和的红字」)
     "badge_must": "#FAEBEF",
     "badge_must_ink": "#BF5F78",
     "box": "#FFFFFF",
@@ -250,7 +250,7 @@ DARK = {
     **{f"kind_{kind}_bg": _NIGHT_SOFT for kind in KINDS},
 }
 
-# One design language (Leo 2026-11-09: 「統一的設計語言」, no 「拼裝感」).
+# One design language (Leo 2026-11-09: 「统一的设计语言」, no 「拼装感」).
 # Every control reads its height, corner, gap and text size from here, so a
 # newly added part sits in the same system as the old ones:
 # - controls that sit side by side share one height: sm 28, md 32, lg 38
@@ -403,7 +403,7 @@ def body_weight() -> QFont.Weight:
 
 # Chinese below this size is never bold: the strokes of a dense character
 # (the three bars of 精) have no pixel between them and run together
-# (Leo 2026-10-27, 「不行就不要粗體」).  MaaEnd uses no bold at all.
+# (Leo 2026-10-27, 「不行就不要粗体」).  MaaEnd uses no bold at all.
 BOLD_MIN_PX = 20
 
 
@@ -630,7 +630,7 @@ QPushButton[kind="select"]:hover {{ background: {t["fill_hover"]}; }}
 
 QToolTip {{ color: {t["on_inverse"]}; background: {t["inverse"]}; border: none; border-radius: 8px;
     padding: 5px 9px; }}
-QPlainTextEdit#runLogView {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
+QTextEdit#runLogView {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
     border-radius: 10px; padding: 6px 8px; font-size: {fp(12)}px;
     selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
 QLineEdit#updaterProxyInput {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};

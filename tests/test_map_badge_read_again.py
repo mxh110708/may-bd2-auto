@@ -208,20 +208,12 @@ class BadgeReadAgainTest(unittest.TestCase):
 
 
 class PlayerWordsTest(unittest.TestCase):
-    """The new lines reach 简中 players as written and 繁中 players converted
-    (the tool's 繁中 is OpenCC s2twp over the 简中 text)."""
-
-    def test_both_chinese_versions(self):
-        from src.ui.traditional import to_traditional
-
+    def test_simplified_note_words(self):
         collector = Collector.__new__(Collector)
         collector._badge_only = ["Q_sp1", "Q_sp2"]
         note = collector._badge_only_note()
         self.assertIn("2张卡带游戏图示显示本周已完成", note)
         self.assertIn("之后的游戏日会再看一次图示，还没完成就会跑", note)
-        traditional = to_traditional(note)
-        self.assertIn("2張卡帶遊戲圖示顯示本週已完成", traditional)
-        self.assertIn("之後的遊戲日會再看一次圖示，還沒完成就會跑", traditional)
         collector._badge_only = []
         self.assertEqual("", collector._badge_only_note())
 

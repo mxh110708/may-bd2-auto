@@ -45,15 +45,6 @@ class RowValueTest(unittest.TestCase):
         self.assertEqual(5, dialog_row_value(True, 5, None))
         self.assertIsNone(dialog_row_value(True, None, None))
 
-    def test_the_traditional_label_proves_the_row_too(self):
-        # 繁中 client: 各目標強化值, read through the word table.
-        from src.tasks.enhance_dialog import row_label_seen
-        from src.utils import game_text
-
-        label = game_text.to_tool_text("各目標強化值", True)
-        self.assertTrue(row_label_seen([ocr(label, 669, 338)], TARGET_ROW_LABEL))
-        self.assertFalse(row_label_seen([ocr("各目標強化值", 669, 338)][:0], TARGET_ROW_LABEL))
-
     def test_lone_number_maps_letters_and_refuses_words(self):
         self.assertEqual(4, lone_number("A"))
         self.assertEqual(7, lone_number("7"))
@@ -114,7 +105,7 @@ class FakeDialog(EnhanceDialogMixin):
 class TargetLevelTest(unittest.TestCase):
     def test_plus_seven_is_set_and_confirmed(self):
         dialog = FakeDialog()
-        self.assertTrue(dialog._set_target_level(7, "烂装"))
+        self.assertTrue(dialog._set_target_level(7, "低星装备"))
         self.assertEqual(7, dialog.level)
         self.assertIn(TARGET_DIGIT_ROI, dialog.lone_rois)
 
@@ -122,21 +113,21 @@ class TargetLevelTest(unittest.TestCase):
         for target in range(1, 10):
             with self.subTest(target=target):
                 dialog = FakeDialog()
-                self.assertTrue(dialog._set_target_level(target, "烂装"))
+                self.assertTrue(dialog._set_target_level(target, "低星装备"))
                 self.assertEqual(target, dialog.level)
 
     def test_without_the_digit_read_seven_is_still_refused_and_logged(self):
         # The old reader: nothing to read → cancel, and the log says what
         # each read saw.
         dialog = FakeDialog(digit_reads=False)
-        self.assertFalse(dialog._set_target_level(7, "烂装"))
+        self.assertFalse(dialog._set_target_level(7, "低星装备"))
         self.assertEqual("读不到目标强化等级", dialog._dialog_cancel_reason)
         self.assertIn("单个目标强化值", dialog.logs[-1])
         self.assertIn("数字读到「无」", dialog.logs[-1])
 
     def test_no_label_is_refused_even_with_a_digit(self):
         dialog = FakeDialog(label_reads=False)
-        self.assertFalse(dialog._set_target_level(7, "烂装"))
+        self.assertFalse(dialog._set_target_level(7, "低星装备"))
 
     def test_steps_from_a_read_seven(self):
         self.assertIsNone(adjust_step(7, 7, 99))
@@ -168,7 +159,7 @@ class JunkCancelReasonTest(unittest.TestCase):
 
         task._enhance_and_dismantle = cancelled
         self.assertEqual((True, "", False), task._dismantle_judged([(0, 0), (0, 1)], {}, None, "R", False))
-        self.assertEqual("认出 2 件烂装，读不到目标强化等级，没拆", task._junk_left)
+        self.assertEqual("识别出 2 件低星装备，读不到目标强化等级，未分解", task._junk_left)
 
         logs = []
         task.info_set = lambda *a: None

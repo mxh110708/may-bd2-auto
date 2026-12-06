@@ -64,7 +64,7 @@ class FindBadgesTest(unittest.TestCase):
         self.assertEqual(find_badges(frame), [])
 
     def test_red_curtain_on_the_login_card_is_not_a_badge(self):
-        # Leo's 4K PC 11-23 (2560x1440, 繁中, 5TH ANNIVERSARY EVE 登入活動):
+        # Leo's 4K PC 11-23 (2560x1440, 繁中, 5TH ANNIVERSARY EVE 登入活动):
         # the curtains read as badges at y 638 and 674 and the card was
         # clicked four times.  Only the card list is kept.
         frame = cv2.imread(str(FIXTURES / "login_card_red_curtain_tw_2k.png"))
@@ -255,11 +255,11 @@ class PressWhatIsLitTest(unittest.TestCase):
         self.assertEqual(pressed, ["兑换100次"])
 
     def test_traditional_ocr_reads_as_the_button(self):
-        unlock = _box("全部解鎖", 1500, 750)
+        unlock = _box("全部解锁", 1500, 750)
         frames = [self._lit(_frame(), unlock), _frame()]
         pressed = []
         self._task(frames, [unlock], pressed)._press_what_is_lit("拼图")
-        self.assertEqual(pressed, ["全部解鎖"])
+        self.assertEqual(pressed, ["全部解锁"])
 
 
 class SecondSweepTest(unittest.TestCase):
@@ -433,7 +433,7 @@ class BadgesLeftTest(unittest.TestCase):
         self.assertEqual({"拼图活动": "有钻石，不碰"}, skipped)
 
     def test_an_event_that_did_not_open_is_pressed_once_more(self):
-        # Leo 2026-11-05 「所有地方都要有補救方案」: a card press the game
+        # Leo 2026-11-05 「所有地方都要有补救方案」: a card press the game
         # did not take showed no known button, and the event was skipped.
         from src.tasks.EventRewardTask import NO_KNOWN_BUTTON
 

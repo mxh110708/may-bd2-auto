@@ -43,7 +43,7 @@ SHOP_CARTRIDGE_OCR_MIN_CONFIDENCE = 0.85
 SHOP_CARTRIDGE_NAME_MIN_SIMILARITY = 0.70
 SHOP_CARTRIDGE_ROW_CLUSTER_RADIUS = 28
 SHOP_CARTRIDGE_OCR_ROW_LINK_RADIUS = 42
-# 繁中 client: 故事遊戲卡帶 1, read as 剧情游戏卡带1 (2026-10-23 clone).
+# 繁中 client: 故事游戏卡带 1, read as 剧情游戏卡带1 (2026-10-23 clone).
 SHOP_CARTRIDGE_CATEGORY_PATTERN = re.compile(r"(剧情|角色|活动)游戏卡带?\s*(\d+)")
 # A label read without its number.
 SHOP_CARTRIDGE_BARE_CATEGORY_PATTERN = re.compile(r"(剧情|角色|活动)游戏卡带?$")
@@ -69,7 +69,7 @@ STAR_REMOVE_TOAST_KEYWORD = "从收藏中移除"
 STAR_ADD_TOAST_KEYWORD = "加入收藏"
 BUY_ALL_FAVORITES_KEYWORD = "购买全部收藏"
 BUY_ALL_FAVORITES_STABLE_HITS = 2
-# Leo 2026-10-14 「頂多等8秒到10秒」: the shop waits were 30 s.
+# Leo 2026-10-14 「顶多等8秒到10秒」: the shop waits were 30 s.
 BUY_ALL_FAVORITES_TIMEOUT = STUCK_SECONDS
 BUY_ALL_FAVORITES_INTERVAL = 0.25
 BUY_CONFIRM_DIALOG_REGION = (
@@ -80,8 +80,8 @@ BUY_CONFIRM_DIALOG_REGION = (
 )
 BUY_CONFIRM_POINT = (1045 / FHD_1080.width, 697 / FHD_1080.height)
 # 「一键购买全部收藏」 on the 购买 page (1920x1080 frame, 2026-10).  Pressed
-# when its words cannot be read (Leo 2026-10-19 「買如果沒有成功就點固定位置
-# 確保買到」).  「一键购买」 (everything, not only favourites) sits 240 px right.
+# when its words cannot be read (Leo 2026-10-19 「买如果没有成功就点固定位置
+# 确保买到」).  「一键购买」 (everything, not only favourites) sits 240 px right.
 BUY_ALL_FAVORITES_POINT = (1435 / FHD_1080.width, 1005 / FHD_1080.height)
 BUY_CONFIRM_KEYWORDS = (
     "一键购买全部收藏",
@@ -199,7 +199,7 @@ SALE_LIST_DRAG_SECONDS = 0.5
 # A second pull down, pressed on the first item card (left column, first
 # row), only when the usual one at (SALE_LIST_DRAG_X, SALE_LIST_DRAG_TOP)
 # did not move the list at all.  The game shows the sections below 食物 only
-# after a pull (Leo 「每次點開卡帶 程式都會下拉一下 讓其他種類載入」); with only
+# after a pull (Leo 「每次点开卡带 程式都会下拉一下 让其他种类载入」); with only
 # a few cards the usual spot is empty space, the list did not move and 葡萄,
 # in the section below, was never shown (player v0.3.16 2026-11-15,
 # 剧情游戏卡3 with two 食物 cards).

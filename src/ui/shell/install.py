@@ -97,7 +97,7 @@ class Shell(QObject):
         self.window = window
         # 首页, 关于 and 使用说明 are built before the window shows; the rest
         # right after it showed, or at once when something asks for one
-        # (Leo 2026-11-17 「啟動工具的速度可不可以再快一點」: they took 0.7 s).
+        # (Leo 2026-11-17 「启动工具的速度可不可以再快一点」: they took 0.7 s).
         self.pages = LaterPages(self._add_later_page)
         self.pages["home"] = HomePage(self.open_task, self.navigate)
         self.pages.later("report", ReportPage)
@@ -306,7 +306,7 @@ class Shell(QObject):
             # An old page ok itself switched to: its start page (window,
             # capture and interaction lists, developer tools) when the game
             # window was minimized or the game did not start.  Leo 2026-10-10
-            # saw it pop up: 「這畫面應該要移除掉」.  Its message still shows
+            # saw it pop up: 「这画面应该要移除掉」.  Its message still shows
             # as a bar over the window; the page goes to 首页.
             logger.info(f"ok opened an old page ({type(current).__name__}), back to 首页")
             QTimer.singleShot(0, lambda: self.navigate("home"))

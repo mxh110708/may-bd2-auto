@@ -17,7 +17,7 @@ counts how many old ones each file may keep.
 
 A wait with a deadline of its own (``end_at = monotonic() + t``) also has
 remedies of its own, which is how each task came to fail in its own way.  New
-waits use the shared tools (Leo 2026-10-28 「能不能有個統一的標準」): after a
+waits use the shared tools (Leo 2026-10-28 「能不能有个统一的标准」): after a
 press ``press_next`` (src/utils/press_next.py: the screens that can follow,
 then the remedies in order), otherwise ``wait_for`` or ``load_wait``.  A wait
 that really needs its own deadline carries ``# 自己等：<reason>`` on that line.
@@ -280,7 +280,7 @@ class PressGuardTest(unittest.TestCase):
         # An old press given a remedy frees its place; left in the allowance,
         # a new press without a remedy could take it unseen (player
         # 2026-11-02: 白嫖抽抽乐 result back, one press, no remedy; Leo
-        # 「我之前就說要有補救措施」).  Lower the baseline with the fix.
+        # 「我之前就说要有补救措施」).  Lower the baseline with the fix.
         for key, finder in (
             ("presses", direct_presses),
             ("helper_presses", helper_presses),

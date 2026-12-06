@@ -15,8 +15,6 @@ from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 
-from src.utils.chinese import to_simplified
-
 BANK_FILE = Path(__file__).resolve().parent / "data" / "counseling.json"
 # How alike an OCR'd answer and a bank answer must be (OCR drops or swaps a
 # character now and then; the two answers of a question are never alike).
@@ -25,8 +23,8 @@ _DROP = re.compile(r"[\s，。、！？!?,.…·~～「」『』“”\"'：:（
 
 
 def normalize(text: object) -> str:
-    """Simplified, without spaces and punctuation, for comparing names and answers."""
-    return _DROP.sub("", to_simplified(str(text or ""))).lower()
+    """Strip spaces and punctuation for comparing names and answers."""
+    return _DROP.sub("", str(text or "")).lower()
 
 
 @dataclass(frozen=True)
@@ -34,13 +32,13 @@ class Costume:
     id: str
     character: str  # normalized simplified names
     costume: str
-    # Per question: its answers' normalized texts (简体 and 繁體 forms) and value.
+    # Per question: its answers' normalized texts (简体 and 繁体 forms) and value.
     questions: tuple[tuple[tuple[tuple[str, ...], int], ...], ...]
-    # Per question: its prompt's normalized texts (简体 and 繁體 forms).
+    # Per question: its prompt's normalized texts (简体 and 繁体 forms).
     prompts: tuple[tuple[str, ...], ...] = ()
     # Every name the two clients give the costume / character, normalized.
     # The 繁中 client often names a costume differently (贝那卡 折桂之姿 =
-    # 勝利應援, 2026-11-19): a new costume reaches the bank before the word
+    # 胜利应援, 2026-11-19): a new costume reaches the bank before the word
     # table (assets/game_text/zh_tw.json) knows its 繁中 name, so the 繁中
     # name itself has to match too.
     costume_names: tuple[str, ...] = ()
@@ -59,13 +57,8 @@ def _texts(value: dict) -> tuple[str, ...]:
 
 
 def _names(entry: dict, kind: str) -> tuple[str, ...]:
-    return tuple(
-        dict.fromkeys(
-            name
-            for name in (normalize(entry.get(f"{kind}_zh_cn")), normalize(entry.get(f"{kind}_zh_tw")))
-            if name
-        )
-    )
+    name = normalize(entry.get(f"{kind}_zh_cn"))
+    return (name,) if name else ()
 
 
 @lru_cache(maxsize=4)
@@ -86,8 +79,8 @@ def _load(path: str) -> tuple[Costume, ...]:
         costumes.append(
             Costume(
                 id=str(entry.get("id", "")),
-                character=normalize(entry.get("character_zh_cn") or entry.get("character_zh_tw")),
-                costume=normalize(entry.get("costume_zh_cn") or entry.get("costume_zh_tw")),
+                character=normalize(entry.get("character_zh_cn")),
+                costume=normalize(entry.get("costume_zh_cn")),
                 questions=questions,
                 prompts=tuple(
                     _texts(question.get("prompt") or {})
@@ -196,7 +189,7 @@ def pick_answer(choices: list[str], costume: Costume | None, screen_text: str = 
     pressed.  Nothing matching well enough: the first choice, as at LV20.
 
     A costume the bank does not have (``costume`` None) gets the first choice
-    too (Leo 2026-11-22: 「題庫沒抓到的話 應該要固定選第一個」); before, any
+    too (Leo 2026-11-22: 「题库没抓到的话 应该要固定选第一个」); before, any
     costume's answers were tried and a look-alike answer of another costume
     could pick the second one."""
     read = [normalize(choice) for choice in choices]

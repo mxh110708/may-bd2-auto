@@ -1,5 +1,5 @@
-"""Chapter 18 route (Leo 2026-10-10): "艾琳到安全區 走到戰鬥一 傳送到戰鬥二",
-"戰鬥二開始就 傳送到戰鬥一 然後 傳回艾琳", "在其他地方就 先傳回艾琳".
+"""Chapter 18 route (Leo 2026-10-10): "艾琳到安全区 走到战斗一 传送到战斗二",
+"战斗二开始就 传送到战斗一 然后 传回艾琳", "在其他地方就 先传回艾琳".
 
 The safe area 科库托斯暗黑神殿 has no teleport circle; its 科库托斯圣域 exit
 is walked.  The battle maps are the two that hold resources."""
@@ -104,7 +104,7 @@ class Chapter18MovesTest(unittest.TestCase):
 
     def test_airin_trip_is_the_town_without_reading_the_map(self):
         # Player v0.2.31 2026-11-05: 回主城失败 after the 艾琳 trip; Leo
-        # 「你傳到艾琳就一定在神殿 然後就可以繼續跑圖了」.
+        # 「你传到艾琳就一定在神殿 然后就可以继续跑图了」.
         main, sanctum, _memory = CARD.targets
         for call in (
             lambda nav: nav.prepare_collection_main_area(CARD.card_id, via_hunting_ground=True),

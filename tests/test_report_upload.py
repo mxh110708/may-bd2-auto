@@ -1,4 +1,4 @@
-"""匿名上传完整记录 (Leo 2026-11-05 「他要在那次的錯誤報告點匿名上傳」)."""
+"""匿名上传完整记录 (Leo 2026-11-05 「他要在那次的错误报告点匿名上传」)."""
 
 import base64
 import io
@@ -213,7 +213,7 @@ class UploadButtonTest(unittest.TestCase):
         self.assertTrue(actions.copy_image.isEnabled())
 
     def test_without_the_station_the_buttons_work_as_before(self):
-        # Leo 2026-11-05 「上傳站下次再做了」: no network, no code, old note.
+        # Leo 2026-11-05 「上传站下次再做了」: no network, no code, old note.
         from PySide6.QtGui import QGuiApplication
 
         actions, calls = self.actions(("K7M2QX", ""), station="")

@@ -4,8 +4,8 @@ Player 12-05 (v0.5.15, 1080p window, 简中; #111 the same at 150%): the tool
 wanted the least held 火 (火=15217 水=15757 风=15362 光=15292 暗=15463), the
 list showed 光明洞穴 / 黑暗洞穴 (黑暗 chosen), 火 never found, 取消, failed
 「圣石洞穴没选上要打的洞穴」 four times.  All five caves are open every day
-(Leo 12-05 「每天每種聖石都一定會開放」): the list was scrolled down to the
-chosen 黑暗 (Leo 「拉去找暗聖石 沒找到火聖石」) and the tool only ever
+(Leo 12-05 「每天每种圣石都一定会开放」): the list was scrolled down to the
+chosen 黑暗 (Leo 「拉去找暗圣石 没找到火圣石」) and the tool only ever
 scrolled down.
 
 Frame: the player's 问题摘要 picture, cut to the game and kept at 1280x720
@@ -22,7 +22,6 @@ import cv2
 
 from src.tasks import settle_quick_hunt as sqh
 from src.tasks.quick_hunt import QUICK_HUNT_STONE_KEY, QuickHuntFeatureMixin
-from src.utils import game_text
 
 FIXTURES = Path(__file__).parent / "fixtures" / "daily_settle"
 PLAYER_COUNTS = {"火": 15217, "水": 15757, "风": 15362, "光": 15292, "暗": 15463}
@@ -36,7 +35,7 @@ def frame(name):
 
 def read(rows, traditional=False):
     return [
-        SimpleNamespace(name=game_text.to_tool_text(text, traditional), x=x, y=y, width=w, height=h)
+        SimpleNamespace(name=text, x=x, y=y, width=w, height=h)
         for text, x, y, w, h in rows
     ]
 

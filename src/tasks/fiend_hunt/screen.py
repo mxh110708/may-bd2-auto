@@ -108,16 +108,16 @@ BATTLE_GONE_SECONDS = 6.0
 TURN_WAIT_SECONDS = 240.0
 # Leo 2026-10-06: a battle screen that hasn't moved for this long is stuck
 # (a disconnect dialog, a frozen game): stop instead of waiting the 240 s.
-# Leo 2026-10-14 「頂多等8秒到10秒」: was 30 s.
+# Leo 2026-10-14 「顶多等8秒到10秒」: was 30 s.
 STILL_SECONDS = STUCK_SECONDS
 PLANNING_STEADY_SECONDS = 1.0
 POLL = 0.3
 # 塔洛斯战术教材 (grid_scales): the grid at 100% zoom is drawn 1.31-1.33
-# times layout's size (2K PC 2026-10-28).  Leo 「格子對就不動 … 用戶格子導致
-# 有問題就用滾輪調整」: a grid of another size is zoomed back, out to the far
+# times layout's size (2K PC 2026-10-28).  Leo 「格子对就不动 … 用户格子导致
+# 有问题就用滚轮调整」: a grid of another size is zoomed back, out to the far
 # end (78-80%) and in five notches (about 101%), and checked on the 「N%」 bar.
 # Below about 95% the bracket search can slip a column (91%: 1.10 for 1.20).
-# Leo 2026-10-31 「應該要把格子調整到100 101%左右」: one notch is about 4%
+# Leo 2026-10-31 「应该要把格子调整到100 101%左右」: one notch is about 4%
 # (97, 101, 105), so the usual size is the 101% notch, 1.29-1.37 (99-103%).
 # After the coarse turn the wheel goes one notch at a time, each one checked
 # on the 「N%」 bar or, when the bar isn't read, on the grid's own size: a
@@ -1566,7 +1566,7 @@ class GameFightScreen:
         first: list[Cell] = []
         if self.record is not None:
             # where the last saved turn of this team put everyone: they mostly
-            # still stand there (Leo 2026-10-28 「應該會記憶每個回合每個角色占哪個格子」)
+            # still stand there (Leo 2026-10-28 「应该会记忆每个回合每个角色占哪个格子」)
             placed = [
                 saved
                 for number, saved in sorted(self.record.turns.items())

@@ -1,15 +1,15 @@
 """塔洛斯战术教材 in one click (Leo 2026-10-28).
 
-「塔洛斯戰術教材是每個月固定9關 敵人 和 自己的角色 服裝 每關都是每個玩家固定
-一樣的」: one record per stage, shipped with the tool (fiend_hunt/data/talos),
+「塔洛斯战术教材是每个月固定9关 敌人 和 自己的角色 服装 每关都是每个玩家固定
+一样的」: one record per stage, shipped with the tool (fiend_hunt/data/talos),
 plays it for every player.  The run: 主页 → 塔洛斯战术教材 → every stage not
 cleared yet, in the list's order (1 2 3 / 4 5 6 / 7 8 9): open it, 战斗,
 replay its record (the 魔兽追踪者 replay, every card checked), VICTORY →
 返回 → the next one; then 任务 → 全部获得; the end says which of 1-9 are
 cleared and whether the rewards were claimed.
 
-Leo's floor for anything going wrong: 「出錯的話最少你要把那關停掉 然後去打下
-一關」.  A stage that stops (a read it is not sure of, a lost fight) is left
+Leo's floor for anything going wrong: 「出错的话最少你要把那关停掉 然后去打下
+一关」.  A stage that stops (a read it is not sure of, a lost fight) is left
 (the textbook costs nothing and can be played again), opened once more, and
 then skipped with its reason.  Buttons are found by their text first, then
 pressed at their fixed place, then Esc (all harmless here).
@@ -48,11 +48,11 @@ from src.utils.press_confirm import wait_for
 from src.utils.wait_limits import STUCK_SECONDS
 
 LABEL = "塔洛斯战术教材"
-TITLE_KEYWORDS = ("塔洛斯战术教材", "塔洛斯戰術教材", "战术教材", "戰術教材")
+TITLE_KEYWORDS = ("塔洛斯战术教材", "战术教材")
 
 # 1920x1080 reference.  The stage list (2K PC 2026-10-28): nine tiles on
 # the right, row by row; a cleared one has a big ✕ over its round picture
-# (Leo 「打完的關卡中間會有大大的叉」「你要看第幾格有叉」).  Each tile is
+# (Leo 「打完的关卡中间会有大大的叉」「你要看第几格有叉」).  Each tile is
 # matched with the ✕ of stage 2: 0.89-1.00 on the three cleared tiles, at
 # most 0.46 on the six others (orange and blue frames, red monsters).
 TILE_X = (1221, 1445, 1670)
@@ -79,7 +79,7 @@ POPUP_TITLE_ROI = (500, 290, 260, 60)
 POPUP_BATTLE_ROI = (1100, 735, 300, 75)
 POPUP_BATTLE_POINT = (1243, 770)
 POPUP_CLOSE_POINT = (1407, 280)
-BATTLE_KEYWORDS = ("战斗", "戰鬥")
+BATTLE_KEYWORDS = ("战斗",)
 
 # The result screen's 返回 pill, bottom right (2K PC, stages 1-3).
 RESULT_BACK_ROI = (1640, 975, 210, 65)
@@ -93,9 +93,9 @@ DEFEAT_BACK_POINT = (864, 994)
 # claim), and its 全部获得 (not seen yet: looked for by its text).
 MISSION_ROI = (150, 970, 220, 70)
 MISSION_POINT = (262, 1005)
-MISSION_KEYWORDS = ("任务", "任務")
+MISSION_KEYWORDS = ("任务",)
 # 任务 popup (2K clone 2026-10-28): 「塔洛斯战术教材任务」, 全部获得 at 960,801.
-MISSION_CLAIM = ClaimButton((780, 765, 360, 72), ("全部获得", "全部獲得", "全部领取", "全部領取", "全部获取"))
+MISSION_CLAIM = ClaimButton((780, 765, 360, 72), ("全部获得", "全部领取", "全部获取"))
 
 STAGE_TRIES = 2  # a stage that stops is opened once more, then skipped
 NO_LIST = "回不到关卡列表"
@@ -107,14 +107,14 @@ PLANNING_WAIT = 45.0  # 战斗 → the planning screen (a load)
 AUTO_BATTLE_ROI = (40, 915, 300, 55)
 AUTO_BATTLE_STOP_ROI = (1650, 975, 215, 50)
 AUTO_BATTLE_STOP_POINT = (1757, 999)
-AUTO_BATTLE_WORDS = ("自动战斗中", "自動戰鬥中", "结束自动战斗", "結束自動戰鬥")
-AUTO_BATTLE_STOP_WORDS = ("结束自动战斗", "結束自動戰鬥")
+AUTO_BATTLE_WORDS = ("自动战斗中", "结束自动战斗")
+AUTO_BATTLE_STOP_WORDS = ("结束自动战斗",)
 OPEN_TRIES = 2  # a stage the game fought by itself is left and opened once more
 AUTO_BATTLE_SECOND_LOOK = 0.5  # auto battle words must be read on two looks this far apart
 # The period whose records the player was last told about (stages.season()).
 # A player who had the tool before is walked to the 塔洛斯教材 page once when
-# the shipped records change period (Leo 2026-11-19 「更新後提醒一下更新了塔洛斯」
-# 「提醒用戶」; src/ui/shell/new_setting_notice.py); a fresh install is not.
+# the shipped records change period (Leo 2026-11-19 「更新后提醒一下更新了塔洛斯」
+# 「提醒用户」; src/ui/shell/new_setting_notice.py); a fresh install is not.
 SEASON_NOTICE_KEY = "_塔洛斯轴更新提示"
 EARLIER_TASK_FILE = "MapTradeTask"  # a task loaded after this one, there since long before
 
@@ -270,7 +270,7 @@ class TalosTask(_ClaimTaskBase):
         return True
 
     def _report_not_updated(self, why: str) -> bool:
-        """Leo 2026-11-19 「如果週期沒對上 就先跳出 跟用戶說攻略尚未更新」: not a
+        """Leo 2026-11-19 「如果周期没对上 就先跳出 跟用户说攻略尚未更新」: not a
         failure of the tool, nothing kept; the next run looks again."""
         message = f"攻略尚未更新：{why}，这次先不打"
         self.info_set("结果", message)
@@ -360,7 +360,7 @@ class TalosTask(_ClaimTaskBase):
         except ScreenReadError as error:
             return False, f"自动技能：{error}"
         try:
-            # Leo 2026-11-20 「有移動的人物再檢查就好」: before BATTLE only the
+            # Leo 2026-11-20 「有移动的人物再检查就好」: before BATTLE only the
             # units the tool dragged are held again, not every unit.
             outcome = replay_fight(screen, record, pushes=False, log=self._fight_log)
         except ScreenReadError as error:
@@ -417,7 +417,7 @@ class TalosTask(_ClaimTaskBase):
     def _popup_visible(self, frame=None, stage: int | None = None) -> bool:
         frame = self.capture_frame() if frame is None else frame
         text = self._text_in(frame, POPUP_TITLE_ROI, "关卡标题")
-        found = re.search(r"关卡\s*(\d+)", text.replace("關", "关"))
+        found = re.search(r"关卡\s*(\d+)", text.replace("关", "关"))
         if found is None:
             return False
         return stage is None or int(found.group(1)) == stage
@@ -613,7 +613,7 @@ class TalosTask(_ClaimTaskBase):
         return self._wait_for(self._list_visible, timeout=STUCK_SECONDS)
 
     def _leave_fight(self, why: str) -> None:
-        """Out of the stage, back to the list (Leo: 「最少你要把那關停掉」).
+        """Out of the stage, back to the list (Leo: 「最少你要把那关停掉」).
 
         The game's own way out (2K PC 2026-10-28, stage 5): ‖ top right →
         暂停 → 离开 → 「是否中断当前进行中的战斗？」 确认.  Esc does nothing
@@ -643,8 +643,8 @@ class TalosTask(_ClaimTaskBase):
         """继续 after the player used the paused game, before the way home:
         out of the fight the game's own way (‖ → 离开 → 确认).  The way home
         presses back, H and Esc, which do nothing in a fight (Leo's 4K
-        2026-10-28 「他也沒有第一時間點esc或這右上角的暫停圖示 而是嘗試點左上角
-        甚麼都沒有的返回」).  The run then starts again from 主页 with what
+        2026-10-28 「他也没有第一时间点esc或这右上角的暂停图示 而是尝试点左上角
+        甚么都没有的返回」).  The run then starts again from 主页 with what
         was left of it: the stage picked on the bar first, else the ticked
         stages not won yet."""
         from src.tasks.recovery import home_now
@@ -777,23 +777,20 @@ class TalosTask(_ClaimTaskBase):
 
 # Leaving a fight (2K PC 2026-10-28): ‖ top right, the 暂停 screen's 离开
 # (beside 重新挑战 and 点击继续), then 「是否中断当前进行中的战斗？」 取消 / 确认.
-# The 繁中 client asks 「確定要停止當前戰鬥嗎？」 under the title 離開 (Leo's 4K
+# The 繁中 client asks 「确定要停止当前战斗吗？」 under the title 离开 (Leo's 4K
 # 2026-11-19 22:11): not known, the leave was taken for failed and the run
-# went round the 暂停 menu (「一直暫停 然後循環」).
+# went round the 暂停 menu (「一直暂停 然后循环」).
 PAUSE_POINT = (1791, 53)
 PAUSE_PRESSES = 3  # ‖ not taken at once (YES-BD2 #90): pressed again, at most this often
 PAUSE_TITLE_ROI = (840, 190, 240, 70)
-PAUSE_KEYWORDS = ("暂停", "暫停")
+PAUSE_KEYWORDS = ("暂停",)
 PAUSE_LEAVE_ROI = (690, 975, 220, 60)
 PAUSE_LEAVE_POINT = (797, 1005)
-LEAVE_WORDS = ("离开", "離開")
+LEAVE_WORDS = ("离开",)
 LEAVE_DIALOG_ROI = (700, 430, 520, 220)
-LEAVE_QUESTION_KEYWORDS = (
-    "是否中断", "是否中斷", "进行中的战斗", "進行中的戰鬥",  # 简中
-    "停止当前战斗", "停止當前戰鬥",  # 繁中
-)
+LEAVE_QUESTION_KEYWORDS = ("是否中断", "进行中的战斗", "停止当前战斗")
 LEAVE_CONFIRM_POINT = (1044, 611)
-CONFIRM_WORDS = ("确认", "確認")
+CONFIRM_WORDS = ("确认",)
 # 主页's way in: the event banner on the right (to be measured).
 # 主页: the 战术教材 icon in the top-right row (战术教材 / 通行证 / 快速狩猎 on
 # the 2K clone 2026-10-28, icon at 1562,262 over its label).  Event icons
@@ -801,7 +798,7 @@ CONFIRM_WORDS = ("确认", "確認")
 # pressed; the fixed place is the fallback.
 HOME_ENTRY_POINT = (1562, 262)
 HOME_ENTRY_ROI = (1300, 280, 610, 52)
-HOME_ENTRY_WORDS = ("战术教材", "戰術教材")
+HOME_ENTRY_WORDS = ("战术教材",)
 HOME_ICON_ABOVE_LABEL = 43
 
 

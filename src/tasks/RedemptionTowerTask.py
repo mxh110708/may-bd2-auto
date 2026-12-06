@@ -5,15 +5,15 @@ card → field → walk straight up (W) to the altar → the red crossed-swords
 marker on top opens the 恶魔城 page → 救赎之塔 → 快速战斗 (no level picked) →
 MAX → 战斗 → back home.
 
-Leo 2026-10-21: 「不用選關 點快速戰鬥 不用僅免費」, then 「就直接max 不管那麼多
-不用對數字」: the 「仅使用免费救赎之钥匙」 switch is left as the player has it,
+Leo 2026-10-21: 「不用选关 点快速战斗 不用仅免费」, then 「就直接max 不管那么多
+不用对数字」: the 「仅使用免费救赎之钥匙」 switch is left as the player has it,
 and MAX is whatever the game allows.  The keys at the top right only stop a
 run at 0/10.
 
-The field: 「剛切到卡帶大概是圖5的位置 鍵盤移動直直往上按住w就會走到」, the
+The field: 「刚切到卡带大概是图5的位置 键盘移动直直往上按住w就会走到」, the
 mouse cannot reach the marker until it is on screen, and the map has nothing
 to interact with (no teleport, no icon).  Like 末日之书, coming back from
-主页 keeps the last position; 「你不要明明位置對 判定錯」: the start is never
+主页 keeps the last position; 「你不要明明位置对 判定错」: the start is never
 guessed, the walk up is always tried first, and only when it does not reach
 the 恶魔城 page is the spawn reset (another cartridge and back) and the walk
 tried once more.
@@ -128,20 +128,20 @@ WALK_UNSEEN_HOLDS = 4
 CLICK_DOWN_POINT = (955, 820)
 STEP_BACK_SETTLE_SECONDS = 1.5
 
-CASTLE_TITLE_KEYWORDS = ("恶魔城", "惡魔城")
-TOWER_KEYWORDS = ("救赎之塔", "救贖之塔")
+CASTLE_TITLE_KEYWORDS = ("恶魔城",)
+TOWER_KEYWORDS = ("救赎之塔",)
 # The 救赎之塔 card in the middle of the 恶魔城 page (its name, 2K 10-21).
 TOWER_CARD_ROI = (780, 590, 360, 90)
 TOWER_CARD_POINT = (960, 540)
 # 救赎之塔 page.
-QUICK_BATTLE_KEYWORDS = ("快速战斗", "快速戰鬥")
+QUICK_BATTLE_KEYWORDS = ("快速战斗",)
 QUICK_BATTLE_ROI = (1310, 940, 280, 90)
 QUICK_BATTLE_POINT = (1445, 985)
 # Between two seasons the 救赎之塔 card opens the 排名 page instead, with
-# 「赛季结算中 / 离结算结束还有…」 in the middle (繁中 4K 2026-11-05: 賽季結算中,
+# 「赛季结算中 / 离结算结束还有…」 in the middle (繁中 4K 2026-11-05: 赛季结算中,
 # 7 小时 56 分 before the 08:00 reset).  Nothing to fight until it ends.
 SETTLING_ROI = (1080, 440, 420, 110)
-SETTLING_KEYWORDS = ("赛季结算中", "結算中", "结算中")
+SETTLING_KEYWORDS = ("赛季结算中", "结算中")
 SETTLING_NOTE = "救赎之塔赛季结算中，这期结束了，新一期开始前打不了"
 # Keys at the top right: 「10/10」.
 KEYS_ROI = (1690, 25, 200, 60)
@@ -150,17 +150,17 @@ DIALOG_TITLE_ROI = (700, 250, 520, 70)
 REWARD_LINE_ROI = (640, 322, 300, 44)
 BATTLE_BUTTON_ROI = (885, 778, 315, 56)
 BATTLE_BUTTON_POINT = (1042, 806)
-BATTLE_KEYWORDS = ("战斗", "戰鬥")
+BATTLE_KEYWORDS = ("战斗",)
 MAX_POINT = (1169, 543)
 # The 「-」 next to the count (one battle less); changes only the count.
 MINUS_POINT = (698, 611)
 DIALOG_CANCEL_POINT = (804, 805)
 # The 「攻略完毕」 result screen (Leo's 2K frame, 10-21): 「点击画面继续」 at
-# the bottom; Leo 「點空白處就好」.  The blank spot is the floor bottom left.
+# the bottom; Leo 「点空白处就好」.  The blank spot is the floor bottom left.
 RESULT_TITLE_ROI = (1000, 105, 560, 95)
-RESULT_TITLE_KEYWORDS = ("攻略完毕", "攻略完畢")
+RESULT_TITLE_KEYWORDS = ("攻略完毕",)
 RESULT_CONTINUE_ROI = (1060, 915, 440, 75)
-RESULT_CONTINUE_KEYWORDS = ("点击画面继续", "點擊畫面繼續")
+RESULT_CONTINUE_KEYWORDS = ("点击画面继续",)
 RESULT_BLANK_POINT = (300, 1000)
 RESULT_TAPS_MAX = 5
 # The result screen glows (never still): the whole wait is capped.
@@ -170,14 +170,14 @@ TOWER_PAGE_SETTLE_SECONDS = 3.0
 DRY_RUN_KEY = "_试跑不按战斗"
 # Test runs only: skip each first way so the fallback runs instead (P key,
 # the row's second card, a spawn reset, the tower's fixed point, keys unread).
-# Leo 2026-10-21 「注意都要有備用方案 包含進卡帶這些」.
+# Leo 2026-10-21 「注意都要有备用方案 包含进卡带这些」.
 FALLBACK_TEST_KEY = "_试跑走备用方案"
 
 
 def keys_empty(names) -> bool:
     """One OCR box in the corner starts with 「0/10」.
 
-    Leo 2026-10-21 「常讀錯就不要讀鑰匙」「不要0/10就好」: the count itself is
+    Leo 2026-10-21 「常读错就不要读钥匙」「不要0/10就好」: the count itself is
     never used (the 4K clone read 69/10, 29/10 and 9/102 for 9/10).  After
     「/10」 a 「+」 or small text for paid keys may follow; the refill timer
     「+19:06」 above is its own box.
@@ -187,7 +187,7 @@ def keys_empty(names) -> bool:
 
 def parse_reward_count(text: str) -> int | None:
     """「战斗10次奖励」 → 10."""
-    match = re.search(r"[战戰][斗鬥]\s*(\d+)\s*次", normalize_ocr_text(text or ""))
+    match = re.search(r"[战战][斗斗]\s*(\d+)\s*次", normalize_ocr_text(text or ""))
     return int(match.group(1)) if match else None
 
 
@@ -343,7 +343,7 @@ def quick_battle_lit(frame_1080: np.ndarray) -> bool:
 
 
 def swept_note(level: int | None, count: int | None) -> str:
-    """The report line (Leo 2026-11-13 「已掃蕩救贖之塔LV7 9場」)."""
+    """The report line (Leo 2026-11-13 「已扫荡救赎之塔LV7 9场」)."""
     where = f"救赎之塔LV{level}" if level else "救赎之塔"
     return f"已扫荡{where} {count}场" if count else f"已扫荡{where}"
 
@@ -366,7 +366,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
     card_side_width = CARD_SIDE_WIDTH
     # Evil Castle is the 战斗玩法 bar's second card, as on 游戏卡珍藏集.
     quick_slot_guess = QUICK_SLOT_XS[1]
-    # Leo 2026-11-05 「精煉 製作 爛裝跑商 救贖之塔 這些你就重作沒關係 資源量微乎其微」:
+    # Leo 2026-11-05 「精炼 制作 烂装跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
     # a failed or frozen run goes home and runs once more, like the others.
     frozen_retry = True
 
@@ -701,7 +701,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
                 return False
 
         # Leo 2026-10-21 「就直接max」; 2026-11-13: on the top level MAX, on a
-        # lower (already cleared) level MAX-1 (「快速打(MAX-1)場」).
+        # lower (already cleared) level MAX-1 (「快速打(MAX-1)场」).
         self.info_set("当前阶段", "场数 MAX")
         self._click_reference(*MAX_POINT, after_sleep=0.8)  # 不用确认：下面读场数
         count = self._dialog_count()
@@ -765,11 +765,11 @@ class RedemptionTowerTask(CartridgeFieldTask):
         """(level, top): the highest level with a ✓ is picked, and ``top``
         says it is the last level of the list (MAX there, MAX-1 below it).
 
-        Leo 2026-11-13 「快速戰鬥有亮(代表LV10通關)，就直接掃蕩10場；沒亮的
-        話，就選擇已通關的最高難度，然後快速打(MAX-1)場」.  The page opens on
+        Leo 2026-11-13 「快速战斗有亮(代表LV10通关)，就直接扫荡10场；没亮的
+        话，就选择已通关的最高难度，然后快速打(MAX-1)场」.  The page opens on
         the level picked last time, not on the top one: after a LV7 sweep it
         opens on LV7 with 快速战斗 lit, which v0.3.14 took for 「LV10
-        cleared」 and swept MAX (Leo 2026-11-14 「我現在推到LV7 但他全部消耗
+        cleared」 and swept MAX (Leo 2026-11-14 「我现在推到LV7 但他全部消耗
         掉了」).  So the opened level and its lit button decide nothing: the
         ✓ rows and the rows under them do.  None: no lit level could be
         picked (why noted)."""

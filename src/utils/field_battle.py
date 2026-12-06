@@ -6,10 +6,10 @@ right after 吸收, the game fought it by itself (「TURN.1」 at the top, the
 (VICTORY, REWARD, 「离开」 bottom right; Esc does nothing there).  No task
 knew either screen: the way home pressed back, H and Esc for two minutes,
 and the confetti kept the screen moving, so the still-screen guard never
-fired (Leo 「我說的10秒沒反應就退出或esc 這時候竟然沒有用上」).
+fired (Leo 「我说的10秒没反应就退出或esc 这时候竟然没有用上」).
 
-Leo 2026-10-22: run away from such a battle 「判定進戰鬥 就直接按esc 1秒按一下
-最多按4下 看到有逃跑就不按」「逃跑完一樣繼續該圖的跑圖流程」
+Leo 2026-10-22: run away from such a battle 「判定进战斗 就直接按esc 1秒按一下
+最多按4下 看到有逃跑就不按」「逃跑完一样继续该图的跑图流程」
 (``BaseBD2Task.leave_field_battle``).  The result screen is closed by
 ``known_popups.pick`` (「离开」) wherever a popup is closed.
 """
@@ -22,35 +22,35 @@ from src.utils.ocr_utils import normalize_ocr_text
 
 RESULT_TITLES = ("victory", "defeat")
 RESULT_REWARD = "reward"
-LEAVE_TEXTS = ("离开", "離開")
+LEAVE_TEXTS = ("离开",)
 LEAVE_TEXT_MAX = 4
 # A stage battle won (活动每日战斗 普通/挑战, player summary v0.5.7 2026-12-05,
 # 繁中 1920x1080: VICTORY, MISSION COMPLETE, the three missions, REWARD and,
-# bottom right, 「返回」 beside 「重新挑戰」).  Back, H and Esc do nothing
+# bottom right, 「返回」 beside 「重新挑战」).  Back, H and Esc do nothing
 # there: the way home pressed them for two minutes and the run stopped.  Its
 # 「返回」 leaves it, only with 「重新挑战」 read beside it (a button that
 # starts another battle, never pressed) and a win title, never on a DEFEAT
 # screen (a lost 推主线 battle waits for the player, MainStoryTask).
 WIN_TITLES = ("victory", "mission", "complete", "reward")
 WIN_NOT_TITLES = ("defeat",)
-WIN_RETRY_TEXTS = ("重新挑战", "重新挑戰")
+WIN_RETRY_TEXTS = ("重新挑战",)
 WIN_BACK_TEXTS = ("返回",)
 # The battle menu Esc opens (暂停: 逃跑 / 重新挑战 / 点击继续 along the
 # bottom) and the dialog its 逃跑 opens (live 4K 2026-10-22, 角色卡7 卡勒塔市):
 # title 逃跑, 「从战斗中逃跑后重新挑战时，敌人的生命力初始化为100%。是否放弃
 # 战斗逃跑?」, buttons 取消 and 逃跑 side by side.
-FLEE_TEXTS = ("逃跑", "逃離", "逃离", "撤退")
+FLEE_TEXTS = ("逃跑", "逃离", "撤退")
 FLEE_TEXT_MAX = 6
-CONFIRM_TEXTS = ("确认", "確認", "确定", "確定")
+CONFIRM_TEXTS = ("确认", "确定")
 CANCEL_TEXTS = ("取消",)
-FLEE_DIALOG_TEXTS = ("放弃战斗", "放棄戰鬥", "敌人的生命力", "敵人的生命力")
+FLEE_DIALOG_TEXTS = ("放弃战斗", "敌人的生命力")
 # Leo 2026-10-22: Esc once a second, at most 4 presses, none once 逃跑 shows
 # (auto battle on: the first press ends it, the next opens the menu).
 ESC_PRESSES_MAX = 4
 ESC_EVERY_SECONDS = 1.0
 # The game's own auto battle: 「自动战斗中」 bottom left, 「结束自动战斗 ESC」
 # bottom right.  Esc there ends the auto battle: never pressed in a battle.
-AUTO_TEXTS = ("自动战斗中", "結束自動戰鬥", "结束自动战斗", "自動戰鬥中")
+AUTO_TEXTS = ("自动战斗中", "结束自动战斗")
 # 「TURN.1」 at the top centre / in the bottom-right button, read as
 # "TURN.1", "TURN.2", "TURN1"...
 TURN_PATTERN = re.compile(r"turn\.?\d{1,2}")
@@ -67,13 +67,10 @@ BOTTOM_STRIP_RELATIVE_ROI = (0.0, 0.84, 1.0, 1.0)
 # a battle, the Esc meant for "another page" opened this menu over it, and
 # for 20 s every look (``in_battle``: no TURN, no auto line; the bottom strip:
 # no battle word) took it for no battle.  Its 「逃跑」 with one of these
-# beside it is the menu: 暂停 (title), 重新挑战, 点击继续 (繁中 「繼續」 alone),
-# the 技能过场动画 settings (繁中 「技能詮釋動畫」).
-PAUSE_MENU_TEXTS = (
-    "暂停", "暫停", "重新挑战", "重新挑戰", "点击继续", "點擊繼續",
-    "技能过场动画", "技能過場動畫", "技能诠释动画", "技能詮釋動畫",
-)
-PAUSE_MENU_TEXTS_ALONE = ("继续", "繼續")
+# beside it is the menu: 暂停 (title), 重新挑战, 点击继续 (繁中 「继续」 alone),
+# the 技能过场动画 settings (繁中 「技能诠释动画」).
+PAUSE_MENU_TEXTS = ("暂停", "重新挑战", "点击继续", "技能过场动画", "技能诠释动画")
+PAUSE_MENU_TEXTS_ALONE = ("继续",)
 # The battle's pause button (Ⅱ, top right): the same spot in field, fiend
 # hunt and event battles on 1920x1080 (1790, 53).  A mouse press reaches the
 # game behind other windows, Esc does not; it opens the same menu as Esc

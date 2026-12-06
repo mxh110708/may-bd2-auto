@@ -521,9 +521,9 @@ def _raise_if_given_up() -> None:
 
 
 def _ui(text: str) -> str:
-    """The player's language (繁中 players get Traditional)."""
+    """Translate text into the active UI language."""
     try:
-        from src.ui.traditional import ui_text
+        from src.ui.i18n import ui_text
 
         return ui_text(text)
     except Exception:

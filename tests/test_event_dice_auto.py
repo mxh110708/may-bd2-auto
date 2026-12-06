@@ -1,4 +1,4 @@
-"""骰子活动 (Leo 2026-11-19 「他骰子沒有按自動運行」): the dice page turns on
+"""骰子活动 (Leo 2026-11-19 「他骰子没有按自动运行」): the dice page turns on
 「自动进行」 and lets the dice roll, instead of pressing 掷骰子 one at a time;
 the second pass looks again at an event that kept its badge."""
 
@@ -17,7 +17,7 @@ from src.tasks.EventRewardTask import (
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "event_dice_auto_off_1003.png"
-# Leo's 4K 繁中 11-19 (2560x1440): 7 dice, 「丟骰子」 lit, switch off.
+# Leo's 4K 繁中 11-19 (2560x1440): 7 dice, 「丢骰子」 lit, switch off.
 FIXTURE_TW = Path(__file__).parent / "fixtures" / "event_dice_auto_off_tw_1119.png"
 # The same page on the 简中 client (Leo 11-19): 「掷骰子」, 「自动进行」.
 FIXTURE_CN = Path(__file__).parent / "fixtures" / "event_dice_auto_off_cn_1119.png"
@@ -79,7 +79,7 @@ class AutoSwitchTest(unittest.TestCase):
 
     def test_the_traditional_page_reads_off(self):
         task = object.__new__(EventRewardTask)
-        switch = task._auto_switch_box([_box("自動進行", 1508, 711, 76, 22), _box("丟骰子", 1345, 754, 70, 26)])
+        switch = task._auto_switch_box([_box("自动进行", 1508, 711, 76, 22), _box("丢骰子", 1345, 754, 70, 26)])
         page = _dice_page(fixture=FIXTURE_TW)
         self.assertIs(False, auto_switch_state(page, switch))
         mirrored = page.copy()
@@ -92,10 +92,10 @@ class AutoSwitchTest(unittest.TestCase):
         self.assertIs(False, auto_switch_state(_dice_page(fixture=FIXTURE_CN), self.switch))
 
     def test_the_traditional_dice_button_is_known(self):
-        # 繁中 says 丟骰子 (not 擲骰子): before, the page had no known button.
+        # 繁中 says 丢骰子 (not 掷骰子): before, the page had no known button.
         task = object.__new__(EventRewardTask)
-        self.assertEqual("丟骰子", task._dice_button([_box("丟骰子", 1345, 754)]).name)
-        self.assertEqual("擲骰子", task._dice_button([_box("擲骰子", 1345, 754)]).name)
+        self.assertEqual("丢骰子", task._dice_button([_box("丢骰子", 1345, 754)]).name)
+        self.assertEqual("掷骰子", task._dice_button([_box("掷骰子", 1345, 754)]).name)
 
     def test_knob_on_the_right_or_a_coloured_track_reads_on(self):
         self.assertIs(True, auto_switch_state(_dice_page(on=True), self.switch))
@@ -110,7 +110,7 @@ class AutoSwitchTest(unittest.TestCase):
 
     def test_traditional_label(self):
         task = object.__new__(EventRewardTask)
-        self.assertIsNotNone(task._auto_roll_label([_box("自動進行", 1508, 711)]))
+        self.assertIsNotNone(task._auto_roll_label([_box("自动进行", 1508, 711)]))
         self.assertIsNone(task._auto_roll_label([_box("开启自动进行可以连续掷骰子", 600, 700)]))
 
 
@@ -159,7 +159,7 @@ class DicePageTest(unittest.TestCase):
         return task, state
 
     def test_switch_off_is_turned_on_and_the_dice_roll_by_themselves(self):
-        # v0.4.3 (Leo 11-19): 「丟骰子」 and 「自動進行」 (read as 自动战斗)
+        # v0.4.3 (Leo 11-19): 「丢骰子」 and 「自动进行」 (read as 自动战斗)
         # were no known button, so the page was skipped with 3 dice left.
         task, state = self._task([_dice_page(), _dice_page(on=True)], ["7"] * 3 + ["5", "3", "1", "0", "0", "0"])
         self.assertTrue(task._press_what_is_lit("骰子游戏"))
@@ -178,7 +178,7 @@ class DicePageTest(unittest.TestCase):
         self.assertEqual([], state["pressed"])
 
     def test_auto_that_never_moves_stops_waiting_without_hand_rolls(self):
-        # Leo 11-19 「只要按自動運行他就會全部丟完」: never 丟骰子 by hand
+        # Leo 11-19 「只要按自动运行他就会全部丢完」: never 丢骰子 by hand
         # after the switch; a count that stays put ends the wait in 10 s.
         task, state = self._task([_dice_page(), _dice_page(on=True)], ["4"])
         task._press_what_is_lit("骰子游戏")
@@ -246,7 +246,7 @@ class DicePageTest(unittest.TestCase):
 
 class SecondPassLooksAgainTest(unittest.TestCase):
     def test_badge_left_after_two_goes_is_opened_again_on_the_second_pass(self):
-        # Leo 11-19 「第二次打開活動頁檢查 他沒有去點紅色驚嘆號」.
+        # Leo 11-19 「第二次打开活动页检查 他没有去点红色惊叹号」.
         task = object.__new__(EventRewardTask)
         task.info_set = lambda *a, **k: None
         task.log_info = lambda *a, **k: None

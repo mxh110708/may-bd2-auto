@@ -54,7 +54,7 @@ def variant_name(kind, value):
 
 
 class JunkGearNewMarkerTest(unittest.TestCase):
-    """爛裝「!」新標記: the orange badge was read with a fixed V >= 200, so at
+    """烂装「!」新标记: the orange badge was read with a fixed V >= 200, so at
     x0.9 the share fell from 0.229 to 0.049 (gate 0.12) and no new item was
     found. Now also read relative to the badge's own white glyph."""
 
@@ -115,7 +115,7 @@ class JunkGearNewMarkerTest(unittest.TestCase):
 
 
 class FieldTalkIconTest(unittest.TestCase):
-    """F 鍵「!」(赶走跟随角色): brighter frames let the 3rd skill button pass
+    """F 键「!」(赶走跟随角色): brighter frames let the 3rd skill button pass
     the masked template (0.7585 >= 0.75 at x1.1), but the "!" glyph check
     behind it still says no, so nothing is pressed.  The whole decision
     (template AND glyph) must hold at every brightness."""
@@ -146,7 +146,7 @@ class FieldTalkIconTest(unittest.TestCase):
 
 
 class DispatchCrowdBalloonTest(unittest.TestCase):
-    """派遣人群頭上「!」: a crowd makes one blind F press, so stray single
+    """派遣人群头上「!」: a crowd makes one blind F press, so stray single
     hits must not add up to a "crowd" when the picture is a bit brighter or
     darker (snow x0.9, a pool edge x1.2, a PVP stage x1.1 and the F button's
     own "!" at gamma 1.25 did), and real crowds must stay found."""
@@ -176,7 +176,7 @@ class DispatchCrowdBalloonTest(unittest.TestCase):
 
 
 class StoryCardCompletionIconsTest(unittest.TestCase):
-    """卡帶 ✦ / 💀 完成圖示 on the 12-03 bar: raw pixel gates 0.93-0.95 lost
+    """卡带 ✦ / 💀 完成图示 on the 12-03 bar: raw pixel gates 0.93-0.95 lost
     the done card's grey icons at +-10 % (raw 0.84-0.93), so a card done
     this week read "unknown" and was entered again.  Done must stay done at
     every brightness, and an open card must never read done."""
@@ -217,7 +217,7 @@ class StoryCardCompletionIconsTest(unittest.TestCase):
 
 
 class StoryCardArtTest(unittest.TestCase):
-    """卡帶 found by its cover art (the main way since 2026-10-09; the number
+    """卡带 found by its cover art (the main way since 2026-10-09; the number
     badges are only the fallback when the art cannot settle): every card 8-17
     on Leo's clone bar stays found in place at every brightness."""
 
@@ -240,7 +240,7 @@ class StoryCardArtTest(unittest.TestCase):
 
 
 class UsedSkillIconTest(unittest.TestCase):
-    """跑圖技能欄 召集 / 吸收: a used icon is dim by itself, so a capture 10 %
+    """跑图技能栏 召集 / 吸收: a used icon is dim by itself, so a capture 10 %
     darker took its plain pixel score under the 0.62 floor (player's 召集
     0.645 -> 0.601) and the icon read "absent".  Identity now also passes on
     the brightness-matched pixel; lit or used is still read from the bright

@@ -1,8 +1,8 @@
 """Slow PCs: a cue not seen yet gets 1-2 s more before it counts as absent.
 
 Leo 2026-10-10 09:02-09:04Z, after a B站 player's 活动每日战斗 read its stage
-page before the top bar drew: 「然後還有沒有其他有可能像這位用戶一樣 電腦比較慢就會
-導致的錯誤」「都可以適當加個1~2秒等看看」「但不要有已經判斷到 又空等的情況」.
+page before the top bar drew: 「然后还有没有其他有可能像这位用户一样 电脑比较慢就会
+导致的错误」「都可以适当加个1~2秒等看看」「但不要有已经判断到 又空等的情况」.
 
 Each case is a screen that draws late.  The old code took the first empty
 or dim read as final: it skipped and counted the daily as done, or sent an
@@ -44,7 +44,7 @@ def gear(equipped=False, locked=False):
 
 
 class JunkDetailTest(unittest.TestCase):
-    """爛装: 穿戴中 or the lock drawn late must not send an item to dismantle."""
+    """烂装: 穿戴中 or the lock drawn late must not send an item to dismantle."""
 
     def _task(self, reads):
         from src.tasks.JunkGearTask import JunkGearTask
@@ -103,7 +103,7 @@ class JunkDetailTest(unittest.TestCase):
 
 
 class JunkFilteredGridTest(unittest.TestCase):
-    """爛装: the filtered grid drawn late must not count as an empty bag."""
+    """烂装: the filtered grid drawn late must not count as an empty bag."""
 
     def test_items_drawn_after_an_empty_look_are_judged(self):
         from src.tasks.JunkGearTask import JunkGearTask

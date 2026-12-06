@@ -478,7 +478,7 @@ msgstr "Vertical percentage of the mouse click position, from 0 to 100."
 msgid "/ {n} 张卡带"
 msgstr "/ {n} Packs"
 
-msgid "3★/4★ 角色的 UR 专用装备算爛装；5★ 角色的永远保留。"
+msgid "3★/4★ 角色的 UR 专用装备算低星装备；5★ 角色的永远保留。"
 msgstr ""
 "UR Exclusive Gear of 3★/4★ Characters counts as junk gear; 5★ Characters' is"
 " always kept."
@@ -1050,9 +1050,6 @@ msgstr "Daily Setup"
 msgid "日志资料夹"
 msgstr "Logs folder"
 
-msgid "日本語"
-msgstr "日本語"
-
 msgid "明天 {time}"
 msgstr "Tomorrow {time}"
 
@@ -1247,13 +1244,13 @@ msgstr "Only the selected ones are made"
 msgid "照下面的出售日历"
 msgstr "Follows the sell calendar below"
 
-msgid "爛装分解"
+msgid "低星装备分解"
 msgstr "Dismantle junk gear"
 
-msgid "爛装强化分解"
+msgid "低星装备强化分解"
 msgstr "Upgrade & dismantle junk gear"
 
-msgid "爛装强化到的等级，达到后游戏自动分解。"
+msgid "低星装备强化到的等级，达到后游戏自动分解。"
 msgstr ""
 "Level to Upgrade junk gear to; the game dismantles it automatically once "
 "reached."
@@ -1329,9 +1326,6 @@ msgstr "Rice"
 
 msgid "系统通知"
 msgstr "System notifications"
-
-msgid "繁體中文"
-msgstr "繁體中文"
 
 msgid "每日结算 → 「格鲁菲餐厅」那一行按「结算」，领取常客带来的圣石。"
 msgstr "Daily Settlement → press Settle on the Glupy Diner row to claim the Magic Crystals your regulars brought."
@@ -1637,7 +1631,7 @@ msgstr "Sale calendar"
 msgid ""
 "一键日常里紧接免费抽抽乐时，先只处理带黄色!的新装备，不动背包筛选和排序；没有拆到时，背包先筛选出 R、再筛选出 "
 "SR（按获得时间排序），看最前面几件：强化到 +7 并自动分解；SR 会点开核对，只拆 3★/4★ 角色专用的；设定里开启 5★ 后，SR "
-"不点开直接拆；上锁、穿戴中、已强化的一律保留，UR 不碰。背包筛选和排序会改回原样。没有可分解的爛装时，做一件 N 装备强化后分解（每日任务）。"
+"不点开直接拆；上锁、穿戴中、已强化的一律保留，UR 不碰。背包筛选和排序会改回原样。没有可分解的低星装备时，做一件 N 装备强化后分解（每日任务）。"
 msgstr ""
 "Right after the free Gacha in Daily One-Click, it first handles only the new"
 " Gear with the yellow !, leaving the bag filter and sort as they are. If "
@@ -2729,12 +2723,6 @@ msgstr ""
 "Runs in the background and finishes even if you close the tool. Takes effect"
 " next time you open it."
 
-msgid "游戏语言是繁体中文，工具目前只认得简体中文，所以认不出画面。请到游戏设置把语言改成简体中文，再重新执行。"
-msgstr ""
-"The game language is Traditional Chinese. The tool only reads Simplified "
-"Chinese for now, so it can't recognise the screen. Switch the game language "
-"to Simplified Chinese in the game settings, then run again."
-
 msgid ""
 "主页卡带 → 末日之书 → 走到红色交叉剑标记 → 去战斗 → 跳过 → 离开 → "
 "回主页（每周任务：参与末日之书）。战斗不消耗资源。走法跟镜中之战的「舞台移动方式」一样。"
@@ -2892,18 +2880,6 @@ msgstr "Mute the game while running"
 
 msgid "没有开始跑"
 msgstr "Didn't start"
-
-msgid "游戏语言是繁体中文，工具只认得简体中文。到游戏设置改成简体中文，再按开始。"
-msgstr ""
-"The game language is Traditional Chinese, but the tool only reads Simplified"
-" Chinese. Switch the game to Simplified Chinese in its settings, then press "
-"start again."
-
-msgid "游戏语言是繁体中文，工具只认得简体中文，这次没有开始跑。请到游戏设置把语言改成简体中文，再按开始。"
-msgstr ""
-"The game language is Traditional Chinese, but the tool only reads Simplified"
-" Chinese, so this run didn't start. Switch the game language to Simplified "
-"Chinese in the game settings, then press start again."
 
 msgid "画面颜色和游戏原本的差很多，可能开着 HDR 或显卡的颜色滤镜，有些判断可能不准。建议关掉后再跑，这次照常执行。"
 msgstr ""
@@ -3633,9 +3609,6 @@ msgstr "Today's free messages are used up (5 a day). They come back tomorrow"
 
 msgid "Server酱 回复：{message}"
 msgstr "Server酱 replied: {message}"
-
-msgid "YES-BD2 测试"
-msgstr "YES-BD2 test"
 
 msgid "收到这则，跑完通知就设定好了。"
 msgstr "If you got this, run notifications are set up."
@@ -4376,7 +4349,7 @@ msgstr "Daily Settlement"
 msgid "关掉后一键运行不跑这项"
 msgstr "Off: the one-click run skips this item"
 
-msgid "游戏「每日结算」页上的几项放在一起，一键日常一开始就跑：快速狩猎设好次数后按一键进行，免费抽抽乐、收菜、任务奖励一起领，抽到的装备后面给烂装分解。任务奖励留到最后再看一次，后面完成的任务也领得到。"
+msgid "游戏「每日结算」页上的几项放在一起，一键日常一开始就跑：快速狩猎设好次数后按一键进行，免费抽抽乐、收菜、任务奖励一起领，抽到的装备后面给低星装备强化分解。任务奖励留到最后再看一次，后面完成的任务也领得到。"
 msgstr "The items of the game's Daily Settlement page together, run first in the one-click daily: Quick Hunt sets its counts and presses One-Click, which also claims the free gacha, restaurant and mission rewards; the gear goes to dismantling later. Mission rewards are looked at once more at the end, so missions finished later are claimed too."
 
 msgid "最后再看一次每日结算"
@@ -4600,9 +4573,6 @@ msgstr "Minimize to tray"
 
 msgid "最小化时收进右下角托盘、不占任务栏，点一下图标就打开；桌面分身窗口也一样，分身照样继续跑"
 msgstr "When minimized, the window goes to the tray icon instead of the taskbar; click the icon to open it. The clone desktop window does the same and keeps running"
-
-msgid "YES-BD2 缩到右下角的托盘了，点一下图标就能打开"
-msgstr "YES-BD2 is in the tray at the bottom right. Click the icon to open it"
 
 msgid "显示"
 msgstr "Show"
@@ -4837,12 +4807,6 @@ msgstr "Recommended quick guide for first-time users"
 
 msgid "版本信息与在线更新"
 msgstr "Version info and online updates"
-
-msgid "低星装备强化分解"
-msgstr "Upgrade & Dismantle Low-Rarity Gear"
-
-msgid "低星装备分解"
-msgstr "Dismantle Low-Rarity Gear"
 
 msgid "最少UR数量"
 msgstr "Minimum UR count"

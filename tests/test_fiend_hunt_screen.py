@@ -1329,8 +1329,8 @@ class StillBattleTest(unittest.TestCase):
 
 class SizedGridTest(unittest.TestCase):
     """塔洛斯战术教材: the grid at its usual size is pressed where drawn; another
-    size is zoomed back with the wheel (Leo 2026-10-28 「格子對就不動 … 有問題
-    就用滾輪調整」)."""
+    size is zoomed back with the wheel (Leo 2026-10-28 「格子对就不动 … 有问题
+    就用滚轮调整」)."""
 
     def screen(self, grids, percents=()):
         from src.tasks.fiend_hunt import screen as screen_module
@@ -1527,7 +1527,7 @@ class SizedGridTest(unittest.TestCase):
 
 class HoldOrderTest(unittest.TestCase):
     """Who stands where is held where the record put them last (Leo 2026-10-28
-    「應該會記憶每個回合每個角色占哪個格子吧 我看你常常一格一格點 找角色」)."""
+    「应该会记忆每个回合每个角色占哪个格子吧 我看你常常一格一格点 找角色」)."""
 
     def test_last_placed_cells_first_and_busy_read_on_the_drawn_grid(self):
         from src.tasks.fiend_hunt import screen as screen_module

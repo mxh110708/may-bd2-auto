@@ -3,7 +3,7 @@
 The old transition (removed 2026-10-04) animated the live page
 through a ``QGraphicsOpacityEffect``, which redraws the whole page off screen
 on every frame; on a 4K screen that ran at a low frame rate (Leo,
-2026-10-03: 「整體系統操作感覺fps有點低」).  Here the page is drawn once into a
+2026-10-03: 「整体系统操作感觉fps有点低」).  Here the page is drawn once into a
 picture and an opaque cover moves and fades that picture, so each frame is a
 single blit.  When the motion ends the cover hides and the real page, already
 in place underneath with the same pixels, takes over.
@@ -110,7 +110,7 @@ class HoverFade(QObject):
 
     Hover effects (an icon growing a little, a card edge tinting) read this
     instead of switching on and off, so they stay quiet (Leo, 2026-10-05:
-    「多一些互動效果……但不要太花」).
+    「多一些互动效果……但不要太花」).
     """
 
     def __init__(self, source: QWidget, on_change: Callable[[], None]):

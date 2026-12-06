@@ -9,7 +9,7 @@ thing: press whatever is lit, 「即刻刷新」 first, then 全部领取 / 全�
 兑换N次 / 旋转 / 掷骰子, then the per-row hand icons.  A button counts only
 when its own text is the label, so a task line mentioning it is never pressed.
 
-Leo 2026-11-07: an event page never costs 钻石 (「活動不會讓你花鑽石」), so the
+Leo 2026-11-07: an event page never costs 钻石 (「活动不会让你花钻石」), so the
 pages no longer look for 钻石 at all: the 11-05 wheel has a 钻石 prize slice
 and was skipped whole.  Only 「付费」 still skips a page (the 10-03
 「满月付费钻石兑换所」 carried it in its title; a prize never says 付费).
@@ -30,7 +30,6 @@ from src.tasks.BaseBD2Task import TEMPLATE_DIR
 from src.tasks.claim_page import find_red_badges
 from src.tasks.RewardClaimTasks import _ClaimTaskBase
 from src.utils import image_io
-from src.utils.chinese import to_simplified
 from src.utils.image_utils import template_match_response
 from src.utils.known_popups import OVERLAY_DISMISS_KEYWORDS, REWARD_DIALOG_TITLES
 from src.utils.ocr_utils import normalize_ocr_text
@@ -57,7 +56,7 @@ CURRENCY_ROI = (1440, 20, 460, 80)
 TOKEN_ROI = (1700, 35, 110, 45)
 
 # Leo 2026-11-07: only 付费 skips an event page (see the module notes).
-PAID_WORDS = ("付费", "付費")
+PAID_WORDS = ("付费",)
 # 累积参与N次: how many spins so far (a spin that changed neither this nor
 # the token count did not happen).
 SPUN_PATTERN = re.compile(r"参与(\d+)次")
@@ -77,19 +76,19 @@ SPIN_LOOK_SECONDS = 0.5
 # Leo 2026-10-08: every event page is the same thing: press whatever is lit,
 # 「即刻刷新」 first, then claim / unlock / exchange / spin / roll.
 EXCHANGE_WORD = "兑换"
-# The 繁中 client words the exchange page differently: 「交換1次／交換100次」
-# and 「即時更新」 (Leo's 2K PC 12-04, 3.5th 活動交換所), so the page had no
+# The 繁中 client words the exchange page differently: 「交换1次／交换100次」
+# and 「即时更新」 (Leo's 2K PC 12-04, 3.5th 活动交换所), so the page had no
 # known button and was left with its red badge.  Both read as the 简中 words.
 EXCHANGE_PREFIXES = ("兑换", "交换")
 REFRESH_WORDS = ("即刻刷新", "即时更新")
 # The wheel's spin buttons, read by their own text so a new colour scheme
-# changes nothing: 「旋转10次／旋转1次」 (简中) and 「轉10次／轉1次」 (繁中, the
+# changes nothing: 「旋转10次／旋转1次」 (简中) and 「转10次／转1次」 (繁中, the
 # 11-05 wheel).  The biggest count is pressed first (a player saw the tool
 # spin one at a time, 11-07).
 SPIN_WORD = "转"
 SPIN_PATTERN = re.compile(r"^(?:旋)?转(\d+)次")
-# The dice button: 「掷骰子」 (简中 10-03) and 「丟骰子」 (繁中 11-19, Leo's 4K:
-# never 擲骰子, so the 繁中 dice page had no known button and was skipped).
+# The dice button: 「掷骰子」 (简中 10-03) and 「丢骰子」 (繁中 11-19, Leo's 4K:
+# never 掷骰子, so the 繁中 dice page had no known button and was skipped).
 DICE_WORDS = ("掷骰子", "丢骰子")
 LIT_BUTTON_ORDER = REFRESH_WORDS + ("全部领取", "全部解锁", EXCHANGE_WORD, SPIN_WORD) + DICE_WORDS
 # These ask 「确认」 before acting (the 付费 check runs on that box too).
@@ -122,12 +121,12 @@ DIALOG_ROI = (640, 380, 640, 300)
 
 MAX_PAGE_ACTIONS = 25
 
-# 骰子活动 (Leo 10-04 「骰子按自动进行」, 11-19 「他骰子沒有按自動運行」):
+# 骰子活动 (Leo 10-04 「骰子按自动进行」, 11-19 「他骰子没有按自动运行」):
 # the 「自动进行」 switch sits under its own label, on the 掷骰子 row (4K
 # 简中 10-03 and 繁中 11-19 alike: label centre (1545, 722), switch
 # (1545, 765), about 108 x 40, knob on the left = off).  The switch is turned on, then the dice roll by
 # themselves until none are left.
-# 「自動進行」 reaches the task as 自动战斗: the 繁中 word table maps it to
+# 「自动进行」 reaches the task as 自动战斗: the 繁中 word table maps it to
 # the 简中 battle word (Leo's 4K log 11-19 18:33); only counts next to a dice
 # button.
 AUTO_ROLL_WORDS = ("自动进行", "自动运行", "自动战斗")
@@ -192,7 +191,7 @@ def parse_token_count(text: str) -> int | None:
 
 
 def _box_text(box) -> str:
-    return normalize_ocr_text(to_simplified(getattr(box, "name", "")))
+    return normalize_ocr_text(getattr(box, "name", ""))
 
 
 def spin_buttons(boxes: list) -> list[tuple[int, object]]:
@@ -339,10 +338,10 @@ class EventRewardTask(_ClaimTaskBase):
             if sweep == 2 and not self._reopen_event_page():
                 return self._claim_fail("重新打开活动页")
             if sweep == 2:
-                # Leo 11-19 「第二次打開活動頁檢查 他沒有去點紅色驚嘆號」: only
+                # Leo 11-19 「第二次打开活动页检查 他没有去点红色惊叹号」: only
                 # pages that must not be touched (付费, unknown) stay skipped;
                 # one that kept its badge after two goes gets looked at again
-                # (Leo 10-04: 「被跳過的頁面（鑽石、認不出）不算」).
+                # (Leo 10-04: 「被跳过的页面（钻石、认不出）不算」).
                 for key in [key for key, why in skipped.items() if why == STILL_BADGED]:
                     del skipped[key]
             done = self._sweep_list(skipped)
@@ -545,7 +544,7 @@ class EventRewardTask(_ClaimTaskBase):
         """
         wanted = normalize_ocr_text(word)
         for box in panel:
-            name = normalize_ocr_text(to_simplified(getattr(box, "name", "")))
+            name = normalize_ocr_text(getattr(box, "name", ""))
             if name.startswith(wanted) and len(name) <= len(wanted) + BUTTON_TEXT_SLACK:
                 return box
         return None
@@ -580,7 +579,7 @@ class EventRewardTask(_ClaimTaskBase):
         return red_share(self._reference(frame), cost) < RED_COST_SHARE
 
     def _press_what_is_lit(self, label: str) -> bool:  # 会补点：循环里还亮着就再按
-        """Leo 2026-10-08: on a badged page press whatever is lit (哪裡亮了點哪裡),
+        """Leo 2026-10-08: on a badged page press whatever is lit (哪里亮了点哪里),
         即刻刷新 first.  False when the page was skipped for 付费."""
         skip: set[str] = set()
         auto_tried = False
@@ -647,7 +646,7 @@ class EventRewardTask(_ClaimTaskBase):
     def _auto_switch_box(self, panel):
         """Where the 自动进行 switch is: under its label, on the 掷骰子 row.
 
-        The label may not be read (繁中 「自動進行」 came out 自动战斗, 11-19):
+        The label may not be read (繁中 「自动进行」 came out 自动战斗, 11-19):
         then the switch is beside the dice button's text, same row."""
         label = self._auto_roll_label(panel)
         dice = self._dice_button(panel)
@@ -711,7 +710,7 @@ class EventRewardTask(_ClaimTaskBase):
     def _wait_dice_used_up(self, label: str, switch) -> None:
         """Let the dice roll on auto until none are left.
 
-        Leo 11-19: 「只要按自動運行他就會全部丟完」, so 丢骰子 is never
+        Leo 11-19: 「只要按自动运行他就会全部丢完」, so 丢骰子 is never
         pressed here (a press could stop the run).  Live 4K 繁中 11-19: 丢骰子
         turns grey as soon as auto runs, so a grey button says nothing; at 0
         dice the game turns 自动进行 off by itself (knob back left, grey).
@@ -781,7 +780,7 @@ class EventRewardTask(_ClaimTaskBase):
             self.log_info(f"活动「{label}」：转盘 {SPIN_WAIT_SECONDS:.0f} 秒还在动，先往下看奖励。")
 
     def _spin_reward_shown(self, frame, label: str) -> bool:
-        """The spin's reward box (「點擊畫面即可返回」 / 獲得獎勵) is up."""
+        """The spin's reward box (「点击画面即可返回」 / 获得奖励) is up."""
         text = " ".join(_box_text(box) for box in self._roi_boxes(frame, None, f"{label}转完"))
         if not any(normalize_ocr_text(word) in text for word in SPIN_REWARD_WORDS):
             return False

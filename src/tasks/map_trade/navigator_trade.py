@@ -481,7 +481,7 @@ class TradeNavigationMixin:
         (the default since Leo 2026-10-20: no cartridge switch after 广场女神像)
         or story cartridge 1's 无聊收集狂大叔.  When the picked place cannot
         be entered or he cannot be reached there, the other one is the way
-        out (Leo 「總有替代方案」).
+        out (Leo 「总有替代方案」).
         """
 
         self._merchant_prompt_unread = False
@@ -673,8 +673,8 @@ class TradeNavigationMixin:
             self.vision.click_client(badge.best.result.center, badge_frame.shape, after_sleep=1.0)  # 不用确认：下面等地图，还在卡带页补点
 
         press_badge()  # 不用确认：还在卡带页会补点一次
-        # Loading does not count as stuck (Leo 2026-10-15 「我說的10秒是卡死
-        # 或者辨識不到」): 2K 10-15 the field came 13 s after the click and was
+        # Loading does not count as stuck (Leo 2026-10-15 「我说的10秒是卡死
+        # 或者辨识不到」): 2K 10-15 the field came 13 s after the click and was
         # given up on at 10 s.
         wait = ProgressWait(monotonic(), before=scene_at_press(self.task))
         repressed = False
@@ -695,7 +695,7 @@ class TradeNavigationMixin:
                 if repressed or state != ScreenState.CARD_MENU:
                     break
                 # The press was dropped: the card page is still up (Leo
-                # 2026-10-31 「點了沒反應 … 補點」).  Same badge, once more.
+                # 2026-10-31 「点了没反应 … 补点」).  Same badge, once more.
                 repressed = True
                 self._status("导航状态", "点了剧情游戏卡1还在卡带页，补点一次")
                 self.task.log_info("跑商：点了剧情游戏卡1还在卡带页，补点一次。")
@@ -722,7 +722,7 @@ class TradeNavigationMixin:
     def _walk_to_merchant(self) -> bool:
         self._status("导航状态", "小地图导航到商店")
         if not self._open_minimap_nav_menu():
-            # Second way there (Leo 「每個辨識都要有備案」): the area map's
+            # Second way there (Leo 「每个辨识都要有备案」): the area map's
             # merchant icon.  The ≡ button drew an orange 「!」 on the 2K PC
             # (10-16) and v0.1.42 had no fallback for it; Leo's 2K 一键日常
             # failed 跑商 买 here on 10-17 (cause not proven: no log).
@@ -732,7 +732,7 @@ class TradeNavigationMixin:
                 return False
             outcome = "walked"
         elif not self._click_merchant_nav_destination():  # 不用确认：前往后没到商人旁改点地图商人图标、按 F
-            # 商店 unread in the ≡ list (Leo 2026-10-20 「讀不到也要有備案」).
+            # 商店 unread in the ≡ list (Leo 2026-10-20 「读不到也要有备案」).
             self._status("导航状态", "导航菜单读不到商店，改点地图商人图标")
             if not self._walk_via_area_map():
                 return False
@@ -768,7 +768,7 @@ class TradeNavigationMixin:
             return True
         if self.classify() == ScreenState.SANDBOX:
             # The trip ended in the field but his name over the prompt never
-            # read (Leo 2026-10-20 「點不到商人怎麼辦」): the game's own talk
+            # read (Leo 2026-10-20 「点不到商人怎么办」): the game's own talk
             # key F reaches him; the menu read that follows decides.
             self._merchant_prompt_unread = True
             self.task.log_info(
@@ -1361,7 +1361,7 @@ class TradeNavigationMixin:
         A player's 1080p run (v0.2.27, 2026-11-02): the back pill was found
         on the 购买 page (the template matches that very frame at 0.97) and
         pressed, and the page stayed for 13 s; one press and the step gave
-        up.  Leo 「每個無害的按鍵都要有補救」: while the shop page is still read,
+        up.  Leo 「每个无害的按键都要有补救」: while the shop page is still read,
         press it once more, then Esc (bug-prevention.md, 3 and 4).
         ``arrived`` looks for where the back leads, without a press: after
         a late 是否关闭折扣商店 is answered, or once the page is not the shop.
@@ -1553,7 +1553,7 @@ class TradeNavigationMixin:
             capture=self.vision.capture,
             sleep=self.task.sleep,
             log=self.task.log_info,
-            # Its back control did not close it: Esc (Leo 「關不掉 就按ESC做備案」).
+            # Its back control did not close it: Esc (Leo 「关不掉 就按ESC做备案」).
             key=("Esc", lambda: tap_escape(after_sleep=0.5)) if callable(tap_escape) else None,
             timeout=MERCHANT_MENU_CLOSE_LOOK_SECONDS,
             poll=0.4,

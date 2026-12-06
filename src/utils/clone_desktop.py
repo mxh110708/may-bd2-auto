@@ -29,7 +29,7 @@ VIEWER = DATA_DIR / "CloneDesktop.exe"
 # Written by the viewer: "started", "running PID" or "failed WHY".
 LAUNCH_RESULT = DATA_DIR / "launch-result.txt"
 # The tool in the clone asks the viewer outside to end the clone (做完关闭分身,
-# Leo 2026-11-08): the viewer does what its own X does, 「直接關掉」 ("end") or
+# Leo 2026-11-08): the viewer does what its own X does, 「直接关掉」 ("end") or
 # 「搬回桌面」 ("move": sign out, then open the game on the player's desktop).
 END_REQUEST = DATA_DIR / "end-request.txt"
 # The tool's language for the viewer's own words (CloneDesktop.cs
@@ -1122,7 +1122,7 @@ def close_startup_programs() -> list[str]:
 # 4K PC, 10-07 to 11-22: 28 of 28 clone sign-ins with Steam logged in on the
 # desktop, LogOff in the same second as (or 1-2 s before) the sweep closed
 # the clone's copy.  So the clone must never start them: Windows' own
-# 「開機自啟 停用」 switch (Task Manager > Startup apps, the StartupApproved
+# 「开机自启 停用」 switch (Task Manager > Startup apps, the StartupApproved
 # values) is set for each startup program the sweep would close, only for
 # the sign-in, and put back as it was afterwards.  The desktop the player
 # is on has signed in long ago, so it does not notice.

@@ -56,7 +56,7 @@ DETAIL_BACK_POINT = (138, 40)
 # stray letters (「f」 on 白缕轻缠木乃伊, 4K clone 2026-10-21).
 DETAIL_NAME_MAX_X = 1300
 NAME_MIN_RATIO = 0.6
-# 简中 「完成服装潜力释放后解锁下一级」; 繁中 「完成服裝潛能解放後即解鎖下一等級」
+# 简中 「完成服装潜力释放后解锁下一级」; 繁中 「完成服装潜能解放后即解锁下一等级」
 # (2K clone 2026-11-25), read simplified as 潜能解放 / 解锁下一等级.
 LOCKED_WORDS = ("潜力释放", "解锁下一级", "潜能解放", "解锁下一等级")
 # 谈心 opens 「谈心 / 将与 X 进行谈心。… [取消] [确认]」 (2K clone 2026-10-21).

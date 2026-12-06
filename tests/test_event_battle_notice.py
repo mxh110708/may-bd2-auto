@@ -1,5 +1,5 @@
 """活动每日战斗: 只刷普通难度 back off once, then the one-time walk-through
-(Leo 2026-10-14 「把它改成不打勾 然後和之前更新快速狩獵時一樣 第一次開工具會提示」)."""
+(Leo 2026-10-14 「把它改成不打勾 然后和之前更新快速狩猎时一样 第一次开工具会提示」)."""
 
 import json
 import os

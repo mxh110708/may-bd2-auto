@@ -1,7 +1,7 @@
 """A tool 定时启动 opened shows no notice that waits for a click.
 
-Leo 2026-10-22 「使用排程開啟的 有沒有確保 打開程式就是直接開始日常」,
-「如果遇到更新 要點掉框框甚麼的 也要處理」: nobody is at the PC then.  ok's
+Leo 2026-10-22 「使用排程开启的 有没有确保 打开程式就是直接开始日常」,
+「如果遇到更新 要点掉框框甚么的 也要处理」: nobody is at the PC then.  ok's
 「免费软件」 dialog after an update and its jump to 关于 (更新内容) are left
 out; the next time the player opens the tool, the 更新内容 still shows (main.py
 does not mark it shown on a scheduled open).

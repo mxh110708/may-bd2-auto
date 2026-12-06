@@ -74,7 +74,7 @@ class PromptFirstTest(unittest.TestCase):
 
 
 class BlindRowPressTest(unittest.TestCase):
-    """Leo: 「讀不到 不是應該還是嘗試用滑鼠點一下嗎 點到就有 沒點到不會損失甚麼」."""
+    """Leo: 「读不到 不是应该还是尝试用滑鼠点一下吗 点到就有 没点到不会损失甚么」."""
 
     def _task(self, after_press):
         task = make_task([None])
@@ -118,7 +118,7 @@ class BlindRowPressTest(unittest.TestCase):
 
 
 class RowKeyTest(unittest.TestCase):
-    """Leo 2026-10-20: 「點 E 會走到女神像」 when the daily row is unread."""
+    """Leo 2026-10-20: 「点 E 会走到女神像」 when the daily row is unread."""
 
     def _task(self, after_key, key_sent=True):
         task = make_task([None])

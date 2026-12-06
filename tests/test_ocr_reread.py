@@ -1,6 +1,6 @@
 """A small box that read nothing is read again, bordered and enlarged.
 
-Leo 2026-10-11 「先做放大再讀」: every read goes through BaseBD2Task.ocr, so
+Leo 2026-10-11 「先做放大再读」: every read goes through BaseBD2Task.ocr, so
 the extra reads reach every small box, not one place at a time.
 """
 

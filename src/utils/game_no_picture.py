@@ -10,10 +10,10 @@ first second on: its own log (Player.log) wrote
 (light grey, dark red) flashing in turn.  The game itself logged in and
 walked into town, but every capture was a flat colour, so the auto-login
 never saw a login page or 主页 and only warned every 3 minutes until Leo
-closed the clone by hand (「我桌面分身卡了」「一直不同顏色閃」).
+closed the clone by hand (「我桌面分身卡了」「一直不同颜色闪」).
 
 The tool cannot make the game build its picture: it can only see that the
-game draws nothing and open it again (Leo 「不能避免嗎」).  Two signs, both
+game draws nothing and open it again (Leo 「不能避免吗」).  Two signs, both
 needed, so a black loading screen (flat too, and the game working) is never
 taken for it:
 

@@ -161,8 +161,8 @@ class CookingRestoresGroupTest(unittest.TestCase):
         self.assertEqual(2, state["group"])
 
     def test_cooking_done_again_after_an_off_field_stop_puts_the_group_back(self):
-        # 每日跑商 does a failed 料理 again from home (Leo 2026-10-28 「失敗都要
-        # 有補救機制」).  The first try switched 2 -> 1 and could not reach the
+        # 每日跑商 does a failed 料理 again from home (Leo 2026-10-28 「失败都要
+        # 有补救机制」).  The first try switched 2 -> 1 and could not reach the
         # field to switch back; the second found cooking already shown, so
         # it switched nothing and the player was left on group 1.
         trader, task, state = _trader(groups=2, cooking_in=1)

@@ -1,5 +1,5 @@
-"""做完关闭分身 (Leo 2026-11-08 「桌面分身完成日常后自动关闭桌面分身」「選項是
-完成後關閉遊戲 或是完成後在桌面重開」): a run in the 桌面分身 ends the clone when
+"""做完关闭分身 (Leo 2026-11-08 「桌面分身完成日常后自动关闭桌面分身」「选项是
+完成后关闭游戏 或是完成后在桌面重开」): a run in the 桌面分身 ends the clone when
 done, as its X does, with the same 什么时候关 choice as 做完关闭游戏; the tool in
 the clone asks the viewer outside to sign it out."""
 
@@ -221,8 +221,8 @@ class ViewerSourceTest(unittest.TestCase):
 
 
 class ConfirmWindowTest(unittest.TestCase):
-    """Leo 2026-11-08 「選項是 完成後關閉遊戲 或是完成後在桌面重開」「用好看直覺的
-    切換開關」: one sliding switch 不关 / 关闭游戏 / 在桌面重开."""
+    """Leo 2026-11-08 「选项是 完成后关闭游戏 或是完成后在桌面重开」「用好看直觉的
+    切换开关」: one sliding switch 不关 / 关闭游戏 / 在桌面重开."""
 
     @classmethod
     def setUpClass(cls):

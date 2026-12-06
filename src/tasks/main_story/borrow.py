@@ -1,12 +1,12 @@
 """Press the game while another window is in front (Leo 2026-11-07
-「我希望程式可以就算被蓋住也能繼續運行」).
+「我希望程式可以就算被盖住也能继续运行」).
 
 BD2 only takes keys while it is the foreground window, so each press borrows
 that for a moment and gives it straight back.  Measured live on 2026-11-07 (M
 key, game covered by a test window): 90 ms in front landed 24 of 24 presses and
 the window came back 24 of 24 times, at most 113 ms later.
 
-The game would jump to the top each time (Leo 「會一直跳遊戲的視窗出來又跳回去」),
+The game would jump to the top each time (Leo 「会一直跳游戏的视窗出来又跳回去」),
 so the window in front is pinned on top for that moment: the game gets the
 keys from under it.  Measured 2026-11-07, game under a test window, M key: 8 of
 8 landed both ways; sampling the screen, 324 frames showed the game unpinned,
@@ -14,7 +14,7 @@ keys from under it.  Measured 2026-11-07, game under a test window, M key: 8 of
 
 The player's mouse comes first (「那最少滑鼠要可以」): nothing is borrowed while it
 moves or a button is held, so a drag or a click is never cut in two.  The
-keyboard is not waited for (「鍵盤不管」).  The cursor is watched, not
+keyboard is not waited for (「键盘不管」).  The cursor is watched, not
 GetLastInputInfo: on Leo's PC some program resets that every second.
 """
 

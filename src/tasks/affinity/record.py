@@ -2,7 +2,7 @@
 
 Leo 2026-10-21: a costume at LV20 with 谈心记录 15/15 is finished for good;
 its name is kept so it is never opened again (costumes keep growing:
-「進度完成的就不要再一個一個點進去浪費時間」).  Costumes below LV20 talked
+「进度完成的就不要再一个一个点进去浪费时间」).  Costumes below LV20 talked
 today are kept with the game day (08:00 UTC+8), so a second run the same
 day does not open them again.  Costumes found locked at LV15 are kept too:
 they are talked last, and each costume's last seen 谈心记录 count, so a

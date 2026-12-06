@@ -94,7 +94,7 @@ class TimesTest(unittest.TestCase):
 
 
 class SlotAccountTest(unittest.TestCase):
-    """YES-BD2 #64: each slot its own 帳號 (and its own items, Leo 2026-10-29)."""
+    """YES-BD2 #64: each slot its own 帐号 (and its own items, Leo 2026-10-29)."""
 
     def setUp(self):
         self.settings = Settings(True, True, [
@@ -131,15 +131,15 @@ class SlotAccountTest(unittest.TestCase):
 
 
 class SharedTimeTest(unittest.TestCase):
-    """Leo 2026-10-29 「同時段同帳號不能重疊 不同帳號可以」."""
+    """Leo 2026-10-29 「同时段同帐号不能重叠 不同帐号可以」."""
 
     def test_an_hour_for_one_account_half_an_hour_between_two(self):
-        # Leo 2026-10-29 「不同帳號 也要間隔至少半小時」.
+        # Leo 2026-10-29 「不同帐号 也要间隔至少半小时」.
         a = Slot(KIND_TIME, 21, 0, [0], account="1")
         self.assertTrue(a.clashes_with(Slot(KIND_TIME, 21, 30, [0], account="1"), current="1"))
         self.assertTrue(a.clashes_with(Slot(KIND_TIME, 21, 15, [0], account="2"), current="1"))
         self.assertFalse(a.clashes_with(Slot(KIND_TIME, 21, 30, [0], account="2"), current="1"))
-        # "" is the current 帳號.
+        # "" is the current 帐号.
         self.assertTrue(a.clashes_with(Slot(KIND_TIME, 21, 30, [0]), current="1"))
         self.assertFalse(a.clashes_with(Slot(KIND_TIME, 21, 30, [0]), current="2"))
         with mock.patch.object(ss, "_current_account", lambda: "1"):
@@ -164,7 +164,7 @@ class SharedTimeTest(unittest.TestCase):
 
 
 class SlotTasksTest(unittest.TestCase):
-    """Leo 2026-10-29 「也要選擇該時段進行的任務」: a slot's own items."""
+    """Leo 2026-10-29 「也要选择该时段进行的任务」: a slot's own items."""
 
     def test_saved_and_none_means_the_accounts_ticks(self):
         settings = Settings(True, True, [
@@ -370,7 +370,7 @@ class UiTest(unittest.TestCase):
         with self._editing(lambda editor: True):
             dialog._add_now()
         self.assertEqual(len(dialog.working.slots), 2)
-        # A free time, not a copy (Leo 2026-10-22 「時間不可以衝突吧」).
+        # A free time, not a copy (Leo 2026-10-22 「时间不可以冲突吧」).
         self.assertEqual((21, 0), (dialog.working.slots[1].hour, dialog.working.slots[1].minute))
 
         def delete(editor):
@@ -495,7 +495,7 @@ class UiTest(unittest.TestCase):
 
 class FailureReportTest(UiTest):
     """A scheduled start that never became a run still ends in a report
-    (Leo 2026-10-22: 「有問題也要說」; the 跑完通知 sends on run_report.finish)."""
+    (Leo 2026-10-22: 「有问题也要说」; the 跑完通知 sends on run_report.finish)."""
 
     def setUp(self):
         super().setUp()

@@ -16,7 +16,7 @@ failed the same way.  ``BaseBD2Task.ocr`` now runs every read through this:
 It stops at the first read that finds text.  Only small boxes qualify (a full
 frame is never enlarged), and a box that keeps reading nothing is enlarged at
 most once per ``REREAD_COOLDOWN_SECONDS``, so a wait that polls an empty box
-does not triple its OCR time.  Leo 2026-10-11: 「先做放大再讀」.
+does not triple its OCR time.  Leo 2026-10-11: 「先做放大再读」.
 """
 
 from __future__ import annotations

@@ -85,7 +85,7 @@ SETTLE_MIN_LOOKS = 3
 # line only when clearly grey: a lit mission pill darkened a quarter by a
 # screen filter or HDR reads 160 and must still be pressed, while a grey one
 # washed out (x0.7 + 60) reads 149.  A grey press does nothing (Leo
-# 2026-10-10 「亮了沒按很麻煩 暗了又按就頂多沒反應」).
+# 2026-10-10 「亮了没按很麻烦 暗了又按就顶多没反应」).
 CLAIM_BUTTON_GREY_MAX = 152.0
 # Tab and card clicks are confirmed by the clicked area changing (frame diff,
 # grey thumbnails): a tab that keeps the page title (邮箱's two tabs, the pass
@@ -460,7 +460,7 @@ class ClaimPageMixin(TaskVisionMixin):
     def _clear_home_popup(self, label: str) -> None:
         """A click on 主页 that did nothing: a login popup may lie over it while
         the home check still passes (4K clone 10-21: a pass promo, then the
-        Bilibili banner, three entry clicks lost).  Leo 「彈窗不是點掉就好了嗎」:
+        Bilibili banner, three entry clicks lost).  Leo 「弹窗不是点掉就好了吗」:
         its own close button, else the blank spot left of every popup."""
         blank = HOME_ANNOUNCEMENT_CLEAR_REFERENCE_POINT
         # A popup press that did not close it is followed by the blank spot
@@ -493,7 +493,7 @@ class ClaimPageMixin(TaskVisionMixin):
         quiet: bool = False,
     ) -> bool:
         # The page after an entry press comes after a loading screen: a load
-        # wait (Leo 2026-10-15 「你單純等載入怎麼可以改成只等10秒」).
+        # wait (Leo 2026-10-15 「你单纯等载入怎么可以改成只等10秒」).
         wait = None
         started = monotonic()
         if timeout is None:
@@ -735,7 +735,7 @@ class ClaimPageMixin(TaskVisionMixin):
                     continue
                 if unknown_frames >= 3 and not escaped:
                     # Three blank-space taps did not close it (player
-                    # 2026-10-12, 特别赛季通行证): Leo 「關不掉 就按ESC做備案」.
+                    # 2026-10-12, 特别赛季通行证): Leo 「关不掉 就按ESC做备案」.
                     self.log_info(f"{label}：点空白处没关掉，改按 Esc。")
                     escaped = True
                     if self.tap_escape(after_sleep=0.8):
@@ -782,7 +782,7 @@ class ClaimPageMixin(TaskVisionMixin):
 
         失败必须写进状态，否则 run_history 会把本次运行记成成功。  The reason
         goes to 当前阶段 too, which the 问题摘要 shows as 「停在」 (a player's
-        summary said only 「普通战斗失败」, Leo 2026-10-10 「你應該確保你的log是有用的了吧」).
+        summary said only 「普通战斗失败」, Leo 2026-10-10 「你应该确保你的log是有用的了吧」).
         """
         why = str(getattr(self, "_why", "") or "").strip().rstrip("。.")
         text = f"{stage}失败：{why}" if why else f"{stage}失败"

@@ -6,7 +6,7 @@ change), not only at the step that expects them.  Each task used to close the
 ones it had met itself, so a popup that showed up one step early or late
 stopped a different task (赛季奖励 after a 镜中之战 battle, #238).  BetterGI
 does it once for every task; this module is that one place (Leo 2026-10-12,
-「共用彈窗處理」).
+「共用弹窗处理」).
 
 ``pick`` only ever chooses a harmless press:
 
@@ -20,22 +20,22 @@ does it once for every task; this module is that one place (Leo 2026-10-12,
   opens and whose 取消 changes nothing;
 - a tap on the info line of an overlay that has no button (赛季奖励);
 - a tap on the blank spot beside the game's 公告 list, whose ✕ has no text
-  (Leo 2026-11-23 「公告基本都長一樣的 你可以不要一直esc嗎」「應該也要有點旁邊
-  的操作吧」「交叉來回也可以」); a tap first, Esc in turn while it stays;
+  (Leo 2026-11-23 「公告基本都长一样的 你可以不要一直esc吗」「应该也要有点旁边
+  的操作吧」「交叉来回也可以」); a tap first, Esc in turn while it stays;
 - a tap on the dark backdrop left of a paid pass's 签到 panel (no ✕, no
   关闭; the only button on it is 购买, never pressed);
 - 「离开」 on a field battle's result (VICTORY / DEFEAT), where Esc does
   nothing (src/utils/field_battle);
-- 「点击继续」 (繁中 「繼續」) on the battle's 暂停 menu, never its 「关闭」,
-  which is the 技能过场动画 (繁中 技能詮釋動畫) setting;
+- 「点击继续」 (繁中 「继续」) on the battle's 暂停 menu, never its 「关闭」,
+  which is the 技能过场动画 (繁中 技能诠释动画) setting;
 - 「确认」 on a server notice that carries an error code and has no other
   button (「当前并非赛季。，error:100019」 over a 镜中之战 battle when the
   season settles, player report 2026-11-01 23:00; 「与伺服器连接中断。重新开始
   游戏（-6）」 when the connection drops, live 2026-11-06).
 
 The game's quit dialog (Esc pressed on a top page) is recognised so the way
-home cancels it and stops pressing Esc (Leo 2026-10-12 「這遊戲按沒幾下就會變成
-問你要不要關閉遊戲」).
+home cancels it and stops pressing Esc (Leo 2026-10-12 「这游戏按没几下就会变成
+问你要不要关闭游戏」).
 """
 
 from __future__ import annotations
@@ -107,17 +107,14 @@ STRAY_PANEL_TITLES = ("战场角色设置",)
 # field battle), 重新挑战 and 点击继续 along the bottom, and the battle
 # settings: 技能过场动画 with its choices 每次观看 / 1天观看1次 / 仅观看新技能 /
 # 关闭, the volumes.  That 「关闭」 is a setting, not a close button: the way
-# home pressed it 11 times in a 塔洛斯 fight (Leo's 4K 2026-10-28 16:02, 「判斷
-# 完全不對」).  Only 「点击继续」 is pressed there; it closes the menu and changes
-# nothing.  The 繁中 menu (Leo's 4K 2026-11-19 22:11) says only 「繼續」 and
-# names the setting 「技能詮釋動畫」, so it was not known and its 「關閉」 was
+# home pressed it 11 times in a 塔洛斯 fight (Leo's 4K 2026-10-28 16:02, 「判断
+# 完全不对」).  Only 「点击继续」 is pressed there; it closes the menu and changes
+# nothing.  The 繁中 menu (Leo's 4K 2026-11-19 22:11) says only 「继续」 and
+# names the setting 「技能诠释动画」, so it was not known and its 「关闭」 was
 # pressed again, 15 times: the lone word counts as the whole box only.
-BATTLE_MENU_CONTINUE = ("点击继续", "點擊繼續")
-BATTLE_MENU_CONTINUE_ALONE = ("继续", "繼續")
-BATTLE_MENU_WORDS = (
-    "离开", "離開", "逃跑", "重新挑战", "重新挑戰",
-    "技能过场动画", "技能過場動畫", "技能诠释动画", "技能詮釋動畫", "整体音量", "整體音量",
-)
+BATTLE_MENU_CONTINUE = ("点击继续",)
+BATTLE_MENU_CONTINUE_ALONE = ("继续",)
+BATTLE_MENU_WORDS = ("离开", "逃跑", "重新挑战", "技能过场动画", "技能诠释动画", "整体音量")
 # A server notice: a line carrying 「error:<code>」 (seen: 「当前并非赛季。，
 # error:100019」, player report v0.2.26 2026-11-01 23:00, 1080p) and a lone
 # 确认.  Its 确认 only closes the notice: there is no other button on it.
@@ -127,15 +124,15 @@ SERVER_ERROR_BLOCKING_WORDS = ("购买", "钻石", "消耗", "支付", "是否")
 # 镜中之战 season settling: every Sunday 23:00 the server drops the
 # connection and a battle still running gets this notice (Leo 2026-11-02
 # 「镜中之战每个周日23:00点结算时，服务器会主动断开链接」).
-SEASON_OVER_WORDS = ("并非赛季", "並非賽季")
-# The connection dropped: 「公告：與伺服器連接中斷。重新開始遊戲 (-6)」 with a
-# lone 確認, which sends the game back to its title screen (live 2026-11-06,
+SEASON_OVER_WORDS = ("并非赛季",)
+# The connection dropped: 「公告：与伺服器连接中断。重新开始游戏 (-6)」 with a
+# lone 确认, which sends the game back to its title screen (live 2026-11-06,
 # 15:38 / 15:42 / 15:53 / 16:17, the same account logged in elsewhere).  Its
 # code has no 「error:」, only a bracketed negative number, so the notice was
 # not known: a step failed on it, 商品邮箱 read 「没有可领」 and skipped, and it
 # took about a minute to be closed.  The bracketed code counts only next to
 # one of these words.
-DISCONNECT_WORDS = ("连接中断", "連接中斷", "重新开始游戏", "重新開始遊戲")
+DISCONNECT_WORDS = ("连接中断", "重新开始游戏")
 DISCONNECT_CODE = re.compile(r"[（(]\s*(-\d+)\s*[)）]")
 
 
@@ -166,8 +163,8 @@ def server_error(boxes) -> ServerError | None:
     确认), or None.  Two cues: the code and the 确认; never with 取消 or a
     spend word on the same frame."""
     named = _named(boxes)
-    # 確認: a 繁中 game read without the tool's 繁→简 step.
-    confirm = _exact(named, CONFIRM_TEXT) or _exact(named, "確認")
+    # 确认: a 繁中 game read without the tool's 繁→简 step.
+    confirm = _exact(named, CONFIRM_TEXT) or _exact(named, "确认")
     if confirm is None or _exact(named, CANCEL_TEXT) is not None or _exact(named, "取消") is not None:
         return None
     text = "".join(name for name, _box in named)

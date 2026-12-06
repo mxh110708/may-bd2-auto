@@ -120,7 +120,7 @@ def _shows_game(window, by_player: bool | None) -> bool:
     """Leo 2026-10-06: a start the player pressed shows the game.  A start
     nobody pressed (定时启动, 打开就自动跑) leaves the window in front alone:
     the player may be using another program, and the run goes on behind it
-    (Leo 2026-12-04 「盡量能後台 少被干擾」; the 4K test saw the game pop over
+    (Leo 2026-12-04 「尽量能后台 少被干扰」; the 4K test saw the game pop over
     the player's window and keep the front for the whole run).  On the 桌面分身
     the game always comes forward: nobody else uses that desktop."""
     pressed = window is not None if by_player is None else bool(by_player)

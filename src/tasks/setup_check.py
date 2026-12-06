@@ -1,10 +1,6 @@
 """Before a run the player started: one look at the game's settings, and a
-reminder when one is off (差異化點子 5).  Leo 2026-10-09: 「5提醒就好了」, a
-reminder only, no page with steps and pictures.
+reminder when one is off.
 
-- 游戏语言: home's labels read 繁中.  Until 2026-10-09 the run did not start
-  then; the 繁中 client is supported now (game_text turns what OCR reads into
-  the 简中 client's words), so the look only notes it for the report.
 - 画面颜色: HDR or a colour filter changed the picture (colour_check).  The
   run goes on; the reminder says what to turn off.
 - 游戏画面大小 is game_size.fix_or_warn's, just before this.
@@ -24,15 +20,10 @@ from ok import Logger
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.tasks.run_history import NOT_STARTED_KEY
-from src.utils import accounts, colour_check, game_language
+from src.utils import accounts, colour_check
 from src.utils.home_confirmation import (
-    HOME_GACHA_OCR_RELATIVE_ROI,
-    HOME_LEFT_COLUMN_OCR_RELATIVE_ROI,
     HOME_DIMMED_P95_THRESHOLD_DEFAULT,
-    HOME_LEFT_COLUMN_REQUIRED_HITS,
     home_left_column_brightness,
-    home_gacha_ocr_matches,
-    home_left_column_hits,
 )
 
 logger = Logger.get_logger(__name__)
@@ -70,32 +61,6 @@ def started_alone(task) -> bool:
     """The player started this task itself, not 一键日常 as one of its items."""
     executor = getattr(task, "executor", None)
     return executor is not None and getattr(executor, "current_task", None) is task
-
-
-def _home_traditional(task, frame) -> bool:
-    """True only when home is on screen and its labels read 繁中.
-
-    game_text turns 繁中 OCR into 简中 words and notes the raw text with
-    game_language on the way, so home is recognised either way and the
-    client comes from game_language (never from a player's name alone: two
-    different 繁中-only characters in one read).
-    """
-    from src.tasks.map_trade.vision import Vision
-
-    vision = Vision(task)
-    left = vision.ocr_text(
-        frame, "开跑前检查 左列", relative_roi=HOME_LEFT_COLUMN_OCR_RELATIVE_ROI
-    )
-    if home_left_column_hits(left) < HOME_LEFT_COLUMN_REQUIRED_HITS:
-        gacha = vision.ocr_text(
-            frame,
-            "开跑前检查 抽抽乐",
-            relative_roi=HOME_GACHA_OCR_RELATIVE_ROI,
-            ocr_scale=GACHA_OCR_SCALE,
-        )
-        if not home_gacha_ocr_matches(gacha):
-            return False  # not home
-    return game_language.client_is_traditional()
 
 
 def _remind(task, text: str, notify: bool = True) -> None:
@@ -161,23 +126,12 @@ def accounts_stop(task) -> str:
 
 
 def look(task, now: float | None = None) -> str:
-    """Look at the game before the run; the reminder that stops it, else "".
-
-    Nothing stops a run now: 繁中 is noted for the report (two frames, so a
-    misread never labels a 简中 game), and the colours get a reminder.
-    """
+    """Look at the game before the run; the reminder that stops it, else ""."""
     now = time.monotonic() if now is None else now
     try:
         frame = task.next_frame()
         if frame is None:
             return ""
-        if _home_traditional(task, frame):
-            second = task.next_frame()
-            if second is not None and _home_traditional(task, second):
-                try:
-                    task.info_set(game_language.INFO_KEY, game_language.TRADITIONAL_LABEL)
-                except Exception:
-                    pass
         _check_colours(task, frame, now)
         _note_game_version(task)
     except (TaskDisabledException, FinishedException):

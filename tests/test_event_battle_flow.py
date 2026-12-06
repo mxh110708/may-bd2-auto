@@ -226,7 +226,7 @@ class WatchAutoBattleTest(unittest.TestCase):
 
 class StuckPageGuardTest(unittest.TestCase):
     """A player's v0.1.30 run stayed on the event page after 挑战15 was
-    cleared by hand, until stopped (Leo 2026-10-13 「把保護機制加上就好」)."""
+    cleared by hand, until stopped (Leo 2026-10-13 「把保护机制加上就好」)."""
 
     def setUp(self):
         self.now = 0.0

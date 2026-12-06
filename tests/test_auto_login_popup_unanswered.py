@@ -3,7 +3,7 @@ The popup's own way (Esc for the 公告 list, or its button) was pressed on
 every look, did not close it, and the blank spot beside the popup, which
 closes every login notice, was never clicked.
 
-Now (Leo 2026-11-23 「你可以不要一直esc嗎」「你可以都點」「交叉來回也可以」):
+Now (Leo 2026-11-23 「你可以不要一直esc吗」「你可以都点」「交叉来回也可以」):
 the notice list is closed by the blank spot beside it, Esc only in turn
 with the tap while it stays; any popup press that did not close it is
 followed by the blank spot (BaseBD2Task)."""
@@ -15,16 +15,15 @@ from unittest import mock
 import numpy as np
 
 from src.tasks.trigger.AutoLoginTask import AutoLoginTask
-from src.utils import game_text
 
 CLEAR_SPOT = (0.088, 0.569)
 
 # The game's notice list, as each client draws it (tags and dates per row).
 NOTICE_LIST_CN = ("公告", "2026年11月23日", "活动", "2026年11月20日", "更新", "2026年11月19日")
-NOTICE_LIST_TW = ("公告", "2026年11月23日", "活動", "2026年11月20日", "更新", "2026年11月19日")
+NOTICE_LIST_TW = ("公告", "2026年11月23日", "活动", "2026年11月20日", "更新", "2026年11月19日")
 # A banner with its own 关闭 that, on this look, does not take the press.
 CLOSE_BANNER_CN = ("7天内不再显示", "关闭")
-CLOSE_BANNER_TW = ("7天內不再顯示", "關閉")
+CLOSE_BANNER_TW = ("7天内不再显示", "关闭")
 
 
 def _boxes(names, traditional):
@@ -34,7 +33,7 @@ def _boxes(names, traditional):
     ]
     # What every task's OCR does to a read (BaseBD2Task.fix_texts).
     for box in boxes:
-        box.name = game_text.to_tool_text(box.name, traditional)
+        box.name = box.name
     return boxes
 
 

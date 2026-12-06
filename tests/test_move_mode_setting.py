@@ -1,5 +1,5 @@
-"""设置 → 移动方式 (Leo 2026-11-06 「設定也要可以設定移動方式」「WASD 和點擊」
-「鏡中之戰 末日之書 救贖之塔 都要照顧到」): one switch, the same setting the
+"""设置 → 移动方式 (Leo 2026-11-06 「设定也要可以设定移动方式」「WASD 和点击」
+「镜中之战 末日之书 救赎之塔 都要照顾到」): one switch, the same setting the
 three walking tasks read."""
 
 import os
@@ -73,8 +73,8 @@ class _Stop(Exception):
 
 
 class WrongSettingTest(unittest.TestCase):
-    """Leo 2026-11-06 「點了畫面沒動代表用戶設定錯誤 程式可以自動執行另外一種移動方式
-    且在結算報表提醒」 / 「反過來不用」: clicks that leave the screen as it was
+    """Leo 2026-11-06 「点了画面没动代表用户设定错误 程式可以自动执行另外一种移动方式
+    且在结算报表提醒」 / 「反过来不用」: clicks that leave the screen as it was
     → walk by WASD and say so in the report; never the other way round."""
 
     def _pvp(self, frames):

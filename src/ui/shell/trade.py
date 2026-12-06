@@ -149,7 +149,7 @@ class StickerButton(QWidget):
         self.update()
 
     def paintEvent(self, _event):
-        # Only the sticker, no frame behind it (Leo 2026-10-11: 「去背乾淨」).
+        # Only the sticker, no frame behind it (Leo 2026-10-11: 「去背干净」).
         if self._pixmap.isNull():
             return
         painter = QPainter(self)
@@ -202,12 +202,12 @@ class BargainRow(QWidget):
         self.setAttribute(Qt.WA_Hover, True)
         self._hover = motion.HoverFade(self, self.update)
         gap = theme.size("gap_sm")
-        row = hbox(self, (gap + 6, gap // 2, gap, gap // 2), theme.size("gap_md") + 6)
+        row = hbox(self, (gap + 4, gap, gap, gap), theme.size("gap_md"))
         row.addWidget(StickerButton(sticker, 42, self, hover_source=self))
         texts = vbox(None, (0, 0, 0, 0), 1)
         texts.addStretch(1)  # the row can be taller than its two lines
         texts.addWidget(Text("循环砍价", "h3", elide=True))
-        texts.addWidget(Text("循环练习砍价技能", "muted", elide=True))
+        texts.addWidget(Text("循环练习砍价技能", "muted", wrap=True))
         texts.addStretch(1)
         row.addLayout(texts, 1)
         row.addWidget(IconLabel("chevron-right", 16, "ink3"))
@@ -375,7 +375,7 @@ class PlaceSwitch(Segmented):
 
     def __init__(self, parent=None):
         super().__init__(TRADE_PLACES, PLACE_SQUARE, parent, labels=PLACE_LABELS)
-        # Leo 2026-11-18 「卡帶處用一個小圖標 提示一下」: a map pin says the
+        # Leo 2026-11-18 「卡带处用一个小图标 提示一下」: a map pin says the
         # cartridges are places; resting on it (or the switch) explains.
         pin = QWidget(self)
         row = hbox(pin, (8, 0, 3, 0), 0)
@@ -491,12 +491,12 @@ class TradePage(Page):
 
     def _build_buy(self) -> None:
         column = self.buy_card.column
-        # Two rows of the same shape (Leo 2026-11-09 「買這邊感覺不太協調」:
+        # Two rows of the same shape (Leo 2026-11-09 「买这边感觉不太协调」:
         # a small cartridge low on the left, a big sticker high on the right
         # and an empty middle).  收藏清单: picture, name, one line; then
         # 循环砍价 in the same shape as a button row; the tip at the bottom.
         # Both rows share the card's height (Leo 2026-11-10: beside the taller
-        # 做料理 and 卖 cards the 买 card 「顯得空了」).
+        # 做料理 and 卖 cards the 买 card 「显得空了」).
         # Leo 2026-11-13: the row opens the 收藏清单 chart under the three
         # cards (which goods to favourite in the game); it only shows, the
         # tool still buys whatever the player has favourited.  The picture is
@@ -577,7 +577,7 @@ class TradePage(Page):
         pair.addWidget(group("额外料理", self.extra_note, extra_box))
         column.addWidget(self.groups)
         column.addStretch(1)
-        # Leo 2026-11-10 「料理有一次做10000個的上限 要注意這點」.
+        # Leo 2026-11-10 「料理有一次做10000个的上限 要注意这点」.
         column.addWidget(
             self._tip(
                 (
@@ -612,7 +612,7 @@ class TradePage(Page):
 
         column = self.sell_card.column
         # Today's goods with their pictures, as before (Leo 2026-11-10
-        # 「今天賣3件一樣要像以前一樣有圖示」), the count beside them.
+        # 「今天卖3件一样要像以前一样有图示」), the count beside them.
         today = hbox(None, (0, 0, 0, 0), 12)
         self.today_items_box = QWidget()
         self.today_items = hbox(self.today_items_box, (0, 0, 0, 0), 6)
@@ -626,7 +626,7 @@ class TradePage(Page):
         column.addLayout(today)
 
         # 招募书: one number for all three tiers.  Only how much to keep is
-        # asked, never what the player owns (Leo: 「只要說要留多少就好」).
+        # asked, never what the player owns (Leo: 「只要说要留多少就好」).
         boxes = QWidget()
         row = hbox(boxes, (0, 0, 0, 0), 8)
         contract_pictures = [data.item_picture(item) for item in keep.CONTRACT_TIERS]
@@ -921,7 +921,7 @@ class TradePage(Page):
         for day in range(1, count + 1):
             items = list(dict.fromkeys(entry.item for entry in days.get(day, ())))
             # 招募书 / 史莱姆 the player set up are sold that day too (Leo
-            # 2026-11-10 「那我的出售日曆也要列出來」).
+            # 2026-11-10 「那我的出售日历也要列出来」).
             shown[day] = [*items, *(line.item for line in assets.get(day, ()))]
         key = (today.year, today.month, tuple(tuple(items) for items in shown.values()))
         if key == self._cal_key:

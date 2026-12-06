@@ -1,17 +1,17 @@
 """镜中之战 背景模式 (game update 2026-12-05) and its 重复战斗 on 主页.
 
-The auto-battle dialog got a 「背景模式」 switch (繁中 说明: 「啟用後，開始戰鬥
-時，鏡中之戰和黃金競技場的重複戰鬥將在背景中持續進行。」).  With it on,
+The auto-battle dialog got a 「背景模式」 switch (繁中 说明: 「启用后，开始战斗
+时，镜中之战和黄金竞技场的重复战斗将在背景中持续进行。」).  With it on,
 开始战斗 takes the game straight back to 主页 and the battles go on there by
 themselves (Leo's 4K 繁中 screenshots, 2026-12-05):
 
-* running: the left icon grid gets an icon 「0/3 重複戰鬥」 and the PVP card at
-  the bottom right reads 「重複戰鬥中 0/3」;
-* finished: the icon reads 「完成 重複戰鬥」 and the card 「重複戰鬥完成 3/3」;
-* pressing the finished icon opens 「重複戰鬥結果」 (简中 反复战斗结果) with a ✕,
+* running: the left icon grid gets an icon 「0/3 重复战斗」 and the PVP card at
+  the bottom right reads 「重复战斗中 0/3」;
+* finished: the icon reads 「完成 重复战斗」 and the card 「重复战斗完成 3/3」;
+* pressing the finished icon opens 「重复战斗结果」 (简中 反复战斗结果) with a ✕,
   the same popup a battle in front ends with.
 
-Leo 2026-12-05: 「按下背景模式然後戰鬥後就可以放著不管進行下個動作了」.
+Leo 2026-12-05: 「按下背景模式然后战斗后就可以放著不管进行下个动作了」.
 
 The 简中 client words it differently (Leo's 4K 简中 live test 2026-12-05,
 frames in .local-dev/bg-1205): the toast 「镜中之战自动战斗已开始。」, the
@@ -105,7 +105,7 @@ def merge_states(*states: RepeatState | None) -> RepeatState | None:
 
 
 # The toast right after 开始战斗 (简中 「镜中之战自动战斗已开始。」); the 繁中
-# one is not seen yet, its words are guessed from the icon (重複戰鬥).
+# one is not seen yet, its words are guessed from the icon (重复战斗).
 STARTED_TOAST = re.compile(r"(自动|重复|反复)战斗已开始")
 
 

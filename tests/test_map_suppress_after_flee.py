@@ -204,7 +204,7 @@ class SuppressAfterFleeTest(unittest.TestCase):
 
 class _Monster:
     """A monster that touches the character again after each run-away until
-    压制 clears it (Leo 2026-11-18 「壓制後 怪就消失了」)."""
+    压制 clears it (Leo 2026-11-18 「压制后 怪就消失了」)."""
 
     def __init__(self):
         self.battle = True

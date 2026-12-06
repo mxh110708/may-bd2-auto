@@ -1,6 +1,6 @@
 """2K 桌面分身 2026-11-19, 繁中 client: a dish with more than 10000 to cook
 goes in two batches.  The bar 「水果冰沙×10000」 of batch 1 stays a few
-seconds, also over batch 2's 「製作中.. 6%」, and was taken as batch 2's
+seconds, also over batch 2's 「制作中.. 6%」, and was taken as batch 2's
 result: 返回 pressed while it cooked (the game ignores it), twice, then Esc;
 ~12 s lost per dish and the summary said ×20000 (real 18,132).
 Frames: diag/place1119-2k full-run-66217aa/shots rec_141412 / rec_141418
@@ -79,9 +79,9 @@ class SecondBatchResultTest(unittest.TestCase):
     def test_earlier_bar_over_the_next_batch_is_not_its_result(self):
         trader, _task, state = _scripted_trader(
             [
-                ("水果冰沙×10000", "製作中..6%"),
-                ("水果冰沙×10000", "製作中..12%"),
-                ("", "製作中..76%"),
+                ("水果冰沙×10000", "制作中..6%"),
+                ("水果冰沙×10000", "制作中..12%"),
+                ("", "制作中..76%"),
                 ("水果冰沙×8132", ""),
             ]
         )
@@ -94,8 +94,8 @@ class SecondBatchResultTest(unittest.TestCase):
         # Three batches: batch 3 makes 10000 again, after batch 2's bar faded.
         trader, _task, state = _scripted_trader(
             [
-                ("水果冰沙×10000", "製作中..6%"),
-                ("", "製作中..50%"),
+                ("水果冰沙×10000", "制作中..6%"),
+                ("", "制作中..50%"),
                 ("水果冰沙×10000", ""),
             ]
         )
@@ -108,9 +108,9 @@ class SecondBatchResultTest(unittest.TestCase):
         # Second check on its own: no earlier bar read before 开始.
         trader, _task, state = _scripted_trader(
             [
-                ("水果冰沙×10000", "製作中..6%"),
-                ("水果冰沙×10000", "製作中..9%"),
-                ("", "製作中..80%"),
+                ("水果冰沙×10000", "制作中..6%"),
+                ("水果冰沙×10000", "制作中..9%"),
+                ("", "制作中..80%"),
                 ("水果冰沙×8132", ""),
             ]
         )
@@ -131,7 +131,7 @@ class SecondBatchResultTest(unittest.TestCase):
         self.assertTrue(any(level == "warning" for level, _ in task.logs))
 
     def test_quick_batch_of_the_same_size_is_taken_after_the_hold(self):
-        # The earlier bar's count, never gone, no 「製作中」: after the hold
+        # The earlier bar's count, never gone, no 「制作中」: after the hold
         # it is this batch's bar, not a 40 s timeout and a failed dish.
         clock = {"now": 0.0}
         trader, _task, _state = _scripted_trader([("水果冰沙×100", "")])
@@ -225,7 +225,7 @@ class SecondBatchRealFramesTest(unittest.TestCase):
         frame = self._frame(OLD_BAR)
         trader.vision.capture = lambda: frame
         trader._cooking_detail_snapshot = lambda *_args: object()
-        # Even without the bar read before 开始, 「製作中」 alone holds it.
+        # Even without the bar read before 开始, 「制作中」 alone holds it.
         for earlier in ("水果冰沙×10000", ""):
             with self.subTest(earlier=earlier):
                 self.assertIsNone(

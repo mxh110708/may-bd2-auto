@@ -1,7 +1,7 @@
 """跑图's teleport steps on a dimmer or brighter screen (player via Leo
 2026-12-05, 简中 1920x1080 全屏 桌面分身, v0.5.16: 「每张图进去吸完第一面就在传送
-阵卡半天，一直艾琳→传送阵」, and 「传送阵都是开的」; Leo 「最穩最好的方法去修 我
-不想再被這個困擾了」).
+阵卡半天，一直艾琳→传送阵」, and 「传送阵都是开的」; Leo 「最稳最好的方法去修 我
+不想再被这个困扰了」).
 
 Every template the teleport steps use was measured on real frames made darker
 and brighter (x0.8-1.3, gamma 0.8-1.4, -20..+20 grey levels).  The 2026-10-12

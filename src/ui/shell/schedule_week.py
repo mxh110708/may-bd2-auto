@@ -1,10 +1,10 @@
-"""定时启动 as a week calendar (Leo 2026-10-29 「改成用行事曆的形式 …
-以週為單位」「用的有點像timetree不同人協作那樣」「共享行事曆的感覺」).
+"""定时启动 as a week calendar (Leo 2026-10-29 「改成用行事历的形式 …
+以周为单位」「用的有点像timetree不同人协作那样」「共享行事历的感觉」).
 
 Seven day columns (Mon … Sun, no dates: the slots repeat every week) over a
-slim time axis, one block per slot on each day it runs, in its 帳號's
-colour; the 帳號 row above switches a 帳號's slots off and on (「點帳號可以
-讓該帳號變淺變深 變淺該帳號行程隱藏(失效)」); the ＋ at the top right or a
+slim time axis, one block per slot on each day it runs, in its 帐号's
+colour; the 帐号 row above switches a 帐号's slots off and on (「点帐号可以
+让该帐号变浅变深 变浅该帐号行程隐藏(失效)」); the ＋ at the top right or a
 click on a free hour adds one, a click on a block edits it.
 """
 
@@ -53,9 +53,9 @@ from src.utils.scheduled_start import KIND_TIME, MAX_SLOTS, Slot
 
 logger = Logger.get_logger(__name__)
 
-# Leo 2026-10-29 「週一到週日用英文」: in every language.
+# Leo 2026-10-29 「周一到周日用英文」: in every language.
 DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-# One colour per 帳號, in their order (5 at most), as on a shared calendar.
+# One colour per 帐号, in their order (5 at most), as on a shared calendar.
 ACCOUNT_COLOURS = ("#7467C4", "#2E9E96", "#E07B5F", "#4A86E8", "#C9962E")
 COLUMN_MIN = 76
 AXIS = 46  # the time axis on the left
@@ -135,7 +135,7 @@ def _font(base: QFont, px: int, bold: bool = False) -> QFont:
 
 
 class _Disc(QWidget):
-    """A 帳號's little round picture (or letter) in its colour."""
+    """A 帐号's little round picture (or letter) in its colour."""
 
     def __init__(self, size: int, parent=None):
         super().__init__(parent)
@@ -149,7 +149,7 @@ class _Disc(QWidget):
     def show_account(self, account, colour: QColor) -> None:
         account = account or accounts.current()
         self.avatar.set_colour(colour)
-        # The 帳號's number: names often start alike (帳號 1, 帳號 2 …).
+        # The 帐号's number: names often start alike (帐号 1, 帐号 2 …).
         self.avatar.set_letter(account.id)
         self.avatar.set_account(account)
 
@@ -175,9 +175,9 @@ def _dragged(press, event) -> bool:
 
 
 class LegendChip(QAbstractButton):
-    """One 帳號 above the calendar: a click switches all its slots off (pale,
-    dashed) or on again; dragged onto an hour it adds a slot for this 帳號
-    there (Leo 2026-10-29 「上面帳號也要可以拖曳 到特定時間段」)."""
+    """One 帐号 above the calendar: a click switches all its slots off (pale,
+    dashed) or on again; dragged onto an hour it adds a slot for this 帐号
+    there (Leo 2026-10-29 「上面帐号也要可以拖曳 到特定时间段」)."""
 
     HEIGHT = 34
 
@@ -222,7 +222,7 @@ class LegendChip(QAbstractButton):
     def mouseMoveEvent(self, event):
         if _dragged(self._press, event):
             self._press = None
-            self.setDown(False)  # a drag, not a click: the 帳號 stays as it is
+            self.setDown(False)  # a drag, not a click: the 帐号 stays as it is
             _start_drag(self, event, ACCOUNT_MIME, self.account_id, Qt.CopyAction)
             return
         super().mouseMoveEvent(event)
@@ -259,9 +259,9 @@ class LegendChip(QAbstractButton):
 
 
 class SlotBlock(QAbstractButton):
-    """One slot on one day, as tall as half an hour on the grid: its 帳號's
+    """One slot on one day, as tall as half an hour on the grid: its 帐号's
     disc and the time; the name and what is its own when there is room.
-    A click opens it; it is not dragged (Leo 2026-10-29 「不要開放拖曳」)."""
+    A click opens it; it is not dragged (Leo 2026-10-29 「不要开放拖曳」)."""
 
     RADIUS = 7
 
@@ -342,8 +342,8 @@ class SlotBlock(QAbstractButton):
 
 class _TimeBody(QWidget):
     """The hours, top to bottom: a slim time axis on the left, a click on a
-    free hour adds a slot there (Leo 2026-10-29 「左邊要有時間 但不要顯得臃腫
-    點該時間也可以新增」)."""
+    free hour adds a slot there (Leo 2026-10-29 「左边要有时间 但不要显得臃肿
+    点该时间也可以新增」)."""
 
     def __init__(self, on_add, on_edit):
         super().__init__()
@@ -619,7 +619,7 @@ class WeekView(QWidget):
 
 
 class AddButton(QAbstractButton):
-    """The round ＋ at the top right (Leo 2026-10-29 「加號挪到右上角」)."""
+    """The round ＋ at the top right (Leo 2026-10-29 「加号挪到右上角」)."""
 
     def __init__(self, on_click):
         super().__init__()
@@ -680,9 +680,9 @@ def why_not(slot: Slot, others: list[Slot], known: list) -> str:
 
 
 class SlotEditor(Floating):
-    """Add or change one slot (Leo's 「點卡片修改」): time, days, 帳號, items.
+    """Add or change one slot (Leo's 「点卡片修改」): time, days, 帐号, items.
 
-    ``others``: the other slots, for the same-帳號 clash check."""
+    ``others``: the other slots, for the same-帐号 clash check."""
 
     PANEL_WIDTH = 440
 
@@ -778,7 +778,7 @@ class SlotEditor(Floating):
         self._show_tasks()
 
     def _show_tasks(self) -> None:
-        if self.slot.tasks is None:  # not picked yet: that 帳號's ticks
+        if self.slot.tasks is None:  # not picked yet: that 帐号's ticks
             n = _count_cards(account_ticks(self.slot.account))
         else:
             n = _count_cards(self.slot.tasks)
@@ -810,8 +810,8 @@ class SlotEditor(Floating):
 
 
 def _with_tasks(slot: Slot) -> Slot:
-    """No 「照帳號勾選」 any more (Leo 2026-10-29): a slot saved without its
-    own items keeps the ones its 帳號 has ticked now."""
+    """No 「照帐号勾选」 any more (Leo 2026-10-29): a slot saved without its
+    own items keeps the ones its 帐号 has ticked now."""
     if slot.tasks is None:
         ticked = account_ticks(slot.account)
         slot.tasks = [item.key for item in _batch_items() if item.key in ticked]
@@ -843,7 +843,7 @@ def _store_close_when(value: str) -> None:
 
 
 class ScheduleDialog(Floating):
-    """定时启动: the week calendar, the 帳號 above it, the options below."""
+    """定时启动: the week calendar, the 帐号 above it, the options below."""
 
     PANEL_WIDTH = 960
 
@@ -886,7 +886,7 @@ class ScheduleDialog(Floating):
                 legend.addWidget(chip)
                 self.legend.append(chip)
         legend.addStretch(1)
-        # Leo 2026-10-29 「加號挪到右上角」.
+        # Leo 2026-10-29 「加号挪到右上角」.
         self.add_button = AddButton(self._add_now)
         legend.addWidget(self.add_button, 0, Qt.AlignVCenter)
         body.addLayout(legend)
@@ -897,7 +897,7 @@ class ScheduleDialog(Floating):
         body.addWidget(self.problem)
         body.addWidget(Separator())
         self.wake = CheckBox("睡眠时自动唤醒电脑", self.working.wake)
-        # Leo 2026-10-22 「要備註關機時不能使用」: on the box itself, so the
+        # Leo 2026-10-22 「要备注关机时不能使用」: on the box itself, so the
         # calendar keeps the room.
         self.wake.setToolTip(t("支持从睡眠状态唤醒；彻底关机状态下无法唤醒"))
         self.close_game = CheckBox("完成后关闭游戏", self.working.close_game)
@@ -906,8 +906,8 @@ class ScheduleDialog(Floating):
         # both boxes follow the one 什么时候关 switch.
         self.shutdown.setToolTip(t("仅在定时启动任务完成后生效，关闭时机遵循一键日常设置"))
         self.close_game.setToolTip(t("仅在定时启动任务完成后生效，关闭时机遵循一键日常设置"))
-        # 什么时候关 right here too (Leo 2026-11-06 「排程自動日常的時候能不能
-        # 也設定失敗的時候也關」): the same setting as 一键日常's window and
+        # 什么时候关 right here too (Leo 2026-11-06 「排程自动日常的时候能不能
+        # 也设定失败的时候也关」): the same setting as 一键日常's window and
         # 任务设定, shown while 做完关闭游戏 or 做完关机 is ticked.
         from src.tasks.DailyBatchTask import CLOSE_WHEN_OPTIONS
 
@@ -920,7 +920,7 @@ class ScheduleDialog(Floating):
 
         self.close_game.toggled.connect(show_when)
         self.shutdown.toggled.connect(show_when)
-        # 玩家 2026-11-16, Leo 「開啟程式就跑 和定時跑 都可以選擇」: 定时启动's
+        # 玩家 2026-11-16, Leo 「开启程式就跑 和定时跑 都可以选择」: 定时启动's
         # own choice, a box like the others here, on PCs that have the 桌面分身.
         from src.ui.shell import clone_flow
 
@@ -995,9 +995,9 @@ class ScheduleDialog(Floating):
         account: str | None = None,
         dropped: bool = False,
     ) -> None:
-        """A new slot on ``day`` at ``hour``.  A 帳號 dropped there asks
-        what to run right away (Leo 2026-10-29 「從上面拖曳下來的時候就要選
-        任務了」); when something is in its way the editor says why."""
+        """A new slot on ``day`` at ``hour``.  A 帐号 dropped there asks
+        what to run right away (Leo 2026-10-29 「从上面拖曳下来的时候就要选
+        任务了」); when something is in its way the editor says why."""
         account = self._new_account() if account is None else account
         if not self._room(account):
             return

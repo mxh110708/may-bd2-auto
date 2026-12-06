@@ -1,5 +1,5 @@
-"""设置 → 游戏版本 (Leo 2026-12-03 「大尺度版本 原版本 兩個版本都要能運行」
-「讓用戶選擇」): with 原版 (10000001) and 独立客户端 (10000002) both installed under
+"""设置 → 游戏版本 (Leo 2026-12-03 「大尺度版本 原版本 两个版本都要能运行」
+「让用户选择」): with 原版 (10000001) and 独立客户端 (10000002) both installed under
 the Starter, the player picks which one the tool opens."""
 
 import os
@@ -17,8 +17,8 @@ from src.ui.shell import settings
 from src.ui.shell.widgets import OptionSwitch
 
 TWO = [
-    GameInstall("10000001", r"C:\Neowiz\Browndust2\Browndust2_10000001", "棕色塵埃2 (GPG)"),
-    GameInstall("10000002", r"C:\Neowiz\Browndust2\BrownDust2_10000002", "棕色塵埃2"),
+    GameInstall("10000001", r"C:\Neowiz\Browndust2\Browndust2_10000001", "棕色尘埃2 (GPG)"),
+    GameInstall("10000002", r"C:\Neowiz\Browndust2\BrownDust2_10000002", "棕色尘埃2"),
 ]
 
 

@@ -1,5 +1,5 @@
 """A press 快速狩猎 does not make says why (player 1280x720 2026-10-24:
-「未找到可点击 OCR 目标：选择金币航线」; Leo 「錯誤要寫原因 不要寫讀不到」)."""
+「未找到可点击 OCR 目标：选择金币航线」; Leo 「错误要写原因 不要写读不到」)."""
 
 import unittest
 

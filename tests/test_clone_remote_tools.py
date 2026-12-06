@@ -1,4 +1,4 @@
-"""遠控看到桌面分身 (player via Leo 2026-12-04).
+"""远控看到桌面分身 (player via Leo 2026-12-04).
 
 「A电脑开着桌面分身，用B电脑远控A电脑，远控画面是A电脑的桌面分身」.  The clone
 is a second signed-in session of the same user (2K probe 2026-12-04: console

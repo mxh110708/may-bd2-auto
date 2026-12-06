@@ -99,7 +99,7 @@ class ProgressState:
     observed_limits: dict[str, int] = field(default_factory=dict)
     # The game's latest stable count read per action today (used, limit),
     # kept as read: only it says the day is used up (Leo 2026-10-20
-    # 「以遊戲為準」).  ``observed_counts`` above stays the settling origin.
+    # 「以游戏为准」).  ``observed_counts`` above stays the settling origin.
     game_counts: dict[str, tuple[int, int]] = field(default_factory=dict)
 
     def completed_targets(self, card_id: str) -> set[str]:
@@ -716,8 +716,8 @@ class ProgressStore:
         # reservations (Leo 2026-10-07: judge by the game's result).
         # Only the game's own count read today: while it shows an 吸收 left,
         # the card is started and its maps run until the game's count is
-        # used up; the rest waits for the next day (Leo 2026-10-20 「以遊戲
-        # 為準」: this PC's tally counted grey maps passed through and old
+        # used up; the rest waits for the next day (Leo 2026-10-20 「以游戏
+        # 为准」: this PC's tally counted grey maps passed through and old
         # presses, and a player at 18/21 was told the day was used up).
         # Maps another PC already did read grey and cost nothing.
         return not self.game_used_up("吸收")
@@ -726,8 +726,8 @@ class ProgressStore:
         """The game showed the action used up today: its count read full and
         the game agreed (a press it refused, its icon grey, or the press that
         took the last use), which alone sets ``depleted_today``.  A full read
-        by itself never ends the day (Leo 2026-10-28 「除非你確定跑圖次數已經確
-        實滿了」: players with uses left were kept from 跑图 by misreads)."""
+        by itself never ends the day (Leo 2026-10-28 「除非你确定跑图次数已经确
+        实满了」: players with uses left were kept from 跑图 by misreads)."""
         state = self._require_state()
         seen = state.game_counts.get(self._action_name(action))
         return bool(state.depleted_today) and seen is not None and seen[0] >= seen[1]

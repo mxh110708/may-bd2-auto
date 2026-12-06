@@ -1,6 +1,6 @@
 """The status bar on top of the game (YES-BD2 #60, Leo 2026-10-28).
 
-「不要干擾到辨識和判定」: the bar must never count as a window covering the
+「不要干扰到辨识和判定」: the bar must never count as a window covering the
 game, and it stays off unless the player turns it on.
 """
 
@@ -77,7 +77,7 @@ class RunningLineTest(unittest.TestCase):
         self.assertEqual(status.title, "推主线")
         self.assertEqual(status.detail, "战斗中")
         self.assertNotIn("0.98", status.title + status.detail)
-        # Leo 2026-11-07 「膠囊右邊多一個置頂的圖案」
+        # Leo 2026-11-07 「胶囊右边多一个置顶的图案」
         self.assertEqual(status.buttons, (("pause", "暂停", "F9"), ("stop", "停止", "F10"), ("pin", "置顶", ""), ("hide", "隐藏", "")))
         self.assertEqual(paused.tone, game_status.PAUSE)
         self.assertEqual(paused.detail, "已暂停 · 战斗中")
@@ -127,7 +127,7 @@ class RunningLineTest(unittest.TestCase):
         return bar, area
 
     def test_capsule_keeps_one_length(self):
-        # Leo 2026-11-07 「膠囊不要一直改變長度」
+        # Leo 2026-11-07 「胶囊不要一直改变长度」
         bar, area = self._capsule()
         widths = set()
         for step in ("开始", "战斗中", "等你做完这一步", "商店或花费页面，已暂停", ""):
@@ -140,7 +140,7 @@ class RunningLineTest(unittest.TestCase):
         self.assertEqual(len(widths), 1, widths)
 
     def test_waiting_for_the_player_flashes_in_its_own_colour(self):
-        # Leo 2026-11-07 「要玩家手動時膠囊要稍微閃一下 且字體用不同顏色」
+        # Leo 2026-11-07 「要玩家手动时胶囊要稍微闪一下 且字体用不同颜色」
         task = SimpleNamespace(name="推主线", status_bar_plain=True, start_time=0, info={"状态": "等你做完这一步"})
         keys = {hotkeys.PAUSE: "F9", hotkeys.STOP: "F10"}
         with mock.patch.object(hotkeys, "keys", return_value=keys):
@@ -157,7 +157,7 @@ class RunningLineTest(unittest.TestCase):
         self.assertEqual(bar.flash_level(), 0.0)
 
     def test_a_lost_battle_flashes_like_a_manual_step(self):
-        # Leo 2026-11-07 「戰鬥失敗的話也要在膠囊提醒」
+        # Leo 2026-11-07 「战斗失败的话也要在胶囊提醒」
         task = SimpleNamespace(
             name="推剧情", status_bar_plain=True, start_time=0, waiting_for_player=True,
             info={"状态": "战斗失败"},
@@ -172,7 +172,7 @@ class RunningLineTest(unittest.TestCase):
         self.assertIsNotNone(bar._flash_at)
 
     def test_quick_skip_steps_are_not_shown(self):
-        # Leo 2026-11-07 「跳過對話 跳過對話確認 膠囊不用顯示出來」
+        # Leo 2026-11-07 「跳过对话 跳过对话确认 胶囊不用显示出来」
         task = SimpleNamespace(name="推主线", status_bar_plain=True, start_time=0, info={"状态": "自动移动中"})
         keys = {hotkeys.PAUSE: "F9", hotkeys.STOP: "F10"}
         with mock.patch.object(hotkeys, "keys", return_value=keys):
@@ -181,7 +181,7 @@ class RunningLineTest(unittest.TestCase):
             skip = game_status.running_status(None, task, None, False, False, 1101.0)
             task.info["状态"] = "跳过对话确认"
             confirm = game_status.running_status(None, task, None, False, False, 1102.0)
-            # 「不要跳等鼠標停下」
+            # 「不要跳等鼠标停下」
             task.info["状态"] = "等鼠标停下"
             mouse = game_status.running_status(None, task, None, False, False, 1103.0)
         self.assertEqual(mouse.detail, "自动移动中")
@@ -196,25 +196,25 @@ class RunningLineTest(unittest.TestCase):
             self.assertTrue(bar.rect().contains(rect.toRect()), rect)
 
     def test_dragged_off_the_game_it_stays_on_it_unless_pinned(self):
-        # Leo 2026-11-07 「膠囊要可以拖動」; without 置顶 it is kept on the game.
+        # Leo 2026-11-07 「胶囊要可以拖动」; without 置顶 it is kept on the game.
         from PySide6.QtCore import QPoint
 
         bar, area = self._capsule()
-        self.assertTrue(bar.pinned)  # Leo 2026-11-07 「預設膠囊置頂」
+        self.assertTrue(bar.pinned)  # Leo 2026-11-07 「预设胶囊置顶」
         bar.pinned = False
         bar.offset = QPoint(5000, 40)
         bar.place(area, game_status.font_px(area))
         card_right = bar.geometry().right() - game_status.SHADOW
         self.assertLessEqual(card_right, area.right() + 1)
         self.assertEqual(bar.y(), bar._home.y() + 40)
-        # 置顶 「也可以蓋住瀏覽器」: it may sit anywhere.
+        # 置顶 「也可以盖住浏览器」: it may sit anywhere.
         bar.pinned = True
         bar.offset = QPoint(5000, 40)
         bar.place(area, game_status.font_px(area))
         self.assertEqual(bar.x(), bar._home.x() + 5000)
 
     def test_unpinning_flies_it_back_onto_the_game(self):
-        # 「取消置頂 就做個小動畫提示膠囊回遊戲了」
+        # 「取消置顶 就做个小动画提示胶囊回游戏了」
         from PySide6.QtCore import QPoint
 
         bar, area = self._capsule()
@@ -272,7 +272,7 @@ class SettingTest(unittest.TestCase):
 
 
 class StoryHideTest(unittest.TestCase):
-    """Leo 2026-11-17 「過劇情功能的懸浮視窗可以隱藏嗎」: the capsule's eye hides
+    """Leo 2026-11-17 「过剧情功能的悬浮视窗可以隐藏吗」: the capsule's eye hides
     推剧情's capsule; the run goes on and the page shows it again."""
 
     def setUp(self):
@@ -456,7 +456,7 @@ class LooksThroughBarTest(unittest.TestCase):
 
 class CoveredGameTest(unittest.TestCase):
     """推主线 keeps its bar while the player uses another window, unless that
-    window lies over the bar's spot (Leo 2026-11-07 「就算被蓋住也能繼續運行」)."""
+    window lies over the bar's spot (Leo 2026-11-07 「就算被盖住也能继续运行」)."""
 
     GAME, BROWSER = 0x60, 0x70
 
@@ -568,7 +568,7 @@ class UpdateNoticeTest(unittest.TestCase):
 
 
 class StagePickerTest(unittest.TestCase):
-    """塔洛斯教材 (Leo 2026-10-28 「暫停後可以在上面切換關卡」)."""
+    """塔洛斯教材 (Leo 2026-10-28 「暂停后可以在上面切换关卡」)."""
 
     class Picker:
         count, current, cleared, chosen = 9, 2, {1}, None
@@ -609,7 +609,7 @@ class StagePickerTest(unittest.TestCase):
 
 
 class ButtonLookTest(unittest.TestCase):
-    """Leo 2026-10-28 「暫停 停止 不用寫中文 用圖示即可」: the buttons show their
+    """Leo 2026-10-28 「暂停 停止 不用写中文 用图示即可」: the buttons show their
     icon and key, never the word."""
 
     def _drawn(self, paused: bool) -> tuple[list[str], list[str]]:

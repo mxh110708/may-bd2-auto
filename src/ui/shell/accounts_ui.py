@@ -130,7 +130,7 @@ class Avatar(QWidget):
             painter.setFont(font)
             painter.setPen(theme.color("on_primary"))
             # In the very middle of the disc by the glyph's own ink, not the
-            # font's line box (Leo 2026-10-29 「數字要在圈正中間」).
+            # font's line box (Leo 2026-10-29 「数字要在圈正中间」).
             text = letter.upper()
             ink = QFontMetricsF(font).tightBoundingRect(text)
             painter.drawText(

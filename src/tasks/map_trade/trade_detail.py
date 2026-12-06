@@ -63,7 +63,7 @@ def _counted(name: str, quantity: int | None) -> str:
 # before (live 2026-10-10: 「冰镇甜点×50 香草牛排×98」 was counted as 98).
 _RESULT_ENTRY = re.compile(r"([^\s×xX＊*\d]+)\s*[×xX＊*]\s*(\d+)")
 # How much of the recipe's name an entry must share to be this dish's
-# (OCR mixes 黄 and 黃).
+# (OCR mixes 黄 and 黄).
 _NAME_SHARE = 0.5
 
 

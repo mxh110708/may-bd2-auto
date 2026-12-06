@@ -122,11 +122,6 @@ class SaleListSearchTest(unittest.TestCase):
         self.assertFalse(SellFlowMixin._in_sale_item_list(speech, frame_shape))
         self.assertTrue(SellFlowMixin._in_sale_item_list(card_name, frame_shape))
 
-    def test_traditional_ocr_glyphs_fold_to_simplified(self):
-        from src.utils.chinese import to_simplified
-
-        self.assertEqual("黄金罗勒", to_simplified("黃金罗勒"))
-
 
 class SaleListDragTest(unittest.TestCase):
     def test_a_refused_drag_is_reported(self):
@@ -178,8 +173,8 @@ class SaleListDragTest(unittest.TestCase):
 
     def test_second_pull_starts_on_the_first_card_of_a_short_list(self):
         """Player v0.3.16 2026-11-15, 剧情游戏卡3 with two 食物 cards: the pull
-        that makes the game show the sections below 食物 (Leo 「每次點開卡帶
-        程式都會下拉一下 讓其他種類載入」) pressed (1300, 330), empty space,
+        that makes the game show the sections below 食物 (Leo 「每次点开卡带
+        程式都会下拉一下 让其他种类载入」) pressed (1300, 330), empty space,
         the list never moved and 葡萄 was called missing.  That pull stays
         as it was (it works for nearly everyone); the second one, made only
         when it did not move the list, starts on the first card."""
@@ -547,7 +542,7 @@ class BuyFirstPressTest(unittest.TestCase):
         self.assertEqual([], warnings)
 
     def test_no_dialog_after_two_presses_presses_confirm_where_it_sits(self):
-        # Leo 2026-10-19 「買如果沒有成功就點固定位置 確保買到」: 确认 is pressed
+        # Leo 2026-10-19 「买如果没有成功就点固定位置 确保买到」: 确认 is pressed
         # at its place and the 售罄 labels decide.
         trader, frame, presses, _, _ = self._trader([False, False])
         self.assertFalse(trader.buy_all_favorites(located=((1454, 1004), frame)))

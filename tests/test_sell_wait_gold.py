@@ -31,7 +31,6 @@ from src.tasks.map_trade.models import CalendarEntry, NavigationResult, ScreenSt
 from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.trader import Trader
 from src.tasks.map_trade.trader_constants import SALE_GOLD_REGION
-from src.utils import game_text
 
 FIXTURES = Path(__file__).parent / "fixtures" / "map_trade" / "trade_shop"
 _ENGINE = None
@@ -229,7 +228,7 @@ class GoldOnTheRealPageTest(unittest.TestCase):
             x0, y0, x1, y1 = relative_roi
             crop = image[round(y0 * height) : round(y1 * height), round(x0 * width) : round(x1 * width)]
             found = _ENGINE.ocr(crop)[0] or []
-            return [SimpleNamespace(name=game_text.to_tool_text(str(item[1][0]), True)) for item in found]
+            return [SimpleNamespace(name=str(item[1][0])) for item in found]
 
         trader = object.__new__(Trader)
         trader.task = SimpleNamespace(info_set=lambda *_args: None)

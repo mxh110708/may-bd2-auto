@@ -13,22 +13,22 @@ def _box(name, x, y, w=90, h=30):
     return SimpleNamespace(name=name, x=x, y=y, width=w, height=h)
 
 
-def _wheel_page(one="轉1次", ten="轉10次", one_cost="1次免費"):
+def _wheel_page(one="转1次", ten="转10次", one_cost="1次免费"):
     """The OCR boxes the app read on the 繁中 wheel page (4K, 11-07)."""
     return [
-        _box("幫助", 629, 298, 50, 30),
-        _box("累積參與0次", 1482, 283, 121, 28),
-        _box("鑽石", 834, 356, 41, 22),
-        _box("煉製水晶", 934, 363, 47, 72),
+        _box("帮助", 629, 298, 50, 30),
+        _box("累积参与0次", 1482, 283, 121, 28),
+        _box("钻石", 834, 356, 41, 22),
+        _box("炼制水晶", 934, 363, 47, 72),
         _box("1,000", 838, 450, 34, 17),
-        _box("轉盤活動", 1145, 481, 131, 39),
-        _box("轉盤累積參與獎勵", 1307, 550, 145, 23),
+        _box("转盘活动", 1145, 481, 131, 39),
+        _box("转盘累积参与奖励", 1307, 550, 145, 23),
         _box("10次", 1190, 593, 39, 21),
         _box("50次", 1532, 592, 43, 25),
         _box(one_cost, 1233, 770, 76, 27),
         _box(one, 1238, 740, 64, 30),
         _box(ten, 1451, 741, 78, 29),
-        _box("⑤活動 剩下11日", 571, 773, 148, 27),
+        _box("⑤活动 剩下11日", 571, 773, 148, 27),
         _box("10", 1524, 774, 19, 21),
     ]
 
@@ -69,10 +69,10 @@ class DiamondPrizeTest(unittest.TestCase):
         self.assertFalse(self._paid(_wheel_page()))
 
     def test_diamond_word_under_a_button_is_not_skipped_either(self):
-        self.assertFalse(self._paid(_wheel_page(one_cost="鑽石100")))
+        self.assertFalse(self._paid(_wheel_page(one_cost="钻石100")))
 
     def test_paid_word_anywhere_skips(self):
-        self.assertTrue(self._paid(_wheel_page() + [_box("付費限定", 700, 300)]))
+        self.assertTrue(self._paid(_wheel_page() + [_box("付费限定", 700, 300)]))
 
 
 class SpinPressTest(unittest.TestCase):
@@ -113,7 +113,7 @@ class SpinPressTest(unittest.TestCase):
         frames = [self._lit(grey, one, ten), self._lit(grey, one, ten), self._lit(grey, one), grey]
         pressed = []
         self._task(frames, page, pressed, [25, 15, 5, 4])._press_what_is_lit("转盘")
-        self.assertEqual(pressed, ["轉10次", "轉10次", "轉1次"])
+        self.assertEqual(pressed, ["转10次", "转10次", "转1次"])
 
     def test_white_ten_that_does_not_spin_is_left(self):
         # Too few tokens but the button stays white: the count does not move.
@@ -124,15 +124,15 @@ class SpinPressTest(unittest.TestCase):
         pressed = []
         task = self._task(frames, page, pressed, [5, 5, 4, 4])
         task._press_what_is_lit("转盘")
-        self.assertEqual(pressed[:2], ["轉10次", "轉1次"])
-        self.assertEqual(pressed.count("轉10次"), 1)
+        self.assertEqual(pressed[:2], ["转10次", "转1次"])
+        self.assertEqual(pressed.count("转10次"), 1)
 
 
 class WaitSpinStopTest(unittest.TestCase):
     def _task(self, frames, reward_from=None):
         task = object.__new__(EventRewardTask)
         looks = []
-        dismiss = _box("點擊畫面即可返回。", 860, 980, 200, 30)
+        dismiss = _box("点击画面即可返回。", 860, 980, 200, 30)
 
         def boxes(*_a, **_k):
             # The reward box comes up from look ``reward_from`` on.

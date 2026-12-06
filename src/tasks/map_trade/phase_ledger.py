@@ -92,8 +92,8 @@ class PhaseDeferred:
 
     ``skipped``: the phase did nothing for a reason the player fixes in the
     game; the run lists it under 跳过 (not 完成) and the report carries the
-    reason (Leo 2026-10-28 「沒有設最愛商品就跳過 然後要在報告說 請玩家去設定」
-    「買跳過 不要整個跑商跳過」)."""
+    reason (Leo 2026-10-28 「没有设最爱商品就跳过 然后要在报告说 请玩家去设定」
+    「买跳过 不要整个跑商跳过」)."""
 
     success = True
     record = False

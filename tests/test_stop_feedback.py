@@ -1,5 +1,5 @@
-"""停止 shows at once and a second press does nothing (Leo 2026-10-10: 「終止
-按下去要先有反饋 不然用戶會一直按」)."""
+"""停止 shows at once and a second press does nothing (Leo 2026-10-10: 「终止
+按下去要先有反馈 不然用户会一直按」)."""
 
 import os
 import tempfile

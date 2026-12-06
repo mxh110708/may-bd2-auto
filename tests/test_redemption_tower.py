@@ -262,7 +262,7 @@ class ReadTest(unittest.TestCase):
 
 
 class QuickBattleTest(unittest.TestCase):
-    """Leo 2026-10-21 「就直接max 不管那麼多 不用對數字」: MAX, then 战斗 once;
+    """Leo 2026-10-21 「就直接max 不管那么多 不用对数字」: MAX, then 战斗 once;
     never 战斗 in a dry run, nothing at 0 keys."""
 
     def task(self, keys, dry=False):
@@ -311,7 +311,7 @@ class QuickBattleTest(unittest.TestCase):
         task._after_battle.assert_not_called()
 
     def test_unread_keys_still_fight(self):
-        # 「目標是完成任務 不要自斷手腳」: only 0/10 stops the run.
+        # 「目标是完成任务 不要自断手脚」: only 0/10 stops the run.
         task = self.task(None)
         self.assertTrue(task._quick_battle())
         task._after_battle.assert_called_once_with()
@@ -655,7 +655,7 @@ class RowBelowTest(unittest.TestCase):
 
 
 class SeasonSettlingTest(unittest.TestCase):
-    """繁中 4K 2026-11-05: between seasons the card opens 排名 with 賽季結算中;
+    """繁中 4K 2026-11-05: between seasons the card opens 排名 with 赛季结算中;
     the run is 跳过 (not 失败) and nothing is pressed there."""
 
     def task(self, text):
@@ -674,7 +674,7 @@ class SeasonSettlingTest(unittest.TestCase):
         return task
 
     def test_settling_page_is_skipped_without_a_battle(self):
-        task = self.task("賽季結算中 離結算結束還有7小時56分鐘")
+        task = self.task("赛季结算中 离结算结束还有7小时56分钟")
         task.done_already_note = ""
         self.assertTrue(task._quick_battle())
         self.assertEqual(SETTLING_NOTE, task.done_already_note)

@@ -171,7 +171,7 @@ class HoldKeyForegroundTest(unittest.TestCase):
         )
 
     def test_quick_switch_by_key_presses_p_twice_at_most(self):
-        # Leo 2026-10-11 「主頁進卡帶右下角那個P 也是快捷鍵」: P in the field
+        # Leo 2026-10-11 「主页进卡带右下角那个P 也是快捷键」: P in the field
         # opens the quick switch.
         from src.tasks.BaseBD2Task import BaseBD2Task
 
@@ -193,7 +193,7 @@ class HoldKeyForegroundTest(unittest.TestCase):
 
     def test_quick_switch_by_key_never_sends_p_on_home(self):
         # Live 4K 2026-10-11: P on 主页 opens the 游戏卡珍藏集, which H cannot
-        # leave; F goes back to the recent cartridge (Leo 「f上面是直接返回卡帶」).
+        # leave; F goes back to the recent cartridge (Leo 「f上面是直接返回卡带」).
         from src.tasks.BaseBD2Task import BaseBD2Task
 
         task = self.fake_task(foreground=True)
@@ -479,7 +479,7 @@ class NewRecordScreenTest(unittest.TestCase):
         blank = np.zeros((1080, 1920, 3), dtype=np.uint8)
         for text, expected in (
             ("创造新纪录 最高伤害 18,124,279,421", True),
-            ("創造新紀錄 最高傷害", True),
+            ("创造新纪录 最高伤害", True),
             ("最高伤害 18,124,279,421", False),
             ("创造新纪录", False),
         ):
@@ -810,7 +810,7 @@ class ClickToMoveTest(unittest.TestCase):
 
 
 class QuickSlotRemedyTest(unittest.TestCase):
-    """A dropped press on the quick-switch bar is pressed again (Leo 「補點」)."""
+    """A dropped press on the quick-switch bar is pressed again (Leo 「补点」)."""
 
     def _task(self, screens):
         from contextlib import ExitStack

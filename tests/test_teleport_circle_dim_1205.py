@@ -28,7 +28,7 @@ from tests.test_teleport_page_circles_not_open import PLAYER_PAGE as GREY_PAGE
 from tests.test_teleport_page_circles_not_open import _navigator, _read
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures/map_trade"
-# Leo's 繁中 page (移動魔法陣, 戰鬥Ⅱ 盜賊的祕密基地), 1080p, circle at (892, 518).
+# Leo's 繁中 page (移动魔法阵, 战斗Ⅱ 盗贼的秘密基地), 1080p, circle at (892, 518).
 TW_PAGE = FIXTURES / "loading_live/teleport_page_ch8_p95_33_p99_136.jpg"
 # A player's 简中 page (战斗Ⅱ 通往神殿之路, dark scene), circle at (1062, 337).
 CN_PAGE = FIXTURES / "map_pages/ch19_dark_teleport_page_player_summary.jpg"

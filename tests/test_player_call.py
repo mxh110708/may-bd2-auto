@@ -113,7 +113,7 @@ class ProgressWatchTest(unittest.TestCase):
                 now += 0.6
             return called
 
-        self.assertTrue(reads(story.STALL_CALL - 10, "前往旅舘X", twice=False))  # one odd read
+        self.assertTrue(reads(story.STALL_CALL - 10, "前往旅馆X", twice=False))  # one odd read
         self.assertFalse(reads(story.STALL_CALL - 10, "找到村长", twice=True))
 
     def test_a_battle_gets_longer(self):
@@ -253,13 +253,13 @@ class LeoThresholdsTest(unittest.TestCase):
         own_settings(self)
 
     def test_one_minute_and_three_in_a_battle(self):
-        """Leo 2026-12-03 「改成1分鐘 3分鐘」."""
+        """Leo 2026-12-03 「改成1分钟 3分钟」."""
         self.assertEqual(60.0, story.STALL_CALL)
         self.assertEqual(60, player_call.stall_seconds())
         self.assertEqual(180.0, story.BATTLE_STALL_CALL)
 
     def test_the_player_sets_30_s_to_2_min(self):
-        """Leo 「1分鐘開放讓用戶設定30秒到2分鐘」."""
+        """Leo 「1分钟开放让用户设定30秒到2分钟」."""
         for asked, kept in ((30, 30), (90, 90), (120, 120), (10, 30), (600, 120)):
             player_call.set_stall_seconds(asked)
             self.assertEqual(kept, player_call.stall_seconds())
@@ -466,12 +466,12 @@ class CallsTest(unittest.TestCase):
         self.assertTrue(self.cards[0].visible)
 
     def test_card_turned_off_still_rings_but_shows_no_card(self):
-        """Leo 「卡片一樣要可以隱藏」: the sound and the toast stay."""
+        """Leo 「卡片一样要可以隐藏」: the sound and the toast stay."""
         player_call.set_card_on(False)
         self.calls.call("推剧情：战斗输了")
         self.assertEqual(1, len(self.rings))
         self.assertEqual([], self.cards)
-        player_call.set_card_on(True)  # 「設定裡可以開回來」
+        player_call.set_card_on(True)  # 「设定里可以开回来」
         self.clock["t"] += player_call_card.SOUND_GAP_S
         self.calls.call("推剧情：战斗输了")
         self.assertTrue(self.cards[0].visible)
@@ -590,7 +590,7 @@ class CardTest(unittest.TestCase):
 
 
 class StoryPageSettingsTest(unittest.TestCase):
-    """Leo 「提示音要在推劇情設定頁讓用戶試聽 調音量」「設定裡可以開回來」."""
+    """Leo 「提示音要在推剧情设定页让用户试听 调音量」「设定里可以开回来」."""
 
     def setUp(self):
         own_settings(self)
@@ -619,7 +619,7 @@ class StoryPageSettingsTest(unittest.TestCase):
         self.assertFalse(card.listen.isEnabled())
 
     def test_the_sound_switch_turns_it_off_and_back(self):
-        """Leo 「設定頁可以選擇要不要跳出 要不要聲音」."""
+        """Leo 「设定页可以选择要不要跳出 要不要声音」."""
         card = self.story_page.CallSoundCard()
         self.addCleanup(card.deleteLater)
         self.assertTrue(card.toggle.isChecked())

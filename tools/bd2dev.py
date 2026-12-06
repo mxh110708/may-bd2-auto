@@ -65,7 +65,7 @@ def find_hwnd() -> int:
 
     win32gui.EnumWindows(visit, None)
     if not found:
-        raise SystemExit("找不到 BrownDust II 視窗")
+        raise SystemExit("找不到 BrownDust II 视窗")
     return found[0]
 
 

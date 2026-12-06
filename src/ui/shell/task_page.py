@@ -33,7 +33,7 @@ OWN_PAGES = {
     "MapCollectionTask": ("map", "跑图", "卡带选择与每次运行上限均在此页设置"),
 }
 # Settings of an OWN_PAGES task that are also changed right here (Leo
-# 2026-10-20: 跑图's 技能间隔 「任務設定裡也要可以讓用戶調整」).
+# 2026-10-20: 跑图's 技能间隔 「任务设定里也要可以让用户调整」).
 OWN_PAGE_KEYS = {
     "MapCollectionTask": ("技能间隔秒数",),
 }
@@ -43,7 +43,7 @@ BATCH_OPTION_LABELS = {
     # Leo 2026-10-25: players who auto-run on open never see the confirm
     # window, so 关闭游戏 sits next to 关机 here too (same config key).
     "完成日常后关闭游戏": "完成后关闭游戏",
-    # Leo 2026-11-02 「讓他選擇」: close only with no failure, or always.
+    # Leo 2026-11-02 「让他选择」: close only with no failure, or always.
     "关闭游戏时机": "关闭时机",
     # Leo 2026-11-08: a run in the 桌面分身 can end the clone too.
     "完成日常后关闭分身": "桌面分身完成后关闭分身",
@@ -415,7 +415,7 @@ class TaskPage(Page):
                 self.form = form
         elif task is not None:
             # Same right edge as the 加入一键… switch above, which sits in a
-            # box with a 16 px inner margin (Leo, 2026-10-04: 開關沒有對齊).
+            # box with a 16 px inner margin (Leo, 2026-10-04: 开关没有对齐).
             form = ConfigForm(task, skip=("启用",), right_inset=16)
             if not form.is_empty():
                 self.detail_layout.addWidget(Separator())
@@ -432,8 +432,8 @@ class TaskPage(Page):
 
     def _build_parts(self, item: _Item) -> None:
         """每日结算: each item's settings, one under the other.  No switch of
-        their own: 一键进行 needs them all (Leo 2026-12-03 「結算裡面的不要給
-        各自關了 沒意義 而且沒有全開 就不能點一鍵了」), the card's is enough."""
+        their own: 一键进行 needs them all (Leo 2026-12-03 「结算里面的不要给
+        各自关了 没意义 而且没有全开 就不能点一键了」), the card's is enough."""
         forms = []
         for part in item.parts:
             self.detail_layout.addWidget(Separator())

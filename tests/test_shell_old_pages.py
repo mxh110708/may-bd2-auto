@@ -2,7 +2,7 @@
 
 Leo's v0.1.18 suddenly showed ok's start page: its window, capture and
 interaction lists and the developer tools row, with 设置 lit in the sidebar
-(「我剛剛跳出這個畫面 這畫面應該要移除掉」).  ok switches to it when the game
+(「我刚刚跳出这个画面 这画面应该要移除掉」).  ok switches to it when the game
 window is minimized during a run or the game did not start.  The shell only
 lit 设置 for such a page and left it showing.
 """

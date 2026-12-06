@@ -1,8 +1,8 @@
 """选游戏版本: a card with 原版 on the left and 独立客户端 on the right (Leo 2026-12-03).
 
-「我希望不要藏在設定裡 彈一張卡片出來 讓用戶二選一 左邊是原客戶端 右邊是解放版本」,
-「程式可以自動抓到遊戲位置，右方解放版本的卡片裡也有一個(點我下載安裝檔)」,
-「也要讓用戶可以選擇遊戲位置」.
+「我希望不要藏在设定里 弹一张卡片出来 让用户二选一 左边是原客户端 右边是解放版本」,
+「程式可以自动抓到游戏位置，右方解放版本的卡片里也有一个(点我下载安装档)」,
+「也要让用户可以选择游戏位置」.
 
 Shown once when the tool opens and no version was picked yet, and from 设置 →
 游戏 → 游戏版本.  Each side shows where that copy was found (the Starter's
@@ -24,7 +24,7 @@ from src.ui.shell import icons, motion, theme
 from src.ui.shell.floating import Floating, Panel
 from src.ui.shell.widgets import Button, IconTile, Text, hbox, mix, set_prop, vbox
 
-# As short as it can be (Leo 12-03 「卡片可以盡量精簡」): a title, then per side
+# As short as it can be (Leo 12-03 「卡片可以尽量精简」): a title, then per side
 # its name, the folder (or why there is none) and two small buttons.
 TITLE = "选择游戏版本"
 SIDES = {
@@ -51,7 +51,7 @@ class VersionCard(QFrame):
     """One side; the whole tile picks it.
 
     The panel is already a white card, so the two sides are not cards on it
-    (Leo 12-03 「淡紫的卡片底色和卡片顏色過於相近」): they sit in the sunken
+    (Leo 12-03 「淡紫的卡片底色和卡片颜色过于相近」): they sit in the sunken
     ``well`` fill like a Segmented choice, and the picked one rises to the
     ``raised`` fill with a violet edge.
     """
@@ -63,7 +63,7 @@ class VersionCard(QFrame):
         self.source = choice.source
         self._on_pick = on_pick
         self._picked = False
-        # Motion (Leo 12-03 「也要漂亮的動效」): the pick eases the fill and edge
+        # Motion (Leo 12-03 「也要漂亮的动效」): the pick eases the fill and edge
         # over, the ✓ badge pops in with a small overshoot, hover tints the
         # edge, a press dips the tile a little.
         self._pick = motion.Tween(self, self.update, PICK_MS, 0.0)
@@ -142,7 +142,7 @@ class VersionCard(QFrame):
         hover = float(self._hover.value) * (1.0 - picked)
         dip = 1.0 - PRESS_DIP * float(self._press.value)
         corner = float(theme.radius())
-        # A clear edge on both looks (Leo 12-03 「深色也不好看 框太不明顯」):
+        # A clear edge on both looks (Leo 12-03 「深色也不好看 框太不明显」):
         # 1.5 px well2 line on the other side, 2.5 px accent on the picked one.
         width = 1.5 + 1.0 * picked
         edge = mix(mix(theme.color("well2"), theme.color("accent"), 0.55 * hover), theme.color("accent"), picked)

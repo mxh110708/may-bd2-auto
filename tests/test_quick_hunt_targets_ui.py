@@ -37,7 +37,7 @@ class ToggleChoiceTest(unittest.TestCase):
         return control.findChildren(Toggle)
 
     def test_always_exactly_one_switch_on_per_row(self):
-        # Leo 2026-10-12: 「沒有那種整行都關掉都不打的狀況 一定要選一個」.
+        # Leo 2026-10-12: 「没有那种整行都关掉都不打的状况 一定要选一个」.
         task = _task()
         form = ConfigForm(task, keys=list(QUICK_HUNT_TARGET_DEFAULTS))
         gold, slime, ground = self._toggles(form, "都双倍时")

@@ -10,7 +10,7 @@ The plan is in affinity/plan.py, the page reading in affinity/screen.py.
 A panel opened whose 故事 polaroid carries the red ◆「!」 has its new
 episode watched (skipped through) first (Leo 2026-12-03, affinity/story.py).
 
-Keyboard first (Leo 2026-10-21 「鍵盤操作為優先… 可以點快捷鍵 就用快捷鍵」,
+Keyboard first (Leo 2026-10-21 「键盘操作为优先… 可以点快捷键 就用快捷键」,
 a keyboard stability test): back is Esc, the talk lines F2 (skip) or
 Space, the answers 1 / 2.  Each key is checked by the screen it should
 change; when it changed nothing the mouse does the step, and a key that
@@ -85,7 +85,7 @@ CHOICE_SHORT_CENTRE = 960
 CHOICE_SHORT_SLACK = 120
 CHOICE_SENTENCE_ENDS = "。！？…!?.~～"
 # Answers of one or two characters with no ending (「山莓」 of 提尔「澄心无邪兔女郎」
-# question 1, and many 繁中 ones: 「葡萄」「有」「紅茶」) count when centred and
+# question 1, and many 繁中 ones: 「葡萄」「有」「红茶」) count when centred and
 # the talked costume's bank has that exact answer (player v0.2.31 2026-11-05:
 # 「山莓」 was not a choice, only one button read, the talk ran 120 s).
 # Answer screen never read (a new costume with such answers): after this long
@@ -140,10 +140,10 @@ class AffinityTalkTask(_ClaimTaskBase):
             "未满 LV20 的每天谈 3 次，按题库选答案。"
         )
         self.icon = FluentIcon.HEART
-        # Hidden: the first live look (Leo 2026-10-21 「你自己錄 自己測」): one
+        # Hidden: the first live look (Leo 2026-10-21 「你自己录 自己测」): one
         # LV20 talk only, every frame of it saved.
         self.default_config["_试跑只谈一次"] = False
-        # Hidden: keep every frame of a full test run too (Leo 「做完整測試 找錯誤」).
+        # Hidden: keep every frame of a full test run too (Leo 「做完整测试 找错误」).
         self.default_config["_存每个画面"] = False
 
     # -- flow -----------------------------------------------------------------------
@@ -168,7 +168,7 @@ class AffinityTalkTask(_ClaimTaskBase):
         work = plan.make_plan(cards, self._record, self._today, talks_left)
         unowned = [c.costume for c in cards if not c.owned]
         if unowned:
-            # Leo 2026-10-28 「看到未擁有就不要點 純浪費時間」.
+            # Leo 2026-10-28 「看到未拥有就不要点 纯浪费时间」.
             self.log_info(f"{LABEL}：{unowned_note(unowned)}")
         self._probe = bool(self.config.get("_试跑只谈一次", False))
         self._probe_frames = 0
@@ -205,8 +205,8 @@ class AffinityTalkTask(_ClaimTaskBase):
         # have been unlocked by hand since (觉醒 / 潜力释放): it counts as
         # worth a full talk, so the still-locked ones wait until each of
         # them is opened, and an unlocked one gets the talk and is forgotten
-        # as locked (Leo 2026-12-04 「剩下都是鎖起來的 那就一個一個點開 點開到
-        # 可以消耗的 狀態有改變的 那就去消耗 同時解鎖」).  Which ones stay
+        # as locked (Leo 2026-12-04 「剩下都是锁起来的 那就一个一个点开 点开到
+        # 可以消耗的 状态有改变的 那就去消耗 同时解锁」).  Which ones stay
         # locked is only kept in the record, never told (Leo 2026-12-04).
         self._looked_run: set[str] = set()
         pending = list(work.daily)
@@ -353,7 +353,7 @@ class AffinityTalkTask(_ClaimTaskBase):
             self.log_info(f"{LABEL}：快捷键 {ENTRY_KEY} 没打开亲密度，改用鼠标。")
         if self._open_page_from_home(LABEL, ENTRY_POINT, screen.LIST_TITLE):
             return True
-        # Fallbacks (Leo 2026-10-21 「都要有備用方案 包含進卡帶這些」): the
+        # Fallbacks (Leo 2026-10-21 「都要有备用方案 包含进卡带这些」): the
         # 亲密度 label read on 主页 (the icon may have moved), then once more
         # from a fresh 主页.
         label = self._home_entry_label()
@@ -526,8 +526,8 @@ class AffinityTalkTask(_ClaimTaskBase):
     def _read_new_story(self, card, detail: screen.Detail) -> screen.Detail | None:
         """The panel just opened shows the red ◆「!」 on its 故事 polaroid: watch
         the new episodes (skipped through), then read the panel again.  Only
-        here, on a costume the talk opens anyway (Leo 「觸發時間只有打開該角色有
-        剛好看到筆記處有紅色驚嘆號 就把他解掉」).  A story that will not play is
+        here, on a costume the talk opens anyway (Leo 「触发时间只有打开该角色有
+        刚好看到笔记处有红色惊叹号 就把他解掉」).  A story that will not play is
         told and left for another day; it never fails the talk."""
         if not story.card_badge(self.capture_frame()):
             return detail

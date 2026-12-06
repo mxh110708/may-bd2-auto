@@ -15,7 +15,6 @@ import numpy as np
 
 from src.tasks import InfiniteGachaTask as task_file
 from src.tasks import infinite_gacha as gacha
-from src.utils import game_text
 
 FIXTURES = Path(__file__).parent / "fixtures" / "infinite_gacha"
 
@@ -229,7 +228,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(task_file.DEFAULT_MAX_DRAWS, task_file.max_draws(None))
 
     def test_older_settings_keep_five_costumes(self):
-        # Leo 2026-12-04 「想要服裝最多5套」: a saved list of 13 keeps its first five.
+        # Leo 2026-12-04 「想要服装最多5套」: a saved list of 13 keeps its first five.
         many = [f"C_{n}" for n in range(13)]
         self.assertEqual(tuple(many[:5]), task_file.wanted_costumes(many))
         self.assertEqual(5, gacha.MAX_WANTED)
@@ -307,7 +306,7 @@ class FakeGame:
         kind = {id(v): k for k, v in self.screens.items()}[id(image)]
         kind = "result" if kind == "new" else kind
         return [
-            SimpleNamespace(name=game_text.to_tool_text(text, self.traditional), x=x, y=y, width=w, height=h)
+            SimpleNamespace(name=text, x=x, y=y, width=w, height=h)
             for text, x, y, w, h in WORDS.get((kind, roi), ())
         ]
 
@@ -607,7 +606,7 @@ class CyclingGame(FakeGame):
 
 
 class FastLookTest(unittest.TestCase):
-    """Leo 2026-12-04 「按鈕秒點」: after the first round no OCR is needed."""
+    """Leo 2026-12-04 「按钮秒点」: after the first round no OCR is needed."""
 
     def test_kept_buttons_replace_ocr_after_the_first_round(self):
         game = CyclingGame()
@@ -698,7 +697,7 @@ class ReadResultTest(unittest.TestCase):
 class SimplifiedWordsTest(unittest.TestCase):
     def test_simplified_client_reads_tool_words(self):
         words = ("再抽一次", "确定结果", "购买", "特别无限抽抽乐", "确认")
-        tool = [game_text.to_tool_text(w, False) for w in words]
+        tool = [w for w in words]
         self.assertEqual(["再抽一次", "确定结果", "购买", "特别无限抽抽乐", "确认"], tool)
 
 

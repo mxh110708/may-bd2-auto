@@ -2,7 +2,7 @@
 
 Player v0.2.31 2560x1440 (2026-11-05): the switch at the quick bar's right
 end was off, the cards showed no 吸取/压制 badges, and 活动卡3/7 could never be
-confirmed done.  Leo: 「工具要把她打開 也要提示用戶打開」.
+confirmed done.  Leo: 「工具要把她打开 也要提示用户打开」.
 
 12-03 game update: the switch (now 「查看场域奖励资讯」) sits in the bottom-right
 corner.  ON is a 12-03 picture; no 12-03 picture has it off, so OFF is that

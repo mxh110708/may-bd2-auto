@@ -83,7 +83,7 @@ def season(root: Path = RECORDS_DIR) -> str:
     """Which period the shipped records are for: the guide's title in
     source.json (「第十赛季攻略（11月19日~12月16日）」), else the records'
     edition.  The tool tells a player once when it changes (Leo 2026-11-19
-    「更新後提醒一下更新了塔洛斯」; src/ui/shell/new_setting_notice.py)."""
+    「更新后提醒一下更新了塔洛斯」; src/ui/shell/new_setting_notice.py)."""
     try:
         name = json.loads((root / SOURCE_FILE).read_text(encoding="utf-8")).get("season")
     except (OSError, ValueError, TypeError, AttributeError):
@@ -103,7 +103,7 @@ def missing_records(root: Path = RECORDS_DIR) -> list[int]:
 
 # -- a new period ----------------------------------------------------------------
 #
-# Leo 2026-11-19 「想辦法判定 如果週期沒對上 就先跳出 跟用戶說攻略尚未更新」
+# Leo 2026-11-19 「想办法判定 如果周期没对上 就先跳出 跟用户说攻略尚未更新」
 # (no lock kept: each run looks again): the game changes the stages each
 # period (about four weeks: 10-22 ~
 # 11-18 nine stages, from 11-19 sixteen); the records of the last period
@@ -127,8 +127,8 @@ def records_made(root: Path = RECORDS_DIR) -> date | None:
         return None
 
 
-_DAYS = re.compile(r"(?:还剩|還剩|剩余|剩餘|剩下)\s*(\d{1,3})\s*[天日]")
-_HOURS = re.compile(r"(?:还剩|還剩|剩余|剩餘|剩下)\s*\d{1,2}\s*(?:小时|小時|时|時|分)")
+_DAYS = re.compile(r"(?:还剩|剩余|剩下)\s*(\d{1,3})\s*[天日]")
+_HOURS = re.compile(r"(?:还剩|剩余|剩下)\s*\d{1,2}\s*(?:小时|时|分)")
 
 
 def period_end(text: str, today: date) -> date | None:
@@ -235,7 +235,7 @@ def to_play(cleared: Iterable[int], count: int | None = None) -> list[int]:
 class StagePicker:
     """What the in-game status bar shows and changes while a run is paused.
 
-    Leo 2026-10-28 「暫停後可以在上面切換關卡」: ◀ 第 N 关 ▶ on the bar
+    Leo 2026-10-28 「暂停后可以在上面切换关卡」: ◀ 第 N 关 ▶ on the bar
     (src/ui/shell/game_status.py) calls ``pick``; on 继续 the task leaves
     the fight it is in and plays the chosen stage (``take``), or carries on
     where it was when nothing else was chosen.
@@ -263,7 +263,7 @@ class StagePicker:
 
 def next_order(start: int, cleared: Iterable[int], count: int | None = None) -> list[int]:
     """The chosen stage first, then the stages not cleared yet in order (Leo:
-    「換了關再按繼續：先退出現在這場，再去打選的那關，打完照順序往後打沒打過的」)."""
+    「换了关再按继续：先退出现在这场，再去打选的那关，打完照顺序往后打没打过的」)."""
     count = STAGE_COUNT if count is None else count
     rest = [stage for stage in to_play(cleared, count) if stage != start]
     rest.sort(key=lambda stage: (stage - start) % count)  # on from the chosen one, then round

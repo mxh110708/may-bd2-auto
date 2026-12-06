@@ -2,11 +2,11 @@
 
 Each task read its counts with a pattern of its own and mended it where a
 misread showed up (7/70 read "7170", 11/75 "11775", 0/21 "121"), so the next
-count failed the same way (Leo 2026-10-28 「11/75 這個問題很多次了 沒辦法解決嗎」).
+count failed the same way (Leo 2026-10-28 「11/75 这个问题很多次了 没办法解决吗」).
 A ``re`` pattern for "digits / digits" written outside ocr_count fails this
 test.  The older ones are counted per file in ``ALLOWED`` and a file may only
 go down: each moves to ocr_count once that is measured better on real frames
-(Leo 2026-10-28 「你要評估 更穩定更好才做」).  A pattern that is not a count (a
+(Leo 2026-10-28 「你要评估 更稳定更好才做」).  A pattern that is not a count (a
 date) carries ``# 不是次数：<reason>`` on its line or the line above.
 """
 

@@ -20,7 +20,7 @@ contrast was stretched up to the template's.
 
 ## server_disconnect_6_over_home_1440.jpg
 
-The game's 「與伺服器連接中斷。重新開始遊戲 (-6)」 notice over a dimmed 主页.
+The game's 「与伺服器连接中断。重新开始游戏 (-6)」 notice over a dimmed 主页.
 Live, 2560x1440 繁中 client, 2026-11-06 16:17 (the same account was logged in
 on another PC). The account name and avatar are blurred.
 
@@ -37,5 +37,5 @@ Other players' names in the battle log are blurred.
 
 镜中之战 自动战斗 dialog after the 2026-12-05 game update (背景模式 row),
 from Leo's 4K 繁中 screenshot (3840x2160) scaled to 1920x1080. Only the dialog
-is kept (everything else black). 仅使用免费血之雞尾酒 is off (now top right of
-the title row), 戰鬥自動跳過 greyed off, 背景模式 on.
+is kept (everything else black). 仅使用免费血之鸡尾酒 is off (now top right of
+the title row), 战斗自动跳过 greyed off, 背景模式 on.

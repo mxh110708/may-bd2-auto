@@ -81,7 +81,7 @@ class FieldQuickSwitchKeyTest(unittest.TestCase):
         self.assertEqual([], keys)
 
     def test_unseen_button_also_tries_p(self):
-        # Leo 2026-10-13 「p如果還沒按到 也可以點快捷鍵」.
+        # Leo 2026-10-13 「p如果还没按到 也可以点快捷键」.
         navigator, keys = _navigator(button_seen=False, pages=(True,))
         navigator._click_quick_switch = lambda *_a, **_k: False
 

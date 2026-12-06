@@ -27,7 +27,7 @@ from pathlib import Path
 from src.compat.safe_json import read_text_retrying, write_text_atomic
 
 MAX_ACCOUNTS = 5  # Leo 2026-10-09
-AVATAR_MAX_BYTES = 8 * 1024 * 1024  # Leo 2026-10-09: 「8mb內」
+AVATAR_MAX_BYTES = 8 * 1024 * 1024  # Leo 2026-10-09: 「8mb内」
 AVATAR_SUFFIXES = (".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif")
 FIRST_ID = "1"
 CONFIG_DIR = Path("configs")

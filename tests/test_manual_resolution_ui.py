@@ -434,7 +434,7 @@ class ManualResolutionTest(unittest.TestCase):
         self.assertEqual((1600, 900), backend.client_size)
 
     def test_restore_keeps_a_window_the_player_dragged_during_the_run(self):
-        """Leo 2026-12-04 「如果視窗化 拖動遊戲呢」: the old size comes back
+        """Leo 2026-12-04 「如果视窗化 拖动游戏呢」: the old size comes back
         where the player put the window, not where it was before the run."""
         manager = _FakeDeviceManager()
         backend = _FakeBackend(

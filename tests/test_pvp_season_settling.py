@@ -1,8 +1,8 @@
 """镜中之战 on Sunday season settlement, before a battle (繁中 4K, Leo 2026-11-08).
 
 On the pre-battle screen a press opens nothing: the game floats
-「賽季結算時無法確認。」 at the top middle for a moment and the season box at
-the top left reads 「結束」.  The tool used to press 自动战斗 three times and
+「赛季结算时无法确认。」 at the top middle for a moment and the season box at
+the top left reads 「结束」.  The tool used to press 自动战斗 three times and
 report 「未能开始战斗」 as a failure.  Either cue, seen only when the press
 opened nothing, now means: skip 镜中之战 (nothing spent) and go home.
 """

@@ -244,7 +244,7 @@ class LastFieldTest(unittest.TestCase):
 
 
 class NextCardTest(unittest.TestCase):
-    """Leo 2026-10-13 「跑圖有時候跑完還會切我的工具列」: the group goes back
+    """Leo 2026-10-13 「跑图有时候跑完还会切我的工具列」: the group goes back
     after the last card only, not after every card."""
 
     def _collector(self, done_ids=(), depleted=False, can_finish=True):

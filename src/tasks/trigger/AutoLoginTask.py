@@ -55,7 +55,7 @@ PRELOGIN_STATES = frozenset(
 # player's own agreement, never pressed for them.  Live 10-10 on the 4K PC the
 # tool sat 10 minutes on it logging only "state=browndustx".  One frame with it
 # already stops every press; two in a row tell the player.
-TERMS_WORDS = ("使用条款", "使用條款", "服务条款", "服務條款", "利用規約", "이용약관", "termsof")
+TERMS_WORDS = ("使用条款", "服务条款", "利用规约", "이용약관", "termsof")
 AGREE_WORDS = ("同意", "동의", "agree")
 AGREE_ALL_WORDS = ("全部同意", "すべて同意", "모두동의", "agreeall", "agreetoall")
 TERMS_HITS_NEEDED = 2
@@ -104,7 +104,7 @@ GAME_GONE_NOTE = (
 )
 # YES-BD2 #75 (2026-11-09): the title up without its TOUCH TO START words
 # (a player: after a slow load the title goes into a standby that hides them
-# for good).  Once the spinner's 「啟動遊戲中」 is gone and the words are still
+# for good).  Once the spinner's 「启动游戏中」 is gone and the words are still
 # missing this long (the 10 s stuck limit), the blank upper middle is tapped:
 # any tap on the title logs in (live 2K 2026-11-09).  At most this many
 # taps, this far apart; then the player is told and the look goes on.
@@ -122,7 +122,7 @@ TITLE_WAKE_FAILED_MESSAGE = (
 )
 # Two looks at the 公告事项 saying 维护 before the game is closed.
 MAINTENANCE_HITS_NEEDED = 2
-CONFIRM_WORDS = ("确认", "確認", "확인", "ok")
+CONFIRM_WORDS = ("确认", "확인", "ok")
 DOWNLOAD_PROGRESS_PATTERN = re.compile(
     r"(?<!\d)(?:100(?:[.,]0+)?|\d{1,2}(?:[.,]\d+)?)\s*[%％]"
 )
@@ -580,12 +580,12 @@ class AutoLoginTask(BaseBD2Task):
     def _maintenance_blocks(self, boxes: list, text: str) -> bool:
         """The 公告事项 says 维护: True while it is handled here.
 
-        Leo 2026-10-22 「看到這視窗 就直接關掉 送通知就好」 (重點字 維護):
+        Leo 2026-10-22 「看到这视窗 就直接关掉 送通知就好」 (重点字 维护):
         during the maintenance time a run waiting for this login is cancelled,
         the game closed and the player told.  The notice ahead of the day
         (now outside its time) is only closed with 确认, and the login goes on.
         A game the player opened with no run waiting is left open: one note.
-        Only on the login screen (Leo 「只有登入畫面喔 不要點進去看到彈窗公告也判定」):
+        Only on the login screen (Leo 「只有登入画面喔 不要点进去看到弹窗公告也判定」):
         a 公告 inside the game is never looked at here.
         """
         now = datetime.now(GAME_TZ)

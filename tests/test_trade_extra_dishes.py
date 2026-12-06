@@ -1,4 +1,4 @@
-"""「額外料理」 and the 10000-per-batch cap (Leo 2026-11-10).
+"""「额外料理」 and the 10000-per-batch cap (Leo 2026-11-10).
 
 Six dishes the game's 2026-11-19 update starts selling: cooked after
 everything else, from that date on, each one can be unticked.  A dish whose
@@ -31,7 +31,6 @@ from src.tasks.map_trade.trader_cooking import (
     CookingRecipeOutcome,
 )
 from src.tasks.map_trade.vision import Vision
-from src.utils.game_text import fix_boxes
 
 try:
     from onnxocr.onnx_paddleocr import ONNXPaddleOcr
@@ -218,7 +217,7 @@ class SushiOnLeosListOf19thTest(unittest.TestCase):
 
 @unittest.skipIf(ONNXPaddleOcr is None, "onnxocr not installed")
 class SushiDetailPageTest(unittest.TestCase):
-    """Leo's 繁中 鮭魚芥末壽司 page (2K, 2026-11-19), read the way the task
+    """Leo's 繁中 鲑鱼芥末寿司 page (2K, 2026-11-19), read the way the task
     reads it: OCR text goes through the 繁中 word table first."""
 
     @classmethod
@@ -228,7 +227,6 @@ class SushiDetailPageTest(unittest.TestCase):
 
         def ocr(**kwargs):
             boxes = plain(**kwargs)
-            fix_boxes(boxes)
             return boxes
 
         cls.ocr = staticmethod(ocr)

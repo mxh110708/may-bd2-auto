@@ -1,4 +1,4 @@
-"""Opening the tool reads fewer files (Leo 2026-12-04 「腳本啟動速度可以再優化嗎」):
+"""Opening the tool reads fewer files (Leo 2026-12-04 「脚本启动速度可以再优化吗」):
 PySide6 no longer reads every module's .py, and qfluentwidgets reads each
 .qss once."""
 

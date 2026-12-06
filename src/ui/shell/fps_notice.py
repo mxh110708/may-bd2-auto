@@ -1,6 +1,6 @@
 """「开着 FPS 工具」: a short note before a run the player starts (Leo 2026-11-04).
 
-「偵測到玩家開啟 fps 工具的時候提醒可能會導致失敗 然後3秒後開始 自動排程的不受影響」
+「侦测到玩家开启 fps 工具的时候提醒可能会导致失败 然后3秒后开始 自动排程的不受影响」
 
 Shown only for a start the player pressed: the run then starts by itself
 after 3 seconds, the note never holds it up.  定时启动 and 「打开就自动跑」

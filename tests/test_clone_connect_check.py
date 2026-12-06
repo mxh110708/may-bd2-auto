@@ -100,21 +100,21 @@ class LaunchFailureTest(unittest.TestCase):
         self.assertEqual(("noconnect", 516), clone_desktop.launch_failure("failed noconnect 516"))
 
     def test_other_failures(self):
-        self.assertEqual(("other", None), clone_desktop.launch_failure("failed 沒有登入分身"))
+        self.assertEqual(("other", None), clone_desktop.launch_failure("failed 未能登录分身"))
         self.assertEqual(("other", None), clone_desktop.launch_failure("failed noconnect"))
 
     def test_player_text_says_it_is_not_the_password(self):
         text = clone_flow.launch_failure_text("failed noconnect 516")
         self.assertIn("516", text)
-        self.assertIn("不是密码的问题", text)
+        self.assertIn("并非密码问题", text)
         self.assertIn("viewer.log", text)
         self.assertIn(str(clone_desktop.DATA_DIR), text)
-        other = clone_flow.launch_failure_text("failed 遠端桌面服務不能用")
-        self.assertIn("遠端桌面服務不能用", other)
+        other = clone_flow.launch_failure_text("failed 远程桌面服务不可用")
+        self.assertIn("远程桌面服务不可用", other)
 
     def test_sign_in_failure_points_to_the_clone_page(self):
         # It used to say the tool did not open in the clone (Leo 2026-10-14).
-        text = clone_flow.launch_failure_text("failed 沒有登入分身")
+        text = clone_flow.launch_failure_text("failed 未能登录分身")
         self.assertIn("「桌面分身」页", text)
         self.assertIn("登录失败", text)
         self.assertNotIn("没能自动打开工具", text)
@@ -184,7 +184,7 @@ class AskAndStartTest(unittest.TestCase):
         started, box, enable, open_clone, _message = self._ask("disabled")
         self.assertTrue(started)
         self.assertEqual("帮我打开", box.yes)
-        self.assertIn("别的电脑还是连不进来", box.text)
+        self.assertIn("外部设备无法连接", box.text)
         enable.assert_called_once()
         open_clone.assert_called_once()
 
@@ -199,7 +199,7 @@ class AskAndStartTest(unittest.TestCase):
         self.assertFalse(started)
         enable.assert_called_once()
         open_clone.assert_not_called()
-        self.assertIn("再按一次", message.call_args.args[1])
+        self.assertIn("再次点击", message.call_args.args[1])
 
     def test_working_service_goes_straight_on(self):
         for service in ("ok", "replaced", "unknown"):

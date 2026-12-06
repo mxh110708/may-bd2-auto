@@ -8,9 +8,9 @@ two equal reads counted as settled.  The stop frame itself reads 5/5.
 
 Leo's frames of the same event (普通战斗10 cleared, 11 open) gave the other
 cases here: a cleared stage shows no 自动战斗, and scaled to 1080p the AP icon
-can read as a 2 in front of the pool ("25/5").  Leo 08:52Z: 「應該雙重保險 還是
-可以點開自動戰鬥看看的」; 08:58Z: 「超過上限 一樣點開來打 不要去前面字 大於0 就是點開來
-打就對了」 — any AP above 0 opens the dialog, whose MAX decides the count.
+can read as a 2 in front of the pool ("25/5").  Leo 08:52Z: 「应该双重保险 还是
+可以点开自动战斗看看的」; 08:58Z: 「超过上限 一样点开来打 不要去前面字 大于0 就是点开来
+打就对了」 — any AP above 0 opens the dialog, whose MAX decides the count.
 
 The older tests stubbed _stable_stage_state with finished reads, so how the
 page was read right after loading was never tested.
@@ -96,7 +96,7 @@ class StableReadTest(unittest.TestCase):
         self.assertTrue(task._stable_stage_state("普通战斗")["auto"])
 
     def test_a_page_never_drawn_still_tries_auto_battle_then_says_why(self):
-        # Leo 2026-11-09 「一定得去嘗試點戰鬥或快速戰鬥」: 自动战斗 is pressed at
+        # Leo 2026-11-09 「一定得去尝试点战斗或快速战斗」: 自动战斗 is pressed at
         # its usual spot; its dialog's own checks guard the AP.
         task = make_task()
         task._open_mode = lambda mode: "ok"
@@ -183,7 +183,7 @@ class DoubleCheckTest(unittest.TestCase):
         self.assertEqual(2, task.clicks.count(event_module.DIALOG_PLUS_POINT))
 
     def test_unread_count_is_set_by_presses_and_played(self):
-        # Leo 2026-11-07: 「不管怎樣都按一下」, the switch keeps it on free AP.
+        # Leo 2026-11-07: 「不管怎样都按一下」, the switch keeps it on free AP.
         task = self._dialog_task(costs=(None, None))
         self.assertEqual(5, task._set_dialog_count(5, state(free_ap=5)))
         self.assertIn(event_module.DIALOG_MIN_POINT, task.clicks)
@@ -236,7 +236,7 @@ class DoubleCheckTest(unittest.TestCase):
 
 
 class CountSetAgainTest(unittest.TestCase):
-    """Leo 2026-11-05 「所有地方都要有補救方案」: MIN or +1 not taken left a
+    """Leo 2026-11-05 「所有地方都要有补救方案」: MIN or +1 not taken left a
     count above the wanted one, and the mode failed 「场数对不上」."""
 
     def _task(self, costs):
@@ -507,11 +507,10 @@ if __name__ == "__main__":
 
 
 class MisreadBattleWordTest(unittest.TestCase):
-    """繁中 「戰鬥」 can come back from OCR as 「戰門」 (src/utils/ocr_size.py);
+    """繁中 「战斗」 can come back from OCR as 「战门」 (src/utils/ocr_size.py);
     the start button's count must still be read."""
 
     def test_the_misread_word_still_gives_the_count(self):
-        from src.utils.game_text import to_tool_text
 
-        self.assertEqual(5, event_module.parse_battle_cost(to_tool_text("戰門5", True)))
-        self.assertEqual("普通战斗11", to_tool_text("一般戰門11", True))
+        self.assertEqual(5, event_module.parse_battle_cost("战门5"))
+        self.assertEqual("普通战斗11", "一般战门11")

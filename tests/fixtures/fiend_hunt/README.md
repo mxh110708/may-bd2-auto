@@ -1,6 +1,6 @@
 # 魔兽追踪者 planning-screen fixtures
 
-4K captures from the 4K PC (2026-09-30, 模擬戰鬥 Lv25) scaled to 1920×1080.
+4K captures from the 4K PC (2026-09-30, 模拟战斗 Lv25) scaled to 1920×1080.
 Only the regions the readers look at are kept (name/TEAM label, left list,
 TURN/BATTLE pill, top-down grid and the floor under it, BATTLE END, the
 更换队伍 dialog title); every other pixel is black. Made by a one-off script

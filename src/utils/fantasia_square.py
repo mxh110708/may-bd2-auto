@@ -1,6 +1,6 @@
 """梦幻广场 (Fantasia Square): how its cartridge is picked and how it is told
 apart from other fields.  Shared by 广场女神像 and 跑商, which trades at the
-square's merchant since Leo 2026-10-20 (「跑商商人我想遷移到廣場去做」)."""
+square's merchant since Leo 2026-10-20 (「跑商商人我想迁移到广场去做」)."""
 
 from pathlib import Path
 

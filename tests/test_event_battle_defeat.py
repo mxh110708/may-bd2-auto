@@ -180,7 +180,7 @@ class DefeatScreenTest(unittest.TestCase):
         task._leave_defeat_screen.assert_called_once()
 
     def test_defeat_with_back_as_leo_describes(self):
-        # Leo 2026-10-14 「戰敗的話也有返回 defeat那些」.
+        # Leo 2026-10-14 「战败的话也有返回 defeat那些」.
         screens = ScreenTask([{"wide": ["DEFEAT", "返回"]}, STAGE])
         task = screens.task
         self.assertTrue(task._defeat_shown())
@@ -218,7 +218,7 @@ class AfterDefeatFlowTest(unittest.TestCase):
         task.log_warning.assert_called_once()
 
     def test_a_loss_goes_home_and_tells_the_player_in_the_report(self):
-        # Leo 2026-10-14 「挑戰失敗的話就直接回主畫面每日五場就不打了且要在報表跟玩家說明」.
+        # Leo 2026-10-14 「挑战失败的话就直接回主画面每日五场就不打了且要在报表跟玩家说明」.
         task = make_task()
 
         def run_mode(mode):
@@ -255,7 +255,7 @@ class AfterDefeatFlowTest(unittest.TestCase):
         self.assertEqual([NORMAL_MODE], opened)
 
     def test_the_stage_page_after_a_battle_is_waited_for_at_most_10_s(self):
-        # Leo 2026-10-14 「頂多等8秒10秒」.
+        # Leo 2026-10-14 「顶多等8秒10秒」.
         task = self._mode_task(state(stage=15), state(stage=15))
         waits = []
         task._wait_for_stage_page = lambda mode, timeout=25.0: waits.append(timeout) or True
@@ -288,7 +288,7 @@ class ChallengeCapTest(unittest.TestCase):
         self.assertEqual(5, task._stage_cap(CHALLENGE_MODE))
 
     def test_cap_is_one_of_the_quick_battle_stages(self):
-        # Leo 2026-10-14 「快速戰鬥只能選 5 10 15」.
+        # Leo 2026-10-14 「快速战斗只能选 5 10 15」.
         cap = lambda value: make_task({CHALLENGE_CAP_KEY: value})._stage_cap(CHALLENGE_MODE)
         self.assertEqual(10, cap("10"))
         self.assertEqual(10, cap(12))  # an older free number rounds down
@@ -456,7 +456,7 @@ class NoQuickBeforeTheTargetTest(unittest.TestCase):
 
 
 class ShortWaitsTest(unittest.TestCase):
-    """Leo 2026-10-14 「頂多等8秒10秒」: no page or cue is waited for longer."""
+    """Leo 2026-10-14 「顶多等8秒10秒」: no page or cue is waited for longer."""
 
     def test_every_page_wait_is_10_s_at_most(self):
         for name in (
@@ -512,7 +512,7 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(["5", "10", "15"], task.config_type[CHALLENGE_CAP_KEY]["options"])
 
     def test_quick_battle_cannot_be_turned_off(self):
-        # Leo 2026-10-14 「全部通關後快速戰鬥這個關掉 不讓用戶取消」.
+        # Leo 2026-10-14 「全部通关后快速战斗这个关掉 不让用户取消」.
         task = EventBattleTask(executor=SimpleNamespace(scene=None), app=SimpleNamespace())
         self.assertNotIn("全部通关后快速战斗", task.default_config)
 

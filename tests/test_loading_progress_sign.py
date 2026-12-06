@@ -2,7 +2,7 @@
 
 Player report 2026-10-20 (1080p, v0.2.2): 镜中之战 gave up 「未能进入 PVP 箱庭」
 while 「MIRROR WARS 镜中之战」 stood with 94% in its bottom-right ring
-(Leo 「我之前說了10秒限制 不該在這種時候」「改成45秒」)."""
+(Leo 「我之前说了10秒限制 不该在这种时候」「改成45秒」)."""
 
 import unittest
 from types import SimpleNamespace

@@ -270,7 +270,7 @@ class FastRecoveryTest(unittest.TestCase):
         return reached, presses
 
     def test_h_key_once_when_back_presses_do_not_bring_home(self):
-        # Leo 2026-10-11 「在餐廳也可以按H回主頁」: a screen recovery can't read.
+        # Leo 2026-10-11 「在餐厅也可以按H回主页」: a screen recovery can't read.
         from src.tasks.map_trade.models import ScreenState
 
         unknown = np.full((1080, 1920, 3), 120, np.uint8)
@@ -527,8 +527,8 @@ class ChannelDialogCueTest(unittest.TestCase):
 
     def test_dialog_words_and_grid(self):
         self.assertTrue(recovery._channel_dialog([_box("选择频道")]))
-        self.assertTrue(recovery._channel_dialog([_box("選擇頻道")]))
-        self.assertTrue(recovery._channel_dialog([_box("當前頻道 Ch.137")]))
+        self.assertTrue(recovery._channel_dialog([_box("选择频道")]))
+        self.assertTrue(recovery._channel_dialog([_box("当前频道 Ch.137")]))
         self.assertTrue(
             recovery._channel_dialog([_box("Ch.1"), _box("Ch.2"), _box("Ch. 3")])
         )

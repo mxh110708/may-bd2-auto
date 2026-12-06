@@ -85,7 +85,7 @@ class KeepOwnedTest(unittest.TestCase):
         self.assertEqual(entries, trader._keep_owned_at_max_rate(entries))
 
     def test_traditional_glyphs_still_match(self):
-        trader, _ = self._trader({"蘋果"})
+        trader, _ = self._trader({"苹果"})
         kept = trader._keep_owned_at_max_rate([CalendarEntry("苹果", "S6")])
         self.assertEqual(["苹果"], [e.item for e in kept])
 

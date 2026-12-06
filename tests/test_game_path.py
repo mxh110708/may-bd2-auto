@@ -136,7 +136,7 @@ class GameVersionChoiceTest(unittest.TestCase):
                 patch("src.game_path._neowiz_registered_games", return_value=games),
                 patch(
                     "src.game_path._neowiz_registered_titles",
-                    return_value={"10000001": "棕色塵埃2 (GPG)", "10000002": "棕色塵埃2"},
+                    return_value={"10000001": "棕色尘埃2 (GPG)", "10000002": "棕色尘埃2"},
                 ),
             ):
                 installs = installed_games()

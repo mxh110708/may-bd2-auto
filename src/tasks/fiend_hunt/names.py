@@ -8,7 +8,7 @@ caller stops instead of guessing.
 
 Replay only ever snaps to the saved fight's own names.  Recording also
 has to take names no list has yet: new costumes and characters come out
-often and are often the ones used for the current 魔獸, so the character
+often and are often the ones used for the current 魔兽, so the character
 database may lack them (Leo, 2026-09-30).  ``settle_name`` then takes the
 name as the game shows it, once repeated reads agree.
 """
@@ -18,8 +18,6 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from difflib import SequenceMatcher
-
-from src.utils.chinese import to_simplified
 
 _NOISE = str.maketrans("", "", " \t\r\n·•.。:：,，'\"“”‘’-_|")
 
@@ -31,7 +29,7 @@ _LOOKS_LIKE_A_NAME = re.compile(r"[\u4e00-\u9fff]{1,12}")  # 鲁 is a whole name
 
 
 def normalize_name(text: object) -> str:
-    return to_simplified(str(text)).translate(_NOISE)
+    return str(text).translate(_NOISE)
 
 
 def snap_name(

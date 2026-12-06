@@ -123,7 +123,7 @@ class PassBadgeTest(unittest.TestCase):
         self.assertIn("基础通行证", task.info["状态"])
 
     def test_traditional_caption_is_simplified(self):
-        task = self._task(lambda _state: ([255], [box("滿月赛季通行证", 300)]))
+        task = self._task(lambda _state: ([255], [box("满月赛季通行证", 300)]))
         frame = badged_frame([255])
         self.assertEqual(("满月赛季通行证",), PassRewardTask._next_pass_badge(task, frame, {})[1:])
 
@@ -189,7 +189,7 @@ class PassLookedAgainAfterAClaimTest(unittest.TestCase):
         self.assertTrue(any("Blood Royale" in w and "灰的" in w for w in task.warnings))
 
     def test_a_lost_card_press_gets_a_last_look(self):
-        # Leo 11-20 「全部獲得不是灰的」「也有紅點」: the button was lit; the
+        # Leo 11-20 「全部获得不是灰的」「也有红点」: the button was lit; the
         # grey read may have been the pass shown before (press on the card
         # not taken).  With no later claim, the end of the list looks again.
         state = {"claimed": set(), "visits": []}
@@ -221,7 +221,7 @@ class PassLookedAgainAfterAClaimTest(unittest.TestCase):
         # 繁中 client: the captions are simplified before they are keys
         self.assertEqual(
             "沙漠之花席比雅角色通行证",
-            PassRewardTask._pass_caption_near(None, [box("沙漠之花席比雅角色通行證", 520)], 500),
+            PassRewardTask._pass_caption_near(None, [box("沙漠之花席比雅角色通行证", 520)], 500),
         )
 
 

@@ -5,7 +5,7 @@ with the movement keys when the area map's circle icon is hidden.
 
 Player v0.3.8 1080p 2026-11-10, 每周跑图 第14章: the character stood a few
 steps from the town's circle (in plain view) while its icon on the area map
-was not found; Leo 「可以控制人物走去主地圖上的傳送陣嗎」.
+was not found; Leo 「可以控制人物走去主地图上的传送阵吗」.
 
 Teal roofs and water share the colour, so the shape decides: an ellipse of
 the circle's size, filled.  Only looked for on a confirmed field: a popup's
@@ -22,7 +22,7 @@ import numpy as np
 REFERENCE_WIDTH = 1920
 # OpenCV HSV, any one of: the pale blue-green glow (day maps, snow), and
 # the darker green pattern in its blue rim as dim maps draw it (Leo's frames
-# 2026-11-10 「傳送陣會隨著地圖光線而不同」: a dungeon lit yellow, hue 17-77,
+# 2026-11-10 「传送阵会随著地图光线而不同」: a dungeon lit yellow, hue 17-77,
 # value 44-166; the rim closes the shape, its inside counts with it).
 DISC_HSV_RANGES = (
     ((70, 40, 120), (105, 255, 255)),

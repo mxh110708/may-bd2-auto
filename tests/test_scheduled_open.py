@@ -1,7 +1,7 @@
 """A tool 定时启动 opened goes straight to 一键日常 (Leo 2026-10-22).
 
-「使用排程開啟的 有沒有確保 打開程式就是直接開始日常」 and 「如果遇到更新
-要點掉框框甚麼的 也要處理」: a tool that is not free yet is waited for, and
+「使用排程开启的 有没有确保 打开程式就是直接开始日常」 and 「如果遇到更新
+要点掉框框甚么的 也要处理」: a tool that is not free yet is waited for, and
 nothing that waits for a click shows on a scheduled open.
 """
 
@@ -142,14 +142,14 @@ class _AccountHarness(_Harness):
 
 
 class SlotAccountTest(_AccountHarness, unittest.TestCase):
-    """YES-BD2 #64: each slot runs its own 帳號."""
+    """YES-BD2 #64: each slot runs its own 帐号."""
 
     def test_the_slots_account_is_switched_to_before_it_starts(self):
         seen = []
         with mock.patch.object(autorun, "remaining", lambda: seen.append(self.now_id) or [1]):
             self.assertTrue(autorun.schedule(scheduled=True, account="2"))
         self.assertEqual(["2"], self.switched)
-        # What is left today is the 帳號's own, read after the switch.
+        # What is left today is the 帐号's own, read after the switch.
         self.assertEqual("2", seen[-1])
         self.clock.run_next()
         self.assertEqual([True], self.started)
@@ -184,8 +184,8 @@ class SlotAccountTest(_AccountHarness, unittest.TestCase):
         self.assertIn("账号 2", self.failures[0])
 
     def test_a_run_of_another_account_is_waited_for_and_5_minutes_more(self):
-        # Leo 2026-10-29 「他也不會幫你換帳號 無縫一定會出問題」「跑完後間隔5分鐘
-        # 再繼續」: 帳號 1 is still running when 帳號 2's time comes.
+        # Leo 2026-10-29 「他也不会帮你换帐号 无缝一定会出问题」「跑完后间隔5分钟
+        # 再继续」: 帐号 1 is still running when 帐号 2's time comes.
         self.current, self.busy = self.batch, True
         self.assertTrue(autorun.schedule(scheduled=True, account="2"))
         for _ in range(5):
@@ -226,7 +226,7 @@ class SlotAccountTest(_AccountHarness, unittest.TestCase):
 
 
 class QueueTest(_AccountHarness, unittest.TestCase):
-    """Two 帳號 at one time (Leo 2026-10-29 「同時段同帳號不能重疊 不同帳號
+    """Two 帐号 at one time (Leo 2026-10-29 「同时段同帐号不能重叠 不同帐号
     可以」): one runs, then the other."""
 
     def setUp(self):
@@ -252,7 +252,7 @@ class QueueTest(_AccountHarness, unittest.TestCase):
     def test_the_second_account_runs_after_the_first_ends(self):
         self.assertTrue(autorun.schedule_jobs(self._jobs("1", "2")))
         self.assertEqual(1, scheduled_start.queued)
-        self.clock.run_next()  # 帳號 1 starts
+        self.clock.run_next()  # 帐号 1 starts
         self.assertEqual(["1"], self.started)
         self.begun = True
         for _ in range(5):
@@ -282,7 +282,7 @@ class QueueTest(_AccountHarness, unittest.TestCase):
         autorun.schedule_jobs(self._jobs("1"))
         self.clock.run_next()
         self.begun = True
-        # 帳號 2's slot comes 30 minutes later, 帳號 1 still running.
+        # 帐号 2's slot comes 30 minutes later, 帐号 1 still running.
         self.assertTrue(autorun.schedule(scheduled=True, account="2"))
         self.clock.run_next()
         self.assertEqual([], self.switched)
@@ -326,7 +326,7 @@ class SlotTasksTest(_Harness, unittest.TestCase):
 
     def test_the_slots_items_decide_what_is_left(self):
         self.done = {"a"}
-        # Ticked 「a」 is done: nothing left for the 帳號's ticks ...
+        # Ticked 「a」 is done: nothing left for the 帐号's ticks ...
         self.assertFalse(autorun.schedule(scheduled=True))
         # ... but the slot asks for 「b」.
         self.assertTrue(autorun.schedule(scheduled=True, tasks=["b"]))

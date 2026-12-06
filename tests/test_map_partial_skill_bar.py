@@ -87,8 +87,8 @@ class PartialBarTest(unittest.TestCase):
         self.assertEqual(["压制", "吸收", "召集"], game.presses)
 
     def test_suppress_unseen_with_no_number_under_it_stops_and_says_how_to_set_it(self):
-        # Leo 2026-11-09 「沒數字 代表根本不是 吸收召集壓制這三個」「玩家根本設定錯
-        # 那程式也要停下來 然後說玩家設定錯 應該設定成怎麼樣 然後重試」.
+        # Leo 2026-11-09 「没数字 代表根本不是 吸收召集压制这三个」「玩家根本设定错
+        # 那程式也要停下来 然后说玩家设定错 应该设定成怎么样 然后重试」.
         game, collector = _player_collector({"吸收": [None], "召集": [None], "压制": [None]})
         with self.assertRaises(SkillLayoutWrong) as caught:
             collector._use_actions(BATTLE_ACTIONS, card_id=CARD, map_role=BATTLE)
@@ -156,8 +156,8 @@ class OneSkillDoesNotStopTheOthersTest(unittest.TestCase):
 
 
 class ProvenPointTest(unittest.TestCase):
-    """Leo 2026-11-09 「有成功了 後面就不用再檢查 就點那個位置」, but only with a
-    number under the skill (「沒數字 代表根本不是 吸收召集壓制這三個」)."""
+    """Leo 2026-11-09 「有成功了 后面就不用再检查 就点那个位置」, but only with a
+    number under the skill (「没数字 代表根本不是 吸收召集压制这三个」)."""
 
     def _two_maps(self, number_on_second_map):
         game = _Game(
@@ -306,7 +306,7 @@ class TwSuppressToastTest(unittest.TestCase):
     def test_tw_toast_is_a_success(self):
         from src.tasks.map_trade.collector_constants import ACTION_SUCCESS_FEEDBACK
 
-        # live 4K 繁中 2026-11-09 「已消滅地圖內所有怪獸」, read simplified.
+        # live 4K 繁中 2026-11-09 「已消灭地图内所有怪兽」, read simplified.
         self.assertIn("已消灭地图内所有怪兽", ACTION_SUCCESS_FEEDBACK["压制"])
 
 

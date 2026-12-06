@@ -297,7 +297,7 @@ def _paint(pen: _Pen, record: dict, frame, before=()) -> float:
     if steps:
         y = _card(pen, y, inner, lambda p, top: _steps(p, top, inner, steps))
 
-    # What each check read (Leo 2026-11-05 「常常用戶log發過來也找不到原因」).
+    # What each check read (Leo 2026-11-05 「常常用户log发过来也找不到原因」).
     reads = problem_report.reads_of(record)
     if reads:
         y = _card(pen, y, inner, lambda p, top: _reads(p, top, inner, reads))
@@ -482,7 +482,7 @@ def full_log_name(record: dict) -> str:
 
 def full_log_text(record: dict) -> str | None:
     """The summary, what each check read, then every log line of the run
-    (Leo 2026-11-05 「LOG應該要有更好的方式可以看完整的」); None without a log file."""
+    (Leo 2026-11-05 「LOG应该要有更好的方式可以看完整的」); None without a log file."""
     path = record.get("log_path")
     if not path:
         return None

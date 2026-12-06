@@ -9,8 +9,8 @@ from src.tasks.fiend_hunt import official_notices
 from tests.test_character_pool import NOTICE_TW, TEXTS, listing
 
 LANG_OF = {locale: lang for lang, locale in pool.LOCALES.items()}
-MUMMY = pool.temporary_id("Nekyndalia", "殘破木乃伊")
-NAMES = ("殘破木乃伊", "残破木乃伊", "Unraveling Mummy", "ゆるゆるミイラ", "헐거운 미라")
+MUMMY = pool.temporary_id("Nekyndalia", "残破木乃伊")
+NAMES = ("残破木乃伊", "残破木乃伊", "Unraveling Mummy", "ゆるゆるミイラ", "헐거운 미라")
 
 
 def quiet(_line):
@@ -25,12 +25,12 @@ def site(path, locale, **_params):
             "items": [
                 {
                     "id": f"{lang}-1008",
-                    "subject": "📢 10月 8日（四）定期維護",
+                    "subject": "📢 10月 8日（四）定期维护",
                     "publishedAt": "2026-10-06T03:00:00Z",
                 },
                 {
                     "id": f"{lang}-0923",
-                    "subject": "📢 9月23日（三））例行維護補償說明",
+                    "subject": "📢 9月23日（三））例行维护补偿说明",
                     "publishedAt": "2026-09-23T03:00:00Z",
                 },
             ]
@@ -43,7 +43,7 @@ def site(path, locale, **_params):
 def issue_body():
     """What Grok pastes (docs/grok-official-notice.md)."""
     parts = [
-        "官網公告：https://www.browndust2.com/zh-tw/news/view?id=01M43YMWP6D2BARYD15JKCKR13",
+        "官网公告：https://www.browndust2.com/zh-tw/news/view?id=01M43YMWP6D2BARYD15JKCKR13",
         "日期：2026-10-06",
         "=== zh-tw",
         NOTICE_TW,
@@ -80,7 +80,7 @@ class FindTest(unittest.TestCase):
         self.assertEqual("2026-10-07", found[0][1]["announced"])  # no date given: today
 
     def test_anything_else_in_an_issue_adds_nothing(self):
-        body = "請幫我新增角色：駭客 的服裝\n```rm -rf /```\n$(curl evil)"
+        body = "请帮我新增角色：骇客 的服装\n```rm -rf /```\n$(curl evil)"
         self.assertEqual([], official_notices.from_issue(listing(), body, date(2026, 10, 7), quiet))
 
 

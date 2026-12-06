@@ -1,5 +1,5 @@
 """Opening the tool: the faster window build (Leo 2026-11-17
-「啟動工具的速度可不可以再快一點」)."""
+「启动工具的速度可不可以再快一点」)."""
 
 import os
 import tempfile

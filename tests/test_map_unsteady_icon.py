@@ -6,9 +6,9 @@ while its count read 0/21 steadily.  The map was left unpressed as
 「吸收图标未达到跨帧稳定确认」 (v0.2.19 and the 10-28 batch alike); on a battle
 map the same stopped 召集 and 压制 too.
 
-Leo: bright = press, the game decides (10-15 「要以遊戲為主」), and a skill
-is never left unpressed on a misread (10-28 「之前就有玩家明明還有次數 但工具
-讀錯導致沒辦法跑圖」, 「除非你確定跑圖次數已經確實滿了」).  A bright icon that
+Leo: bright = press, the game decides (10-15 「要以游戏为主」), and a skill
+is never left unpressed on a misread (10-28 「之前就有玩家明明还有次数 但工具
+读错导致没办法跑图」, 「除非你确定跑图次数已经确实满了」).  A bright icon that
 does not hold still is pressed at its fixed slot, as a washed-out one is,
 but whatever its count reads, and proven by the game as there (an exact +1,
 the icon greying, its toast)."""
@@ -123,7 +123,7 @@ class UnsteadyBrightIconTest(unittest.TestCase):
 
     def test_a_press_the_game_does_not_answer_is_pressed_once_more_as_usual(self):
         # No +1, no toast, still bright: the same as for a steady icon (Leo
-        # 2026-10-13 「按東西沒反應一定要補按吧」), and never the day used up.
+        # 2026-10-13 「按东西没反应一定要补按吧」), and never the day used up.
         game = _Flicker({"吸收": AVAILABLE}, {"吸收": [(0, 21)]}, {})
         _collector_, result = _run(game, (ABSORB_ACTION,), MAIN)
         self.assertEqual(["吸收", "吸收"], game.presses)

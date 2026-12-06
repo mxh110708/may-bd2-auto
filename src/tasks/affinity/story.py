@@ -1,7 +1,7 @@
 """The 故事 (剧情) of a costume, read when its panel shows a new one (Leo 2026-12-03).
 
-「好感度右上角的筆記自動閱讀」, 「觸發時間只有打開該角色有剛好看到筆記處有紅色
-驚嘆號 就把他解掉」: only on a panel the talk task opens anyway, and only when
+「好感度右上角的笔记自动阅读」, 「触发时间只有打开该角色有刚好看到笔记处有红色
+惊叹号 就把他解掉」: only on a panel the talk task opens anyway, and only when
 the polaroid card top right (「故事 1/6」 繁中, 「剧情」 简中) carries the game's
 red ◆「!」 badge.  The story count is no cue: 引退的传奇 奥利维尔 at 故事 1/6
 has no badge, its next episode waits for LV.3 (4K clone 繁中 2026-12-03,
@@ -53,7 +53,7 @@ SKIP_DIALOG_ROI = (560, 300, 800, 540)
 SKIP_WORDS = ("跳过",)
 SKIP_CONFIRM_POINT = (1044, 779)
 # The first-watch reward banner over the popup: its title, then the line
-# under it all (「點擊畫面將回到上一個畫面。」, read in two pieces).
+# under it all (「点击画面将回到上一个画面。」, read in two pieces).
 REWARD_ROI = (760, 300, 400, 110)
 REWARD_WORDS = ("reward", "获得1种")
 REWARD_LINE_ROI = (560, 960, 800, 60)

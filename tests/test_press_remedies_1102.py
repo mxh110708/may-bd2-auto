@@ -1,5 +1,5 @@
 """Presses that had one try and no remedy (audit of helper presses, Leo
-2026-11-02 「每個無害的按鍵都要有補救」「說了10次以上」)."""
+2026-11-02 「每个无害的按键都要有补救」「说了10次以上」)."""
 
 import unittest
 from types import SimpleNamespace

@@ -1,7 +1,7 @@
 """One shared way to close popups; the way home steps back with Esc.
 
-Leo 2026-10-12: 「共用彈窗處理」, 「建議還是逐步回主頁 連按也可以 但這遊戲按沒幾下
-就會變成問你要不要關閉遊戲 所以根本不用連按」.
+Leo 2026-10-12: 「共用弹窗处理」, 「建议还是逐步回主页 连按也可以 但这游戏按没几下
+就会变成问你要不要关闭游戏 所以根本不用连按」.
 """
 
 import unittest
@@ -92,7 +92,7 @@ class BattleMenuTest(unittest.TestCase):
     )
 
     def test_the_tw_menu_says_only_continue(self):
-        # 「繼續」 without 點擊, the setting named 技能詮釋動畫: its 关闭 was pressed 15 times
+        # 「继续」 without 点击, the setting named 技能诠释动画: its 关闭 was pressed 15 times
         for allow_cancel in (False, True):
             press = known_popups.pick(_boxes(*self.TW_MENU), allow_cancel=allow_cancel)
             self.assertEqual(press.label, "点击继续")
@@ -102,27 +102,6 @@ class BattleMenuTest(unittest.TestCase):
         self.assertFalse(known_popups.is_battle_menu(_boxes("继续", "关闭")))
         self.assertFalse(known_popups.is_battle_menu(_boxes("继续探索", "离开")))
         self.assertTrue(known_popups.is_battle_menu(_boxes("继续", "离开")))
-
-    def test_tw_picture(self):
-        import cv2
-
-        from src.utils import game_language
-        from src.utils.game_text import fix_boxes
-        from tests.test_page_lookalikes import ONNXPaddleOcr, navigator_with_real_ocr
-
-        if ONNXPaddleOcr is None:
-            self.skipTest("no OCR")
-        from pathlib import Path
-
-        picture = Path(__file__).parent / "fixtures/talos/pause_menu_tw_4k_as_1080.jpg"
-        boxes = navigator_with_real_ocr().task.ocr(frame=cv2.imread(str(picture)))
-        with mock.patch.object(game_language, "client_is_traditional", lambda: True):
-            fix_boxes(boxes)
-        self.assertTrue(any(box.name == "关闭" for box in boxes))  # what was pressed
-        press = known_popups.pick(boxes, allow_cancel=True)
-        self.assertEqual(press.label, "点击继续")
-        self.assertEqual(press.box.name, "继续")
-        self.assertGreater(press.box.y, 900)
 
     def test_leos_picture(self):
         import cv2
@@ -252,7 +231,7 @@ class NoButtonPopupsTest(unittest.TestCase):
         )
         self.assertTrue(known_popups.is_notice_list(boxes))
         press = known_popups.pick(boxes)
-        # Leo 2026-11-23 「你可以不要一直esc嗎」: the blank spot beside it.
+        # Leo 2026-11-23 「你可以不要一直esc吗」: the blank spot beside it.
         self.assertEqual(known_popups.NOTICE_BLANK_KEY, press.key)
 
     def test_one_dated_line_is_not_a_notice_list(self):

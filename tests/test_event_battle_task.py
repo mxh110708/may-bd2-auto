@@ -55,9 +55,8 @@ class EventBannerKeywordsTest(unittest.TestCase):
             self.assertIn(word, BANNER_KEYWORDS)
 
     def test_tw_client_banners_match(self):
-        from src.utils import game_text
 
-        # 「般戰鬥開始」: OCR dropped the 「一」 9/9 times in Leo's 2K clone (2026-12-04).
-        for raw in ("一般戰鬥解鎖", "魔獸追蹤者解鎖", "一般戰鬥開始", "般戰鬥開始"):
-            text = game_text.to_tool_text(raw, traditional_client=True)
+        # 「般战斗开始」: OCR dropped the 「一」 9/9 times in Leo's 2K clone (2026-12-04).
+        for raw in ("一般战斗解锁", "魔兽追踪者解锁", "一般战斗开始", "般战斗开始"):
+            text = raw
             self.assertTrue(any(word in text for word in BANNER_KEYWORDS), raw)

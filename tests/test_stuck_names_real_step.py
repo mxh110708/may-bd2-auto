@@ -1,4 +1,4 @@
-"""A stuck run says where it really stopped (Leo 2026-11-09 「報告要寫出真正卡在哪」).
+"""A stuck run says where it really stopped (Leo 2026-11-09 「报告要写出真正卡在哪」).
 
 Player v0.3.5 (1920x1080 window, 150%) 2026-11-09: 活动每日战斗 stopped with
 「卡在「启动活动每日战斗」：在活动页 10 秒没走到下一步」 and 读到 only the
@@ -96,7 +96,7 @@ class EventGuardLetsTheStepFinishTest(unittest.TestCase):
         task._hub_unsure = False
         result = task._enter_hub()  # before: _StuckOnEventPage at 10 s
         # The step ran its whole wait; home is gone, so the modes are tried
-        # anyway (Leo 2026-11-09 「那程式一定得去普通戰鬥或挑戰戰鬥」).
+        # anyway (Leo 2026-11-09 「那程式一定得去普通战斗或挑战战斗」).
         self.assertEqual("ok", result)
         self.assertTrue(task._hub_unsure)
         self.assertEqual("点了活动横幅，等活动页", task.info["当前阶段"])
@@ -168,7 +168,7 @@ class PlayerQuickBattleAfterBothClearedTest(unittest.TestCase):
 
 
 class SettingsStillHoldTest(unittest.TestCase):
-    """Leo 2026-11-09 「設定頁也有相關設定 不要出錯」: the new tries keep the settings."""
+    """Leo 2026-11-09 「设定页也有相关设定 不要出错」: the new tries keep the settings."""
 
     def _task(self, config, page):
         task = make_task()
@@ -217,7 +217,7 @@ class SettingsStillHoldTest(unittest.TestCase):
 
 
 class EveryStuckCatchNamesTheStepTest(unittest.TestCase):
-    """Leo 2026-11-09 「同類型不要再出錯」: no place that catches the stuck
+    """Leo 2026-11-09 「同类型不要再出错」: no place that catches the stuck
     watch may write its own reason without the step (stuck_reason)."""
 
     def test_every_catch_uses_stuck_reason(self):

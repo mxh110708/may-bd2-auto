@@ -1,5 +1,5 @@
-"""爛装强化分解: a fully enhanced item is never picked (Leo 2026-10-11, real run
-on his 4K PC: 「我那件SR右下有標誌 你怎麼去點他」「那件裝備都強化滿了」).
+"""烂装强化分解: a fully enhanced item is never picked (Leo 2026-10-11, real run
+on his 4K PC: 「我那件SR右下有标志 你怎么去点他」「那件装备都强化满了」).
 
 His 顶级英雄盔甲 SR shows its refine level 「15」 in a diamond on the grid and
 in the popup.  The grid OCR read nothing there and the popup name has no

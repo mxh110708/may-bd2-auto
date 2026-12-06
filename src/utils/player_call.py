@@ -13,8 +13,8 @@ screen (勿扰 / 专注助手), and a clone's toast showed on a desktop nobody s
 Only a wait for the player is a call; a run that ended or failed keeps its
 plain toast.
 
-Leo 2026-12-03 「提示音要在推劇情設定頁讓用戶試聽 調音量」「卡片一樣要可以隱藏
-然後設定裡可以開回來」: the volume (0 = no sound) and whether the card shows
+Leo 2026-12-03 「提示音要在推剧情设定页让用户试听 调音量」「卡片一样要可以隐藏
+然后设定里可以开回来」: the volume (0 = no sound) and whether the card shows
 are kept in configs/player_call.json, set on the 推剧情 page; the card's own
 「不再跳出」 turns it off.
 """
@@ -39,7 +39,7 @@ VOLUME_KEY = "volume"
 CARD_KEY = "card"
 SOUND_KEY = "sound"
 STALL_KEY = "stall_seconds"
-# Leo 2026-12-03 「1分鐘開放讓用戶設定30秒到2分鐘」: 推剧情 calls after this long
+# Leo 2026-12-03 「1分钟开放让用户设定30秒到2分钟」: 推剧情 calls after this long
 # without progress (a battle stays at 3 minutes).
 STALL_DEFAULT, STALL_MIN, STALL_MAX = 60, 30, 120
 DEFAULT_VOLUME = 80
@@ -88,7 +88,7 @@ def set_stall_seconds(value: int) -> None:
 
 
 def sound_on() -> bool:
-    """Leo 2026-12-03 「設定頁可以選擇要不要跳出 要不要聲音」."""
+    """Leo 2026-12-03 「设定页可以选择要不要跳出 要不要声音」."""
     return bool(_read().get(SOUND_KEY, True))
 
 

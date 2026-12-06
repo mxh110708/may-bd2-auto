@@ -1,7 +1,7 @@
 """Every failure says why (Leo 2026-10-10).
 
-Leo 05:52Z: 「以後有失敗 盡量原因要寫」.  At 08:39Z he added 「你應該確保你的log是有用的了吧
-很多次用戶傳過來都沒有用」, after a player's 问题摘要 said only 「普通战斗失败」.
+Leo 05:52Z: 「以后有失败 尽量原因要写」.  At 08:39Z he added 「你应该确保你的log是有用的了吧
+很多次用户传过来都没有用」, after a player's 问题摘要 said only 「普通战斗失败」.
 
 Many tasks end a failed step with 「<task>：<step>失败。」.  That names the step
 but not what went wrong.  When such a run returns False, ``ensure`` adds the

@@ -1343,7 +1343,7 @@ class DailyTaskHelperTest(unittest.TestCase):
         self.assertEqual(("route", "狩猎场"), calls[0])
 
     def test_quick_hunt_no_double_read_hunts_nothing_and_fails(self):
-        # Leo 2026-10-12: 「不會沒有雙倍」, so no badge is a misread.
+        # Leo 2026-10-12: 「不会没有双倍」, so no badge is a misread.
         task, calls = self._rice_task({"金币": False, "经验": False})
         task._quick_hunt_log_screen = lambda *_args: None
         with patch("src.tasks.quick_hunt.QUICK_HUNT_DOUBLE_READ_SECONDS", 0.0):

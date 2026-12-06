@@ -1,5 +1,5 @@
 """设置「游戏里显示执行状态」: a status bar on top of the game while a run is on
-(YES-BD2 #60, Leo 2026-10-28 「做一個執行中可以置頂在遊戲視窗的狀態欄」).
+(YES-BD2 #60, Leo 2026-10-28 「做一个执行中可以置顶在游戏视窗的状态栏」).
 
 The bar itself is ``src.ui.shell.game_status``.  This module only keeps the
 setting (off unless the player turns it on) and the bar's window handles, so
@@ -24,8 +24,8 @@ SHOW_KEY = "show_on_game"
 
 _handles: set[int] = set()
 # Screen rects (pixels) of the bar's buttons while they take clicks: only
-# while the player's own mouse is on one (Leo 2026-10-28 「要有滑鼠可以點的
-# 樣子」).  Everywhere else, and always while the tool presses, the mouse
+# while the player's own mouse is on one (Leo 2026-10-28 「要有滑鼠可以点的
+# 样子」).  Everywhere else, and always while the tool presses, the mouse
 # goes through.
 _live: dict[int, list[tuple[int, int, int, int]]] = {}
 # Where the buttons are drawn, taking clicks or not: a real press there is
@@ -72,14 +72,14 @@ OFFSET_KEY = "offset"
 
 
 def pinned() -> bool:
-    """The capsule's 置顶 (Leo 2026-11-07 「置頂後就也可以蓋住瀏覽器」): on, it
+    """The capsule's 置顶 (Leo 2026-11-07 「置顶后就也可以盖住浏览器」): on, it
     stays on screen over every window, not only while the game is in sight."""
-    return bool(_read().get(PIN_KEY, True))  # Leo 2026-11-07 「預設膠囊置頂」
+    return bool(_read().get(PIN_KEY, True))  # Leo 2026-11-07 「预设胶囊置顶」
 
 
 def offset() -> tuple[int, int]:
     """Where the player dragged the capsule, from its own spot over the game
-    (Qt units; Leo 2026-11-07 「膠囊要可以拖動」)."""
+    (Qt units; Leo 2026-11-07 「胶囊要可以拖动」)."""
     value = _read().get(OFFSET_KEY)
     try:
         return int(value[0]), int(value[1])
@@ -109,7 +109,7 @@ STORY_KEY = "story_shown"
 
 
 def story_shown() -> bool:
-    """推剧情's capsule shows (Leo 2026-11-17 「過劇情功能的懸浮視窗可以隱藏嗎」).
+    """推剧情's capsule shows (Leo 2026-11-17 「过剧情功能的悬浮视窗可以隐藏吗」).
     On unless the player hid it (the capsule's eye or the 推剧情 page); the
     设置 switch above is for the other tasks and does not touch it."""
     return bool(_read().get(STORY_KEY, True))
@@ -120,8 +120,8 @@ def set_story_shown(on: bool) -> None:
     logger.info(f"game status bar: 推剧情 capsule {'shown' if on else 'hidden'} by the player")
 
 
-# 无限抽抽乐 has the same capsule (Leo 2026-12-04 「和過劇情類似的懸浮視窗…一樣
-# 可以隱藏 設定頁打開」), hidden and shown on its own.
+# 无限抽抽乐 has the same capsule (Leo 2026-12-04 「和过剧情类似的悬浮视窗…一样
+# 可以隐藏 设定页打开」), hidden and shown on its own.
 GACHA_KEY = "gacha_shown"
 
 
@@ -265,8 +265,8 @@ def window_at(point: tuple[int, int]) -> int:
 
     The bar lets the mouse through (WS_EX_TRANSPARENT), so Windows already
     skips it here; the walk below the bar is a second safety net, so 「游戏
-    被别的窗口遮住」 is never decided from the bar (Leo 2026-10-28 「不要干擾到
-    辨識和判定」).  A button taking clicks right now is the bar itself: the
+    被别的窗口遮住」 is never decided from the bar (Leo 2026-10-28 「不要干扰到
+    辨识和判定」).  A button taking clicks right now is the bar itself: the
     player pressing 暂停 there is not playing the game.
     """
     import win32con

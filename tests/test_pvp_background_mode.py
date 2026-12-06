@@ -1,4 +1,4 @@
-"""镜中之战 背景模式 (game update 2026-12-05, Leo 「現在鏡中之戰要用這個背景模式」).
+"""镜中之战 背景模式 (game update 2026-12-05, Leo 「现在镜中之战要用这个背景模式」).
 
 Frame facts from Leo's 4K 繁中 screenshots of 2026-12-05 (see
 src/utils/pvp_repeat.py).  繁中 text goes through the tool's 繁→简 step the
@@ -11,7 +11,6 @@ from pathlib import Path
 
 import cv2
 
-from src.utils.game_text import to_tool_text
 from src.utils.pvp_repeat import (
     DONE,
     RUNNING,
@@ -26,23 +25,23 @@ FIXTURES = Path(__file__).parent / "fixtures" / "pvp"
 
 
 def tw(text: str) -> str:
-    return to_tool_text(text, traditional_client=True)
+    return text
 
 
 def cn(text: str) -> str:
-    return to_tool_text(text, traditional_client=False)
+    return text
 
 
 class RepeatStateWordsTest(unittest.TestCase):
     def test_tw_icon_and_card_while_running(self):
-        icon = parse_repeat_state(tw("我的小屋 好友 公會 0/3 重複戰鬥 每日結算"))
+        icon = parse_repeat_state(tw("我的小屋 好友 公会 0/3 重复战斗 每日结算"))
         self.assertEqual(RepeatState(RUNNING, 0, 3), icon)
-        card = parse_repeat_state(tw("重複戰鬥中 2/3"))
+        card = parse_repeat_state(tw("重复战斗中 2/3"))
         self.assertEqual(RepeatState(RUNNING, 2, 3), card)
 
     def test_tw_icon_and_card_when_finished(self):
-        self.assertEqual(DONE, parse_repeat_state(tw("完成 重複戰鬥")).state)
-        card = parse_repeat_state(tw("重複戰鬥完成 3/3"))
+        self.assertEqual(DONE, parse_repeat_state(tw("完成 重复战斗")).state)
+        card = parse_repeat_state(tw("重复战斗完成 3/3"))
         self.assertEqual(RepeatState(DONE, 3, 3), card)
 
     def test_cn_words_from_the_live_test(self):
@@ -64,7 +63,7 @@ class RepeatStateWordsTest(unittest.TestCase):
         self.assertEqual(DONE, parse_repeat_state(cn("反复战斗 3/3")).state)
 
     def test_plain_home_has_no_repeat_battle(self):
-        self.assertIsNone(parse_repeat_state(tw("我的小屋 好友 公會 每日結算 格魯Talk 親密度 街機遊戲")))
+        self.assertIsNone(parse_repeat_state(tw("我的小屋 好友 公会 每日结算 格鲁Talk 亲密度 街机游戏")))
         self.assertIsNone(parse_repeat_state(cn("我的小屋 好友 公会 每日结算 格鲁Talk 亲密度 街机游戏")))
         self.assertIsNone(parse_repeat_state(""))
 
@@ -81,7 +80,7 @@ class BackgroundRowTest(unittest.TestCase):
         self.assertTrue(background_row_read(tw("背景模式")))
         self.assertTrue(
             background_row_read(
-                tw("啟用後，開始戰鬥時，鏡中之戰和黃金競技場的重複戰鬥將在背景中持續進行。")
+                tw("启用后，开始战斗时，镜中之战和黄金竞技场的重复战斗将在背景中持续进行。")
             )
         )
 
@@ -90,7 +89,7 @@ class BackgroundRowTest(unittest.TestCase):
         self.assertTrue(background_row_read(cn("后台模式")))
 
     def test_other_rows_are_not_it(self):
-        self.assertFalse(background_row_read(tw("戰鬥自動跳過 第一回合結束後，戰鬥將自動跳過。")))
+        self.assertFalse(background_row_read(tw("战斗自动跳过 第一回合结束后，战斗将自动跳过。")))
         self.assertFalse(background_row_read(cn("战斗自动跳过")))
         self.assertFalse(background_row_read(""))
 
@@ -319,7 +318,7 @@ class FinishBackgroundBattleTest(unittest.TestCase):
         self.assertFalse(task.background_pending)
 
     def test_still_running_is_left_alone_without_waiting(self):
-        # Leo 2026-12-05 「要看到完成才點開 不然都不用管」.
+        # Leo 2026-12-05 「要看到完成才点开 不然都不用管」.
         from src.tasks.PVPTask import PVPTask
 
         task, opened = self._task([RepeatState(RUNNING, 1, 3)])
@@ -359,7 +358,7 @@ class ResultPopupWordsTest(unittest.TestCase):
 
     def test_tw_popup_from_leo_screenshot(self):
         hits, need = self._hits(
-            tw("重複戰鬥結果 積分2610 已完成3次的戰鬥。 攻擊戰績 3勝0負・勝率100% 積分變化 +積分29 鬥志的獎牌總獲得量 57")
+            tw("重复战斗结果 积分2610 已完成3次的战斗。 攻击战绩 3胜0负・胜率100% 积分变化 +积分29 斗志的奖牌总获得量 57")
         )
         self.assertGreaterEqual(hits, need)
 
@@ -369,7 +368,7 @@ class ResultPopupWordsTest(unittest.TestCase):
 
 
 class ReportProgressTest(unittest.TestCase):
-    """Leo 2026-12-05 「報表出來時還沒打完 報表要寫進度」「鏡中之戰 17/20 類似這樣」."""
+    """Leo 2026-12-05 「报表出来时还没打完 报表要写进度」「镜中之战 17/20 类似这样」."""
 
     def setUp(self):
         from src.tasks import run_report
@@ -408,7 +407,7 @@ class ReportProgressTest(unittest.TestCase):
 
         task = _task()
         task._background_battles = 28
-        PVPTask._report_progress(task, parse_repeat_state(tw("完成 重複戰鬥")))
+        PVPTask._report_progress(task, parse_repeat_state(tw("完成 重复战斗")))
         self.assertEqual("后台战斗已打完 28/28", self.note())
 
     def test_done_icon_without_any_total_says_done_only(self):

@@ -1,4 +1,4 @@
-"""Leo 2026-12-04 「能不能讓工具不要一動就被打斷 像過劇情這樣」, card 「只改遊戲外」:
+"""Leo 2026-12-04 「能不能让工具不要一动就被打断 像过剧情这样」, card 「只改游戏外」:
 the player may use the PC while a run goes on.
 
 - A key press borrows the front from the player's window and gives it back
@@ -9,7 +9,7 @@ the player may use the PC while a run goes on.
 - The player's keys while the front is borrowed are kept off the game and
   stop nothing.
 - A press on the game window's title bar or border (moving the window,
-  「拖動視窗應該沒關係吧」) is no takeover.
+  「拖动视窗应该没关系吧」) is no takeover.
 - A real click or key inside the game still stops the run (unchanged).
 """
 
@@ -228,7 +228,7 @@ class FrontGivenBackTest(unittest.TestCase):
 
 
 class WindowSwitchKeysTest(unittest.TestCase):
-    """Leo 2026-12-04 「或是按了alt tab這類的」: switching windows is not playing."""
+    """Leo 2026-12-04 「或是按了alt tab这类的」: switching windows is not playing."""
 
     def test_alt_tab_and_win_keys_on_the_game_stop_nothing(self):
         from src.tasks.takeover import LLKHF_ALTDOWN, key_takeover

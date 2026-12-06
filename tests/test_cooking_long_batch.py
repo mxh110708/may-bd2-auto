@@ -1,7 +1,7 @@
 """Player v0.4.3, 1080p windowed, 2026-11-19 19:38 (problem summary).
 
 巧克力面包 was cooked with MAX.  A big batch cooks longer than STUCK_SECONDS
-and on the detail page only the small 「製作中.. N%」 and the ring change, so
+and on the detail page only the small 「制作中.. N%」 and the ring change, so
 the whole picture counts as still: the wait gave up after 10 s with
 「未识别到含料理名和数量的结果条，OCR=-（画面 10 秒没动）」, 返回 was then
 ignored (the game ignores 返回 while a batch cooks) and the bar showed later.
@@ -66,8 +66,8 @@ def _cooking_for(seconds):
 
     def script(now):
         if now >= seconds:
-            return "巧克力麵包×10000", ""
-        return "", f"製作中..{int(now * 100 / seconds)}%"
+            return "巧克力面包×10000", ""
+        return "", f"制作中..{int(now * 100 / seconds)}%"
 
     return script
 
@@ -83,12 +83,12 @@ class LongBatchTest(unittest.TestCase):
         frame, trader, task, clock = self._wait(_cooking_for(18.0))
         self.assertIsNotNone(frame, task.logs)
         self.assertGreaterEqual(clock["now"], 18.0)
-        self.assertEqual("巧克力麵包×10000", trader._last_cooking_result_text)
+        self.assertEqual("巧克力面包×10000", trader._last_cooking_result_text)
         self.assertFalse([m for level, m in task.logs if level == "warning"])
 
     def test_progress_that_stops_moving_is_still_stuck(self):
         def frozen(now):
-            return "", "製作中..40%" if now >= 5.0 else f"製作中..{int(now * 8)}%"
+            return "", "制作中..40%" if now >= 5.0 else f"制作中..{int(now * 8)}%"
 
         frame, _trader, task, clock = self._wait(frozen)
         self.assertIsNone(frame)
@@ -117,7 +117,7 @@ class LongBatchTest(unittest.TestCase):
 
 class CookingPictureLooksStillTest(unittest.TestCase):
     def test_new_percentage_alone_is_not_a_moving_scene(self):
-        # Real 繁中 frame 「製作中.. 76%」: erase the number (more change than
+        # Real 繁中 frame 「制作中.. 76%」: erase the number (more change than
         # 76% → 77%) and the picture is still by the scene-move rule.
         frame = cv2.imread(str(FIXTURES / COOKING))
         self.assertIsNotNone(frame)

@@ -84,7 +84,7 @@ def _trade_section_migration_values(legacy: dict) -> dict[str, bool]:
 EXTRA_COOKING_OPTIONS_KEY = "_额外料理选项"
 # 收藏清单 got striped 「有剩可取消」 cells and a video link (2026-11-19): players
 # who had the tool before are walked to it once after the update (Leo
-# 2026-11-19 「更新後提醒用戶去打開新的收藏清單」; src/ui/shell/new_setting_notice.py).
+# 2026-11-19 「更新后提醒用户去打开新的收藏清单」; src/ui/shell/new_setting_notice.py).
 FAVORITES_NOTICE_KEY = "_收藏清单更新提示"
 
 
@@ -258,7 +258,7 @@ class MapAutomationTaskBase(BaseBD2Task):
         self.info_set("跳过", "、".join(skipped) or "-")
         if failed:
             # With the reason: 「跑图部分流程未完成。」 alone was all a player
-            # saw (Leo 2026-11-20 「傳送門沒開 要說」); the run log row and a
+            # saw (Leo 2026-11-20 「传送门没开 要说」); the run log row and a
             # batch's summary show this line.
             if not first_why and "返回章节主页" in failed:
                 first_why = "做完后回不到章节主页"
@@ -274,7 +274,7 @@ class MapAutomationTaskBase(BaseBD2Task):
             return False
         if held:
             # Not 「所有已开启流程完成」: something the player turned on was not
-            # done (Leo 2026-10-28 「買跳過」 is told, not hidden).
+            # done (Leo 2026-10-28 「买跳过」 is told, not hidden).
             self.info_set("状态", f"{self.task_log_name}完成，{'、'.join(held)}跳过。")
             self.log_completion(
                 f"{self.task_log_name}：{'、'.join(held)}跳过（原因见报告），其他已开启流程完成。"
@@ -349,7 +349,7 @@ class MapAutomationTaskBase(BaseBD2Task):
 class MapTradeTask(MapAutomationTaskBase):
     """Daily merchant task, separated from weekly map collection."""
     recover_home_on_failure = True
-    # Leo 2026-11-05 「精煉 製作 爛裝跑商 救贖之塔 這些你就重作沒關係 資源量微乎其微」:
+    # Leo 2026-11-05 「精炼 制作 烂装跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
     # a failed or frozen run goes home and runs once more, like the others.
     frozen_retry = True
     # Started on another page (live 4K 2026-10-11, the Loyal Maid event page):
@@ -409,7 +409,7 @@ class MapTradeTask(MapAutomationTaskBase):
                 EXTRA_COOKING_OPTIONS_KEY: list(EXTRA_COOKING_RECIPES),
                 FAVORITES_NOTICE_KEY: False,
                 # 收藏重建周期 and 出售保险 were removed from the settings (Leo,
-                # 2026-10-05: 「用處不大」); a saved value is dropped on load and
+                # 2026-10-05: 「用处不大」); a saved value is dropped on load and
                 # the trader falls back to never rebuilding / selling MAX.
                 # Where to meet the merchant (Leo 2026-11-18): 广场 or 第一章;
                 # the other place is the way out when the picked one fails.
@@ -417,8 +417,8 @@ class MapTradeTask(MapAutomationTaskBase):
                 "买": True,
                 "卖": True,
                 # 史莱姆 are an account asset: off, and no keep amount, until
-                # the player says so (Leo 2026-11-10 「預設讓玩家自己填
-                # 就算打開介面 沒有填就當不賣」).
+                # the player says so (Leo 2026-11-10 「预设让玩家自己填
+                # 就算打开介面 没有填就当不卖」).
                 SELL_SLIMES_KEY: False,
                 **{key: "" for key in SLIME_KEEP_KEYS},
                 # 招募契约书 the same: off, and no number.
@@ -548,7 +548,7 @@ class MapTradeTask(MapAutomationTaskBase):
     def _once_more_from_home(self, navigator, trader, name, run, again):
         """Run a phase; a failed one goes home and runs once more.
 
-        Leo 2026-10-28 「失敗都要有補救機制」: whatever screen the failure left,
+        Leo 2026-10-28 「失败都要有补救机制」: whatever screen the failure left,
         home leads back to the phase's start, and the phase is done again from
         there.  Only once: a second failure is reported as it is.
         """
@@ -591,7 +591,7 @@ class MapTradeTask(MapAutomationTaskBase):
         bought = {"ok": True}
 
         def buy():
-            # Make sure the day's stock is bought (Leo 2026-10-19 「確保買到」).
+            # Make sure the day's stock is bought (Leo 2026-10-19 「确保买到」).
             # A purchase that went through shows 售罄 and is not bought again.
             bought["ok"] = False
             result = self._once_more_from_home(navigator, trader, "买", trader.run_buy, "再买一次")

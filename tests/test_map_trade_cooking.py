@@ -536,7 +536,7 @@ class CookingFlowTest(unittest.TestCase):
 
         self.assertNotIn("drag_reference", source)
         # The one fixed-position press: MAX when its text cannot be read
-        # (Leo 2026-10-15 「你總是要有補救方案」).
+        # (Leo 2026-10-15 「你总是要有补救方案」).
         self.assertEqual(1, source.count("click_reference"))
         self.assertIn("click_reference(*COOKING_MAX_FIXED_POINT", source)
         self.assertNotIn("1203", source)

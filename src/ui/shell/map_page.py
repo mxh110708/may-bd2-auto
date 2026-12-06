@@ -219,14 +219,14 @@ class MapPage(Page):
         self.body.addWidget(self.more)
         self._more_built = False
 
-        top, grid = grid_container(300, 14, 2)
+        top, grid = grid_container(390, 14, 2)
         week = Card()
         column = vbox(week, (18, 16, 18, 16), 8)
         week_head = hbox(None, (0, 0, 0, 0), 8)
         week_head.addWidget(Text("本周进度", "h3"), 1)
         # A player 2026-11-16: every card still showed last week's done;
         # start this week's records over by hand.
-        # Leo 2026-11-17: 「用圖標就好不用寫重新開始」; the words are in the tip.
+        # Leo 2026-11-17: 「用图标就好不用写重新开始」; the words are in the tip.
         self.restart_week = Button(
             "", "chip", "rotate-ccw", size="sm", on_click=self._restart_week
         )

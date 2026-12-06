@@ -198,7 +198,7 @@ def plan_move(
     stage: tuple[int, int], target: tuple[int, int] = STAGE_TARGET
 ) -> tuple[WalkStep, ...] | None:
     """Keys to hold together so the character walks straight at the stage
-    (None: arrived).  Leo 11-18 「根據人物和舞台位置去調整方向鍵」: one key
+    (None: arrived).  Leo 11-18 「根据人物和舞台位置去调整方向键」: one key
     at a time walks a staircase off the straight line; W+D together walks
     the line.  Each key is held for its axis's share of the way, and both are
     shortened by the same factor to MAX_STEP_SECONDS so the direction stays.

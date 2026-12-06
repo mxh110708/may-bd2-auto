@@ -1,5 +1,5 @@
 """选游戏版本 card (Leo 2026-12-03): 原版 left, 独立客户端 right, each copy's folder
-found by itself or picked by the player, 「點我下載安裝檔」 on the 独立客户端 side,
+found by itself or picked by the player, 「点我下载安装档」 on the 独立客户端 side,
 shown once while no version was picked."""
 
 import json
@@ -50,7 +50,7 @@ class PickerTest(unittest.TestCase):
         self.assertEqual([card.game_id for card in dialog.cards], ["10000001", "10000002"])
         self.assertIsNone(dialog.cards[0].download_button)
         self.assertIsNotNone(dialog.cards[1].download_button)
-        self.assertIn("下载安装", dialog.cards[1].download_button.text().replace("載", "载").replace("裝", "装"))
+        self.assertIn("下载安装", dialog.cards[1].download_button.text().replace("载", "载").replace("装", "装"))
         # Leo 12-03: the bundled installer, not the website.
         self.assertTrue(game_path.LIBERATED_INSTALLER.is_file())
         with mock.patch("src.ui.shell.game_version_picker.QDesktopServices.openUrl", return_value=True) as open_url:

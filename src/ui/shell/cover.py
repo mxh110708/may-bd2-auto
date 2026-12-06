@@ -1,6 +1,6 @@
 """Keeps a dimming overlay the size of the tool window.
 
-Leo 2026-10-21 「以後這種通知 全螢幕也要做適配」: the 救赎之塔/亲密度谈心
+Leo 2026-10-21 「以后这种通知 全萤幕也要做适配」: the 救赎之塔/亲密度谈心
 walk-through kept the size the window had when it opened, so after 最大化
 only the top-left part was dimmed.  Every overlay over the whole window (the
 walk-throughs, the 一键完成日常 window, the dimmed dialogs) calls

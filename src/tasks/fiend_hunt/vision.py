@@ -127,7 +127,7 @@ def end_word(frame: np.ndarray, ocr: Ocr) -> str:
     return _ocr_text(_text_image(frame, layout.BATTLE_END_BOX, 68), ocr).upper().replace(" ", "")
 
 
-PREEMPT_WORDS = ("先发制人", "先發制人")
+PREEMPT_WORDS = ("先发制人",)
 PREEMPT_ON_MIN = 0.1  # share of the switch that is orange when on (0.23 on, 0.0 off)
 
 
@@ -729,7 +729,7 @@ def cell_busy_score(frame: np.ndarray, cell: Cell, grid: Grid | None = None) -> 
 
     Only used to decide which cells to hold first, never as the answer.
     ``grid``: where the cells are really drawn (塔洛斯: a bigger grid, Leo
-    2026-10-28 「我看你常常一格一格點 找角色」 — read at layout's places
+    2026-10-28 「我看你常常一格一格点 找角色」 — read at layout's places
     the units' cells looked like bare floor).
     """
     return float(to_gray(_ref(frame, grid_cell_box(cell, grid))).std())
@@ -1392,9 +1392,9 @@ def read_boss_hp(frame: np.ndarray, ocr: Ocr) -> tuple[int, int] | None:
 
 
 def read_dialog_title(frame: np.ndarray, ocr: Ocr) -> str:
-    # At 2K the OCR reads 更换 as 更換 (繁體).
+    # At 2K the OCR reads 更换 as 更换 (繁体).
     title = _ocr_text(_bgr(layout.crop(frame, layout.TEAM_DIALOG_TITLE_BOX)), ocr)
-    return title.replace("換", "换")
+    return title.replace("换", "换")
 
 
 # TURN digits: the crop is scaled to its 4K size before thresholding (the

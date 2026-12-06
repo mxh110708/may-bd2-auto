@@ -1,11 +1,11 @@
 """镜中之战's 倍数 and 场数 as two sliders with the number shown (Leo
-2026-10-14 steppers; 2026-11-09 「數字類可以用 SLIDER 加顯示數字」).
+2026-10-14 steppers; 2026-11-09 「数字类可以用 SLIDER 加显示数字」).
 
 Only the look changes: the saved settings stay 竞技场战斗倍数 (int 1~40) and
 战斗场数 (drop_down "MAX"/"1".."40"), so the run reads exactly what it read
 before.  倍数 × 场数 never goes over the 40 free cocktails a day: 场数 can only
 go up to 40 ÷ 倍数, and a bigger 倍数 lowers 场数.  The game's 仅使用免费 /
-自动跳过战斗 switches are not shown (Leo: 鎖住的不要); the run checks 仅使用免费
+自动跳过战斗 switches are not shown (Leo: 锁住的不要); the run checks 仅使用免费
 itself.
 """
 
@@ -63,7 +63,7 @@ class PvpPanel(QWidget):
         grid.addWidget(self.max_button, 1, 2, Qt.AlignVCenter)
 
         Slider.same_box_width((self.multiplier, self.count))
-        # How many of the day's free cocktails this run uses (Leo: no bar, 狀態條不好看).
+        # How many of the day's free cocktails this run uses (Leo: no bar, 状态条不好看).
         self.cups_text = Text("", "h3")
         grid.addWidget(Text("免费鸡尾酒", "sub"), 2, 0, Qt.AlignLeft | Qt.AlignVCenter)
         grid.addWidget(self.cups_text, 2, 1, 1, 2, Qt.AlignRight | Qt.AlignVCenter)

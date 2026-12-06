@@ -205,7 +205,7 @@ from src.utils.wait_limits import STUCK_SECONDS, MotionWatch, StillTimer
 
 def _title_words(target: CollectionMapTarget) -> tuple[str, ...]:
     """Every name ``target`` goes by on screen, normalized: the 繁中 client
-    names 泳池派对场 just 泳池派對 (4K 2026-11-06, 活动卡1 stuck leaving it)."""
+    names 泳池派对场 just 泳池派对 (4K 2026-11-06, 活动卡1 stuck leaving it)."""
     return tuple(word for word in (normalize_text(title) for title in target.titles) if word)
 
 
@@ -232,9 +232,9 @@ AUTO_MOVE_CANCEL_TEXT = "取消"
 NOT_BY_CIRCLE_MESSAGE = "人不在可用的传送阵上（右下 F 键的手势没变绿）"
 # A target's teleport page shows no usable circle (grey, no gold ring): the
 # circle is not yet opened in the player's game.  Opening it is the player's
-# part (Leo 2026-11-15 「沒開是用戶的問題 改成說:疑似未開齊地圖傳送陣 … 提示用戶
+# part (Leo 2026-11-15 「没开是用户的问题 改成说:疑似未开齐地图传送阵 … 提示用户
 # 就好了」); these words lead the card's skip reason, the 问题摘要 and the
-# run's 状态 (Leo 2026-11-20 「傳送門沒開 要說」: a player saw only 「跑图部分
+# run's 状态 (Leo 2026-11-20 「传送门没开 要说」: a player saw only 「跑图部分
 # 流程未完成」).
 CIRCLES_NOT_OPEN = "疑似未开齐地图传送阵"
 
@@ -920,7 +920,7 @@ class SandboxNavigationMixin:
                             and not skill_group_repressed
                         ):
                             # Still group 2: the press was dropped.  Once more
-                            # (Leo 2026-11-02 「說了10次以上」).
+                            # (Leo 2026-11-02 「说了10次以上」).
                             skill_group_repressed = True
                             group_two_streak = 0
                             switch_group_one_history.clear()
@@ -1046,7 +1046,7 @@ class SandboxNavigationMixin:
         frame = None
         grace_used = False
         # Loading and walking only hold the wait while the screen moves: one
-        # still for STUCK_SECONDS is stuck (Leo 2026-10-14 「頂多等8秒到10秒」).
+        # still for STUCK_SECONDS is stuck (Leo 2026-10-14 「顶多等8秒到10秒」).
         still = StillTimer()
         while True:
             if monotonic() > end_at:
@@ -1059,7 +1059,7 @@ class SandboxNavigationMixin:
                 end_at = monotonic() + FIELD_HUD_LAST_LOOK_SECONDS
             frame = self.vision.capture()
             # The black loading screen needs none of the home/field checks
-            # (~0.6 s a read; Leo 2026-10-01: 換圖速度).
+            # (~0.6 s a read; Leo 2026-10-01: 换图速度).
             last_state = (
                 ScreenState.LOADING if self._loading_black(frame) else self.classify(frame)
             )
@@ -1548,8 +1548,8 @@ class SandboxNavigationMixin:
         a monster met on the way was run from (the walk is to be made again),
         "timeout" when it never ends.
 
-        Leo 2026-10-27 「被巡邏抓到就繼續 他會走到目的地」「有些被巡邏抓到只是被傳走
-        但他會繼續走 有些會進入戰鬥」: a catch is waited out like
+        Leo 2026-10-27 「被巡逻抓到就继续 他会走到目的地」「有些被巡逻抓到只是被传走
+        但他会继续走 有些会进入战斗」: a catch is waited out like
         _wait_resuming_walk, never stopped."""
         end_at = monotonic() + max(0.0, timeout)
         idle = 0
@@ -1625,7 +1625,7 @@ class SandboxNavigationMixin:
         result when the battle could not be left, saying why.  With
         ``stop_after_flee`` a battle that was left also ends the step
         (``fled_battle``): the collector clears that map first, 压制 first
-        (Leo 2026-11-18 「撞怪後 逃跑 然後清怪」).  每周跑图 only
+        (Leo 2026-11-18 「撞怪后 逃跑 然后清怪」).  每周跑图 only
         (FIELD_BATTLE_ESCAPE, Leo 2026-10-23)."""
         leave = getattr(self.task, "leave_field_battle", None)
         if not callable(leave) or not getattr(self.task, "FIELD_BATTLE_ESCAPE", False):
@@ -1661,7 +1661,7 @@ class SandboxNavigationMixin:
     def _wait_resuming_walk(self, timeout: float) -> str:
         """Wait until a walk has ended, patrol catches included: after a catch
         the game reloads the map and walks on by itself (Leo 2026-10-03:
-        "放著總會過的"), so nothing is pressed.  Ends once the character
+        "放著总会过的"), so nothing is pressed.  Ends once the character
         stands still with no banner, loading screen or patrol words up:
         "done", or "battle" when a battle was run from on the way and no walk
         went on after it (the walk is to be made again), "timeout" else."""
@@ -1927,12 +1927,12 @@ class SandboxNavigationMixin:
                 # (Leo's 4K 1080p window 2026-11-11: 「地图上没读到「迪尔索特旅馆」」
                 # on every try, 第16章 skipped after ~4 min): the ≡ menu's
                 # row for that place (the inn: its own map and own circle).
-                # Only on the collector's pass after 艾琳 (Leo 「僅限傳艾琳後」).
+                # Only on the collector's pass after 艾琳 (Leo 「仅限传艾琳后」).
                 by_menu = self._walk_to_covered_circle_by_menu(self._area_map_title(frame))
                 if by_menu is not None:
                     return by_menu
             if under is None:
-                # Why, in the player's words (Leo 2026-10-24 「錯誤要寫原因 不要寫讀不到」).
+                # Why, in the player's words (Leo 2026-10-24 「错误要写原因 不要写读不到」).
                 why = (
                     "区域地图上找不到传送阵图标（这张地图可能没有已开启的传送阵，"
                     "或被别的图示盖住）"
@@ -2099,14 +2099,14 @@ class SandboxNavigationMixin:
         """On a map whose circle the game draws under another icon
         (COVERED_CIRCLE_ICONS), press that icon, found by its label: a menu
         listing 「魔法阵」 is followed as a circle press, and a walk that
-        starts at once (the character is near: Leo 2026-10-30 「距離近的時候
-        他就是會用走的」) is kept while its banner names 魔法阵 or that icon.
+        starts at once (the character is near: Leo 2026-10-30 「距离近的时候
+        他就是会用走的」) is kept while its banner names 魔法阵 or that icon.
         Any other walk is stopped at once.  No other icon is ever pressed
-        (Leo 「你有可能會點到戰鬥區域」).  None when nothing came of it.
+        (Leo 「你有可能会点到战斗区域」).  None when nothing came of it.
 
         第16章 迪尔索特港口城市: the inn hides the circle; its frame scored
         0.839 and glyph 0.30 (Leo's 2K frame 2026-10-30), and pressing the
-        inn lists 「魔法阵 / 旅馆」 (Leo: 「點擊後可以選擇」)."""
+        inn lists 「魔法阵 / 旅馆」 (Leo: 「点击后可以选择」)."""
         header = self._area_map_title(frame)
         label = next(
             (cover for title, cover in COVERED_CIRCLE_ICONS.items() if title in header),
@@ -2339,8 +2339,8 @@ class SandboxNavigationMixin:
                 map_page_mode=opened.map_page_mode,
             )
 
-        # The portal skill is never pressed (Leo 2026-10-10: 「我是說技能 不要
-        # 傳送陣」): only the 交互 button opens the map here; callers walk to
+        # The portal skill is never pressed (Leo 2026-10-10: 「我是说技能 不要
+        # 传送阵」): only the 交互 button opens the map here; callers walk to
         # a circle on the area map or go through the ≡ menu.
         return NavigationResult(False, ScreenState.SANDBOX, NOT_BY_CIRCLE_MESSAGE)
 
@@ -2350,8 +2350,8 @@ class SandboxNavigationMixin:
         """The teleport map right after the ≡ menu's 狩猎场 trip.  The trip
         always lands on the hunting ground's circle, so its hand is there
         even when it is not read (player 1080p 125% 2026-10-17, 第10章 回主城
-        failed here); then the game's interact key F (Leo 「傳到狩獵場一定會有
-        手勢可以按 沒辨識到就按f」).  The field is confirmed, so F is never
+        failed here); then the game's interact key F (Leo 「传到狩猎场一定会有
+        手势可以按 没辨识到就按f」).  The field is confirmed, so F is never
         sent on 主页 (where it opens the recent cartridge)."""
         opened = self.open_teleport_map_from_sandbox()
         if opened.success or opened.message != NOT_BY_CIRCLE_MESSAGE:
@@ -2446,7 +2446,7 @@ class SandboxNavigationMixin:
         )
         end_at = monotonic() + max(0.0, timeout)
         # Nothing of the dialog by half the wait: the press was dropped, the
-        # map icon is pressed once more (Leo 2026-11-02 「說了10次以上」).
+        # map icon is pressed once more (Leo 2026-11-02 「说了10次以上」).
         reclick_at = monotonic() + max(0.0, timeout) / 2  # 自己等：等到一半没弹窗再点
         reclicked = False
         last_text = ""
@@ -2531,7 +2531,7 @@ class SandboxNavigationMixin:
         for press in (1, 2):
             if press == 2:
                 # The page is still up: the game dropped the press (Leo
-                # 2026-11-02 「說了10次以上」).  Once more.
+                # 2026-11-02 「说了10次以上」).  Once more.
                 self._status("传送阵地图传送阵", "点了传送页还在，再点一次")
             self.vision.click_client(teleport.center, frame_shape, after_sleep=0.0)  # 不用确认：下面看传送页和读取画面，没走再点一次
             state = self._after_destination_press(page_seen, TELEPORT_MAP_TRAVEL_SETTLE_SECONDS)
@@ -3093,7 +3093,7 @@ class SandboxNavigationMixin:
             target_keys = self._centered_title_keys(frame, card, target_keys)
         if len(target_keys) != 1 and self._title_worth_rereading(card, normalized_text):
             # Read again bordered and enlarged before the page counts as
-            # another map (Leo 2026-10-31 「還有沒有辦法不會再出錯」).
+            # another map (Leo 2026-10-31 「还有没有办法不会再出错」).
             for scale in TELEPORT_MAP_TITLE_REREAD_SCALES:
                 again = self.vision.simplify(
                     self.vision.ocr_text(
@@ -3603,7 +3603,7 @@ class SandboxNavigationMixin:
             # grey circles without the gold ring (not yet activated in the
             # player's game), so every card was skipped with 「未识别到传送
             # 阵」.  Opening the circles is the player's part (Leo 2026-11-15
-            # 「沒開是用戶的問題 … 提示用戶就好了」): say so.
+            # 「没开是用户的问题 … 提示用户就好了」): say so.
             return NavigationResult(
                 False,
                 ScreenState.SANDBOX,
@@ -3666,8 +3666,8 @@ class SandboxNavigationMixin:
         Works anywhere in the field, not only on a teleport circle, so the
         route can start from the current map (user 2026-09-28).
 
-        One miss no longer decides (Leo 2026-11-05 「你不要一個地方沒辨識到就
-        出錯 明明有很多方法」; player v0.2.31 第18章: the town check after the
+        One miss no longer decides (Leo 2026-11-05 「你不要一个地方没辨识到就
+        出错 明明有很多方法」; player v0.2.31 第18章: the town check after the
         艾琳 trip failed and the card was skipped): the clean name, the name
         read again enlarged, a close read (「字接近」 with the 3楼/1楼 guard),
         then the map closed and opened once more.  ``_last_position_header``
@@ -3790,7 +3790,7 @@ class SandboxNavigationMixin:
         if walked.success:
             return walked
         # Second: the circle in plain view on the field is walked onto (Leo
-        # 2026-11-10 「打開地圖點傳送陣應該是要第二優先」, this after it).  The
+        # 2026-11-10 「打开地图点传送阵应该是要第二优先」, this after it).  The
         # area map's icon lies under the character's own marker when the
         # character stands beside the circle (player v0.3.8, 第14章).
         seen = self._walk_to_circle_in_view()
@@ -3887,8 +3887,8 @@ class SandboxNavigationMixin:
     def _follow_click_walk_to_circle(self, frame: np.ndarray, circle) -> str:
         """After the click on the circle: "hand" once its hand showed and was
         pressed; "page" once the teleport page opened by itself; "still" when the screen never moved (the player moves by
-        keys: a click on the ground does nothing; Leo 2026-11-10 「畫面沒有
-        移動 那就是」); "stopped" when it moved and came to rest without the
+        keys: a click on the ground does nothing; Leo 2026-11-10 「画面没有
+        移动 那就是」); "stopped" when it moved and came to rest without the
         hand.  Moving is the circle's place shifting on screen (the camera
         follows the character) or the whole view panning, either one."""
         start = circle.center
@@ -3982,7 +3982,7 @@ class SandboxNavigationMixin:
 
     def _travel_to_hunting_ground(self) -> str | None:
         """≡ menu -> 狩猎场, or the town NPC 艾琳 when the menu lists no 狩猎场
-        (Leo 2026-09-30: "選單沒有狩獵場 就一律直接傳去艾琳").  The entry
+        (Leo 2026-09-30: "选单没有狩猎场 就一律直接传去艾琳").  The entry
         travelled to, or None."""
         return self._travel_via_nav_menu(HUNTING_GROUND_NAV_ENTRY, TOWN_NPC_NAV_ENTRY)
 
@@ -4058,7 +4058,7 @@ class SandboxNavigationMixin:
         self._already_in_hunting_ground = False
         if HUNTING_GROUND_NAV_ENTRY in entries and self._in_hunting_ground():
             # Already in the hunting ground: no ≡ to press, its circle is
-            # here (Leo's rule 「不在三張圖 → 狩獵場 → 按傳送陣」, 2026-10-23).
+            # here (Leo's rule 「不在三张图 → 狩猎场 → 按传送阵」, 2026-10-23).
             self._status("导航状态", "已在狩猎场（小地图旁是狩猎场的栏），直接去按传送阵")
             self.task.log_info("跑图：人已经在狩猎场，直接去按传送阵。")
             self._already_in_hunting_ground = True
@@ -4348,7 +4348,7 @@ class SandboxNavigationMixin:
         map open and the next field step clicked on the map instead.  A map
         still open after both presses covered the ≡ button and the rest of the
         card failed behind it (player 1080p 2026-10-23, 第9章); Esc is the next
-        remedy (docs/dev-notes/bug-prevention.md; Leo 「關不掉 就按ESC做備案」).
+        remedy (docs/dev-notes/bug-prevention.md; Leo 「关不掉 就按ESC做备案」).
         """
         self.task.operate_click(*SANDBOX_LARGE_MAP_RETURN_RELATIVE_POINT, after_sleep=1.0)
         end_at = monotonic() + FIELD_MAP_CLOSE_TIMEOUT
@@ -4397,7 +4397,7 @@ class SandboxNavigationMixin:
         User demo 2026-09-28: on the area map, clicking the exit to the next
         floor walks there and loads it without a dialog.  Which spot reacts
         depends on where the character stands, so the calibrated spots are
-        tried in turn until the area map closes (user: "多點幾下或者點不同位
+        tried in turn until the area map closes (user: "多点几下或者点不同位
         置"); the header must name the expected floor before any click, and
         arrival is confirmed by the header.
         """
@@ -4454,7 +4454,7 @@ class SandboxNavigationMixin:
                 break
             # Still on this map with its area map open: a patrol expelled the
             # walk (ch14's 光明监视者 puts the character back at the entrance,
-            # Leo: 萬一被抓要應對，避免卡死) or it stopped short.  Click again.
+            # Leo: 万一被抓要应对，避免卡死) or it stopped short.  Click again.
             self._status("导航状态", f"仍在{current.title}（可能被巡逻驱逐），再点一次{target.title}出口")
         if header is not None:
             self._close_field_map()
@@ -4569,7 +4569,7 @@ class SandboxNavigationMixin:
         target: CollectionMapTarget,
     ) -> str | None:
         """An event card's exit did not react, as when the character stands
-        right on it (Leo 2026-10-09: 太近不好點, 傳送回艾琳): from the town,
+        right on it (Leo 2026-10-09: 太近不好点, 传送回艾琳): from the town,
         go to 艾琳 and open the area map again.  Its header, or None when
         this does not apply or failed."""
 
@@ -4652,8 +4652,8 @@ class SandboxNavigationMixin:
 
     def _open_circle_page(self, trigger_name: str) -> NavigationResult:
         """After the hand on a teleport circle was pressed: make sure the
-        circle's 传送页 really opens (Leo 2026-10-20 「在傳送陣上 有互動可以點
-        為什麼會打不開 應該要確保他打開」, v0.2.2 第8章 on a 2560x1440
+        circle's 传送页 really opens (Leo 2026-10-20 「在传送阵上 有互动可以点
+        为什么会打不开 应该要确保他打开」, v0.2.2 第8章 on a 2560x1440
         monitor: 「传送阵交互按钮后未稳定确认direct_teleport」).
 
         When the page is not confirmed, whatever opened instead is closed,
@@ -4844,7 +4844,7 @@ class SandboxNavigationMixin:
     ) -> NavigationResult:
         """The teleport map never showed the town by name: close it and take
         the ≡ menu's 艾琳 (she stands in the town) before the card is skipped
-        (Leo 2026-10-31 「還有沒有辦法不會再出錯」)."""
+        (Leo 2026-10-31 「还有没有办法不会再出错」)."""
         town = card.targets[0]
         self._status("导航状态", f"{failed.message}，关掉传送阵地图，改用≡选单的{TOWN_NPC_NAV_ENTRY}回{town.title}")
         self.task.log_info(
@@ -4872,7 +4872,7 @@ class SandboxNavigationMixin:
         """Open the current teleport, move backward exactly one page, and
         travel.  A failed move that ran from a battle on the way says so
         (``fled_battle``): the map is cleared, 压制 first, before the next
-        try (Leo 2026-11-18 「撞怪後 逃跑 然後清怪」)."""
+        try (Leo 2026-11-18 「撞怪后 逃跑 然后清怪」)."""
         before = getattr(self, "fled_battles", 0)
         result = self._advance_collection_map(card_id, current_target, next_target)
         if not result.success and not result.fled_battle and getattr(self, "fled_battles", 0) > before:
@@ -5028,8 +5028,8 @@ class SandboxNavigationMixin:
         if not force and self._area_map_page_end(context, direction):
             # Only the other arrow shows: this is the end of the list, and
             # pressing the missing arrow's place cost ~20 s on Q_ep2's last
-            # page (Leo 2026-10-15 「活動卡帶第2的安全區是第三張地圖 要切換的時候
-            # 螢幕不要再點右邊箭頭了」).  One more read first, as an arrow can
+            # page (Leo 2026-10-15 「活动卡带第2的安全区是第三张地图 要切换的时候
+            # 萤幕不要再点右边箭头了」).  One more read first, as an arrow can
             # still be fading in right after a page turn.
             state, fresh = self._area_map_page_state(card, context)
             if state == "unknown":

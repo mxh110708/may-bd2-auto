@@ -1,6 +1,6 @@
 """FPS tools running on this Windows session (Leo 2026-11-04).
 
-「偵測到玩家開啟 fps 工具的時候提醒可能會導致失敗」: these draw an FPS
+「侦测到玩家开启 fps 工具的时候提醒可能会导致失败」: these draw an FPS
 counter (or other numbers) into the game's own picture, cap or generate its
 frames.  The tool reads that picture, so the counter can cover the words it
 reads and a capped or generated frame can make it see a half-drawn page.
@@ -30,7 +30,7 @@ KNOWN: dict[str, str] = {
 }
 
 
-# Under a failed run in 今日报表 and on the results page (Leo 「報表要說明清楚」).
+# Under a failed run in 今日报表 and on the results page (Leo 「报表要说明清楚」).
 FAILED_WITH = "当时开着 FPS 工具（{names}），可能让工具认错画面，关掉再跑试试"
 
 

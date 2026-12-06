@@ -1,10 +1,10 @@
-"""爛装强化分解 through the bag filter (Leo 2026-10-11 「篩選 r sr 出來」,
+"""烂装强化分解 through the bag filter (Leo 2026-10-11 「筛选 r sr 出来」,
 then 「只拆 R/SR」).
 
 The 级别 row is single-select, so R and SR are two passes; worn gear is
 hidden by untick 「查看穿戴中的装备」; the player's filter is put back.
 SR comes as 5★ exclusives too, so an SR candidate is opened; R is not
-(Leo 「點開核對 但r不點開 5星sr不拆」).  Frames: the
+(Leo 「点开核对 但r不点开 5星sr不拆」).  Frames: the
 filter menu on Leo's 4K game (junk-filter-1011-*), at 1080, placed back at
 (420, 200).
 """
@@ -135,7 +135,7 @@ class FakeMenu(BagFilterMixin):
 
 
 class CategoryFilterTest(unittest.TestCase):
-    """Leo 2026-10-11: 「你把分類 點選專用 就不會拆到其他裝了」 - the SR pass
+    """Leo 2026-10-11: 「你把分类 点选专用 就不会拆到其他装了」 - the SR pass
     shows exclusives only; the player's 分类 is put back after."""
 
     def test_the_sr_pass_ticks_exclusive_and_the_restore_unticks_it(self):
@@ -213,7 +213,7 @@ class StubbornCategoryMenu(FakeMenu):
 
 
 class CategoryTickFallbackTest(unittest.TestCase):
-    """Leo 2026-10-11 「你不會又點一次沒點到 或者 沒辨識到 又整個失敗吧」:
+    """Leo 2026-10-11 「你不会又点一次没点到 或者 没辨识到 又整个失败吧」:
     专用 is tapped at most twice; not lit, the SR pass goes on with 级别 SR
     alone (each SR still opened for the 3★/4★ check), and the restore only
     unticks what the tool ticked."""
@@ -443,7 +443,7 @@ class LowGradeRuleTest(unittest.TestCase):
         self.assertFalse(self._junk("名剑飞燕", "SR", "斑鸠", "专用装备"))
 
     def test_5_star_sr_exclusives_go_when_the_player_says_so(self):
-        # Leo 2026-10-11 「讓玩家選擇要不要分解5星角色的SR」: the owner must
+        # Leo 2026-10-11 「让玩家选择要不要分解5星角色的SR」: the owner must
         # still be read on the popup.
         def junk(name, owner):
             item = GearItem(name, "SR", False, False, False, owner_line=owner)
@@ -525,7 +525,7 @@ class RunFlowTest(unittest.TestCase):
         self.assertEqual([], task.judged)
 
     def test_sr_not_switching_after_r_keeps_the_r_done(self):
-        # Leo 「又整個失敗吧」: what was dismantled stays done; no failure.
+        # Leo 「又整个失败吧」: what was dismantled stays done; no failure.
         cells = [(0, c) for c in range(8)]
         task = self._task([cells[:2]])
         task._set_grade_filter = lambda grade: task.sets.append(grade) or grade == "R"
@@ -579,7 +579,7 @@ class RunFlowTest(unittest.TestCase):
 
 
 class FallbackTest(unittest.TestCase):
-    """Leo 2026-10-11 「識別不到的話也要有替代方案」: without a readable or
+    """Leo 2026-10-11 「识别不到的话也要有替代方案」: without a readable or
     switchable filter, the newest-first grid labels decide."""
 
     def _task(self, original):

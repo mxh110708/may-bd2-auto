@@ -99,7 +99,7 @@ def _uses_pyside(module) -> bool:
 
 def quiet_pyside_source_scan() -> bool:
     """打开工具时不让 PySide6 把每个模块的 .py 原始码整份读一遍（Leo 2026-12-04
-    「腳本啟動速度可以再優化嗎」）。
+    「脚本启动速度可以再优化吗」）。
 
     PySide6 6.9 装了一个 import 钩子：每 import 一个模块，就用
     inspect.getsource() 把那个模块的 .py 整份读出来，只为了找有没有 "PySide6"

@@ -39,28 +39,23 @@ class GearItem:
 
 
 def load_exclusive_stars(path: Path = EXCLUSIVE_TABLE) -> dict[str, int]:
-    """Map exclusive item names (Simplified and Traditional) to owner stars."""
+    """Map exclusive item names (Simplified Chinese) to owner stars."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     stars: dict[str, int] = {}
     for row in data["items"]:
-        for key in ("zh_cn", "zh_tw"):
-            if row.get(key):
-                stars[normalize_name(row[key])] = int(row["star"])
+        if row.get("zh_cn"):
+            stars[normalize_name(row["zh_cn"])] = int(row["star"])
     return stars
 
 
 def load_exclusive_owners(path: Path = EXCLUSIVE_TABLE) -> dict[str, frozenset[str]]:
-    """Map exclusive item names (Simplified and Traditional) to the owner's
-    names in both scripts."""
+    """Map exclusive item names (Simplified Chinese) to the owner's name."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     owners: dict[str, frozenset[str]] = {}
     for row in data["items"]:
-        names = frozenset(
-            normalize_name(row[key]) for key in ("character_cn", "character_tw") if row.get(key)
-        )
-        for key in ("zh_cn", "zh_tw"):
-            if row.get(key):
-                owners[normalize_name(row[key])] = names
+        names = frozenset((normalize_name(row["character_cn"]),)) if row.get("character_cn") else frozenset()
+        if row.get("zh_cn"):
+            owners[normalize_name(row["zh_cn"])] = names
     return owners
 
 
@@ -234,7 +229,7 @@ def classify(
     With ``exclusive_owners``, a 3★/4★ UR exclusive is junk only when the
     popup's owner line also names its 3★/4★ owner: a 5★ exclusive shows a
     5★ name there, and an unread line keeps the item (Leo 2026-10-11
-    「點開裝備是五星 一定不要拆」「寧願不拆也不要誤拆」).
+    「点开装备是五星 一定不要拆」「宁愿不拆也不要误拆」).
     """
     if item.equipped:
         return False, "穿戴中"
@@ -265,7 +260,7 @@ def classify(
     return False, f"{item.rarity} 不在规则内"
 
 
-EXCLUSIVE_TEXT = ("专用", "專用")
+EXCLUSIVE_TEXT = ("专用",)
 
 
 def classify_low_grade(
@@ -282,9 +277,9 @@ def classify_low_grade(
     2026-10-11: 翼角头盔 SR of 格兰希特, 名剑飞燕 SR of 斑鸠).  An item is an
     exclusive when its name is on the table or the popup says 专用; such an
     item is junk only as a 3★/4★ exclusive whose owner line names that
-    owner (Leo 「寧願不拆也不要誤拆」).  An SR that is no exclusive is kept.
+    owner (Leo 「宁愿不拆也不要误拆」).  An SR that is no exclusive is kept.
     ``five_star_sr``: the player also lets 5★ characters' exclusives go (Leo
-    2026-10-11 「讓玩家選擇要不要分解5星角色的SR」), still with the owner proven.
+    2026-10-11 「让玩家选择要不要分解5星角色的SR」), still with the owner proven.
     """
     if item.equipped:
         return False, "穿戴中"
@@ -299,7 +294,7 @@ def classify_low_grade(
     exclusive = star is not None or any(word in str(popup_text) for word in EXCLUSIVE_TEXT)
     if not exclusive:
         # An SR is junk only as a proven 3★/4★ exclusive (Leo 2026-10-11 on
-        # his 顶级英雄盔甲: 「他點開沒有寫 3星 專用裝備 … 你怎麼想把它強化拆了」).
+        # his 顶级英雄盔甲: 「他点开没有写 3星 专用装备 … 你怎么想把它强化拆了」).
         if grade == "SR":
             return False, "SR 不是3★/4★角色专用"
         return True, grade

@@ -1,5 +1,5 @@
-"""爛装强化分解: a UR is dismantled only when it is a 3★/4★ exclusive twice
-over (Leo 2026-10-11 「點開裝備是五星 一定不要拆」「寧願不拆也不要誤拆」).
+"""烂装强化分解: a UR is dismantled only when it is a 3★/4★ exclusive twice
+over (Leo 2026-10-11 「点开装备是五星 一定不要拆」「宁愿不拆也不要误拆」).
 
 The item name must be on the 3★/4★ list, and the popup's owner line (the
 star badge and name above 「专用装备」) must name that 3★/4★ owner.  A 5★
@@ -44,7 +44,7 @@ class OwnerRuleTest(unittest.TestCase):
 
     def test_the_owner_named_on_the_popup_allows_the_dismantle(self):
         self.assertTrue(self._junk(_ur("首席勋章", "☆艾玛")))
-        self.assertTrue(self._junk(_ur("首席徽章", "艾瑪")))
+        self.assertTrue(self._junk(_ur("首席徽章", "艾玛")))
 
     def test_a_5_star_name_on_the_popup_keeps_it(self):
         self.assertFalse(self._junk(_ur("首席勋章", "☆悠丝缇亚")))
@@ -59,7 +59,7 @@ class OwnerRuleTest(unittest.TestCase):
 
 
 class TableTest(unittest.TestCase):
-    """The 3★/4★ exclusives are a closed set (Leo 2026-10-11 「就那些 不會再多了」),
+    """The 3★/4★ exclusives are a closed set (Leo 2026-10-11 「就那些 不会再多了」),
     checked against browndust2-db.souseha.com on 2026-10-11."""
 
     def test_23_low_star_exclusives_each_with_both_owner_names(self):

@@ -1,5 +1,5 @@
 """A run that failed goes home and runs once more before it counts as failed
-(Leo 2026-11-05 「你不要一個地方沒辨識到就出錯 明明有很多方法」).  Only for
+(Leo 2026-11-05 「你不要一个地方没辨识到就出错 明明有很多方法」).  Only for
 tasks whose second run cannot spend or dismantle twice."""
 
 import unittest
@@ -118,7 +118,7 @@ class RedoAfterFailureTest(unittest.TestCase):
             flag = cls.failure_retry
             return cls.frozen_retry if flag is None else flag
 
-        # Leo 2026-11-05: 精煉, 製作, 爛裝, 跑商, 救贖之塔 run once more too.
+        # Leo 2026-11-05: 精炼, 制作, 烂装, 跑商, 救赎之塔 run once more too.
         for cls in (AffinityTalkTask, SquareGoddessTask, DailyRefineTask, JunkGearTask,
                     CraftGearTask, MapTradeTask, RedemptionTowerTask):
             self.assertTrue(redoes(cls), cls.__name__)

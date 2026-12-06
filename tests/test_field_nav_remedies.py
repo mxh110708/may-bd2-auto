@@ -1,6 +1,6 @@
 """跑图 navigation steps that gave up after one press now go through the
-remedies of docs/dev-notes/bug-prevention.md (Leo 2026-10-28 「失敗都要有補救機制」
-「在不降低穩定性的前提下 去讓以後出現更少的出錯機會」).
+remedies of docs/dev-notes/bug-prevention.md (Leo 2026-10-28 「失败都要有补救机制」
+「在不降低稳定性的前提下 去让以后出现更少的出错机会」).
 
 Each remedy runs only where the step used to give up, and only while the
 screen the press was made on is still shown, so a step that worked before

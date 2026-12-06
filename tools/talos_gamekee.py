@@ -3,8 +3,8 @@
     python tools/talos_gamekee.py            # fetch, write the records, print a report
     python tools/talos_gamekee.py --check    # fetch and report only, write nothing
 
-Leo 2026-11-19 「我想把塔洛斯戰術教材做成自動化流程 只要這網站更新 這邊就
-照著排軸」: https://www.gamekee.com/zsca2/697611.html (战术教材攻略) is
+Leo 2026-11-19 「我想把塔洛斯战术教材做成自动化流程 只要这网站更新 这边就
+照著排轴」: https://www.gamekee.com/zsca2/697611.html (战术教材攻略) is
 updated every season with one 阵容模拟器 chart per stage.  The charts are
 data, not pictures: each round says who stands on which of the 12 cells,
 who acts with 击退 / 技能 / 普攻 and the order of the left list.  This script
@@ -22,7 +22,7 @@ person to look at.
 Dev tool only (tools/): the shipped tool never goes online.  It runs twice
 a day from .github/workflows/talos-records.yml, which puts changed records
 on a branch with a pull request; they are played once in the desktop clone
-before Leo merges them (Leo 2026-11-19 「等以後抓到新的攻略 你要試跑 才更新」).  A page
+before Leo merges them (Leo 2026-11-19 「等以后抓到新的攻略 你要试跑 才更新」).  A page
 still on the season the shipped records were made for by hand, or a new
 season's heading without charts yet, changes nothing.
 """

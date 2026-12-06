@@ -653,7 +653,7 @@ class NavigatorTest(unittest.TestCase):
         self.assertEqual((340, 175), point)
 
     def test_nav_menu_without_hunting_ground_takes_airin(self):
-        # Leo 2026-09-30: "選單沒有狩獵場 就一律直接傳去艾琳" (chapter 15's menu).
+        # Leo 2026-09-30: "选单没有狩猎场 就一律直接传去艾琳" (chapter 15's menu).
         menu = ["旅馆", "招募", "商店", "艾琳"]
         navigator = self._menu_navigator([menu, menu])
 
@@ -739,8 +739,8 @@ class NavigatorTest(unittest.TestCase):
 
     def test_circle_page_not_opening_is_opened_again_then_falls_back(self):
         # Leo 2026-10-20 (v0.2.2, 第8章): on the circle, the hand was pressed
-        # but no teleport page opened, and the card was skipped there.  「應該
-        # 要確保他打開」: the hand once more, then F; the ≡ menu only after.
+        # but no teleport page opened, and the card was skipped there.  「应该
+        # 要确保他打开」: the hand once more, then F; the ≡ menu only after.
         card = CARD_BY_ID["Q_sp8"]
         missed = NavigationResult(
             False, ScreenState.UNKNOWN, "传送阵交互按钮后未稳定确认direct_teleport"
@@ -840,7 +840,7 @@ class NavigatorTest(unittest.TestCase):
         return navigator, keys
 
     def test_hunting_ground_hand_not_read_presses_f(self):
-        # Leo 2026-10-17 「傳到狩獵場一定會有手勢可以按 沒辨識到就按f」.
+        # Leo 2026-10-17 「传到狩猎场一定会有手势可以按 没辨识到就按f」.
         opened = NavigationResult(
             True, ScreenState.AREA_MAP, map_page_mode=MapPageMode.DIRECT_TELEPORT
         )
@@ -1001,7 +1001,7 @@ class NavigatorTest(unittest.TestCase):
         )
 
     def test_teleport_map_route_never_presses_the_portal_skill(self):
-        # Leo 2026-10-10: 「我是說技能 不要傳送陣」.  Even a perfect portal skill
+        # Leo 2026-10-10: 「我是说技能 不要传送阵」.  Even a perfect portal skill
         # on the bar is not pressed; without the 交互 button the call fails so
         # the caller walks to a circle or uses the ≡ menu.
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
@@ -1967,8 +1967,8 @@ class CollectionPageSeekTest(unittest.TestCase):
 
     def test_q_ep2_safe_zone_is_the_last_page_so_battle_maps_are_left(self):
         # Live 2K 2026-10-15: from 雷瓦汀据点 the right arrow was pressed
-        # twice (~20 s) before going left (Leo 「活動卡帶第2的安全區是第三張地圖
-        # 要切換的時候螢幕不要再點右邊箭頭了」).
+        # twice (~20 s) before going left (Leo 「活动卡带第2的安全区是第三张地图
+        # 要切换的时候萤幕不要再点右边箭头了」).
         card, by_key, pages = self._q_ep2_pages()
         navigator, attempts = self._attempt_navigator(pages, 2)
 
@@ -2160,7 +2160,7 @@ class FieldWaitTest(unittest.TestCase):
         self.assertTrue(self._wait(navigator, clock).success)
 
     def test_a_walk_whose_screen_stands_still_is_a_stall(self):
-        # Leo 2026-10-14 「頂多等8秒到10秒」: the 自动移动中 banner up but the
+        # Leo 2026-10-14 「顶多等8秒到10秒」: the 自动移动中 banner up but the
         # field not moving no longer holds the wait.
         navigator, clock = self._navigator(
             [ScreenState.UNKNOWN] * 1000, moving=True, still=True
@@ -2185,10 +2185,10 @@ class FieldWaitTest(unittest.TestCase):
 
 
 class PatrolCatchTest(unittest.TestCase):
-    """Leo 2026-09-30: "寫程式時也要寫萬一被抓時要如何應對避免卡死" (ch14's 光明监视者).
+    """Leo 2026-09-30: "写程式时也要写万一被抓时要如何应对避免卡死" (ch14's 光明监视者).
 
-    Leo 2026-10-27 「被巡邏抓到就繼續 他會走到目的地 但麻煩的是進入戰鬥」「有些被巡邏
-    抓到只是被傳走 但他會繼續走 有些會進入戰鬥」: a catch is waited out (it used to
+    Leo 2026-10-27 「被巡逻抓到就继续 他会走到目的地 但麻烦的是进入战斗」「有些被巡逻
+    抓到只是被传走 但他会继续走 有些会进入战斗」: a catch is waited out (it used to
     stop the walk and give up), a battle on the way is run from and the walk
     made again."""
 
@@ -2611,8 +2611,8 @@ class LostPressTest(unittest.TestCase):
 class TeleportPageEndTest(unittest.TestCase):
     """Q_ep2 live 2K 2026-10-15: on its last page (the safe zone 雷瓦汀据点)
     the read showed left=True, right=False, yet the right arrow was pressed
-    twice (~20 s) before the seek went left (Leo 2026-10-15 「活動卡帶第2的
-    安全區是第三張地圖 要切換的時候螢幕不要再點右邊箭頭了」)."""
+    twice (~20 s) before the seek went left (Leo 2026-10-15 「活动卡带第2的
+    安全区是第三张地图 要切换的时候萤幕不要再点右边箭头了」)."""
 
     _run = LostPressTest._run
     _page_navigator = LostPressTest._page_navigator

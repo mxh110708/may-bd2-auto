@@ -6,17 +6,17 @@ official_notices.py (the tool on each PC, and tools/fetch_official_costumes.py)
 and by character_files.py; nothing here goes online.
 
 - The zh-tw maintenance notice names every pickup costume in one fixed
-  sentence, ``N) <服裝><角色>的服裝和<角色>的專用裝備…將出現在本次Pickup中``
+  sentence, ``N) <服装><角色>的服装和<角色>的专用装备…将出现在本次Pickup中``
   (17 notices 2026-02..10 checked, 49/49).  A costume the list lacks, of a
   character it knows, is added as *temporary*: names only, no portrait,
-  skill or SP.  Reruns (【復刻】) and characters the list lacks are left out.
+  skill or SP.  Reruns (【复刻】) and characters the list lacks are left out.
 - The other four languages' notices are separate posts in their own
   wording; their names are taken where the same costume can be found, else
   left empty (the page then shows the zh-tw name).
 - When souseha lists a new costume for that character, its entry replaces
   the temporary one and the old id is kept as an alias, so saves made in
   between still find it (2 of 49 official names differ from souseha's,
-  e.g. 客棧暖陽 / 客棧的陽光, so names alone can't be trusted).
+  e.g. 客栈暖阳 / 客栈的阳光, so names alone can't be trusted).
 """
 
 from __future__ import annotations
@@ -31,14 +31,14 @@ LANGS = ("zh_tw", "zh_cn", "en", "ja", "ko")
 # the official site's locales for the five languages
 LOCALES = {"zh_tw": "zh-tw", "zh_cn": "zh-cn", "en": "en-us", "ja": "ja-jp", "ko": "ko-kr"}
 
-MAINTENANCE = re.compile(r"定期維護|維護更新|維護和更新")
-NOT_MAINTENANCE = re.compile(r"補償|延長|完成|無維護|結束")
+MAINTENANCE = re.compile(r"定期维护|维护更新|维护和更新")
+NOT_MAINTENANCE = re.compile(r"补偿|延长|完成|无维护|结束")
 PICKUP = re.compile(
-    r"\d\)\s*([^0-9)]{2,40}?)的服裝(?:和[^的]{1,12}的專用裝備)?[^。]{0,30}?"
-    r"(?:將出現在本次|Pickup|PICK UP)"
+    r"\d\)\s*([^0-9)]{2,40}?)的服装(?:和[^的]{1,12}的专用装备)?[^。]{0,30}?"
+    r"(?:将出现在本次|Pickup|PICK UP)"
 )
 TAG = re.compile(r"[【\[][^】\]]*[】\]]")
-RERUN = re.compile(r"復刻|复刻")
+RERUN = re.compile(r"复刻")
 NOTICE_DAYS = 21  # a maintenance notice older than this is not looked at
 SOUSEHA_AHEAD_DAYS = 7  # souseha added a costume this close to the notice: it has it
 
@@ -52,7 +52,7 @@ def is_maintenance(subject: str) -> bool:
 
 
 def pickups(content: str) -> list[tuple[str, bool]]:
-    """The pickup costumes a zh-tw notice names: (服裝+角色 name, is a rerun)."""
+    """The pickup costumes a zh-tw notice names: (服装+角色 name, is a rerun)."""
     found = []
     for match in PICKUP.finditer(content or ""):
         full = match.group(1).strip()
@@ -63,7 +63,7 @@ def pickups(content: str) -> list[tuple[str, bool]]:
 
 
 def split_name(full: str, characters: list[dict]) -> tuple[dict, str] | None:
-    """(character entry, costume name) for '殘破木乃伊涅肯達莉亞': the longest
+    """(character entry, costume name) for '残破木乃伊涅肯达莉亚': the longest
     character name it ends with.  None when no character fits."""
     fits = [
         entry
@@ -78,7 +78,7 @@ def split_name(full: str, characters: list[dict]) -> tuple[dict, str] | None:
     return entry, full[: -len(entry["name_zh_tw"])].strip()
 
 
-SAME_NAME = 0.75  # 潛藏之夢 / 潛藏的夢: one costume written two ways
+SAME_NAME = 0.75  # 潜藏之梦 / 潜藏的梦: one costume written two ways
 
 
 def known_costume(entry: dict, name: str) -> bool:
@@ -205,7 +205,7 @@ def add_from_notice(
     simplify=lambda text: text,
 ) -> list[str]:
     """Add the costumes a zh-tw maintenance notice announces and the list
-    lacks; returns what was added ('角色 服裝') and, prefixed '?', what was
+    lacks; returns what was added ('角色 服装') and, prefixed '?', what was
     named but left out (a character the list lacks)."""
     report = []
     characters = data.get("characters") or []

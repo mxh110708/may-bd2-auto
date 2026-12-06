@@ -88,7 +88,7 @@ COOKING_RESULT_ROI = (
     660 / FHD_1080.width,
     575 / FHD_1080.height,
 )
-# 「製作中.. 6%」 under the chef-hat ring in the middle of a detail page while
+# 「制作中.. 6%」 under the chef-hat ring in the middle of a detail page while
 # a batch cooks (2K clone 2026-11-19 rec_141412 / rec_141418).
 COOKING_PROGRESS_ROI = (
     820 / FHD_1080.width,
@@ -100,7 +100,7 @@ COOKING_PROGRESS_ROI = (
 # 14:14:09.9, still there 12.6, gone by 18).  Past this since 开始, a bar
 # with the earlier count is the new one (a quick batch of the same size).
 COOKING_EARLIER_BAR_HOLD_SECONDS = 8.0
-COOKING_IN_PROGRESS_PATTERN = re.compile(r"[制製]作中|\d{1,3}\s*%")
+COOKING_IN_PROGRESS_PATTERN = re.compile(r"制作中|\d{1,3}\s*%")
 COOKING_BACK_ROI = (
     120 / FHD_1080.width,
     10 / FHD_1080.height,
@@ -116,7 +116,7 @@ COOKING_TEXT_CHARACTER_COVERAGE = 0.75
 COOKING_PAGE_TIMEOUT = 10.0
 COOKING_START_TIMEOUT = 6.0
 # The cooking animation may run this long while it moves; a screen still
-# for STUCK_SECONDS ends the wait sooner (Leo 2026-10-14 「頂多等8秒到10秒」).
+# for STUCK_SECONDS ends the wait sooner (Leo 2026-10-14 「顶多等8秒到10秒」).
 COOKING_COMPLETION_TIMEOUT = 40.0
 # 切换技能组2后等待 UI 稳定、点击制作料理技能的识别窗口、
 # 以及点击数量选项后的停顿。
@@ -146,7 +146,7 @@ COOKING_MAX_FIXED_POINT = (480, 588)
 # page) failed the whole phase; after this long with the pre-click screen
 # still read on 2 frames the same press is repeated once.
 COOKING_RECLICK_AFTER = 3.0
-# One batch makes 10000 at most (Leo 2026-11-10 「料理有一次做10000個的上限」):
+# One batch makes 10000 at most (Leo 2026-11-10 「料理有一次做10000个的上限」):
 # a dish whose card is still bright after a batch is cooked again.  The screen
 # decides when to stop; this only ends a loop that should never happen.
 COOKING_BATCH_LIMIT = 60
@@ -380,7 +380,7 @@ class CookingFlowMixin:
         """额外料理 the player left ticked, once the 2026-11-19 update sells them.
 
         Before that the old sale table still sells their ingredients (Leo
-        2026-11-10 「賣的部分先維持舊的直到19號」), so they are not cooked yet.
+        2026-11-10 「卖的部分先维持旧的直到19号」), so they are not cooked yet.
         """
 
         try:
@@ -397,8 +397,8 @@ class CookingFlowMixin:
 
     def _selected_cooking_recipes(self) -> tuple[str, ...]:
         # Each group is cooked in the order the player ticked its dishes (a
-        # player 2026-12-01 「按照自己点的顺序」, Leo 「按照分類 一樣最上面那塊先
-        # 只是可以在分類中微調」): the groups keep their order (regular dishes,
+        # player 2026-12-01 「按照自己点的顺序」, Leo 「按照分类 一样最上面那块先
+        # 只是可以在分类中微调」): the groups keep their order (regular dishes,
         # 5 星料理, 街头烤鸡肉串 last, then 额外料理), only the dishes inside
         # one move.  The page saves a ticked dish at the end of its list; the
         # default lists and every list saved before are in the old order.
@@ -949,7 +949,7 @@ class CookingFlowMixin:
         return ""
 
     def _cooking_progress(self, frame, recipe: str) -> str:
-        """「製作中.. N%」 as read (normalized), "" when it does not show."""
+        """「制作中.. N%」 as read (normalized), "" when it does not show."""
         text = normalize_text(
             self.vision.simplify(
                 self.vision.ocr_text(
@@ -963,7 +963,7 @@ class CookingFlowMixin:
         return text if COOKING_IN_PROGRESS_PATTERN.search(text) else ""
 
     def _cooking_in_progress(self, frame, recipe: str) -> bool:
-        """「製作中.. N%」 shows: this batch is still cooking."""
+        """「制作中.. N%」 shows: this batch is still cooking."""
         return bool(self._cooking_progress(frame, recipe))
 
     def _wait_for_cooking_result(self, recipe: str, timeout: float, *, earlier_bar: str = ""):
@@ -972,7 +972,7 @@ class CookingFlowMixin:
         Two checks, either one keeps waiting (2K 2026-11-19, two 10000
         batches): the bar is the one already on screen before 开始 (same
         count, not gone since, at most COOKING_EARLIER_BAR_HOLD_SECONDS), or
-        「製作中」 still shows.  返回 does nothing while a batch cooks.
+        「制作中」 still shows.  返回 does nothing while a batch cooks.
         """
         started = monotonic()
         end_at = started + max(0.0, timeout)
@@ -987,7 +987,7 @@ class CookingFlowMixin:
             stuck = still.still_for(frame, monotonic()) >= STUCK_SECONDS
             if stuck:
                 # A big batch cooks longer than STUCK_SECONDS and only the
-                # small 「製作中.. N%」 changes: the picture looks still
+                # small 「制作中.. N%」 changes: the picture looks still
                 # (player v0.4.3 1080p 2026-11-19: 巧克力面包 given up after
                 # 10 s, 返回 then ignored because it still cooked).  A new
                 # percentage is the game working: keep waiting, up to timeout.
@@ -1071,8 +1071,8 @@ class CookingFlowMixin:
     def _escape_cooking_page(self, still_shown, seen: str) -> bool:
         """Esc once while the page still shows after its 返回 presses.
 
-        Step 4 of docs/dev-notes/bug-prevention.md (Leo 「關不掉 就按ESC做
-        備案」): Esc steps back one page wherever 返回 is, also when the 返回
+        Step 4 of docs/dev-notes/bug-prevention.md (Leo 「关不掉 就按ESC做
+        备案」): Esc steps back one page wherever 返回 is, also when the 返回
         template did not match and the fixed point missed.  Only while the
         page is read on two frames: Esc on the field opens the game's quit
         dialog.

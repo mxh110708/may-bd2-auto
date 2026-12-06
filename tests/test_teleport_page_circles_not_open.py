@@ -4,11 +4,11 @@ card, each 「…的传送页上未识别到传送阵」.  The report's teleport
 an activated circle has: they were not yet opened in the player's game, and
 every chapter's town was reached while its battle maps were not.
 
-Opening them is the player's part (Leo 2026-11-15 「沒開是用戶的問題 改成說:
-疑似未開齊地圖傳送陣 … 提示用戶就好了」): the card is still skipped, and the
+Opening them is the player's part (Leo 2026-11-15 「没开是用户的问题 改成说:
+疑似未开齐地图传送阵 … 提示用户就好了」): the card is still skipped, and the
 message says so in those words.
 
-Player on bilibili 2026-11-20 (Leo 「傳送門沒開 要說」): 跑图 still said only
+Player on bilibili 2026-11-20 (Leo 「传送门没开 要说」): 跑图 still said only
 「跑图部分流程未完成」 with no reason, and the player found the unopened
 circles himself.  The words now also lead the card's skip note, the 问题摘要's
 「停在」, the run's 状态 line (the run log row) and a 一键日常 row, in 简中 and
@@ -34,7 +34,6 @@ from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.navigator_sandbox import CIRCLES_NOT_OPEN, circles_not_open_message
 from src.tasks.map_trade.vision import Vision
 from src.tasks.MapCollectionTask import MapCollectionTask
-from src.ui.traditional import to_traditional
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures/map_trade"
 # The report's own small picture of the page (287x161), brought to 1080p.
@@ -73,7 +72,7 @@ class CirclesNotOpenTest(unittest.TestCase):
         self.assertEqual((), _navigator(frame)._teleport_map_teleports(frame))
 
     def test_an_activated_circle_is_still_found(self):
-        # Leo's 繁中 client (移動魔法陣, 戰鬥Ⅱ 盜賊的祕密基地): the circle is
+        # Leo's 繁中 client (移动魔法阵, 战斗Ⅱ 盗贼的秘密基地): the circle is
         # found by its look, in either language; no hint there.
         frame = cv2.imread(str(OPEN_PAGE))
         self.assertEqual(1, len(_navigator(frame)._teleport_map_teleports(frame)))
@@ -231,16 +230,6 @@ class CirclesNotOpenReachThePlayerTest(unittest.TestCase):
     def test_without_a_message_the_status_stays_as_before(self):
         statuses, _problems = self._phase_run("")
         self.assertEqual("跑图部分流程未完成。", statuses["状态"])
-
-    def test_traditional_chinese_players_read_it_in_their_words(self):
-        # The app set to 繁中 shows these lines through OpenCC (s2twp).
-        _, result = self._skipped_run()
-        statuses, _problems = self._phase_run(result.message)
-        shown = to_traditional(statuses["状态"])
-        self.assertIn("疑似未開齊地圖傳送陣", shown)
-        self.assertIn("跑圖部分流程未完成", shown)
-        self.assertIn("請先在遊戲裡走到那張圖開啟傳送陣", to_traditional(result.message))
-        self.assertIn("盧戈森林深處的傳送頁上沒有可用的傳送陣", to_traditional(circles_not_open_message("卢戈森林深处")))
 
 
 if __name__ == "__main__":

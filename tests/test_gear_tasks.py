@@ -36,7 +36,7 @@ class RefineSelectionTest(unittest.TestCase):
         )
 
     def test_18_to_20_are_chosen_first(self):
-        # Leo 2026-10-11 「可以請程式先優先抓 18 19 20這三個」: 20 at (1, 4)
+        # Leo 2026-10-11 「可以请程式先优先抓 18 19 20这三个」: 20 at (1, 4)
         # before the 22 at (1, 1) that comes first in the grid.
         self.assertEqual((1, 4, 20), refine_candidate(badge_cells(self.LIVE)))
         self.assertEqual((1, 1, 22), refine_candidate([(0, 0, 24), (1, 1, 22), (2, 0, 12)]))

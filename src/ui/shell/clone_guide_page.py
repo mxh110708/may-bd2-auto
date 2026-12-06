@@ -1,7 +1,7 @@
 """桌面分身: what this PC needs, how to go in, and what to do when it fails.
 
-Leo 2026-10-14 「綜合之前遇到的桌面分身問題 這樣能引導解答就好」「甚至你左邊
-側邊欄多一個好看的教學」: players got stuck on the password (PIN, Microsoft
+Leo 2026-10-14 「综合之前遇到的桌面分身问题 这样能引导解答就好」「甚至你左边
+侧边栏多一个好看的教学」: players got stuck on the password (PIN, Microsoft
 account), on Windows Hello, on the 远程桌面服务, on an antivirus deleting the
 clone program and on 516.  The top card checks this PC and offers the same
 fixes as the 在桌面分身跑 button; the questions below give the steps.

@@ -52,7 +52,7 @@ PURPLE_STAR_LOW = (130, 70, 110)
 PURPLE_STAR_HIGH = (158, 255, 255)
 PURPLE_STAR_SHARE = 0.08
 # The refine page's single 精炼 pill starts with a yellow lightning icon (Leo
-# 2026-10-11 「第二張圖也可以認雷電圖案」); 连续精炼 has a white gear.  Used only
+# 2026-10-11 「第二张图也可以认雷电图案」); 连续精炼 has a white gear.  Used only
 # to find the button when its text is not read; the press keeps its checks.
 REFINE_LIGHTNING_TEMPLATE = (
     Path(__file__).resolve().parents[2]
@@ -66,8 +66,8 @@ REFINE_LIGHTNING_YELLOW_HIGH = (40, 255, 255)
 # bag's own bottom row (一键强化 at y 1045).  The popup grows with its stat
 # lines: on Leo's frames the buttons sit at y 717-752, on a player's (v0.1.19,
 # 1080p, 2026-10-11, 基本能力 + three 属性 lines) at 762-796, below the old
-# (1150, 700, 320, 70), which read nothing three times.  Leo: 「只要辨別到
-# 精煉就可了吧」 - 精炼 is pressed wherever it is read (no other text in the
+# (1150, 700, 320, 70), which read nothing three times.  Leo: 「只要辨别到
+# 精炼就可了吧」 - 精炼 is pressed wherever it is read (no other text in the
 # popup is exactly 精炼; 7 frames checked).
 DETAIL_BUTTONS_ROI = (450, 280, 1150, 620)
 CONTINUOUS_REFINE_TEXT = "连续精炼"
@@ -129,7 +129,7 @@ def refine_candidate(
     """First cell (row-major) whose refine value is a real number below 24.
 
     Leo 2026-10-05: pick one below 24 on the first try.  Leo 2026-10-11:
-    「可以請程式先優先抓 18 19 20這三個」 - a number in the bottom-right badge
+    「可以请程式先优先抓 18 19 20这三个」 - a number in the bottom-right badge
     means fully enhanced (refinable); blank or 「+N」 means not.  So 18-20
     come first, then other two-digit reads (10-23); a lone digit is often a
     cut-off 2x ("22" read as "2", "24" as "4") or a 「+N」 read without its
@@ -212,7 +212,7 @@ def refine_lightning_point(frame) -> tuple[float, float] | None:
 def purple_badges(frame) -> set[tuple[int, int]]:
     """Cells whose refine badge is the purple star of 18-20.
 
-    Leo 2026-10-11: 「18 19 20 底都是紫色」「數字加上優先認紫色」.  Measured on
+    Leo 2026-10-11: 「18 19 20 底都是紫色」「数字加上优先认紫色」.  Measured on
     his 4K bag (2026-10-11): the star's arms are about 0.2-0.35 purple on
     every 18/19/20 and 0.00 on 9, 12, 21, 22, 24 and on blank cells; the
     digits in the middle are left out.
@@ -266,10 +266,10 @@ SINGLE_REFINE_PATTERN = re.compile(r"^精炼[^一-鿿]*$")
 # grid is another item (row 5, column 6).
 POPUP_KEYWORDS = ("精炼", "强化", "穿戴", "卸除", "基本能力", "属性", "自定义标记")
 # A cell press whose popup does not show is pressed once more (Leo
-# 2026-10-13 「按東西沒反應一定要補按吧」); opening an item costs nothing.
+# 2026-10-13 「按东西没反应一定要补按吧」); opening an item costs nothing.
 CELL_PRESS_ATTEMPTS = 2
 # Items whose popup would not open at all before 每日精炼 gives up (Leo
-# 2026-10-14 「最多試3件 各點2次」).
+# 2026-10-14 「最多试3件 各点2次」).
 REFINE_NO_POPUP_PROBES = 3
 # Where an open popup covers the grid (1080 px; the popup spans x 470-1450,
 # y 280-830), left of the character art that moves on its own.  A second
@@ -335,7 +335,7 @@ def plain_refine_box(boxes: list):
 
 class DailyRefineTask(_ClaimTaskBase):
     claim_log_name = "refine"
-    # Leo 2026-11-05 「精煉 製作 爛裝跑商 救贖之塔 這些你就重作沒關係 資源量微乎其微」:
+    # Leo 2026-11-05 「精炼 制作 烂装跑商 救赎之塔 这些你就重作没关系 资源量微乎其微」:
     # a failed or frozen run goes home and runs once more, like the others.
     frozen_retry = True
 

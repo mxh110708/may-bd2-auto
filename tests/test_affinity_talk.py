@@ -64,7 +64,7 @@ class ListPageTest(unittest.TestCase):
 
     def test_remaining_talks(self):
         self.assertEqual(screen.read_remaining("? 今日剩余谈心次数|3"), 3)
-        self.assertEqual(screen.read_remaining("今日剩余談心次數 | 0"), 0)
+        self.assertEqual(screen.read_remaining("今日剩余谈心次数 | 0"), 0)
         self.assertIsNone(screen.read_remaining("亲密度增益"))
 
     def test_real_list_page(self):
@@ -147,15 +147,14 @@ class DetailPageTest(unittest.TestCase):
         )
 
     def test_locked_lv15_on_the_traditional_client(self):
-        # 繁中 2K clone 2026-11-25: 「完成服裝潛能解放後即解鎖下一等級」, not the
+        # 繁中 2K clone 2026-11-25: 「完成服装潜能解放后即解锁下一等级」, not the
         # 简中 「完成服装潜力释放后解锁下一级」; it was read as not locked.
-        from src.utils.game_text import to_tool_text
 
         path = FIXTURES / "detail_lv15_locked_tw_1080p.jpg"
         header = real_reference_boxes(path, screen.DETAIL_HEADER_ROI)
         button = real_reference_boxes(path, screen.DETAIL_TALK_BUTTON_ROI)
         for found in header + button:
-            found.name = to_tool_text(found.name, True)
+            found.name = found.name
         detail = screen.parse_detail(header, " ".join(b.name for b in button))
         self.assertEqual(
             (detail.key, detail.level, detail.record, detail.daily, detail.locked),
@@ -163,7 +162,7 @@ class DetailPageTest(unittest.TestCase):
         )
 
     def test_lock_line_words_of_both_clients(self):
-        for line in ("完成服装潜力释放后解锁下一级", "完成服裝潛能解放後即解鎖下一等級"):
+        for line in ("完成服装潜力释放后解锁下一级", "完成服装潜能解放后即解锁下一等级"):
             detail = screen.parse_detail(
                 [box("露比雅", 926, 110), box("沙漠之刺", 926, 140), box("LV.15", 930, 180),
                  box(line, 1120, 215), box("谈心记录 4/15", 926, 255)],
@@ -610,7 +609,7 @@ class KeyboardFirstTest(unittest.TestCase):
 
 
 class ReadingSafetyTest(unittest.TestCase):
-    """Leo 2026-10-21 「主要辨識不要有問題 不要又甚麼數字沒辯到」."""
+    """Leo 2026-10-21 「主要辨识不要有问题 不要又甚么数字没辩到」."""
 
     def test_level_digits_read_as_letters(self):
         self.assertEqual(screen.read_level("❤LV.2O(0%)"), 20)
@@ -683,7 +682,7 @@ class ChoiceLayoutTest(unittest.TestCase):
         # count as buttons because the costume's bank has them (v0.3.2 rule).
         from src.tasks.AffinityTalkTask import choice_line, stacked_choices
 
-        known = answers.short_answers(answers.find_costume("回歸偶像", "尤里"))
+        known = answers.short_answers(answers.find_costume("回归偶像", "尤里"))
         lines = [box("冬天", 932, 472, 56, 30), box("夏天", 932, 576, 56, 30), box("Q", 1500, 300, 20, 20)]
         found = stacked_choices([b for b in lines if choice_line(b, known)])
         self.assertEqual([b.name for b in found], ["冬天", "夏天"])
@@ -985,7 +984,7 @@ class NotOwnedTest(unittest.TestCase):
 
 
 class UnownedLabelTest(unittest.TestCase):
-    """Leo 2026-10-28 「看到未擁有就不要點 純浪費時間」: a player's v0.2.15
+    """Leo 2026-10-28 「看到未拥有就不要点 纯浪费时间」: a player's v0.2.15
     summary showed 暗黑圣女 pressed twice and waited on, though the list
     marks it 「未拥有」 (greyed, still 「LV.1 (0%)」)."""
 
@@ -1033,7 +1032,7 @@ class UnownedLabelTest(unittest.TestCase):
         toast = "未拥有穿戴该服装的角色，拥有后即可进行谈心。"
         self.assertFalse(screen.unowned_label(toast))
         self.assertTrue(screen.unowned_toast(toast))
-        self.assertTrue(screen.unowned_label("未擁有"))
+        self.assertTrue(screen.unowned_label("未拥有"))
         boxes = [box(toast, 600, 230, 500, 24), box("白色猫咪", 181, 311), box("鲁", 188, 339),
                  box("LV.10(0%)", 184, 357)]
         self.assertTrue(screen.parse_cards(boxes)[0].owned)

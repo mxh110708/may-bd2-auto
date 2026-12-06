@@ -4,29 +4,29 @@ Leo 2026-11-06 (thread 设计自动推主线功能): 推主线 is a state, not a
 from 主页.  The player is somewhere in the main story; while the state is
 on, each look at the screen is answered with one press:
 
-- 「劇情對話 你只要認f2就好 這是優先度最高的」: the story's top-right row
+- 「剧情对话 你只要认f2就好 这是优先度最高的」: the story's top-right row
   (log F1, skip F2, auto F3) → F2;
-- the 「跳過對話」 dialog F2 opens → Enter (its 確認 says ENTER OR SPACE);
-- 「快速進行任務是普通難度通關後才有 如果有 就優先按這個」: the field's
-  「快速進行任務」 → click it; it opens the chapter's step list;
-- the step list: 「就點右下角自動進行」, then the REWARD popup (「點擊畫面
-  將回到上一個畫面」) → tap; a battle step turns the button into 「戰鬥」 →
+- the 「跳过对话」 dialog F2 opens → Enter (its 确认 says ENTER OR SPACE);
+- 「快速进行任务是普通难度通关后才有 如果有 就优先按这个」: the field's
+  「快速进行任务」 → click it; it opens the chapter's step list;
+- the step list: 「就点右下角自动进行」, then the REWARD popup (「点击画面
+  将回到上一个画面」) → tap; a battle step turns the button into 「战斗」 →
   click it;
-- 「右上角有引導 有e就可以按e尋路」: the top-right 主線 quest with its E key
-  → E (only while the character stands; 「自動移動中：主線任務」 = walking);
-- a battle: 「戰鬥那邊我決定不要按自動戰鬥 讓玩家去操作」 → nothing, the
-  player fights; 「打完 結算畫面就enter」 → Enter on VICTORY / 離開;
-- 「打輸就停下來」: DEFEAT → the state ends;
-- a difficulty cleared: the 冒險指南 book (普通/困難/超困難, 「可進行」 on the next
-  one) → 「前往遊戲卡帶收藏集」 (Space or Enter), and on the shelf the cartridge
-  marked 遊戲中 → back in the field, quest 「開始超困難難度」 (Leo 「讓程式推完
-  同卡帶的三個難度」; live 4K 2026-11-07).  The book with all three 完成 ends it;
-- 「黑底旁白 這不一定 有時候也會有動畫…總之就是按enter」: anything else
+- 「右上角有引导 有e就可以按e寻路」: the top-right 主线 quest with its E key
+  → E (only while the character stands; 「自动移动中：主线任务」 = walking);
+- a battle: 「战斗那边我决定不要按自动战斗 让玩家去操作」 → nothing, the
+  player fights; 「打完 结算画面就enter」 → Enter on VICTORY / 离开;
+- 「打输就停下来」: DEFEAT → the state ends;
+- a difficulty cleared: the 冒险指南 book (普通/困难/超困难, 「可进行」 on the next
+  one) → 「前往游戏卡带收藏集」 (Space or Enter), and on the shelf the cartridge
+  marked 游戏中 → back in the field, quest 「开始超困难难度」 (Leo 「让程式推完
+  同卡带的三个难度」; live 4K 2026-11-07).  The book with all three 完成 ends it;
+- 「黑底旁白 这不一定 有时候也会有动画…总之就是按enter」: anything else
   → Enter now and then.  Black narration without the F1/F2/F3 row is a line
   of story (its ◇ or its lines in the middle): Enter line after line (player
   2026-12-04 「黑色背景纯文字的画面的时候，会卡住不动」).
 
-Each screen is told by any one of its cues (Leo 2026-11-06 「這點很重要」:
+Each screen is told by any one of its cues (Leo 2026-11-06 「这点很重要」:
 an extra cue only ever helps).  Cues come from Leo's 4K recording
 (.local-dev/story-rec-1106/story_235850.mp4, 2560x1440, game in 繁中) and
 his screenshots (/mnt/project-files/main-story-1106/leo-shots/).
@@ -78,37 +78,34 @@ SKIP_ICON_ABOVE_CAP = 46
 # The other caps of the row (OCR reads 「F1」 or 「F3」 when 「F2」 is lost).
 SKIP_CAP_FROM_F2 = {"F1": -122, "F3": 118}
 
-# The 「跳過對話」 dialog (title, 「是否結束故事觀賞？」, 取消 ESC / 確認 ENTER OR SPACE).
-SKIP_DIALOG_WORDS = ("跳過對話", "跳过对话", "是否結束故事觀賞", "是否结束故事观赏", "結束故事觀賞", "结束故事观赏")
+# The 「跳过对话」 dialog (title, 「是否结束故事观赏？」, 取消 ESC / 确认 ENTER OR SPACE).
+SKIP_DIALOG_WORDS = ("跳过对话", "是否结束故事观赏", "结束故事观赏")
 SKIP_DIALOG_BOX = (500, 120, 1420, 940)
-CONFIRM_WORDS = ("確認", "确认")
+CONFIRM_WORDS = ("确认",)
 
-# The field's quest, top right: 「◆ Ⅱ 主線」 over 「E 前往賭場入口」, the
-# 「快速進行任務」 pill under them (after 普通 is cleared, Leo).
+# The field's quest, top right: 「◆ Ⅱ 主线」 over 「E 前往赌场入口」, the
+# 「快速进行任务」 pill under them (after 普通 is cleared, Leo).
 QUEST_BOX = (1500, 110, 1920, 250)
 # 简中 words it differently: 「进行快速探索」 (live 2026-11-07, 第13章).
-QUICK_WORDS = ("快速進行任務", "快速进行任务", "进行快速探索", "進行快速探索")
+QUICK_WORDS = ("快速进行任务", "进行快速探索")
 # E with quick mode open can ask first: 「进行快速探索 … 是否前往快速探索界面？」,
 # 取消 / 立刻前往.
 QUICK_ASK_BOX = (500, 250, 1420, 800)
-QUICK_ASK_WORDS = ("快速探索", "快速进行", "快速進行")
+QUICK_ASK_WORDS = ("快速探索", "快速进行")
 QUICK_ASK_GO_WORDS = ("立刻前往", "立即前往")
 QUICK_ASK_CANCEL_WORDS = ("取消",)
 # A chapter played to its end: the quest line turns into 「再次挑战主线任务」, and
 # E on it asks 「再次挑战任务 … 是否要再次挑战任务?」.  That is the player's choice
-# (Leo 「重開主線不寫進程式」): the state ends here.
+# (Leo 「重开主线不写进程式」): the state ends here.
 # Esc on the field can open the game's own menu: its leaving words are never
 # answered with Enter or a click, only Esc again.
-EXIT_WORDS = (
-    "退出游戏", "退出遊戲", "结束游戏", "結束遊戲", "离开游戏", "離開遊戲",
-    "返回标题", "返回標題", "回到标题", "回到標題", "返回登录", "返回登入",
-)
+EXIT_WORDS = ("退出游戏", "结束游戏", "离开游戏", "返回标题", "回到标题", "返回登录", "返回登入")
 # An NPC's 天赋技能 menu (对话 / 偷窃 …): Enter or a click could pick a talent, so
 # Esc only.  Its corner only: story lines and quests say these words too.
-TALENT_WORDS = ("天赋技能", "天賦技能", "偷窃", "偷竊")
+TALENT_WORDS = ("天赋技能", "偷窃")
 TALENT_BOX = (60, 640, 560, 1040)
-CHAPTER_DONE_WORDS = ("再次挑战主线任务", "再次挑戰主線任務", "再次挑战任务", "再次挑戰任務")
-MAIN_MARK = "主"  # 主線 / 主线, often read cut: 「主」「主系」「Ⅲ主」
+CHAPTER_DONE_WORDS = ("再次挑战主线任务", "再次挑战任务")
+MAIN_MARK = "主"  # 主线 / 主线, often read cut: 「主」「主系」「Ⅲ主」
 E_KEY = "e"
 # The quest line's text, right of the E cap (the last way when E does nothing).
 QUEST_LINE_FROM_E = (70, 0)
@@ -116,16 +113,16 @@ QUEST_LINE_POINT = (1640, 165)
 
 # E on a step the game cannot walk to (第1章 「使用新鲜食材烹饪」): a banner says
 # 「无法自动进行的探索。」 and only 快速进行任务 or the player gets past it.
-NO_AUTO_WORDS = ("无法自动进行", "無法自動進行")
+NO_AUTO_WORDS = ("无法自动进行",)
 # E on a step whose spot the party already stands on: this banner and no more
 # (第2章 「解除魔力屏障」: the orbs are broken by hand).
-ARRIVED_WORDS = ("已完成自动移动", "已完成自動移動")
+ARRIVED_WORDS = ("已完成自动移动",)
 
-# Walking to the quest by itself: 「自動移動中：主線任務」 with a round ✕ under it.
-WALK_WORDS = ("自動移動中", "自动移动中")
+# Walking to the quest by itself: 「自动移动中：主线任务」 with a round ✕ under it.
+WALK_WORDS = ("自动移动中",)
 WALK_CANCEL_BELOW = 72
 WALK_CANCEL_POINT = (960, 985)
-# Whether the party really walks (Leo 「顯示移動中但是卡住了」「畫面有這種一直在動的
+# Whether the party really walks (Leo 「显示移动中但是卡住了」「画面有这种一直在动的
 # 陷阱」: a magic circle and the quest line's marquee keep the whole picture
 # moving).  Either cue says walking.  Looks 0.6 s apart in the recording, 62
 # walking / 61 standing: minimap mean diff walking 9.7+ (1.5 and 2.7 at the two
@@ -141,9 +138,9 @@ TILES_WALKING = 0.6
 TILE_GRID = (16, 9)
 TILE_SIZE = 120
 
-# The prompt over a quest NPC (Leo's frame 2026-11-07 「這時候要按一下f」): a white
+# The prompt over a quest NPC (Leo's frame 2026-11-07 「这时候要按一下f」): a white
 # 「F」 key cap, right of it a dark pill with a gold diamond and the action.  It
-# moves with the NPC.  The 「已完成自動移動」 banner says nothing about it (Leo).
+# moves with the NPC.  The 「已完成自动移动」 banner says nothing about it (Leo).
 # The gold decides: any NPC nearby shows the same cap and pill with a grey
 # talk icon and its name (live 第13章 「F 华特波尔长老」), which is no quest step.
 PROMPT_SCENE = (150, 120, 1650, 900)
@@ -172,7 +169,7 @@ PROMPT_PILL_FROM_CAP = 95
 F_BUTTON_PICTURE = ("f_button_bang.png", (1385, 855, 1440, 915), False, 0.8)
 F_BUTTON_POINT = (1411, 888)
 
-# A line of story waiting for Enter (Leo 「這是對話的時候才這樣」), in any of
+# A line of story waiting for Enter (Leo 「这是对话的时候才这样」), in any of
 # three looks: the black band at the bottom of a scene, black narration, a
 # cream speech bubble over the speaker (it moves with them).
 DIALOG_LINE_BOX = (300, 860, 1620, 990)
@@ -184,74 +181,66 @@ DIALOG_POINT = (960, 950)
 # 画面的时候，会卡住不动」, Leo's frame 5-story-black-text.png): white lines in the
 # middle of a black screen.  Its ◇ is the picture cue (DIALOG_WHITE_MIN); the
 # lines are the other one, any one is enough.  Every line's centre sits near
-# the middle: a dark dialog's buttons (重新挑戰: 取消 / 從上一回合開始 / 從最初開始)
+# the middle: a dark dialog's buttons (重新挑战: 取消 / 从上一回合开始 / 从最初开始)
 # stand apart, and their words are left out too.
 NARRATION_BOX = (240, 200, 1680, 900)
 NARRATION_CENTRE_GAP = 220
 NARRATION_MAX_LINES = 8
-NARRATION_NOT_WORDS = (
-    "确认", "確認", "确定", "確定", "取消", "购买", "購買", "消耗", "钻石", "鑽石", "重新挑战", "重新挑戰",
-)
+NARRATION_NOT_WORDS = ("确认", "确定", "取消", "购买", "消耗", "钻石", "重新挑战")
 # Narration is written in words (繁中 or 简中); the BROWN DUST II logo on black,
 # read 「BROWNDUSII」 (2K cartridge loading), is not.
 NARRATION_WORD = re.compile(r"[\u4e00-\u9fff]")
 NARRATION_POINT = (960, 540)
 NARRATION_WHY = "黑底旁白"
 NARRATION_LINES = (250, 900, 300, 1620)  # y1, y2, x1, x2: where its lines change
-# A short new line (「拿下勝利。」) moves the small copy 0.37, under the 1.0 a line
+# A short new line (「拿下胜利。」) moves the small copy 0.37, under the 1.0 a line
 # needs elsewhere; on black every changed letter pixel counts instead.
 NARRATION_PIXEL_DIFF = 80
 NARRATION_NEW_PIXELS = 300
 
-# The chapter's step list (quick mode): 「前往當前任務」 bottom left,
-# 「可獲得的獎勵」 right; the bottom-right pill says 自動進行 or 戰鬥.
-LIST_WORDS = (
-    "前往當前任務", "前往当前任务", "可獲得的獎勵", "可获得的奖励", "建議戰鬥力", "建议战斗力", "目前戰鬥力", "目前战斗力",
-    # 简中 (live 2026-11-07): 前往当前探索, 当前战斗力, 推荐战斗力.
-    "前往当前探索", "前往當前探索", "当前战斗力", "當前戰鬥力", "推荐战斗力", "推薦戰鬥力",
-)
+# The chapter's step list (quick mode): 「前往当前任务」 bottom left,
+# 「可获得的奖励」 right; the bottom-right pill says 自动进行 or 战斗.
+LIST_WORDS = ("前往当前任务", "可获得的奖励", "建议战斗力", "目前战斗力", "前往当前探索", "当前战斗力", "推荐战斗力")
 LIST_PILL_BOX = (1520, 980, 1920, 1080)
-# 繁中 「自動進行」 reaches the task as 自动战斗: the 繁中 word table maps it to
+# 繁中 「自动进行」 reaches the task as 自动战斗: the 繁中 word table maps it to
 # the 简中 battle toggle's word (11-19 check).  Only read inside the pill.
-AUTO_GO_WORDS = ("自動進行", "自动进行", "自动战斗")
-LIST_BATTLE_WORDS = ("戰鬥", "战斗")
-# Its REWARD popup: 「點擊畫面將回到上一個畫面。」 under the row of rewards.
-# 繁中 「點擊畫面將回到上一個畫面」 reaches the task as 「点击画面即可返回」, the
+AUTO_GO_WORDS = ("自动进行", "自动战斗")
+LIST_BATTLE_WORDS = ("战斗",)
+# Its REWARD popup: 「点击画面将回到上一个画面。」 under the row of rewards.
+# 繁中 「点击画面将回到上一个画面」 reaches the task as 「点击画面即可返回」, the
 # 简中 client's own line (word table, live 2026-10-23); 「点击画面将回到…」 is
 # only the literal form.
-REWARD_TAP_WORDS = (
-    "點擊畫面將回到上一個畫面", "点击画面将回到上一个画面", "回到上一個畫面", "回到上一个画面", "点击画面即可返回",
-)
+REWARD_TAP_WORDS = ("点击画面将回到上一个画面", "回到上一个画面", "点击画面即可返回")
 REWARD_TAP_POINT = (960, 990)
 
-# A difficulty cleared: the 冒險指南 book, its one button bottom right
+# A difficulty cleared: the 冒险指南 book, its one button bottom right
 # (with 「SPACE OR ENTER」 under it, read as FIELD before this).
-BOOK_WORDS = ("冒險指南", "冒险指南")
-BOOK_NEXT_WORDS = ("可進行", "可进行")
+BOOK_WORDS = ("冒险指南",)
+BOOK_NEXT_WORDS = ("可进行",)
 BOOK_DONE_WORD = "完成"
 DIFFICULTIES = 3
 ALL_DONE = "三个难度都完成"
-# Short on purpose: live OCR read the title 「遊戲卡带收藏集？」.
+# Short on purpose: live OCR read the title 「游戏卡带收藏集？」.
 SHELF_WORDS = ("收藏集", "珍藏集")
 BOOK_GO_BOX = (1400, 920, 1920, 1080)
 BOOK_GO_POINT = (1650, 991)
-# The shelf: its title top left; only the cartridge marked 遊戲中 is ever
-# pressed (「不要自己進下一章」), never the shelf's cursor or any other one.
+# The shelf: its title top left; only the cartridge marked 游戏中 is ever
+# pressed (「不要自己进下一章」), never the shelf's cursor or any other one.
 SHELF_TITLE_BOX = (150, 0, 800, 100)
-PLAYING_WORDS = ("遊戲中", "游戏中")
+PLAYING_WORDS = ("游戏中",)
 SHELF_BOX = (100, 100, 1860, 1040)
 # The label sits low on the cartridge's picture; press the picture's middle.
 CARTRIDGE_FROM_PLAYING = (-3, -29)
 
 # A battle and its end.
-BATTLE_WORDS = ("自動戰鬥中", "自动战斗中", "自動戰鬥結束", "自动战斗结束", "结束自动战斗", "結束自動戰鬥", "battleready")
+BATTLE_WORDS = ("自动战斗中", "自动战斗结束", "结束自动战斗", "battleready")
 # The SP counter under the battle (「SP 3/20 ?」), shown with auto on or off:
-# a battle the player plays by hand has no 自動戰鬥 words.
+# a battle the player plays by hand has no 自动战斗 words.
 SP_PATTERN = re.compile(r"sp\d{1,2}/\d{1,2}")  # 不是次数：只用来认出战斗画面，不读数
 SP_COUNT = re.compile(r"\d{1,2}/\d{1,2}")  # 不是次数：只比前后有没有变
 SP_BOX = (500, 1030, 1200, 1080)
 RESULT_WORDS = ("missioncompleted", "victory")
-LEAVE_WORDS = ("離開", "离开")
+LEAVE_WORDS = ("离开",)
 # 「TURN.1 BATTLE」 bottom right: the battle waits for the player's first turn.
 TURN_BOX = (1500, 930, 1920, 1080)
 TURN_ONE_PATTERN = re.compile(r"turn\.?[1il|](?!\d)")  # 不是次数：只看还是不是第一回合
@@ -262,7 +251,7 @@ DEFEAT_WORDS = ("defeat",)
 
 # 主页's words in either language (home_confirmation has simplified ones
 # only, so on a 繁中 game its check stays quiet): two groups of these is 主页.
-HOME_GROUPS = (("我的小屋",), ("格鲁talk", "格魯talk"), ("街机游戏", "街機遊戲"), ("抽抽乐", "抽抽樂"))
+HOME_GROUPS = (("我的小屋",), ("格鲁talk",), ("街机游戏",), ("抽抽乐",))
 HOME_GROUPS_LEAST = 2
 
 # Loading: NOW LOADING bottom right, the BROWN DUST II logo on black.
@@ -294,7 +283,7 @@ class Kind(Enum):
     DIALOG = "对话"  # Enter, line after line (no F2 row on this kind)
     FIELD = "场地（没有主线引导）"  # wait, then stop
     BOOK = "冒险指南"  # Enter (next difficulty) or the end
-    SHELF = "游戏卡带收藏集"  # click the cartridge marked 遊戲中
+    SHELF = "游戏卡带收藏集"  # click the cartridge marked 游戏中
     OTHER = "其他画面"  # Enter
 
 
@@ -375,20 +364,20 @@ def skip_row(frame_1080: np.ndarray) -> tuple[bool, tuple[int, int], str]:
     return False, point, f"跳过图示 {score:.2f} / 键帽 {keys:.2f}"
 
 
-# More pictures, looked at before any text (Leo 2026-11-06 「要頻繁辨識 最好
-# 是連 圖像的一起要可以辨識」).  name: (file, search box, white-only?, least
+# More pictures, looked at before any text (Leo 2026-11-06 「要频繁辨识 最好
+# 是连 图像的一起要可以辨识」).  name: (file, search box, white-only?, least
 # score).  Scores on the 334 recording frames:
-# - the 跳過對話 dialog's key caps 「ESC」 / 「ENTER OR SPACE」 (tall or short card): dialog 1.00,
+# - the 跳过对话 dialog's key caps 「ESC」 / 「ENTER OR SPACE」 (tall or short card): dialog 1.00,
 #   others at most 0.36;
-# - the 「快速進行任務」 pill: field frames 0.84-0.97, no other frame over 0.5;
-# - the 「✕ 自動戰鬥結束 / ESC」 pill: battle 0.96+, the result screen's 離開
+# - the 「快速进行任务」 pill: field frames 0.84-0.97, no other frame over 0.5;
+# - the 「✕ 自动战斗结束 / ESC」 pill: battle 0.96+, the result screen's 离开
 #   pill 0.82 (so 0.9);
-# - the quest's 「E」 key cap (Leo 2026-11-06 「自動尋路的那個e 應該也可以當作
-#   一個辨識點」), cut from the live 4K field: cap on screen 0.75-1.00 (the
-#   lowest over the roulette table), fading under a 開始/完成 banner 0.50-0.70,
+# - the quest's 「E」 key cap (Leo 2026-11-06 「自动寻路的那个e 应该也可以当作
+#   一个辨识点」), cut from the live 4K field: cap on screen 0.75-1.00 (the
+#   lowest over the roulette table), fading under a 开始/完成 banner 0.50-0.70,
 #   no cap at most 0.48 (167 recording frames);
 # - the ◇ under a line of story without the F1/F2/F3 row, or on black narration
-#   (Leo 2026-11-07 「這就是我說的按enter的時候」): on it 0.73-0.97, others at most
+#   (Leo 2026-11-07 「这就是我说的按enter的时候」): on it 0.73-0.97, others at most
 #   0.58 (896 frames).  The ◇ is grey, not white: 203 at its brightest in Leo's
 #   4K frame, so over 200 only 7% of it was left, and 2% darker (1080p, 720p,
 #   another screen) read 0.00 (player 2026-12-04, black narration stuck).  Cut at
@@ -413,7 +402,7 @@ PICTURES = {
 # The same pill in another language, any one counts.
 MORE_PICTURES = {Kind.QUICK: (("quick_pill_cn.png", (1500, 150, 1920, 280), False, 0.75),)}
 TURN_ONE_PICTURE = ("turn1_pill.png", (1550, 930, 1880, 1060), False, 0.92)
-# 遊戲中 is gold over the cartridge's own art, so only its gold pixels count:
+# 游戏中 is gold over the cartridge's own art, so only its gold pixels count:
 # the label 0.58-1.00 (JPEG copy, original), anywhere else on the shelf 0.29.
 # The OCR did not read it on the live shelf, so the gold bar under the
 # cartridge (white on every other one) is the second cue.
@@ -472,7 +461,7 @@ def _gold(part: np.ndarray) -> np.ndarray:
 
 
 def playing_point(frame_1080: np.ndarray, boxes) -> tuple[int, int] | None:
-    """The cartridge marked 遊戲中 on the shelf, None when it is not seen."""
+    """The cartridge marked 游戏中 on the shelf, None when it is not seen."""
     label = _find(boxes, PLAYING_WORDS, SHELF_BOX)
     centre = _centre(label) if label is not None else _gold_centre(frame_1080, PLAYING_PICTURE, PLAYING_MIN)
     if centre is not None:
@@ -510,7 +499,7 @@ def _quest_icon_beside(frame_1080: np.ndarray, x: int, y: int) -> bool:
 
 def prompt_point(frame_1080: np.ndarray, boxes) -> tuple[tuple[int, int], str] | None:
     """(a point on its pill, the cue) when the F prompt shows, else None.
-    By its look only: the action's words are never stored (Leo 「記不完」), and
+    By its look only: the action's words are never stored (Leo 「记不完」), and
     the gold is what tells it from any NPC's name prompt."""
     for key in boxes or ():
         if _name(key) != "f" or not _inside(key, PROMPT_SCENE):
@@ -682,7 +671,7 @@ def _read_book(frame_1080: np.ndarray, boxes, text: str) -> Reading | None:
     if go is None and not seen and title is None:
         return None
     where = _centre(go) if go is not None else point or BOOK_GO_POINT
-    # All three 完成 and nothing 可進行: the cartridge is finished.  Anything
+    # All three 完成 and nothing 可进行: the cartridge is finished.  Anything
     # short of that reads as "go on": the shelf only ever returns to this cartridge.
     finished = text.count(BOOK_DONE_WORD) >= DIFFICULTIES and not any(
         normalize_ocr_text(word) in text for word in BOOK_NEXT_WORDS
@@ -698,7 +687,7 @@ def _read_shelf(frame_1080: np.ndarray, boxes) -> Reading | None:
     return Reading(Kind.SHELF, playing_point(frame_1080, boxes), title.name if title else f"收藏集标题 {score:.2f}")
 
 
-# The 跳過對話 dialog's 確認 sits right of its ENTER OR SPACE cap's centre
+# The 跳过对话 dialog's 确认 sits right of its ENTER OR SPACE cap's centre
 # line, above it (key caps template: ESC left, ENTER OR SPACE right).
 DIALOG_CONFIRM_FROM_KEYS = (70, -29)
 
@@ -770,7 +759,7 @@ def read(frame_1080: np.ndarray, boxes) -> Reading:
     boxes = list(boxes or ())
     text = _text(boxes)
 
-    # The skip dialog first: its card also says 主線 and the scene's row may
+    # The skip dialog first: its card also says 主线 and the scene's row may
     # still show behind it.
     pictured = read_pictures(frame_1080)
     if pictured is not None and pictured.kind != Kind.BATTLE:
@@ -860,7 +849,7 @@ def read(frame_1080: np.ndarray, boxes) -> Reading:
         x, y = _centre(walking)
         return Reading(Kind.WALKING, (x, y + WALK_CANCEL_BELOW), "自动移动中")
 
-    # Before 快速進行任務: Leo pressed F here with the pill showing too.
+    # Before 快速进行任务: Leo pressed F here with the pill showing too.
     prompt = prompt_point(frame_1080, boxes)
     if prompt is not None:
         return Reading(Kind.PROMPT, prompt[0], prompt[1])
@@ -919,7 +908,7 @@ def arrived(boxes) -> bool:
 
 
 def quick_point(frame_1080: np.ndarray, boxes) -> tuple[int, int] | None:
-    """The 「快速進行任務」 pill, by its words or its picture."""
+    """The 「快速进行任务」 pill, by its words or its picture."""
     quick = _find(boxes, QUICK_WORDS, QUEST_BOX)
     if quick is not None:
         return _centre(quick)

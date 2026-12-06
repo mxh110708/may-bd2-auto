@@ -20,7 +20,6 @@ from src.tasks.claim_page import (
     find_red_badges,
 )
 from src.tasks.task_vision_mixin import REFERENCE_HEIGHT
-from src.utils.chinese import to_simplified
 from src.utils.ocr_utils import keyword_match_count
 
 # Shared left-hand tab positions on the mail and mission pages.
@@ -143,8 +142,8 @@ class MailRewardTask(_ClaimTaskBase):
         return True
 
 
-# Leo 2026-12-03 「可以在結尾的時候 你再打開一次每日結算來確認」, 「任務獎勵也
-# 包含在每日結算的一鍵領取裡面」: 任务奖励 runs last in 一键日常, so its visit
+# Leo 2026-12-03 「可以在结尾的时候 你再打开一次每日结算来确认」, 「任务奖励也
+# 包含在每日结算的一键领取里面」: 任务奖励 runs last in 一键日常, so its visit
 # to 每日结算 presses 一键进行 once more (what lit up during the run: missions,
 # more 营业额, the 末日之书 / 恶魔城 battles' 游戏内容奖励), then any of these
 # rows still lit.  The hunts have no count set by then, so nothing is spent.
@@ -159,8 +158,8 @@ SETTLE_AGAIN_ROWS = (
 
 
 class MissionRewardTask(daily_settle.DailySettleMixin, _ClaimTaskBase):
-    """每日结算's 任务奖励 row (game update 2026-12-03, Leo 「任務獎勵也可以在每日
-    結算裡面領吧」): one 领取 there takes the daily and weekly mission rewards.
+    """每日结算's 任务奖励 row (game update 2026-12-03, Leo 「任务奖励也可以在每日
+    结算里面领吧」): one 领取 there takes the daily and weekly mission rewards.
     The old 任务 page is the way back when that row is not on the page."""
 
     claim_log_name = "mission"
@@ -375,7 +374,7 @@ class PassRewardTask(_ClaimTaskBase):
             center = (float(box.y) + float(box.height) / 2) * sy
             gap = center - badge_y
             if 0 <= gap <= 100 and (best_gap is None or gap < best_gap):
-                best, best_gap = to_simplified(str(getattr(box, "name", ""))), gap
+                best, best_gap = str(getattr(box, "name", "")), gap
         return best
 
     def _claim_badged_pass(self, key: str, badge_y: int) -> bool:
@@ -450,22 +449,22 @@ class PassRewardTask(_ClaimTaskBase):
 
 
 # 人气投票 (5th anniversary character vote, 2026-12-03 to about 12-30): Leo
-# 12-03 「多一個限時日常 … 只要點領取就好」.  Home right column icon → vote
+# 12-03 「多一个限时日常 … 只要点领取就好」.  Home right column icon → vote
 # page → 投票券任务 → 全部领取.  Measured on Leo's 4K 繁中 frames (12-03),
 # in 1080p reference coordinates.
 VOTE_ENTRY_ROI = (1430, 220, 470, 280)
-VOTE_ENTRY_KEYWORDS = ("人气投票", "人氣投票")
+VOTE_ENTRY_KEYWORDS = ("人气投票",)
 # The icon sits above its label.
 VOTE_ICON_ABOVE_LABEL = 40
 # The vote page has no title top-left (only 帮助): its four buttons along the
 # bottom say it is open.
 VOTE_PAGE_BUTTONS_ROI = (540, 945, 840, 100)
 VOTE_PAGE_KEYWORDS = ("投票券任务", "总排名", "荣誉殿堂")
-VOTE_MISSIONS_KEYWORDS = ("投票券任务", "投票券任務")
+VOTE_MISSIONS_KEYWORDS = ("投票券任务",)
 # The 投票券任务 popup: title, then 取消 / 全部领取 at its foot.
 VOTE_POPUP_TITLE_ROI = (680, 205, 560, 75)
 VOTE_POPUP_FOOT_ROI = (700, 775, 620, 80)
-VOTE_CLAIM_BUTTON = ClaimButton((960, 775, 360, 80), ("全部领取", "全部領取"))
+VOTE_CLAIM_BUTTON = ClaimButton((960, 775, 360, 80), ("全部领取",))
 VOTE_CANCEL_KEYWORDS = ("取消",)
 VOTE_BACK_POINT = (130, 72)
 # The 投票券任务 button's word, when OCR misses it.
@@ -475,8 +474,8 @@ VOTE_MISSIONS_POINT = (1275, 973)
 def vote_entry_point(boxes: list) -> tuple[int, int] | None:
     """The 人气投票 icon above its label, from reference boxes; None when no label."""
     for box in boxes:
-        text = to_simplified(str(getattr(box, "name", "")))
-        if any(to_simplified(word) in text for word in VOTE_ENTRY_KEYWORDS):
+        text = str(getattr(box, "name", ""))
+        if any(word in text for word in VOTE_ENTRY_KEYWORDS):
             x = round(float(box.x) + float(box.width) / 2)
             y = round(float(box.y) - VOTE_ICON_ABOVE_LABEL)
             return x, max(0, y)

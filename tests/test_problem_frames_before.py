@@ -1,5 +1,5 @@
 """问题摘要 keeps a few small frames of the seconds before a problem
-(差異化點子 8, Leo 2026-10-10 「做8」)."""
+(差异化点子 8, Leo 2026-10-10 「做8」)."""
 
 import logging
 import tempfile

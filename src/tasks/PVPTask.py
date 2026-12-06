@@ -204,7 +204,7 @@ PVP_REPEAT_ICON_REFERENCE_ROI = (110, 135, 450, 190)
 PVP_REPEAT_CARD_REFERENCE_ROI = (1630, 935, 200, 60)
 PVP_REPEAT_ICON_PATTERNS = [r"重复战斗", r"反复战斗", r"自动战斗"]
 # The 一键日常 report row says how far the background battles got (Leo
-# 2026-12-05 「報表出來時還沒打完 報表要寫進度」「鏡中之戰 17/20 類似這樣」).
+# 2026-12-05 「报表出来时还没打完 报表要写进度」「镜中之战 17/20 类似这样」).
 PVP_REPORT_ROW = "自动PVP"
 PVP_REPORT_PREFIX = "后台战斗"
 # Looking for 主页 with the icon after 开始战斗 (the PVP exit loading only
@@ -220,7 +220,7 @@ PVP_REPEAT_RESULT_SECONDS = 5.0
 # 正在进行 is read or the battle keeps the screen moving it is running, not
 # stuck, and the wait goes on until neither is seen for
 # PVP_BATTLE_STUCK_SECONDS, up to CAP_FACTOR times the base (Leo 2026-10-14
-# 「頂多等8秒到10秒」: a result that does not come was waited for 90 s and
+# 「顶多等8秒到10秒」: a result that does not come was waited for 90 s and
 # more, and 正在进行 had to be gone 15 s).
 PVP_RESULT_MIN_WAIT_SECONDS = 90.0
 PVP_BATTLE_STUCK_SECONDS = STUCK_SECONDS
@@ -229,9 +229,9 @@ PVP_BATTLE_STUCK_SECONDS = STUCK_SECONDS
 # instead of waiting out the stuck limit (player report 2026-11-01 23:00).
 PVP_SERVER_ERROR_STILL_SECONDS = 2.0
 # Season settlement before a battle (繁中 4K, Leo 2026-11-08 Sunday): a press
-# on the pre-battle screen opens nothing; the game floats 「賽季結算時無法確認。」
+# on the pre-battle screen opens nothing; the game floats 「赛季结算时无法确认。」
 # at the top middle for a moment, and the season box at the top left reads
-# 「結束」.  Either one, seen only when the press opened nothing, means the
+# 「结束」.  Either one, seen only when the press opened nothing, means the
 # season is settling: 镜中之战 is skipped, not failed.  Reference 1920×1080.
 PVP_SEASON_SETTLING_TOAST_ROI = (480, 100, 960, 300)
 PVP_SEASON_SETTLING_TOAST_WORDS = ("赛季结算",)
@@ -244,7 +244,7 @@ PVP_RESULT_WAIT_CAP_FACTOR = 2.0
 # is up but misread: its ✕ is pressed before looking for 离开.
 PVP_RESULT_PARTIAL_MATCHES = 2
 PVP_RESULT_CLOSE_AFTER_SECONDS = 1.5
-# 繁中 writes 目前於1次之中進行1次 (no 正在): 2K clone 2026-11-03 the start
+# 繁中 writes 目前于1次之中进行1次 (no 正在): 2K clone 2026-11-03 the start
 # went unseen and waited out the fallback.
 PVP_BATTLE_ONGOING_PATTERN = r"正在进行|之中进行"
 # Only the cocktail/AP shortage counts; a stray 不足 anywhere on screen
@@ -269,7 +269,7 @@ PVP_CARD_REPRESSES = 2
 # After a battle the 赛季奖励 page can cover the hub (first hub visit after the
 # Monday reset, player report 2026-10-12, v0.1.24): it is tapped away there.
 # When its 点击画面即可返回 line is not read, the tap goes to the blank spot
-# that line sits on (Leo 「不會點掉就點空白處」).
+# that line sits on (Leo 「不会点掉就点空白处」).
 PVP_REWARD_PAGE_BLANK_REFERENCE_POINT = (1271, 837)
 PVP_REWARD_PAGE_MAX_TAPS = 3
 # A frame with any of these is a dialog, never a reward page to tap away.
@@ -285,11 +285,11 @@ PVP_CLICK_VERIFY_ATTEMPTS = 3
 STAGE_MOVE_CLICK = "鼠标点击舞台"
 STAGE_MOVE_WASD = "键盘WASD走到舞台"
 STAGE_MOVE_OPTIONS = [STAGE_MOVE_CLICK, STAGE_MOVE_WASD]
-# Leo 2026-11-06 「點了畫面沒動代表用戶設定錯誤 程式可以自動執行另外一種移動方式
-# 且在結算報表提醒」: the chosen way left the screen as it was, the other way got
+# Leo 2026-11-06 「点了画面没动代表用户设定错误 程式可以自动执行另外一种移动方式
+# 且在结算报表提醒」: the chosen way left the screen as it was, the other way got
 # there.  Said in the report (镜中之战、末日之书、救赎之塔).
 # Only this way round: a game set to click-to-move still takes WASD (Leo
-# 2026-11-06 「反過來不用 因為遊戲設定成點擊地板的話 其實是吃的到WASD的」).
+# 2026-11-06 「反过来不用 因为游戏设定成点击地板的话 其实是吃的到WASD的」).
 MOVE_MODE_NOTES = {
     STAGE_MOVE_WASD: "点了画面没动，改用 WASD 才走到。移动方式可能设错了，请到「设置 → 移动方式」改成 WASD",
 }
@@ -363,7 +363,7 @@ BATTLE_COUNT_MAX = "MAX"
 BATTLE_COUNT_OPTIONS = [BATTLE_COUNT_MAX, *(str(count) for count in range(1, 41))]
 PVP_MAX_ROUNDS = 12
 # Free Blood Cocktails a day: 倍数 x 场数 never asks for more (Leo 2026-10-05:
-# 預設40倍 1場，兩個值相乘不可以超出40，不可以花到付費雞尾酒).
+# 预设40倍 1场，两个值相乘不可以超出40，不可以花到付费鸡尾酒).
 FREE_COCKTAILS_PER_DAY = 40
 
 
@@ -704,7 +704,7 @@ class PVPTask(BaseBD2Task):
 
         A press the game swallowed is tried once more, only after 主页 is
         confirmed again; when both clicks were swallowed the game's own P
-        key is the last try (Leo 2026-10-13 「p如果還沒按到 也可以點快捷鍵」).
+        key is the last try (Leo 2026-10-13 「p如果还没按到 也可以点快捷键」).
         Anything else on screen stops here.
         """
         for attempt in range(1, HOME_CARTRIDGE_MACHINE_ATTEMPTS + 1):
@@ -714,7 +714,7 @@ class PVPTask(BaseBD2Task):
             if self._home_machine_keycaps_steady():
                 self.info_set("当前阶段", "点击主页卡带机（P）")
             else:
-                # Leo: 「如果識別不穩時 也可以按畫面上固定位置右下角那一大塊」.
+                # Leo: 「如果识别不稳时 也可以按画面上固定位置右下角那一大块」.
                 self.info_set("当前阶段", "卡带机按键没认稳，按右下角固定位置")
                 self.log_info("镜中之战：主页卡带机的 P 按键没连续认到，改按右下角卡带机的固定位置。")
             self._click_reference(*HOME_CARTRIDGE_MACHINE_POINT, after_sleep=0.0)  # 不用确认：循环两次，没反应改按 P
@@ -736,7 +736,7 @@ class PVPTask(BaseBD2Task):
 
         Only the key cap is read, never the card art inside the machine,
         which follows the recent card.  F (返回战场) is not a cue: Leo 10-11
-        「認p就好 f上面是直接返回卡帶」.
+        「认p就好 f上面是直接返回卡带」.
         """
         steady = 0
         for _read in range(HOME_KEYCAP_READS):
@@ -931,7 +931,7 @@ class PVPTask(BaseBD2Task):
     def _wait_for_cartridge_home(self, interval: float = 0.35) -> bool:
         self.info_set("当前阶段", "确认主页")
         # Home may still be loading (back from PVP or a field): a load wait
-        # (Leo 2026-10-15 「你單純等載入怎麼可以改成只等10秒」).
+        # (Leo 2026-10-15 「你单纯等载入怎么可以改成只等10秒」).
         wait = load_wait(
             monotonic(), float(self.config.get("主页确认等待秒数", 10.0)), before=scene_at_press(self)
         )
@@ -987,11 +987,11 @@ class PVPTask(BaseBD2Task):
         """Handle every PVP entry special page before accepting the PVP hub.
 
         The PVP field comes after a loading screen: a load wait (Leo
-        2026-10-15 「你單純等載入怎麼可以改成只等10秒」), see load_wait."""
+        2026-10-15 「你单纯等载入怎么可以改成只等10秒」), see load_wait."""
         wait = load_wait(monotonic(), timeout, before=scene_at_press(self))
         handled: set[str] = set()
         # Each page is pressed twice at most: the second is the remedy for a
-        # press the game dropped (Leo 2026-11-02 「說了10次以上」).
+        # press the game dropped (Leo 2026-11-02 「说了10次以上」).
         presses: dict[str, int] = {}
         pressed_at: dict[str, float] = {}
         action_count = 0
@@ -1096,8 +1096,8 @@ class PVPTask(BaseBD2Task):
         # characters that follow the player after login are around, and they
         # stand on the stage until it is pressed (Leo, 2026-10-03).  Since the
         # 2026-12-03 game update 派遣 is handed out by 每日结算 and the hub
-        # no longer has to wait for them (Leo 12-04 「現在鏡中之戰已經不用等
-        # 小精靈了」): the old 5 s stand and the blind F + 1 s are gone.  Only
+        # no longer has to wait for them (Leo 12-04 「现在镜中之战已经不用等
+        # 小精灵了」): the old 5 s stand and the blind F + 1 s are gone.  Only
         # what is seen at once is sent away (the F "!", else a crowd of head
         # balloons gets F once), so an old crowd still cannot block the stage.
         self.clear_followers_in_way()
@@ -1126,7 +1126,7 @@ class PVPTask(BaseBD2Task):
         """Second way to find the stage for players who move by mouse: its
         red top's shape (stage_walk.find_stage), when the stage picture is
         not matched (BUG-20260908-04: the template's thin strip missed).
-        Leo 2026-11-05 「記得滑鼠移動的也要做好」."""
+        Leo 2026-11-05 「记得滑鼠移动的也要做好」."""
         if self._pre_battle_visible():
             self.info_set("PVP 舞台", "已在战前画面")
             return True
@@ -1196,7 +1196,7 @@ class PVPTask(BaseBD2Task):
         The camera keeps the character centred, so the stage's screen offset is
         the distance still to walk; each step is re-planned from a new frame.
         Both keys toward the stage are held together (W+D walks the straight
-        line, Leo 11-18 「根據人物和舞台位置去調整方向鍵」); when two-key
+        line, Leo 11-18 「根据人物和舞台位置去调整方向键」); when two-key
         steps are seen to move the view along one axis only, the walk goes
         back to one key at a time.
 
@@ -1852,8 +1852,8 @@ class PVPTask(BaseBD2Task):
         return yellow_ratio
 
     def _ensure_background_mode(self) -> bool:
-        """Turn 背景模式 on before 开始战斗 (Leo 2026-12-05 「現在鏡中之戰要用
-        這個背景模式」).  True once it reads on.
+        """Turn 背景模式 on before 开始战斗 (Leo 2026-12-05 「现在镜中之战要用
+        这个背景模式」).  True once it reads on.
 
         The switch is pressed only where its row (「背景模式」 or its 说明) is
         read, at most once (same rule as 仅使用免费): an already-on switch is
@@ -2308,7 +2308,7 @@ class PVPTask(BaseBD2Task):
             problems.append("仅使用免费鲜血鸡尾酒未开启")
         # Which number and what was read go into the message (player v0.2.11
         # 2026-10-24: 「读不到每场消耗、场数或免费鸡尾酒数」 could not say which).
-        # The reason, not just 「读不到」 (Leo 2026-10-24 「錯誤要寫原因」).
+        # The reason, not just 「读不到」 (Leo 2026-10-24 「错误要写原因」).
         unread = []
         if cost is None:
             start_text = " | ".join(t for t in getattr(self, "_start_cost_texts", ()) or () if t)
@@ -2595,7 +2595,7 @@ class PVPTask(BaseBD2Task):
             self.sleep(0.5)
 
     def _background_started(self, multiplier: int) -> bool:
-        """Leo 2026-12-05 「按下背景模式然後戰鬥後就可以放著不管進行下個動作了」:
+        """Leo 2026-12-05 「按下背景模式然后战斗后就可以放著不管进行下个动作了」:
         the battles go on at 主页, so 镜中之战 is done here; the result is
         opened later (finish_background_battle)."""
         battles = getattr(self, "_verified_battles", None)
@@ -2661,8 +2661,8 @@ class PVPTask(BaseBD2Task):
 
     def _repeat_result_patterns(self) -> list[str]:
         # 简中 (live 2026-12-05): 反复战斗结果 胜利分2667 已完成3次的战斗。
-        # 攻击战绩 积分变化 斗魂奖牌总获得量; 繁中: 重複戰鬥結果 積分2610 …
-        # 攻擊戰績 積分變化 鬥志的獎牌總獲得量.
+        # 攻击战绩 积分变化 斗魂奖牌总获得量; 繁中: 重复战斗结果 积分2610 …
+        # 攻击战绩 积分变化 斗志的奖牌总获得量.
         return [
             r"反复战斗结果",
             r"胜利分",
@@ -2682,7 +2682,7 @@ class PVPTask(BaseBD2Task):
 
     def _open_repeat_result(self, repeat: RepeatState) -> bool:
         """Press the finished 重复战斗 icon, then the result's ✕ (Leo
-        2026-12-05 「打完後會顯示完成」「點下後會顯示結果」)."""
+        2026-12-05 「打完后会显示完成」「点下后会显示结果」)."""
         self.info_set("当前阶段", "打开后台战斗结果")
         self.log_info(f"镜中之战：主页显示{repeat.words()}，点开看结果再关掉。")
         opened = self.press_and_confirm(
@@ -2722,7 +2722,7 @@ class PVPTask(BaseBD2Task):
     def finish_background_battle(self, why: str = "") -> bool:
         """一键日常 calls this before 领取任务奖励 and at its end: one look at
         主页, and the result is opened only when the icon says 完成 (Leo
-        2026-12-05 「要看到完成才點開 不然都不用管」).  Nothing is waited for.
+        2026-12-05 「要看到完成才点开 不然都不用管」).  Nothing is waited for.
         True when nothing is left."""
         if not getattr(self, "background_pending", False):
             return True
@@ -2753,7 +2753,7 @@ class PVPTask(BaseBD2Task):
         return False
 
     def _season_settling_toast(self, frame) -> bool:
-        """「賽季結算時無法確認。」 floating at the top middle (one look)."""
+        """「赛季结算时无法确认。」 floating at the top middle (one look)."""
         if frame is None:
             return False
         text = self._ocr_text(
@@ -2767,7 +2767,7 @@ class PVPTask(BaseBD2Task):
 
     def _season_ended_shown(self) -> bool:
         """The press opened nothing: the toast may have faded, so look for
-        it once more, then for 「結束」 in the season box at the top left."""
+        it once more, then for 「结束」 in the season box at the top left."""
         frame = self.capture_frame()
         if frame is None:
             return False
@@ -2797,8 +2797,8 @@ class PVPTask(BaseBD2Task):
     def _close_server_error(self, frame=None):
         """Close a server notice (「当前并非赛季。，error:100019」) with its
         确认, the only button on it.  Returns the notice, or None when none is
-        on screen.  Leo 2026-11-02: 「看到這種 就確認 然後退出 且要和用戶說賽季
-        結算無法進行鏡中之戰」."""
+        on screen.  Leo 2026-11-02: 「看到这种 就确认 然后退出 且要和用户说赛季
+        结算无法进行镜中之战」."""
         frame = self.capture_frame() if frame is None else frame
         if frame is None:
             return None
@@ -2881,7 +2881,7 @@ class PVPTask(BaseBD2Task):
 
     def _click_leave_button(self) -> bool:
         # The result page comes after the battle ends: a load wait (Leo
-        # 2026-10-15 「你單純等載入怎麼可以改成只等10秒」).
+        # 2026-10-15 「你单纯等载入怎么可以改成只等10秒」).
         # The result is itself an overlay this step reads: no popup closing.
         wait = load_wait(
             monotonic(), self._load_seconds("PVP 离开等待秒数"), before=scene_at_press(self), popups=False
@@ -3212,7 +3212,7 @@ class PVPTask(BaseBD2Task):
 
     def _wait_for_home(self, timeout: float, interval: float = 0.5) -> bool:
         # The PVP exit loading does not count towards ``timeout``, up to
-        # LOADING_MAX_SECONDS (Leo 2026-10-15 「你單純等載入怎麼可以改成只等
+        # LOADING_MAX_SECONDS (Leo 2026-10-15 「你单纯等载入怎么可以改成只等
         # 10秒」).  Only the loading screen stretches it: the PVP field keeps
         # moving, and a swallowed back press is retried after half the time.
         wait = ProgressWait(monotonic(), stuck=max(0.0, timeout), cap=max(timeout, LOADING_MAX_SECONDS))
@@ -3302,7 +3302,7 @@ class PVPTask(BaseBD2Task):
         # seated man right of the bar (1080p ~(1295, 385), up-right of the
         # spawn, far from the stage) whenever the ✕ was hidden, and the
         # character ran to the top right (player via Leo 2026-11-27 「进去后
-        # 会自动往右上角跑」; Leo 「舞台的位置進卡帶時幾乎都是固定的」).
+        # 会自动往右上角跑」; Leo 「舞台的位置进卡带时几乎都是固定的」).
         self.info_set("PVP 定位修正", "没看到舞台上方的红色交叉剑")
         return False
 

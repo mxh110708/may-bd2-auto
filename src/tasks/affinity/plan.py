@@ -15,12 +15,12 @@
   at LV15; player via Leo 2026-12-04).  The list shows it for free once the
   costume has gained affinity (a level above the one the lock was seen at,
   or more than 0%: a locked costume gains none) (``unlocked_on_list``).
-  Nothing is opened only to look (Leo 2026-12-04 「每日三次 把該談的談完
-  後面不檢查也不要緊」): a locked costume's panel is read when its turn
+  Nothing is opened only to look (Leo 2026-12-04 「每日三次 把该谈的谈完
+  后面不检查也不要紧」): a locked costume's panel is read when its turn
   comes with talks left, and the panel wins then.
 - A card whose level is not read is not owned (Leo 02:12Z): never opened.
 - A card marked 「未拥有」 (greyed, still 「LV.1 (0%)」) is never opened
-  either (Leo 2026-10-28 「看到未擁有就不要點 純浪費時間」).
+  either (Leo 2026-10-28 「看到未拥有就不要点 纯浪费时间」).
 """
 
 from __future__ import annotations

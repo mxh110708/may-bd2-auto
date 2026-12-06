@@ -310,7 +310,7 @@ class BalloonRecognitionTest(unittest.TestCase):
 
 
 class DayRecordTest(unittest.TestCase):
-    """Leo 2026-11-09 「當天有沒有派遣 要記錄下來」 / 「如果有紀錄派遣成功，就不用等」."""
+    """Leo 2026-11-09 「当天有没有派遣 要记录下来」 / 「如果有纪录派遣成功，就不用等」."""
 
     def setUp(self):
         reset_dismissed()
@@ -405,7 +405,7 @@ class NoDispatchLineTest(unittest.TestCase):
 
 
 class NoCrowdWaitTest(unittest.TestCase):
-    """Leo 2026-12-04 「現在都不需要派遣了 已經包含在一鍵裡面」: no field waits
+    """Leo 2026-12-04 「现在都不需要派遣了 已经包含在一键里面」: no field waits
     for a 派遣 crowd to walk over, with or without a claim today."""
 
     def setUp(self):

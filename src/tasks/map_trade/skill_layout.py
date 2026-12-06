@@ -1,6 +1,6 @@
 """跑图的技能栏：探查、吸收、召集、压制四个放在右下角同一组，哪一格都可以。
 
-Leo 2026-12-05 「只要技能欄這四個技能有在同一個tab裡面就好 不用照順序排」：
+Leo 2026-12-05 「只要技能栏这四个技能有在同一个tab里面就好 不用照顺序排」：
 每个技能在第 1～5 格哪一格认出来就在那格按（placement），只有这一组里真的
 没有某个技能才停下来，并说要把四个技能放在同一组。下面第 1→4 格的固定位置
 只是「玩家照使用说明放」时的起点（先看那一格）。
@@ -188,8 +188,8 @@ def _searched(skill: str, groups_searched: bool) -> str:
 
 def missing_message(skill: str, *, groups_searched: bool = False) -> str:
     """The skill is not on the bar: its slot shows neither its icon nor a
-    count (Leo 2026-11-09 「沒數字 代表根本不是 吸收召集壓制這三個」「玩家設定錯
-    …停下來 然後說…應該設定成怎麼樣 然後重試」)."""
+    count (Leo 2026-11-09 「没数字 代表根本不是 吸收召集压制这三个」「玩家设定错
+    …停下来 然后说…应该设定成怎么样 然后重试」)."""
     number = slot_number(skill)
     return (
         f"技能栏第{number}格不是{skill}（认不出图标，下面也没有次数），其他格也没找到{skill}。"

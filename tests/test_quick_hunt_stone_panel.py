@@ -3,7 +3,7 @@
 A player's 快速狩猎 (Bilibili 琴烟, v0.1.17, 1920×1080 windowed, 2026-10-10)
 stopped with 「圣石数量…实际识别0个」 seven times in 3 s: the top-right panel
 was folded and showed only 火把 60/60 with a round ∨ under it.  Leo:
-「聖石如果偵測玩家收起來 就把它點開」.  The fixture is that player's screen,
+「圣石如果侦测玩家收起来 就把它点开」.  The fixture is that player's screen,
 scaled to 1080p and cut to the top-right corner.
 """
 

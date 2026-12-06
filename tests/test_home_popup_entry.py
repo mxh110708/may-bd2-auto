@@ -1,8 +1,8 @@
 """A home entrance click lost under a login popup (4K clone 2026-10-21).
 
 The pass promo and the Bilibili banner lay over 主页 while the home check
-still passed, and three 游戏卡珍藏集 clicks went nowhere.  Leo 「彈窗不是點掉
-就好了嗎」: before clicking again, close the popup.
+still passed, and three 游戏卡珍藏集 clicks went nowhere.  Leo 「弹窗不是点掉
+就好了吗」: before clicking again, close the popup.
 """
 
 import unittest

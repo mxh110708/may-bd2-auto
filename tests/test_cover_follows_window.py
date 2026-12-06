@@ -1,5 +1,5 @@
 """Overlays over the whole tool window keep covering it at any size (Leo
-2026-10-21 「以後這種通知 全螢幕也要做適配」: after 最大化 the 救赎之塔 walk-through
+2026-10-21 「以后这种通知 全萤幕也要做适配」: after 最大化 the 救赎之塔 walk-through
 dimmed only the top-left part, the size the window had when it opened)."""
 
 import os

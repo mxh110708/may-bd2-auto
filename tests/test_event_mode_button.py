@@ -12,7 +12,6 @@ from types import SimpleNamespace
 
 from src.tasks import EventBattleTask as event_module
 from src.tasks.EventBattleTask import HUB_KEYWORDS, EventBattleTask
-from src.utils.game_text import to_tool_text
 from src.utils.ocr_utils import keyword_match_count
 
 
@@ -125,7 +124,7 @@ class DroppedPressTest(unittest.TestCase):
 
     def test_an_untouched_hub_is_pressed_again_without_the_long_wait(self):
         # 繁中 OCR text reaches the task through to_tool_text (claim_page._roi_boxes).
-        tw_row = [box(to_tool_text("一般戰鬥", True), 500), box(to_tool_text("挑戰戰鬥", True), 1100)]
+        tw_row = [box("一般战斗", 500), box("挑战战斗", 1100)]
         for row in (CUT_ROW, tw_row):  # 简中, 繁中
             with self.subTest(row=row[0].name):
                 task = self._task(row, opens_on_click=2)

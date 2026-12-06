@@ -6,7 +6,7 @@ speech balloon holding a dark "!" over each head (Leo's 1080p 镜中之战 frame
 to the player, so the balloons tell what the F button cannot: the crowd is
 on screen but still walking over → keep waiting for it.  They only add
 waiting: a look never gets shorter because no balloon was seen (Leo
-2026-11-06 「額外的線索只能幫忙，不能限制」).
+2026-11-06 「额外的线索只能帮忙，不能限制」).
 
 After the press the balloons go with the crowd, a second sign beside the F
 icon going away (Leo 2026-11-05: every check two ways).

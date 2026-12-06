@@ -1,4 +1,4 @@
-"""爛装强化分解 without the "!" gate (Leo 2026-10-11 「把！這個去掉」).
+"""烂装强化分解 without the "!" gate (Leo 2026-10-11 「把！这个去掉」).
 
 B站 渐崩渐晰: R gear from 抽抽乐 was never dismantled, two days running.
 The front cells of the newest-first bag are now judged whether they carry

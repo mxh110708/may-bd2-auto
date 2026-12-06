@@ -4,11 +4,11 @@ with 「区域地图上找不到传送阵图标」 in 迪尔索特港口城市.
 The character stood by 艾琳, away from the circle, so the circle had to be
 found on the area map.  The game draws the 迪尔索特旅馆 icon over it (Leo's
 2K frame 2026-10-30: frame 0.839, glyph 0.30); pressing that place opens
-「魔法阵 / 旅馆」 (Leo: 「點擊後可以選擇」), and when the character is near
-the press just walks there (Leo: 「距離近的時候他就是會用走的」).  Only the icon
+「魔法阵 / 旅馆」 (Leo: 「点击后可以选择」), and when the character is near
+the press just walks there (Leo: 「距离近的时候他就是会用走的」).  Only the icon
 the map lists in COVERED_CIRCLE_ICONS is pressed, found by its label; a walk
-whose banner names another place is stopped at once (Leo: 「你有可能會點到
-戰鬥區域」).
+whose banner names another place is stopped at once (Leo: 「你有可能会点到
+战斗区域」).
 """
 
 import unittest
@@ -30,7 +30,7 @@ MAP = FIXTURES / "port_city_inn_covers_circle_leo_2k_as_1080.jpg"
 MENU = FIXTURES / "port_city_inn_menu_leo_2k_as_1080.jpg"
 # Leo's 4K, 1080p window, 繁中, 2026-11-11 after a restart: this time the
 # circle is drawn OVER the inn (draw order changes) and covers the inn's
-# label, so only 「迪爾」 of 「迪爾索特旅館」 shows.
+# label, so only 「迪尔」 of 「迪尔索特旅馆」 shows.
 OVER = FIXTURES / "port_city_circle_over_inn_leo_4k_tw_fhd.jpg"
 INN = (481, 469)
 
@@ -62,7 +62,7 @@ class CircleHiddenUnderInnTest(unittest.TestCase):
 
 
 class BattleExitNeverPressedTest(unittest.TestCase):
-    """Leo 2026-10-30 「你有可能會點到戰鬥區域」: a battle area's exit icon
+    """Leo 2026-10-30 「你有可能会点到战斗区域」: a battle area's exit icon
     (red crossed swords) is never one of the icons pressed."""
 
     def _navigator(self):

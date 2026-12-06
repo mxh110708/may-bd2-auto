@@ -1,6 +1,6 @@
 """Stand in for a person using another window while a run goes on (live test).
 
-Leo 2026-12-04 「你要不要模擬一下假設有別的視窗一直點滑鼠 點鍵盤 任務能不能正常執行」.
+Leo 2026-12-04 「你要不要模拟一下假设有别的视窗一直点滑鼠 点键盘 任务能不能正常执行」.
 
 Opens its own small text window (not Notepad: Windows 11 Notepad reopens the
 player's last tabs, and the typing went into one, 4K 2026-12-04) and, in

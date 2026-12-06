@@ -195,14 +195,14 @@ class BuildWorkflowTest(unittest.TestCase):
             [
                 ("YES-BD2", "v0.1.1"),
                 ("修好跑商", None),
-                ("魔獸戰加快", "v0.1.2"),
+                ("魔兽战加快", "v0.1.2"),
             ],
             "v0.1.2",
         )
 
         self.assertIn("### 更新内容 v0.1.1 -> v0.1.2", notes)
         self.assertIn("- 修好跑商", notes)
-        self.assertIn("- 魔獸戰加快", notes)
+        self.assertIn("- 魔兽战加快", notes)
         self.assertNotIn("- YES-BD2", notes)
 
     def test_release_notes_leave_out_maintenance_and_split_joined_notes(self):

@@ -1,4 +1,4 @@
-"""The 开跑前检查 (差異化點子 5): a reminder before a run the player started
+"""The 开跑前检查 (差异化点子 5): a reminder before a run the player started
 (Leo 2026-10-09 「5提醒就好了」).  A game set to 繁中 runs since the tool reads
 it (2026-10-09); the look only notes it for the report."""
 
@@ -14,9 +14,8 @@ from src.tasks import problem_report, run_history, run_report, setup_check
 from src.tasks.BaseBD2Task import BaseBD2Task
 from src.tasks.DailyBatchTask import DailyBatchChild, DailyBatchTask
 from src.tasks.map_trade.vision import Vision
-from src.utils import accounts, colour_check, game_language, game_text
+from src.utils import accounts, colour_check
 
-TRADITIONAL_LEFT = "我的小屋 格魯TALK 街機遊戲"
 SIMPLIFIED_LEFT = "我的小屋 格鲁TALK 街机游戏"
 # What a look that stops a run would return (none does today).
 NOTICE = "开跑前检查没过"
@@ -49,10 +48,7 @@ def _reads(*left_texts, gacha=""):
 
     def ocr_text(_vision, _frame, name, **_kwargs):
         calls.append(name)
-        raw = (lefts.pop(0) if lefts else "") if name.endswith("左列") else gacha
-        # As BaseBD2Task.fix_texts: note the raw text, hand on 简中 words.
-        game_language.note_text(raw)
-        return game_text.to_tool_text(raw)
+        return (lefts.pop(0) if lefts else "") if name.endswith("左列") else gacha
 
     return mock.patch.object(Vision, "ocr_text", ocr_text), calls
 
@@ -71,8 +67,6 @@ class LookTest(unittest.TestCase):
         self.addCleanup(setup_check.reset)
         colour_check.forget_capture()
         self.addCleanup(colour_check.forget_capture)
-        game_language.reset()
-        self.addCleanup(game_language.reset)
         previous = colour_check.last_check()
         self.addCleanup(lambda: colour_check.remember(previous))
         # The test frames are black; home counts as not dimmed unless a test says so.
@@ -80,72 +74,32 @@ class LookTest(unittest.TestCase):
         bright.start()
         self.addCleanup(bright.stop)
 
-    def test_traditional_home_on_two_frames_is_noted_and_runs(self):
+    def test_simplified_home_runs_cleanly(self):
         task = _Task()
-        reads, _calls = _reads(TRADITIONAL_LEFT, TRADITIONAL_LEFT)
-        with reads, _colours(2.0):
+        with _colours(3.0):
             self.assertEqual("", setup_check.look(task))
         self.assertEqual([], task.warnings)
-        self.assertEqual(game_language.TRADITIONAL_LABEL, task.info[game_language.INFO_KEY])
-        self.assertNotIn(run_history.NOT_STARTED_KEY, task.info)
-
-    def test_one_traditional_frame_is_not_enough(self):
-        task = _Task()
-        reads, _calls = _reads(TRADITIONAL_LEFT, "")
-        with reads, _colours(None):
-            self.assertEqual("", setup_check.look(task))
-        self.assertEqual([], task.warnings)
-        self.assertNotIn(game_language.INFO_KEY, task.info)
-
-    def test_simplified_home_goes_on_without_reading_the_gacha_label(self):
-        task = _Task()
-        reads, calls = _reads(SIMPLIFIED_LEFT)
-        with reads, _colours(3.0):
-            self.assertEqual("", setup_check.look(task))
-        self.assertEqual([], task.warnings)
-        self.assertEqual(1, len(calls))
-
-    def test_traditional_gacha_label_with_part_of_the_left_column(self):
-        task = _Task()
-        reads, _calls = _reads("我的小屋", "我的小屋", gacha="抽抽樂 經營")
-        with reads, _colours(None):
-            self.assertEqual("", setup_check.look(task))
-        self.assertEqual(game_language.TRADITIONAL_LABEL, task.info[game_language.INFO_KEY])
 
     def test_a_page_that_is_not_home_is_no_reminder(self):
         task = _Task()
-        reads, _calls = _reads("", gacha="")
-        with reads, _colours(None):
+        with _colours(None):
             self.assertEqual("", setup_check.look(task))
         self.assertEqual([], task.warnings)
-
-    def test_a_traditional_guild_description_is_no_reminder(self):
-        # Live 2K 10-10: a 简中 client left on the guild page, whose player-written
-        # description is 繁中, refused every start 76 times.
-        guild = "8 30/30 审核 申請請DC聯絡公 #zaga12022"
-        for gacha in ("", "小尤里樂園Ⅱ 申請請DC聯絡公會長"):
-            with self.subTest(gacha=gacha):
-                task = _Task()
-                reads, _calls = _reads(guild, guild, gacha=gacha)
-                with reads, _colours(None):
-                    self.assertEqual("", setup_check.look(task))
-                self.assertEqual([], task.warnings)
-                self.assertNotIn(run_history.NOT_STARTED_KEY, task.info)
 
     def test_no_frame_or_a_broken_reading_never_stops_the_run(self):
         self.assertEqual("", setup_check.look(_Task(frames=[])))
 
         def broken(*_args, **_kwargs):
-            raise RuntimeError("ocr down")
+            raise RuntimeError("colour check down")
 
-        with mock.patch.object(Vision, "ocr_text", broken):
+        with mock.patch.object(colour_check, "check_settled", broken):
             self.assertEqual("", setup_check.look(_Task()))
 
     def test_stop_pressed_during_the_look_still_stops(self):
         def stopped(*_args, **_kwargs):
             raise TaskDisabledException()
 
-        with mock.patch.object(Vision, "ocr_text", stopped):
+        with mock.patch.object(colour_check, "check_settled", stopped):
             with self.assertRaises(TaskDisabledException):
                 setup_check.look(_Task())
 

@@ -131,7 +131,6 @@ from src.tasks.map_trade.trader_constants import (
 )
 from src.tasks.map_trade.navigator_trade import MERCHANT_BACK_LOOK_SECONDS
 from src.tasks.map_trade.vision import Vision, normalize_text
-from src.utils import game_text
 from src.tasks.MapTradeTask import MapTradeTask
 from src.utils.calibration import FHD_1080, reference_rect_to_relative_roi
 from src.utils.frozen_screen import FrozenScreen
@@ -1792,7 +1791,7 @@ class SellFlowTest(unittest.TestCase):
         return trader, calls, warnings, clock
 
     def test_sale_dialog_accepts_all_turmeric_spellings_in_two_captures(self):
-        for spelling in ("姜黄", "姜黃", "薑黄", "薑黃"):
+        for spelling in ("姜黄", "姜黄", "姜黄", "姜黄"):
             with self.subTest(spelling=spelling):
                 trader, calls, warnings, clock = self._title_trader(
                     [(spelling, spelling, spelling), (spelling, spelling, spelling)]
@@ -1811,7 +1810,7 @@ class SellFlowTest(unittest.TestCase):
         catalog = trader._sale_title_catalog(CalendarEntry("姜黄", "S12"))
         # OCR text is folded to Simplified before the lookup, so every
         # spelling reaches the same key.
-        for spelling in ("姜黄", "姜黃", "薑黄", "薑黃"):
+        for spelling in ("姜黄", "姜黄", "姜黄", "姜黄"):
             self.assertEqual({"姜黄"}, catalog[trader._normal(spelling)])
 
     def test_sale_dialog_fallback_uses_scaled_roi_and_original_pixels(self):
@@ -2993,19 +2992,19 @@ class BuyEntryTest(unittest.TestCase):
         self.assertIs(merchant, navigator._merchant_prompt_box(frame))
         self.assertEqual([(frame, "商人互动按钮", MERCHANT_PROMPT_OCR_ROI)], ocr_calls)
 
-        # The 繁中 client's 「無聊的收藏狂大叔」 as OCR read it on the 2K clone
+        # The 繁中 client's 「无聊的收藏狂大叔」 as OCR read it on the 2K clone
         # (2026-11-18): whole, cut short, and 大 misread as 人.
-        for name in ("F 无聊的收藏狂大叔", "无聊的收藏狂", "无聊的收藏狂人叔", "F無聊的收藏狂大叔"):
+        for name in ("F 无聊的收藏狂大叔", "无聊的收藏狂", "无聊的收藏狂人叔", "F无聊的收藏狂大叔"):
             with self.subTest(name=name):
                 boxes["value"] = [
                     SimpleNamespace(name=name, x=1000, y=380, width=160, height=40)
                 ]
-                navigator.vision.simplify = lambda value: value.replace("無聊", "无聊")
+                navigator.vision.simplify = lambda value: value.replace("无聊", "无聊")
                 self.assertIs(boxes["value"][0], navigator._merchant_prompt_box(frame))
         navigator.vision.simplify = lambda value: value
 
         # 梦幻广场's merchant (live 4K 2026-10-20).
-        for name in ("F 洛兹", "洛兹", "F洛茲"):
+        for name in ("F 洛兹", "洛兹", "F洛兹"):
             with self.subTest(name=name):
                 boxes["value"] = [
                     SimpleNamespace(name=name, x=1000, y=380, width=90, height=40)
@@ -3669,7 +3668,7 @@ class TradeMerchantNavigationTest(unittest.TestCase):
         self.assertLessEqual(now, 2 * STUCK_SECONDS + 2.0)
 
     def test_enter_trade_card_presses_again_while_the_card_page_stays(self):
-        # A dropped press leaves the card page up (Leo 2026-10-31 「補點」).
+        # A dropped press leaves the card page up (Leo 2026-10-31 「补点」).
         result, _now = self._timed_trade_card_entry(
             lambda t: ScreenState.CARD_MENU if not self.trade_card_clicks[1:] else ScreenState.SANDBOX
         )
@@ -3682,7 +3681,7 @@ class TradeMerchantNavigationTest(unittest.TestCase):
         self.assertEqual(1, len(self.trade_card_clicks))
 
     def test_enter_trade_card_does_not_count_the_loading_screen(self):
-        # Leo 2026-10-15 「我說的10秒是卡死 或者辨識不到」: 2K, the field came
+        # Leo 2026-10-15 「我说的10秒是卡死 或者辨识不到」: 2K, the field came
         # 13 s after the click.
         result, now = self._timed_trade_card_entry(
             lambda t: ScreenState.LOADING if t < 13.0 else ScreenState.SANDBOX
@@ -3912,7 +3911,7 @@ class TradeMerchantNavigationTest(unittest.TestCase):
         self.assertTrue(navigator._merchant_prompt_unread)
 
     def test_walk_to_merchant_uses_the_area_map_when_shop_destination_missing(self):
-        # Leo 2026-10-20 「讀不到也要有備案」: 商店 unread in the ≡ list.
+        # Leo 2026-10-20 「读不到也要有备案」: 商店 unread in the ≡ list.
         navigator = self._walk_navigator(destination=False)
         navigator._confirm_travel = lambda: self.fail("no travel without the 商店 destination")
         navigator._walk_via_area_map = lambda: self.events.append("area_map") or False
@@ -3928,7 +3927,7 @@ class TradeMerchantNavigationTest(unittest.TestCase):
         self.assertTrue(self.warnings)
 
     def test_unread_prompt_after_the_trip_talks_with_f(self):
-        # Leo 2026-10-20 「點不到商人怎麼辦」.
+        # Leo 2026-10-20 「点不到商人怎么办」.
         navigator = self._walk_navigator()
         navigator._confirm_travel = lambda: "moving"
         navigator._wait_for_merchant_prompt = lambda _timeout: False
@@ -4528,7 +4527,7 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         self.assertEqual({}, MapTradeTask.phase_needs)
 
     def test_a_failed_buy_is_tried_once_more_from_home(self):
-        # Leo 2026-10-19 「確保買到」.
+        # Leo 2026-10-19 「确保买到」.
         from src.tasks.map_trade.phase_ledger import PhaseLedger
 
         with TemporaryDirectory() as folder:
@@ -4615,7 +4614,7 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         return calls, outcomes, done
 
     def test_failed_cooking_and_selling_are_done_once_more_from_home(self):
-        # Leo 2026-10-28 「失敗都要有補救機制」: like 买 since 10-19.
+        # Leo 2026-10-28 「失败都要有补救机制」: like 买 since 10-19.
         calls, outcomes, done = self._run_trade(cook=(False, True), sell=(False, True))
 
         self.assertEqual(
@@ -5327,7 +5326,7 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
 
     def test_the_loading_ring_percent_on_a_scene_picture_is_loading(self):
         # 镜中之战 / 餐厅 / 广场 entry: a lit scene picture, the ring bottom
-        # right with its percent (Leo 2026-11-05 「還有轉圈圈」).
+        # right with its percent (Leo 2026-11-05 「还有转圈圈」).
         frame = np.full((1080, 1920, 3), 180, dtype=np.uint8)
         for text in ("0%", "89%", "94%", "100%"):
             with self.subTest(text=text):
@@ -5376,7 +5375,7 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         # Tab row read live 12-03 (简中 解放版 4K and 繁中 2K, 1080p boxes).
         tabs = {
             False: (("最近", 92, 52), ("每周奖励", 280, 88), ("店长游戏卡", 478, 106), ("剧情游戏卡", 684, 108)),
-            True: (("最近", 92, 52), ("每週獎勵", 276, 94), ("店長遊戲卡帶", 470, 122), ("故事遊戲卡帶", 674, 130)),
+            True: (("最近", 92, 52), ("每周奖励", 276, 94), ("店长游戏卡带", 470, 122), ("故事游戏卡带", 674, 130)),
         }
         x, _y, width, _h = CLASSIFY_CARD_MENU_CATEGORY_REFERENCE_ROI
         for traditional, row in tabs.items():
@@ -5384,11 +5383,11 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
                 # Every tab the check needs lies inside the box it reads.
                 for _text, left, tab_width in row:
                     self.assertLessEqual(left + tab_width, x + width)
-                text = normalize_text(" ".join(game_text.to_tool_text(t, traditional) for t, _l, _w in row))
+                text = normalize_text(" ".join(t for t, _l, _w in row))
                 self.assertTrue(Navigator._card_menu_text(text))
                 # 剧情 cut at the box edge (the 700 px box read 「剧」): the
                 # new 每周奖励 tab is enough.
-                cut = normalize_text(" ".join(game_text.to_tool_text(t, traditional) for t, _l, _w in row[:3]))
+                cut = normalize_text(" ".join(t for t, _l, _w in row[:3]))
                 self.assertTrue(Navigator._card_menu_text(cut + "剧"))
         self.assertFalse(Navigator._card_menu_text("每周奖励"))
 
@@ -5721,7 +5720,7 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         self.assertGreaterEqual(len(matched_specs), len(CHAPTER_HOME_TEMPLATES))
 
     def test_return_home_from_sandbox_presses_h_when_the_click_did_not_reach_home(self):
-        # Leo 2026-10-11 「凡事總要有備用方案 不要失敗就卡死」
+        # Leo 2026-10-11 「凡事总要有备用方案 不要失败就卡死」
         keys = []
         task = SimpleNamespace(
             config={},

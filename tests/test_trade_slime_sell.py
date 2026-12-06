@@ -1,6 +1,6 @@
 """卖史莱姆 (Leo 2026-11-10): an account asset, sold only when the player
 switched it on AND typed how many to keep; what is left after the slider may
-be 5% under to 10% over that amount.  「這個數量絕對不可以看錯」."""
+be 5% under to 10% over that amount.  「这个数量绝对不可以看错」."""
 
 import os
 import tempfile
@@ -68,7 +68,7 @@ class SlimePlanTest(unittest.TestCase):
                 self.assertEqual(([], []), slime_sale_plan(config, day))
 
     def test_switched_on_with_empty_boxes_sells_nothing(self):
-        # Leo: 「就算打開介面 沒有填就當不賣」.
+        # Leo: 「就算打开介面 没有填就当不卖」.
         plan, skipped = slime_sale_plan({SELL_SLIMES_KEY: True}, 10)
         self.assertEqual([], plan)
         self.assertEqual(3, len(skipped))
@@ -98,7 +98,7 @@ class SlimeEntriesTest(unittest.TestCase):
         self.assertEqual("黄色史莱姆", entry.item)
         self.assertEqual(KNOWN_SHOPS["S3"], entry.shop)
         self.assertEqual((20000, 19000, 22000), (entry.reserve, entry.keep_low, entry.keep_high))
-        self.assertIn("黃色史萊姆", entry.aliases)
+        self.assertIn("黄色史莱姆", entry.aliases)
         self.assertEqual((19000, 22000), trader._kept_range(entry))
 
     def test_an_unfilled_colour_is_said_on_the_report(self):
@@ -109,7 +109,7 @@ class SlimeEntriesTest(unittest.TestCase):
         self.assertTrue(any("蓝色史莱姆（没填要留多少）" in message for message in logs))
 
     def test_keep_zero_sells_everything_like_an_ordinary_item(self):
-        # Leo 2026-11-10 「填0代表全賣」: no reserve, so the plain MAX path.
+        # Leo 2026-11-10 「填0代表全卖」: no reserve, so the plain MAX path.
         trader, logs = _plan_trader({SELL_SLIMES_KEY: True, RED: "0"})
         with mock.patch("src.tasks.map_trade.trader_sell.run_report.add_current_note"):
             (entry,) = trader._asset_sale_entries(10)

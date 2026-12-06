@@ -1,4 +1,4 @@
-"""人气投票 voting-ticket claim (Leo 2026-12-03 「多一個限時日常 … 只要點領取就好」)."""
+"""人气投票 voting-ticket claim (Leo 2026-12-03 「多一个限时日常 … 只要点领取就好」)."""
 
 import unittest
 from types import SimpleNamespace
@@ -10,28 +10,27 @@ from src.tasks.RewardClaimTasks import (
     VoteRewardTask,
     vote_entry_point,
 )
-from src.utils import game_text
 
 
 def boxes(rows, traditional=True):
     return [
-        SimpleNamespace(name=game_text.to_tool_text(text, traditional), x=x, y=y, width=w, height=h)
+        SimpleNamespace(name=text, x=x, y=y, width=w, height=h)
         for text, x, y, w, h in rows
     ]
 
 
 # Leo's 4K 繁中 home frame (12-03), right column labels in 1080p boxes.
 HOME_RIGHT = [
-    ("戰術教材", 1520, 293, 82, 22),
-    ("通行證", 1630, 293, 60, 22),
-    ("快速狩獵", 1718, 293, 82, 22),
-    ("人氣投票", 1510, 408, 66, 22),
+    ("战术教材", 1520, 293, 82, 22),
+    ("通行证", 1630, 293, 60, 22),
+    ("快速狩猎", 1718, 293, 82, 22),
+    ("人气投票", 1510, 408, 66, 22),
 ]
 VOTE_BUTTONS = [
-    ("榮譽殿堂", 604, 962, 80, 26),
-    ("人氣投票", 814, 962, 80, 26),
-    ("總排名", 1036, 962, 62, 26),
-    ("投票券任務", 1228, 962, 100, 26),
+    ("荣誉殿堂", 604, 962, 80, 26),
+    ("人气投票", 814, 962, 80, 26),
+    ("总排名", 1036, 962, 62, 26),
+    ("投票券任务", 1228, 962, 100, 26),
 ]
 
 

@@ -168,15 +168,15 @@ class Child:
     parts: tuple = ()  # the items of a card that stands for several (每日结算)
 
 
-# 每日结算 card (Leo 2026-12-03 「抽抽樂 快速狩獵 公會酒館 這三個設定和卡片可以
-# 結合成 每日結算」, 「還有任務獎勵也是」; 常客圣石 is a row of the same game page):
+# 每日结算 card (Leo 2026-12-03 「抽抽乐 快速狩猎 公会酒馆 这三个设定和卡片可以
+# 结合成 每日结算」, 「还有任务奖励也是」; 常客圣石 is a row of the same game page):
 # on 首页, 任务设定 and the 一键日常 window these items are one card with one
 # tick, its settings one under the other.  Each item keeps its own run
-# record and place in 一键日常: the card is first (Leo 「每日結算先好了」), only
+# record and place in 一键日常: the card is first (Leo 「每日结算先好了」), only
 # 任务奖励 waits for the end so every mission of the run is claimed.
 SETTLE_KEY = "每日结算"
-# No 免费抽抽乐: 快速狩猎's 一键进行 does it (Leo 12-03 「抽抽樂也可以移除了」).
-# Leo 2026-12-03 「裡面的 公會酒館 常客 已經可以都拿掉了」: 一键进行 does them.
+# No 免费抽抽乐: 快速狩猎's 一键进行 does it (Leo 12-03 「抽抽乐也可以移除了」).
+# Leo 2026-12-03 「里面的 公会酒馆 常客 已经可以都拿掉了」: 一键进行 does them.
 SETTLE_PARTS = ("快速狩猎", "领取任务奖励")
 SETTLE_AT = "快速狩猎"  # the card sits where it starts
 
@@ -256,7 +256,7 @@ def card_parts(child: Child) -> tuple:
 
 def live_parts(child: Child) -> tuple:
     """The parts that count for done: all of them (no own switch, Leo
-    2026-12-03 「沒有全開 就不能點一鍵了」)."""
+    2026-12-03 「没有全开 就不能点一键了」)."""
     return card_parts(child)
 
 

@@ -4,7 +4,7 @@ Live 4K 2026-12-05 (每周跑图, 简中): 主页's 最近卡带 was 镜中之�
 page came up and the run sat behind it about a minute, then reported
 「第1章进不去」.  The page is handled now on every entry, also when the
 recent-cartridge picture check says 「非 PVP」, also when it shows after the
-first look, and 繁中 「恭喜升級」/「階級已下滑」 the same way.  A quick-switch
+first look, and 繁中 「恭喜升级」/「阶级已下滑」 the same way.  A quick-switch
 page that never opened is no longer reported as the card missing.
 """
 
@@ -24,7 +24,7 @@ from src.tasks.map_trade.navigator_constants import (
     CARD_MENU_HOME_FAILED_PREFIX,
     QUICK_SWITCH_OPEN_FAILED_MESSAGE,
 )
-from src.utils import game_language, game_text, known_popups
+from src.utils import known_popups
 
 
 def box(name, x, y, width=120, height=40):
@@ -36,9 +36,6 @@ def rank_page(title="恭喜晋级。", confirm="确认"):
 
 
 def as_read_on_tw_client(boxes):
-    """What the task compares after OCR on the 繁中 client (fix_texts)."""
-    game_text.note_boxes(boxes)
-    game_text.fix_boxes(boxes)
     return boxes
 
 
@@ -104,17 +101,15 @@ class RankPageEveryEntryTest(unittest.TestCase):
         self.assertAlmostEqual(2010 / 2160, y, places=3)
 
     def test_tw_client_rank_pages(self):
-        saved = dict(game_language._state)
-        self.addCleanup(lambda: game_language._state.update(saved))
-        for title in ("恭喜升級。", "階級已下滑。"):
+        for title in ("恭喜升级。", "阶级已下滑。"):
             with self.subTest(title=title):
-                boxes = as_read_on_tw_client(rank_page(title, "確認"))
+                boxes = as_read_on_tw_client(rank_page(title, "确认"))
                 task = self.make_task([boxes, []])
                 result = task._handle_recent_cartridge_special_pages(allow_pvp_pages=False)
                 self.assertIs(CartridgeSpecialPageResult.HANDLED, result)
                 self.assertEqual(1, len(self.clicks))
                 # The shared popup closer reads it as info-only too.
-                press = known_popups.pick(as_read_on_tw_client(rank_page(title, "確認")))
+                press = known_popups.pick(as_read_on_tw_client(rank_page(title, "确认")))
                 self.assertIsNotNone(press)
                 self.assertEqual(known_popups.CONFIRM_TEXT, press.label)
 

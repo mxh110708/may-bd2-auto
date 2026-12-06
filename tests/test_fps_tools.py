@@ -1,5 +1,5 @@
-"""Leo 2026-11-04: 「偵測到玩家開啟fps工具的時候提醒可能會導致失敗 然後3秒後開始
-自動排呈的不受影響」「且報表要說明清楚」.
+"""Leo 2026-11-04: 「侦测到玩家开启fps工具的时候提醒可能会导致失败 然后3秒后开始
+自动排呈的不受影响」「且报表要说明清楚」.
 
 An FPS tool (RTSS, the counter MSI Afterburner draws with) puts numbers on the
 picture the tool reads: 2026-10-12 a player's 「MHz」 was read into a recipe

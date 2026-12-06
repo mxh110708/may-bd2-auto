@@ -12,9 +12,7 @@ def install_quest_ui() -> None:
     from src.tasks.problem_report import install_log_ring
     from src.tasks.run_history import install_run_history_recorder
     from src.tasks.takeover import install_takeover_monitor
-    from src.ui.traditional import install_traditional_fallback
 
-    install_traditional_fallback()
     install_log_ring()
     install_run_history_recorder()
     install_takeover_monitor()

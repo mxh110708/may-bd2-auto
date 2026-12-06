@@ -991,22 +991,7 @@ class TraditionalShopCartridgeTest(unittest.TestCase):
         )
         self.assertEqual(traditional, trader._cartridge_spec("R4", traditional).file_name)
 
-    def setUp(self):
-        from src.utils import game_language
-
-        game_language.reset()
-        self.addCleanup(game_language.reset)
-
-    def _client(self, traditional):
-        from src.utils import game_language
-
-        game_language.reset()
-        game_language.note_text(
-            "我的小屋 格魯TALK 街機遊戲" if traditional else "我的小屋 格鲁TALK 街机游戏"
-        )
-
-    def test_only_the_clients_own_crops_are_compared(self):
-        # Leo 10-24: the player's language is set, never both sets.
+    def test_only_the_simplified_crops_are_compared(self):
         compared = []
 
         def match_all(_frame, spec, **_kwargs):
@@ -1015,18 +1000,9 @@ class TraditionalShopCartridgeTest(unittest.TestCase):
 
         trader = self._trader(match_all, [])
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        for traditional in (False, True):
-            with self.subTest(traditional=traditional):
-                self._client(traditional)
-                compared.clear()
-                trader._shop_cartridge_template_candidates(frame)
-                self.assertEqual(len(SHOP_PURCHASE_REFERENCES), len(compared))
-                self.assertEqual(
-                    traditional, all(name.endswith("_zh_tw.png") for name in compared)
-                )
-                self.assertEqual(
-                    traditional, any(name.endswith("_zh_tw.png") for name in compared)
-                )
+        trader._shop_cartridge_template_candidates(frame)
+        self.assertEqual(len(SHOP_PURCHASE_REFERENCES), len(compared))
+        self.assertFalse(any(name.endswith("_zh_tw.png") for name in compared))
 
     def test_before_home_is_read_the_simplified_crops_are_used(self):
         compared = []
@@ -1060,7 +1036,7 @@ class TraditionalShopCartridgeTest(unittest.TestCase):
         self.assertEqual(traditional, spec.file_name)
 
     def test_a_label_without_its_number_is_named_by_the_cartridge_under_it(self):
-        # 繁中 故事遊戲卡帶 1: OCR reads the label but not the thin 1.
+        # 繁中 故事游戏卡带 1: OCR reads the label but not the thin 1.
         boxes = [
             SimpleNamespace(name="剧情游戏卡带", confidence=0.95, x=318, y=145, width=150, height=23),
             SimpleNamespace(name="血骑士", confidence=0.99, x=318, y=172, width=70, height=24),

@@ -1,6 +1,6 @@
 """每日精炼: the refine page's single 精炼 pill is found by its lightning icon.
 
-Leo 2026-10-11 「第二張圖也可以認雷電圖案」 on his 4K 精炼装备分数 page: the
+Leo 2026-10-11 「第二张图也可以认雷电图案」 on his 4K 精炼装备分数 page: the
 single-refine pill starts with a yellow lightning, 连续精炼 with a white gear.
 Only used when the text is not read; the press keeps all its checks.
 

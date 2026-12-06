@@ -1,4 +1,4 @@
-"""爛装强化分解: a taller item popup sits higher (player report 2026-10-12).
+"""烂装强化分解: a taller item popup sits higher (player report 2026-10-12).
 
 The detail popup is centred, so an item with 基本能力 and 属性 rows (猎人之弓
 SR, 莉兹内's exclusive, from the player's 问题摘要 at 2560x1440) shows its
@@ -62,7 +62,7 @@ class CloseCrossTest(unittest.TestCase):
         self.assertEqual(LOCK_SWITCH_ROI[1] - 129, rois["lock"][1])
 
     def test_the_wide_read_covers_every_popup_height(self):
-        # Leo 「本來裝備詳情欄就有高有低」「不要視窗抓那麼緊」.
+        # Leo 「本来装备详情栏就有高有低」「不要视窗抓那么紧」.
         from src.tasks.JunkGearTask import DETAIL_WIDE_ROI
 
         x, y, width, height = DETAIL_WIDE_ROI

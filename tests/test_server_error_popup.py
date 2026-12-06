@@ -4,8 +4,8 @@
 with one 确认 (every Sunday 23:00 the season settles and the server drops the
 connection, Leo 2026-11-02).  Nothing knew that notice: the result wait ran
 into its stuck limit, the way home could not close it, and the rest of
-一键日常 stopped.  Leo: 「看到這種 就確認 然後退出 且要和用戶說賽季結算無法進行
-鏡中之戰」.
+一键日常 stopped.  Leo: 「看到这种 就确认 然后退出 且要和用户说赛季结算无法进行
+镜中之战」.
 """
 
 import unittest
@@ -67,10 +67,10 @@ class ServerErrorRecogniseTest(unittest.TestCase):
                 self.assertIsNone(known_popups.server_error([_box(n) for n in names]))
 
 
-# 「與伺服器連接中斷。重新開始遊戲 (-6)」 as OCR reads it on the live frame
+# 「与伺服器连接中断。重新开始游戏 (-6)」 as OCR reads it on the live frame
 # (tests/fixtures/pvp/server_disconnect_6_over_home_1440.jpg, 2026-11-06):
 # raw 繁中, and after the tool's 繁→简 step.  No 「error:」 on it.
-DISCONNECT_NOTICE_TW = ["公告", "與伺服器連接中斷。重新開始遊戲（-6)", "確認"]
+DISCONNECT_NOTICE_TW = ["公告", "与伺服器连接中断。重新开始游戏（-6)", "确认"]
 DISCONNECT_NOTICE_CN = ["公告", "与伺服器连接中断。重新开始游戏（-6)", "确认"]
 
 
@@ -93,7 +93,7 @@ class DisconnectNoticeTest(unittest.TestCase):
         for names in (
             ["攻击力（-6)", "确认"],  # no disconnect word
             ["与伺服器连接中断。重新开始游戏（-6)", "取消", "确认"],
-            ["與伺服器連接中斷。重新開始遊戲（-6)", "取消", "確認"],
+            ["与伺服器连接中断。重新开始游戏（-6)", "取消", "确认"],
             ["与伺服器连接中断。重新开始游戏（-6)"],  # no button
         ):
             with self.subTest(names=names):

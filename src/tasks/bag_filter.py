@@ -1,5 +1,5 @@
 """The bag's 装备筛选 menu: show one grade only, then put the player's
-filter back (Leo 2026-10-11 「篩選 r sr 出來」).
+filter back (Leo 2026-10-11 「筛选 r sr 出来」).
 
 Live 4K 2026-10-11 (frames junk-filter-1011-*): the 级别 row is
 single-select and applies at once; a grade button reads V≈42 off and
@@ -24,7 +24,7 @@ from src.utils.ocr_utils import normalize_ocr_text
 # 1920x1080 reference.
 FILTER_BUTTON_POINT = (1710, 100)
 FILTER_TITLE_ROI = (840, 240, 240, 60)
-FILTER_TITLE_KEYWORDS = ("筛选", "篩選")
+FILTER_TITLE_KEYWORDS = ("筛选",)
 GRADE_POINTS = {"N": (529, 608), "R": (647, 608), "SR": (764, 608), "UR": (880, 608)}
 # A patch left of each grade letter (the letter itself is coloured).
 GRADE_PATCH = (-48, -15, 20, 30)
@@ -35,8 +35,8 @@ CATEGORY_POINTS = {"专用": (549, 493), "魔兽": (705, 493), "制作": (860, 4
 CATEGORY_PATCH = (-62, -15, 20, 30)
 # A 分类 tap counts when the button reads the wanted way, or visibly turned
 # lighter / darker (as when a filter or HDR moves the on brightness).  Two taps per
-# button, then the caller goes on without it (Leo 「你不會又點一次沒點到 或者
-# 沒辨識到 又整個失敗吧」).
+# button, then the caller goes on without it (Leo 「你不会又点一次没点到 或者
+# 没辨识到 又整个失败吧」).
 CATEGORY_TAPS = 2
 CATEGORY_SHIFT_MIN = 20.0
 WORN_TICK_POINT = (910, 784)

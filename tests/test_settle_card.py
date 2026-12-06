@@ -1,5 +1,5 @@
-"""每日结算 card (Leo 2026-12-03 「抽抽樂 快速狩獵 公會酒館 這三個設定和卡片可以
-結合成 每日結算」, 「還有任務獎勵也是」): one card, one tick, each item still runs
+"""每日结算 card (Leo 2026-12-03 「抽抽乐 快速狩猎 公会酒馆 这三个设定和卡片可以
+结合成 每日结算」, 「还有任务奖励也是」): one card, one tick, each item still runs
 at its own place in 一键日常; 人气投票's card goes away once the event is over
 (Leo 「123可以做」)."""
 
@@ -38,9 +38,9 @@ def _children(off=()):
 
 class CardsTest(unittest.TestCase):
     def test_settle_items_make_one_card_first(self):
-        # Leo 2026-12-03 「每日結算先好了」: the card where it starts.
+        # Leo 2026-12-03 「每日结算先好了」: the card where it starts.
         cards = data.cards_of(_children())
-        # Leo 12-03 「裡面的 公會酒館 常客 已經可以都拿掉了」: 公会签到 its own card.
+        # Leo 12-03 「里面的 公会酒馆 常客 已经可以都拿掉了」: 公会签到 its own card.
         self.assertEqual(
             ["每日结算", "公会、小屋、酒馆", "领取常客圣石", "自动PVP", "低星装备强化分解", "跑商", "领取通行证"],
             [card.key for card in cards],
@@ -48,7 +48,7 @@ class CardsTest(unittest.TestCase):
         card = cards[0]
         self.assertEqual("每日结算", card.short)
         self.assertEqual(data.SETTLE_PARTS, tuple(part.key for part in card.parts))
-        # Leo 12-03 「抽抽樂也可以移除了」: 快速狩猎's 一键进行 does it.
+        # Leo 12-03 「抽抽乐也可以移除了」: 快速狩猎's 一键进行 does it.
         self.assertNotIn("免费抽抽乐", data.SETTLE_PARTS)
         self.assertTrue(card.included)
 
@@ -56,7 +56,7 @@ class CardsTest(unittest.TestCase):
         off = set(data.SETTLE_PARTS) - {"领取任务奖励"}
         card = data.cards_of(_children(off))[0]
         self.assertTrue(card.included)
-        # Leo 12-03 「結算裡面的不要給各自關了」: every item counts.
+        # Leo 12-03 「结算里面的不要给各自关了」: every item counts.
         self.assertEqual(data.SETTLE_PARTS, tuple(p.key for p in data.live_parts(card)))
         card = data.cards_of(_children(set(data.SETTLE_PARTS)))[0]
         self.assertFalse(card.included)
@@ -153,7 +153,7 @@ class TaskPageTest(unittest.TestCase):
         self.addCleanup(self.page.deleteLater)
 
     def test_one_row_one_switch_for_every_item(self):
-        # Leo 12-03 「結算裡面的不要給各自關了 沒意義 而且沒有全開 就不能點一鍵了」.
+        # Leo 12-03 「结算里面的不要给各自关了 没意义 而且没有全开 就不能点一键了」.
         self.page.select("每日结算")
         self.assertIn("每日结算", self.page._rows)
         for key in data.SETTLE_PARTS:
@@ -187,8 +187,8 @@ class TaskPageTest(unittest.TestCase):
 
 
 class GuildCardTest(unittest.TestCase):
-    """Leo 12-03 「把工會簽到拆出來一個小卡 預設打開」「不要跑在裡面每日結算
-    裡面 因為他們是不同東西」: the card signs in at the guild, nothing else."""
+    """Leo 12-03 「把工会签到拆出来一个小卡 预设打开」「不要跑在里面每日结算
+    里面 因为他们是不同东西」: the card signs in at the guild, nothing else."""
 
     def test_saved_switches_from_before_become_guild_only(self):
         from src.tasks.BaseBD2Task import BaseBD2Task

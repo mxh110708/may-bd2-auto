@@ -9,8 +9,8 @@ The setting stores the ticked items, so an item later added to a date the
 user already saved starts unticked (not sold, and logged as such); a new
 date gets its own checklist with everything ticked.
 
-Two tables are bundled (Leo 2026-11-10 「賣的部分先維持舊的直到19號」,
-「19號之後我希望出售日曆可以自動換成新的」): the game's 2026-11-19 update
+Two tables are bundled (Leo 2026-11-10 「卖的部分先维持旧的直到19号」,
+「19号之后我希望出售日历可以自动换成新的」): the game's 2026-11-19 update
 changes what sells at ↑120%.  The sale date picks the table, and the saved
 ticks are carried over to the table in use once, so an item the new table
 adds is sold while an item the player unticked stays unticked.

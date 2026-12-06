@@ -50,6 +50,27 @@ class RunLogPanelTest(unittest.TestCase):
         self.assertEqual("", panel.view.toPlainText())
         self.assertEqual("0 条", panel.count_label.text())
 
+    def test_wrapped_and_multiline_logs_use_hanging_indent(self):
+        panel = RunLogPanel()
+        panel.resize(420, 260)
+        panel.show()
+        self.app.processEvents()
+        panel.append_entry(
+            "11:42:38",
+            logging.INFO,
+            "活动入口前主页确认：还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上）\n第二行补充说明",
+        )
+        self.app.processEvents()
+        block = panel.view.document().firstBlock()
+        fmt = block.blockFormat()
+        self.assertGreater(fmt.leftMargin(), 0)
+        self.assertAlmostEqual(-fmt.leftMargin(), fmt.textIndent(), places=2)
+        self.assertIn("\u2028", block.text())
+        layout = block.layout()
+        self.assertGreaterEqual(layout.lineCount(), 2)
+        self.assertGreater(layout.lineAt(1).x(), layout.lineAt(0).x())
+        panel.close()
+
     def test_auto_scroll_toggle_and_manual_pause_resume(self):
         panel = RunLogPanel()
         panel.resize(460, 260)
@@ -242,13 +263,17 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
             self.assertEqual(str(portable_exe), taskbar_icon.relaunch_command(folder).strip('"'))
 
     def test_home_has_no_live_preview_and_languages_are_zh_en_only(self):
+        from src.ui.i18n import ui_text
         from src.ui.shell import settings
         from src.ui.shell.home import HomePage
-        from src.utils import clone_quality, game_language, game_text
+        from src.utils import clone_quality
 
         self.assertEqual({"zh_CN", "en_US", "auto"}, set(settings.LANGUAGE_LABELS))
-        self.assertFalse(game_language.client_is_traditional())
-        self.assertEqual("测试 English", game_text.to_tool_text("测试 English"))
+        self.assertEqual("问题反馈", ui_text("问题反馈"))
+        self.assertFalse((REPO / "src" / "ui" / "traditional.py").exists())
+        self.assertFalse((REPO / "src" / "utils" / "chinese.py").exists())
+        self.assertFalse((REPO / "src" / "utils" / "game_text.py").exists())
+        self.assertFalse((REPO / "src" / "utils" / "game_language.py").exists())
 
         home = HomePage(lambda *_a: None, lambda *_a: None)
         self.assertFalse(hasattr(home, "live"))
@@ -367,8 +392,8 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         )
         self.assertIn("=== 配置桌面分身 ===", setup_ps1)
         self.assertIn("按 Enter 键关闭", setup_ps1)
-        self.assertNotIn("安裝桌面分身", setup_ps1)
-        self.assertNotIn("按 Enter 關閉", setup_ps1)
+        self.assertNotIn("安装桌面分身", setup_ps1)
+        self.assertNotIn("按 Enter 关闭", setup_ps1)
         self.assertIn("May BD2 Auto · 桌面分身", viewer_cs)
         self.assertIn("TableLayoutPanel", viewer_cs)
         self.assertIn("直接关闭", viewer_cs)
@@ -385,12 +410,12 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertFalse(hasattr(data, "TASK_DISPLAY_NAMES"))
         self.assertFalse(hasattr(data, "display_name"))
         self.assertIn("低星装备强化分解", data.CHILD_META)
-        self.assertNotIn("爛装强化分解", data.CHILD_META)
+        self.assertNotIn("烂装强化分解", data.CHILD_META)
         self.assertIn("低星装备强化分解", [c.config_key for c in DAILY_BATCH_CHILDREN])
         self.assertIn("低星装备强化分解", TASK_POLICIES)
         self.assertIn("免费抽抽乐", TASK_POLICIES)
         self.assertNotIn("白嫖抽抽乐", TASK_POLICIES)
-        self.assertNotIn("爛装强化分解", TASK_POLICIES)
+        self.assertNotIn("烂装强化分解", TASK_POLICIES)
         self.assertEqual("免费抽抽乐", FreeGachaTask.__init__.__code__.co_consts[1])
 
         page = about_page.AboutPage(SimpleNamespace(about_tab=None))

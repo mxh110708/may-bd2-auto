@@ -125,7 +125,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         self.assertEqual([], problems(dialog.panel))
 
     def test_a_click_on_an_hour_adds_a_slot_there(self):
-        # Leo 2026-10-29 「點該時間也可以新增」.
+        # Leo 2026-10-29 「点该时间也可以新增」.
         from src.ui.shell import schedule_week
 
         dialog = self._open(slots=1)
@@ -146,8 +146,8 @@ class ScheduleDialogFitTest(unittest.TestCase):
         self.assertEqual([""] * 3, ss.slot_problems(dialog.working.slots))
 
     def test_an_account_dropped_on_an_hour_asks_what_to_run(self):
-        # Leo 2026-10-29 「上面帳號也要可以拖曳 到特定時間段」「從上面拖曳下來的
-        # 時候就要選任務了」.
+        # Leo 2026-10-29 「上面帐号也要可以拖曳 到特定时间段」「从上面拖曳下来的
+        # 时候就要选任务了」.
         from src.ui.shell import schedule_week
 
         self._two_accounts()
@@ -175,7 +175,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         self.assertEqual(3, len(dialog.working.slots))
 
     def test_a_card_is_not_dragged(self):
-        # Leo 2026-10-29 「不要開放拖曳」「上面到下面可以托」: only the 帳號 above.
+        # Leo 2026-10-29 「不要开放拖曳」「上面到下面可以托」: only the 帐号 above.
         from src.ui.shell import schedule_week
 
         self.assertNotIn("mouseMoveEvent", vars(schedule_week.SlotBlock))
@@ -214,7 +214,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         self.assertEqual(3, len(dialog.working.slots))
 
     def test_a_slot_added_with_a_click_keeps_its_own_items(self):
-        # No 「照帳號勾選」 any more: the 帳號's ticks at that moment.
+        # No 「照帐号勾选」 any more: the 帐号's ticks at that moment.
         from src.ui.shell import schedule_week
 
         dialog = self._open(slots=1)
@@ -231,7 +231,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         with mock.patch.object(
             schedule_week.SlotEditor, "exec", lambda d: opened.append(d.why_not())
         ):
-            # 帳號 2 at 21:00 on Monday, where 帳號 1 (the current one) runs at 21:00.
+            # 帐号 2 at 21:00 on Monday, where 帐号 1 (the current one) runs at 21:00.
             dialog.week.body._on_add(0, 21, account="2", dropped=True)
         self.assertEqual(1, len(opened))
         self.assertIn("半小时", opened[0])
@@ -260,7 +260,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         self.assertEqual(1, len(dialog.working.slots))
 
     def test_a_paused_account_hides_its_slots_and_they_do_not_run(self):
-        # Leo 2026-10-29 「點帳號可以讓該帳號變淺變深 變淺該帳號行程隱藏(失效)」.
+        # Leo 2026-10-29 「点帐号可以让该帐号变浅变深 变浅该帐号行程隐藏(失效)」.
         self._two_accounts()
         with mock.patch.object(
             self.ui,
@@ -353,7 +353,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         known = self._two_accounts()
         self._items()
         pick = self._pick(Slot(hour=21), known)
-        # 当前账号, 账号 1, 账号 2, as pills (Leo 2026-10-29 「帳號那邊排的不好」).
+        # 当前账号, 账号 1, 账号 2, as pills (Leo 2026-10-29 「帐号那边排的不好」).
         self.assertEqual(["", "1", "2"], [pill.account_id for pill in pick.pills])
         self.assertEqual([True, False, False], [pill.isChecked() for pill in pick.pills])
         self.assertEqual("", pick.account())
@@ -414,7 +414,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         return dialog
 
     def test_the_task_window_fits_in_any_language_or_look(self):
-        # Leo 2026-10-29 「跳出視窗 選擇」.
+        # Leo 2026-10-29 「跳出视窗 选择」.
         from ok import og
 
         self._items()
@@ -432,7 +432,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         items = self._items()
         with mock.patch.object(self.ui.accounts, "current_id", lambda: "1"):
             dialog = self._pick(Slot(hour=21))
-            # It starts as the 帳號's ticks, free to change (no 「照帳號勾選」).
+            # It starts as the 帐号's ticks, free to change (no 「照帐号勾选」).
             # 快速狩猎 + 领取任务奖励 are one 每日结算 box (Leo 2026-12-03),
             # ticked while either is.
             self.assertEqual("每日结算", dialog.boxes[0].text())
@@ -453,7 +453,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
 
 
 class ItemSettingsTest(unittest.TestCase):
-    """Leo 2026-10-29 「鏡中之戰也可以選倍數那些」: an item's settings for one
+    """Leo 2026-10-29 「镜中之战也可以选倍数那些」: an item's settings for one
     slot, drawn as on its own page, never written to the item itself."""
 
     @classmethod
@@ -530,7 +530,7 @@ class ItemSettingsTest(unittest.TestCase):
 
 class DefaultSlotsTest(unittest.TestCase):
     def test_a_new_install_has_no_slot(self):
-        # Leo 2026-10-22 「預設的8:05不要」.
+        # Leo 2026-10-22 「预设的8:05不要」.
         self.assertEqual([], Settings().slots)
         self.assertEqual([], Settings.from_json({}).slots)
         self.assertIsNone(ss.next_run(Settings(enabled=True), ss.local_now()))

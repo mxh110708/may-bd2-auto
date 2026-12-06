@@ -84,14 +84,14 @@ SQUARE_CLICK_VERIFY_ATTEMPTS = 3
 # shown this long (was 8 s; Leo 2026-10-17 「切换卡带的时候可以点两下」).
 SQUARE_CARD_REPRESS_SECONDS = 2.5
 SQUARE_HOME_POINT = (1797 / REFERENCE_WIDTH, 63 / REFERENCE_HEIGHT)
-# The game's shortcut shown under that button (Leo 2026-10-11 「我點H就回到主頁了」).
+# The game's shortcut shown under that button (Leo 2026-10-11 「我点H就回到主页了」).
 SQUARE_HOME_KEY = "H"
 GODDESS_NAVIGATION_CLICKED = "navigation_clicked"
 # Every look read the square's right side and found no daily row at all.
 GODDESS_NAVIGATION_ABSENT = "navigation_absent"
 # The wish row leaves the square once the day's wish is made, by the tool, by
-# hand or on another PC (Leo 2026-10-28 「我明明是已經許願完的 但他卻判失敗」
-# 「應該判定已跳過 已完成就好」): no row, its key E and its usual spot both
+# hand or on another PC (Leo 2026-10-28 「我明明是已经许愿完的 但他却判失败」
+# 「应该判定已跳过 已完成就好」): no row, its key E and its usual spot both
 # start no walk, and the square still on screen = wished today.
 GODDESS_WISHED_NOTE = "今天已经许愿过"
 GODDESS_NAVIGATION_RETRIES = 2
@@ -103,7 +103,7 @@ GODDESS_TALK_KEY = "F"
 GODDESS_PROMPT_STEADY_PIXELS = 24
 # Unread daily row: press where it sits as the first task (a player's 1080p
 # frame, 2026-10-11) and go on only if a walk or the prayer prompt follows.
-# Leo: 「讀不到 不是應該還是嘗試用滑鼠點一下嗎 點到就有 沒點到不會損失甚麼」.
+# Leo: 「读不到 不是应该还是尝试用滑鼠点一下吗 点到就有 没点到不会损失甚么」.
 GODDESS_ROW_USUAL_POINT = (1678 / REFERENCE_WIDTH, 228 / REFERENCE_HEIGHT)
 GODDESS_ROW_PRESS_CONFIRM_SECONDS = 5.0
 # The game's walk banner ("自动移动中：…", bottom centre, ✕ under it).  A player
@@ -111,7 +111,7 @@ GODDESS_ROW_PRESS_CONFIRM_SECONDS = 5.0
 # still up and the home button hidden, so nothing could leave the square.
 GODDESS_WALK_BANNER = "移动中"
 # The walk counts as stuck once its banner is up and the field has not moved
-# for this long (Leo 2026-10-14 「頂多等8秒到10秒」: was 20 s of banner,
+# for this long (Leo 2026-10-14 「顶多等8秒到10秒」: was 20 s of banner,
 # moving or not; a walk that keeps going is the game working).
 GODDESS_WALK_STUCK_SECONDS = STUCK_SECONDS
 # 12-03 the 活动游戏卡 tab went away; 剧情游戏卡 takes its place here.
@@ -245,7 +245,7 @@ class SquareGoddessTask(BaseBD2Task):
         self.info_set("状态", "已进入梦幻广场，开始寻找女神像。")
         if not self._pray_at_goddess():
             self._status_set("女神像许愿结果", "失败")
-            # Leo 2026-10-11 「哪怕我有沒有點到女神像 我都是要離開廣場進行下一步的」
+            # Leo 2026-10-11 「哪怕我有没有点到女神像 我都是要离开广场进行下一步的」
             self.log_info("广场女神像：许愿没有完成，照样离开广场，继续下一步。")
             left = self._return_home_from_square()
             self.info_set(
@@ -294,7 +294,7 @@ class SquareGoddessTask(BaseBD2Task):
         ):
             return True
         # Player summary v0.2.21 2026-10-29: the square's own house button and
-        # H were the only ways out (Leo 「要有備用方案」): the shared way home
+        # H were the only ways out (Leo 「要有备用方案」): the shared way home
         # (closes popups, back, H, Esc, waits out loading) before giving up.
         from src.tasks.recovery import recover_to_home
 
@@ -374,7 +374,7 @@ class SquareGoddessTask(BaseBD2Task):
             ):
                 # The highlight is one way to see the category opened; the
                 # square card's own picture in its row is another (Leo
-                # 2026-11-05 「你不要一個地方沒辨識到就出錯 明明有很多方法」).
+                # 2026-11-05 「你不要一个地方没辨识到就出错 明明有很多方法」).
                 # Only the card's picture: a blind slot press is never made
                 # in a row not known to be 生活玩法.
                 seen_card = self._find_square_card()
@@ -440,7 +440,7 @@ class SquareGoddessTask(BaseBD2Task):
             else max(0.0, float(timeout))
         )
         end_at = monotonic() + wait_seconds
-        # Leaving the square loads (Leo 2026-10-15 「你單純等載入怎麼可以改成只等
+        # Leaving the square loads (Leo 2026-10-15 「你单纯等载入怎么可以改成只等
         # 10秒」): a full wait does not end while the screen is loading.
         wait = load_wait(monotonic(), wait_seconds, before=scene_at_press(self)) if wait_seconds >= STUCK_SECONDS else None
         last_left_hits = 0
@@ -526,8 +526,8 @@ class SquareGoddessTask(BaseBD2Task):
                     self.operate_click(*SQUARE_HOME_POINT, after_sleep=1.0)
                 else:
                     # Neither home nor the square's buttons read (HDR, a
-                    # popup...): never stuck (Leo 2026-10-11 「不可以說認不到辨識
-                    # 不到就卡住 你可以用快捷鍵」).  The game's own H key goes to
+                    # popup...): never stuck (Leo 2026-10-11 「不可以说认不到辨识
+                    # 不到就卡住 你可以用快捷键」).  The game's own H key goes to
                     # 主页; a click could land on home's menu icon instead.
                     from src.tasks.map_trade.home_house import find_house
                     from src.tasks.map_trade.vision import Vision
@@ -761,7 +761,7 @@ class SquareGoddessTask(BaseBD2Task):
 
     def _walk_by_key(self) -> bool:
         """The daily row's own key E walks to the goddess (Leo 2026-10-20
-        「點 E 會走到女神像」); True once a walk or the prompt shows."""
+        「点 E 会走到女神像」); True once a walk or the prompt shows."""
         self.log_info(f"广场女神像：每日导航读不到，改按快捷键 {GODDESS_ROW_KEY} 走去女神像。")
         if not self.tap_key(GODDESS_ROW_KEY, after_sleep=1.0):
             return False
@@ -810,7 +810,7 @@ class SquareGoddessTask(BaseBD2Task):
         # The square "!" is the field F button: it shows while the characters
         # that follow the player after login are around (Leo, 2026-10-03).
         # Looked for every time, even after 镜中之战 sent them away (Leo
-        # 2026-10-20 「廣場處還是要注意有沒有驚嘆號」).
+        # 2026-10-20 「广场处还是要注意有没有惊叹号」).
         return self.clear_field_followers() not in (FOLLOWERS_ABSENT, FOLLOWERS_DONE_TODAY)
 
     def _click_goddess_daily_navigation_until(
@@ -931,7 +931,7 @@ class SquareGoddessTask(BaseBD2Task):
                     and not talked
                 ):
                     # The wish prompt unread or its press dropped (Leo
-                    # 2026-10-20 「讀不到也要有備案」): the game's talk key F
+                    # 2026-10-20 「读不到也要有备案」): the game's talk key F
                     # wishes next to the statue; the daily row going away
                     # proves it.
                     talked = True
@@ -1216,7 +1216,7 @@ class SquareGoddessTask(BaseBD2Task):
     ) -> bool:
         """The square after its cartridge is clicked.  Loading does not count
         as stuck, only a still screen that is not the square does (Leo
-        2026-10-15 「我說的10秒是卡死 或者辨識不到」).  2K 10-15: the square
+        2026-10-15 「我说的10秒是卡死 或者辨识不到」).  2K 10-15: the square
         came 11 s after the click and 「向女神像许愿」 was already up while its
         picture had not matched yet, so the wish prompt counts as arrived."""
         wait = load_wait(monotonic(), timeout, before=scene_at_press(self))

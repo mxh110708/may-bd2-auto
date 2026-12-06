@@ -146,13 +146,13 @@ class BalancedFlow(_ItemsLayout):
 
 class StepRow(_ItemsLayout):
     """买 / 做料理 / 卖 next to each other, all as tall as the tallest (Leo
-    2026-11-10 「卡片看起來不等高 要等高」); one under the other when the
+    2026-11-10 「卡片看起来不等高 要等高」); one under the other when the
     window is too narrow for the three.
 
     ``least`` is each card's narrowest width, ``share`` how the width beyond
     that is split (做料理 and 卖 hold more than 买)."""
 
-    def __init__(self, parent=None, least=(230, 340, 350), share=(1.0, 3.0, 2.4), spacing=14):
+    def __init__(self, parent=None, least=(255, 340, 345), share=(1.4, 3.0, 2.4), spacing=14):
         super().__init__(parent)
         self._least = tuple(least)
         self._share = tuple(share)
@@ -200,7 +200,7 @@ class StepRow(_ItemsLayout):
 
 class SideOrStack(_ItemsLayout):
     """Two groups side by side with a hairline between them (Leo 2026-11-10:
-    额外料理 「放在5星料理的右邊 中間稍微隔開」), or the second under the
+    额外料理 「放在5星料理的右边 中间稍微隔开」), or the second under the
     first when one row is too narrow for both.  Takes exactly: first group,
     the hairline, second group."""
 
@@ -446,8 +446,8 @@ class KeepBox(QFrame):
 
 
 class ZeroNote(QWidget):
-    """The warning under a box that holds 0 (Leo 2026-11-10 「當玩家填0時 跳出
-    提示用戶:填0代表全賣，請謹慎設置」).  A part of the page, not a window:
+    """The warning under a box that holds 0 (Leo 2026-11-10 「当玩家填0时 跳出
+    提示用户:填0代表全卖，请谨慎设置」).  A part of the page, not a window:
     it never covers the game, and goes away by itself or with a click."""
 
     TEXT = "填 0 代表全卖，请谨慎设置"

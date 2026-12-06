@@ -121,7 +121,7 @@ class TemporaryCostumeTest(unittest.TestCase):
 
     def test_picture_falls_back_to_the_original_costume(self):
         # its own temporary costume: the shipped list's are replaced once
-        # souseha lists them (殘破木乃伊, 2026-10-08)
+        # souseha lists them (残破木乃伊, 2026-10-08)
         character = costumes.Character("克蕾西亚", costume=self.alice.id)
         book = costumes.CharacterBook(
             {"克蕾西亚": (self.alice, self.new)}, characters=(character,)

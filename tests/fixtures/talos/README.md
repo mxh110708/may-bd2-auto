@@ -10,8 +10,8 @@
 | `list_4x4_1080_cleared_1_2_3_4.png` | 2026-11-19 period (sixteen stages): a 1080p guide video frame of the whole game window, stages 1-4 crossed out; only the title with 「活动 还剩27天」 and the 4x4 list kept (the video's watermark and captions blacked out) |
 | `gamekee_season9_charts.json` | GameKee 阵容模拟器 charts 2300-2308 (data of `/v1/userBattleTemp/detail?id=N`, content parsed), the nine stages of the 10-22 period from https://www.gamekee.com/zsca2/697611.html, for tools/talos_gamekee.py |
 | `gamekee_season10_charts.json` | the sixteen charts of the 2026-11-19 period (2318-2333, 第十赛季攻略), cut to what tools/talos_gamekee.py reads (names, actions, costumes, the list, the note); the notes write bursts in new ways (「小狗（3号位）开3级爆发」, 「奥利维耶3级爆发」, 「开神ut 3级爆发」, 「拉菲娜2级，莱维娅1级」) |
-| `pause_menu_tw_4k_as_1080.jpg` | Leo's 4K PC 2026-11-19 22:13, 繁中 client (2560x1440 → 1080p): the battle's 暫停 menu; the button is 「繼續」 (no 點擊) and the setting 「技能詮釋動畫」 with its 「關閉」 |
-| `leave_confirm_tw_4k_720p_as_1080.jpg` | same run 22:11:48 (a 1280x720 sample, enlarged): 離開 → 「確定要停止當前戰鬥嗎？」 取消 / 確認 over the 暫停 menu |
+| `pause_menu_tw_4k_as_1080.jpg` | Leo's 4K PC 2026-11-19 22:13, 繁中 client (2560x1440 → 1080p): the battle's 暂停 menu; the button is 「继续」 (no 点击) and the setting 「技能诠释动画」 with its 「关闭」 |
+| `leave_confirm_tw_4k_720p_as_1080.jpg` | same run 22:11:48 (a 1280x720 sample, enlarged): 离开 → 「确定要停止当前战斗吗？」 取消 / 确认 over the 暂停 menu |
 | `battle_ready_tw_4k_720p_as_1080.jpg` | same run 22:11:44 (1280x720 sample, enlarged): stage 1 BATTLE READY, a normal fight start (no auto battle words) |
 | `s13_t3_hold_pan_before_2k_clone_540p.jpg`, `s13_t3_hold_pan_after_2k_clone_540p.jpg` | 2K PC 桌面分身 (繁中) 2026-11-20 12:28:41 / 12:28:43, recording at 960x540: stage 13 T3 top-down right after 切换视角, then after the first cell hold, which moved the whole view two cells up-left (no drag sent) |
 | `s13_t3_drag_before_2k_clone.jpg`, `s13_t3_drag_after_2k_clone.jpg` | same clone 12:29:36 / 12:29:37 (1080p): stage 13 T3 before and after 席比雅 was dragged two rows down; the view did not move |

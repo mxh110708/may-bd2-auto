@@ -9,7 +9,7 @@ class NearMissTest(unittest.TestCase):
         self.lines = []
 
     def test_one_word_short_is_logged_with_what_was_read(self):
-        # 4K/2K 繁中 2026-11-03: the cartridge bar read 戰門 for 戰鬥 (6/7).
+        # 4K/2K 繁中 2026-11-03: the cartridge bar read 战门 for 战斗 (6/7).
         words = ["最近", "店长游戏卡带", "战斗玩法游戏卡带"]
         text = "最近店长游戏卡带战门游戏卡带"
         self.assertTrue(near_miss.note(self.lines.append, "卡带选择页", words, text, 2, 3))

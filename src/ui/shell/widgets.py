@@ -57,11 +57,11 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.shell import icons, motion, theme
-from src.ui.traditional import ui_text
+from src.ui.i18n import ui_text
 
 
 def t(text: str) -> str:
-    """Display text (Traditional Chinese when the app language asks for it)."""
+    """Display text (Simplified Chinese or English when selected)."""
     shown = ui_text(text)
     if shown == text and text:
         # A report note with numbers in it (note_templates).
@@ -824,7 +824,7 @@ class Toggle(QAbstractButton):
         self._w, self._h = theme.size(f"{prefix}_w"), theme.size(f"{prefix}_h")
         # One spare pixel on every side: at 125 % / 150 % the track's
         # rounded ends fell on a part pixel and its left edge looked cut
-        # (Leo 2026-11-09 「膠囊開關外側最左邊 也統一都被切到」).
+        # (Leo 2026-11-09 「胶囊开关外侧最左边 也统一都被切到」).
         self.setFixedSize(self._w + 2 * self.PAD, self._h + 2 * self.PAD)
         self._pos = 1.0 if checked else 0.0
         self._anim = QPropertyAnimation(self, b"knob", self)
@@ -884,7 +884,7 @@ class Toggle(QAbstractButton):
         radius = self._h / 2
         painter.drawRoundedRect(QRectF(0, 0, self._w, self._h), radius, radius)
         # A thumb with room around it (Leo 2026-11-09: the first one, 3 px in
-        # from the edge, 「裡面那顆太大」).
+        # from the edge, 「里面那颗太大」).
         inset = 4
         knob_h = self._h - inset * 2
         knob_w = knob_h  # round at rest, stretches into a pill while held
@@ -897,7 +897,7 @@ class Toggle(QAbstractButton):
 
 class OptionSwitch(Button):
     """A small button that says the current choice; a click switches to the
-    other one (Leo 2026-11-06 「ui小一點 然後用切換的」「文字要包含在按鈕裡」).
+    other one (Leo 2026-11-06 「ui小一点 然后用切换的」「文字要包含在按钮里」).
     Same calls as :class:`Segmented`: ``value``, ``set_value``, ``changed``.
     ``labels`` maps a stored value to the shorter words on the button."""
 
@@ -1241,8 +1241,8 @@ class _SliderTrack(QWidget):
 
 class Slider(QWidget):
     """A number set by sliding, with the number shown (and typeable) in a
-    small box at the right (oink-ui Slider, Leo 2026-11-09 「數字類可以用
-    SLIDER 加顯示數字」).  Takes the calls of ``Stepper``: ``setRange``,
+    small box at the right (oink-ui Slider, Leo 2026-11-09 「数字类可以用
+    SLIDER 加显示数字」).  Takes the calls of ``Stepper``: ``setRange``,
     ``setSingleStep``, ``setValue``, ``value``, ``setSpecialValueText`` and
     ``valueChanged``; plus ``setSuffix`` (the unit after the number),
     ``setStops`` (the knob snaps to these values only) and ``setDecimals``
@@ -1762,7 +1762,7 @@ class CheckBox(QAbstractButton):
                 painter.setOpacity(on)
             # The tick is one stroked path drawn at screen resolution, so its
             # corner stays as thick as its arms (Leo 2026-11-09: the scaled
-            # icon's tick 「感覺像斷掉」 at its corner).
+            # icon's tick 「感觉像断掉」 at its corner).
             box = rect.width()
             tick = QPainterPath(QPointF(rect.x() + box * 0.25, rect.y() + box * 0.52))
             tick.lineTo(rect.x() + box * 0.43, rect.y() + box * 0.70)

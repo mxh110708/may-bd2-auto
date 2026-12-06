@@ -119,8 +119,8 @@ class BargainLoopTest(unittest.TestCase):
         )
 
     def test_never_asks_to_stop_at_legend(self):
-        # Leo 2026-12-05 「不用升星 也不用停止 因為現在會存經驗 就是把指定的
-        # 目標次數跑完就對了」: every round, from the field or the menu.
+        # Leo 2026-12-05 「不用升星 也不用停止 因为现在会存经验 就是把指定的
+        # 目标次数跑完就对了」: every round, from the field or the menu.
         task = _task()
         navigator = FakeNavigator([SHOP] * 3)
 

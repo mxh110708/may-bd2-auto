@@ -19,7 +19,7 @@ Now a pass that left the screen exactly as it was is not repeated, the
 recovery does not hand the same screen to the trade navigator again (also
 not in the redo's recovery).  On the shop it then stops with the reason: its
 only ways out are the back and Esc, both just pressed, and it has no H (Leo
-2026-11-20 「在這個介面按H是沒有用的」「畫面又沒有H可以按」).  Other pages
+2026-11-20 「在这个介面按H是没有用的」「画面又没有H可以按」).  Other pages
 (field, maps) go on with H and Esc.
 """
 
@@ -173,7 +173,7 @@ class RecoveryOnDeadShopTest(unittest.TestCase):
         self.assertFalse(reached)
         # Before: return_home on each of the 10 attempts (30 rounds of presses).
         self.assertEqual(1, navigator_calls)
-        # The shop has no H (Leo 2026-11-20 「畫面又沒有H可以按」); its back
+        # The shop has no H (Leo 2026-11-20 「画面又没有H可以按」); its back
         # and Esc were just pressed by the navigator: nothing more is pressed.
         self.assertEqual([], keys)
         self.assertEqual([], clicks)

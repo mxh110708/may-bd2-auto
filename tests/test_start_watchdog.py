@@ -609,18 +609,14 @@ class CancelStartTest(unittest.TestCase):
         controller.starting = True  # pressed, not on the handler thread yet
         self.assertTrue(watchdog.start_in_progress(controller))
 
-    def test_cancel_texts_in_both_chinese(self):
+    def test_cancel_texts_in_simplified_chinese(self):
         from ok import og
 
-        from src.ui import traditional
-
-        for locale, convert in (("zh_TW", traditional.to_traditional), ("zh_CN", lambda t: t)):
-            app = SimpleNamespace(locale=SimpleNamespace(name=lambda locale=locale: locale))
-            app.tr = lambda text, app=app: traditional.wrap_tr(lambda self, key: key)(app, text)
-            with mock.patch.object(og, "app", app, create=True):
-                for text in (watchdog.CANCEL_BUTTON, watchdog.CANCELLED_MESSAGE):
-                    self.assertEqual(convert(text), watchdog._ui(text), locale)
-        self.assertIn("開始", traditional.to_traditional(watchdog.CANCELLED_MESSAGE))
+        app = SimpleNamespace(tr=lambda text: text)
+        with mock.patch.object(og, "app", app, create=True):
+            for text in (watchdog.CANCEL_BUTTON, watchdog.CANCELLED_MESSAGE):
+                self.assertEqual(text, watchdog._ui(text))
+        self.assertIn("开始", watchdog.CANCELLED_MESSAGE)
 
 
 class StartDialogTest(unittest.TestCase):

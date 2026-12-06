@@ -2,7 +2,7 @@
 
 A player's 问题摘要 (v0.1.21, 1920×1080 windowed, 2026-10-11) stopped at
 「未确认每日导航」 with 「每日奖励 / 移动至艾力克史温女…」 drawn over the square's
-pink food truck (Leo: 「那個位置常常有不同東西 上次是雕像」).  The fixture keeps
+pink food truck (Leo: 「那个位置常常有不同东西 上次是雕像」).  The fixture keeps
 only the task list and the truck behind it, from the summary's frame (already
 scaled down once, so it reads worse than a live frame).
 """

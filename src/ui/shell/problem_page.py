@@ -1,6 +1,6 @@
 """回报问题: copy or save a run's 问题摘要 to send the author (Leo 2026-10-09).
 
-Two places, both easy to find (Leo: 「那個地方也要方便找」): a red card on
+Two places, both easy to find (Leo: 「那个地方也要方便找」): a red card on
 the 跑完的结算 page whenever a run did not fully finish, and this page in the
 sidebar, where any run of the last days can be picked, a fine one too
 (「没失败但觉得不对劲」).  Each offers 复制图片 (the main one), 保存图片 (to
@@ -120,7 +120,7 @@ class ReportActions(QWidget):
 
     Each button first uploads the run's full record anonymously (once per
     record) so the picture and text carry its 上传代号 (Leo 2026-11-05
-    「可以複製圖片 圖片裡面有代號 讓我能填就好」); when the upload fails,
+    「可以复制图片 图片里面有代号 让我能填就好」); when the upload fails,
     the button still does its job, without a code.
     """
 

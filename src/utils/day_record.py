@@ -1,8 +1,8 @@
-"""A chore done today, kept in its own small file per 帳號.
+"""A chore done today, kept in its own small file per 帐号.
 
 The run history keeps only a task's latest run, so a later failed run (or a
 run whose way home failed) hides what was already done that game day
-(Leo 2026-10-31 「都已經成功抽了 工具應該要紀錄起來吧」).  The chore's own
+(Leo 2026-10-31 「都已经成功抽了 工具应该要纪录起来吧」).  The chore's own
 file says it was done today, however the run ended.
 """
 

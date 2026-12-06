@@ -181,7 +181,7 @@ class SquareGoddessEntryTest(unittest.TestCase):
         self.assertEqual([(*LIFE_GAMEPLAY_CATEGORY_POINT, 0.0)], clicks)
 
     def test_entry_goes_on_when_the_highlight_is_unread_but_the_card_shows(self):
-        # Leo 2026-11-05 「你不要一個地方沒辨識到就出錯 明明有很多方法」: the
+        # Leo 2026-11-05 「你不要一个地方没辨识到就出错 明明有很多方法」: the
         # square card's picture in the row proves the category opened.
         task = object.__new__(SquareGoddessTask)
         task.config = {}
@@ -638,7 +638,7 @@ class SquareGoddessEntryTest(unittest.TestCase):
         )
 
     def test_failed_wish_still_leaves_the_square(self):
-        # Leo 2026-10-11 「哪怕我有沒有點到女神像 我都是要離開廣場進行下一步的」
+        # Leo 2026-10-11 「哪怕我有没有点到女神像 我都是要离开广场进行下一步的」
         task = object.__new__(SquareGoddessTask)
         task.config = {"启用": True}
         task.info_set = lambda *_args, **_kwargs: None
@@ -655,7 +655,7 @@ class SquareGoddessEntryTest(unittest.TestCase):
 
     def test_square_return_home_falls_back_to_shared_way_home(self):
         # Player summary v0.2.21 2026-10-29: house button and H failed, the
-        # run stopped without trying anything else (Leo 「要有備用方案」).
+        # run stopped without trying anything else (Leo 「要有备用方案」).
         task = object.__new__(SquareGoddessTask)
         task.config = {}
         task.info_set = lambda *_args: None
@@ -755,7 +755,7 @@ class SquareGoddessEntryTest(unittest.TestCase):
         self.assertTrue(any("执行第2次点击" in message for message in logs))
 
     def test_square_return_home_presses_h_without_quick_switch_signal(self):
-        # Leo 2026-10-11 「不可以說認不到辨識不到就卡住 你可以用快捷鍵」: with
+        # Leo 2026-10-11 「不可以说认不到辨识不到就卡住 你可以用快捷键」: with
         # neither home nor the square's button read, the game's H key (no click
         # that could land on home's menu icon).
         task = object.__new__(SquareGoddessTask)
@@ -887,12 +887,12 @@ class SquareGoddessEntryTest(unittest.TestCase):
                     expected, SquareGoddessTask._click_square_notice_if_present(task)
                 )
         # Only a quick look since 派遣 comes from 每日结算 (Leo 2026-12-04
-        # 「現在都不需要派遣了」); 1.5 s after a press clears it (2026-10-20).
+        # 「现在都不需要派遣了」); 1.5 s after a press clears it (2026-10-20).
         look = {"appear_seconds": 0.5, "use_key": True, "even_if_done_today": True}
         self.assertEqual([look, ("sleep", 1.5), look, look, look], calls)
 
     def test_square_notice_after_todays_press_only_glances(self):
-        # 「鏡中之戰趕走過 工具就記錄一下 廣場就不用等了」 (Leo 2026-10-20).
+        # 「镜中之战赶走过 工具就记录一下 广场就不用等了」 (Leo 2026-10-20).
         from src.utils.field_followers import mark_dismissed, reset_dismissed
 
         task = object.__new__(SquareGoddessTask)
@@ -1164,7 +1164,7 @@ if __name__ == "__main__":
 
 
 class SquareArrivalWaitTest(unittest.TestCase):
-    """Leo 2026-10-15 「我說的10秒是卡死 或者辨識不到」: loading is not stuck."""
+    """Leo 2026-10-15 「我说的10秒是卡死 或者辨识不到」: loading is not stuck."""
 
     def _run(self, screen_at, prompt_at=None, before=None):
         from src.utils.wait_limits import STUCK_SECONDS  # noqa: F401

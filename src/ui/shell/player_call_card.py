@@ -9,9 +9,9 @@ itself once the run goes on (the player did the step, pressed 继续, the
 screen moved again) or ended.  A Windows toast alone was easy to miss:
 Windows holds toasts back while a game fills the screen.
 
-Leo 2026-12-03 「卡片一樣要可以隱藏 然後設定裡可以開回來」: 「不再跳出」 on the
+Leo 2026-12-03 「卡片一样要可以隐藏 然后设定里可以开回来」: 「不再跳出」 on the
 card turns it off (the sound stays); the 推剧情 page turns it back on, and
-sets the sound's volume with a 试听 (「讓用戶試聽 調音量」).
+sets the sound's volume with a 试听 (「让用户试听 调音量」).
 
 The tool in the 桌面分身 never shows it: there the call goes out with the
 clone's notices and the tool outside shows it (clone_flow.relay_notices).
@@ -114,7 +114,7 @@ class CallCard(QWidget):
         self.hide()
 
     def turn_off(self) -> None:
-        """「卡片可以隱藏」: no more cards until the 推剧情 page turns them on."""
+        """「卡片可以隐藏」: no more cards until the 推剧情 page turns them on."""
         player_call.set_card_on(False)
         self.dismiss()
 

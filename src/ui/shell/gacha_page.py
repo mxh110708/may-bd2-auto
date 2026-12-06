@@ -1,6 +1,6 @@
 """无限抽抽乐: pick what to draw for, then one start button.
 
-Leo 2026-12-04: the 3.5 anniversary 「特別無限抽抽樂」 can be redrawn for
+Leo 2026-12-04: the 3.5 anniversary 「特别无限抽抽乐」 can be redrawn for
 free until the player buys a result.  The page holds the tool's costume list
 (the same portraits the result page is matched against,
 src/tasks/infinite_gacha.py) to tick costumes from, the least number of UR,
@@ -50,7 +50,7 @@ class GachaPage(Page):
         pills.addStretch(1)
         names.addLayout(pills)
         top.addLayout(names, 1)
-        # Leo 2026-12-04 「點下去他直接說是用桌面分身跑 應該要讓人選」: 开始抽
+        # Leo 2026-12-04 「点下去他直接说是用桌面分身跑 应该要让人选」: 开始抽
         # draws in the game on this desktop; 「在桌面分身跑」 is the other choice.
         self.start_button = Button("开始抽取", "primary", "play", "lg", on_click=self.toggle)
         self.start_clone = Button("桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone)
@@ -70,7 +70,7 @@ class GachaPage(Page):
         column.addWidget(self.now)
         self.body.addWidget(hero)
 
-        # Stop rules and the capsule: one line each (「沒有需要那麼長的拉條」).
+        # Stop rules and the capsule: one line each (「没有需要那么长的拉条」).
         self.ur = Stepper()
         self.ur.setRange(0, 10)
         self.ur.setSpecialValueText(t("不限"))
@@ -95,7 +95,7 @@ class GachaPage(Page):
             )
         )
 
-        # 要知道 as three short chips (「也不需要那麼多小字」).
+        # 要知道 as three short chips (「也不需要那么多小字」).
         chips = hbox(None, (4, 2, 4, 0), 22)
         # Target costumes and UR count are combined with AND in judge().
         both = Chip("list-checks", t("需同时满足目标服装与 UR 数量条件"))
@@ -223,7 +223,7 @@ class GachaPage(Page):
         return bool(self.picked()) or self.ur.value() > 0
 
     def _stop_key_text(self) -> str:
-        # Leo 2026-12-04 「設定頁要提醒哪個鍵中止」: the key set in 设置 (F10 unless changed).
+        # Leo 2026-12-04 「设定页要提醒哪个键中止」: the key set in 设置 (F10 unless changed).
         from src.ui.shell import hotkeys
 
         stop = hotkeys.keys().get(hotkeys.STOP, hotkeys.NONE)

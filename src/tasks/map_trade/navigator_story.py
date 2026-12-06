@@ -453,7 +453,7 @@ class StoryCardNavigationMixin:
         more while the bar still shows with the tab unlit, as 女神像 and 末日之书
         do (remedy 3 in docs/dev-notes/bug-prevention.md).  After a card this
         step failing ended the whole 跑图 run (Leo 2026-10-28
-        「失敗都要有補救機制」)."""
+        「失败都要有补救机制」)."""
 
         label, point, _region = self._card_category(category)
         self._status("导航状态", f"选择{label}")
@@ -2488,7 +2488,7 @@ class StoryCardNavigationMixin:
     def _ensure_battle_rewards_shown(self) -> None:
         """Turn 「查看战场奖励」 on: off, the cards carry no 吸取/压制 badges and
         no card can be confirmed done (player v0.2.31 2026-11-05, 活动卡3/7).
-        Leo 2026-11-05 「工具要把她打開 也要提示用戶打開」.  A display switch
+        Leo 2026-11-05 「工具要把她打开 也要提示用户打开」.  A display switch
         only (harmless): pressed at most twice, each time only while it still
         reads clearly off; checked once per run once it reads on."""
         if getattr(self, "_battle_rewards_on", False):

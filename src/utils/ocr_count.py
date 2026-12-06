@@ -3,8 +3,8 @@
 The slash of a small count is what OCR gets wrong: 7/70 read "7170"
 (2026-09-28), 11/75 "11775" (4K 2026-10-14), 7/75 "7175" (2K 2026-10-15).
 Each case was mended where it showed up, so the next count failed the same
-way (Leo 2026-10-28 「11/75 這個問題很多次了 沒辦法解決嗎」, 「像讀不到 讀錯時
-應該都會要有補救方案」).
+way (Leo 2026-10-28 「11/75 这个问题很多次了 没办法解决吗」, 「像读不到 读错时
+应该都会要有补救方案」).
 
 95 count boxes cut from players' and Leo's pictures (2026-10-28,
 tests/fixtures/hud_counts) were read with the app's recognizer (PP-OCRv6

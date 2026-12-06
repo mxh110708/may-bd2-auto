@@ -20,13 +20,22 @@ from PySide6.QtCore import (
     QTimer,
     QVariantAnimation,
 )
-from PySide6.QtGui import QFont, QPainter, QPen, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtGui import (
+    QFont,
+    QFontMetricsF,
+    QPainter,
+    QPen,
+    QPixmap,
+    QTextBlockFormat,
+    QTextCharFormat,
+    QTextCursor,
+    QTextOption,
+)
 from PySide6.QtWidgets import (
     QAbstractButton,
     QDialog,
-    QLabel,
-    QPlainTextEdit,
     QSizePolicy,
+    QTextEdit,
     QWidget,
 )
 
@@ -505,11 +514,13 @@ class RunLogPanel(QWidget):
         head.addWidget(self.clear_button, 0, Qt.AlignVCenter)
         layout.addLayout(head)
 
-        self.view = QPlainTextEdit(self)
+        self.view = QTextEdit(self)
         self.view.setObjectName("runLogView")
         self.view.setReadOnly(True)
-        self.view.setMaximumBlockCount(self.MAX_LINES)
-        self.view.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self.view.setAcceptRichText(False)
+        self.view.document().setMaximumBlockCount(self.MAX_LINES)
+        self.view.setLineWrapMode(QTextEdit.WidgetWidth)
+        self.view.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.view.setMinimumHeight(360)
@@ -587,11 +598,22 @@ class RunLogPanel(QWidget):
             return "WARN", "warn", "warn"
         return "INFO", "run", "ink"
 
+    def _content_indent(self) -> float:
+        """Pixel width of the fixed level + timestamp + separator prefix."""
+        return float(QFontMetricsF(self.view.font()).horizontalAdvance("WARN  00:00:00 │ "))
+
     def _append_formatted(self, stamp: str, level: int, text: str) -> None:
         cursor = self.view.textCursor()
         cursor.movePosition(QTextCursor.End)
-        if not self.view.document().isEmpty():
-            cursor.insertBlock()
+        indent = self._content_indent()
+        block_fmt = QTextBlockFormat()
+        block_fmt.setLeftMargin(indent)
+        block_fmt.setTextIndent(-indent)
+        block_fmt.setBottomMargin(2)
+        if self.view.document().isEmpty():
+            cursor.setBlockFormat(block_fmt)
+        else:
+            cursor.insertBlock(block_fmt)
 
         tag, tag_token, body_token = self._level_meta(level)
 
@@ -605,7 +627,8 @@ class RunLogPanel(QWidget):
 
         body_fmt = QTextCharFormat()
         body_fmt.setForeground(theme.color(body_token))
-        cursor.insertText(text, body_fmt)
+        body = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\u2028")
+        cursor.insertText(body, body_fmt)
 
     def _rerender(self) -> None:
         font = self.view.font()
@@ -906,10 +929,10 @@ class HomePage(Page):
             t("打开程序后自动开始一键日常，仅执行今日未完成项；游戏未启动时自动拉起并登录")
         )
         self.autorun_box.toggled.connect(autorun.set_enabled)
-        # 玩家 2026-11-16, Leo 「開啟程式就跑 和定時跑 都可以選擇是要在桌面
-        # 還是桌面分身」, 「設計的有點違和了」: a second box like the first,
-        # under it, on PCs that have the 桌面分身.  Leo 「要上面那個勾選才可以勾
-        # 不然就文字變淡」: it is there all the time, usable (and its words
+        # 玩家 2026-11-16, Leo 「开启程式就跑 和定时跑 都可以选择是要在桌面
+        # 还是桌面分身」, 「设计的有点违和了」: a second box like the first,
+        # under it, on PCs that have the 桌面分身.  Leo 「要上面那个勾选才可以勾
+        # 不然就文字变淡」: it is there all the time, usable (and its words
         # dark) only while the box above is ticked.  定时启动 has its own box.
         self.autorun_clone = CheckBox("使用桌面分身运行", autorun.in_clone_chosen())
         self.autorun_clone.setToolTip(t("自动运行日常时使用桌面分身模式；不勾选则在当前桌面运行"))
@@ -949,7 +972,7 @@ class HomePage(Page):
             head.addWidget(StateIcon(state, 13))
             head.addWidget(Text(label, "muted"))
         layout.addLayout(head)
-        self.tiles_box, self.tiles = grid_container(118, 10, None, 104)
+        self.tiles_box, self.tiles = grid_container(148, 10, None, 112)
         layout.addWidget(self.tiles_box)
         # Leo 2026-10-09: the 周常 in a row of their own; 一键日常 still runs them.
         self.week_head = QWidget()
@@ -959,7 +982,7 @@ class HomePage(Page):
         week_head.addWidget(self.week_note)
         week_head.addStretch(1)
         layout.addWidget(self.week_head)
-        self.week_box, self.week_tiles = grid_container(118, 10, None, 104)
+        self.week_box, self.week_tiles = grid_container(148, 10, None, 112)
         layout.addWidget(self.week_box)
         self.game_size = GameSizeCard()
         layout.addWidget(self.game_size)
@@ -1552,7 +1575,7 @@ class HomePage(Page):
         self.sum_skip = self._sum_box(grid, "跳过", "")
         self.sum_fail = self._sum_box(grid, "失败", "bad")
         layout.addWidget(self.sum_boxes)
-        # Leo 2026-11-04 「報表要說明清楚」: a failed run with an FPS tool open says so.
+        # Leo 2026-11-04 「报表要说明清楚」: a failed run with an FPS tool open says so.
         from src.ui.shell.fps_notice import WarnIcon
 
         # oink-ui Alert (2026-11-09): the note sits in a soft amber box.

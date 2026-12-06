@@ -72,7 +72,7 @@ def _press_alt_f4(pids: set[int]) -> int:
 def close_game(wait: float = CLOSE_WAIT_SECONDS) -> bool:
     """Close BrownDust II on this Windows session with Alt+F4; True once it is gone.
 
-    Leo 2026-10-20 「關閉就alt+f4就好」: the game is never ended by force; one
+    Leo 2026-10-20 「关闭就alt+f4就好」: the game is never ended by force; one
     that is still open after ``wait`` (a dialog of its own, say) is left as it
     is and False tells the player to close it.  Only the game on this session:
     a game on the player's own desktop is left alone when this runs in a 桌面分身.

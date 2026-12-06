@@ -156,7 +156,7 @@ class QuickHuntTask(
             self.config[key] = value
         if migrated:
             # The tool shows the new rows once at the next start (Leo 2026-10-12:
-            # 「更新完第一次開工具 指引用戶去點這個設定」).
+            # 「更新完第一次开工具 指引用户去点这个设定」).
             self.config[QUICK_HUNT_NOTICE_KEY] = True
         if isinstance(legacy, dict) and legacy and QUICK_HUNT_STONE_KEY not in legacy:
             # Leo 2026-10-20: the torches still go to the least held element

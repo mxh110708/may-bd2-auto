@@ -114,14 +114,9 @@ class NoCircleNoTownRetryTest(unittest.TestCase):
         self.assertIn("Q_cp2", collector._no_retry_cards)  # same map failed after 艾琳
         self.assertEqual([FIELD_FRAME], noted[:1])
 
-    def test_traditional_message_is_the_same_words(self):
-        # The words are written by the tool (简体) and only shown translated in
-        # the 繁中 UI; the check reads the tool's own words in both clients.
-        from src.ui.traditional import to_traditional
-
-        message = circles_not_open_message("廢墟地道（前段）")
+    def test_message_uses_simplified_words(self):
+        message = circles_not_open_message("废墟地道（前段）")
         self.assertIn(CIRCLES_NOT_OPEN_WORDS, message)
-        self.assertNotEqual(message, to_traditional(message))
 
 
 CIRCLES_NOT_OPEN_WORDS = "疑似未开齐地图传送阵"

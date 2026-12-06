@@ -277,7 +277,7 @@ class SellFlowMixin:
         """Drop planned items the 价目表 does not show at ↑120% in the bag."""
 
         # 史莱姆 / 招募契约书 are decided in their shop, from the sale dialog:
-        # the 价目表 misread their rows (frames 2026-11-10: 一般契約書 read as
+        # the 价目表 misread their rows (frames 2026-11-10: 一般契约书 read as
         # 「一」), and a misread there must not keep them from being sold.
         all_assets = [entry for entry in entries if entry.asset]
         assets = self._drop_sold_today(all_assets)
@@ -520,7 +520,7 @@ class SellFlowMixin:
             return [*entries, *assets]
         if not entries:
             # Said on the report, so a run that sold nothing says why
-            # (Leo 2026-10-28 「29 30 31 沒有東西賣 報表要寫清楚 例如 29號不販售」).
+            # (Leo 2026-10-28 「29 30 31 没有东西卖 报表要写清楚 例如 29号不贩售」).
             if sellable:
                 run_report.add_current_note(
                     f"卖：{calendar_date.day}号价表上的商品都被出售设定（白名单、黑名单或出售清单）排除了，所以没卖"
@@ -564,7 +564,7 @@ class SellFlowMixin:
                 )
             )
             if keep == 0:
-                # The page warns 「填 0 代表全賣，請謹慎設置」 when 0 is typed.
+                # The page warns 「填 0 代表全卖，请谨慎设置」 when 0 is typed.
                 self.task.log_info(f"卖：{item}保留数量填了0，全部卖出。")
             else:
                 self.task.log_info(
@@ -1327,7 +1327,7 @@ class SellFlowMixin:
     def _sale_look_only() -> bool:
         """Developer test switch: do everything but the 出售 press.
 
-        Leo 2026-11-10 「測試不要賣我的東西喔」.  Set only from a test shell
+        Leo 2026-11-10 「测试不要卖我的东西喔」.  Set only from a test shell
         (YES_BD2_SELL_LOOK_ONLY=1); it can only stop a sale, never cause one.
         """
 
@@ -1337,7 +1337,7 @@ class SellFlowMixin:
     def _sale_one_unit_items() -> frozenset[str]:
         """Developer test switch: really sell ONE unit of each named item.
 
-        Leo 2026-11-10 「史萊姆…你可以賣很小量」「你史萊姆測試用一隻一隻賣沒關係的」.
+        Leo 2026-11-10 「史莱姆…你可以卖很小量」「你史莱姆测试用一只一只卖没关系的」.
         YES_BD2_SELL_ONE_UNIT=<item>[,<item>...] sells one unit of each named
         item once and treats every other item as look only, so it can only make
         a sale smaller, never bigger.
@@ -1841,7 +1841,7 @@ class SellFlowMixin:
         tap_escape = getattr(self.task, "tap_escape", None)
         if not callable(tap_escape) or not self._sale_dialog_shown():
             return False
-        # Leo 「關不掉 就按ESC做備案」: Esc closes only the dialog on top.
+        # Leo 「关不掉 就按ESC做备案」: Esc closes only the dialog on top.
         self.task.log_info("卖：出售弹窗按了两次✕还在，改按 Esc。")
         if not tap_escape(after_sleep=0.5):
             return False

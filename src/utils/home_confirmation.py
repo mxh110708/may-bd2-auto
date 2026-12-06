@@ -254,7 +254,7 @@ def home_cues_shown(*, left_hits: int, required_left_hits: int, gacha_ocr_text: 
     """Enough of home's words on one frame: not every one of them.
 
     Requiring the left words AND 抽抽乐 made any one bad read a home not
-    seen (Leo 2026-11-05 「你不要一個地方沒辨識到就出錯 明明有很多方法」): a
+    seen (Leo 2026-11-05 「你不要一个地方没辨识到就出错 明明有很多方法」): a
     window with black bars put 抽抽乐 in the bar (player 10-30, #448), and
     every task starts from home.  Home now counts with:
 

@@ -21,7 +21,7 @@ class StartupErrorTest(unittest.TestCase):
         code = (
             "import ctypes, runpy, sys\n"
             # Windows: the real message box would pop up on the desktop of
-            # whoever runs the tests and wait for 確定 (live 2026-10-10).
+            # whoever runs the tests and wait for 确定 (live 2026-10-10).
             "if hasattr(ctypes, 'windll'):\n"
             "    ctypes.windll.user32.MessageBoxW = lambda *args: 1\n"
             "sys.modules['src.compat.elevate'] = None\n"

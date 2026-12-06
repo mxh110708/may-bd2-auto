@@ -3,8 +3,8 @@
 Live 2K 2026-10-22 一键日常: 跑图 第14章 walked into a monster, the game won
 the battle by itself and stood on VICTORY / 「离开」 (Esc does nothing there)
 while the way home pressed back, H and Esc for two minutes; 魔兽追踪者赛季奖励
-over 餐厅 kept a 45 s page wait waiting.  Leo 「我說的10秒沒反應就退出或esc
-這時候竟然沒有用上」.
+over 餐厅 kept a 45 s page wait waiting.  Leo 「我说的10秒没反应就退出或esc
+这时候竟然没有用上」.
 """
 
 import unittest
@@ -112,7 +112,7 @@ class ScreensTest(unittest.TestCase):
         self.assertEqual([], escapes)
 
     def test_only_the_map_run_treats_a_battle_as_one_to_run_from(self):
-        # Leo 2026-10-23 「撞怪逃跑這個機制只能在跑圖的時候」「其他都不要亂用」:
+        # Leo 2026-10-23 「撞怪逃跑这个机制只能在跑图的时候」「其他都不要乱用」:
         # 活动每日战斗's own auto battle got Esc from the way home.
         from src.tasks.EventBattleTask import EventBattleTask
         from src.tasks.MapCollectionTask import MapCollectionTask
@@ -201,7 +201,7 @@ class LeaveBattleTest(unittest.TestCase):
         self.assertEqual([], task.escapes)
         self.assertEqual([], task.clicks)
 
-    """Leo 2026-10-22 「判定進戰鬥 就直接按esc 1秒按一下 最多按4下 看到有逃跑就不按」."""
+    """Leo 2026-10-22 「判定进战斗 就直接按esc 1秒按一下 最多按4下 看到有逃跑就不按」."""
 
     def setUp(self):
         self.clock = _Clock()
@@ -352,7 +352,7 @@ class PageWaitClosesPopupsTest(unittest.TestCase):
 
 class AfterEscapeOrderTest(unittest.TestCase):
     def test_suppress_goes_first_after_running_away(self):
-        # Leo 2026-10-22 「逃跑完 就優先按壓制 再按其他的」「先把怪清掉」.
+        # Leo 2026-10-22 「逃跑完 就优先按压制 再按其他的」「先把怪清掉」.
         from src.tasks.map_trade.collector import AFTER_ESCAPE_ACTIONS
         from src.tasks.map_trade.collector_constants import BATTLE_ACTIONS, SUPPRESS_ACTION
 

@@ -43,7 +43,7 @@ SKILL_GROUP_CENTERS_REFERENCE = {
 }
 # The selected group's pin button is yellow, the others grey.  Yellow share
 # in a 22 px (1080p) circle on 13 real 1080p frames (robustness/2026-10-10-
-# ch18傳送陣): selected 0.73-0.75, others 0.00; maps and menus 0.00 for all.
+# ch18传送阵): selected 0.73-0.75, others 0.00; maps and menus 0.00 for all.
 SKILL_GROUP_BUTTON_RADIUS_REFERENCE = 22
 SKILL_GROUP_SELECTED_MIN_YELLOW = 0.35
 SKILL_GROUP_OTHER_MAX_YELLOW = 0.10

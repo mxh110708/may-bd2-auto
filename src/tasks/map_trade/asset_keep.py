@@ -103,16 +103,16 @@ SLIMES = (
 )
 SLIME_KEEP_KEYS = tuple(key for _item, key in SLIMES)
 SLIME_ALIASES = {
-    "黄色史莱姆": ("黃色史萊姆", "Yellow Slime"),
-    "蓝色史莱姆": ("藍色史萊姆", "Blue Slime"),
-    "红色史莱姆": ("紅色史萊姆", "Red Slime"),
+    "黄色史莱姆": ("黄色史莱姆", "Yellow Slime"),
+    "蓝色史莱姆": ("蓝色史莱姆", "Blue Slime"),
+    "红色史莱姆": ("红色史莱姆", "Red Slime"),
 }
 
 
 def parse_keep(value) -> int | None:
     """The keep amount the player typed, or None when nothing usable is there.
 
-    Leo 2026-11-10: 「預設讓玩家自己填 就算打開介面 沒有填就當不賣」 - no
+    Leo 2026-11-10: 「预设让玩家自己填 就算打开介面 没有填就当不卖」 - no
     default; an empty (or unreadable) box means that asset is not sold.
     """
 
@@ -153,12 +153,12 @@ SELL_CONTRACTS_KEY = "卖招募契约书"
 # 「至少能招募 N 个 5 星」; empty = not sold, 0 = sell every book.
 CONTRACT_KEEP_KEY = "招募契约书保留5星"
 # Highest tier first (简中 client names, Leo's 2026-11-10 screenshots); the
-# 繁中 client calls them 最高級 / 高級 / 一般契約書.
+# 繁中 client calls them 最高级 / 高级 / 一般契约书.
 CONTRACT_TIERS = ("顶级招募契约书", "高级招募契约书", "普通招募契约书")
 CONTRACT_ALIASES = {
-    "顶级招募契约书": ("最高级契约书", "最高級契約書"),
-    "高级招募契约书": ("高级契约书", "高級契約書"),
-    "普通招募契约书": ("一般契约书", "一般契約書"),
+    "顶级招募契约书": ("最高级契约书",),
+    "高级招募契约书": ("高级契约书",),
+    "普通招募契约书": ("一般契约书",),
 }
 
 
@@ -197,8 +197,8 @@ def contract_plan(
 
 
 # ---------------------------------------------------------------- the page
-# Leo 2026-11-10: 「像今天可以賣史萊姆 然後我又有設定最低數量的話 那我的
-# 出售日曆也要列出來」.  The page lists what the settings as they are now
+# Leo 2026-11-10: 「像今天可以卖史莱姆 然后我又有设定最低数量的话 那我的
+# 出售日历也要列出来」.  The page lists what the settings as they are now
 # will sell, with the same rules the sale itself uses.
 CONTRACTS_NAME = "招募书"  # the three tiers as one line
 

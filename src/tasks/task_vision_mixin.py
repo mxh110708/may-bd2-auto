@@ -51,8 +51,8 @@ LOADING_TEMPLATE = TemplateSpec(
 )
 
 # How long the loading screen may stay: it is the game working, not a frozen
-# or unknown screen (Leo 2026-10-15 「我說的10秒是卡死 或者辨識不到」「你單純等
-# 載入怎麼可以改成只等10秒」), so the saved 「loading 消失等待秒数」 counts only
+# or unknown screen (Leo 2026-10-15 「我说的10秒是卡死 或者辨识不到」「你单纯等
+# 载入怎么可以改成只等10秒」), so the saved 「loading 消失等待秒数」 counts only
 # when it is longer than LOADING_MAX_SECONDS.
 def loading_gone_seconds(config) -> float:
     try:
@@ -126,8 +126,8 @@ class TaskVisionMixin:
         while ``page_seen`` still reads the page, then Esc, then the arrow
         itself; a screen that moved on (loading, a popup over the goal) is
         never pressed quickly and gets the full ``wait_goal``, then one more
-        press (Leo 2026-10-31 「總之最少都要補按」).  Still on the page after
-        all: False at once, no long wait (Leo 2026-10-31 「12秒離開 補點
+        press (Leo 2026-10-31 「总之最少都要补按」).  Still on the page after
+        all: False at once, no long wait (Leo 2026-10-31 「12秒离开 补点
         esc」).  ``popups``: Next entries with a ``then`` (closed, looked
         again), checked before the page.
         """
@@ -150,7 +150,7 @@ class TaskVisionMixin:
             key=("Esc", lambda: self.tap_escape(after_sleep=0.5)),
             fixed=lambda: self._click_reference(*BACK_ARROW_REFERENCE_POINT, after_sleep=0.5),
             # Four looks and the presses between them: about NO_RESPONSE_SECONDS
-            # on a page that stays up (Leo 2026-10-31 「12秒離開 補點 esc」).
+            # on a page that stays up (Leo 2026-10-31 「12秒离开 补点 esc」).
             timeout=BACK_LOOK_SECONDS,
             retry_after=0.5,
         )
@@ -162,7 +162,7 @@ class TaskVisionMixin:
         if wait_goal():
             return True
         # Neither the goal nor the page: at least one more press (Leo
-        # 2026-10-31 「總之最少都要補按」).
+        # 2026-10-31 「总之最少都要补按」).
         self.log_info(f"{name}：按了返回没看到{goal_name}（{outcome.screen}），补按一次返回。")
         self._click_reference(*back_point, after_sleep=0.5)  # 不用确认：下一行等目标画面
         return wait_goal()
@@ -395,7 +395,7 @@ class TaskVisionMixin:
         if timeout is None:
             timeout = float(self.config.get("主页确认等待秒数", 10.0))
         # Going home passes a loading screen (leaving a page or a field): a
-        # full home wait is a load wait (Leo 2026-10-15 「你單純等載入怎麼可以
+        # full home wait is a load wait (Leo 2026-10-15 「你单纯等载入怎么可以
         # 改成只等10秒」).  A shorter one is a quick look and stays as given.
         wait = load_wait(monotonic(), timeout, before=scene_at_press(self)) if timeout >= STUCK_SECONDS else None
         end_at = monotonic() + max(0.0, timeout)

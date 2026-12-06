@@ -1,4 +1,4 @@
-"""Leo 2026-10-13 「感覺每個按鍵都要等個2秒」: the pause after a recognised cue
+"""Leo 2026-10-13 「感觉每个按键都要等个2秒」: the pause after a recognised cue
 is 0.3 s.  The setting got a new name so the change applies once: an old
 saved value other than the old 1.0 default moves over."""
 

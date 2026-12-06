@@ -1,7 +1,7 @@
 """活动每日战斗: the mode buttons are found by their crossed-swords icons.
 
-Leo 2026-10-11, on his 4K hub frame (Loyal Maid event): 「沒辨識到也可以認圖片
-左邊都是普通戰鬥 右邊是挑戰戰鬥」「那個兩把劍的圖片」「白色部分」.  When the names
+Leo 2026-10-11, on his 4K hub frame (Loyal Maid event): 「没辨识到也可以认图片
+左边都是普通战斗 右边是挑战战斗」「那个两把剑的图片」「白色部分」.  When the names
 are not read the swords tell the two modes apart; when neither shows the label's
 usual spot is pressed once and the stage page must follow.
 

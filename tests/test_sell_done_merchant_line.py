@@ -33,7 +33,7 @@ FRAME = np.zeros((1080, 1920, 3), dtype=np.uint8)
 # 简中 / 繁中: the card name, the keeper's line cut two ways.
 CLIENTS = {
     "简中": ("巧克力面包", "这里好像正在收购巧克力面包", "这里好像正在收购巧克力面包如果有多余的就卖掉吧"),
-    "繁中": ("巧克力麵包", "這裡好像正在收購巧克力麵包", "這裡好像正在收購巧克力麵包如果有多餘的就賣掉吧"),
+    "繁中": ("巧克力面包", "这里好像正在收购巧克力面包", "这里好像正在收购巧克力面包如果有多余的就卖掉吧"),
 }
 
 
@@ -52,7 +52,7 @@ def _keeper(line, width):
 
 
 def _entry():
-    return CalendarEntry("巧克力面包", "S25", aliases=("巧克力麵包",))
+    return CalendarEntry("巧克力面包", "S25", aliases=("巧克力面包",))
 
 
 def _trader(pages, logs):

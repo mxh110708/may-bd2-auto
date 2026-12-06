@@ -1,5 +1,5 @@
 """每日结算 page (game update 2026-12-03): rows found by their title, each
-row's own button pressed (Leo 12-03 「以後很多操作都在每日結算這邊就可以做了」).
+row's own button pressed (Leo 12-03 「以后很多操作都在每日结算这边就可以做了」).
 
 The OCR reads below are the live 4K 繁中 frames Leo sent on 12-03 (read at
 1920x1080), passed through the 繁中 word table the way the tool reads them,
@@ -29,72 +29,71 @@ from src.tasks.daily_settle import (
 )
 from src.tasks.RestaurantTask import RestaurantStoneTask
 from src.tasks.RewardClaimTasks import SETTLE_AGAIN_ROWS
-from src.utils import game_text
 from src.utils.press_confirm import press_and_confirm
 
 
 def read(rows, traditional=True):
     """(text, x, y, w, h) reads as the tool sees them on that client."""
     return [
-        SimpleNamespace(name=game_text.to_tool_text(text, traditional), x=x, y=y, width=w, height=h)
+        SimpleNamespace(name=text, x=x, y=y, width=w, height=h)
         for text, x, y, w, h in rows
     ]
 
 
 # Leo's 4K 繁中 frame, page at the top (12-03 04:14 upload).
 TOP_TW = [
-    ("圓每日結算", 232, 22, 188, 55),
-    ("狩獵場", 250, 109, 158, 44),
+    ("圆每日结算", 232, 22, 188, 55),
+    ("狩猎场", 250, 109, 158, 44),
     ("0次", 1328, 115, 44, 30),
-    ("哥布林遺跡", 290, 238, 160, 28),
-    ("狩獵", 1742, 280, 42, 22),
-    ("Lv.30 餐廳營業額現狀", 254, 596, 316, 33),
-    ("●累計獎勵", 254, 639, 112, 28),
-    ("結算", 1738, 635, 50, 30),
-    ("格魯菲餐廳", 254, 713, 202, 39),
+    ("哥布林遗迹", 290, 238, 160, 28),
+    ("狩猎", 1742, 280, 42, 22),
+    ("Lv.30 餐厅营业额现状", 254, 596, 316, 33),
+    ("●累计奖励", 254, 639, 112, 28),
+    ("结算", 1738, 635, 50, 30),
+    ("格鲁菲餐厅", 254, 713, 202, 39),
     ("熟客", 254, 760, 50, 30),
-    ("結算", 1740, 754, 48, 30),
-    ("Lv.3 魚籠捕獲現狀", 254, 834, 280, 40),
+    ("结算", 1740, 754, 48, 30),
+    ("Lv.3 鱼笼捕获现状", 254, 834, 280, 40),
     ("35", 1658, 850, 32, 26),
     ("回收", 1742, 878, 44, 23),
     ("11.1cm", 842, 891, 54, 22),
-    ("最高等級", 1634, 893, 76, 22),
-    ("3.免費抽抽樂－服裝「Μ", 262, 953, 264, 32),
-    ("一鍵進行", 1496, 1007, 88, 33),
+    ("最高等级", 1634, 893, 76, 22),
+    ("3.免费抽抽乐－服装「Μ", 262, 953, 264, 32),
+    ("一键进行", 1496, 1007, 88, 33),
 ]
 # The same page scrolled down, under the REWARD overlay (12-03 04:18 upload).
 SCROLLED_TW = [
-    ("格魯菲餐廳", 254, 163, 202, 39),
-    ("結算", 1738, 204, 50, 30),
-    ("Lv.3 魚籠捕獲現狀", 254, 284, 280, 40),
+    ("格鲁菲餐厅", 254, 163, 202, 39),
+    ("结算", 1738, 204, 50, 30),
+    ("Lv.3 鱼笼捕获现状", 254, 284, 280, 40),
     ("回收", 1740, 324, 48, 31),
-    ("任務樊勵", 286, 651, 122, 26),
-    ("每日仕務", 897, 645, 76, 26),
+    ("任务樊励", 286, 651, 122, 26),
+    ("每日仕务", 897, 645, 76, 26),
     ("3/3", 1650, 691, 50, 30),
     ("领取", 1740, 683, 50, 30),
-    ("日任務·每週任務", 274, 693, 160, 26),
-    ("益遊戲內容獎勵", 260, 764, 184, 36),
+    ("日任务·每周任务", 274, 693, 160, 26),
+    ("益游戏内容奖励", 260, 764, 184, 36),
     ("完成", 1736, 802, 54, 39),
-    ("助手工作現況", 256, 885, 194, 40),
+    ("助手工作现况", 256, 885, 194, 40),
 ]
-# Live 4K 繁中 12-03 after 格魯菲餐廳 was settled: a done row turns grey,
+# Live 4K 繁中 12-03 after 格鲁菲餐厅 was settled: a done row turns grey,
 # reads 「完成」 and moves to the bottom of the list (RC frame 06-after-grufi).
 AFTER_REGULARS_TW = [
-    ("Lv.3 魚籠捕獲現狀", 254, 161, 280, 45),
+    ("Lv.3 鱼笼捕获现状", 254, 161, 280, 45),
     ("回收", 1738, 202, 50, 32),
-    ("免費抽抽樂-服装", 254, 284, 272, 40),
-    ("抽抽樂", 1728, 326, 70, 29),
-    ("免費抽抽樂-装備", 288, 407, 236, 32),
-    ("抽抽樂", 1728, 445, 72, 29),
+    ("免费抽抽乐-服装", 254, 284, 272, 40),
+    ("抽抽乐", 1728, 326, 70, 29),
+    ("免费抽抽乐-装备", 288, 407, 236, 32),
+    ("抽抽乐", 1728, 445, 72, 29),
     ("UR", 1682, 455, 34, 23),
-    ("圓任務獎勵", 254, 520, 180, 48),
-    ("每日任務·每週任務", 256, 572, 180, 26),
-    ("領取", 1740, 564, 48, 30),
-    ("格魯菲餐廳", 252, 641, 180, 40),
+    ("圆任务奖励", 254, 520, 180, 48),
+    ("每日任务·每周任务", 256, 572, 180, 26),
+    ("领取", 1740, 564, 48, 30),
+    ("格鲁菲餐厅", 252, 641, 180, 40),
     ("完成", 1738, 685, 50, 30),
-    ("遊戲內容獎勵", 254, 766, 190, 34),
+    ("游戏内容奖励", 254, 766, 190, 34),
     ("完成", 1738, 806, 50, 30),
-    ("助手工作現況", 256, 885, 194, 40),
+    ("助手工作现况", 256, 885, 194, 40),
 ]
 # The 简中 client's words for the same rows (the old 经营管理 popup's lines).
 TOP_CN = [
@@ -168,12 +167,12 @@ class RowsOnBothClientsTest(unittest.TestCase):
         self.assertIsNone(row_title_y(rows, RESTAURANT_SALES))  # scrolled out above
 
     def test_misread_mission_title_is_found_by_the_line_under_it(self):
-        # 任務獎勵 read as 任務樊勵: the grey 每日任務·每週任務 line 40 px lower.
+        # 任务奖励 read as 任务樊励: the grey 每日任务·每周任务 line 40 px lower.
         self.assertEqual(653, row_title_y(read(SCROLLED_TW), MISSION_REWARDS))
 
     def test_the_right_half_is_never_a_title(self):
-        # The mission row's 每日任務 counter sits at x≈900.
-        boxes = read([("每日任務", 897, 645, 76, 26)])
+        # The mission row's 每日任务 counter sits at x≈900.
+        boxes = read([("每日任务", 897, 645, 76, 26)])
         self.assertIsNone(row_title_y(boxes, MISSION_REWARDS))
 
     def test_each_band_holds_its_own_button_only(self):
@@ -192,8 +191,8 @@ class RowsOnBothClientsTest(unittest.TestCase):
                 self.assertEqual(1, len(buttons), (row.label, [b.name for b in buttons]))
 
     def test_the_button_words_read_back_on_both_clients(self):
-        for word in ("結算", "回收", "領取", "完成"):
-            name = game_text.to_tool_text(word, True)
+        for word in ("结算", "回收", "领取", "完成"):
+            name = word
             self.assertTrue(any(w in name for w in daily_settle.BUTTON_WORDS), name)
 
     def test_lit_and_done_buttons(self):
@@ -349,7 +348,7 @@ class SettleRowTest(unittest.TestCase):
         task._leave_to_home.assert_called_once()
 
     def test_one_click_first_then_rows_still_lit(self):
-        # Leo 12-03 「任務獎勵也包含在每日結算的一鍵領取裡面」: the end-of-run
+        # Leo 12-03 「任务奖励也包含在每日结算的一键领取里面」: the end-of-run
         # look presses 一键进行, then whatever row it left lit.
         page = FakePage(PAGE_ROWS, lit={878})
         task, patcher = settle_task(page)
@@ -503,17 +502,17 @@ class SettleRowTest(unittest.TestCase):
         return frame
 
     def test_reward_progress_and_paid_words_on_both_clients(self):
-        # Leo 12-03 4K 繁中 REWARD (獲得24種) and the 简中 解放版 words.
+        # Leo 12-03 4K 繁中 REWARD (获得24种) and the 简中 解放版 words.
         task = object.__new__(RestaurantStoneTask)
         task.capture_frame = lambda: None
         cases = (
-            ([("REWARD", 900, 320, 180, 60), ("獲得24種", 950, 380, 100, 30)], True, (True, False)),
-            ([("點擊畫面將回到上一個畫面。", 860, 1010, 280, 30)], True, (True, False)),
+            ([("REWARD", 900, 320, 180, 60), ("获得24种", 950, 380, 100, 30)], True, (True, False)),
+            ([("点击画面将回到上一个画面。", 860, 1010, 280, 30)], True, (True, False)),
             ([("REWARD", 900, 320, 180, 60), ("获得15种", 950, 380, 100, 30)], False, (True, False)),
             ([("点击画面即可返回。", 860, 1010, 280, 30)], False, (True, False)),
-            ([("正在進行每日結算。進行中（2/5）", 760, 500, 400, 30)], True, (False, False)),
+            ([("正在进行每日结算。进行中（2/5）", 760, 500, 400, 30)], True, (False, False)),
             ([("正在进行每日结算。进行中（2/5）", 760, 500, 400, 30)], False, (False, False)),
-            ([("要使用鑽石購買嗎？", 760, 500, 400, 30)], True, (False, True)),
+            ([("要使用钻石购买吗？", 760, 500, 400, 30)], True, (False, True)),
             ([("要使用钻石购买吗？", 760, 500, 400, 30)], False, (False, True)),
         )
         for rows, traditional, expected in cases:
@@ -541,7 +540,7 @@ class SettleRowTest(unittest.TestCase):
         self.assertEqual([daily_settle.PAID_CANCEL_POINT], clicks)
 
     def test_reward_screen_is_saved_before_it_is_closed(self):
-        # Leo 12-03 「一鍵運行獲得的物品也要截圖起來 和舊版抽抽樂同理」; a row
+        # Leo 12-03 「一键运行获得的物品也要截图起来 和旧版抽抽乐同理」; a row
         # that fits one screen: one drag, nothing moved, one picture.
         first = self._row(40)
         task, order = self._reward_task([first] * 6)
@@ -552,7 +551,7 @@ class SettleRowTest(unittest.TestCase):
         )
 
     def test_a_long_reward_row_is_dragged_and_saved_page_by_page(self):
-        # Leo 12-03 「要往右滑 才可以截圖到所有獲得的物品」 (3.5 周年: 24 kinds);
+        # Leo 12-03 「要往右滑 才可以截图到所有获得的物品」 (3.5 周年: 24 kinds);
         # 40 kinds here so the row's own end (not the count) stops the drags.
         pages = [self._row(40), self._row(90), self._row(90)]
         task, order = self._reward_task(
@@ -602,7 +601,7 @@ class SettleRowTest(unittest.TestCase):
 
     def test_reward_kinds_cap_the_pictures_on_both_clients(self):
         for traditional in (True, False):
-            for word, kinds in (("獲得3種", 3), ("獲得24種", 24), ("獲得 15 種", 15)):
+            for word, kinds in (("获得3种", 3), ("获得24种", 24), ("获得 15 种", 15)):
                 text = "".join(box.name for box in read([("REWARD", 900, 320, 180, 60), (word, 950, 380, 100, 30)], traditional))
                 self.assertEqual(kinds, daily_settle.reward_kinds(text), (word, traditional))
         self.assertIsNone(daily_settle.reward_kinds("REWARD"))
@@ -736,8 +735,8 @@ class TasksUseThePageTest(unittest.TestCase):
 
 
 class MissionRewardOnSettlePageTest(unittest.TestCase):
-    """领取任务奖励 presses 每日结算's 任务奖励 row (Leo 12-03 「任務獎勵也可以在
-    每日結算裡面領吧」); the old 任务 page only when that row is not there."""
+    """领取任务奖励 presses 每日结算's 任务奖励 row (Leo 12-03 「任务奖励也可以在
+    每日结算里面领吧」); the old 任务 page only when that row is not there."""
 
     def task(self, results):
         from src.tasks.RewardClaimTasks import MissionRewardTask
@@ -764,7 +763,7 @@ class MissionRewardOnSettlePageTest(unittest.TestCase):
             task._claim_on_mission_page.assert_not_called()
 
     def test_last_look_presses_what_lit_up_again(self):
-        # Leo 12-03 「可以在結尾的時候 你再打開一次每日結算來確認」: 收菜, 常客,
+        # Leo 12-03 「可以在结尾的时候 你再打开一次每日结算来确认」: 收菜, 常客,
         # 游戏内容奖励 too; never the 抽抽乐 or hunt rows.
         labels = [row.label for row in SETTLE_AGAIN_ROWS]
         self.assertEqual(["餐馆营业额", "渔笼", "格鲁菲餐厅常客", "游戏内容奖励"], labels)

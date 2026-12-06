@@ -24,9 +24,7 @@ from src.tasks.task_notifications import log_task_completion
 from src.utils import (
     field_battle,
     frame_recorder,
-    game_language,
     game_size,
-    game_text,
     image_io,
     keep_awake,
     known_popups,
@@ -96,7 +94,7 @@ DISMISS_SAME_SPOT = 0.04  # share of the window width/height
 # list on every look and never the blank spot beside it.
 POPUP_PRESS_UNANSWERED_SECONDS = 30.0
 # The notice list is closed by the blank spot beside it (Leo 2026-11-23 「你可
-# 以不要一直esc嗎」「應該也要有點旁邊的操作吧」「你可以都點」「交叉來回也可以」):
+# 以不要一直esc吗」「应该也要有点旁边的操作吧」「你可以都点」「交叉来回也可以」):
 # a tap first; still open, one Esc, then a tap again, back and forth.
 NOTICE_LIST_TAPS_BEFORE_ESC = 1
 # Windows may refuse to raise the game while the user works elsewhere.
@@ -123,15 +121,15 @@ KEY_TAP_SECONDS = 0.08
 MOVE_KEY_CODES = (0x57, 0x41, 0x53, 0x44, 0x25, 0x26, 0x27, 0x28)
 # The game's own shortcuts, shown under its buttons: H 主页 in every field
 # (广场、餐厅、箱庭、镜中之战...); F on 主页 goes back to the recent
-# cartridge (Leo 「f上面是直接返回卡帶」); P in a field opens the quick switch.
+# cartridge (Leo 「f上面是直接返回卡带」); P in a field opens the quick switch.
 # P on 主页 opens the 游戏卡珍藏集 instead, which H cannot leave (live 4K
 # 2026-10-11), so P is never sent while 主页 shows.
 HOME_KEY = "H"
 RECENT_CARTRIDGE_KEY = "F"
 # The field F button that sends the "!" followers away.  Since the
 # 2026-12-03 game update 派遣 is handed out by 每日结算 (一键进行), so no field
-# waits for the crowd any more (Leo 12-04 「現在都不需要派遣了 已經包含在一鍵
-# 裡面」): only a quick look, two frames, and a press when one is seen.
+# waits for the crowd any more (Leo 12-04 「现在都不需要派遣了 已经包含在一键
+# 里面」): only a quick look, two frames, and a press when one is seen.
 FIELD_FOLLOWERS_KEY = "F"
 FIELD_FOLLOWERS_SETTLE_SECONDS = 1.5
 FIELD_FOLLOWERS_QUICK_LOOK_SECONDS = 0.5
@@ -165,7 +163,7 @@ TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
 # see ``BaseBD2Task._task_info_lock``.
 _INFO_FALLBACK_LOCK = threading.RLock()
 # The pause after a cue is recognised and before the press.  Leo 2026-10-10
-# 「不要有已經判斷到 又空等的情況」, 2026-10-13 「感覺每個按鍵都要等個2秒」: 1 s
+# 「不要有已经判断到 又空等的情况」, 2026-10-13 「感觉每个按键都要等个2秒」: 1 s
 # became 0.3 s (enough for a button still sliding in); presses that matter
 # are confirmed and re-pressed (press_confirm.py).  The setting got a new name
 # so the change applies once: a saved old value other than the old 1.0 default
@@ -212,7 +210,7 @@ def _run_watched(task, run, args, kwargs, stepped_in=False, watched=False):
 
     A run whose screen froze goes home; a task that is safe to run again
     (``frozen_retry``) runs once more from there, else it ends as failed and
-    一键日常 goes on with the next item (Leo 2026-10-13 「可以的話就重試沒辦法
+    一键日常 goes on with the next item (Leo 2026-10-13 「可以的话就重试没办法
     就下一步」).  A run that returned False does the same (``failure_retry``,
     by default ``frozen_retry``); the reason then names both tries.
     """
@@ -243,7 +241,7 @@ def _run_watched(task, run, args, kwargs, stepped_in=False, watched=False):
                 return result
             # A step that could not be confirmed, even after its own
             # remedies, ends the run: once more from 主页 before it counts as
-            # failed (Leo 2026-11-05 「你不要一個地方沒辨識到就出錯 明明有很多方法」).
+            # failed (Leo 2026-11-05 「你不要一个地方没辨识到就出错 明明有很多方法」).
             first_why = _failure_text(task)
             task.log_warning(
                 f"{name}：第一次没成功" + (f"（{first_why}）" if first_why else "")
@@ -256,7 +254,7 @@ def _run_watched(task, run, args, kwargs, stepped_in=False, watched=False):
             task.log_info(f"{name}：已回主页，再做一次。")
             continue
         except FrozenScreen as exc:
-            # Leo 2026-10-14 「那就按esc 而且要跟用戶說明是哪裡卡住觸發了這個」:
+            # Leo 2026-10-14 「那就按esc 而且要跟用户说明是哪里卡住触发了这个」:
             # the step it stuck on goes in front of the reason, Esc goes first.
             why = stuck_reason(task, exc)
         finally:
@@ -309,7 +307,7 @@ def stuck_step(task) -> str:
     short line, for the 问题摘要).
 
     Not the task's 状态 「启动…」: that only says the task started (player
-    v0.3.5 2026-11-09 「卡在「启动活动每日战斗」」, Leo 「報告要寫出真正卡在哪」).
+    v0.3.5 2026-11-09 「卡在「启动活动每日战斗」」, Leo 「报告要写出真正卡在哪」).
     """
     info = task_info_snapshot(task)
     stage = str(info.get("当前阶段") or "").strip()
@@ -338,7 +336,7 @@ def stuck_reason(task, exc) -> str:
     """Why a stuck watch fired, naming where: 「卡在「step」：reason（最后在认…）」.
 
     Every place that catches FrozenScreen says it this way (Leo 2026-11-09
-    「報告要寫出真正卡在哪」「同類型不要再出錯」), and this moment's frame,
+    「报告要写出真正卡在哪」「同类型不要再出错」), and this moment's frame,
     reads and step go to the 问题摘要 before an Esc or a trip home change
     them.
     """
@@ -387,7 +385,7 @@ def stuck_detail(task) -> str:
 
 
 def _escape_when_stuck(task) -> bool:
-    """One Esc for a stuck screen (Leo 2026-10-14 「一直沒有識別到那就按esc」):
+    """One Esc for a stuck screen (Leo 2026-10-14 「一直没有识别到那就按esc」):
     Esc only ever steps back or closes a dialog in BD2, never confirms.  Not
     on 主页, where it opens the quit dialog."""
     tap = getattr(task, "tap_escape", None)
@@ -668,7 +666,7 @@ def _front_is(target: int, wait: float = FOREGROUND_SHOW_SECONDS) -> bool:
 
 def _front_given_back(task, action: Callable, pin: bool) -> Callable:
     """``action`` that needs the game in front, and the window the player
-    had in front gets it back afterwards (Leo 2026-12-04 「只改遊戲外」:
+    had in front gets it back afterwards (Leo 2026-12-04 「只改游戏外」:
     before, a key press left the game in front, and the player's next click
     or key landed on the game and stopped the run).  ``pin`` keeps the
     player's window on top meanwhile, so the game never shows (keys only: a
@@ -888,7 +886,7 @@ class BaseBD2Task(BaseTask):
                 if constructed and (wanted or getattr(type(self), "start_from_home", False)):
                     size_scope.enter_context(game_size.fixed_for_run(self))
                     # A task the player started itself looks at the game's
-                    # settings first, as 一键日常 does (差異化點子 5): a reminder.
+                    # settings first, as 一键日常 does (差异化点子 5): a reminder.
                     if keep and self._setup_stops():
                         scope.ended = problem_report.SETUP
                         return False
@@ -908,8 +906,7 @@ class BaseBD2Task(BaseTask):
                 except FinishedException:
                     raise
                 except Exception as exc:
-                    hint = game_language.warn_after_failure(self, started) if keep else ""
-                    problem_report.note_problem(self, "error", hint or str(exc))
+                    problem_report.note_problem(self, "error", str(exc))
                     # A task that throws (a bug, a full disk) is a failure too:
                     # go home first, then let the error reach the log as before.
                     if wanted and constructed:
@@ -924,12 +921,11 @@ class BaseBD2Task(BaseTask):
                     reason = ""
                     if keep and not getattr(self, "child_tasks", None):
                         reason = failure_reason.ensure(self, begun, status_before)
-                    hint = game_language.warn_after_failure(self, started) if keep else ""
                     # The reason goes with the problem: its 停在 shows the step
                     # kept when the task gave up (or stuck), noted before the
                     # reason was written (player v0.3.23 2026-11-17: the
                     # summary named the step but not 「10 秒没走到下一步」).
-                    problem_report.note_problem(self, "fail", hint or reason)
+                    problem_report.note_problem(self, "fail", reason)
                     if wanted and constructed:
                         self._leave_home_after_failed_run()
                 scope.result = result
@@ -956,14 +952,6 @@ class BaseBD2Task(BaseTask):
         from src.tasks import setup_check
 
         return bool(setup_check.accounts_stop(self))
-    def fix_texts(self, detected_boxes):
-        """Every OCR result as the 简中 client's words, also on the 繁中 client
-        (Leo 2026-10-09); ok-script matches ``match=`` only after this."""
-        # The raw text says which client it is; ok-script's own fix may
-        # already simplify it (a 繁中 tool interface).
-        game_text.note_boxes(detected_boxes)
-        super().fix_texts(detected_boxes)
-        game_text.fix_boxes(detected_boxes)
 
     def _setup_stops(self) -> bool:
         from src.tasks import setup_check
@@ -1049,7 +1037,7 @@ class BaseBD2Task(BaseTask):
     def done_already(self, note: str) -> None:
         """The screen showed this chore was already done today (by hand, on
         another PC or in another tool): 一键日常 lists it as 跳过 with ``note``
-        instead of 完成 (Leo 2026-10-28 「應該判定已跳過 已完成就好」)."""
+        instead of 完成 (Leo 2026-10-28 「应该判定已跳过 已完成就好」)."""
         self.done_already_note = note
 
     def home_after_done(self, name: str) -> bool:
@@ -1200,7 +1188,7 @@ class BaseBD2Task(BaseTask):
         themselves pass ``reread=False``.
 
         Never shrunk first, whatever a caller asks (``src/utils/ocr_size.py``):
-        a frame shrunk to 720 high read 戰鬥 as 戰門.
+        a frame shrunk to 720 high read 战斗 as 战门.
         """
         kwargs["target_height"] = ocr_size.READ_HEIGHT
         boxes = super().ocr(*args, **kwargs)
@@ -1312,7 +1300,7 @@ class BaseBD2Task(BaseTask):
             return False
 
     def _wait_player_mouse(self) -> float:
-        """Leo 2026-12-04 「只改遊戲外」: a press never moves the cursor or takes
+        """Leo 2026-12-04 「只改游戏外」: a press never moves the cursor or takes
         the front while the player uses the mouse; it waits until the mouse
         stood still mouse_guard.QUIET_SECONDS with no button held (推剧情's
         rule, main_story/borrow.py).  The wait is not step time
@@ -1514,8 +1502,8 @@ class BaseBD2Task(BaseTask):
     ):
         """``look()`` on fresh frames until it finds something, for ``grace`` s.
 
-        Slow PCs draw late (Leo 2026-10-10 「都可以適當加個1~2秒等看看」「但不要
-        有已經判斷到 又空等的情況」): a read that finds nothing is looked at
+        Slow PCs draw late (Leo 2026-10-10 「都可以适当加个1~2秒等看看」「但不要
+        有已经判断到 又空等的情况」): a read that finds nothing is looked at
         again before it counts as absent, and a read that finds something
         returns at once.  ``look`` must take its own new frame each call.
         Still nothing: a known popup covering the page is closed
@@ -1656,8 +1644,8 @@ class BaseBD2Task(BaseTask):
         tap_blank()
         return "blank"
 
-    # Only 每周跑图 runs away from a battle (Leo 2026-10-23 「撞怪逃跑這個機制
-    # 只能在跑圖的時候」「其他都不要亂用」): elsewhere a battle is the task's
+    # Only 每周跑图 runs away from a battle (Leo 2026-10-23 「撞怪逃跑这个机制
+    # 只能在跑图的时候」「其他都不要乱用」): elsewhere a battle is the task's
     # own (活动每日战斗's auto battle got Esc, which ends the game's auto).
     FIELD_BATTLE_ESCAPE = False
 
@@ -1667,7 +1655,7 @@ class BaseBD2Task(BaseTask):
         that never runs away), "left" (back on the field) or why it could not
         be left.
 
-        Leo 2026-10-22 「判定進戰鬥 就直接按esc 1秒按一下 最多按4下 看到有逃跑就
+        Leo 2026-10-22 「判定进战斗 就直接按esc 1秒按一下 最多按4下 看到有逃跑就
         不按」 (with auto battle on, the first Esc ends it, the next opens the
         menu)."""
         if not getattr(self, "FIELD_BATTLE_ESCAPE", False):
@@ -1748,7 +1736,7 @@ class BaseBD2Task(BaseTask):
 
         A press the game dropped (the dialog, or the menu's 逃跑, still there
         FLEE_REPRESS_SECONDS later) is pressed once more; both are harmless
-        (Leo 2026-11-02 「說了10次以上」)."""
+        (Leo 2026-11-02 「说了10次以上」)."""
         end_at = monotonic() + STUCK_SECONDS
         confirms = 0
         flee_repressed = False
@@ -2291,8 +2279,8 @@ class BaseBD2Task(BaseTask):
     def tap_key(self, key: str, after_sleep: float = 0.0) -> bool:
         """Tap one of the game's own shortcut keys (one letter, as the game
         shows it under a button, e.g. H 主页 / P 卡带) as the fallback when a
-        mouse press or a read failed (Leo 2026-10-11 「不可以說認不到辨識不到就
-        卡住 你可以用快捷鍵」).  Sent only with the game in the foreground."""
+        mouse press or a read failed (Leo 2026-10-11 「不可以说认不到辨识不到就
+        卡住 你可以用快捷键」).  Sent only with the game in the foreground."""
         letter = key.strip().upper()
         function = re.fullmatch(r"F([1-9]|1[0-2])", letter)
         if function:
@@ -2329,7 +2317,7 @@ class BaseBD2Task(BaseTask):
 
     def tap_escape(self, after_sleep: float = 0.0) -> bool:
         """Esc as the last way to close a popup that its ✕ and a blank-space
-        tap did not close (Leo 2026-10-12 「關不掉 就按ESC做備案」).  Callers
+        tap did not close (Leo 2026-10-12 「关不掉 就按ESC做备案」).  Callers
         send it only while that popup is confirmed open."""
         if not self._send_game_key(ESCAPE_KEY_CODE, KEY_TAP_SECONDS):
             self.info_set("快捷键", "Esc 未发送：游戏窗口不在最前面")
@@ -2346,8 +2334,8 @@ class BaseBD2Task(BaseTask):
         timeout: float = HOME_KEY_WAIT_SECONDS,
     ) -> bool:
         """Last resort once the usual way home did not confirm 主页: the
-        game's H shortcut, then look again (Leo 2026-10-11 「在餐廳也可以按H回
-        主頁」「凡事總要有備用方案 不要失敗就卡死」)."""
+        game's H shortcut, then look again (Leo 2026-10-11 「在餐厅也可以按H回
+        主页」「凡事总要有备用方案 不要失败就卡死」)."""
         self.log_info(f"{label}：没确认回到主页，改按快捷键 {HOME_KEY}。")
         if not self.tap_key(HOME_KEY, after_sleep=1.0):
             return False
@@ -2437,7 +2425,7 @@ class BaseBD2Task(BaseTask):
         The wheel is posted to the game window.  With the game covered by the
         player's window it is posted as it is, the game left behind: measured
         on the 4K 2026-12-04, character list, 5 of 5 moved 600 px each, the same
-        as with the game in front (Leo 「盡量能後台 少被干擾」).  A posted drag
+        as with the game in front (Leo 「尽量能后台 少被干扰」).  A posted drag
         did NOT move the list while covered (0 of 5), so drags still borrow the
         front (drag_client)."""
 
@@ -2666,7 +2654,7 @@ class BaseBD2Task(BaseTask):
         close_popup: Callable[[], bool] | None = None,
     ) -> bool:
         """Last resort when the quick-switch button never read: the game's own
-        keys (Leo 2026-10-11 「主頁進卡帶右下角那個P 也是快捷鍵」).  Still on 主页:
+        keys (Leo 2026-10-11 「主页进卡带右下角那个P 也是快捷键」).  Still on 主页:
         F into the recent cartridge first.  Then P in the field, twice at most;
         P is never sent while 主页 shows (there it opens the collection).
         ``close_popup`` closes a page over the cartridge before each P (a
@@ -2736,8 +2724,8 @@ class BaseBD2Task(BaseTask):
         """The square, 末日之书, 救赎之塔 and the 跑商/跑图 entry: a quick look
         for the F "!" and a press when it shows, falling back to the F key.
         No more 5 s look + 5 s gather when 派遣 was not claimed today: it comes
-        from 每日结算 since the 2026-12-03 game update (Leo 12-04 「現在都不
-        需要派遣了 已經包含在一鍵裡面」)."""
+        from 每日结算 since the 2026-12-03 game update (Leo 12-04 「现在都不
+        需要派遣了 已经包含在一键里面」)."""
         from src.utils.field_followers import FOLLOWERS_DISMISSED
 
         outcome = self.dismiss_field_followers(
@@ -2746,7 +2734,7 @@ class BaseBD2Task(BaseTask):
             even_if_done_today=True,
         )
         if outcome == FOLLOWERS_DISMISSED:
-            # 「點掉也要等個1.5秒 才走」 (Leo 2026-10-20).
+            # 「点掉也要等个1.5秒 才走」 (Leo 2026-10-20).
             self.sleep(FIELD_FOLLOWERS_SETTLE_SECONDS)
         return outcome
 
@@ -2858,7 +2846,7 @@ class BaseBD2Task(BaseTask):
 
     def note_dispatch(self, outcome: str, waited: float = 0.0) -> None:
         """Keep what this look at 派遣 found for today's record and say it on
-        the run's row (Leo 2026-11-09 「當天有沒有派遣 要記錄下來」)."""
+        the run's row (Leo 2026-11-09 「当天有没有派遣 要记录下来」)."""
         from src.utils import field_followers
 
         where = str(getattr(self, "name", "") or "箱庭")
@@ -3073,7 +3061,7 @@ class BaseBD2Task(BaseTask):
         end_at = monotonic() + max(0.0, float(timeout))
         handled: set[str] = set()
         # A page still there after its press gets one more (the game dropped
-        # it; Leo 2026-11-02 「說了10次以上」), not counted as a new page.
+        # it; Leo 2026-11-02 「说了10次以上」), not counted as a new page.
         presses: dict[str, int] = {}
         # When each page was pressed, stamped by the loop's own clock read.
         pressed_at: dict[str, float | None] = {}

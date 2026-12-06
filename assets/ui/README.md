@@ -20,4 +20,4 @@ Pictures used only by the new main window (`src/ui/shell`).
   recognition template `Q_square.png` (the 跑商 page's 买 card).
 - `cartridges/SQUARE_SHELL.png`: that art on story cartridge 1's shell
   (`S1.png`), so 广场 looks like a cartridge beside 第一章 on the 跑商 page
-  (Leo 2026-11-18 「第一章是像卡帶圖標 活動廣場的卻不是」).
+  (Leo 2026-11-18 「第一章是像卡带图标 活动广场的却不是」).

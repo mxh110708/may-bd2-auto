@@ -1,6 +1,6 @@
-"""Sale-item icons (出售日曆, 今天賣, 跑商 log) all sit on a clear background.
+"""Sale-item icons (出售日历, 今天卖, 跑商 log) all sit on a clear background.
 
-Leo 2026-11-23: in the 出售日曆 the 额外料理 (巧克力麵包, 鮭魚芥末壽司 ...)
+Leo 2026-11-23: in the 出售日历 the 额外料理 (巧克力面包, 鲑鱼芥末寿司 ...)
 showed a tan recipe-card square while every other item was a bare icon.
 They had been given the cooking-list card art; now they use the same kind
 of transparent item icon as the rest.  The icons are keyed by the 简中

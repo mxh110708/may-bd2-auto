@@ -3,8 +3,8 @@
 MaaEnd lists, for every press, each screen that can follow it and what to do
 there (its ``next``; Leo 2026-10-28 「maaend的next可以效仿」).  ``press_next``
 does that here.  When none of the screens that end the step shows, it goes
-through the same remedies as every other step (Leo 2026-10-28 「能不能有個統一
-的標準 為了穩定性 補救方案」):
+through the same remedies as every other step (Leo 2026-10-28 「能不能有个统一
+的标准 为了稳定性 补救方案」):
 
 1. look again: each look reads the listed screens on one fresh frame, in
    order; while a listed loading screen shows, the look goes on (up to

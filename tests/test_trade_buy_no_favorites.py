@@ -221,7 +221,7 @@ class _ReportFolder(unittest.TestCase):
 
 
 class SkippedBuyReportTest(_ReportFolder):
-    """Leo 2026-10-28 「買跳過 不要整個跑商跳過」「要在報告說 請玩家去設定」."""
+    """Leo 2026-10-28 「买跳过 不要整个跑商跳过」「要在报告说 请玩家去设定」."""
 
     def _task(self, statuses, actions):
         task = object.__new__(MapTradeTask)

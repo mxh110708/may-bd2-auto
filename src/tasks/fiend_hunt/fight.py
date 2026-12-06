@@ -680,7 +680,7 @@ def _match_screenshot(
         ),
     )
     if callable(fix_like) and callable(clear) and callable(saved_attack):
-        # Faster (Leo 2026-10-01 "調速度"): each unit's card and 爆发 in one
+        # Faster (Leo 2026-10-01 "调速度"): each unit's card and 爆发 in one
         # selection, straight from one unit to the next, then one look at all.
         chosen = {}
         for unit in attacks_first:
@@ -732,8 +732,8 @@ def _note_unchecked(
     """Log (never fix) each unchecked unit whose card or 爆发 differs from the save.
 
     只看召唤物 leaves the characters to the game's auto skills, yet both
-    modes should deal the same damage (Leo 2026-10-01: 151億 against the
-    save's 250億), so this shows on which turn and unit they part.
+    modes should deal the same damage (Leo 2026-10-01: 151亿 against the
+    save's 250亿), so this shows on which turn and unit they part.
     """
     same_card = getattr(screen, "same_card", None)
     shown = getattr(screen, "burst_shown", None)
@@ -769,7 +769,7 @@ def _cards_of(state: TurnState, check_card: Callable[[str], bool]) -> TurnState:
     """The saved turn with only the cards to check; every unit's 爆发 is kept.
 
     The costume order picks the characters' skills but leaves their 爆发 to
-    the player: 只看召唤物 dealt 151.0億 against 250.5億 with every card
+    the player: 只看召唤物 dealt 151.0亿 against 250.5亿 with every card
     checked, on the same save in practice and in a real fight (2K PC
     2026-10-01), the saved levels (马莫尼勒 3, 克蕾西亚 2, 黛安娜 3, 海伦娜 3 ...)
     not being set.  A unit left on attack shows no flame (0), so a saved 0

@@ -79,8 +79,6 @@ jobs:
             tests.test_story_in_clone `
             tests.test_theme_reveal `
             tests.test_tray_minimize `
-            tests.test_traditional_ui `
-            tests.test_game_language `
             tests.test_taskbar_icon `
             tests.test_progress_button `
             tests.test_scheduled_open `

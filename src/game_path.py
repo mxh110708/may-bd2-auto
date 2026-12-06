@@ -24,7 +24,7 @@ ENV_LAUNCH_GAME_ID = "OK_BD2_LAUNCH_GAME_ID"
 NEOWIZ_STARTER_KEY = r"Software\Neowiz\Browndust2Starter"
 
 # Two clients under one Starter (2026-12-03, live on Leo's 4K PC): 10000001
-# 「棕色塵埃2 (GPG)」 is the original build, 10000002 「棕色塵埃2」 the
+# 「棕色尘埃2 (GPG)」 is the original build, 10000002 「棕色尘埃2」 the
 # standalone PC client with the uncensored art (独立客户端).  Same exe name, same
 # window title and class; only the install folder and the Starter id differ.
 # A 国服 build installed alone was registered as 10000002 too (2026-08-29).
@@ -33,11 +33,11 @@ GAME_VERSION_LABELS = {"10000001": "原版", "10000002": "独立客户端"}
 GAME_VERSION_FILE = Path(__file__).resolve().parents[1] / "configs" / "game_version.json"
 GAME_VERSION_KEY = "game_id"
 # Folders the player picked on the 选版本 card, by Starter id (Leo 2026-12-03
-# 「也要讓用戶可以選擇遊戲位置」).
+# 「也要让用户可以选择游戏位置」).
 GAME_VERSION_PATHS_KEY = "paths"
 GAME_VERSION_IDS = ("10000001", "10000002")
-# 「點我下載安裝檔」 on the 独立客户端 card opens the Starter installer bundled with
-# the tool (Leo 2026-12-03 「先把那個4mb安裝檔內置進去 而不是跳到官網」:
+# 「点我下载安装档」 on the 独立客户端 card opens the Starter installer bundled with
+# the tool (Leo 2026-12-03 「先把那个4mb安装档内置进去 而不是跳到官网」:
 # BD2StarterSetup.exe, 4,195,880 bytes, signed by NeoWiz Corporation, sha256
 # 8a0ac9af…1ddb); the official site only when that file is missing or will
 # not open.
@@ -278,7 +278,7 @@ def _is_dir(path: str) -> bool:
 
 
 def _neowiz_registered_titles() -> dict[str, str]:
-    """Starter id -> the name the Starter shows (「棕色塵埃2 (GPG)」)."""
+    """Starter id -> the name the Starter shows (「棕色尘埃2 (GPG)」)."""
     if os.name != "nt":
         return {}
     try:

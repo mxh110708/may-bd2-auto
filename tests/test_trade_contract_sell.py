@@ -1,4 +1,4 @@
-"""Selling 招募契约书 on the 1st, by 「至少能招募 N 個 5 星」 (Leo 2026-11-10).
+"""Selling 招募契约书 on the 1st, by 「至少能招募 N 个 5 星」 (Leo 2026-11-10).
 
 His rule, word for word:
   每10本可以合成1本高一级的招募书…一个最高级招募书可以招募一个5星角色…
@@ -6,7 +6,7 @@ His rule, word for word:
   2本最高级的，30本最低级的都卖掉。
   假设他有250本最低级的、3本次级的，那么工具就绝对不可以卖掉任何一本。
   然后要卖的时候，最优先留最高级的，其次次级，最低级。
-and 「招募書規則千萬別搞錯了」.
+and 「招募书规则千万别搞错了」.
 """
 
 import os
@@ -163,7 +163,7 @@ class EntriesTest(unittest.TestCase):
         for entry in entries:
             self.assertEqual(KNOWN_SHOPS["S1"], entry.shop)
             self.assertTrue(entry.asset)
-        self.assertIn("最高級契約書", entries[0].aliases)
+        self.assertIn("最高级契约书", entries[0].aliases)
 
     def test_off_empty_or_another_day_gives_none(self):
         for config, day in (
@@ -493,7 +493,7 @@ class NamesInsideOtherNamesTest(unittest.TestCase):
         return trader
 
     def test_the_top_tiers_card_is_not_the_middle_tier(self):
-        # 繁中 最高級契約書 (simplified 最高级契约书) holds 高级契约书.
+        # 繁中 最高级契约书 (simplified 最高级契约书) holds 高级契约书.
         trader = self._trader()
         middle = Trader._contract_entry(MIDDLE)
         self.assertTrue(trader._is_another_goods_name(middle, trader._normal("最高级契约书")))

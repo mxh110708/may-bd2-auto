@@ -1,5 +1,5 @@
-"""跑图's 技能间隔 as a small window over the tool (Leo 2026-10-20: 「一開始用個
-小圖標就好 寫1.2s 然後點開彈窗」).
+"""跑图's 技能间隔 as a small window over the tool (Leo 2026-10-20: 「一开始用个
+小图标就好 写1.2s 然后点开弹窗」).
 
 A slider from 0.5 to 2.0 s in 0.1 s steps, the value in big type, and
 取消 / 确定; the value is kept only on 确定.

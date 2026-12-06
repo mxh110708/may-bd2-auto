@@ -209,7 +209,7 @@ class BattleInsideTheStepTest(unittest.TestCase):
 
 
 class ClearMapAfterFleeTest(unittest.TestCase):
-    """Leo 2026-11-18 「撞怪後 逃跑 然後清怪」: a battle met as the run leaves
+    """Leo 2026-11-18 「撞怪后 逃跑 然后清怪」: a battle met as the run leaves
     a map is run from, that map is done again 压制 first, then the route
     goes on."""
 

@@ -13,7 +13,6 @@ from src.tasks.map_trade.models import (
 from src.tasks.map_trade.progress import UTC_PLUS_8
 from src.tasks.map_trade.trader_constants import split_items
 from src.tasks.map_trade.vision import normalize_text
-from src.utils.chinese import to_simplified
 
 
 class PriceDiscoveryMixin:
@@ -42,9 +41,7 @@ class PriceDiscoveryMixin:
         return any(self._normal(value) in whitelist for value in names)
 
     def _normal(self, value: str) -> str:
-        # OCR sometimes returns a Traditional glyph for a Simplified name
-        # (live 2026-09-26: 黃金罗勒), so compare both sides as Simplified.
-        return normalize_text(to_simplified(self.vision.simplify(value)))
+        return normalize_text(self.vision.simplify(value))
 
     def _current_market_time(self) -> datetime:
         provider = getattr(self, "now_provider", None)

@@ -52,7 +52,7 @@ class StoryPageTest(unittest.TestCase):
 
 
 class StoryBarCardTest(unittest.TestCase):
-    """Leo 2026-11-17 「過劇情功能的懸浮視窗可以隱藏嗎」: the page shows the
+    """Leo 2026-11-17 「过剧情功能的悬浮视窗可以隐藏吗」: the page shows the
     capsule again, and 继续 here when paused (the capsule may be hidden)."""
 
     @classmethod

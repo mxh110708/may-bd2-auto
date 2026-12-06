@@ -90,14 +90,14 @@ DEFEAT_KEYWORDS = ("DEFEAT", "重新挑战", "失败", "战败", "败北")
 DEFEAT_RETRY_TEXT = "重新挑战"
 DEFEAT_WORDS = tuple(word for word in DEFEAT_KEYWORDS if word != DEFEAT_RETRY_TEXT)
 DEFEAT_LEAVE_TEXTS = ("返回", "确认", "确定", "关闭")
-# Leo 2026-10-14 「不會導致戰鬥到一半被終止吧」: nothing that could end a battle
+# Leo 2026-10-14 「不会导致战斗到一半被终止吧」: nothing that could end a battle
 # (a pause menu's 放弃/退出/撤退) or start one is ever pressed here.
 DEFEAT_NEVER_PRESS = ("重新", "再次", "重试", "再战", "补充", "放弃", "退出", "撤退", "离开", "RETRY")
 DEFEAT_LEAVE_ATTEMPTS = 3
 DEFEAT_BLANK_POINT = (960, 140)
 # Out of battle, with neither result screen read, this long: a screen the
 # watch does not know (the chain normally moves on within a few seconds).
-# Leo 2026-10-14 「認不出畫面要等30秒太久 8秒就可以了」.  Only one blank-area
+# Leo 2026-10-14 「认不出画面要等30秒太久 8秒就可以了」.  Only one blank-area
 # tap is tried there, never Esc or a button: a skill animation that hides the
 # battle text must not get a pause menu, and the battle is never ended.  The
 # battle text coming back counts as still fighting.
@@ -111,12 +111,12 @@ UNKNOWN_END_SECONDS = 8.0
 # battle of the chain was seen, VICTORY, the black loading screen or a picture
 # that keeps moving count as busy, never longer than LOADING_MAX_SECONDS
 # after the last battle frame.  That includes the end of the last battle (Leo
-# 2026-11-05 「如果他是第五場的victory呢」): the same pan and MVP screen come
+# 2026-11-05 「如果他是第五场的victory呢」): the same pan and MVP screen come
 # before 返回 there, and replaying the real 5-run chain 8x slower failed on
 # them with the 8 s rule.  A still, unknown screen is still caught after
 # UNKNOWN_END_SECONDS.
 VICTORY_TEXT = "VICTORY"
-# Leo 2026-10-14 「如果要等待不要再有20幾30秒這種這麼長的時間頂多等8秒10秒」: every
+# Leo 2026-10-14 「如果要等待不要再有20几30秒这种这么长的时间顶多等8秒10秒」: every
 # wait for a page or a cue is 10 s at most (battles themselves are not waits).
 MAX_WAIT_SECONDS = 10.0
 AFTER_BATTLE_PAGE_SECONDS = MAX_WAIT_SECONDS
@@ -156,7 +156,7 @@ MODE_BUTTON_JOIN_GAP = 1.5
 # tell the modes apart, plus two of the other three are enough.
 MODE_NAME_MIN_TAIL = 1
 # The two modes' icons are the same white crossed swords: the left pair is
-# 普通战斗, the right one 挑战战斗 (Leo 2026-10-11 「左邊都是普通戰鬥 右邊是挑戰戰鬥」
+# 普通战斗, the right one 挑战战斗 (Leo 2026-10-11 「左边都是普通战斗 右边是挑战战斗」
 # 「白色部分」).  Matched on white pixels only, so the ornate frame and the
 # event art behind it do not count.
 SWORD_ICON_TEMPLATE = (
@@ -192,15 +192,15 @@ STAGE_LIST_SCROLLS = 2
 AP_READ_SECONDS = 5.0
 STATE_KEYS = ("stage", "free_ap", "auto", "quick")
 # Stuck on the event page (a player's v0.1.30 run after clearing 挑战15 by
-# hand stayed there until stopped; Leo 2026-10-13 「把保護機制加上就好」「3 分鐘
-# 太久了 卡住卡個10秒就很怪了」).  The event art moves, so the frozen-screen
+# hand stayed there until stopped; Leo 2026-10-13 「把保护机制加上就好」「3 分钟
+# 太久了 卡住卡个10秒就很怪了」).  The event art moves, so the frozen-screen
 # watch (frozen_screen.py) cannot see it: this long without a press or a new
 # page, stage or battle goes home and tries once more, then 一键日常 goes on.
-# Paused while battles run.  10 s (Leo 2026-10-14 「頂多等8秒10秒」): the
+# Paused while battles run.  10 s (Leo 2026-10-14 「顶多等8秒10秒」): the
 # loading after the banner and mode presses is about 8 s at 2K, and the
 # carousel wait on 主页 starts the count over.  The black loading screen
-# does not count, up to LOADING_MAX_SECONDS of it (Leo 2026-10-15 「我說的10秒
-# 是卡死 或者辨識不到」「你單純等載入怎麼可以改成只等10秒」).
+# does not count, up to LOADING_MAX_SECONDS of it (Leo 2026-10-15 「我说的10秒
+# 是卡死 或者辨识不到」「你单纯等载入怎么可以改成只等10秒」).
 PAGE_STUCK_SECONDS = MAX_WAIT_SECONDS
 # A step's own wait ends first and says why; the guard only after it.
 GUARD_MARGIN_SECONDS = 2.0
@@ -211,9 +211,9 @@ MODES = (NORMAL_MODE, CHALLENGE_MODE)
 HUB_KEYWORDS = MODES
 # Leo 2026-10-01: once 魔兽 opens the banner reads 魔兽追踪者解锁 instead of
 # 普通战斗解锁; both open the event.  Fixed in the code, not a setting (Leo
-# 2026-10-04).  追踪者 alone (Leo 2026-10-27 「只要認到追蹤者就可以了」): the
-# 繁中 banner 魔獸追蹤者解鎖 simplifies to it.
-# 「般战斗」: the 繁中 banner 「一般戰鬥開始」 with its 「一」 dropped by OCR,
+# 2026-10-04).  追踪者 alone (Leo 2026-10-27 「只要认到追踪者就可以了」): the
+# 繁中 banner 魔兽追踪者解锁 simplifies to it.
+# 「般战斗」: the 繁中 banner 「一般战斗开始」 with its 「一」 dropped by OCR,
 # read so 9 times out of 9 in Leo's 2K clone (2026-12-04 13:41-13:42); the
 # run took it for 「没有活动」 and skipped the event battles.
 BANNER_KEYWORDS = ("战斗解锁", "普通战斗", "挑战战斗", "追踪者", "般战斗")
@@ -234,7 +234,7 @@ CHALLENGE_CAP_KEY = "挑战战斗最高关卡"
 # src/ui/shell/new_setting_notice.py, like 快速狩猎's).
 EVENT_NOTICE_KEY = "_活动战斗新设定提示"
 # Quick battle only exists on stages 5, 10 and 15 of both modes (Leo
-# 2026-10-14 「快速戰鬥只能選 5 10 15 普通挑戰都是」), so the cap is one of them.
+# 2026-10-14 「快速战斗只能选 5 10 15 普通挑战都是」), so the cap is one of them.
 CAP_STAGES = (5, 10, 15)
 CAP_OPTIONS = [str(stage) for stage in CAP_STAGES]
 
@@ -250,8 +250,8 @@ BONUS_PATTERN = re.compile(r"\+\s*(\d+)")
 AP_BONUS_MAX = 99
 COST_PATTERN = re.compile(r"(\d+)\s*$")
 PROGRESS_PATTERN = re.compile(r"第(\d+)次[/／]共(\d+)次")
-# The 繁中 client words the chain's line 「目前於5次之中進行3次」 (total first,
-# as 镜中之战's 「目前於1次之中進行1次」, 2K clone 2026-11-03); the word table
+# The 繁中 client words the chain's line 「目前于5次之中进行3次」 (total first,
+# as 镜中之战's 「目前于1次之中进行1次」, 2K clone 2026-11-03); the word table
 # makes it 「5次之中正在进行3次」.  PROGRESS_PATTERN never matched it, so on
 # 繁中 no battle of the chain counted as seen, and the gap after a battle
 # (pan, MVP, VICTORY, fade) fell back to 8 s + one tap + 8 s: player summary
@@ -282,7 +282,7 @@ def parse_ap(text: str) -> tuple[int | None, int]:
     # A pool above its top ("25/5": the AP icon read as a 2, Leo's frame at
     # 1080p, 2026-10-10) is not stripped to a guess: any AP above 0 opens the
     # dialog, whose MAX with 仅使用免费活动AP on decides the count (Leo 08:58Z
-    # 「超過上限 一樣點開來打 不要去前面字 大於0 就是點開來打就對了」).  It counts
+    # 「超过上限 一样点开来打 不要去前面字 大于0 就是点开来打就对了」).  It counts
     # as the top itself, never more (Leo 2026-10-14: every value in a sane
     # range), so the free-AP cost check still holds.
     free = None
@@ -371,8 +371,8 @@ class EventBattleTask(_ClaimTaskBase):
 
     def load_config(self):
         # Saved settings from before this update: 只刷普通难度 goes back off
-        # and the cap back to 15 (Leo 2026-10-14 「把它改成不打勾」「預設要不勾而且
-        # 挑戰關15」), and the tool shows the settings once.  A new install has no file and starts unticked anyway.
+        # and the cap back to 15 (Leo 2026-10-14 「把它改成不打勾」「预设要不勾而且
+        # 挑战关15」), and the tool shows the settings once.  A new install has no file and starts unticked anyway.
         path = Path(get_relative_path(Config.config_folder, f"{self.__class__.__name__}.json"))
         try:
             saved = json.loads(path.read_text(encoding="utf-8"))
@@ -425,7 +425,7 @@ class EventBattleTask(_ClaimTaskBase):
         The page guard waits for it: a step that may wait longer than the
         guard (banner click: 6 + 2 + 10 s) used to be cut off by the guard's
         「10 秒没走到下一步」, which hid the step's own reason and remedy
-        (player v0.3.5 2026-11-09, Leo 「報告要寫出真正卡在哪」)."""
+        (player v0.3.5 2026-11-09, Leo 「报告要写出真正卡在哪」)."""
         self._hold_guard(timeout)
         return ProgressWait(monotonic(), stuck=max(0.0, timeout), cap=max(timeout, LOADING_MAX_SECONDS))
 
@@ -452,7 +452,7 @@ class EventBattleTask(_ClaimTaskBase):
         while looking at its 仅使用免费活动AP switch: reading the big dialog
         area (the 活动AP不足 check, then the dialog check) took that PC about
         9 s, and the dialog showing never counted, so the 10 s ran from the
-        press (replayed in tests/test_event_quick_dialog_slow_pc.py).  Leo 2026-10-15 「我說的10秒是卡死 或者辨識
+        press (replayed in tests/test_event_quick_dialog_slow_pc.py).  Leo 2026-10-15 「我说的10秒是卡死 或者辨识
         不到」: a page that is being read is not stuck.  Not called on a press
         (operate): the still-screen watch's 「点了几次都没变化」 count must keep
         going there.
@@ -569,8 +569,8 @@ class EventBattleTask(_ClaimTaskBase):
         return self._finish(done_text)
 
     def _finish_defeated(self, mode: str) -> bool:
-        """A lost battle ends today's event battles (Leo 2026-10-14 「挑戰失敗的話
-        就直接回主畫面每日五場就不打了且要在報表跟玩家說明」)."""
+        """A lost battle ends today's event battles (Leo 2026-10-14 「挑战失败的话
+        就直接回主画面每日五场就不打了且要在报表跟玩家说明」)."""
         where = f"{mode}第{self._lost_stage}关" if self._lost_stage else mode
         note = (
             f"{where}打输了，今天的活动战斗不再继续，已回主页。"
@@ -768,7 +768,7 @@ class EventBattleTask(_ClaimTaskBase):
             if self._wait_for_hub(timeout=MAX_WAIT_SECONDS):
                 self._hub_since = monotonic()
                 return "ok"
-            # Leo 2026-11-09 「我都打開活動頁了，那程式一定得去普通戰鬥或挑戰戰鬥」:
+            # Leo 2026-11-09 「我都打开活动页了，那程式一定得去普通战斗或挑战战斗」:
             # home is gone after the banner, so this is most likely the event
             # page the checks did not recognise.  The mode buttons are looked
             # for anyway (text, swords, usual spot); the stage page decides.
@@ -990,7 +990,7 @@ class EventBattleTask(_ClaimTaskBase):
                 panel = self._boxes_text(self._roi_boxes(frame, PANEL_TITLE_ROI, f"{mode}关卡"))
                 # The stage number, else the page's own buttons: a number the
                 # art makes unreadable must not keep the run off a page it is
-                # on (Leo 2026-11-09 「一定得去普通戰鬥或挑戰戰鬥嘗試」).
+                # on (Leo 2026-11-09 「一定得去普通战斗或挑战战斗尝试」).
                 if parse_stage_number(panel, mode) is not None or self._stage_buttons_shown(frame):
                     self._recognised()
                     return True
@@ -1166,7 +1166,7 @@ class EventBattleTask(_ClaimTaskBase):
             self.info_set("当前阶段", f"读{mode}关卡页")
             state = self._stable_stage_state(mode)
             if not state["auto"] and not state["quick"]:
-                # Leo 2026-11-09 「一定得去嘗試點戰鬥或快速戰鬥」: neither read,
+                # Leo 2026-11-09 「一定得去尝试点战斗或快速战斗」: neither read,
                 # so 自动战斗 is pressed where it always is.  Opening its dialog
                 # spends nothing; the dialog's own checks (free AP switch, MAX,
                 # count) decide whether anything is fought.
@@ -1187,15 +1187,15 @@ class EventBattleTask(_ClaimTaskBase):
             if not state["auto"] and state["stage"] != LAST_STAGE:
                 # A cleared stage before the last whose next one could not be
                 # selected is not "all cleared": no quick battle may spend the
-                # AP before the set stage is reached (Leo 2026-10-14 「千萬不要
-                # 他還沒有打到第15關就在第10關把體力拿去快速戰鬥了」).
+                # AP before the set stage is reached (Leo 2026-10-14 「千万不要
+                # 他还没有打到第15关就在第10关把体力拿去快速战斗了」).
                 self._stuck_stage = state["stage"]
                 return "stuck"
             if not state["auto"]:
                 self.log_info(f"活动每日战斗：{mode}已全部通关。")
                 return "cleared"
             if state["free_ap"] is None:
-                # Double check (Leo 2026-10-10 「應該雙重保險 還是可以點開自動戰鬥看看的」):
+                # Double check (Leo 2026-10-10 「应该双重保险 还是可以点开自动战斗看看的」):
                 # the dialog's 仅使用免费活动AP switch and its MAX count decide.
                 self.log_info(
                     f"活动每日战斗：{mode}关卡页上方的活动AP {AP_READ_SECONDS:g} 秒都没读到，"
@@ -1206,7 +1206,7 @@ class EventBattleTask(_ClaimTaskBase):
                 wanted = min(self._usable_ap(state), self._battle_budget())
             if cap < LAST_STAGE and state["stage"] is None:
                 # 挑战战斗最高关卡 is set: an unknown stage could chain past it
-                # (Leo 2026-11-09 「設定頁也有相關設定 不要出錯」).  Read once more.
+                # (Leo 2026-11-09 「设定页也有相关设定 不要出错」).  Read once more.
                 again = self._stable_stage_state(mode)
                 if again["stage"] is None:
                     return self._failed(
@@ -1414,7 +1414,7 @@ class EventBattleTask(_ClaimTaskBase):
         """A count not read or not as expected never stops the battles.
 
         Only called with the 仅使用免费活动AP switch seen on (Leo 2026-11-07
-        「都按得下 MAX 也按得下僅免費了，一樣要按」).  Set by MIN and +, at most
+        「都按得下 MAX 也按得下仅免费了，一样要按」).  Set by MIN and +, at most
         the top bar's free AP, so a switch read wrongly still spends no more
         than that.  The read is only logged.
         """
@@ -1480,7 +1480,7 @@ class EventBattleTask(_ClaimTaskBase):
 
         These presses only change the window's count (no AP is spent).  A
         count above ``wanted`` after them means a press was not taken: set
-        it once more (Leo 2026-11-05 「所有地方都要有補救方案」).  The caller
+        it once more (Leo 2026-11-05 「所有地方都要有补救方案」).  The caller
         still refuses any count above ``wanted``.
         """
         cost = None
@@ -1709,8 +1709,8 @@ class EventBattleTask(_ClaimTaskBase):
 
     def _leave_defeat_screen(self) -> bool:
         """Leave a defeat (or unknown end) screen: a read leave button, else a
-        blank-area tap, else Esc (Leo 2026-10-12 「不會點掉就點空白處」「關不掉 就
-        按ESC做備案」).  True once neither it nor the win screen's 返回 shows."""
+        blank-area tap, else Esc (Leo 2026-10-12 「不会点掉就点空白处」「关不掉 就
+        按ESC做备案」).  True once neither it nor the win screen's 返回 shows."""
 
         def gone() -> bool:
             frame = self.capture_frame()
@@ -1798,7 +1798,7 @@ class EventBattleTask(_ClaimTaskBase):
         if state["free_ap"] is None:
             # A player's v0.1.32 run (1921x1080 window, 150%, 2026-10-14)
             # stopped 「挑战战斗关卡页上方的活动AP没读到」 with both modes
-            # cleared.  As for auto battle (Leo 2026-10-10 「應該雙重保險」),
+            # cleared.  As for auto battle (Leo 2026-10-10 「应该双重保险」),
             # the dialog decides: its 仅使用免费活动AP switch on and MAX.
             self.log_info(
                 f"活动每日战斗：{mode}关卡页上方的活动AP没读到，改看快速战斗窗口的场数。"

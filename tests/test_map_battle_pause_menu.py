@@ -46,19 +46,19 @@ except ImportError:  # pragma: no cover
 PLAYER_MENU = "field/battle_pause_menu_player_summary_as_1080.jpg"
 
 # The menu as the player's frame reads (简中), and the 繁中 client's words
-# (暫停 / 重新挑戰 / 繼續 from Leo's 4K 繁中 塔洛斯 menu 2026-11-19; a field
-# battle shows 逃跑 where 塔洛斯 shows 離開).
+# (暂停 / 重新挑战 / 继续 from Leo's 4K 繁中 塔洛斯 menu 2026-11-19; a field
+# battle shows 逃跑 where 塔洛斯 shows 离开).
 MENU_CN = ("暂停", "技能过场动画", "关闭", "逃跑", "重新挑战", "点击继续")
-MENU_TW = ("暫停", "技能詮釋動畫", "關閉", "逃跑", "重新挑戰", "繼續")
+MENU_TW = ("暂停", "技能诠释动画", "关闭", "逃跑", "重新挑战", "继续")
 STRIP_CN = ("逃跑", "C", "重新挑战", "点击继续", "EE")
-STRIP_TW = ("逃跑", "C", "重新挑戰", "》", "繼續")
+STRIP_TW = ("逃跑", "C", "重新挑战", "》", "继续")
 
 
 def _menu(names):
     """The menu with its bottom row at the player's 1080 positions."""
     boxes = []
     for i, name in enumerate(names):
-        bottom = name in ("逃跑", "重新挑战", "重新挑戰", "点击继续", "繼續")
+        bottom = name in ("逃跑", "重新挑战", "重新挑战", "点击继续", "继续")
         y = 990 if bottom else 205 + 40 * i
         boxes.append(SimpleNamespace(name=name, x=700 + 150 * i, y=y, width=60, height=28))
     return boxes
@@ -85,7 +85,7 @@ class OpenMenuIsABattleTest(unittest.TestCase):
             ("探查", "吸收", "召集", "压制"),
             ("逃跑",),  # one cue only
             ("继续", "设置"),  # no 逃跑
-            ("確認", "取消", "繼續閱讀"),
+            ("确认", "取消", "继续阅读"),
         ):
             with self.subTest(names=names):
                 self.assertFalse(field_battle.pause_menu(_boxes(*names)))

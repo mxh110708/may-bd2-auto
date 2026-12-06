@@ -188,7 +188,7 @@ class WindowTest(unittest.TestCase):
 
 
 class WordsTest(unittest.TestCase):
-    """简中 text in the source; 繁中 says 系統匣 / 工作列, not OpenCC's 托盤."""
+    """简中 text in the source; 繁中 says 系统匣 / 工作列, not OpenCC's 托盘."""
 
     TEXTS = (
         "最小化到托盘",
@@ -201,7 +201,7 @@ class WordsTest(unittest.TestCase):
         for text in self.TEXTS[:2]:
             self.assertIn(f'"{text}"', settings)
         for text in self.TEXTS:
-            for taiwan in ("工作列", "視窗", "圖示", "系統匣"):
+            for taiwan in ("工作列", "视窗", "图示", "系统匣"):
                 self.assertNotIn(taiwan, text)
 
     def test_every_language_has_them(self):

@@ -1,5 +1,5 @@
 """tools/talos_gamekee.py: GameKee's 阵容模拟器 charts as the shipped 塔洛斯 records
-(Leo 2026-11-19 「只要這網站更新 這邊就照著排軸」)."""
+(Leo 2026-11-19 「只要这网站更新 这边就照著排轴」)."""
 
 import json
 import tempfile

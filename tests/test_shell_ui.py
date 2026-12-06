@@ -58,7 +58,7 @@ class ConfigFormHintTest(unittest.TestCase):
             self.assertEqual(form._rows[key][0].toolTip(), "")
 
     def test_listed_tasks_keep_only_the_chosen_hints(self):
-        # 爛装's UR setting is gone (Leo 2026-10-11 「只拆 R/SR」): PVP keeps one.
+        # 烂装's UR setting is gone (Leo 2026-10-11 「只拆 R/SR」): PVP keeps one.
         class PVPTask:
             config = {"自动战斗": True, "舞台移动方式": "鼠标"}
             default_config = dict(config)
@@ -138,7 +138,7 @@ class GameToFrontTest(unittest.TestCase):
         front.assert_called_once_with()
 
     def test_a_start_nobody_pressed_leaves_the_players_window_in_front(self):
-        """Leo 2026-12-04 「盡量能後台 少被干擾」: 定时启动 / 打开就自动跑 run
+        """Leo 2026-12-04 「尽量能后台 少被干扰」: 定时启动 / 打开就自动跑 run
         behind the program the player is using (4K test: the game popped up
         over it and kept the front)."""
         from src.utils import clone_desktop

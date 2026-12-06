@@ -9,11 +9,11 @@
 // window stays minimised either way, so the session and its display keep
 // running (setup.ps1 sets RemoteDesktop_SuppressWhenMinimized). Closing
 // the window ends the clone: it signs out, which closes the game and the tool
-// inside (Leo, 2026-10-03; BetterGI does the same). It asks 直接關掉 or
+// inside (Leo, 2026-10-03; BetterGI does the same). It asks 直接关掉 or
 // 搬回桌面, which then opens the game on the user's own desktop.
 //
 // Sign-in: Windows' own sign-in box asks for the account password (a PIN
-// cannot sign in to the clone). Ticking its 「記住」 box keeps the password in
+// cannot sign in to the clone). Ticking its 「记住」 box keeps the password in
 // Windows Credential Manager (encrypted for this Windows user, target
 // bd2-auto/clone-desktop), and later opens sign in with it (Leo chose this,
 // 2026-10-03). A saved password that stops working is deleted. Nothing is
@@ -277,7 +277,7 @@ static class Program
     // Read by the tool outside: "started", "running PID" or "failed WHY".
     static readonly string launchResultPath = Path.Combine(dataDir, "launch-result.txt");
     // Left by the tool in the clone when its run is done and 做完关闭分身 is on
-    // (Leo 2026-11-08): end the clone as 「直接關掉」 or 「搬回桌面」 does.
+    // (Leo 2026-11-08): end the clone as 「直接关掉」 or 「搬回桌面」 does.
     // Same name as END_REQUEST in clone_desktop.py.
     static readonly string endRequestPath = Path.Combine(dataDir, "end-request.txt");
 
@@ -356,50 +356,10 @@ static class Program
         catch (Exception ex) { Log("taskbar button failed: " + ex.Message); return false; }
     }
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    static extern int LCMapStringEx(string locale, uint flags, string source, int sourceLength,
-        StringBuilder destination, int destinationLength, IntPtr version, IntPtr reserved, IntPtr sortHandle);
-    const uint LcmapSimplifiedChinese = 0x02000000;
-
-    static bool? simplified;
-
-    internal static bool Simplified()
-    {
-        if (simplified.HasValue) return simplified.Value;
-        simplified = true;
-        return true;
-    }
-
-    // Taiwan words that 简中 Windows and players say differently (the names
-    // of Windows' own settings first), changed before the characters are.
-    static readonly string[,] MainlandWords =
-    {
-        { "設定", "設置" }, { "帳戶", "賬戶" }, { "帳號", "賬號" }, { "登入", "登錄" },
-        { "變更密碼", "更改密碼" }, { "遠端", "遠程" }, { "重新開機", "重啟電腦" },
-        { "資料夾", "文件夾" }, { "視窗", "窗口" }, { "圖示", "圖標" }, { "伺服器", "服務器" },
-        { "網路", "網絡" }, { "連線", "連接" }, { "預設", "默認" },
-    };
-
-    // A player-facing text in the tool's language.
-    internal static string Say(string text)
-    {
-        if (string.IsNullOrEmpty(text) || !Simplified()) return text;
-        for (int i = 0; i < MainlandWords.GetLength(0); i++) text = text.Replace(MainlandWords[i, 0], MainlandWords[i, 1]);
-        try
-        {
-            var converted = new StringBuilder(text.Length + 16);
-            int length = LCMapStringEx("zh-CN", LcmapSimplifiedChinese, text, text.Length, converted, converted.Capacity,
-                IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-            if (length > 0) return converted.ToString(0, length);
-        }
-        catch (Exception ex) { Log("simplified text failed: " + ex.Message); }
-        return text;
-    }
-
-    // The clone's own message box, in the tool's language.
+    // The clone's own message box.
     static void Tell(string text, MessageBoxIcon icon = MessageBoxIcon.Warning)
     {
-        MessageBox.Show(Say(text), Title, MessageBoxButtons.OK, icon);
+        MessageBox.Show(text, Title, MessageBoxButtons.OK, icon);
     }
 
     static bool Enabled()
@@ -446,7 +406,7 @@ static class Program
     // What the player typed in the sign-in box, in the form Remote Desktop
     // understands. A bare e-mail on a PC that is not in a company domain is a
     // Microsoft account: sent without 「MicrosoftAccount\\」 Windows looks for
-    // a company server for that e-mail and shows 「無法連接到本地安全機構」.
+    // a company server for that e-mail and shows 「无法连接到本地安全机构」.
     // 「.\\user」 and a bare 「user」 are this PC's own account.
     internal static string NormalizeAccount(string account)
     {
@@ -461,7 +421,7 @@ static class Program
 
     // Windows' own answer for this account and password, asked only after the
     // clone refused the sign-in: Remote Desktop shows one vague box
-    // (「出現身分驗證錯誤。無法連接到本地安全機構…」, player 2026-11-13) for
+    // (「出现身分验证错误。无法连接到本地安全机构…」, player 2026-11-13) for
     // several different causes. 0 = Windows accepts them.
     internal static int CheckSignIn(string account, string password)
     {
@@ -509,26 +469,26 @@ static class Program
         switch (code)
         {
             case 1326: return null;  // wrong account or password: the usual text
-            case 1330: return "這個 Windows 帳號的密碼已經過期。\n請按 Ctrl+Alt+Del，選「變更密碼」換一組新密碼，再開桌面分身。";
-            case 1907: return "Windows 要求這個帳號先換一組新密碼才能登入。\n請按 Ctrl+Alt+Del，選「變更密碼」換一組新密碼，再開桌面分身。";
-            case 1327: return "Windows 不讓這個帳號用密碼從分身登入（常見原因是帳號沒有設密碼）。\n請到「設定 > 帳戶 > 登入選項 > 密碼」設一組密碼，再開桌面分身。";
-            case 1331: return "這個 Windows 帳號被停用了，不能登入分身。";
-            case 1793: return "這個 Windows 帳號已經過期，不能登入分身。";
-            case 1909: return "密碼輸錯太多次，Windows 暫時鎖住這個帳號。\n請等 10 到 30 分鐘再開桌面分身，這次要打對密碼。";
+            case 1330: return "这个 Windows 账号的密码已经过期。\n请按 Ctrl+Alt+Del，选择「更改密码」设置新密码后，再打开桌面分身。";
+            case 1907: return "Windows 要求这个账号先更改密码才能登录。\n请按 Ctrl+Alt+Del，选择「更改密码」设置新密码后，再打开桌面分身。";
+            case 1327: return "Windows 不允许这个账号使用密码从分身登录（常见原因是账号未设置密码）。\n请前往「设置 > 账户 > 登录选项 > 密码」设置密码后，再打开桌面分身。";
+            case 1331: return "这个 Windows 账号已被停用，无法登录分身。";
+            case 1793: return "这个 Windows 账号已经过期，无法登录分身。";
+            case 1909: return "密码输错次数过多，Windows 已暂时锁定这个账号。\n请等待 10 到 30 分钟后再打开桌面分身，并输入正确密码。";
             case 1311:
             case 1786:
             case 1787:
             case 1789:
-                return "這台電腦用公司或學校的帳號登入，Windows 要先連到公司或學校的伺服器確認密碼，現在連不到。\n" +
-                       "請連上公司或學校的網路（或 VPN）再開桌面分身；連不到的話請改用一般模式。";
+                return "这台电脑使用公司或学校账号登录，Windows 需要连接公司或学校服务器验证密码，当前无法连接。\n" +
+                       "请先连接公司或学校网络（或 VPN）再打开桌面分身；如无法连接请改用普通模式。";
             case 1385:
-                return "Windows 的安全設定不讓這個帳號從分身登入（常見於公司或學校管理的電腦，或用過安全優化工具）。\n這台電腦不能用桌面分身，請改用一般模式。";
+                return "Windows 安全设置不允许这个账号从分身登录（常见于公司或学校管理的电脑，或使用过安全优化工具）。\n这台电脑无法使用桌面分身，请改用普通模式。";
             default: return null;
         }
     }
 
     // Windows' answer for the typed password BEFORE the clone opens (player
-    // 2026-12-03: 「輸啥都是直接進去然後就報錯」 — the box took any password,
+    // 2026-12-03: 「输啥都是直接进去然后就报错」 — the box took any password,
     // the clone window opened and only then failed). A Microsoft account is
     // checked like runas (see RefreshMicrosoftPassword), any other one with
     // the network sign-in the clone itself does. 0 = Windows accepts them.
@@ -541,7 +501,7 @@ static class Program
     }
 
     // A local account with no password at all: every typed password is
-    // "wrong", and the old message only said 「帳號或密碼不對」. Windows
+    // "wrong", and the old message only said 「帐号或密码不对」. Windows
     // answers an empty password with 0, or 1327 when it lets an empty
     // password sign in only at the PC itself. Asked once, after Windows
     // refused the typed password.
@@ -571,21 +531,21 @@ static class Program
     }
 
     internal const string NoPasswordText =
-        "這個 Windows 帳號沒有設密碼，桌面分身沒辦法登入（Windows 不讓沒有密碼的帳號從分身登入）。\n" +
-        "請到「設定 > 帳戶 > 登入選項 > 密碼」設一組密碼，再開桌面分身，登入框裡打這組新密碼。";
+        "这个 Windows 账号没有设置密码，桌面分身无法登录（Windows 不允许无密码账号从分身登录）。\n" +
+        "请前往「设置 > 账户 > 登录选项 > 密码」设置密码，再打开桌面分身并在登录框中输入新密码。";
 
     // Windows said the account or password is wrong.
     internal static string WrongPasswordText(string account, bool fromSaved, string why = null)
     {
-        return "登入桌面分身失敗：帳號或密碼不對。\n帳號：" + account +
-               (why != null ? "\n\nWindows 的說明：" + why : "") +
-               "\n\n登入框裡要打 Windows 帳號的密碼（用 Microsoft 帳號的是微軟密碼），不是 PIN；" +
-               "\n或這個帳號設成只能用 Windows Hello 登入，可以到「設定 > 帳戶 > 登入選項」關掉「只允許 Windows Hello 登入」。" +
+        return "登录桌面分身失败：账号或密码错误。\n账号：" + account +
+               (why != null ? "\n\nWindows 说明：" + why : "") +
+               "\n\n登录框中需输入 Windows 账号密码（使用 Microsoft 账号的请输入微软账号密码），而不是 PIN；" +
+               "\n如果该账号设置为仅限 Windows Hello 登录，可前往「设置 > 账户 > 登录选项」关闭「仅允许 Windows Hello 登录」。" +
                (IsMicrosoftAccount(account)
-                   ? "\n微軟帳號要打登入 account.microsoft.com 用的那組密碼，而且電腦要連得上網路；微軟帳號設成「無密碼帳戶」的話，要先到 account.microsoft.com 的「安全性」把密碼加回來。"
-                   : "\n本機帳號要打開機登入時打的那組密碼。") +
-               (fromSaved ? "\n記住的密碼已經不能用（可能改過密碼），已經刪掉，下次會再問一次。" : "") +
-               "\n改好之後再打開一次桌面分身。";
+                   ? "\n微软账号需输入登录 account.microsoft.com 的密码，且电脑需保持联网；若开启了「无密码账户」，请先在 account.microsoft.com 的「安全性」中重新添加密码。"
+                   : "\n本地账号请输入开机登录时使用的密码。") +
+               (fromSaved ? "\n已记住的密码已失效（可能更改过密码），现已清除，下次将重新询问。" : "") +
+               "\n修改完成后请重新打开桌面分身。";
     }
 
     // Credential boxes already open before the clone tried to sign in; any
@@ -627,7 +587,7 @@ static class Program
         }, IntPtr.Zero);
     }
 
-    // Remote Desktop's own error box (「遠端桌面連線」) stops everything until
+    // Remote Desktop's own error box (「远端桌面连线」) stops everything until
     // it is closed and tells the player nothing they can act on. Its text goes
     // to the log, the box is closed, and the clone's own message says why.
     static string CloseRdpDialogs(IntPtr form, bool signingIn)
@@ -641,7 +601,7 @@ static class Program
             string boxTitle;
             if (signingIn && owner != self && !CredentialBoxesBefore.Contains(window) && IsCredentialBox(window, owner, out boxTitle))
             {
-                // Windows' 「您的認證無效」 box, asking again for the password
+                // Windows' 「您的认证无效」 box, asking again for the password
                 // over the clone window (live 2026-11-13): it belongs to
                 // CredentialUIBroker, ignores WM_CLOSE and waits forever. Its
                 // broker is stopped, which cancels it; the clone's message
@@ -654,7 +614,7 @@ static class Program
                         {
                             Log("closed Windows sign-in box over the clone: " + boxTitle);
                             broker.Kill();
-                            if (found == null) found = "Windows 說登入的帳號或密碼無效";
+                            if (found == null) found = "Windows 提示登录账号或密码无效";
                         }
                     }
                 }
@@ -713,7 +673,7 @@ static class Program
             {
                 Type = CredTypeGeneric,
                 TargetName = SavedTarget,
-                Comment = "bd2-auto 桌面分身的登入密碼",
+                Comment = "bd2-auto 桌面分身登录密码",
                 CredentialBlobSize = password.Length * 2,
                 CredentialBlob = blob,
                 Persist = CredPersistLocalMachine,
@@ -730,16 +690,16 @@ static class Program
     }
 
     // What the sign-in box says above the password: which password it wants
-    // for this account (players asked 「是電腦密碼還是什麼密碼？」, 2026-12-03).
+    // for this account (players asked 「是电脑密码还是什么密码？」, 2026-12-03).
     internal static string PasswordHint(string account)
     {
         if (IsMicrosoftAccount(NormalizeAccount(account)))
-            return "這台電腦用 Microsoft 帳號登入：要打微軟帳號的密碼（登入 account.microsoft.com 用的那組），不是開機用的 PIN。";
-        return "要打這個 Windows 帳號的密碼（開機登入時打的那組），不是 PIN。電腦沒設密碼的話，要先設一組才能用分身。";
+            return "这台电脑使用 Microsoft 账号登录：请输入微软账号密码（登录 account.microsoft.com 的密码），而不是开机 PIN。";
+        return "请输入该 Windows 账号的登录密码（开机登录密码），而不是 PIN。若电脑未设置密码，需先设置密码后才能使用分身。";
     }
 
     // Windows' own sign-in box, plain user name and password (no PIN tile),
-    // with a 「記住」 box. False when cancelled. authError 1326 asks again
+    // with a 「记住」 box. False when cancelled. authError 1326 asks again
     // after Windows said the password is wrong, with Windows' own red text.
     static bool PromptCredentials(IntPtr parent, ref string account, out string password, out bool save,
         int authError = 0, string note = null)
@@ -750,8 +710,8 @@ static class Program
         {
             hwndParent = parent,
             pszCaptionText = Title,
-            pszMessageText = Say((note != null ? note + "\n" : "") + PasswordHint(account) +
-                                 "\n勾「記住」的話，下次開分身就不用再打。"),
+            pszMessageText = (note != null ? note + "\n" : "") + PasswordHint(account) +
+                             "\n勾选「记住」后，下次打开分身无需再次输入。",
         };
         info.cbSize = Marshal.SizeOf(typeof(CredUiInfo));
         int inSize = 0;
@@ -798,8 +758,8 @@ static class Program
             {
                 // Windows never lets an account without a password sign in to the clone.
                 Log("sign-in box: empty password");
-                Tell("分身要用 Windows 帳號的密碼登入，這次沒有打密碼。\n" +
-                     "如果這個帳號本來就沒有設密碼，要先到「設定 > 帳戶 > 登入選項 > 密碼」加一個，才能用桌面分身。");
+                Tell("桌面分身需要使用 Windows 账号密码登录，本次未输入密码。\n" +
+                     "如果该账号尚未设置密码，请先前往「设置 > 账户 > 登录选项 > 密码」添加密码，再使用桌面分身。");
             }
             return password.Length > 0;
         }
@@ -971,7 +931,7 @@ static class Program
             }
         }
         Type type = Type.GetTypeFromProgID("Schedule.Service");
-        if (type == null) return "failed 這台電腦沒有工作排程器";
+        if (type == null) return "failed 这台电脑没有工作排程器";
         string taskName = "bd2-auto-clone-desktop-launch-" + Guid.NewGuid().ToString("N");
         string user;
         using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
@@ -981,7 +941,7 @@ static class Program
         dynamic folder = scheduler.GetFolder("\\");
         dynamic task = scheduler.NewTask(0);
         task.RegistrationInfo.Author = "bd2-auto";
-        task.RegistrationInfo.Description = "桌面分身：在分身裡打開工具（開完就刪）";
+        task.RegistrationInfo.Description = "桌面分身：在分身里打开工具（开完就删）";
         task.Settings.Enabled = true;
         task.Settings.Hidden = true;
         task.Settings.AllowDemandStart = true;
@@ -1197,7 +1157,7 @@ static class Program
         catch (Exception ex) { result = "failed " + ex.Message; }
         WriteLaunchResult(result);
         if (result.StartsWith("failed") && tray != null)
-            tray.ShowBalloonTip(8000, Title, Say("沒辦法在分身裡自動打開工具，請在分身裡自己打開。"), ToolTipIcon.Warning);
+            tray.ShowBalloonTip(8000, Title, "无法在分身内自动启动程序，请在分身窗口中手动打开。", ToolTipIcon.Warning);
     }
 
     // Disconnect codes that mean the clone could not be reached at all, so no
@@ -1215,7 +1175,7 @@ static class Program
     }
 
     // The clone is a Remote Desktop session of this PC to itself, so it needs
-    // Windows' 「遠端桌面服務」 (TermService). Optimisers and trimmed Windows
+    // Windows' 「远端桌面服务」 (TermService). Optimisers and trimmed Windows
     // builds stop, disable or remove it. Started here when it is only stopped
     // (the viewer runs as Administrator; this lets no other PC in, Remote
     // Desktop itself stays off). Returns what to tell the player, or null.
@@ -1230,8 +1190,8 @@ static class Program
                 string state = Convert.ToString(service["State"]);
                 Log("remote desktop service: " + mode + ", " + state);
                 if (mode == "Disabled")
-                    return "Windows 的「遠端桌面服務」被停用了，分身要靠它開第二個桌面。\n" +
-                           "請回到工具按「在桌面分身跑」，再按「幫我打開」。";
+                    return "Windows 的「远程桌面服务」已被禁用，桌面分身需要依赖它开启第二桌面。\n" +
+                           "请返回程序点击「桌面分身运行」，再点击「帮我开启」。";
                 if (state != "Running")
                 {
                     object code = service.InvokeMethod("StartService", null);
@@ -1250,8 +1210,8 @@ static class Program
         {
             Log("remote desktop service: " + ex.ErrorCode + " " + ex.Message);
             if (ex.ErrorCode == System.Management.ManagementStatus.NotFound)
-                return "這台電腦沒有 Windows 的「遠端桌面服務」，不能用桌面分身。\n" +
-                       "常見於精簡版 Windows，或用過系統優化／精簡工具。請改用一般模式。";
+                return "这台电脑缺少 Windows 的「远程桌面服务」，无法使用桌面分身。\n" +
+                       "常见于精简版 Windows 或使用过系统优化精简工具。请改用普通模式。";
         }
         catch (Exception ex) { Log("remote desktop service check failed: " + ex.Message); }
         return null;
@@ -1261,15 +1221,15 @@ static class Program
     // first-logon error message.
     static string Describe(dynamic ocx, int reason)
     {
-        if (reason < 0) return "（沒有收到原因）";
+        if (reason < 0) return "（未返回原因）";
         uint extended = 0;
         try { extended = (uint)(int)ocx.ExtendedDisconnectReason; } catch { }
         try
         {
             string text = ocx.GetErrorDescription((uint)reason, extended);
-            return text + "（代碼 " + reason + "／" + extended + "）";
+            return text + "（代码 " + reason + "/" + extended + "）";
         }
-        catch (Exception ex) { return "代碼 " + reason + "／" + extended + "（" + ex.Message + "）"; }
+        catch (Exception ex) { return "代码 " + reason + "/" + extended + "（" + ex.Message + "）"; }
     }
 
     [STAThread]
@@ -1297,7 +1257,7 @@ static class Program
         {
             if (i + 1 >= args.Length)
             {
-                MessageBox.Show(Say("參數少了值：") + args[i], Title);
+                MessageBox.Show("参数缺少值：" + args[i], Title);
                 return 2;
             }
             if (args[i] == "-user") account = args[i + 1];
@@ -1309,7 +1269,7 @@ static class Program
             else if (args[i] == "-quality") quality = args[i + 1];
             else
             {
-                MessageBox.Show(Say("不認得的參數：") + args[i], Title);
+                MessageBox.Show("无法识别的参数：" + args[i], Title);
                 return 2;
             }
         }
@@ -1323,7 +1283,7 @@ static class Program
                 // From the tool's start button the task just goes on there, so
                 // no message (Leo 2026-10-07); opened by hand, say where it is.
                 if (launchExe != null) LaunchOnce(launchExe, launchArgs, launchDir, null);
-                else MessageBox.Show(Say("桌面分身已經開著了（看右下角的圖示）。"), Title);
+                else MessageBox.Show("桌面分身已经打开（可查看右下角系统托盘图标）。", Title);
                 return 1;
             }
             return Run(account, launchExe, launchArgs, launchDir, moveUri, iconPath, ResolveQuality(quality));
@@ -1334,14 +1294,14 @@ static class Program
     {
         if (!Enabled())
         {
-            MessageBox.Show(Say("桌面分身還沒開啟。\n請先執行一次 tools\\clone_desktop\\setup.ps1。"), Title);
+            MessageBox.Show("桌面分身尚未启用。\n请先运行一次 tools\\clone_desktop\\setup.ps1。", Title);
             return 1;
         }
         Application.EnableVisualStyles();
         string serviceProblem = CheckRemoteDesktopService();
         if (serviceProblem != null)
         {
-            if (launchExe != null) WriteLaunchResult("failed 遠端桌面服務不能用");
+            if (launchExe != null) WriteLaunchResult("failed 远程桌面服务不可用");
             Tell(serviceProblem);
             return 1;
         }
@@ -1371,12 +1331,12 @@ static class Program
         {
             if (account == null) account = DefaultAccount();
             int authError = 0;
-            string note = savedRefused ? "記住的密碼已經不能用了（可能改過密碼），請再打一次。" : null;
+            string note = savedRefused ? "记住的密码已失效（可能更改过密码），请重新输入。" : null;
             for (int tries = 1; ; tries++)
             {
                 if (!PromptCredentials(IntPtr.Zero, ref account, out password, out saveAfterLogin, authError, note))
                 {
-                    if (launchExe != null) WriteLaunchResult("failed 沒有輸入密碼");
+                    if (launchExe != null) WriteLaunchResult("failed 未输入密码");
                     return 1;
                 }
                 string target = NormalizeAccount(account);
@@ -1387,7 +1347,7 @@ static class Program
                 // A few tries only: wrong passwords can lock the account.
                 if (tries >= MaxPasswordTries) break;
                 authError = 1326;
-                note = "密碼不對，請再打一次（第 " + (tries + 1) + " 次，共 " + MaxPasswordTries + " 次）。";
+                note = "密码错误，请重新输入（第 " + (tries + 1) + " 次，共 " + MaxPasswordTries + " 次）。";
             }
         }
         string typed = account;
@@ -1398,10 +1358,10 @@ static class Program
             // Windows already said the clone cannot sign in with these: say
             // why now, without opening a clone window that only fails.
             Log("not opening the clone, sign-in check error " + preCheck + (noPassword ? " (account has no password)" : ""));
-            if (launchExe != null) WriteLaunchResult("failed 沒有登入分身");
+            if (launchExe != null) WriteLaunchResult("failed 未能登录分身");
             Tell(noPassword ? NoPasswordText
                  : preCheck == 1326 ? WrongPasswordText(account, false)
-                 : "登入桌面分身失敗。\n\n" + SignInProblem(preCheck) + "\n帳號：" + account);
+                 : "登录桌面分身失败。\n\n" + SignInProblem(preCheck) + "\n账号：" + account);
             return 1;
         }
         Size clientSize = FitClientSize(quality);
@@ -1541,7 +1501,7 @@ static class Program
             wantReconnect = false;
             timer.Stop();
             tray.Visible = false;
-            if (launchPending) { launchPending = false; WriteLaunchResult("failed 分身視窗在登入前關掉了"); }
+            if (launchPending) { launchPending = false; WriteLaunchResult("failed 分身窗口在登录前已关闭"); }
             Log("viewer closing (" + e.CloseReason + ")");
         };
 
@@ -1551,7 +1511,7 @@ static class Program
             {
                 if (!closingForReal && File.Exists(endRequestPath))
                 {
-                    // "end" = 直接關掉, "move" = 搬回桌面 (Leo 2026-11-08), as the X asks.
+                    // "end" = 直接关掉, "move" = 搬回桌面 (Leo 2026-11-08), as the X asks.
                     string asked = "end";
                     try { asked = File.ReadAllText(endRequestPath).Trim(); } catch { }
                     try { File.Delete(endRequestPath); } catch { }
@@ -1644,13 +1604,13 @@ static class Program
                         // Never reached the sign-in: keep a saved password.
                         if (launchPending) { launchPending = false; WriteLaunchResult("failed noconnect " + reason); }
                         // The folder path is shown as it is, never converted.
-                        MessageBox.Show(Say(
-                            "連不上桌面分身（不是密碼的問題）。\n\nWindows 的說明：" + why +
-                            "\n\n請依序試：" +
-                            "\n1. 關掉這個視窗和工具，重新打開工具再按一次「在桌面分身跑」。" +
-                            "\n2. 重新開機後再試（剛設定完，常要重新開機才生效）。" +
-                            "\n3. 用過系統優化／精簡工具，或裝過 RDP Wrapper 的電腦，Windows 的「遠端桌面服務」可能被改掉，分身會開不了。" +
-                            "\n\n還是不行的話，請把這個資料夾裡的 viewer.log 傳給我們：\n") + dataDir,
+                        MessageBox.Show(
+                            "无法连接桌面分身（并非密码问题）。\n\nWindows 说明：" + why +
+                            "\n\n请依次尝试：" +
+                            "\n1. 关闭当前窗口与程序，重新打开程序后再点击「桌面分身运行」。" +
+                            "\n2. 重启电脑后再试（首次配置完成后通常需要重启生效）。" +
+                            "\n3. 若使用过系统优化精简工具或安装过 RDP Wrapper，Windows 的「远程桌面服务」可能受损导致无法开启分身。" +
+                            "\n\n如仍无法解决，请提供以下文件夹中的 viewer.log：\n" + dataDir,
                             Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         closingForReal = true;
                         form.Close();
@@ -1676,20 +1636,20 @@ static class Program
                     if (microsoftCheck == 1326) check = 1326;
                     string problem = SignInProblem(check);
                     if (microsoftCheck == 0 && problem == null)
-                        problem = "Windows 已經跟微軟確認這組密碼是對的，但分身還是登不進去。\n" +
-                                  "請按 Win+L 鎖定畫面，選「登入選項」裡的鑰匙圖示，用微軟帳號的密碼（不是 PIN）登入電腦一次；" +
-                                  "還是不行就重新開機，再開桌面分身。";
+                        problem = "Windows 已向微软确认该密码正确，但桌面分身仍无法登录。\n" +
+                                  "请按 Win+L 锁屏，在「登录选项」中选择钥匙图标，使用微软账号密码（非 PIN）登录一次电脑；" +
+                                  "如仍不行请重启电脑后再打开桌面分身。";
                     Log("sign-in check: " + (check == 0 ? "Windows accepts this account and password" : "error " + check));
                     if (rdpBoxText != null) why = rdpBoxText + (why.StartsWith("（") ? why : "（" + why + "）");
                     // Only a password Windows itself rejects is forgotten.
                     if (fromSaved && check != 0 && problem == null) ForgetSaved();
-                    if (launchPending) { launchPending = false; WriteLaunchResult("failed 沒有登入分身"); }
+                    if (launchPending) { launchPending = false; WriteLaunchResult("failed 未能登录分身"); }
                     if (problem != null || check == 0)
                     {
                         if (problem == null)
-                            problem = "帳號和密碼都對，但 Windows 不讓分身用這個帳號登入。\n" +
-                                      "常見於公司或學校管理的電腦（用公司或學校的帳號登入 Windows），這種電腦不能用桌面分身，請改用一般模式。";
-                        Tell("登入桌面分身失敗。\n\n" + problem + "\n\nWindows 的說明：" + why + "\n帳號：" + account);
+                            problem = "账号和密码均正确，但 Windows 不允许桌面分身使用此账号登录。\n" +
+                                      "常见于公司或学校管理的电脑（使用公司或学校账号登录 Windows），此类电脑无法使用桌面分身，请改用普通模式。";
+                        Tell("登录桌面分身失败。\n\n" + problem + "\n\nWindows 说明：" + why + "\n账号：" + account);
                         closingForReal = true;
                         form.Close();
                         return;
@@ -1703,7 +1663,7 @@ static class Program
                 {
                     wantReconnect = false;
                     Log("giving up after " + failedReconnects + " reconnects");
-                    tray.ShowBalloonTip(5000, Title, Say("分身連不回去了。右鍵這個圖示按「重新連線」，不行的話把這個視窗關掉再打開。"), ToolTipIcon.Warning);
+                    tray.ShowBalloonTip(5000, Title, "桌面分身连接中断且重连失败。可右键托盘图标点击「重新连接」，或关闭分身窗口后重新打开。", ToolTipIcon.Warning);
                     return;
                 }
                 failedReconnects++;

@@ -49,7 +49,7 @@ SLIDE_BOUNCE = 0.8
 PILL_TAIL = 14
 # A frame never moves the pill on by more than this: a page that takes a
 # moment to draw the first time pauses the slide instead of making it jump
-# (Leo 2026-10-27 「感覺會卡頓」: a time-based animation skipped the frames the
+# (Leo 2026-10-27 「感觉会卡顿」: a time-based animation skipped the frames the
 # page switch held up).
 SLIDE_MAX_STEP_MS = 20
 SLIDE_FRAME_MS = 16
@@ -318,11 +318,11 @@ class Sidebar(QWidget):
         ("daily", "任务设置", "calendar-check"),
         ("trade", "跑商", "coins"),
         ("map", "跑图", "map"),
-        # Leo 2026-11-06 推主线: a state, its switch 「放側邊欄」.
+        # Leo 2026-11-06 推主线: a state, its switch 「放侧边栏」.
         ("story", "推剧情", "scroll-text"),
-        # Leo 2026-10-28 「放側邊欄」; 2026-11-08 魔兽追踪者 removed, 塔洛斯 kept.
+        # Leo 2026-10-28 「放侧边栏」; 2026-11-08 魔兽追踪者 removed, 塔洛斯 kept.
         ("talos", "塔洛斯教材", "swords"),
-        # Leo 2026-12-04: 3.5 周年「特別無限抽抽樂」 redrawn until the wanted result.
+        # Leo 2026-12-04: 3.5 周年「特别无限抽抽乐」 redrawn until the wanted result.
         ("gacha", "无限抽抽乐", "roulette"),
     )
     BOTTOM = (

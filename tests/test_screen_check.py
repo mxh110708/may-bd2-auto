@@ -1,6 +1,6 @@
 """The screen library check counts a look-alike taken for a screen as wrong.
 
-Leo 2026-11-05 「像之前學校1樓 3樓 就是你設計錯誤」: a recognizer change is
+Leo 2026-11-05 「像之前学校1楼 3楼 就是你设计错误」: a recognizer change is
 held back when one frame that was right turns wrong.  These tests pin the
 scoring rules of tools/dev/screen_check.py so the gate itself can't loosen.
 """

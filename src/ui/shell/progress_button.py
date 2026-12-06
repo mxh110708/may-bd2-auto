@@ -1,6 +1,6 @@
 # Lucian UX/UI Prompt #438 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#438
 """A button that turns into a spinner and then a check (Leo 2026-11-24:
-「這個給一些按鈕用 像是檢查更新」).
+「这个给一些按钮用 像是检查更新」).
 
 Pressed, the button squeezes, its label fades as it shrinks into a circle and
 a ring starts to spin.  When the work is done a check draws itself in a green
@@ -17,7 +17,7 @@ element's own; its ``--ux-*`` colours map to theme tokens (accent →
 * The pop, the ring and a width overshoot reach past the button's box, so the
   motion is drawn on a see-through stage just above it, in the same parent.
 
-When Windows has 「顯示動畫」 turned off, every motion jumps to its end (the
+When Windows has 「显示动画」 turned off, every motion jumps to its end (the
 element's prefers-reduced-motion rule) and the waits are shorter.
 
 Use ``start()`` when the work begins (or let a click do it with
@@ -98,7 +98,7 @@ _SPI_GETCLIENTAREAANIMATION = 0x1042
 
 
 def reduced_motion() -> bool:
-    """True when Windows 「顯示動畫」 is off (the prefers-reduced-motion of a PC)."""
+    """True when Windows 「显示动画」 is off (the prefers-reduced-motion of a PC)."""
     if sys.platform != "win32":
         return False
     try:

@@ -57,7 +57,7 @@ class GuidePageTest(unittest.TestCase):
         page.close()
 
     def test_cards_turn_left_and_right_without_scrolling(self):
-        # Leo 2026-10-22 「不要下拉 每個卡片左右切」.
+        # Leo 2026-10-22 「不要下拉 每个卡片左右切」.
         page = GuidePage()
         page.resize(1000, 760)
         page.show()
@@ -116,16 +116,10 @@ class GuidePageTest(unittest.TestCase):
     def test_map_skills_card_says_where_the_cooking_skill_goes(self):
         # Leo 2026-11-28: 跑商 kept failing with no cooking skill on the
         # bottom-right bar; the 跑图 skills card now says to put it there.
-        from src.ui.traditional import to_traditional
-
         line = "跑商要做料理：料理技能也要放在右下角（哪一组、哪一格都可以）"
         self.assertIn(f'"{line}"', SOURCE)
         self.assertLess(SOURCE.index("四个技能放同一组"), SOURCE.index(line))
         self.assertLess(SOURCE.index(line), SOURCE.index("左上角保持小地图"))
-        self.assertEqual(
-            "跑商要做料理：料理技能也要放在右下角（哪一組、哪一格都可以）",
-            to_traditional(line),
-        )
         for lang in ("en_US",):
             with self.subTest(lang=lang):
                 catalog = gettext.translation("ok", CATALOG_ROOT, languages=[lang])

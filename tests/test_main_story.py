@@ -111,7 +111,7 @@ class QuestEPictureTest(unittest.TestCase):
         self.assertEqual(Kind.OTHER, screen.read(BLACK, []).kind)
 
     def test_ocr_alone_still_is_the_guide(self):
-        reading = screen.read(BLACK, [box("主線", 1640, 130)])
+        reading = screen.read(BLACK, [box("主线", 1640, 130)])
         self.assertEqual(Kind.GUIDE, reading.kind)
         self.assertEqual(screen.QUEST_LINE_POINT, reading.point)
 
@@ -122,7 +122,7 @@ class QuestEPictureTest(unittest.TestCase):
 class PromptTest(unittest.TestCase):
     def test_both_samples_by_picture_come_before_quick(self):
         for name, gold in (("prompt_live.jpg", (1008, 402)), ("prompt2_live.jpg", (942, 346))):
-            reading = screen.read(live(name), [box("快速進行任務", 1650, 195)])
+            reading = screen.read(live(name), [box("快速进行任务", 1650, 195)])
             self.assertEqual(Kind.PROMPT, reading.kind, name)
             self.assertEqual(Kind.PROMPT, reading.kind, name)
 
@@ -133,7 +133,7 @@ class PromptTest(unittest.TestCase):
     def test_read_f_with_gold_beside_it(self):
         frame = live("prompt_live.jpg")
         frame[380:425, 990:1030] = frame[380:425, 990:1030]
-        boxes = [box("F", 945, 390, 18, 24), box("聆聽口信", 1035, 388, 110, 28)]
+        boxes = [box("F", 945, 390, 18, 24), box("聆听口信", 1035, 388, 110, 28)]
         self.assertEqual("F 和金色图标", screen.prompt_point(frame, boxes)[1])
 
     def test_key_cap_with_another_gold_icon(self):
@@ -161,10 +161,10 @@ class PromptTest(unittest.TestCase):
     def test_no_action_word_is_stored(self):
         source = Path(screen.__file__).read_text(encoding="utf-8")
         code = [line for line in source.splitlines() if not line.lstrip().startswith("#")]
-        self.assertNotIn("審問", "".join(code))
+        self.assertNotIn("审问", "".join(code))
 
     def test_the_banner_alone_is_no_prompt(self):
-        self.assertNotEqual(Kind.PROMPT, screen.read(BLACK, [box("已完成自動移動。", 870, 230)]).kind)
+        self.assertNotEqual(Kind.PROMPT, screen.read(BLACK, [box("已完成自动移动。", 870, 230)]).kind)
 
     def test_hud_f_button_is_no_prompt(self):
         boxes = [box("F", 1400, 930, 18, 24), box("SPACE", 1660, 960)]
@@ -172,7 +172,7 @@ class PromptTest(unittest.TestCase):
 
     def test_f_alone_or_far_text_is_no_prompt(self):
         self.assertNotEqual(Kind.PROMPT, screen.read(BLACK, [box("F", 945, 390, 18, 24)]).kind)
-        far = [box("F", 945, 390, 18, 24), box("聆聽口信", 1200, 388, 110, 28)]
+        far = [box("F", 945, 390, 18, 24), box("聆听口信", 1200, 388, 110, 28)]
         self.assertNotEqual(Kind.PROMPT, screen.read(BLACK, far).kind)
 
     def test_ladders(self):
@@ -185,7 +185,7 @@ def live(name: str) -> np.ndarray:
 
 
 class DifficultySwitchTest(unittest.TestCase):
-    """Real frames: 困難 cleared, the 冒險指南 book, then the shelf."""
+    """Real frames: 困难 cleared, the 冒险指南 book, then the shelf."""
 
     def test_book_by_its_button_picture_alone(self):
         reading = screen.read(live("book_live.jpg"), [])
@@ -193,20 +193,20 @@ class DifficultySwitchTest(unittest.TestCase):
         self.assertLess(abs(reading.point[0] - 1650), 20)
 
     def test_book_by_text_alone(self):
-        self.assertEqual(Kind.BOOK, screen.read(BLACK, [box("冒險指南", 960, 180)]).kind)
-        go = box("前往遊戲卡帶收藏集", 1540, 975, 260, 30)
+        self.assertEqual(Kind.BOOK, screen.read(BLACK, [box("冒险指南", 960, 180)]).kind)
+        go = box("前往游戏卡带收藏集", 1540, 975, 260, 30)
         self.assertEqual(Kind.BOOK, screen.read(BLACK, [go]).kind)
 
     def test_space_or_enter_is_no_field_on_the_book(self):
-        boxes = [box("冒險指南", 960, 180), box("SPACE OR ENTER", 1600, 1030)]
+        boxes = [box("冒险指南", 960, 180), box("SPACE OR ENTER", 1600, 1030)]
         self.assertEqual(Kind.BOOK, screen.read(live("book_live.jpg"), boxes).kind)
 
     def test_book_all_done_only_with_three_done_and_nothing_next(self):
-        done = [box("普通", 900, 410), box("完成", 900, 440), box("困難", 900, 500), box("完成", 900, 530)]
+        done = [box("普通", 900, 410), box("完成", 900, 440), box("困难", 900, 500), box("完成", 900, 530)]
         frame = live("book_live.jpg")
-        next_up = screen.read(frame, [*done, box("超困難", 900, 590), box("可進行", 900, 620)])
+        next_up = screen.read(frame, [*done, box("超困难", 900, 590), box("可进行", 900, 620)])
         self.assertNotEqual(screen.ALL_DONE, next_up.why)
-        finished = screen.read(frame, [*done, box("超困難", 900, 590), box("完成", 900, 620)])
+        finished = screen.read(frame, [*done, box("超困难", 900, 590), box("完成", 900, 620)])
         self.assertEqual(screen.ALL_DONE, finished.why)
 
     def test_book_short_of_three_goes_on(self):
@@ -221,22 +221,22 @@ class DifficultySwitchTest(unittest.TestCase):
 
     def test_shelf_gold_bar_alone_finds_the_cartridge(self):
         frame = live("shelf_live.jpg")
-        frame[270:320, 780:880] = 60  # the 遊戲中 label gone
+        frame[270:320, 780:880] = 60  # the 游戏中 label gone
         x, y = screen.playing_point(frame, [])
         self.assertLess(abs(x - 828), 15)
         self.assertLess(abs(y - 270), 15)
 
     def test_shelf_title_as_read_live(self):
-        self.assertEqual(Kind.SHELF, screen.read(BLACK, [box("遊戲卡带收藏集？", 240, 35, 210, 30)]).kind)
+        self.assertEqual(Kind.SHELF, screen.read(BLACK, [box("游戏卡带收藏集？", 240, 35, 210, 30)]).kind)
 
     def test_shelf_by_text_with_the_playing_label_read(self):
-        boxes = [box("遊戲卡帶收藏集", 240, 35, 210, 30), box("遊戲中", 800, 285, 60, 28)]
+        boxes = [box("游戏卡带收藏集", 240, 35, 210, 30), box("游戏中", 800, 285, 60, 28)]
         reading = screen.read(BLACK, boxes)
         self.assertEqual(Kind.SHELF, reading.kind)
         self.assertLess(abs(reading.point[0] - 828), 30)
 
     def test_shelf_without_the_playing_label_has_no_point(self):
-        reading = screen.read(BLACK, [box("遊戲卡帶收藏集", 240, 35, 210, 30)])
+        reading = screen.read(BLACK, [box("游戏卡带收藏集", 240, 35, 210, 30)])
         self.assertEqual(Kind.SHELF, reading.kind)
         self.assertIsNone(reading.point)
 
@@ -264,17 +264,17 @@ class DialogTest(unittest.TestCase):
     def test_band_by_text_alone(self):
         frame = live("dialog_live.jpg")
         frame[985:1020, 930:990] = 0  # no chevron yet: the line is still typing
-        boxes = [box("威廉明娜", 900, 855, 120, 30), box("就算這個判斷的結果，是背叛了自己的信念", 570, 900, 780, 32)]
+        boxes = [box("威廉明娜", 900, 855, 120, 30), box("就算这个判断的结果，是背叛了自己的信念", 570, 900, 780, 32)]
         self.assertEqual(Kind.DIALOG, screen.read(frame, boxes).kind)
 
     def test_bubble_by_text_on_cream(self):
         frame = live("bubble_live.jpg")
         frame[432:462, 1276:1306] = (225, 232, 238)  # no chevron yet
-        boxes = [box("莎赫拉查德", 745, 322, 120, 28), box("…沒辦法，我沒辦法確認內部的狀態。", 745, 358, 390, 30)]
+        boxes = [box("莎赫拉查德", 745, 322, 120, 28), box("…没办法，我没办法确认内部的状态。", 745, 358, 390, 30)]
         self.assertEqual(Kind.DIALOG, screen.read(frame, boxes).kind)
 
     def test_name_and_line_on_a_field_are_no_dialog(self):
-        boxes = [box("莎赫拉查德", 745, 322, 120, 28), box("…沒辦法，我沒辦法確認內部的狀態。", 745, 358, 390, 30)]
+        boxes = [box("莎赫拉查德", 745, 322, 120, 28), box("…没办法，我没办法确认内部的状态。", 745, 358, 390, 30)]
         self.assertNotEqual(Kind.DIALOG, screen.read(live("prompt_live.jpg"), boxes).kind)
 
     def test_presses_and_their_second_ways(self):
@@ -314,7 +314,7 @@ class SimplifiedQuickTest(unittest.TestCase):
 
 class HomeTest(unittest.TestCase):
     def test_two_groups_in_either_language(self):
-        self.assertTrue(screen.home_seen([box("我的小屋", 20, 170), box("街機遊戲", 20, 300)]))
+        self.assertTrue(screen.home_seen([box("我的小屋", 20, 170), box("街机游戏", 20, 300)]))
         self.assertTrue(screen.home_seen([box("格鲁TALK", 20, 240), box("抽抽乐", 1800, 800)]))
 
     def test_one_group_is_not_home(self):
@@ -343,7 +343,7 @@ class BothLanguagesTest(unittest.TestCase):
 
 class WalkStuckTest(unittest.TestCase):
     def test_banner_gives_the_cancel_point_under_it(self):
-        reading = screen.read(BLACK, [box("自動移動中：主線任務", 860, 898, 200, 30)])
+        reading = screen.read(BLACK, [box("自动移动中：主线任务", 860, 898, 200, 30)])
         self.assertEqual(Kind.WALKING, reading.kind)
         self.assertLess(abs(reading.point[1] - 985), 15)
 
@@ -551,7 +551,7 @@ class Stop(Exception):
 
 
 class WaitPressesNothingTest(unittest.TestCase):
-    """The whole loop on a long wait: Leo 「這個狀態不要按」."""
+    """The whole loop on a long wait: Leo 「这个状态不要按」."""
 
     def run_on(self, kinds_after_banner, looks=900, first=Kind.MANUAL):
         task = story.MainStoryTask.__new__(story.MainStoryTask)
@@ -662,7 +662,7 @@ class ArrivedTest(unittest.TestCase):
         self.assertFalse(self.press_after_banner(watch, "二"))
 
     def test_the_banner_read(self):
-        self.assertTrue(screen.arrived([box("已完成自動移動。", 870, 230)]))
+        self.assertTrue(screen.arrived([box("已完成自动移动。", 870, 230)]))
         self.assertFalse(screen.arrived([box("自动移动中", 870, 900)]))
 
 
@@ -683,7 +683,7 @@ class ClickNeverPinsTest(unittest.TestCase):
 
 class ChapterDoneTest(unittest.TestCase):
     def test_quest_line_and_its_dialog_end_the_state(self):
-        for word in ("再次挑战主线任务", "再次挑戰主線任務"):
+        for word in ("再次挑战主线任务", "再次挑战主线任务"):
             self.assertEqual(Kind.CHAPTER_DONE, screen.read(BLACK, [box(word, 1640, 165)]).kind)
         boxes = [box("再次挑战任务", 860, 300, 200, 30), box("同意", 1060, 715, 60, 28)]
         self.assertEqual(Kind.CHAPTER_DONE, screen.read(live("replay_ask_cn_live.jpg"), boxes).kind)
@@ -711,7 +711,7 @@ class NoQuickTest(unittest.TestCase):
 
 class EscTest(unittest.TestCase):
     def test_exit_menu_gets_esc_only(self):
-        for word in ("退出游戏", "結束遊戲", "返回标题", "回到標題"):
+        for word in ("退出游戏", "结束游戏", "返回标题", "回到标题"):
             self.assertEqual(Kind.EXIT_MENU, screen.read(BLACK, [box(word, 900, 500)]).kind)
         self.assertEqual((("key", story.ESC), ("key", story.ESC)), story.LADDERS[Kind.EXIT_MENU])
 
@@ -725,7 +725,7 @@ class EscTest(unittest.TestCase):
         self.assertNotEqual(Kind.EXIT_MENU, screen.read(BLACK, [box("使用旅行者的天赋技能", 700, 200, 300, 28)]).kind)
 
     def test_leaving_words_hold_enter(self):
-        self.assertTrue(story.spend_words_on([box("退出遊戲", 900, 500)]))
+        self.assertTrue(story.spend_words_on([box("退出游戏", 900, 500)]))
 
 
 class ManualStepTest(unittest.TestCase):
@@ -733,7 +733,7 @@ class ManualStepTest(unittest.TestCase):
 
     def test_banner_on_the_field_is_the_players_step(self):
         self.assertEqual(Kind.MANUAL, screen.read(BLACK, [box("主线", 1640, 130), self.BANNER]).kind)
-        self.assertEqual(Kind.MANUAL, screen.read(BLACK, [box("無法自動進行的探索。", 850, 240, 300, 28)]).kind)
+        self.assertEqual(Kind.MANUAL, screen.read(BLACK, [box("无法自动进行的探索。", 850, 240, 300, 28)]).kind)
 
     def test_quick_still_comes_first(self):
         boxes = [box("进行快速探索", 1650, 195), self.BANNER]
@@ -764,7 +764,7 @@ class BattleWaitTest(unittest.TestCase):
         self.assertEqual(Kind.BATTLE, screen.read(frame_with("turn1_corner_live.jpg", (1550, 930)), []).kind)
 
     def test_pressed_once_after_ten_seconds(self):
-        # Leo 11-30 「過劇情1分鐘自動戰鬥改成10秒」.
+        # Leo 11-30 「过剧情1分钟自动战斗改成10秒」.
         self.assertEqual(10.0, story.AUTO_AFTER)
         wait = story.BattleWait(0.0)
         self.assertFalse(wait.look(5.0, True, "sp0/20"))
@@ -817,15 +817,15 @@ class TextTest(unittest.TestCase):
         return screen.read(BLACK, list(boxes)).kind
 
     def test_quick_first_then_e(self):
-        # 「如果有 就優先按這個」: 快速進行任務 before the E guide.
+        # 「如果有 就优先按这个」: 快速进行任务 before the E guide.
         self.assertEqual(
-            Kind.QUICK, self.kind(box("主線", 1650, 135), box("E", 1620, 165, 20), box("快速進行任務", 1700, 200, 150))
+            Kind.QUICK, self.kind(box("主线", 1650, 135), box("E", 1620, 165, 20), box("快速进行任务", 1700, 200, 150))
         )
-        self.assertEqual(Kind.GUIDE, self.kind(box("主线", 1650, 135), box("前往賭場入口", 1650, 165, 150)))
-        self.assertEqual(Kind.GUIDE, self.kind(box("E", 1620, 165, 20), box("往賭場入", 1650, 165, 150)))
+        self.assertEqual(Kind.GUIDE, self.kind(box("主线", 1650, 135), box("前往赌场入口", 1650, 165, 150)))
+        self.assertEqual(Kind.GUIDE, self.kind(box("E", 1620, 165, 20), box("往赌场入", 1650, 165, 150)))
 
     def test_skip_dialog_text(self):
-        reading = screen.read(BLACK, [box("跳過對話", 900, 300, 150), box("確認", 1020, 770, 50)])
+        reading = screen.read(BLACK, [box("跳过对话", 900, 300, 150), box("确认", 1020, 770, 50)])
         self.assertEqual(Kind.SKIP_DIALOG, reading.kind)
         self.assertEqual((1045, 785), reading.point)
 
@@ -833,26 +833,26 @@ class TextTest(unittest.TestCase):
         self.assertEqual(Kind.SKIP, self.kind(box("F2", 1625, 95, 25, 18)))
 
     def test_quick_list_auto_then_battle(self):
-        listing = box("前往當前任務", 200, 1035, 130)
-        self.assertEqual(Kind.LIST_AUTO, self.kind(listing, box("自動進行", 1680, 1035, 100)))
-        self.assertEqual(Kind.LIST_BATTLE, self.kind(listing, box("戰鬥", 1700, 1035, 50)))
-        self.assertEqual(Kind.REWARD, self.kind(box("REWARD", 900, 330), box("點擊畫面將回到上一個畫面。", 830, 1020, 260)))
+        listing = box("前往当前任务", 200, 1035, 130)
+        self.assertEqual(Kind.LIST_AUTO, self.kind(listing, box("自动进行", 1680, 1035, 100)))
+        self.assertEqual(Kind.LIST_BATTLE, self.kind(listing, box("战斗", 1700, 1035, 50)))
+        self.assertEqual(Kind.REWARD, self.kind(box("REWARD", 900, 330), box("点击画面将回到上一个画面。", 830, 1020, 260)))
 
     def test_battle_result_defeat(self):
-        self.assertEqual(Kind.BATTLE, self.kind(box("自動戰鬥中", 90, 970), box("SP 3/20 ?", 680, 1090)))
-        self.assertEqual(Kind.BATTLE, self.kind(box("SP 0/20 ?", 680, 1050)))  # by hand: no 自動 words
-        self.assertEqual(Kind.RESULT, self.kind(box("MISSION COMPLETED", 1400, 90), box("離開", 1700, 1040, 50)))
+        self.assertEqual(Kind.BATTLE, self.kind(box("自动战斗中", 90, 970), box("SP 3/20 ?", 680, 1090)))
+        self.assertEqual(Kind.BATTLE, self.kind(box("SP 0/20 ?", 680, 1050)))  # by hand: no 自动 words
+        self.assertEqual(Kind.RESULT, self.kind(box("MISSION COMPLETED", 1400, 90), box("离开", 1700, 1040, 50)))
         self.assertEqual(Kind.DEFEAT, self.kind(box("DEFEAT", 800, 500)))
 
     def test_walking_loading_field_other(self):
-        self.assertEqual(Kind.WALKING, self.kind(box("自動移動中：主線任務", 900, 950, 200)))
+        self.assertEqual(Kind.WALKING, self.kind(box("自动移动中：主线任务", 900, 950, 200)))
         self.assertEqual(Kind.LOADING, self.kind(box("NOW", 1800, 1030), box("LOADING", 1850, 1030)))
         self.assertEqual(Kind.FIELD, self.kind(box("SPACE", 1730, 1000), box("TAB", 1770, 1085)))
         # Black narration (Leo's frame): Enter, line after line (player 2026-12-04).
-        self.assertEqual(Kind.DIALOG, self.kind(box("黎維塔憑著神乎其技的賭技，接連", 780, 520, 450)))
+        self.assertEqual(Kind.DIALOG, self.kind(box("黎维塔凭著神乎其技的赌技，接连", 780, 520, 450)))
 
 
-NARRATION_TW = (box("黎維塔憑著神乎其技的賭技，接連", 742, 496, 436, 34), box("拿下勝利。", 886, 546, 148, 32))
+NARRATION_TW = (box("黎维塔凭著神乎其技的赌技，接连", 742, 496, 436, 34), box("拿下胜利。", 886, 546, 148, 32))
 NARRATION_CN = (box("本剧情发生在剧情游戏卡8「血之狂想曲」和剧情", 646, 498, 626, 34), box("游戏卡9「铁假面」之间。", 790, 546, 340, 32))
 
 
@@ -892,11 +892,11 @@ class BlackNarrationTest(unittest.TestCase):
         self.assertEqual(Kind.SKIP, screen.read(narration("cn"), list(NARRATION_CN)).kind)
 
     def test_a_dark_dialog_with_buttons_is_no_narration(self):
-        # The 重新挑戰 dialog over a lost battle (live 2K 2026-11-07, dimmed).
+        # The 重新挑战 dialog over a lost battle (live 2K 2026-11-07, dimmed).
         boxes = [
-            box("重新挑戰時·將重置我軍和敵軍的生命力及階", 740, 465, 440, 30), box("段，且戰鬥會重新開始。", 840, 500, 240, 30),
-            box("確定要重新挑戰嗎？", 860, 536, 200, 30), box("讀取角色行動", 900, 602, 130, 28),
-            box("取消", 740, 690, 60, 28), box("從上一回合開始", 900, 690, 140, 28), box("從最初開始", 1120, 690, 110, 28),
+            box("重新挑战时·将重置我军和敌军的生命力及阶", 740, 465, 440, 30), box("段，且战斗会重新开始。", 840, 500, 240, 30),
+            box("确定要重新挑战吗？", 860, 536, 200, 30), box("读取角色行动", 900, 602, 130, 28),
+            box("取消", 740, 690, 60, 28), box("从上一回合开始", 900, 690, 140, 28), box("从最初开始", 1120, 690, 110, 28),
         ]
         self.assertEqual(Kind.OTHER, screen.read(narration(chevron=False), boxes).kind)
         self.assertEqual(Kind.OTHER, screen.read(narration(chevron=False), [box("取消", 900, 690, 60, 28)]).kind)
@@ -916,7 +916,7 @@ class BlackNarrationTest(unittest.TestCase):
         self.assertIsNone(screen.read_narration(narration(chevron=False), [box("背叛之夜", 100, 500, 200, 30)]))
 
     def test_a_short_new_line_is_a_new_line(self):
-        # 「拿下勝利。」 alone moves the small copy 0.37: no change for moved(…, 1.0).
+        # 「拿下胜利。」 alone moves the small copy 0.37: no change for moved(…, 1.0).
         before = narration()
         after = before.copy()
         after[530:590] = 0
@@ -994,8 +994,8 @@ class HardStepListTest(unittest.TestCase):
 
 class GuardsTest(unittest.TestCase):
     def test_spend_words_hold_enter(self):
-        self.assertEqual("購買", story.spend_words_on([box("確定要購買嗎？", 800, 500)]))
-        self.assertEqual("", story.spend_words_on([box("黎維塔憑著神乎其技的賭技", 800, 500)]))
+        self.assertEqual("购买", story.spend_words_on([box("确定要购买吗？", 800, 500)]))
+        self.assertEqual("", story.spend_words_on([box("黎维塔凭著神乎其技的赌技", 800, 500)]))
 
     def test_every_press_has_a_second_way(self):
         # Leo 2026-11-02: every harmless press needs a remedy if ignored.
@@ -1003,7 +1003,7 @@ class GuardsTest(unittest.TestCase):
             self.assertGreaterEqual(len(ladder), 2, kind)
 
     def test_battle_is_never_pressed(self):
-        # 「戰鬥那邊我決定不要按自動戰鬥 讓玩家去操作」
+        # 「战斗那边我决定不要按自动战斗 让玩家去操作」
         self.assertNotIn(Kind.BATTLE, story.LADDERS)
         self.assertIn(Kind.BATTLE, story.WAITS)
 

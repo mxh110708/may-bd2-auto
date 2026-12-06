@@ -110,9 +110,9 @@ class AutoLoginTermsDialogTest(unittest.TestCase):
 
     def test_other_client_languages(self):
         for texts in (
-            ["同意《棕色塵埃2》使用條款", "全部同意", "開始遊戲"],
+            ["同意《棕色尘埃2》使用条款", "全部同意", "开始游戏"],
             ["Brown Dust 2 Terms of Service", "Agree to All", "Start"],
-            ["利用規約に同意", "すべて同意"],
+            ["利用规约に同意", "すべて同意"],
             ["이용약관 동의", "모두 동의"],
         ):
             with self.subTest(texts=texts):

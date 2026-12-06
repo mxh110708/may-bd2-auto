@@ -25,7 +25,6 @@ import cv2
 import numpy as np
 
 from src.tasks.fiend_hunt import character_files, layout
-from src.utils.chinese import to_simplified
 from src.utils.image_utils import template_match_response
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -141,8 +140,8 @@ def load_book(path: str | Path | None = None) -> CharacterBook:
                 Costume(
                     costume["id"],
                     character,
-                    costume.get("name_zh_cn") or costume.get("name_zh_tw") or costume["id"],
-                    costume.get("skill_zh_cn") or costume.get("skill_zh_tw", ""),
+                    costume.get("name_zh_cn") or costume["id"],
+                    costume.get("skill_zh_cn", ""),
                     tuple(int(value) for value in costume.get("sp") or []),
                     tuple(int(value) for value in costume.get("burst_sp") or []),
                     {
@@ -349,7 +348,7 @@ SKILL_NAME_MIN = 0.8  # similarity of the name read to the list's (OCR slips a g
 
 
 def _plain(text: str) -> str:
-    return _NOT_A_LETTER.sub("", to_simplified(text)).lower()
+    return _NOT_A_LETTER.sub("", str(text)).lower()
 
 
 def costume_by_skill(text: str, costumes: tuple[Costume, ...]) -> Costume | None:

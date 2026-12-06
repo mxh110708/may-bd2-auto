@@ -94,8 +94,8 @@ LEAVE_TEXT = "离开"
 # 创造新纪录 / 最高伤害 screen after a battle that beats the week's best
 # (Leo, 2026-10-08 2K screenshot); both texts sit in the middle right.
 NEW_RECORD_ROI = (1080, 360, 420, 230)
-NEW_RECORD_TITLES = ("创造新纪录", "創造新紀錄")
-NEW_RECORD_DAMAGE = ("最高伤害", "最高傷害")
+NEW_RECORD_TITLES = ("创造新纪录",)
+NEW_RECORD_DAMAGE = ("最高伤害",)
 NEW_RECORD_POINT = (1282, 410)
 # The red emblem between the two texts, the same in every client language
 # (Leo, 2026-10-08).  Alpha = the emblem's mask, so the animated gold glow
@@ -134,7 +134,7 @@ WALK_MAX_STEPS = 25
 # Steps walked on a predicted marker position before giving up on it.
 MAX_PREDICTED_STEPS = 4
 # The longest a battle may run while its screen keeps moving; one whose
-# screen stands still for STUCK_SECONDS is stuck (Leo 2026-10-14 「頂多等8秒
+# screen stands still for STUCK_SECONDS is stuck (Leo 2026-10-14 「顶多等8秒
 # 到10秒」).
 BATTLE_TIMEOUT_SECONDS = 120.0
 # After a failed battle: how long to look for 离开 or the field. A battle
@@ -340,8 +340,8 @@ class CartridgeFieldTask(_ClaimTaskBase):
 
     def _wait_for(self, check, timeout: float, interval: float = 0.6) -> bool:
         # A full-length wait follows a press that loads (a cartridge, the
-        # field after 离开, 主页): a load wait (Leo 2026-10-15 「你單純等載入
-        # 怎麼可以改成只等10秒」).  A shorter one is a quick look.
+        # field after 离开, 主页): a load wait (Leo 2026-10-15 「你单纯等载入
+        # 怎么可以改成只等10秒」).  A shorter one is a quick look.
         end_at = monotonic() + timeout
         wait = load_wait(monotonic(), timeout, before=scene_at_press(self)) if timeout >= STUCK_SECONDS else None
         while True:
@@ -560,7 +560,7 @@ class CartridgeFieldTask(_ClaimTaskBase):
             return False
         self._click_reference(*FIELD_QUICK_SWITCH_POINT, after_sleep=1.5)  # 不用确认：下面看快速切换栏，没开补点、按 P
         # A press the game dropped leaves the field up: press the icon once
-        # more, then the key P (Leo 2026-10-31 「點了沒反應 … 補點」).
+        # more, then the key P (Leo 2026-10-31 「点了没反应 … 补点」).
         remedies = [
             ("补点卡带切换图标", lambda: self._click_reference(*FIELD_QUICK_SWITCH_POINT, after_sleep=1.5)),  # 不用确认：接着看快速切换栏
             ("按 P", lambda: self.tap_key("P", after_sleep=1.5)),
@@ -591,7 +591,7 @@ class CartridgeFieldTask(_ClaimTaskBase):
         """A cartridge slot on the quick-switch bar → that cartridge's field.
 
         A slot press the game dropped leaves the bar up, and the field wait
-        gave up after it stood still (Leo 「其他地方也要套用」 補點): while the
+        gave up after it stood still (Leo 「其他地方也要套用」 补点): while the
         bar still shows, the slot is pressed once more."""
         outcome = press_next(
             label,

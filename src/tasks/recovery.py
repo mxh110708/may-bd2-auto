@@ -52,14 +52,14 @@ CHANNEL_BUTTON_TEXT = re.compile(r"^c[hn][.,·:]?(?=[\dIl|Oo]*\d)[\dIl|Oo]{1,4}"
 # title 「选择频道」, 「当前频道」 at its top right, or a grid of 「Ch.<n>」
 # buttons.  One misread of the button itself must not start the loop of
 # back press → 选择频道 → 取消 again (player report 2026-11-06, 桌面分身).
-CHANNEL_DIALOG_WORDS = ("选择频道", "選擇頻道", "当前频道", "當前頻道")
+CHANNEL_DIALOG_WORDS = ("选择频道", "当前频道")
 CHANNEL_DIALOG_MIN_BUTTONS = 3
 # Loading between pages is black with a faint logo (p99 grey ~40 live);
 # every real page has bright UI text.
 TRANSITION_P99_MAX = 70.0
-# Leo 2026-10-14 「頂多等8秒到10秒」: was 20 s.  The wait only lasts while
+# Leo 2026-10-14 「顶多等8秒到10秒」: was 20 s.  The wait only lasts while
 # the screen is the black loading screen, which may take longer (Leo
-# 2026-10-15 「我說的10秒是卡死 或者辨識不到」「一定會超過10秒甚至15秒」).
+# 2026-10-15 「我说的10秒是卡死 或者辨识不到」「一定会超过10秒甚至15秒」).
 TRANSITION_WAIT_SECONDS = LOADING_MAX_SECONDS
 # Top-left page title beside the back arrow ("活动", "通行证", "装备"...).
 PAGE_TITLE_RELATIVE_ROI = home_confirmation.PAGE_TITLE_RELATIVE_ROI
@@ -75,8 +75,8 @@ NAVIGATOR_STATES = frozenset(
 # Buttons that only ever close a dialog, never confirm a spend: chosen by
 # src/utils/known_popups (取消 allowed on the way home).
 CONFIRM_ONLY_TITLES = known_popups.CONFIRM_ONLY_TITLES
-# After the back arrow and H, Esc one press at a time (Leo 2026-10-12 「建議
-# 還是逐步回主頁」); the game's quit dialog means the top was reached.
+# After the back arrow and H, Esc one press at a time (Leo 2026-10-12 「建议
+# 还是逐步回主页」); the game's quit dialog means the top was reached.
 ESCAPE_STEPS_MAX = 3
 # A back press that moved to another page is followed by another back press;
 # H only once back did nothing, or this many presses moved without reaching
@@ -119,7 +119,7 @@ def _handle_dialog(task, vision: Vision) -> str:
         return "channel" if channel_dialog and _close_channel_dialog(task) else "none"
     if press.key == known_popups.NOTICE_BLANK_KEY:
         # The blank spot beside it first, Esc in turn while it stays (Leo
-        # 2026-11-23 「你可以不要一直esc嗎」「交叉來回也可以」).
+        # 2026-11-23 「你可以不要一直esc吗」「交叉来回也可以」).
         close_notice_list = getattr(task, "close_notice_list", None)
         if not callable(close_notice_list):
             return "none"
@@ -569,8 +569,8 @@ def _recover_to_home(task, attempts: int) -> bool:
         ):
             # A back press did not bring 主页 and the screen reads as none
             # of the known pages (HDR, a field the navigator doesn't know,
-            # 餐厅...): the game's own H once (Leo 2026-10-11 「在餐廳也可以按
-            # H回主頁」「凡事總要有備用方案 不要失敗就卡死」).
+            # 餐厅...): the game's own H once (Leo 2026-10-11 「在餐厅也可以按
+            # H回主页」「凡事总要有备用方案 不要失败就卡死」).
             home_key_pressed = True
             release = getattr(task, "release_move_keys", None)
             if callable(release):
@@ -602,7 +602,7 @@ def _recover_to_home(task, attempts: int) -> bool:
         ):
             # The back arrow changed nothing (a page without one, a popup
             # without 取消/关闭): one Esc, then look again before the next
-            # (Leo 2026-10-12 「建議還是逐步回主頁」).
+            # (Leo 2026-10-12 「建议还是逐步回主页」).
             escape_presses += 1
             task.log_info(f"恢复主页：返回没有反应，按一次 Esc（第{escape_presses}次）。")
             if task.tap_escape(after_sleep=0.5) and _wait_after_back(task, navigator, frame):
@@ -649,7 +649,7 @@ def _recover_to_home(task, attempts: int) -> bool:
     if navigator_gave_up and state == ScreenState.SHOP:
         # The shop's only ways out are its back and Esc, both just pressed
         # (back, 补按, Esc) with nothing changed; H does nothing in a shop
-        # (Leo 2026-11-20 「在這個介面按H是沒有用的」).  Stop with the reason
+        # (Leo 2026-11-20 「在这个介面按H是没有用的」).  Stop with the reason
         # instead of pressing on (player v0.4.6: 41 minutes).
         task._recovery_why = _with_windows_facts(
             task,

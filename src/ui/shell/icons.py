@@ -85,7 +85,7 @@ def paint(
 
     Drawn as lines at the screen's own resolution: a small picture scaled to
     125 % / 150 % made thin strokes uneven, and the tick of a check box
-    looked broken at its corner (Leo 2026-11-09 「這個勾感覺像斷掉」)."""
+    looked broken at its corner (Leo 2026-11-09 「这个勾感觉像断掉」)."""
     value = QColor(color)
     side = min(rect.width(), rect.height())
     renderer = _renderer(name, value.name(), round(value.alphaF(), 3), float(stroke))

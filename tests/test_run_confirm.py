@@ -95,7 +95,7 @@ class RunConfirmTest(unittest.TestCase):
 
 
 class CloneGuideButtonTest(unittest.TestCase):
-    """Leo 2026-10-14 「這裡要可以引導到教學」: 在桌面分身跑 links to its page."""
+    """Leo 2026-10-14 「这里要可以引导到教学」: 在桌面分身跑 links to its page."""
 
     @classmethod
     def setUpClass(cls):

@@ -1,5 +1,5 @@
 """塔洛斯教材 page: nine tiles, the stages not cleared ticked to begin with
-(Leo 2026-10-28 「要可以選擇關卡 預設全選排除打過的」), 开始打 plays the ticked."""
+(Leo 2026-10-28 「要可以选择关卡 预设全选排除打过的」), 开始打 plays the ticked."""
 
 import os
 import unittest
@@ -128,7 +128,7 @@ if __name__ == "__main__":
 
 
 class TalosInCloneTest(TalosPageTest):
-    """Leo 2026-11-19 「這個也要能在桌面分身跑」: 「在桌面分身跑」 under 开始打,
+    """Leo 2026-11-19 「这个也要能在桌面分身跑」: 「在桌面分身跑」 under 开始打,
     the ticks go with the job, a run there shows here."""
 
     def setUp(self):

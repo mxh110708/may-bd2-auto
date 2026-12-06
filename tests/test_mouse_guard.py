@@ -1,6 +1,6 @@
 """The player's mouse held while the tool moves the real cursor, not the
-whole input (Leo's 4K 2026-10-28 16:29: 「按好幾次才有反應」「你不應該鎖住暫停
-最少要給一點反饋」): the status bar's buttons and F9 keep working."""
+whole input (Leo's 4K 2026-10-28 16:29: 「按好几次才有反应」「你不应该锁住暂停
+最少要给一点反馈」): the status bar's buttons and F9 keep working."""
 
 import threading
 import unittest

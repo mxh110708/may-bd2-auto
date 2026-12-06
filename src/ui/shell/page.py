@@ -128,7 +128,7 @@ class Page(ScrollArea):
         self.eyebrow = Text("", "eyebrow")
         self.eyebrow.hide()
         self.title = Text(title, "h1")
-        self.sub = Text(sub, "sub", elide=True)
+        self.sub = Text(sub, "sub", wrap=True)
         titles.addWidget(self.eyebrow)
         titles.addWidget(self.title)
         titles.addWidget(self.sub)

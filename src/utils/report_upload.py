@@ -1,5 +1,5 @@
-"""匿名上传完整记录（Leo 2026-11-05「他要在那次的錯誤報告點匿名上傳」
-「可以複製圖片 圖片裡面有代號 讓我能填就好」）。
+"""匿名上传完整记录（Leo 2026-11-05「他要在那次的错误报告点匿名上传」
+「可以复制图片 图片里面有代号 让我能填就好」）。
 
 玩家多半只在留言区贴截图，完整记录贴不进去；在回报页按复制图片／保存
 图片／复制文字时，这一次的记录先打包送到作者的上传站，拿回一个 6 码代号。
@@ -23,7 +23,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-# The upload station is not set up yet (Leo 2026-11-05 「上傳站下次再做了」).
+# The upload station is not set up yet (Leo 2026-11-05 「上传站下次再做了」).
 # While URL is empty the report page's buttons work as before: no network,
 # no code, the old note.  Set URL = STATION_URL once the station runs.
 STATION_URL = "https://report.yesbd2.cc.cd/upload"

@@ -1,7 +1,7 @@
 """Screen library check: what every screen recognizer says about real frames.
 
-Leo 2026-11-05 「你要測試 反覆驗證 改動之前 能不能更穩定 還是又自廢武功」 and
-「像之前學校1樓 3樓 就是你設計錯誤」: before a recognizer is added, loosened or
+Leo 2026-11-05 「你要测试 反复验证 改动之前 能不能更稳定 还是又自废武功」 and
+「像之前学校1楼 3楼 就是你设计错误」: before a recognizer is added, loosened or
 replaced, run it over a library of real game frames whose screen is known.
 Its own frames must be recognized; no frame of another screen may be taken
 for it.  ``compare`` lists the frames that were right before a change and

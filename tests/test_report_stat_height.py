@@ -9,7 +9,7 @@ from src.ui.shell.report_page import ReportPage
 
 
 class ReportStatHeightTest(unittest.TestCase):
-    """Leo 2026-10-14: 「報表 0的底部被切到」 — the count boxes fit their numbers."""
+    """Leo 2026-10-14: 「报表 0的底部被切到」 — the count boxes fit their numbers."""
 
     @classmethod
     def setUpClass(cls):

@@ -52,7 +52,7 @@ CARD_RETRY_DEFAULT = 2
 # This many different cards skipped one after another with no map done in
 # between: whatever stops them (the screen covered, the game changed) most
 # likely stops the next ones too.  Every later card is still tried (Leo
-# 2026-10-12 「應該就繼續下張卡帶或圖 不應該整個停」), but only once: the
+# 2026-10-12 「应该就继续下张卡带或图 不应该整个停」), but only once: the
 # second try straight after a failed card is left out until a map is done
 # again (player v0.3.9 2026-11-10: chapters 8-19 failed one by one, each
 # tried twice, and the run was still going after an hour).
@@ -60,7 +60,7 @@ CARDS_FAILED_IN_A_ROW_NO_RETRY = 3
 # A map whose press was cut by a field battle is done again after running
 # away, this many times at most, 压制 first to clear the monsters.
 BATTLE_REDOS_MAX = 2
-# Leo 2026-10-22 「逃跑完 就優先按壓制 再按其他的」; since 2026-12-05 every
+# Leo 2026-10-22 「逃跑完 就优先按压制 再按其他的」; since 2026-12-05 every
 # battle area goes 压制 first (BATTLE_ACTIONS), after a run-away too.
 AFTER_ESCAPE_ACTIONS = BATTLE_ACTIONS
 
@@ -218,8 +218,8 @@ class Collector(SkillExecutionMixin):
                     return CollectionResult(False, message=account_check.MESSAGE)
             if len(completed) >= len(card.targets):
                 # Three maps done this week = the card is done; its badges are
-                # not read (Leo 2026-10-21 「假設我第五章 安全區 戰鬥1 戰鬥2 都
-                # 進行過了 那麼這張就不再跑」, 「第六章確認跑過一遍就算完成」:
+                # not read (Leo 2026-10-21 「假设我第五章 安全区 战斗1 战斗2 都
+                # 进行过了 那么这张就不再跑」, 「第六章确认跑过一遍就算完成」:
                 # a player's 跑图 kept walking cards it had finished).
                 if not state.card_verified(card.card_id):
                     self.progress.mark_card_verified(card.card_id)
@@ -295,7 +295,7 @@ class Collector(SkillExecutionMixin):
             keys = [target.key for target in card.targets]
             # The whole route every time, whatever this PC recorded: a map
             # done already shows grey icons and is passed through (Leo
-            # 2026-10-20 「以遊戲為準 不要讓工具紀錄的狀況影響跑圖」; ch14 went
+            # 2026-10-20 「以游戏为准 不要让工具纪录的状况影响跑图」; ch14 went
             # town -> 中央回廊 by the teleport map because 左侧回廊 was
             # recorded, and 中央回廊 has no circle).
             order = list(card.targets)
@@ -353,8 +353,8 @@ class Collector(SkillExecutionMixin):
                 ):
                     # A monster met before leaving this map (player summary
                     # v0.3.20 2026-11-17, 第14章): run from, then clear the
-                    # map it stands on, 压制 first (Leo 2026-11-18 「撞怪後
-                    # 逃跑 然後清怪」), then go on as planned.
+                    # map it stands on, 压制 first (Leo 2026-11-18 「撞怪后
+                    # 逃跑 然后清怪」), then go on as planned.
                     fled_before_step += 1
                     here_key = self.navigator.current_collection_target(card)
                     here = next((t for t in card.targets if t.key == here_key), None)
@@ -386,7 +386,7 @@ class Collector(SkillExecutionMixin):
                         if target.key == restart_failed_at:
                             # The same map failed again after going back by
                             # 艾琳: the card's retry would meet it a third
-                            # time (Leo 2026-11-11 「傳艾琳後 又認不出就不要輪迴」;
+                            # time (Leo 2026-11-11 「传艾琳后 又认不出就不要轮回」;
                             # 第16章 went round for ~4 min).
                             self.__dict__.setdefault("_no_retry_cards", set()).add(card.card_id)
                         stopped = self._skip_card(
@@ -419,8 +419,8 @@ class Collector(SkillExecutionMixin):
                     if card.card_id in TOWN_THEN_LAST_CARD_IDS and len(order) > 2:
                         # Leo 2026-11-11 (第16章), only on this pass after 艾琳:
                         # an area map that still shows no circle is left by
-                        # ≡ 旅馆 and the inn's own circle, then 「從戰鬥二倒回來
-                        # 比較順」: town -> last -> back -> town.
+                        # ≡ 旅馆 and the inn's own circle, then 「从战斗二倒回来
+                        # 比较顺」: town -> last -> back -> town.
                         order = [order[0], *reversed(order[1:]), order[0]]
                         self.navigator.covered_circle_menu_route = True
                     index = 0
@@ -436,7 +436,7 @@ class Collector(SkillExecutionMixin):
                 suppressed = None
                 absorb_full = self._absorb_count_full()
                 if role is not CollectionMapRole.MAIN_AREA and not absorb_full:
-                    # Leo 2026-12-05 「壓制要是最先的 可以減少遇到怪的機率」:
+                    # Leo 2026-12-05 「压制要是最先的 可以减少遇到怪的机率」:
                     # 压制 before 探查/吸收/召集 on every battle area.
                     suppressed = self._suppress_first(card.card_id, role)
                     if not suppressed.completed:
@@ -462,7 +462,7 @@ class Collector(SkillExecutionMixin):
                             index += 1
                             continue
                         # 压制 not proven: 探查/吸收/召集 still go by their own
-                        # icons (Leo 2026-10-15 「就算沒資源能吸收 也要按壓制」,
+                        # icons (Leo 2026-10-15 「就算没资源能吸收 也要按压制」,
                         # the same the other way round); the map is reported.
                 searched = self._ensure_search(map_role=role)
                 if isinstance(searched, SearchCountdownSession):
@@ -495,7 +495,7 @@ class Collector(SkillExecutionMixin):
                     break
                 self._status("采集进度", f"{card.card_id} {role.label}：{target.title}")
                 # 压制 went first (above); a run-away's redo starts with it too
-                # (Leo 2026-10-22 「逃跑完 就優先按壓制 再按其他的」).
+                # (Leo 2026-10-22 「逃跑完 就优先按压制 再按其他的」).
                 if role is CollectionMapRole.MAIN_AREA:
                     actions = (ABSORB_ACTION,)
                 elif absorb_full:
@@ -518,7 +518,7 @@ class Collector(SkillExecutionMixin):
                 if not result.completed:
                     # A monster touched the character (live 2K 2026-10-22,
                     # 第14章 战斗区域2): run away and do this map again (Leo
-                    # 「逃跑完一樣繼續該圖的跑圖流程」), twice at most.
+                    # 「逃跑完一样继续该图的跑图流程」), twice at most.
                     left = self._leave_battle(card, role)
                     if left == "left" and battled_here.get(target.key, 0) < BATTLE_REDOS_MAX:
                         battled_here[target.key] = battled_here.get(target.key, 0) + 1
@@ -535,7 +535,7 @@ class Collector(SkillExecutionMixin):
                         )
                     # One map's press that cannot be confirmed no longer
                     # drops the rest of the card: it is reported and the
-                    # route goes on to the next map (Leo 2026-10-20 「沒記錄到
+                    # route goes on to the next map (Leo 2026-10-20 「没记录到
                     # 那也是要跑下一章吧」).  The card's badges decide at its end.
                     self._note_map_problem(card, role.label, result)
                     index += 1
@@ -575,7 +575,7 @@ class Collector(SkillExecutionMixin):
 
             # Still on the card's last map: the skill bar is on screen.  The
             # player's group goes back after the last card only (Leo
-            # 2026-10-13 「跑圖有時候跑完還會切我的工具列」: it flipped back
+            # 2026-10-13 「跑图有时候跑完还会切我的工具列」: it flipped back
             # and forth on every card).
             if observed_depleted or not self._another_card_follows(
                 card, cards_this_run, card_limit, allowed
@@ -825,7 +825,7 @@ class Collector(SkillExecutionMixin):
         """Every card in order; a card left unfinished by this run (a map
         not confirmed, a failed move, badges still open) is run once more
         straight away, judged again by the game's screen (Leo 2026-10-20
-        「一個卡帶就三張地圖而以 不要讓工具判斷錯誤導致沒有完成」).  A card
+        「一个卡带就三张地图而以 不要让工具判断错误导致没有完成」).  A card
         that cannot be entered at all is not retried."""
         retried: set[str] = set()
         for card in COLLECTABLE_CARDS:
@@ -919,8 +919,8 @@ class Collector(SkillExecutionMixin):
         self._skip_noted = (card, reason)
         self._note_skip_screen()
         # A skipped card keeps the collection group too when a later card
-        # follows (Leo 2026-10-15 「一張卡帶跑完都會把技能欄切成錯的 下張圖又
-        # 切回來」: 2K, Q_cp7 skipped → group 3, Q_ep1 → group 2 again).  If
+        # follows (Leo 2026-10-15 「一张卡带跑完都会把技能栏切成错的 下张图又
+        # 切回来」: 2K, Q_cp7 skipped → group 3, Q_ep1 → group 2 again).  If
         # none is entered after all, the run's end puts it back.
         follow = getattr(self, "_follow_args", None)
         if follow is None or not self._another_card_follows(card, *follow):
@@ -1052,7 +1052,7 @@ class Collector(SkillExecutionMixin):
     def _press_probably_taken(result: SkillExecutionResult) -> bool:
         """The icon went grey after the press, only its count or toast could
         not be read: most likely done, just not proven (live 4K 2026-10-14,
-        压制 11/75 read as 11775).  Leo: 「確定沒做」 and 「沒法確認」 are told
+        压制 11/75 read as 11775).  Leo: 「确定没做」 and 「没法确认」 are told
         apart, and the second does not fail the whole run."""
         return "icon=available->used" in str(result.message or "")
 
@@ -1074,7 +1074,7 @@ class Collector(SkillExecutionMixin):
         reasons = getattr(self, "_skip_reasons", {})
         # Circles not yet opened in the player's game lead the note, so the
         # 状态 line, the 问题摘要 and a batch row (cut short) all start with
-        # it (Leo 2026-11-20 「傳送門沒開 要說」: a player saw only 「跑图部分流程
+        # it (Leo 2026-11-20 「传送门没开 要说」: a player saw only 「跑图部分流程
         # 未完成」 and found the cause himself).
         not_open = [
             card for card in missing if CIRCLES_NOT_OPEN in str(reasons.get(card.card_id, ""))

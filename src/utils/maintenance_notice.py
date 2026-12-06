@@ -1,7 +1,7 @@
 """The game's 公告事项 on the title screen says it is under maintenance.
 
-Leo 2026-10-22 (screenshot of the 公告事项 dialog, 「重點字 維護」): 「看到這視窗
-就直接關掉 送通知就好」.  The dialog gives the time, e.g.
+Leo 2026-10-22 (screenshot of the 公告事项 dialog, 「重点字 维护」): 「看到这视窗
+就直接关掉 送通知就好」.  The dialog gives the time, e.g.
 「更新时间：2026年10月22日(四) 上午7:50 ~11:00」 (game time, UTC+8); only
 while now is inside it is the game closed.  The same notice days ahead is an
 announcement, and the run goes on.  A notice that says 维护 with no time that
@@ -16,13 +16,13 @@ from datetime import datetime, timedelta
 
 from src.utils.game_day import GAME_TZ
 
-MAINTENANCE_WORDS = ("维护", "維護", "점검", "メンテナンス", "maintenance")
-# Only the login screen counts (Leo 「只有登入畫面喔」): its 「游戏启动中」 under
+MAINTENANCE_WORDS = ("维护", "점검", "メンテナンス", "maintenance")
+# Only the login screen counts (Leo 「只有登入画面喔」): its 「游戏启动中」 under
 # the logo, or the version 「v2.37.11(FHD-802:514)」 in the corner.
-LOGIN_SCREEN_WORDS = ("游戏启动中", "遊戲啟動中")
+LOGIN_SCREEN_WORDS = ("游戏启动中",)
 VERSION_PATTERN = re.compile(r"v\d+\.\d+\.\d+\s*[(（]", re.IGNORECASE)
 
-_AMPM = r"(上午|下午|早上|中午|晚上|凌晨|午前|午後|오전|오후|AM|PM|am|pm)?"
+_AMPM = r"(上午|下午|早上|中午|晚上|凌晨|午前|午后|오전|오후|AM|PM|am|pm)?"
 _DATE = r"(?:(\d{4})\s*[年년]\s*)?(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[日일]"
 _TIME = r"(\d{1,2})\s*[:：]\s*(\d{2})"
 # A date, its weekday 「(四)」, then 上午 7:50 ~ (another date) 11:00.
@@ -31,7 +31,7 @@ WINDOW_PATTERN = re.compile(
     + r"\s*[~～\-－—至到]\s*"
     + r"(?:" + _DATE + r"[^\d~～]{0,12}?\s*)?" + _AMPM + r"\s*" + _TIME
 )
-_AFTERNOON = ("下午", "晚上", "午後", "오후", "PM", "pm")
+_AFTERNOON = ("下午", "晚上", "午后", "오후", "PM", "pm")
 _MORNING = ("上午", "早上", "凌晨", "午前", "오전", "AM", "am")
 
 

@@ -58,11 +58,7 @@ def notices(locale: str, get=get_json, limit: int = 10) -> list[dict]:
 
 
 def simplify(text: str) -> str:
-    try:
-        from src.utils.chinese import to_simplified
-    except ImportError:
-        return text
-    return to_simplified(text)
+    return str(text)
 
 
 ISSUE_SECTION = re.compile(r"^=+\s*(zh-tw|zh-cn|en-us|ja-jp|ko-kr)\s*=*\s*$", re.M | re.I)

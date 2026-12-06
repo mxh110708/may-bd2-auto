@@ -84,8 +84,8 @@ GUILD_ENTRY_LOOK_SECONDS = 0.5
 # A swallowed entry click leaves home up: only then is it pressed again.
 GUILD_ENTRY_RETRY_SECONDS = 4.0
 # Leo 2026-10-15: a 1080p run pressed the entry twice and home never changed
-# (the player's second run went in; a lag, likely).  「先做補按加長 然後 多給一次
-# 機會」: re-presses are held longer and there is one more of them.
+# (the player's second run went in; a lag, likely).  「先做补按加长 然后 多给一次
+# 机会」: re-presses are held longer and there is one more of them.
 GUILD_ENTRY_RETRIES = 2
 GUILD_ENTRY_LONG_PRESS_SECONDS = 0.15
 # A sub-step that clicked nothing on a confirmed home (no guild entry) is
@@ -213,15 +213,15 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
             }
         )
         # The card is only 公会签到 now: 每日结算's 一键进行 does 收菜 and 内容
-        # 奖励 (Leo 2026-12-03 「裡面的 公會酒館 常客 已經可以都拿掉了」), so no
+        # 奖励 (Leo 2026-12-03 「里面的 公会酒馆 常客 已经可以都拿掉了」), so no
         # switches are shown; the card's own switch is the one.
         for key in ("执行公会签到", "执行一键收菜", "执行游戏内容奖励"):
             self.config_type[key] = {**(self.config_type.get(key) or {}), "hidden": True}
 
     def load_config(self):
         super().load_config()
-        # 公会签到 only, 每日结算 is a different thing (Leo 2026-12-03 「把工會
-        # 簽到拆出來一個小卡 預設打開」「不要跑在裡面每日結算裡面」): 一键进行
+        # 公会签到 only, 每日结算 is a different thing (Leo 2026-12-03 「把工会
+        # 签到拆出来一个小卡 预设打开」「不要跑在里面每日结算里面」): 一键进行
         # does 收菜 and 内容奖励, so a saved True from before is dropped.
         for key in SETTLE_STEP_KEYS:
             self.config[key] = False
@@ -387,8 +387,8 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
         result = self._visit_guild(linger=bool(marked))
         if result is not True or not marked or self._home_lost_after_done:
             return result
-        # Entering the guild page is the sign-in (Leo 2026-10-21 「進到公會就會
-        # 算簽到成功」).  The 「!」 still on home after the visit means the page
+        # Entering the guild page is the sign-in (Leo 2026-10-21 「进到公会就会
+        # 算签到成功」).  The 「!」 still on home after the visit means the page
         # was not really reached (popups): the guild is entered once more,
         # and the step stands on that visit seeing the guild page.
         if not self._guild_mark_stays():
@@ -624,7 +624,7 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
     def run_content_rewards(self) -> bool:
         """每日结算's 游戏内容奖励 row (game update 2026-12-03): its 完成 hands
         out the day's 派遣, 末日之书, 恶魔城 and 广场·众女神像 rewards at once
-        (Leo 12-03 「所以以後不用等小精靈派遣 也不用去領女神像了」)."""
+        (Leo 12-03 「所以以后不用等小精灵派遣 也不用去领女神像了」)."""
         if not self._wait_for_home_confirmation("游戏内容奖励入口前主页确认"):
             return self._step_failed("开始前不在主页（可能被弹窗挡住）")
         row = daily_settle.CONTENT_REWARDS

@@ -1,8 +1,8 @@
 """镜中之战 is entered from 主页's cartridge machine via 游戏卡珍藏集.
 
 Clone 10-11: 一键日常 ran 常客 just before 镜中之战; 返回战场 (the recent card)
-led into 格鲁菲餐厅 and PVP failed.  Leo: 「一律回主頁 進鏡中之戰」, 「從主頁進
-就點右下角的卡帶 p按鍵那邊」, 「點進去就是這個畫面 然後找鏡中之戰」 (his 4K frame
+led into 格鲁菲餐厅 and PVP failed.  Leo: 「一律回主页 进镜中之战」, 「从主页进
+就点右下角的卡带 p按键那边」, 「点进去就是这个画面 然后找镜中之战」 (his 4K frame
 of 游戏卡珍藏集: 战斗玩法 header left 157 / middle 330, MIRROR WARS centre
 about 263,452 at 1080p).
 """
@@ -52,7 +52,7 @@ class RowHeaderTest(unittest.TestCase):
         self.assertEqual((265, 290), row_card_point(header))
 
     def test_traditional_header_reads_too(self):
-        box = SimpleNamespace(name="戰鬥玩法遊戲卡帶 6/6", x=157, y=318, width=215, height=24)
+        box = SimpleNamespace(name="战斗玩法游戏卡带 6/6", x=157, y=318, width=215, height=24)
         self.assertIsNotNone(find_row_header([box], BATTLE_ROW_PATTERNS, (1920, 1080)))
 
     def test_other_rows_are_not_the_battle_row(self):
@@ -168,7 +168,7 @@ class PvpEntryTest(unittest.TestCase):
         self.assertIn("没看到游戏卡珍藏集", task.log_info.call_args_list[-2].args[0])
 
     def test_two_swallowed_machine_presses_fall_back_to_the_p_key(self):
-        # Leo 10-13: 「p如果還沒按到 也可以點快捷鍵」.
+        # Leo 10-13: 「p如果还没按到 也可以点快捷键」.
         game = _Game(self, opens=False, key_opens=True)
         task = game.task()
         self.assertTrue(PVPTask._enter_pvp_from_home(task))
@@ -219,7 +219,7 @@ class PvpEntryTest(unittest.TestCase):
         self.assertIn("战斗玩法游戏卡带", task.log_info.call_args.args[0])
 
     def test_unsteady_key_caps_still_press_the_fixed_machine_place(self):
-        # Leo: 「如果識別不穩時 也可以按畫面上固定位置右下角那一大塊」
+        # Leo: 「如果识别不稳时 也可以按画面上固定位置右下角那一大块」
         game = _Game(self, keycaps=False)
         task = game.task()
         self.assertTrue(PVPTask._enter_pvp_from_home(task))
@@ -228,7 +228,7 @@ class PvpEntryTest(unittest.TestCase):
 
 
 class KeycapTest(unittest.TestCase):
-    """The P key cap on 主页, two frames in a row (Leo: 「認p就好」)."""
+    """The P key cap on 主页, two frames in a row (Leo: 「认p就好」)."""
 
     def _task(self, reads):
         task = object.__new__(PVPTask)

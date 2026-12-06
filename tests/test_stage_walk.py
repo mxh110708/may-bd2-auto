@@ -214,7 +214,7 @@ class StageShapeTest(unittest.TestCase):
 
 
 class MouseStageClickTest(unittest.TestCase):
-    """Players who move by mouse (Leo 2026-11-05 「記得滑鼠移動的也要做好」)."""
+    """Players who move by mouse (Leo 2026-11-05 「记得滑鼠移动的也要做好」)."""
 
     def _task(self, template_found, stage):
         from src.tasks.PVPTask import PVPTask
@@ -356,7 +356,7 @@ def _distance(a, b):
 
 
 class StraightWalkTest(unittest.TestCase):
-    """Leo 11-18 「能不能根據人物和舞台位置去調整方向鍵」: hold both keys
+    """Leo 11-18 「能不能根据人物和舞台位置去调整方向键」: hold both keys
     toward the stage so the walk follows the straight line."""
 
     def test_both_keys_in_proportion(self):
@@ -591,7 +591,7 @@ class HudAreaTest(unittest.TestCase):
 
 
 class StageMarkerTest(unittest.TestCase):
-    """2K clone 11-18 (Leo 「自己亂走，然後看看能不能走回去」): walked off, the
+    """2K clone 11-18 (Leo 「自己乱走，然后看看能不能走回去」): walked off, the
     stage left the screen and a cut piece of the bar's red carpet had its
     shape; the walk pushed into the bar for 60-100 s, five rounds of seven."""
 

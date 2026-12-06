@@ -5,7 +5,7 @@ dig for logs.  So each run (一键日常 / 一键周常 or a single task) leaves
 small record: what ran, where it stopped and why, the game window and screen
 it ran on, the last log lines of that moment and, when something went wrong,
 the game frame of that moment and a few small frames of the seconds before it
-(差異化點子 8, Leo 2026-10-10 「做8」: the last frame alone often shows only
+(差异化点子 8, Leo 2026-10-10 「做8」: the last frame alone often shows only
 where it ended up, not how it got there).  The UI turns a record into a picture or a few
 lines of text to paste, or a picture saved to the desktop.
 
@@ -43,7 +43,7 @@ RING_SIZE = 600
 # Lines of a record (repeats folded into one).
 LOG_LINES = 6
 # A problem keeps more: the lines before the last one are often why (Leo
-# 2026-11-05 「常常用戶log發過來也找不到原因」: 第18章 kept only the last
+# 2026-11-05 「常常用户log发过来也找不到原因」: 第18章 kept only the last
 # fallback's line, not why the 艾琳 step before it failed).
 PROBLEM_LOG_LINES = 12
 # What each check read (its info_set: 「卡带选择页 OCR」, 「梦幻广场 0.612」),
@@ -58,7 +58,7 @@ _NOT_READS = frozenset({"状态", "当前阶段"})
 # Readings kept in memory, all threads (oldest dropped).
 READS_KEPT = 400
 # The whole run's log, kept beside its record as a text file (Leo
-# 2026-11-05 「LOG應該要有更好的方式可以看完整的」): the summary keeps a few
+# 2026-11-05 「LOG应该要有更好的方式可以看完整的」): the summary keeps a few
 # lines, the file every line of the run (the last this many).
 FULL_LOG_LINES = 20000
 # The steps (当前阶段) the run went through, kept in the record: the trail
@@ -312,7 +312,7 @@ def _readings(current: dict, task_name: str, until: float) -> list[dict]:
 def last_check(task, within: float = READ_WINDOW, now: float | None = None) -> tuple[str, str] | None:
     """(check, what it read) of the last check this task made on this thread.
 
-    Where a run really stopped (Leo 2026-11-09 「報告要寫出真正卡在哪」): a
+    Where a run really stopped (Leo 2026-11-09 「报告要写出真正卡在哪」): a
     player's 活动每日战斗 said only 「卡在「启动活动每日战斗」」, its task
     status, because no 当前阶段 was set yet; the check it was making when
     it stuck (「活动页 OCR」 and what it read) names the screen it waited for.
@@ -410,14 +410,6 @@ def environment(executor) -> dict:
         mode = language_mode()
         if mode and mode != "auto":
             info["ui_language"] = LANGUAGE_LABELS.get(mode, mode)
-    except Exception:
-        pass
-    # The game client, so whoever reads the report knows it ran on 繁中.
-    try:
-        from src.utils import game_language
-
-        if game_language.client_is_traditional():
-            info["game_language"] = game_language.TRADITIONAL_LABEL
     except Exception:
         pass
     return info

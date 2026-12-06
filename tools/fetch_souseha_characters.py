@@ -8,7 +8,7 @@ its JS modules (db-characters-<hash>.js, db-summons-<hash>.js), whose
 names change with every deploy.  This script follows the page to them
 (index -> main-*.js -> loadCharacters-*/loadSummons-*.js -> db-*.js),
 lets node evaluate the modules, and keeps ids and names (繁中, 简中,
-English, 日本語, 한국어) of characters, their costumes and summons, each
+English, 日本语, 한국어) of characters, their costumes and summons, each
 costume's skill name, SP costs and 爆发 costs, and each costume's portrait
 (data/costumes/<id>.webp, 256 px as souseha serves them; Leo 2026-10-06: a built-in character
 list, skills picked by the costume's picture).  Dev tool only: the shipped
@@ -36,7 +36,7 @@ OUT = DATA / "characters.json"
 PORTRAITS = DATA / "costumes"
 IMAGES = "https://image-bd2db.souseha.com/characters/{}.webp"
 SUMMON_IMAGES = "https://image-bd2db.souseha.com/summons/{}.webp"
-ELEMENTS = {"火": "fire", "水": "water", "風": "wind", "光": "light", "暗": "dark"}
+ELEMENTS = {"火": "fire", "水": "water", "风": "wind", "光": "light", "暗": "dark"}
 PORTRAIT_SIZE = 256  # souseha's own size: sharp at 200 % screen scaling (Leo 2026-10-06)
 
 NODE_DUMP = """

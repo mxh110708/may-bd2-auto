@@ -4,7 +4,7 @@
     python tools/dev/probe_status_bar.py <out dir>
 
 Shows the bar over the game for about 3 seconds and checks what Leo asked
-(2026-10-28 「不要干擾到辨識和判定」):
+(2026-10-28 「不要干扰到辨识和判定」):
 - Windows keeps it out of screenshots (affinity 0x11) and a screen grab with
   the bar shown equals one without it;
 - the mouse goes through it (WindowFromPoint at its middle finds the game);

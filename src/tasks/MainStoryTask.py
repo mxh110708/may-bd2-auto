@@ -1,31 +1,31 @@
 """推主线: a state that moves the main story on by itself (Leo 2026-11-06).
 
-「其實很簡單他不是一個任務 而是定義成一個狀態」: the player turns it on
+「其实很简单他不是一个任务 而是定义成一个状态」: the player turns it on
 wherever they are in the story; it looks at the screen again and again and
 answers each look with one press (main_story/screen.py says which).  It is
 not a 主页 task: it neither goes home first nor goes home when it ends.
 
-- 「這是一個狀態 用戶按鍵盤滑鼠 都不會中斷操作」: the player's own keyboard and
+- 「这是一个状态 用户按键盘滑鼠 都不会中断操作」: the player's own keyboard and
   mouse never stop it (``player_plays_along``); 停止 on the game's status
   bar or in the tool does.  The bar shows while it is on, whatever 设置 says.
-- 「戰鬥那邊我決定不要按自動戰鬥 讓玩家去操作」: nothing is pressed in a battle.
-- DEFEAT waits for the player (Leo 2026-11-07, was 「打輸就停下來」): nothing is
+- 「战斗那边我决定不要按自动战斗 让玩家去操作」: nothing is pressed in a battle.
+- DEFEAT waits for the player (Leo 2026-11-07, was 「打输就停下来」): nothing is
   pressed; once they retry or leave and a known screen shows, it goes on.
-- 「偵測回主頁 就自動暫停」「回主頁或進商店頁面 他只是暫停」: on 主页 or a page
+- 「侦测回主页 就自动暂停」「回主页或进商店页面 他只是暂停」: on 主页 or a page
   with buying or spending words it pauses itself (继续 goes on); only 停止
   ends it.
-- 「這是一個狀態 不要自己進下一章」: it never opens another chapter.
-- 「顯示移動中但是卡住了」: a walk that stands still gets E, ✕ then E, the
-  quest line, 快速進行任務, one each 8 s; then it pauses and says so.
-- 「我希望程式可以就算被蓋住也能繼續運行」: it goes on behind other windows; each
+- 「这是一个状态 不要自己进下一章」: it never opens another chapter.
+- 「显示移动中但是卡住了」: a walk that stands still gets E, ✕ then E, the
+  quest line, 快速进行任务, one each 8 s; then it pauses and says so.
+- 「我希望程式可以就算被盖住也能继续运行」: it goes on behind other windows; each
   press borrows the front for a moment (main_story/borrow.py) and waits for
   the player's mouse first.
 - 「无法自动进行的探索」: the step is the player's.  Nothing is pressed until the
   quest line changes or a story, battle or step list shows; then it goes on
-  by itself (Leo 「程式有顯示已暫停 但我操作到完」 had to press 继续 before).
-- 「用戶要做的就是選卡帶 然後 放開雙手 接著讓程式推完同卡帶的三個難度」: a
-  cleared difficulty's 冒險指南 book leads to the shelf, the cartridge marked
-  遊戲中 is pressed (no other one); the book with all three 完成 ends it.
+  by itself (Leo 「程式有显示已暂停 但我操作到完」 had to press 继续 before).
+- 「用户要做的就是选卡带 然后 放开双手 接著让程式推完同卡带的三个难度」: a
+  cleared difficulty's 冒险指南 book leads to the shelf, the cartridge marked
+  游戏中 is pressed (no other one); the book with all three 完成 ends it.
 - Leo 2026-11-07: a battle still on TURN 1 sixty seconds after it was first
   seen gets the game's auto battle pressed, once (a second way only if that
   press did nothing).  Otherwise battles stay the player's.
@@ -39,7 +39,7 @@ not a 主页 task: it neither goes home first nor goes home when it ends.
 Every press has a second way when the game ignores it (another key, then
 the mouse on the button the screen showed); a screen that stays the same
 after all of them is left alone until it changes, with the reason on the
-status bar.  「其他畫面就按 Enter」 is never pressed while the screen shows
+status bar.  「其他画面就按 Enter」 is never pressed while the screen shows
 buying or spending words.
 """
 
@@ -66,13 +66,13 @@ STILL_FOR_E = 1.2  # E only once the field stood still this long (not walking)
 BATTLE_HOLD = 10.0  # after a battle frame, its end animation gets no Enter
 HOME_LOOK_EVERY = 3.0
 ENTER, SPACE, ESC = 0x0D, 0x20, 0x1B
-# 「其他畫面就按 Enter」 is held back on a screen with any of these (a shop or
+# 「其他画面就按 Enter」 is held back on a screen with any of these (a shop or
 # a spending dialog the player opened while the state is on).
 SPEND_WORDS = (
-    "購買", "购买", "消耗", "鑽石", "钻石", "付費", "付费", "支付", "花費", "花费",
-    "確定購買", "确定购买", "結帳", "结账", "结帐", "儲值", "储值", "抽取", "分解", "出售",
+    "购买", "购买", "消耗", "钻石", "钻石", "付费", "付费", "支付", "花费", "花费",
+    "确定购买", "确定购买", "结帐", "结账", "结帐", "储值", "储值", "抽取", "分解", "出售",
     # Legal and terms dialogs are never pressed (product rule).
-    "條款", "条款", "同意", "隱私", "隐私",
+    "条款", "条款", "同意", "隐私", "隐私",
     # Leaving the game: never Enter there either.
     *screen.EXIT_WORDS,
 )
@@ -80,33 +80,33 @@ SPEND_WORDS = (
 # the screen kind changes, named by time and kind, to learn screens not met yet.
 SHOTS_ENV = "BD2_MAIN_STORY_SHOTS"
 # Test runs only (never a setting): prove the E route on a chapter that has
-# 快速进行任务 (Leo 「雪地待會還要不用快速任務做一次」).
+# 快速进行任务 (Leo 「雪地待会还要不用快速任务做一次」).
 NO_QUICK_ENV = "BD2_MAIN_STORY_NO_QUICK"
-AUTO_AFTER = 10.0  # 「60 秒沒開始就按一次自動」→ Leo 11-30 「過劇情1分鐘自動戰鬥改成10秒」
+AUTO_AFTER = 10.0  # 「60 秒没开始就按一次自动」→ Leo 11-30 「过剧情1分钟自动战斗改成10秒」
 AUTO_RECHECK = 8.0  # the press gets this long before its second way
 SP_SETTLE = 5.0  # a battle opens showing 15/20, then 0/20: that is no player (live 第13章)
 TURN_GONE_LOOKS = 3  # 「TURN.1」 missing this many looks in a row: the turn ran
-# 「你點畫面太快了 如果有人網路比較卡 可能你補點的時候他還在載入」: the first
+# 「你点画面太快了 如果有人网路比较卡 可能你补点的时候他还在载入」: the first
 # press on a screen goes at once, each further one waits longer, counted from
 # the last press or the last loading look, whichever is later.
 REMEDY_GAPS = (3.0, 5.0, 8.0)
 DIALOG_GAP = 0.6  # story lines come fast, the next Enter does not wait 1.6 s
 # Spending words that stay this long are a page, not a banner: 「消耗」 passed
-# for 2 s on 2026-11-07 when 超困難 was cleared, a typing story line too.
+# for 2 s on 2026-11-07 when 超困难 was cleared, a typing story line too.
 SPEND_HOLD = 6.0
 ARRIVED_E = 3
 PLAIN_E = 6
 # Fireflies keep a picture moving, so the ladder alone never runs out: this
 # many presses on one kind of screen count as tried (not on dialog).
 MANY_PRESSES = 8
-ESC_WAIT = 8.0  # 「卡了一樣esc」: this long after the last-remedy Esc, then pause
-WALK_STUCK = 8.0  # standing this long under 「自動移動中」: the next remedy
+ESC_WAIT = 8.0  # 「卡了一样esc」: this long after the last-remedy Esc, then pause
+WALK_STUCK = 8.0  # standing this long under 「自动移动中」: the next remedy
 WALK_GONE = 4.0  # the banner away this long: a new walk (E brings it back in 1 s)
 WALK_RUNGS = 4
 STILL_PAUSE = 180.0  # the same picture this long, nothing it knows: pause and tell
 # No progress this long (another known screen, another quest, a new dialog
 # line) calls the player, the picture moving or not; a battle gets longer.
-STALL_CALL = 60.0  # Leo 2026-12-03 「改成1分鐘 3分鐘」; the player sets 30–120 s (player_call)
+STALL_CALL = 60.0  # Leo 2026-12-03 「改成1分钟 3分钟」; the player sets 30–120 s (player_call)
 BATTLE_STALL_CALL = 180.0
 LOOK_BREAK = 30.0  # looks this far apart: a pause came between, start over
 # Screens that come and go while nothing moves on: our own Esc's menu, a
@@ -269,7 +269,7 @@ def remedy_gap(kind: Kind, presses: int) -> float:
 
 class WalkWatch:
     """How many remedies a stuck walk has had.  ``look`` hears each look at
-    「自動移動中」 and answers the next remedy (1..WALK_RUNGS, then WALK_RUNGS + 1
+    「自动移动中」 and answers the next remedy (1..WALK_RUNGS, then WALK_RUNGS + 1
     for giving up) or 0; real walking or a long time without the banner
     starts it over."""
 
@@ -347,7 +347,7 @@ class MainStoryTask(_ClaimTaskBase):
     status_bar_always = True
     # Start leaves the player's window in front: it runs behind it.
     stays_behind = True
-    # Leo 2026-11-07 「頂部欄不用顯示那麼多資訊 不要重複資訊 不要顯示參數」: the bar
+    # Leo 2026-11-07 「顶部栏不用显示那么多资讯 不要重复资讯 不要显示参数」: the bar
     # says only which screen it is on; scores and points stay in the log.
     status_bar_plain = True
 
@@ -400,7 +400,7 @@ class MainStoryTask(_ClaimTaskBase):
         return ran
 
     def _mouse_wait(self, seconds: float) -> None:
-        self.sleep(seconds)  # 「不要跳等鼠標停下」: the bar keeps its step
+        self.sleep(seconds)  # 「不要跳等鼠标停下」: the bar keeps its step
 
     def _send_game_key(self, code: int, seconds: float) -> bool:
         """The base one raises the game and leaves it in front."""
@@ -487,7 +487,7 @@ class MainStoryTask(_ClaimTaskBase):
             while True:
                 frame = self.capture_frame()
                 small = screen.to_1080(frame)
-                # Pictures first (cheap, Leo 「最好是連 圖像的一起要可以辨識」),
+                # Pictures first (cheap, Leo 「最好是连 图像的一起要可以辨识」),
                 # the whole-screen OCR only when they do not tell.
                 reading = screen.read_pictures(small)
                 boxes = []
@@ -573,7 +573,7 @@ class MainStoryTask(_ClaimTaskBase):
                     self.log_info(f"{LABEL}：这张卡带的三个难度都完成了，推剧情结束。", notify=True)
                     return True
                 if kind == Kind.SHELF and reading.point is None:
-                    note = "收藏集上没认出「遊戲中」的卡带，不按别的卡带，等画面变化"
+                    note = "收藏集上没认出「游戏中」的卡带，不按别的卡带，等画面变化"
                     if note != idle_noted:
                         self.log_info(f"{LABEL}：{note}。")
                         idle_noted = note
@@ -653,7 +653,7 @@ class MainStoryTask(_ClaimTaskBase):
                     self.sleep(LOOK_GAP)
                     continue
                 if step >= len(ladder) and kind == Kind.DIALOG:
-                    step = 0  # 「對話的時候」 the presses go on as long as it does
+                    step = 0  # 「对话的时候」 the presses go on as long as it does
                 if kind == Kind.GUIDE and step >= len(ladder):
                     # E, E and the quest line changed nothing: the player's step
                     # (第5章 「找来东西塞住凹槽」).  Esc on the field only opens 结束游戏.
@@ -768,7 +768,7 @@ class MainStoryTask(_ClaimTaskBase):
             return False
 
     def _pause_on_spend(self, word: str) -> None:
-        """「進商店頁面 他只是暫停」: nothing is pressed; 继续 goes on."""
+        """「进商店页面 他只是暂停」: nothing is pressed; 继续 goes on."""
         self.info_set("状态", "商店或花费页面，已暂停")
         if self._in_clone():
             # Player 2026-12-03: paused in the clone with nothing said.
@@ -778,7 +778,7 @@ class MainStoryTask(_ClaimTaskBase):
         self.pause()
 
     def _pause_on_home(self) -> None:
-        """「偵測回主頁 就自動暫停」: nothing is pressed on 主页; 继续 goes on."""
+        """「侦测回主页 就自动暂停」: nothing is pressed on 主页; 继续 goes on."""
         self.info_set("状态", "回到主页，已暂停")
         if self._in_clone():
             # The clone's game always opens on 主页 (player 2026-12-03: it sat

@@ -1,5 +1,5 @@
 """救赎之塔 and 亲密度谈心 shown once after the update (Leo 2026-10-21
-「這次新增兩個功能 更新上去和以前一樣 要跳窗告訴用戶」)."""
+「这次新增两个功能 更新上去和以前一样 要跳窗告诉用户」)."""
 
 import os
 import unittest

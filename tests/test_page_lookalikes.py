@@ -148,7 +148,7 @@ CHECKS = {
         lambda nav, frame: title_screen.shown(nav.task.ocr(frame=frame), frame.shape),
         {"title", "title_starting"},
     ),
-    # While 「啟動遊戲中」 shows nothing is tapped.
+    # While 「启动游戏中」 shows nothing is tapped.
     "启动游戏中": (
         lambda nav, frame: title_screen.still_starting(nav.task.ocr(frame=frame)),
         {"title_starting"},

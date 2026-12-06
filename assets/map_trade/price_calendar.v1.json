@@ -18,7 +18,6 @@
         "item": "水果罐头",
         "shop": "S2",
         "aliases": [
-          "水果罐頭",
           "Canned Fruit"
         ],
         "reserve": 0
@@ -37,7 +36,6 @@
         "item": "火烤鱼板棒",
         "shop": "S17",
         "aliases": [
-          "火烤魚板棒",
           "Smoky Fish Cake bar"
         ],
         "reserve": 0
@@ -46,7 +44,6 @@
         "item": "橄榄油意面",
         "shop": "S18",
         "aliases": [
-          "橄欖油義大利麵",
           "橄榄油义大利面",
           "Aglio e Olio"
         ],
@@ -66,7 +63,6 @@
         "item": "大麦",
         "shop": "S18",
         "aliases": [
-          "大麥",
           "Barley"
         ],
         "reserve": 0
@@ -85,7 +81,6 @@
         "item": "鱼子酱蛋包饭",
         "shop": "R7",
         "aliases": [
-          "魚子醬蛋包飯",
           "Caviar Omelette"
         ],
         "reserve": 0
@@ -96,7 +91,6 @@
         "item": "闪闪铁板虾",
         "shop": "S5",
         "aliases": [
-          "閃耀西班牙蒜味蝦",
           "闪耀西班牙蒜味虾",
           "Shiny Gambas"
         ],
@@ -106,7 +100,6 @@
         "item": "能量药水",
         "shop": "S18",
         "aliases": [
-          "能量藥水",
           "Energy Boost Potion"
         ],
         "reserve": 0
@@ -125,7 +118,6 @@
         "item": "街头烤鸡肉串",
         "shop": "S5",
         "aliases": [
-          "街頭烤雞串",
           "街头烤鸡串",
           "Street Grilled Chicken Skewer"
         ],
@@ -146,7 +138,6 @@
         "item": "兽肉",
         "shop": "S3",
         "aliases": [
-          "獸肉",
           "Beast Meat"
         ],
         "reserve": 10000
@@ -181,7 +172,6 @@
         "item": "冰镇甜点",
         "shop": "S1",
         "aliases": [
-          "冰品甜點",
           "冰品甜点",
           "Frozen Dessert"
         ],
@@ -237,7 +227,6 @@
         "item": "卢戈山参烤串",
         "shop": "S14",
         "aliases": [
-          "盧戈烤山蔘串",
           "卢戈烤山参串",
           "Lugo Ginseng Grilled Skewer"
         ],
@@ -256,7 +245,6 @@
         "item": "三文鱼",
         "shop": "S7",
         "aliases": [
-          "鮭魚",
           "鲑鱼",
           "Salmon"
         ],
@@ -266,7 +254,6 @@
         "item": "巧克力鸡尾酒",
         "shop": "R5",
         "aliases": [
-          "巧克力雞尾酒",
           "Chocolat Cocktail"
         ],
         "reserve": 0
@@ -385,7 +372,6 @@
         "item": "甜辣酱",
         "shop": "S10",
         "aliases": [
-          "甜辣醬",
           "Sweet Chili Sauce"
         ],
         "reserve": 0
@@ -402,7 +388,6 @@
         "item": "萝卜缨",
         "shop": "R3",
         "aliases": [
-          "蘿蔔纓",
           "Radish Greens"
         ],
         "reserve": 0
@@ -429,7 +414,6 @@
         "item": "灵魂鲜奶油",
         "shop": "S19",
         "aliases": [
-          "靈魂鮮奶油",
           "Soul Fresh Cream"
         ],
         "reserve": 0
@@ -448,7 +432,6 @@
         "item": "姜黄",
         "shop": "S12",
         "aliases": [
-          "薑黃",
           "Turmeric"
         ],
         "reserve": 0
@@ -465,7 +448,6 @@
         "item": "小麦",
         "shop": "R2",
         "aliases": [
-          "小麥",
           "Wheat"
         ],
         "reserve": 0
@@ -474,7 +456,6 @@
         "item": "地狱火紫菜包饭",
         "shop": "R5",
         "aliases": [
-          "地獄火紫菜包飯",
           "地狱火海苔饭卷",
           "Hellfire Gimbap"
         ],
@@ -486,7 +467,6 @@
         "item": "凯洛药材",
         "shop": "R2",
         "aliases": [
-          "凱洛藥材",
           "Kello Herb"
         ],
         "reserve": 0
@@ -548,7 +528,6 @@
         "item": "鸡蛋",
         "shop": "R1",
         "aliases": [
-          "雞蛋",
           "Egg"
         ],
         "reserve": 0
@@ -568,7 +547,6 @@
         "item": "黄金罗勒",
         "shop": "S6",
         "aliases": [
-          "黃金羅勒",
           "Golden Basil"
         ],
         "reserve": 0
@@ -577,7 +555,6 @@
         "item": "金枪鱼罐头",
         "shop": "S12",
         "aliases": [
-          "金槍魚罐頭",
           "鲔鱼罐头",
           "Canned Tuna"
         ],
@@ -596,17 +573,13 @@
       {
         "item": "苹果",
         "shop": "S6",
-        "aliases": [
-          "蘋果"
-        ],
+        "aliases": [],
         "reserve": 0
       },
       {
         "item": "穿山甲鳞片",
         "shop": "S16",
-        "aliases": [
-          "穿山甲鱗片"
-        ],
+        "aliases": [],
         "reserve": 0
       }
     ],
@@ -614,9 +587,7 @@
       {
         "item": "秃鹫羽毛",
         "shop": "S9",
-        "aliases": [
-          "禿鷲羽毛"
-        ],
+        "aliases": [],
         "reserve": 0
       },
       {

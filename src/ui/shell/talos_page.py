@@ -1,12 +1,12 @@
 """塔洛斯教材: this period's stages (cleared or not) and one start button.
 
-Leo 2026-10-28 「放側邊欄」: its own page in the sidebar.
+Leo 2026-10-28 「放侧边栏」: its own page in the sidebar.
 The tiles are laid out like the game's stage list, row by row (3x3 for
 nine stages, 4x4 for sixteen); a tile says cleared, not played, failed last time (why on hover) or
-being played now.  Leo 2026-10-28 「要可以選擇關卡 預設全選排除打過的」: a
+being played now.  Leo 2026-10-28 「要可以选择关卡 预设全选排除打过的」: a
 tile is ticked by a click, the stages not cleared are ticked to begin with.
 开始打 runs TalosTask (src/tasks/TalosTask.py) on the ticked stages: from
-主页, those stages in order, then 任务 → 全部获得.  Leo 2026-11-19 「這個也要能在
+主页, those stages in order, then 任务 → 全部获得.  Leo 2026-11-19 「这个也要能在
 桌面分身跑」: 「在桌面分身跑」 under it, like 推剧情's, hands the same ticks to the
 tool in the clone (src/ui/shell/clone_flow.py); a run there shows here too.
 """

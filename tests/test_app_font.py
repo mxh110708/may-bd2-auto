@@ -64,7 +64,7 @@ class AppFontTest(unittest.TestCase):
 
     def test_small_chinese_is_never_bold(self):
         """精's three bars ran together in bold at 14 px (Leo 2026-10-27,
-        「不行就不要粗體」): bold only from theme.BOLD_MIN_PX, digits aside."""
+        「不行就不要粗体」): bold only from theme.BOLD_MIN_PX, digits aside."""
         import re
         from pathlib import Path
 

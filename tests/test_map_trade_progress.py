@@ -650,11 +650,11 @@ class ProgressTest(unittest.TestCase):
             store.load()
             store.reconcile_pending("吸收", (20, 24))
             store.reconcile_pending("吸收", (20, 24))
-            # Leo 2026-10-20 「以遊戲紀錄為主」: a card starts while the game
+            # Leo 2026-10-20 「以游戏纪录为主」: a card starts while the game
             # still shows an 吸收 left; the game's count ends the day.
             self.assertTrue(store.can_plan_collection(["a", "b", "c", "d", "e"]))
             store.reconcile_pending("吸收", (24, 24))
-            # Leo 2026-10-28 「除非你確定跑圖次數已經確實滿了」: the read alone
+            # Leo 2026-10-28 「除非你确定跑图次数已经确实满了」: the read alone
             # does not end the day; the game agreeing does.
             self.assertTrue(store.can_plan_collection(["a"]))
             self.assertFalse(store.state.depleted_today)

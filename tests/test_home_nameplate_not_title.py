@@ -50,13 +50,13 @@ class NameplateIsNoTitleTest(unittest.TestCase):
 
     def test_both_scripts_name_is_no_title(self):
         frame = _frame(NOTICE)
-        for name in ("生活老师 586K", "生活老師 586K"):
+        for name in ("生活老师 586K", "生活老师 586K"):
             with self.subTest(name=name):
                 self.assertFalse(page_title_over_home(frame, name))
 
     def test_both_scripts_page_title_is_a_title(self):
         frame = _frame(PASS)
-        for title in ("通行证", "通行證"):
+        for title in ("通行证", "通行证"):
             with self.subTest(title=title):
                 self.assertTrue(page_title_over_home(frame, title))
 
@@ -100,7 +100,7 @@ class NoticeIsTappedTest(unittest.TestCase):
         )
 
     def test_notice_with_a_chinese_name_is_tapped(self):
-        for name in ("生活老师 586K", "生活老師 586K"):
+        for name in ("生活老师 586K", "生活老师 586K"):
             with self.subTest(name=name):
                 task, clicks, logs = self._task(_frame(NOTICE), name)
                 self.assertTrue(self._call(task))

@@ -83,7 +83,7 @@ def parse_craft_result(text: str) -> tuple[int, int] | None:
 class NGearCraftMixin:
     """Bag → 装备制作 → first N recipe → 强化 with 自动分解: one N item is
     crafted, enhanced and dismantled.  Shared by the weekly 制作装备 and by
-    爛装强化分解 on a day without junk (Leo 2026-10-11)."""
+    烂装强化分解 on a day without junk (Leo 2026-10-11)."""
 
     # -- navigation -----------------------------------------------------------------
 
@@ -261,7 +261,7 @@ class NGearCraftMixin:
 
     def _settle_result(self, count: int) -> bool:
         # Up to 30 s while the craft animation moves; a screen still for
-        # STUCK_SECONDS is stuck (Leo 2026-10-14 「頂多等8秒到10秒」).
+        # STUCK_SECONDS is stuck (Leo 2026-10-14 「顶多等8秒到10秒」).
         end_at = monotonic() + 30.0
         seen_result = False
         unread_confirm = 0

@@ -1,5 +1,5 @@
 """Field skills that are not 探查/吸收/召集/压制 (Leo 2026-11-09 「把那些不相干
-的技能放進黑名單」).
+的技能放进黑名单」).
 
 Ten skills a player can put on the bar, cut from the live 4K 繁中 bar
 (2560x1440, slot 5, 卢戈森林; branch test/skill-icons-1109) and scaled to
@@ -7,7 +7,7 @@ Ten skills a player can put on the bar, cut from the live 4K 繁中 bar
 clearly seen in a slot means that slot holds no collection skill: it is
 never pressed as one, and the stop message names the skill.
 
-Strict (Leo: 「這個分數要求要嚴格一點 有時候會因為地圖原因 被遮住之類的」):
+Strict (Leo: 「这个分数要求要严格一点 有时候会因为地图原因 被遮住之类的」):
 a hit needs a masked match of at least ``HIT_MIN_SCORE`` and to beat every
 other blacklisted skill by ``HIT_MIN_MARGIN``.  A hit only vetoes a blind
 press; a skill whose own icon is recognised is never held back by it.

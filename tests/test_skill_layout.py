@@ -55,7 +55,7 @@ class ReadLayoutTest(unittest.TestCase):
         self.assertTrue(skill_layout.conclusive(layout))
         wrong = skill_layout.wrong_slots(layout)
         self.assertEqual([(3, "压制", "召集"), (4, "探查", "压制")], wrong)
-        # Any slot is fine (Leo 2026-12-05 「不用照順序排」): 压制 and 探查 are
+        # Any slot is fine (Leo 2026-12-05 「不用照顺序排」): 压制 and 探查 are
         # pressed where they are; only 召集 (under a character in slot 1, not
         # read) is missing from the group, and that is what the stop says.
         moved, still_wrong = skill_layout.placement([layout, layout])

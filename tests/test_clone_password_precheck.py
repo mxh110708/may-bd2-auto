@@ -18,7 +18,6 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from src.ui.traditional import to_simplified
 from src.utils import clone_desktop
 
 REPO = Path(__file__).resolve().parents[1]
@@ -33,21 +32,6 @@ def _method(name: str) -> str:
         if depth == 0:
             return SOURCE[i : j + 1]
     raise AssertionError(name)
-
-
-def _mainland_words() -> list[tuple[str, str]]:
-    table = SOURCE[SOURCE.index("MainlandWords =") : SOURCE.index("};", SOURCE.index("MainlandWords ="))]
-    import re
-
-    return re.findall(r'\{ "([^"]+)", "([^"]+)" \}', table)
-
-
-def _say(text: str) -> str:
-    """CloneDesktop.cs Say(): Taiwan words first, then the characters
-    (LCMapStringEx there, OpenCC t2s here)."""
-    for taiwan, mainland in _mainland_words():
-        text = text.replace(taiwan, mainland)
-    return to_simplified(text)
 
 
 class CheckedBeforeTheCloneOpensTest(unittest.TestCase):
@@ -96,7 +80,7 @@ class CheckedBeforeTheCloneOpensTest(unittest.TestCase):
         self.assertIn("case 1326: return !IsMicrosoftAccount(account);", body)
         stop = self.run_body[self.run_body.index("if (noPassword || StopsBeforeSignIn(account, preCheck))") :]
         stop = stop[: stop.index("return 1;")]
-        self.assertIn('WriteLaunchResult("failed 沒有登入分身")', stop)
+        self.assertIn('WriteLaunchResult("failed 未能登录分身")', stop)
 
     def test_saved_password_that_stopped_working_is_asked_again(self):
         saved = self.run_body[self.run_body.index("if (ReadSaved(") : self.run_body.index("if (password == null)")]
@@ -115,42 +99,25 @@ class CheckedBeforeTheCloneOpensTest(unittest.TestCase):
 class SignInBoxTextTest(unittest.TestCase):
     def test_box_says_which_password(self):
         body = _method("PasswordHint")
-        self.assertIn("微軟帳號的密碼", body)
-        self.assertIn("不是開機用的 PIN", body)
-        self.assertIn("電腦沒設密碼的話", body)
+        self.assertIn("微软账号密码", body)
+        self.assertIn("不是开机 PIN", body)
+        self.assertIn("若电脑未设置密码", body)
         self.assertIn("PasswordHint(account)", _method("PromptCredentials"))
 
 
 class ViewerLanguageTest(unittest.TestCase):
-    """简中 players got 繁中 errors (player 2026-12-03)."""
+    """CloneDesktop.cs uses native Mainland Simplified Chinese with no runtime converter."""
 
-    def test_every_message_box_goes_through_say(self):
-        import re
+    def test_no_runtime_traditional_conversion_remains(self):
+        self.assertNotIn("MainlandWords", SOURCE)
+        self.assertNotIn("LCMapStringEx", SOURCE)
+        self.assertIn("MessageBox.Show(text, Title", _method("Tell"))
 
-        for line in SOURCE.splitlines():
-            if "MessageBox.Show(" in line and "static void Tell" not in line:
-                self.assertRegex(line, r"MessageBox\.Show\((Say\(|$)", line)
-        self.assertIn("MessageBox.Show(Say(text), Title", _method("Tell"))
-        for line in SOURCE.splitlines():
-            if "ShowBalloonTip(" in line:
-                self.assertIn("Say(", line)
-            if re.search(r'menu\.Items\.Add\("', line):
-                self.fail(line)
-        self.assertIn("Text = Say(label)", _method("AskClose"))
-
-    def test_windows_settings_names_read_as_simplified_windows(self):
-        self.assertEqual("请到「设置 > 账户 > 登录选项 > 密码」设一组密码", _say("請到「設定 > 帳戶 > 登入選項 > 密碼」設一組密碼"))
-        self.assertIn("「更改密码」", _say("請按 Ctrl+Alt+Del，選「變更密碼」換一組新密碼"))
-        self.assertIn("「远程桌面服务」", _say("Windows 的「遠端桌面服務」被停用了"))
-        self.assertIn("账号或密码不对", _say("登入桌面分身失敗：帳號或密碼不對。"))
-
-    def test_language_comes_from_the_tool(self):
-        body = _method("Simplified")
-        self.assertIn("languagePath", body)
-        self.assertIn("CurrentUICulture", body)  # no file: Windows' own language
-        self.assertIn('"zh-CN"', body)
-        self.assertIn('Path.Combine(dataDir, "language.txt")', SOURCE)
-        self.assertEqual("language.txt", clone_desktop.VIEWER_LANGUAGE.name)
+    def test_windows_settings_names_are_native_simplified(self):
+        self.assertIn("「设置 > 账户 > 登录选项 > 密码」", SOURCE)
+        self.assertIn("「更改密码」", SOURCE)
+        self.assertIn("「远程桌面服务」", SOURCE)
+        self.assertIn("登录桌面分身失败：账号或密码错误。", SOURCE)
 
     def test_tool_writes_its_language_for_the_viewer(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -158,11 +125,11 @@ class ViewerLanguageTest(unittest.TestCase):
             with mock.patch.object(clone_desktop, "DATA_DIR", data), mock.patch.object(
                 clone_desktop, "VIEWER_LANGUAGE", data / "language.txt"
             ):
-                for name in ("zh_CN", "zh_TW"):
-                    with mock.patch("src.ui.quest_theme._app_locale_name", return_value=name):
+                for name in ("zh_CN", "en_US"):
+                    with mock.patch("src.ui.quest_theme._app_locale_name", return_value=name, create=True):
                         clone_desktop.write_viewer_language()
                     self.assertEqual(name, (data / "language.txt").read_text(encoding="utf-8"))
-                with mock.patch("src.ui.quest_theme._app_locale_name", return_value=""):
+                with mock.patch("src.ui.quest_theme._app_locale_name", return_value="", create=True):
                     clone_desktop.write_viewer_language()
                 self.assertFalse(os.path.exists(data / "language.txt"))
 

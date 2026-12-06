@@ -1,4 +1,4 @@
-"""The spinner-to-check button (Leo 2026-11-24: 「這個給一些按鈕用 像是檢查更新」).
+"""The spinner-to-check button (Leo 2026-11-24: 「这个给一些按钮用 像是检查更新」).
 
 Pressed, it shrinks into a spinning circle; when the work is done it shows a
 check in green and grows back; when the work failed it grows back without

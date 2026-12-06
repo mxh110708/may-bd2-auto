@@ -1,9 +1,9 @@
 """Leo 2026-10-28: a skill count read never stops or skips 跑图 unless the
 game agrees the uses are gone.
 
-「但你不要讓這個去影響到跑圖 這個我說過很多次了 之前就有玩家明明還有次數 但工具
-讀錯導致沒辦法跑圖」「除非你確定跑圖次數已經確實滿了」 (10-15 「要以遊戲為主」,
-10-20 「以遊戲為準」).
+「但你不要让这个去影响到跑图 这个我说过很多次了 之前就有玩家明明还有次数 但工具
+读错导致没办法跑图」「除非你确定跑图次数已经确实满了」 (10-15 「要以游戏为主」,
+10-20 「以游戏为准」).
 
 Up to v0.2.19 the count alone decided in six places: an unread count left
 the map's skill unpressed; a count read full with the icon bright, a full
@@ -218,7 +218,7 @@ class FullReadBrightIconTest(unittest.TestCase):
             ABSORB_FULL_ACTIONS, card_id=CARD, map_role=CollectionMapRole.BATTLE_AREA_1
         )
         # Pressed alone, once more when nothing showed; 召集/压制 untouched
-        # (Leo 2026-10-05 「不開新章」).
+        # (Leo 2026-10-05 「不开新章」).
         self.assertEqual(["吸收", "吸收"], game.presses)
         self.assertFalse(result.completed)
         self.assertTrue(result.depleted)
@@ -243,7 +243,7 @@ class FullReadBrightIconTest(unittest.TestCase):
         # 吸收's count reads full: the collector judges it first (ABSORB_FULL_ACTIONS).
         # The toast speaks of this map (nothing around to take), not of the
         # day's uses: neither done nor used up, and 召集/压制 are judged on
-        # their own icons (Leo 2026-10-15 「就算沒資源能吸收 也要按壓制」).
+        # their own icons (Leo 2026-10-15 「就算没资源能吸收 也要按压制」).
         game = _Game(
             _battle_icons(),
             {"吸收": [(21, 21)], "召集": [(3, 21), (4, 21)], "压制": [(6, 75), (7, 75)]},

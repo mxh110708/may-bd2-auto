@@ -1,5 +1,5 @@
 """第6章 is done for the week with 压制 ticked and 吸取 showing 「2」, or both
-ticked (Leo 2026-10-20 「第六章跑過就是我現在這個狀態 所以不要再跑」)."""
+ticked (Leo 2026-10-20 「第六章跑过就是我现在这个状态 所以不要再跑」)."""
 
 import unittest
 from types import SimpleNamespace

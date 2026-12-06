@@ -1,8 +1,8 @@
 """A one-time walk-through after an update that changed a player's setting.
 
 Leo 2026-10-12: the 快速狩猎 update turns 双倍策略/资源倾向 into four rows of
-switches, 「所以這次更新完第一次開工具 指引用戶去點這個設定」, shaped like a
-web site's first-visit tour (「有點像這種樣子」): the window dims, the real
+switches, 「所以这次更新完第一次开工具 指引用户去点这个设定」, shaped like a
+web site's first-visit tour (「有点像这种样子」): the window dims, the real
 control stays lit with a ring, and a small card beside it says what it is,
 with 跳过 / 上一步 / 下一步.  The lit part can be clicked, so the switches can
 be changed during the tour.
@@ -216,7 +216,7 @@ def quick_hunt_steps(shell) -> list[Step]:
 
 
 def event_battle_steps(shell) -> list[Step]:
-    """Leo 2026-10-14: 只刷普通难度 back off, shown once 「和之前更新快速狩獵時一樣」."""
+    """Leo 2026-10-14: 只刷普通难度 back off, shown once 「和之前更新快速狩猎时一样」."""
 
     def daily_item():
         return shell.sidebar.items.get("daily")
@@ -270,7 +270,7 @@ def stone_steps(shell) -> list[Step]:
 
 
 def skill_interval_steps(shell) -> list[Step]:
-    """Leo 2026-10-20 「更新好後也要提示用戶這邊有更新」."""
+    """Leo 2026-10-20 「更新好后也要提示用户这边有更新」."""
 
     def map_item():
         return shell.sidebar.items.get("map")
@@ -295,8 +295,8 @@ def skill_interval_steps(shell) -> list[Step]:
 
 
 def close_game_steps(shell) -> list[Step]:
-    """Leo 2026-10-20 「更新後提醒用戶有改動」: 关闭游戏 sits in the window that
-    opens on 一键完成日常 (Leo 2026-10-21 「改放這裡」), off by default."""
+    """Leo 2026-10-20 「更新后提醒用户有改动」: 关闭游戏 sits in the window that
+    opens on 一键完成日常 (Leo 2026-10-21 「改放这里」), off by default."""
 
     def start_button():
         return getattr(shell.pages.get("home"), "start_all", None)
@@ -312,7 +312,7 @@ def close_game_steps(shell) -> list[Step]:
 
 
 def new_dailies_steps(shell) -> list[Step]:
-    """Leo 2026-10-21 「這次新增兩個功能 更新上去和以前一樣 要跳窗告訴用戶」:
+    """Leo 2026-10-21 「这次新增两个功能 更新上去和以前一样 要跳窗告诉用户」:
     救赎之塔 and 亲密度谈心 joined 一键完成日常 (on unless switched off)."""
 
     def daily_item():
@@ -366,8 +366,8 @@ def schedule_steps(shell) -> list[Step]:
 
 
 def status_bar_steps(shell) -> list[Step]:
-    """游戏里显示执行状态 is new on 设置, off by default (Leo 2026-10-28 「預設關閉
-    但是更新後要提示用戶這裡可以開啟」)."""
+    """游戏里显示执行状态 is new on 设置, off by default (Leo 2026-10-28 「预设关闭
+    但是更新后要提示用户这里可以开启」)."""
 
     def settings_item():
         return shell.sidebar.items.get("settings")
@@ -392,7 +392,7 @@ def status_bar_steps(shell) -> list[Step]:
 
 
 def favorites_steps(shell) -> list[Step]:
-    """Leo 2026-11-19 「更新後提醒用戶去打開新的收藏清單」: the chart now
+    """Leo 2026-11-19 「更新后提醒用户去打开新的收藏清单」: the chart now
     stripes the dear goods that may be unfavourited, and links his video."""
 
     def trade_item():
@@ -420,7 +420,7 @@ TALOS_NEWS = "塔洛斯战术教材换新的一期了，工具里的轴也更新
 
 
 def talos_steps(shell) -> list[Step]:
-    """Leo 2026-11-19 「更新後提醒一下更新了塔洛斯」「提醒用戶」: 塔洛斯战术教材
+    """Leo 2026-11-19 「更新后提醒一下更新了塔洛斯」「提醒用户」: 塔洛斯战术教材
     changed period and the tool's records followed (第十赛季, 16 关)."""
     from src.tasks.talos import stages
 
@@ -585,7 +585,7 @@ def schedule(shell, delay_ms: int = 2500) -> None:
 
 def show_game_version_card(shell, on_done: Callable[[], None]) -> bool:
     """The 原版 / 独立客户端 card before the walk-throughs, while no version was
-    picked (Leo 2026-12-03 「不要藏在設定裡 彈一張卡片出來 讓用戶二選一」)."""
+    picked (Leo 2026-12-03 「不要藏在设定里 弹一张卡片出来 让用户二选一」)."""
     from src.ui.shell import game_version_picker
 
     if not game_version_picker.needs_asking():

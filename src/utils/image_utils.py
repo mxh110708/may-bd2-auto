@@ -267,7 +267,7 @@ def template_match_response(
 def correlation_response(search: np.ndarray, template: np.ndarray) -> np.ndarray:
     """Plain TM_CCORR_NORMED without a mask (no mean removal), sanitized.
 
-    For binary shape masks, such as the 魔獸 grid's corner brackets, where
+    For binary shape masks, such as the 魔兽 grid's corner brackets, where
     a dark search area must not score."""
 
     response = cv2.matchTemplate(search, template, cv2.TM_CCORR_NORMED)

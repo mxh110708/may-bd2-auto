@@ -1,8 +1,8 @@
 """A run whose screen stops changing while the tool presses nothing is stuck.
 
 Leo 2026-10-13, after a player's 活动每日战斗 stayed on the event page until
-it was stopped: 「卡住卡個10秒就很怪了」「點擊沒反應 或者辨識不到卡住 那就回主頁
-可以的話就重試沒辦法就下一步」「不要整個卡死」.  A daily task's frames are
+it was stopped: 「卡住卡个10秒就很怪了」「点击没反应 或者辨识不到卡住 那就回主页
+可以的话就重试没办法就下一步」「不要整个卡死」.  A daily task's frames are
 watched: the same picture for FROZEN_SCREEN_SECONDS with no press or key from
 the tool in between raises FrozenScreen; the run then goes home, tries once
 more where that is safe, else ends as failed and 一键日常 goes on.
@@ -12,7 +12,7 @@ that stays the same while the tool waits means nothing is coming.  Captures
 further apart than FROZEN_GAP_SECONDS (a pause, a long sleep) start the count
 over: only time spent looking counts.
 
-Leo 2026-10-15 「我說的10秒是卡死 或者辨識不到」「注意其他等載入的地方不要只有
+Leo 2026-10-15 「我说的10秒是卡死 或者辨识不到」「注意其他等载入的地方不要只有
 10秒」: a black loading screen is the game working, not stuck; it is watched
 up to LOADING_MAX_SECONDS instead.
 """
@@ -34,7 +34,7 @@ from src.utils.wait_limits import (
     scene_moved,
 )
 
-# Leo 2026-10-14 「頂多等8秒到10秒」: was 15 s.  A slow-PC re-look
+# Leo 2026-10-14 「顶多等8秒到10秒」: was 15 s.  A slow-PC re-look
 # (SLOW_PC_GRACE_SECONDS, 5 s) still fits.
 FROZEN_SCREEN_SECONDS = STUCK_SECONDS
 FROZEN_GAP_SECONDS = 5.0
@@ -48,17 +48,17 @@ CHANGED_PIXELS = 4
 # its 确认 closes).  From this many on, a known popup is looked for first.
 INEFFECTIVE_PRESSES = 3
 # Words of a loading or connecting screen that is not black (Leo 2026-10-18
-# 「有人電腦比較卡」: a slow PC or network keeps it up past FROZEN_SCREEN_SECONDS
+# 「有人电脑比较卡」: a slow PC or network keeps it up past FROZEN_SCREEN_SECONDS
 # without moving).  Such a still screen is waited for up to
-# LOADING_WORDS_SECONDS (Leo 2026-10-18 「黑畫面一樣30秒 第二個20秒」).
+# LOADING_WORDS_SECONDS (Leo 2026-10-18 「黑画面一样30秒 第二个20秒」).
 # Not "BROWNDUST": the home announcement banner carries the logo too.
 # Leo 2026-10-20 「改成45秒」: the same cap as the black loading screen.
 LOADING_WORDS_SECONDS = LOADING_MAX_SECONDS
 # Presses reset the still count above (a press may still be working), so a
 # tool pressing on and on at a screen that never changes was never called
 # stuck: a dead shop back button for 10 s (player 11-02), the login's clear
-# spot pressed 29 times (10-14).  Leo 2026-11-05 「一直在按、但一直沒到下一個
-# 畫面也算卡住」: the same picture this long, with at least this many presses
+# spot pressed 29 times (10-14).  Leo 2026-11-05 「一直在按、但一直没到下一个
+# 画面也算卡住」: the same picture this long, with at least this many presses
 # that changed nothing, is stuck too.  Three still limits: a slow PC's late
 # answer and a re-press fit well inside it.
 PRESSED_STILL_SECONDS = 3 * FROZEN_SCREEN_SECONDS
@@ -74,7 +74,7 @@ def loading_words(text: object) -> str:
 
 # The game's loading ring sits in the bottom-right corner with its percent
 # inside (1080p player 2026-10-20: 「MIRROR WARS 镜中之战」 at 94% was given up
-# on after the 30 s cap; Leo 「10秒限制 不該在這種時候」).  A percent read
+# on after the 30 s cap; Leo 「10秒限制 不该在这种时候」).  A percent read
 # there is a loading screen, whatever the picture above it (held like a
 # loading word, up to LOADING_WORDS_SECONDS).
 LOADING_PERCENT_CORNER = 0.75
@@ -208,7 +208,7 @@ class FrozenWatch:
 
     def progress(self) -> None:
         """The tool just recognised what it was waiting for: count from the
-        next look.  Leo 2026-10-15 「我說的10秒是卡死 或者辨識不到」: a still
+        next look.  Leo 2026-10-15 「我说的10秒是卡死 或者辨识不到」: a still
         page that is being read is not stuck (a player's slow 1080p PC spent
         over 10 s reading the static buy page and was stopped, 2026-10-16)."""
         self.picture = None
@@ -240,7 +240,7 @@ class FrozenWatch:
             self.still_picture, self.still_from, self.presses_while_still = picture, now, 0
         self.seen = now
         # The black loading screen (a faint logo at most) may stand still
-        # for longer than a stuck page (Leo 2026-10-15 「一定會超過10秒甚至15秒」).
+        # for longer than a stuck page (Leo 2026-10-15 「一定会超过10秒甚至15秒」).
         loading = is_loading_dark(picture[..., None])
         changed_by_press = not loading and scene_moved(self.at_last_press, picture)
         if loading:
@@ -266,7 +266,7 @@ class FrozenWatch:
             )
         if now - self.since >= limit:
             self.fired = True
-            # Leo 2026-10-18 「卡住要寫原因」: which screen, how long, why.
+            # Leo 2026-10-18 「卡住要写原因」: which screen, how long, why.
             if self.loading_hold:
                 raise FrozenScreen(
                     f"画面停在「{self.loading_word or '加载'}」{limit:.0f} 秒没有结束"

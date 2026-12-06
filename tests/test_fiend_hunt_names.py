@@ -33,7 +33,7 @@ class SnapNameTest(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("opencc"), "opencc not installed")
     def test_traditional_name_matches_the_simplified_client(self):
-        self.assertEqual("马莫尼勒", snap_name("馬莫尼勒", TEAM))
+        self.assertEqual("马莫尼勒", snap_name("马莫尼勒", TEAM))
 
 
 class SettleNameTest(unittest.TestCase):

@@ -58,7 +58,7 @@ def tearDownModule():
 
 class StageListTest(unittest.TestCase):
     def test_each_tile_says_whether_its_stage_is_cleared(self):
-        # Leo 「你要看第幾格有叉代表那關打完 不是只看有幾個叉」
+        # Leo 「你要看第几格有叉代表那关打完 不是只看有几个叉」
         expected = {
             1: True,
             2: True,
@@ -172,16 +172,10 @@ class AutoBattleTest(unittest.TestCase):
 
 
 def real_reference_boxes(frame, roi, _label):
-    """The task's reading of ``roi`` on a 1920x1080 picture of the 繁中 client:
-    real OCR, then the 繁中 word table, in reference coordinates."""
-    from src.utils import game_language
-    from src.utils.game_text import fix_boxes
     from tests.test_page_lookalikes import navigator_with_real_ocr
 
     x, y, w, h = roi
     boxes = navigator_with_real_ocr().task.ocr(frame=frame[y : y + h, x : x + w])
-    with mock.patch.object(game_language, "client_is_traditional", lambda: True):
-        fix_boxes(boxes)
     for box in boxes:
         box.x, box.y = box.x + x, box.y + y
     return boxes
@@ -195,8 +189,8 @@ def needs_ocr(test):
 
 class TwFightTest(unittest.TestCase):
     """Leo's 4K 2026-11-19 22:11, 繁中 client: stage 1 was taken for auto
-    battle, then 离开's 「確定要停止當前戰鬥嗎？」 was not known, so the run
-    went round the 暂停 menu (「一直暫停 然後循環」)."""
+    battle, then 离开's 「确定要停止当前战斗吗？」 was not known, so the run
+    went round the 暂停 menu (「一直暂停 然后循环」)."""
 
     def task_on(self, name):
         task = bare_task()
@@ -249,31 +243,30 @@ class TwFightTest(unittest.TestCase):
 
 
 class BothClientsWordsTest(unittest.TestCase):
-    """Leo 2026-11-19 「你繁中簡中都要設計好啊」: every 繁中 word the fight
+    """Leo 2026-11-19 「你繁中简中都要设计好啊」: every 繁中 word the fight
     shows, as the task reads it (OCR text goes through the 繁中 word table
     first), meets the task's words."""
 
     SHOWN = {  # 繁中 on screen -> the task's words that must find it
-        "塔洛斯戰術教材": talos_module.TITLE_KEYWORDS,
-        "戰鬥": talos_module.BATTLE_KEYWORDS,
-        "任務": talos_module.MISSION_KEYWORDS,
-        "全部領取": talos_module.MISSION_CLAIM.keywords,
-        "全部獲得": talos_module.MISSION_CLAIM.keywords,
-        "自動戰鬥中": talos_module.AUTO_BATTLE_WORDS,
-        "結束自動戰鬥": talos_module.AUTO_BATTLE_STOP_WORDS,
-        "暫停": talos_module.PAUSE_KEYWORDS,
-        "離開": talos_module.LEAVE_WORDS,
-        "確定要停止當前戰鬥嗎？": talos_module.LEAVE_QUESTION_KEYWORDS,
-        "確認": talos_module.CONFIRM_WORDS,
+        "塔洛斯战术教材": talos_module.TITLE_KEYWORDS,
+        "战斗": talos_module.BATTLE_KEYWORDS,
+        "任务": talos_module.MISSION_KEYWORDS,
+        "全部领取": talos_module.MISSION_CLAIM.keywords,
+        "全部获得": talos_module.MISSION_CLAIM.keywords,
+        "自动战斗中": talos_module.AUTO_BATTLE_WORDS,
+        "结束自动战斗": talos_module.AUTO_BATTLE_STOP_WORDS,
+        "暂停": talos_module.PAUSE_KEYWORDS,
+        "离开": talos_module.LEAVE_WORDS,
+        "确定要停止当前战斗吗？": talos_module.LEAVE_QUESTION_KEYWORDS,
+        "确认": talos_module.CONFIRM_WORDS,
     }
 
     def test_tw_words_after_the_word_table(self):
-        from src.utils.game_text import to_tool_text
         from src.utils.ocr_utils import keyword_match_count
 
         for shown, words in self.SHOWN.items():
             with self.subTest(shown=shown):
-                self.assertGreaterEqual(keyword_match_count(to_tool_text(shown, True), words), 1)
+                self.assertGreaterEqual(keyword_match_count(shown, words), 1)
 
 
 class FlowTest(unittest.TestCase):
@@ -327,7 +320,7 @@ class FlowTest(unittest.TestCase):
         return task, result, played, kept
 
     def test_another_period_stops_and_says_the_guide_is_not_updated(self):
-        # Leo 2026-11-19 「如果週期沒對上 就先跳出 跟用戶說攻略尚未更新」
+        # Leo 2026-11-19 「如果周期没对上 就先跳出 跟用户说攻略尚未更新」
         fights = {stage: [(True, "")] for stage in range(1, 10)}
         task, result, played, _ = self.run_task(fights, other="游戏这期的关卡是 4x4")
         self.assertTrue(result)  # not a failure of the tool: nothing to play yet
@@ -345,7 +338,7 @@ class FlowTest(unittest.TestCase):
         self.assertIn("已通关 9/9", task.info["结果"])
 
     def test_only_the_ticked_stages_even_a_cleared_one(self):
-        # Leo 「要可以選擇關卡 預設全選排除打過的」: a cleared one ticked is replayed
+        # Leo 「要可以选择关卡 预设全选排除打过的」: a cleared one ticked is replayed
         fights = {stage: [(True, "")] for stage in range(1, 10)}
         task, _, played, _ = self.run_task(fights, saved={1, 2}, chosen=[7, 2, 5])
         self.assertEqual([2, 5, 7], played)
@@ -360,7 +353,7 @@ class FlowTest(unittest.TestCase):
         self.assertEqual([4, 5, 6, 7, 8, 9], played)
 
     def test_a_stopped_stage_is_left_tried_again_then_skipped(self):
-        # Leo 「出錯的話最少你要把那關停掉 然後去打下一關」
+        # Leo 「出错的话最少你要把那关停掉 然后去打下一关」
         fights = {stage: [(True, "")] for stage in range(1, 10)}
         fights[5] = [(False, "第 3 回合：读不到回合数"), (False, "第 3 回合：读不到回合数")]
         task, result, played, kept = self.run_task(fights)
@@ -378,7 +371,7 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(set(range(1, 10)), kept)
 
     def test_another_stage_picked_while_paused(self):
-        # Leo: 換了關再按繼續 → 先退出現在這場，打選的那關，再照順序往後打沒打過的
+        # Leo: 换了关再按继续 → 先退出现在这场，打选的那关，再照顺序往后打没打过的
         fights = {stage: [(True, "")] for stage in range(1, 10)}
 
         class SwitchOnce(list):
@@ -416,7 +409,7 @@ class FlowTest(unittest.TestCase):
 class StepInTest(unittest.TestCase):
     """Leo's 4K 2026-10-28 16:02: paused mid-fight, the way home after 继续
     pressed the empty back corner, H and Esc, which do nothing in a fight
-    (「他也沒有第一時間點esc或這右上角的暫停圖示」)."""
+    (「他也没有第一时间点esc或这右上角的暂停图示」)."""
 
     def leave(self, fighting, home=False, pause=False, picked=None):
         task = bare_task()
@@ -551,7 +544,7 @@ if __name__ == "__main__":
 
 
 class ReplayChecksTest(unittest.TestCase):
-    """Leo 2026-11-20 「有移動的人物再檢查就好」: before BATTLE only the units
+    """Leo 2026-11-20 「有移动的人物再检查就好」: before BATTLE only the units
     the tool dragged are held again, not every unit left where it stood."""
 
     def test_replay_holds_only_the_units_it_moved(self):

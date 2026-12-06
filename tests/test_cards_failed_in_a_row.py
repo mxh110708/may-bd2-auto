@@ -100,7 +100,7 @@ class CardsFailedInARowTest(unittest.TestCase):
 
 
 class SameMapFailsAfterEileenTest(unittest.TestCase):
-    """Leo 2026-11-11 「傳艾琳後 又認不出就不要輪迴」: 第16章 failed on the same
+    """Leo 2026-11-11 「传艾琳后 又认不出就不要轮回」: 第16章 failed on the same
     map before and after the 艾琳 restart, then the card's retry met it twice
     more (~4 min).  Such a card is not run a second time."""
 
@@ -123,7 +123,7 @@ if __name__ == "__main__":
 
 
 class InnRouteOnlyAfterEileenTest(unittest.TestCase):
-    """Leo 2026-11-11 「這方法僅限傳艾琳後 地圖辨識不出傳送陣 才這樣做」: the
+    """Leo 2026-11-11 「这方法仅限传艾琳后 地图辨识不出传送阵 才这样做」: the
     navigator's ≡ 旅馆 way is off until the collector's pass after 艾琳."""
 
     def test_off_by_default(self):

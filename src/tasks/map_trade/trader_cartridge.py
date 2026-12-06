@@ -57,7 +57,6 @@ from src.tasks.map_trade.trader_constants import (
 )
 from src.tasks.map_trade.vision import normalize_text
 from src.utils.calibration import FHD_1080
-from src.utils import game_language
 
 # 点击商店卡带后等待其变为选中态的窗口与轮询间隔。
 SHOP_CARTRIDGE_SELECT_CONFIRM_TIMEOUT = 4.0
@@ -67,7 +66,7 @@ SHOP_SCAN_REUSE_SECONDS = 1.5
 # The selected-state check matches only the clicked template, at that spot.
 SHOP_SAME_SPOT_TOLERANCE = 8
 SHOP_SAME_SPOT_SCORE_DROP = 0.05
-# The 繁中 label (故事遊戲卡帶 1) is wide enough that OCR reads the number as a
+# The 繁中 label (故事游戏卡带 1) is wide enough that OCR reads the number as a
 # box of its own on some rows (clone 2026-10-23: 剧情游戏卡带 | 1, 剧情游戏卡带 | 8);
 # a lone number this close on the label's line is joined back (1080 reference).
 SHOP_ROW_NUMBER_MAX_DY = 12
@@ -75,12 +74,8 @@ SHOP_ROW_NUMBER_MAX_DX = 200
 
 
 def shop_cartridge_templates_for_client(reference) -> tuple[str, ...]:
-    """Only the crop of the client 主页 was last read in (Leo 10-24: the
-    player's language is set; never both).  Every task starts from 主页, so
-    the client is known by the time a shop is open."""
+    """Return the Simplified Chinese shop cartridge template."""
     templates = reference.match_templates or reference.cartridge_templates[:1]
-    if game_language.client_is_traditional() and len(templates) > 1:
-        return templates[1:2]
     return templates[:1]
 
 
@@ -444,7 +439,7 @@ class ShopCartridgeNavigationMixin:
                 # 角色游戏卡13-17 are the old 活动 shops since 12-03.
                 shop_ids = [SHOP_CHARACTER_EVENT_IDS.get(read_id, read_id)]
             else:
-                # The number alone is often not read at all (繁中 故事遊戲卡帶 1,
+                # The number alone is often not read at all (繁中 故事游戏卡带 1,
                 # 10-24 clone): the cartridge name below it says which one.
                 bare = SHOP_CARTRIDGE_BARE_CATEGORY_PATTERN.fullmatch(label)
                 if bare is None:

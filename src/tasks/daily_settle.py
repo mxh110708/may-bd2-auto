@@ -1,7 +1,7 @@
 """The 主页 每日结算 page (game update 2026-12-03).
 
 The update replaced the 经营管理 popup with a 每日结算 page behind the same
-主页 icon (Leo 12-03 「以後很多操作都在每日結算這邊就可以做了」).  One list,
+主页 icon (Leo 12-03 「以后很多操作都在每日结算这边就可以做了」).  One list,
 one row per thing to collect, each row with its own button on the right:
 
     狩猎场 / 哥布林遗迹 / 史莱姆王国 / 圣石洞穴   MIN -10 +10 MAX  狩猎
@@ -48,7 +48,7 @@ from src.utils.ocr_utils import normalize_ocr_text
 LABEL = "每日结算"
 TITLE_KEYWORDS = ("每日结算",)
 # 1920x1080 reference.  The old 经营管理 icon's spot (docs/dev-notes/bd2-ui-map.md
-# 165,265) and the word under it (y≈300); 12-03 home frame: 每日結算 there.
+# 165,265) and the word under it (y≈300); 12-03 home frame: 每日结算 there.
 ENTRY_POINT = (165, 262)
 LABEL_POINT = (165, 300)
 # The list between the title bar and the 一键进行 bar (which starts at y≈995).
@@ -93,8 +93,8 @@ RESULT_WORDS = {
 # The bottom 一键进行 bar (live 解放版 简中 4K, 12-03 06:15Z): free, no
 # confirm dialog, ~20 s of 「正在进行每日结算。进行中（n/5）」, then 「REWARD
 # 获得N种」 closed by a tap.  快速狩猎 presses it first thing in 一键日常 and
-# 领取任务奖励 once more at the end (Leo 12-03 「你一開始就要按一鍵進行」,
-# 「可以在結尾的時候 你再打開一次每日結算來確認」).
+# 领取任务奖励 once more at the end (Leo 12-03 「你一开始就要按一键进行」,
+# 「可以在结尾的时候 你再打开一次每日结算来确认」).
 REFERENCE_SIZE = (1920, 1080)
 ONE_CLICK_POINT = (1613, 1025)
 ONE_CLICK_BOX = (1450, 1010, 330, 30)
@@ -106,7 +106,7 @@ REWARD_COUNT = re.compile(r"获得(\d+)种")
 REWARD_ROI = (560, 140, 800, 860)
 REWARD_WAIT_SECONDS = 60.0
 # Anything that asks for money closes with 取消 (Leo 12-03 「可以」 to
-# 「有付費貨幣就取消」); the button itself never showed one.
+# 「有付费货币就取消」); the button itself never showed one.
 PAID_WORDS = ("钻石", "购买", "付费", "花费")
 # 取消 is pressed where it is read: a window's height (and so its buttons)
 # follows what it holds (the 快速狩猎 ☰ windows: 取消 at y 821 or 616).
@@ -116,7 +116,7 @@ CANCEL_WORDS = ("取消",)
 # Key of _settle_rows' result for the 一键进行 pressed first.
 # 跑完的结算 page: 「一键进行领到的」 pictures.
 SETTLE_PICTURE_KIND = "settle"
-# The REWARD item row (Leo 12-03 4K 繁中, 「獲得24種」 = two screens): ~16 items
+# The REWARD item row (Leo 12-03 4K 繁中, 「获得24种」 = two screens): ~16 items
 # a screen; dragged right to left on its middle line.
 REWARD_ROW_BAND = (0, 500, 1920, 100)  # x, y, w, h in REFERENCE_SIZE
 REWARD_DRAG_FROM = (1700, 550)
@@ -131,7 +131,7 @@ REWARD_ROW_ITEM_MIN_SHARE = 0.01  # fewer item pixels than this: nothing to comp
 REWARD_ROW_END_DIFF = 8.0  # mean grey change on the item pixels below this: the row did not move
 REWARD_MAX_PAGES = 5
 # 「获得N种」 (N kinds): 16 fit one 4K/2K screen and a drag brings ~12 new
-# ones (12-03 4K 「獲得24種」 = 2 pages); both counted low so a page is never
+# ones (12-03 4K 「获得24种」 = 2 pages); both counted low so a page is never
 # missed.  No N read: only the item check above stops the drags.
 REWARD_KINDS_ONE_SCREEN = 14
 REWARD_KINDS_PER_DRAG = 10
@@ -203,14 +203,14 @@ class SettleRow:
     subtitles: tuple[str, ...] = ()
 
 
-# 繁中 reads pass through src/utils/game_text first: 餐廳營業額現狀 becomes the
-# old popup's 餐馆营业额现状, 魚籠捕獲現狀 becomes 渔笼收获情况.
+# 繁中 reads pass through src/utils/game_text first: 餐厅营业额现状 becomes the
+# old popup's 餐馆营业额现状, 鱼笼捕获现状 becomes 渔笼收获情况.
 RESTAURANT_SALES = SettleRow("餐馆营业额", ("餐馆营业额", "餐厅营业额", "营业额现状"))
 REGULARS = SettleRow("格鲁菲餐厅常客", ("格鲁菲餐厅",), ("熟客", "常客"))
 FISH_TRAP = SettleRow("渔笼", ("渔笼收获", "鱼笼捕获", "渔笼", "鱼笼"))
 MISSION_REWARDS = SettleRow("任务奖励", ("任务奖励",), ("每日任务·每周任务", "每周任务"))
 # 简中 解放版 12-03 calls the row 玩法奖励 (live read at (257,767)).
-CONTENT_REWARDS = SettleRow("游戏内容奖励", ("游戏内容奖励", "内容奖励", "玩法奖励", "玩法獎勵"))
+CONTENT_REWARDS = SettleRow("游戏内容奖励", ("游戏内容奖励", "内容奖励", "玩法奖励"))
 SUBTITLE_OFFSET = 40
 
 
@@ -490,11 +490,11 @@ class DailySettleMixin(ClaimPageMixin):
 
     def _save_settle_pictures(self, label: str, text: str = "") -> None:
         """What 一键进行 gave (抽抽乐 too) goes to the 跑完的结算 page, like
-        the old free gacha's result (Leo 2026-12-03 「一鍵運行獲得的物品也要
-        截圖起來 和舊版抽抽樂同理」).
+        the old free gacha's result (Leo 2026-12-03 「一键运行获得的物品也要
+        截图起来 和旧版抽抽乐同理」).
 
-        The row shows ~16 items; more (3.5 周年 gacha + 圣石 …, 「獲得24種」
-        Leo 12-03 「要往右滑 才可以截圖到所有獲得的物品」) are dragged into
+        The row shows ~16 items; more (3.5 周年 gacha + 圣石 …, 「获得24种」
+        Leo 12-03 「要往右滑 才可以截图到所有获得的物品」) are dragged into
         view and saved page by page, until the items stop moving.  ``text``:
         the REWARD screen's words; 「获得N种」 caps the pages (a short row
         fits one screen and is not dragged at all)."""

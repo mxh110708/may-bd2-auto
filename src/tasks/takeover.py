@@ -22,9 +22,9 @@ Ignored:
 - any input while the running task says the player plays along
   (``player_plays_along``, e.g. recording a 魔兽追踪者 fight);
 - a press on the game window's title bar or border: moving or sizing the
-  window is not playing (Leo 2026-12-04 「拖動視窗應該沒關係吧」);
+  window is not playing (Leo 2026-12-04 「拖动视窗应该没关系吧」);
 - the player's keys while a press borrows the front from their window for a
-  moment (Leo 2026-12-04 「只改遊戲外」): kept off the game, they were typing
+  moment (Leo 2026-12-04 「只改游戏外」): kept off the game, they were typing
   into their own window (src/utils/mouse_guard ``borrowing``).
 
 Every real mouse event also tells mouse_guard when the player last used the
@@ -62,7 +62,7 @@ LLMHF_INJECTED = 0x01
 LLKHF_INJECTED = 0x10
 # tools/sim_player.py marks its SendInput events with this dwExtraInfo: they
 # count as the player's own, so a live test can stand in for a person using
-# another window (Leo 2026-12-04 「模擬一下假設有別的視窗一直點滑鼠 點鍵盤」).
+# another window (Leo 2026-12-04 「模拟一下假设有别的视窗一直点滑鼠 点键盘」).
 SIMULATED_PLAYER = 0x42443250  # "BD2P"
 
 
@@ -111,7 +111,7 @@ def key_takeover(msg: int, flags: int, vk: int, game_in_front: bool, win_down: b
     # The player closing the game is no 闪退 to reopen (decision 9 of the 10-10 plan, its default).
     closes_game = vk == VK_F4 and bool(flags & LLKHF_ALTDOWN)
     # Alt+Tab, Alt+Esc, Win+D, Win+Tab...: switching windows, not playing
-    # (Leo 2026-12-04 「或是按了alt tab這類的」).  The game takes no Alt or Win
+    # (Leo 2026-12-04 「或是按了alt tab这类的」).  The game takes no Alt or Win
     # shortcut; Alt+F4 still counts above.
     switches_window = (bool(flags & LLKHF_ALTDOWN) or win_down) and not closes_game
     return (
@@ -255,7 +255,7 @@ class TakeoverMonitor:
         moves the real cursor (src/utils/mouse_guard), or a press on a
         status bar button that is not taking clicks yet.  A press on a bar
         button is that button's press (Leo's 4K 2026-10-28 16:29
-        「按好幾次才有反應」)."""
+        「按好几次才有反应」)."""
         if self.in_clone or _flags(data, LLMHF_INJECTED) & LLMHF_INJECTED:
             return False
         from src.utils import game_status_bar, mouse_guard

@@ -1,4 +1,4 @@
-"""Enhance freshly acquired junk gear to +7 with auto-dismantle (爛装处理).
+"""Enhance freshly acquired junk gear to +7 with auto-dismantle (烂装处理).
 
 Flow calibrated on the 简体 client, 2026-09-26, from the user's demonstration:
 bag → equipment → sort by acquisition time (newest first) → open each new
@@ -94,8 +94,8 @@ SORT_MENU_WAIT_SECONDS = 3.0
 TIME_SORT_TEXT = "按获得时间"
 NEWEST_FIRST_TEXT = "从晚到早"
 DETAIL_ROI = (470, 300, 1000, 480)
-# Every height the popup can have (Leo 2026-10-12 「本來裝備詳情欄就有高有低」
-# 「不要視窗抓那麼緊」): the open check and the detail read look at all of it.
+# Every height the popup can have (Leo 2026-10-12 「本来装备详情栏就有高有低」
+# 「不要视窗抓那么紧」): the open check and the detail read look at all of it.
 DETAIL_WIDE_ROI = (470, 40, 1000, 1000)
 DETAIL_NAME_ROW = (480, 325, 520, 60)
 NAME_LINE_Y = (335, 372)
@@ -103,7 +103,7 @@ NAME_LINE_Y = (335, 372)
 NAME_LINE_TOLERANCE = 20
 DETAIL_CLOSE_POINT = (1419, 325)
 # Blank space left of the detail popup: a tap there also closes it (Leo
-# 2026-10-12 「點空白處也可以關」), clear of the bag menu and the grid.
+# 2026-10-12 「点空白处也可以关」), clear of the bag menu and the grid.
 DETAIL_BLANK_TAP_POINT = (280, 620)
 # The diamond right of the item art holds the refine level once the item is
 # fully enhanced (Leo's 顶级英雄盔甲 「15」, 4K 2026-10-11); +0 items show an
@@ -111,12 +111,12 @@ DETAIL_BLANK_TAP_POINT = (280, 620)
 # fully enhanced item also shows 精炼 instead of 强化.
 POPUP_LEVEL_BOX = (1376, 622, 40, 40)
 POPUP_LEVEL_WHITE_MIN = 0.03
-POPUP_REFINE_WORDS = ("精炼", "精煉")
+POPUP_REFINE_WORDS = ("精炼",)
 LOCK_SWITCH_ROI = (495, 405, 60, 35)
 # The owner line sits above 「专用装备」 (real R popup 2026-10-10, 首席勋章:
 # "艾玛" centre 40 px above it).  Offsets of its centre from that line's.
 OWNER_LINE_DY = (-70, -15)
-EXCLUSIVE_LINE_KEYWORDS = ("专用装备", "專用裝備")
+EXCLUSIVE_LINE_KEYWORDS = ("专用装备",)
 ONE_CLICK_ENHANCE_POINT = (1486, 1004)
 SELECTION_ROI = (700, 965, 560, 95)
 SELECTION_CANCEL_POINT = (1697, 1005)
@@ -126,7 +126,7 @@ BOTTOM_RIGHT_BUTTON_ROI = (1590, 970, 220, 70)
 # Character art on the left: closes the result overlay without hitting a cell.
 NEUTRAL_TAP_POINT = (560, 140)
 # No result text read this long after 开始强化: one tap on blank space
-# (Leo 2026-10-14 「頂多等8秒到10秒」: was 12 s, with 30 s in all; now each
+# (Leo 2026-10-14 「顶多等8秒到10秒」: was 12 s, with 30 s in all; now each
 # step without progress ends after STUCK_SECONDS).
 RESULT_BLIND_TAP_SECONDS = 8.0
 DETAIL_READ_RETRIES = 3
@@ -148,7 +148,7 @@ GRID_LABEL_BOX = (18, -60, 46, 32)
 # never dismantled (user, 2026-09-27).  Live 4K: locked cells scored
 # 0.90-1.00 against the padlock template, an unlocked one 0.57; 4K
 # 2026-10-11 bag frames: locked 0.90-0.99, unlocked at most 0.47.  Loose,
-# since a padlock read as none could dismantle (Leo 「寧願不拆也不要誤拆」).
+# since a padlock read as none could dismantle (Leo 「宁愿不拆也不要误拆」).
 GRID_LOCK_SEARCH_BOX = (-56, -28, 28, 38)
 GRID_LOCK_TEMPLATE = (
     Path(__file__).resolve().parents[2]
@@ -159,7 +159,7 @@ MAX_ITEMS_PER_RUN = 10
 # The bag filter shows one grade at a time (single-select 级别 row).
 FILTER_GRADES = ("R", "SR")
 # Opened before dismantling: SR comes as 5★ exclusives (翼角头盔 SR of
-# 格兰希特 in Leo's bag); R is not opened (Leo 2026-10-11 「r不點開 5星sr不拆」).
+# 格兰希特 in Leo's bag); R is not opened (Leo 2026-10-11 「r不点开 5星sr不拆」).
 OPENED_GRADES = ("SR",)
 # Live 2026-09-26, bag grid vs 一键强化 selection mode: the same cell scored
 # 0.85-1.0, a different item 0.14-0.47.
@@ -236,8 +236,8 @@ def grid_label_text_matches(text: str, rarity: str) -> bool:
 
 def filter_for(grade: str) -> dict:
     """The bag filter of one pass: worn gear hidden; SR with 分类 专用 only, so
-    nothing but exclusives can show (Leo 2026-10-11 「分類 點選專用 就不會拆到
-    其他裝了」); R with no 分类."""
+    nothing but exclusives can show (Leo 2026-10-11 「分类 点选专用 就不会拆到
+    其他装了」); R with no 分类."""
     return {"grade": grade, "worn": False, "categories": ["专用"] if grade == "SR" else []}
 
 
@@ -466,12 +466,12 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         if original_filter is None:
             if self._filter_menu_open() and not self._close_filter_menu(changed=False):
                 return self._claim_fail("关闭背包筛选")
-            # Leo 2026-10-11 「識別不到的話也要有替代方案」: the grid labels.
+            # Leo 2026-10-11 「识别不到的话也要有替代方案」: the grid labels.
             self.log_info(f"{LABEL}：没读清楚背包筛选，改看背包最前面几格的稀有度。")
         original_sort = self._switch_to_newest_first()
         if original_sort is None:
             # The filter shows R/SR whatever the sort; the player's sort is
-            # left as it is (Leo 「識別不到的話也要有替代方案」).
+            # left as it is (Leo 「识别不到的话也要有替代方案」).
             self.log_info(f"{LABEL}：排序没切成按获得时间，照背包现在的排序继续。")
         ok = True
         failed_stage = "强化分解"
@@ -541,7 +541,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
     def _items_left(self) -> int:
         """最多处理件数 is for the whole run: the 「!」 pass, the R / SR filter,
         the unfiltered fallback and the N item all count against it (Leo
-        2026-10-11 「不管你如何處理這些裝備，處理的件數都不可以超過設定裡面的件數」)."""
+        2026-10-11 「不管你如何处理这些装备，处理的件数都不可以超过设定里面的件数」)."""
         return self.__dict__.get("_items_left_this_run", self._items_cap())
 
     def _spend_items(self, count: int) -> None:
@@ -569,15 +569,15 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         if junk is None:
             return False, "识别装备", False
         if junk and colours_distorted:
-            self.log_info(f"{LABEL}：画面颜色异常，识别出 {len(junk)} 件烂装，未分解。")
-            self._junk_left = f"认出 {len(junk)} 件烂装，画面颜色异常没拆"
+            self.log_info(f"{LABEL}：画面颜色异常，识别出 {len(junk)} 件低星装备，未分解。")
+            self._junk_left = f"识别出 {len(junk)} 件低星装备，画面颜色异常未分解"
             return True, "", False
         if junk:
             done = self._enhance_and_dismantle(junk, frame)
             if done is None:
                 # Cancelled before enhancing: go on, and say why.
                 why = self.__dict__.pop("_dialog_cancel_reason", None) or "一键强化没选成"
-                self._junk_left = f"认出 {len(junk)} 件烂装，{why}，没拆"
+                self._junk_left = f"识别出 {len(junk)} 件低星装备，{why}，未分解"
                 return True, "", False
             if not done:
                 return False, "强化分解", False
@@ -587,7 +587,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
     def _dismantle_new_marked(self, stars, colours_distorted) -> tuple[bool, str, bool]:
         """Right after 抽抽乐 (Leo 2026-10-11): only the items with the yellow
         「!」, the bag's filter and sort as the player left them.  Fresh gear
-        is always first in the bag (Leo 「它一定會在最前面」), so read from the
+        is always first in the bag (Leo 「它一定会在最前面」), so read from the
         top-left and stop at the first cell without 「!」.  Each is
         judged by its grid label as without a filter: R dismantled, SR opened
         (3★/4★ exclusive only), UR and the rest never touched."""
@@ -616,7 +616,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
             # 一键日常 showed 完成 with nothing dismantled (player 2026-10-13).
             self._spend_items(len(cells))
         elif result[0]:
-            # Leo 2026-10-13 「如果真的有這種情況 報表要寫」.
+            # Leo 2026-10-13 「如果真的有这种情况 报表要写」.
             note = new_items_kept_note(
                 len(cells),
                 self.__dict__.get("_kept_reasons", []),
@@ -643,7 +643,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         self, stars: dict[str, int], original_filter: dict, colours_distorted: bool
     ) -> tuple[bool, str, bool]:
         """Filter R, then SR with 分类 专用 (worn gear hidden), and judge the first
-        最多处理件数 items in all (Leo 2026-10-11 「篩選 r sr 出來」「五件那就
+        最多处理件数 items in all (Leo 2026-10-11 「筛选 r sr 出来」「五件那就
         只看前五件」).  Returns (ok, failed stage, dismantled any)."""
         left = self._items_left()
         dismantled = False
@@ -675,8 +675,8 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
     def _set_grade_filter(self, grade: str) -> bool:
         """The grade's filter; when its 分类 cannot be confirmed (two taps, no
         visible change), the grade alone: SR is still opened one by one and
-        only a 3★/4★ character exclusive dismantled (Leo 「你不會又點一次沒點到
-        或者 沒辨識到 又整個失敗吧」)."""
+        only a 3★/4★ character exclusive dismantled (Leo 「你不会又点一次没点到
+        或者 没辨识到 又整个失败吧」)."""
         wanted = filter_for(grade)
         if self._set_bag_filter(wanted):
             return True
@@ -694,14 +694,14 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
     def _dismantle_crafted_n(self) -> bool:
         """No junk dismantled today: craft one N item, enhance and dismantle it,
         as the weekly 制作装备 does, so the daily 装备分解 mission is done (Leo
-        2026-10-11 「沒有解到 就去像週常那樣 做一件n裝 強化後分解」)."""
+        2026-10-11 「没有解到 就去像周常那样 做一件n装 强化后分解」)."""
         self.info_set("当前阶段", "制作 N 装备分解")
         # A batch cancelled in 强化设置 is not "no junk": say what stopped it
         # (player 2026-11-29 read 「没有分解到烂装」 with junk on screen).
         left = self.__dict__.get("_junk_left", "")
         why = f"（{left}）" if left else ""
         self.log_info(
-            f"{LABEL}：这次没有分解到烂装{why}，做一件 N 装备强化后分解（每日任务「装备分解」）。"
+            f"{LABEL}：这次没有分解到低星装备{why}，做一件 N 装备强化后分解（每日任务「装备分解」）。"
         )
         if not self._open_craft_page():
             return False
@@ -1248,9 +1248,9 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
                 self._kept_reasons.append(shown or "稀有度认不出")
                 continue
             if wanted not in OPENED_GRADES or five_star_sr:
-                # R is junk off the grid (Leo 2026-10-11 「r不點開」); SR too
+                # R is junk off the grid (Leo 2026-10-11 「r不点开」); SR too
                 # with 5★ let go (Leo 2026-10-15 「我的意思就是你直接拆sr」).
-                report.append(f"{where}:烂装[格子{wanted}]")
+                report.append(f"{where}:可分解[格子{wanted}]")
                 junk.append((row, column))
                 continue
             # A stale popup (swallowed close) would make the next click hit
@@ -1296,7 +1296,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
                         if again is not None
                         else (False, "第二次没读到详情")
                     )
-            report.append(f"{label}:{'烂装' if verdict else '保留'}[{reason}]")
+            report.append(f"{label}:{'可分解' if verdict else '保留'}[{reason}]")
             if verdict:
                 junk.append((row, column))
             else:
@@ -1311,7 +1311,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
 
     def _close_detail(self) -> bool:
         """Close the item popup: its ✕ where this popup has it, then a tap on
-        blank space (Leo 2026-10-12 「點空白處也可以關」), then Esc."""
+        blank space (Leo 2026-10-12 「点空白处也可以关」), then Esc."""
 
         def press_close() -> None:
             frame = self.capture_frame()
@@ -1328,7 +1328,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
                 "点空白处关闭装备详情",
                 lambda: self._click_reference(*DETAIL_BLANK_TAP_POINT, after_sleep=1.0),
             ),
-            # Leo 2026-10-12 「關不掉 就按ESC做備案」.
+            # Leo 2026-10-12 「关不掉 就按ESC做备案」.
             ("按 Esc 关闭装备详情", lambda: self.tap_escape(after_sleep=1.0)),
         ):
             if self.press_and_confirm(
@@ -1414,7 +1414,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         self, cells: list[tuple[int, int]], classified_frame
     ) -> bool | None:
         """True: dismantled.  None: nothing enhanced and back on the bag, so
-        the run goes on (Leo 「你不會又點一次沒點到 或者 沒辨識到 又整個失敗吧」).
+        the run goes on (Leo 「你不会又点一次没点到 或者 没辨识到 又整个失败吧」).
         False: the screen is not known any more."""
         for attempt in range(SELECTION_ATTEMPTS):
             picked = self._pick_selection(cells, classified_frame, slow=attempt > 0)

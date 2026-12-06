@@ -1,5 +1,5 @@
-"""The stuck-screen watch (Leo 2026-10-13 「點擊沒反應 或者辨識不到卡住 那就回主頁
-可以的話就重試沒辦法就下一步」「不要整個卡死」)."""
+"""The stuck-screen watch (Leo 2026-10-13 「点击没反应 或者辨识不到卡住 那就回主页
+可以的话就重试没办法就下一步」「不要整个卡死」)."""
 
 import unittest
 from types import SimpleNamespace
@@ -71,7 +71,7 @@ class FrozenWatchTest(unittest.TestCase):
         watch.look(frame, later + FROZEN_SCREEN_SECONDS - 1)
 
     def test_a_recognised_target_starts_the_count_over(self):
-        # Leo 2026-10-15 「10秒是卡死 或者辨識不到」: a still page being read is
+        # Leo 2026-10-15 「10秒是卡死 或者辨识不到」: a still page being read is
         # not stuck (a slow 1080p PC read the buy page for over 10 s).
         watch = FrozenWatch()
         frame = _screen()
@@ -91,7 +91,7 @@ class FrozenWatchTest(unittest.TestCase):
 
 
 class LoadingWordsHoldTest(unittest.TestCase):
-    """Leo 2026-10-18 「有人電腦比較卡」: a still loading screen that is not
+    """Leo 2026-10-18 「有人电脑比较卡」: a still loading screen that is not
     black is waited for like the black one."""
 
     def test_loading_words(self):
@@ -229,7 +229,7 @@ class RunWatchedTest(unittest.TestCase):
 
 
 class StuckStepAndEscapeTest(unittest.TestCase):
-    """Leo 2026-10-14 「一直沒有識別到那就按esc 而且要跟用戶說明是哪裡卡住觸發了這個」."""
+    """Leo 2026-10-14 「一直没有识别到那就按esc 而且要跟用户说明是哪里卡住触发了这个」."""
 
     def _task(self, step="点击快速切换按钮"):
         task = RunWatchedTest._task(self, retry=False)
@@ -338,7 +338,7 @@ class ProgressWaitTest(unittest.TestCase):
 
 
 class ChangedByPressTest(unittest.TestCase):
-    """Leo 2026-10-19 「記得我說的10秒是什麼狀況」「可以20秒」: 10 s is for a press
+    """Leo 2026-10-19 「记得我说的10秒是什么状况」「可以20秒」: 10 s is for a press
     that did nothing; a screen the press changed is loading, whatever it
     looks like (the 2K clone's bright 「FANTASIA SQUARE」 splash, cut at 10 s)."""
 
@@ -402,7 +402,7 @@ class ChangedByPressTest(unittest.TestCase):
 
 
 class PressedButStillTest(unittest.TestCase):
-    """Leo 2026-11-05 「一直在按、但一直沒到下一個畫面也算卡住」."""
+    """Leo 2026-11-05 「一直在按、但一直没到下一个画面也算卡住」."""
 
     def setUp(self):
         from src.utils.frozen_screen import PRESSED_STILL_SECONDS

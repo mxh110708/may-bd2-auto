@@ -1,5 +1,5 @@
-"""「確認在哪張圖」 for every card and every map (Leo 2026-11-05 「你要有系統性
-方案性的方式確認」「你不要一個地方沒辨識到就出錯 明明有很多方法」).
+"""「确认在哪张图」 for every card and every map (Leo 2026-11-05 「你要有系统性
+方案性的方式确认」「你不要一个地方没辨识到就出错 明明有很多方法」).
 
 Player v0.2.31 2560x1440: 第18章's town check after the 艾琳 trip failed and
 the card was skipped.  The shared reading (`_position_key_in_read`) must:

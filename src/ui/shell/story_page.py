@@ -1,18 +1,18 @@
 """推主线: one switch that turns the main-story state on or off.
 
-Leo 2026-11-06: 「這是一個狀態」 (src/tasks/MainStoryTask.py), 「放側邊欄」,
-and while it is on 「浮在遊戲上的小條」 (the game status bar, shown for it
-whatever 设置 says) carries its 停止.  「也要提醒用戶」: turning it on first
+Leo 2026-11-06: 「这是一个状态」 (src/tasks/MainStoryTask.py), 「放侧边栏」,
+and while it is on 「浮在游戏上的小条」 (the game status bar, shown for it
+whatever 设置 says) carries its 停止.  「也要提醒用户」: turning it on first
 shows what it does and that the player's keyboard and mouse do not stop it.
-Leo 2026-11-07 「介面特色用有質感的卡片 shadcn」: the mockup he saw
-(/mnt/project-files/main-story-ui/推主線頁-卡片-v1.png): a hero card with the
+Leo 2026-11-07 「介面特色用有质感的卡片 shadcn」: the mockup he saw
+(/mnt/project-files/main-story-ui/推主线页-卡片-v1.png): a hero card with the
 switch on its right, four 它会做 cards with their key (the one at work lights
 up), four 要知道 cards.
-Leo 2026-11-17 「桌面分身也要可以跑劇情」: 「在桌面分身跑」 under the switch, the
+Leo 2026-11-17 「桌面分身也要可以跑剧情」: 「在桌面分身跑」 under the switch, the
 same start as 首页's (that one only ran 一键日常); a run in the clone shows
 here and 停止 here stops it.
-Leo 2026-12-03 「提示音要在推劇情設定頁讓用戶試聽 調音量」「卡片一樣要可以隱藏 然後
-設定裡可以開回來」: 「需要你时」 holds the call's volume with 试听 and the
+Leo 2026-12-03 「提示音要在推剧情设定页让用户试听 调音量」「卡片一样要可以隐藏 然后
+设定里可以开回来」: 「需要你时」 holds the call's volume with 试听 and the
 「需要你」 card's switch (src/utils/player_call.py).
 """
 
@@ -40,7 +40,7 @@ DOES = (
     ("map", "E", "自动寻路", "跟随主线指引前往下一目标", ("主线引导", "自动移动中")),
     ("message-square", "F · Enter", "互动与对话", "仅在对话界面自动继续", ("按 F 互动", "对话")),
 )
-# 「也要提醒用戶」: shown on the page and again before it turns on.
+# 「也要提醒用户」: shown on the page and again before it turns on.
 NOTES = (
     ("swords", "战斗需手动", "超过 10 秒未开战会自动点一次自动；战败后将等待你重试"),
     ("hand", "手动环节提醒", "遇到需手动操作的步骤会自动等待，完成后继续推进"),
@@ -103,7 +103,7 @@ class OutlinedCard(Card):
 
 class HeroCard(Card):
     """A page's one big card with a soft violet wash from the top left (Leo
-    2026-12-04 「介面可以有點設計感嗎 也不需要那麼多小字」, 「可以看一些組件」:
+    2026-12-04 「介面可以有点设计感吗 也不需要那么多小字」, 「可以看一些组件」:
     the hero block of the admin/SaaS kits he pointed at; one accent colour)."""
 
     def paintEvent(self, event):
@@ -154,7 +154,7 @@ class SmallCard(OutlinedCard):
 
 class FeatureCard(Card):
     """One thing it does on one line: tile, title, key chip; the line is its
-    hover hint (Leo 2026-12-04 「不需要那麼多小字」)."""
+    hover hint (Leo 2026-12-04 「不需要那么多小字」)."""
 
     def __init__(self, icon_name: str, key: str, title: str, line: str):
         super().__init__()
@@ -195,7 +195,7 @@ class NoteCard(OutlinedCard):
 
 
 class BarCard(OutlinedCard):
-    """「過劇情功能的懸浮視窗可以隱藏嗎」 (Leo 2026-11-17): the capsule on the game
+    """「过剧情功能的悬浮视窗可以隐藏吗」 (Leo 2026-11-17): the capsule on the game
     shows or not.  The capsule's own eye turns this off; here it comes back."""
 
     def __init__(self, key: str = game_status_bar.STORY_KEY):
@@ -239,7 +239,7 @@ class BarCard(OutlinedCard):
 
 
 class StallCard(OutlinedCard):
-    """Leo 2026-12-03 「1分鐘開放讓用戶設定30秒到2分鐘」: how long without
+    """Leo 2026-12-03 「1分钟开放让用户设定30秒到2分钟」: how long without
     progress before 推剧情 calls (a battle stays at 3 minutes)."""
 
     def __init__(self):
@@ -265,7 +265,7 @@ class StallCard(OutlinedCard):
 
 
 class CallSoundCard(OutlinedCard):
-    """「讓用戶試聽 調音量」「要不要聲音」: the sound a call plays."""
+    """「让用户试听 调音量」「要不要声音」: the sound a call plays."""
 
     def __init__(self):
         super().__init__()
@@ -317,7 +317,7 @@ class CallSoundCard(OutlinedCard):
 
 
 class CallCardCard(OutlinedCard):
-    """「卡片一樣要可以隱藏 然後設定裡可以開回來」: the card's 「不再跳出」 turns it
+    """「卡片一样要可以隐藏 然后设定里可以开回来」: the card's 「不再跳出」 turns it
     off; here it comes back."""
 
     def __init__(self):
@@ -367,7 +367,7 @@ def _grid(cards, columns: int) -> QWidget:
 
 
 class StartReminder(Floating):
-    """「也要提醒用戶」: what changes while 推主线 is on, then 开启 / 取消."""
+    """「也要提醒用户」: what changes while 推主线 is on, then 开启 / 取消."""
 
     PANEL_WIDTH = 460 - 2 * Panel.SHADOW
     MARGIN = 64
@@ -420,7 +420,7 @@ class StoryPage(Page):
         super().__init__("shellStory", "推剧情", "", parent)
         self.set_sub("选择目标卡带后开启，自动推进剧情")
 
-        # Leo 2026-12-04 「過劇情也一樣 要改 不好看」「也不需要那麼多小字」:
+        # Leo 2026-12-04 「过剧情也一样 要改 不好看」「也不需要那么多小字」:
         # one hero, one-line cards, the explanations in hover hints.
         hero = HeroCard()
         row = hbox(hero, (26, 22, 26, 22), 16)

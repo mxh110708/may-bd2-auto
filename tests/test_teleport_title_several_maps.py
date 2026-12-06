@@ -201,7 +201,7 @@ class CloseNameTest(unittest.TestCase):
         # is none of 商场4/3/2楼.
         self.assertIsNone(self._is("安全 凯那尔工业2楼", 0, CARD_BY_ID["Q_cp7"]))
         # Other maps with a neighbour of nearly the same name (Leo 2026-11-04
-        # 「其他地圖有沒有類似的設計缺陷」): 左侧/右侧回廊, 第一/第四记忆空间, and
+        # 「其他地图有没有类似的设计缺陷」): 左侧/右侧回廊, 第一/第四记忆空间, and
         # 童话镇旅馆 that holds the whole name 童话镇.
         others = (
             ("Q_sp14", 1, "战斗Ⅲ 剑之神殿右侧回廊"),

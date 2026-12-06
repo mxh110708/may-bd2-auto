@@ -22,9 +22,9 @@ violet one.  再抽一次 and 确定结果/购买 sit bottom right.
 - Costume: the face is the costume's own art, the same picture as the
   tool's character list (fiend_hunt/data/costumes, souseha).  On Leo's two
   frames all 20 cards matched their costume at 0.89-0.99 while the next
-  best costume reached 0.70 at most (傑登 漫畫研究社 vs 美少女信奉者), with
+  best costume reached 0.70 at most (杰登 漫画研究社 vs 美少女信奉者), with
   the portrait at 380 px on a 1440 p game (285 px at 1080p).
-  Leo 「辨識速度要快，服裝辨識可以嚴謹一點」: every look only scores the
+  Leo 「辨识速度要快，服装辨识可以严谨一点」: every look only scores the
   costumes the player wants (fast); a card that passes is then scored
   against every costume of the list and must win clearly (strict).
 """

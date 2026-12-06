@@ -267,15 +267,15 @@ class OcrUtilsTest(unittest.TestCase):
             2,
         )
         self.assertEqual(
-            keyword_match_count("取消 一鍵獲得", ("一键获得", "取消")),
+            keyword_match_count("取消 一键获得", ("一键获得", "取消")),
             1,
         )
         self.assertEqual(
-            keyword_match_count("餐廳營業额現狀", ("餐厅营业额现状",)),
+            keyword_match_count("餐厅营业额现状", ("餐厅营业额现状",)),
             0,
         )
         self.assertEqual(
-            keyword_match_count("一键獲得", ("一键获得",)),
+            keyword_match_count("一键获得", ("一键获得",)),
             0,
         )
 

@@ -1,5 +1,5 @@
-"""快速狩猎 through 每日结算 (game update 2026-12-03, Leo 「先點三條線 看數字
-然後選好下面一鍵進行」, 「難度要讓用戶選 預設都極難」).
+"""快速狩猎 through 每日结算 (game update 2026-12-03, Leo 「先点三条线 看数字
+然后选好下面一键进行」, 「难度要让用户选 预设都极难」).
 
 Frames: Leo's 解放版 简中 4K client, 12-03 (kept at 1280x720 here, so every
 pixel check also runs through the resize).  OCR reads: the same frames read
@@ -20,7 +20,6 @@ from src.tasks.quick_hunt import (
     QUICK_HUNT_DIFFICULTY_KEYS,
     QuickHuntConfigMixin,
 )
-from src.utils import game_text
 
 FIXTURES = Path(__file__).parent / "fixtures" / "daily_settle"
 
@@ -33,7 +32,7 @@ def frame(name):
 
 def read(rows, traditional=False):
     return [
-        SimpleNamespace(name=game_text.to_tool_text(text, traditional), x=x, y=y, width=w, height=h)
+        SimpleNamespace(name=text, x=x, y=y, width=w, height=h)
         for text, x, y, w, h in rows
     ]
 
@@ -63,29 +62,29 @@ BEFORE_CN = [
 ]
 # The same rows as the 繁中 client words them.
 BEFORE_TW = [
-    ("狩獵場", 257, 116, 148, 34),
-    ("9.守山人休息處・中游", 255, 160, 197, 28),
-    ("哥布林遺跡", 293, 238, 159, 28),
-    ("史萊姆王國", 292, 357, 158, 28),
-    ("聖石洞穴", 253, 476, 177, 35),
-    ("火之洞穴・極難", 255, 521, 140, 28),
-    ("Lv.30 餐廳營業額現狀", 258, 599, 312, 28),
+    ("狩猎场", 257, 116, 148, 34),
+    ("9.守山人休息处・中游", 255, 160, 197, 28),
+    ("哥布林遗迹", 293, 238, 159, 28),
+    ("史莱姆王国", 292, 357, 158, 28),
+    ("圣石洞穴", 253, 476, 177, 35),
+    ("火之洞穴・极难", 255, 521, 140, 28),
+    ("Lv.30 餐厅营业额现状", 258, 599, 312, 28),
 ]
 # Leo's new account, 繁中 原版 12-03 (2000x1125 frame scaled to 1920x1080):
-# the locked rows sit under 任务奖励, each with its 「…後可解鎖」 line.
+# the locked rows sit under 任务奖励, each with its 「…后可解锁」 line.
 NEW_ACCOUNT_TW = [
-    ("狩獵場", 298, 121, 72, 30),
-    ("1.野豬洞穴·普通", 262, 162, 158, 25),
+    ("狩猎场", 298, 121, 72, 30),
+    ("1.野猪洞穴·普通", 262, 162, 158, 25),
     ("0次", 1334, 120, 33, 26),
-    ("免費抽抽樂－服裝", 300, 239, 192, 30),
-    ("免費抽抽樂－裝備", 300, 359, 192, 30),
-    ("遊戲內容獎勵", 300, 479, 144, 30),
-    ("任務獎勵", 300, 599, 96, 30),
-    ("哥布林遺跡", 300, 719, 120, 30),
-    ("完成冒險航線遊戲卡帶所有主線任務後可解鎖。", 260, 763, 410, 25),
-    ("史萊姆王國", 300, 839, 120, 30),
-    ("完成冒險航線遊戲卡帶所有主線任務後可解鎖。", 260, 883, 410, 25),
-    ("聖石洞穴", 300, 957, 96, 22),
+    ("免费抽抽乐－服装", 300, 239, 192, 30),
+    ("免费抽抽乐－装备", 300, 359, 192, 30),
+    ("游戏内容奖励", 300, 479, 144, 30),
+    ("任务奖励", 300, 599, 96, 30),
+    ("哥布林遗迹", 300, 719, 120, 30),
+    ("完成冒险航线游戏卡带所有主线任务后可解锁。", 260, 763, 410, 25),
+    ("史莱姆王国", 300, 839, 120, 30),
+    ("完成冒险航线游戏卡带所有主线任务后可解锁。", 260, 883, 410, 25),
+    ("圣石洞穴", 300, 957, 96, 22),
 ]
 STAGES_CN = [
     ("6.封印指定室", 638, 411, 121, 21),
@@ -189,7 +188,7 @@ class SettingsWindowTest(unittest.TestCase):
         self.assertEqual(sqh.difficulty_index("困难"), 1)
         self.assertEqual(sqh.difficulty_index("极难"), 2)
         self.assertEqual(sqh.difficulty_index(""), 2)  # unknown → default 极难
-        self.assertEqual(sqh.difficulty_index("困難"), 2)
+        self.assertEqual(sqh.difficulty_index("困难"), 2)
 
 
 class DifficultyConfigTest(unittest.TestCase):
@@ -285,7 +284,7 @@ class PageFlowTest(unittest.TestCase):
         self.assertEqual(flow.calls[-1], ("one_click", ("狩猎场", "圣石洞穴")))
 
     def test_nothing_to_hunt_still_one_click(self):
-        # Leo 12-03 「你一開始就要按一鍵進行」: it also settles 收菜, 任务奖励
+        # Leo 12-03 「你一开始就要按一键进行」: it also settles 收菜, 任务奖励
         # and 游戏内容奖励, so it is pressed with no hunt too.
         flow = FakeFlow({}, {"哥布林遗迹": True}, {})
         self.assertTrue(flow._settle_quick_hunt_on_page())
@@ -322,9 +321,8 @@ class PageFlowTest(unittest.TestCase):
 
     def test_locked_rows_on_the_simplified_client_too(self):
         # The same page on 简中 (独立客户端): 「…后可解锁。」 under the title.
-        from src.ui.traditional import to_simplified
 
-        rows = [(to_simplified(text), *box) for text, *box in NEW_ACCOUNT_TW]
+        rows = [(text, *box) for text, *box in NEW_ACCOUNT_TW]
         self.assertTrue(any("后可解锁" in text for text, *_box in rows))
         boxes = read(rows, traditional=False)
         titles = sqh.hunt_row_titles(boxes)

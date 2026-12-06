@@ -518,7 +518,7 @@ class ReplayFightTest(unittest.TestCase):
 
     def test_every_saved_burst_is_set_when_only_the_summons_card_is_checked(self):
         # The costume order sets the characters' skills, not their 爆发:
-        # 只看召唤物 without them dealt 151.0億 against 250.5億 (2K PC 2026-10-01).
+        # 只看召唤物 without them dealt 151.0亿 against 250.5亿 (2K PC 2026-10-01).
         characters = [unit for unit in SUMMON_ORDER if unit != SUMMON]
         teams = {1: {"cells": dict(SUMMON_CELLS), "order": list(SUMMON_ORDER)}}
         skills = {"帕莱特": "技能1", SUMMON: "技能1"}
@@ -1149,7 +1149,7 @@ class ScreenshotCardsTest(unittest.TestCase):
         self.assertIn(f"第 1 回合：{SUMMON} 一次换成 技能3，跟存档截图一样了", lines)
 
     def test_card_and_burst_are_fixed_in_one_selection_then_looked_at_once(self):
-        # Leo 2026-10-01 "調速度": no clear and look between units.
+        # Leo 2026-10-01 "调速度": no clear and look between units.
         class Chained(self.OneGo):
             cleared = 0
 
@@ -1206,7 +1206,7 @@ class ScreenshotCardsTest(unittest.TestCase):
         self.assertEqual([(1, SUMMON)], battle.looks)
 
     def test_characters_that_differ_are_only_logged_when_asked(self):
-        # Leo 2026-10-01: 只看召唤物 dealt 151億 against the save's 250億;
+        # Leo 2026-10-01: 只看召唤物 dealt 151亿 against the save's 250亿;
         # log where the characters' cards and 爆发 part from the save.
         battle, record = self.summon_battle({1: "技能1", 3: "技能1"}, {1: "技能1", 3: "技能1"})
         other, steady = (unit for unit in self.CHARACTERS[:2])

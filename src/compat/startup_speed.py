@@ -1,5 +1,5 @@
-"""Build ok's old pages faster when the tool opens (Leo 2026-11-17 「啟動工具的
-速度可不可以再快一點」).
+"""Build ok's old pages faster when the tool opens (Leo 2026-11-17 「启动工具的
+速度可不可以再快一点」).
 
 Measured on Leo's 4K PC (copy of v0.3.22, nothing else running): ok's main
 window took 4.0 s and YES-BD2's own pages 2.0 s more.  Two things made it slow,
@@ -145,7 +145,7 @@ def install_lazy_config_cards() -> None:
 
 def install_qss_cache() -> None:
     """qfluentwidgets reads and fills in the same .qss again for every widget
-    (Leo 2026-12-04 「腳本啟動速度可以再優化嗎」).
+    (Leo 2026-12-04 「脚本启动速度可以再优化吗」).
 
     Opening the window asked for a style sheet about 480 times, each time
     reading the file from Qt's resources and filling in the theme colours.

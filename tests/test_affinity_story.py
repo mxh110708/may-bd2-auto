@@ -1,10 +1,10 @@
 """亲密度：panel 故事 badge → watch the new episode (Leo 2026-12-03).
 
-「好感度右上角的筆記自動閱讀」, 「觸發時間只有打開該角色有剛好看到筆記處有紅色驚嘆號
-就把他解掉」.  Frames: 4K clone 繁中 2026-12-03 (diag/affinity-note-1203: 印鑑掠奪者
-盧班希亞 and 奇蹟聖誕 馬莫尼勒 with the badge, Episode.02 not watched; 引退的傳奇
-奧利維爾 故事 1/6 without one) and 2K clone 繁中 2026-11-25 (the story and its
-「跳過對話」 box, diag/affinity-story-1125).
+「好感度右上角的笔记自动阅读」, 「触发时间只有打开该角色有刚好看到笔记处有红色惊叹号
+就把他解掉」.  Frames: 4K clone 繁中 2026-12-03 (diag/affinity-note-1203: 印鉴掠夺者
+卢班希亚 and 奇迹圣诞 马莫尼勒 with the badge, Episode.02 not watched; 引退的传奇
+奥利维尔 故事 1/6 without one) and 2K clone 繁中 2026-11-25 (the story and its
+「跳过对话」 box, diag/affinity-story-1125).
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from tests.test_affinity_talk import box, real_reference_boxes
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "affinity"
 BADGED = ("story_panel_badge_tw_1080p", "story_panel_badge_red_dress_tw_1080p")
-# 海洋先鋒 6/6 watched; 沙漠之刺 with red art near the polaroid.
+# 海洋先锋 6/6 watched; 沙漠之刺 with red art near the polaroid.
 CLEAN = ("story_panel_watched_tw_1080p", "story_panel_red_art_tw_1080p")
 
 
@@ -35,11 +35,10 @@ def frame(name: str, size=(1920, 1080)):
 
 def tool_boxes(name: str, roi):
     """OCR as the task sees it on the 繁中 client (traditional → its 简中 words)."""
-    from src.utils.game_text import to_tool_text
 
     found = real_reference_boxes(FIXTURES / f"{name}.jpg", roi)
     for item in found:
-        item.name = to_tool_text(item.name, True)
+        item.name = item.name
     return found
 
 
@@ -79,7 +78,7 @@ class PopupTest(unittest.TestCase):
         self.assertAlmostEqual(y, 414, delta=4)
 
     def test_locked_rows_have_no_badge(self):
-        # 奧利維爾 故事 1/6: Episode.02 waits for LV.3, its grey 播放 still reads.
+        # 奥利维尔 故事 1/6: Episode.02 waits for LV.3, its grey 播放 still reads.
         name = "story_popup_locked_tw_1080p"
         self.assertEqual(story.popup_badges(frame(name)), [])
         self.assertIn("播放", text(tool_boxes(name, story.POPUP_BADGE_ROI)))
@@ -111,7 +110,7 @@ class PopupTest(unittest.TestCase):
 
 
 class RewardTest(unittest.TestCase):
-    """First watch (4K clone 2026-12-04): 「REWARD / 獲得1種」 + 钻石 80 over the
+    """First watch (4K clone 2026-12-04): 「REWARD / 获得1种」 + 钻石 80 over the
     popup, whose 「故事」 title still shows: read before the popup."""
 
     def reads(self, name):

@@ -95,15 +95,15 @@ class DailyBatchTaskTest(unittest.TestCase):
         executor = SimpleNamespace(scene=None)
         task = DailyBatchTask(executor, SimpleNamespace())
         expected = [
-            # Leo 2026-12-03 「每日結算先好了 而且你怎麼又把爛裝分解排在抽抽樂
-            # 前面」: the 每日结算 card first, its gear there for 爛装 later;
+            # Leo 2026-12-03 「每日结算先好了 而且你怎么又把烂装分解排在抽抽乐
+            # 前面」: the 每日结算 card first, its gear there for 烂装 later;
             # its 任务奖励 waits for the end so every mission is claimed.
-            # Leo 12-03 「點一鍵進行 也會抽抽樂 所以抽抽樂也可以移除了」: no
+            # Leo 12-03 「点一键进行 也会抽抽乐 所以抽抽乐也可以移除了」: no
             # 免费抽抽乐 item, 快速狩猎's 一键进行 does it.
             "快速狩猎",
             # 2026-12-03 game update: 每日结算's 游戏内容奖励 gives the
             # 女神像 reward, so the square walk left the daily run; 一键进行
-            # does 收菜/常客 too (Leo 「公會酒館 常客 已經可以都拿掉了」):
+            # does 收菜/常客 too (Leo 「公会酒馆 常客 已经可以都拿掉了」):
             # 公会签到 only, no 常客圣石 item.
             "公会、小屋、酒馆",
             "自动PVP",
@@ -115,8 +115,8 @@ class DailyBatchTaskTest(unittest.TestCase):
             # weekly missions, so both are gone.
             "末日之书",
             "低星装备强化分解",
-            # Leo 2026-12-03 「現在不需要每日精煉了」 took it out; 12-04
-            # 「然後把每日煉製加回來」: back after 爛装.
+            # Leo 2026-12-03 「现在不需要每日精炼了」 took it out; 12-04
+            # 「然后把每日炼制加回来」: back after 烂装.
             "每日精炼一次",
             "制作装备",
             "亲密度谈心",
@@ -205,7 +205,7 @@ class DailyBatchTaskTest(unittest.TestCase):
         self.assertNotIn("启用", task.config_type)
 
     def test_a_scheduled_slots_own_items_run_and_the_ticks_stay(self):
-        # Leo 2026-10-29 「也要選擇該時段進行的任務」.
+        # Leo 2026-10-29 「也要选择该时段进行的任务」.
         from src.utils import scheduled_start
 
         class First:
@@ -233,7 +233,7 @@ class DailyBatchTaskTest(unittest.TestCase):
         self.assertEqual([("first", True)], calls)
 
     def test_a_scheduled_slots_own_settings_apply_to_that_run_only(self):
-        # Leo 2026-10-29 「鏡中之戰也可以選倍數那些」.
+        # Leo 2026-10-29 「镜中之战也可以选倍数那些」.
         from src.utils import scheduled_start
 
         class First:
@@ -676,7 +676,7 @@ class DailyBatchTaskTest(unittest.TestCase):
         )
 
     def test_child_that_found_its_chore_already_done_is_listed_as_skipped(self):
-        # Leo 2026-10-28: the wish made by hand earlier → 「應該判定已跳過 已完成就好」.
+        # Leo 2026-10-28: the wish made by hand earlier → 「应该判定已跳过 已完成就好」.
         class Goddess:
             pass
 
@@ -1260,7 +1260,7 @@ class DailyBatchTaskTest(unittest.TestCase):
         close.assert_not_called()
 
     def test_close_game_always_also_when_the_tool_hits_an_error(self):
-        """Leo 2026-11-02 「跑程式失敗」: the run breaking off on an error."""
+        """Leo 2026-11-02 「跑程式失败」: the run breaking off on an error."""
 
         def breaks(task):
             def fail(_mode):
@@ -1962,7 +1962,7 @@ class CrashRestartTest(unittest.TestCase):
 
 
 class JunkAfterGachaFlagTest(unittest.TestCase):
-    """Leo 2026-10-11: 爛装强化分解 after a finished 免费抽抽乐 (earlier in the
+    """Leo 2026-10-11: 烂装强化分解 after a finished 免费抽抽乐 (earlier in the
     same run; since 12-03 快速狩猎's 一键进行 does it) looks at the yellow
     「!」 items first; otherwise it goes straight to the filter."""
 
@@ -1990,11 +1990,11 @@ class JunkAfterGachaFlagTest(unittest.TestCase):
         tasks = {
             QuickHuntTask: Child("快速狩猎", gacha_ok),
             PVPTask: Child("镜中之战", True),
-            JunkGearTask: Child("爛装", True),
+            JunkGearTask: Child("低星装备", True),
         }
         task = object.__new__(DailyBatchTask)
         # 2026-12-03: the 每日结算 card (抽抽乐 in it) runs first and the
-        # battles come before 爛装, so 抽抽乐 is no longer right before it.
+        # battles come before 烂装, so 抽抽乐 is no longer right before it.
         task.child_tasks = (
             DailyBatchChild("快速狩猎", QuickHuntTask),
             DailyBatchChild("自动PVP", PVPTask),
@@ -2027,10 +2027,10 @@ class JunkAfterGachaFlagTest(unittest.TestCase):
         return dict(seen)
 
     def test_after_a_finished_gacha_earlier_in_the_run(self):
-        self.assertIs(True, self._run()["爛装"])
+        self.assertIs(True, self._run()["低星装备"])
 
     def test_gacha_not_ticked(self):
-        self.assertIs(False, self._run(gacha_on=False)["爛装"])
+        self.assertIs(False, self._run(gacha_on=False)["低星装备"])
 
     def test_gacha_failed(self):
-        self.assertIs(False, self._run(gacha_ok=False)["爛装"])
+        self.assertIs(False, self._run(gacha_ok=False)["低星装备"])

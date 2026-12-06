@@ -470,7 +470,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         )
         if "browndust" in loading_text:
             return ScreenState.LOADING
-        # The game has more than one loading screen (Leo 2026-11-05 「還有轉圈圈
+        # The game has more than one loading screen (Leo 2026-11-05 「还有转圈圈
         # 不能一言堂」); any of these is one, beside the logo above (4K PC
         # clone 1080p, 2026-11-05, every saved loading frame sorted):
         # - a scene picture with the loading ring and its percent bottom
@@ -637,7 +637,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
     def wait_state(self, wanted: set[ScreenState], timeout: float) -> ScreenState:
         end_at = monotonic() + max(0.0, timeout)
         # A full-length wait spans a loading screen: a load wait (Leo
-        # 2026-10-15 「你單純等載入怎麼可以改成只等10秒」).  A shorter one is a
+        # 2026-10-15 「你单纯等载入怎么可以改成只等10秒」).  A shorter one is a
         # quick look and stays as given.
         wait = load_wait(monotonic(), timeout, before=scene_at_press(self.task)) if timeout >= STUCK_SECONDS else None
         last = ScreenState.UNKNOWN
@@ -692,7 +692,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         )
 
     def _loading_timeout(self) -> float:
-        # Leo 2026-10-15 「你單純等載入怎麼可以改成只等10秒」: a loading screen
+        # Leo 2026-10-15 「你单纯等载入怎么可以改成只等10秒」: a loading screen
         # gets at least LOADING_MAX_SECONDS; the saved setting only lengthens it.
         try:
             seconds = float(self.task.config.get("加载页面等待秒数", LOADING_MAX_SECONDS))
@@ -709,7 +709,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
     ) -> bool:
         end_at = monotonic() + max(0.0, timeout)
         # Leaving a field for home passes the loading screen: a full-length
-        # wait is a load wait (Leo 2026-10-15 「一定會超過10秒甚至15秒」).
+        # wait is a load wait (Leo 2026-10-15 「一定会超过10秒甚至15秒」).
         wait = load_wait(monotonic(), timeout, before=scene_at_press(self.task)) if timeout >= STUCK_SECONDS else None
         last_left_hits = 0
         last_p95 = 0.0

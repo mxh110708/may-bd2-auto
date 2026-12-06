@@ -1,7 +1,7 @@
 """The status bar on top of the game while a run is on (YES-BD2 #60).
 
-Leo 2026-10-28 「做一個執行中可以置頂在遊戲視窗的狀態欄 可以看現在進行中的狀態」
-and 「不要干擾到辨識和判定」.  The bar is drawn after mockup v2
+Leo 2026-10-28 「做一个执行中可以置顶在游戏视窗的状态栏 可以看现在进行中的状态」
+and 「不要干扰到辨识和判定」.  The bar is drawn after mockup v2
 (ui-mockups/ontop-status-1027/ingame-mockup.png): dark glass at the top
 middle of the game, under the currency row; the task and its step, the
 latest log line, the time so far, 第 N / M 项, a thin progress line.
@@ -62,8 +62,8 @@ WIDTH_RATIO = 0.36
 SHADOW = 14  # room around the card for its shadow
 
 RUN, PAUSE, STOP, DONE, FAIL = "run", "pause", "stop", "done", "fail"
-# 推主线 waiting for the player's own hands (Leo 2026-11-07 「要玩家手動時膠囊
-# 要稍微閃一下 且字體用不同顏色」).
+# 推主线 waiting for the player's own hands (Leo 2026-11-07 「要玩家手动时胶囊
+# 要稍微闪一下 且字体用不同颜色」).
 WAIT = "wait"
 WAIT_SAYS = "等你做完这一步"
 FLASH_MS = 1800  # three soft pulses when the wait starts
@@ -158,7 +158,7 @@ def running_status(
         count, progress = "", None
     clock = fmt_clock(now - started) if started else ""
     if getattr(child, "status_bar_plain", False):
-        # Leo 2026-11-07 「不要重複資訊 不要顯示參數」, mockup A: one line.
+        # Leo 2026-11-07 「不要重复资讯 不要显示参数」, mockup A: one line.
         if stopping:
             return Status(STOP, name, t("正在停止"), clock, icon=icon, compact=True)
         own = getattr(child, "status_bar_step", None)
@@ -189,17 +189,17 @@ def running_status(
 
 PREV, NEXT = "stage_prev", "stage_next"
 STEP_SLOT_CHARS = 11  # the longest step 推主线 says: 「商店或花费页面，已暂停」
-# The capsule's 置顶 (Leo 2026-11-07 「膠囊右邊多一個置頂的圖案」).
+# The capsule's 置顶 (Leo 2026-11-07 「胶囊右边多一个置顶的图案」).
 PIN = "pin"
 # The capsule's eye: hides it until the 推剧情 page shows it again (Leo
-# 2026-11-17 「過劇情功能的懸浮視窗可以隱藏嗎」).  Only the capsule goes: the
+# 2026-11-17 「过剧情功能的悬浮视窗可以隐藏吗」).  Only the capsule goes: the
 # state runs on, 停止 stays on the page and on its key.
 HIDE = "hide"
 
 
 def with_picker(status: Status, picker) -> Status:
-    """Paused on a task with a ``stage_picker`` (Leo 2026-10-28 「暫停後可以在
-    上面切換關卡」): the bar shows 「◀ 第 N 关 ▶」, the stage picked or the one
+    """Paused on a task with a ``stage_picker`` (Leo 2026-10-28 「暂停后可以在
+    上面切换关卡」): the bar shows 「◀ 第 N 关 ▶」, the stage picked or the one
     being played, with ✓ when it is cleared.  The picker has ``count``,
     ``current``, ``cleared`` (set of numbers), ``chosen`` (None: not
     changed) and ``pick(n)``; the task reads ``chosen`` when it goes on."""
@@ -231,8 +231,8 @@ def step_stage(picker, action: str) -> None:
 
 
 PIN_BUTTON = ((PIN, "置顶", ""), (HIDE, "隐藏", ""))
-# Steps too quick to be worth a word on the capsule (Leo 2026-11-07 「跳過對話
-# 跳過對話確認 膠囊不用顯示出來」, 「不要跳等鼠標停下」): it keeps saying the
+# Steps too quick to be worth a word on the capsule (Leo 2026-11-07 「跳过对话
+# 跳过对话确认 胶囊不用显示出来」, 「不要跳等鼠标停下」): it keeps saying the
 # step before them.
 QUIET_STEPS = ("跳过对话", "跳过对话确认", "等鼠标停下")
 _last_step: dict[int, str] = {}
@@ -248,7 +248,7 @@ def shown_step(task, step: str) -> str:
 
 
 def buttons(paused: bool, current: dict[str, str] | None = None) -> tuple[tuple[str, str, str], ...]:
-    """暂停/继续 and 停止, each with the key set in 设置 (Leo 2026-10-28: 「無」
+    """暂停/继续 and 停止, each with the key set in 设置 (Leo 2026-10-28: 「无」
     for a key turned off there)."""
     current = current or hotkeys.keys()
     return (
@@ -259,7 +259,7 @@ def buttons(paused: bool, current: dict[str, str] | None = None) -> tuple[tuple[
 
 def own_end_status(task, name: str, started: float | None, now: float) -> Status | None:
     """The end line of a task that words it itself (无限抽抽乐: 「抽取完成」 only
-    when it got what the player asked for, Leo 2026-12-04 「抽到想要的才顯示抽取
+    when it got what the player asked for, Leo 2026-12-04 「抽到想要的才显示抽取
     完成」); None = no end line, the bar just goes."""
     try:
         word = task.status_bar_end()
@@ -318,7 +318,7 @@ class StatusBar(QWidget):
     """The bar's own window: click-through, never focused, kept out of screenshots.
 
     Its buttons take a click only while the player's own mouse is on one
-    (Leo 2026-10-28 「要有滑鼠可以點的樣子」) and the tool is not pressing the
+    (Leo 2026-10-28 「要有滑鼠可以点的样子」) and the tool is not pressing the
     real mouse (``game_status_bar.hold_clicks``).  The tool's own clicks are
     posted to the game window and never pass through here.  No resting
     first: a player's quick press on ▶ came before the cursor had rested
@@ -353,8 +353,8 @@ class StatusBar(QWidget):
         self.status: Status | None = None
         self.px = 15
         self.native_ok: bool | None = None  # None: not tried yet
-        # 置顶 and the drag (Leo 2026-11-07 「膠囊要可以拖動」, 「取消置頂 就做個
-        # 小動畫提示膠囊回遊戲了」): the capsule sits ``offset`` away from its
+        # 置顶 and the drag (Leo 2026-11-07 「胶囊要可以拖动」, 「取消置顶 就做个
+        # 小动画提示胶囊回游戏了」): the capsule sits ``offset`` away from its
         # own spot over the game; while 置顶 it may sit anywhere, without it
         # it is kept on the game.
         self.pinned = game_status_bar.pinned()
@@ -555,7 +555,7 @@ class StatusBar(QWidget):
             self.move(target)
 
     def slide_to(self, target: QPoint) -> None:
-        """The little flight back onto the game (「做個小動畫提示膠囊回遊戲了」)."""
+        """The little flight back onto the game (「做个小动画提示胶囊回游戏了」)."""
         if self._slide is not None:
             self._slide.stop()
         slide = QPropertyAnimation(self, b"pos", self)
@@ -641,7 +641,7 @@ class StatusBar(QWidget):
             "right": round(5 * unit),
             "name": QFontMetrics(name_f).horizontalAdvance(status.title) + 1,
             # A fixed slot for the step and the clock, so the capsule keeps one
-            # length (Leo 2026-11-07 「膠囊不要一直改變長度」); a longer step is cut.
+            # length (Leo 2026-11-07 「胶囊不要一直改变长度」); a longer step is cut.
             "step": QFontMetrics(step_f).horizontalAdvance("国" * STEP_SLOT_CHARS) + 1,
             "clock": QFontMetrics(clock_f).horizontalAdvance("00:00:00" if len(status.clock) > 5 else "00:00") + 1,
             "buttons": buttons,
@@ -814,7 +814,7 @@ class StatusBar(QWidget):
 
         # Soft shadow under the card, then the glass: a little lighter at
         # the top, a faint tone-coloured glow from the left, a hairline of
-        # light along the top edge.  No outline (Leo 「裡面不要有框」).
+        # light along the top edge.  No outline (Leo 「里面不要有框」).
         painter.setPen(Qt.NoPen)
         for step in range(SHADOW, 0, -2):
             fade = 1 - step / SHADOW
@@ -919,7 +919,7 @@ class StatusBar(QWidget):
 
     def _paint_buttons(self, painter, font, row: QRectF) -> None:
         """Soft pills, no outline: the icon and the key set in 设置, no word
-        (Leo 2026-10-28 「暫停 停止 不用寫中文 用圖示即可」)."""
+        (Leo 2026-10-28 「暂停 停止 不用写中文 用图示即可」)."""
         self._button_rects = []
         key_font = QFont(font)
         key_font.setPixelSize(max(11, font.pixelSize() - 2))
@@ -960,7 +960,7 @@ class StatusBar(QWidget):
     def _paint_picker(self, painter, font, row: QRectF) -> None:
         """「‹ 第 N 关 已通关 ›」 right after 继续/停止, the same soft pill; each arrow
         is its own half and lights up like the buttons (Leo 2026-10-28: the
-        round lit arrow on its own at the far right 「看起來很怪」)."""
+        round lit arrow on its own at the far right 「看起来很怪」)."""
         shown, _count, cleared = self.status.picker
         word = tf("第 {n} 关", n=shown)
         word_w = QFontMetrics(font).horizontalAdvance(word)
@@ -1077,7 +1077,7 @@ def bar_spot_visible(hwnd: int) -> bool:
     """The strip of the game where the bar sits is not under another window.
 
     推主线 runs while the player uses other windows (Leo 2026-11-07 「就算被
-    蓋住也能繼續運行」, 「我剛有測試在副螢幕 用瀏覽器」): with the game
+    盖住也能继续运行」, 「我刚有测试在副萤幕 用浏览器」): with the game
     unfocused but in sight (a browser on the other screen) the bar stays, so
     its 暂停/停止 are at hand; with a window over that strip it goes, so it is
     never drawn over the player's browser.
@@ -1290,7 +1290,7 @@ class Watch(QObject):
 
     def _note(self, state: str) -> None:
         """One log line each time the bar comes or goes, with why it went
-        (Leo's 4K 2026-10-28: 「按暫停後我頂部狀態欄消失」, nothing in the log)."""
+        (Leo's 4K 2026-10-28: 「按暂停后我顶部状态栏消失」, nothing in the log)."""
         if state != self._state:
             if self._state is not None or state != "hidden: no run":
                 logger.info(f"game status bar: {state}")

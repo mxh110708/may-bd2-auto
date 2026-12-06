@@ -1,5 +1,5 @@
-"""收藏清单 after the 2026-11-19 跑商 change (Leo 2026-11-19 「更新後提醒用戶去打開
-新的收藏清單 然後收藏清單 加個超連結連到我的新影片」).
+"""收藏清单 after the 2026-11-19 跑商 change (Leo 2026-11-19 「更新后提醒用户去打开
+新的收藏清单 然后收藏清单 加个超连结连到我的新影片」).
 
 Players who had the tool before are walked once to the updated chart; a
 fresh install is not.  The chart links Leo's video.

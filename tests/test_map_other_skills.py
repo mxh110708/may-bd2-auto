@@ -1,5 +1,5 @@
-"""跑图 blacklist (Leo 2026-11-09 「把那些不相干的技能放進黑名單」, strict:
-「分數要求要嚴格一點 有時候會因為地圖原因 被遮住」).
+"""跑图 blacklist (Leo 2026-11-09 「把那些不相干的技能放进黑名单」, strict:
+「分数要求要严格一点 有时候会因为地图原因 被遮住」).
 
 Templates come from the live 4K 繁中 field bar (slot 5).  These checks use
 other pictures: the skill setup screen crops (another background), and two

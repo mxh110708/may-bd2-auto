@@ -11,8 +11,8 @@ was on screen and also held 吸收/召集, so it passed as the collection group
 when the bar showed none of the four, so group 2 was never looked at and
 the run stopped.  Now a skill proven absent from the group on screen sends
 the tool to the other groups (once a run); a group showing the skill among
-the collection skills, in any slot (Leo 2026-12-05 「只要技能欄這四個技能有在同
-一個tab裡面就好 不用照順序排」; 12-04 asked for 由下往上 探查 吸收 召集 壓制), is
+the collection skills, in any slot (Leo 2026-12-05 「只要技能栏这四个技能有在同
+一个tab里面就好 不用照顺序排」; 12-04 asked for 由下往上 探查 吸收 召集 压制), is
 kept, and the player's group is put back at the end.  These tests fail on bd2-auto-dev a2bc8a7 (the guards still pass).
 
 The groups are told apart by icons and the yellow group button only: no
@@ -236,8 +236,8 @@ class SkillInAnotherGroupTest(unittest.TestCase):
         self.assertEqual([2], bar.group_clicks)
 
     def test_a_group_in_another_order_is_taken(self):
-        # Leo 2026-12-05 「只要技能欄這四個技能有在同一個tab裡面就好 不用照順序排」
-        # (12-04 wanted 由下往上 探查 吸收 召集 壓制): group 2 holds all four in
+        # Leo 2026-12-05 「只要技能栏这四个技能有在同一个tab里面就好 不用照顺序排」
+        # (12-04 wanted 由下往上 探查 吸收 召集 压制): group 2 holds all four in
         # another order, so the run goes there and presses each where it is.
         mixed = {"search": "压制", "absorb": "吸收", "summon": "召集", "subdue": "探查"}
         bar = _GroupedBar({1: dict(PLAYER_GROUP_ONE), 2: mixed, 3: {}})
@@ -264,7 +264,7 @@ class SkillInAnotherGroupTest(unittest.TestCase):
 
     def test_a_skill_seen_by_its_number_is_checked_once_a_run(self):
         # Bright ground: 压制's icon is not taken on any map, its count is.
-        # Leo 2026-12-04 「這樣效率很差吧」: the group check runs once, not on
+        # Leo 2026-12-04 「这样效率很差吧」: the group check runs once, not on
         # every menu of every map.
         bar = _GroupedBar({1: dict(STANDARD), 2: {}, 3: {}})
         real_detect = bar.detect

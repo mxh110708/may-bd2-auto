@@ -54,8 +54,8 @@ FOLLOWERS_DONE_TODAY = "done_today"
 # one tool life: account 2's crowd is its own).  Kept for the life of the tool.
 _dismissed_game_day: dict[str, str] = {}
 
-# What every look found today, per account (Leo 2026-11-09 「當天有沒有派遣 要記
-# 錄下來」): the run reports and the 问题摘要 say whether 派遣 was claimed.
+# What every look found today, per account (Leo 2026-11-09 「当天有没有派遣 要记
+# 录下来」): the run reports and the 问题摘要 say whether 派遣 was claimed.
 _day_records: dict[str, dict] = {}
 _record_file: Path | None = None
 RECORD_FILE_NAME = "field_followers_day.json"
@@ -92,7 +92,7 @@ def _account() -> str:
 
 def dismissed_today(now: datetime | None = None) -> bool:
     """派遣 claimed today on this account: this tool life, or a saved record
-    (a restarted tool does not wait again, Leo 2026-11-09 「如果有紀錄派遣成功，
+    (a restarted tool does not wait again, Leo 2026-11-09 「如果有纪录派遣成功，
     就不用等」)."""
     if _dismissed_game_day.get(_account()) == _game_day(now):
         return True
@@ -226,7 +226,7 @@ def dismiss_once_per_run(navigator) -> None:
         return
     navigator._field_followers_checked = True
     # Same quick look as the square: no waiting for the crowd since 派遣 comes
-    # from 每日结算 (Leo 2026-12-04 「現在都不需要派遣了 已經包含在一鍵裡面」).
+    # from 每日结算 (Leo 2026-12-04 「现在都不需要派遣了 已经包含在一键里面」).
     task = navigator.task
     dismiss = getattr(task, "clear_field_followers", None)
     if not callable(dismiss):
@@ -345,8 +345,8 @@ def dismiss_field_followers(
     Waits up to ``appear_seconds`` for the icon (the crowd can arrive a moment
     after the field loads).  Once it shows, ``gather_seconds`` are waited in
     place so the whole crowd has come over before the press (Leo 2026-10-20
-    「有辨識到的話就在原地等5秒，點掉才行動」).  When a click leaves the icon up,
-    ``press_key`` (the F key) gets the next turn (「點不到就按F」).  Returns
+    「有辨识到的话就在原地等5秒，点掉才行动」).  When a click leaves the icon up,
+    ``press_key`` (the F key) gets the next turn (「点不到就按F」).  Returns
     ``FOLLOWERS_ABSENT`` when the icon never showed on two frames in a row,
     ``FOLLOWERS_DISMISSED`` when a press made it go away, or
     ``FOLLOWERS_STILL_VISIBLE`` after every press was used.

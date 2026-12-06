@@ -1,5 +1,5 @@
 """问题摘要 keeps what each check read before the problem (Leo 2026-11-05
-「常常用戶log發過來也找不到原因」: a record said where it stopped, never
+「常常用户log发过来也找不到原因」: a record said where it stopped, never
 what the ways of checking read)."""
 
 import logging
@@ -102,7 +102,7 @@ class ProblemReadsTest(unittest.TestCase):
 
 class FullLogTest(unittest.TestCase):
     """Every log line of the run beside its record (Leo 2026-11-05
-    「LOG應該要有更好的方式可以看完整的」)."""
+    「LOG应该要有更好的方式可以看完整的」)."""
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()

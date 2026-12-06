@@ -1,5 +1,5 @@
-"""无限抽抽乐 page and costume picker (Leo 2026-12-04: 「無限抽抽樂介面太醜了」
-「沒有需要那麼長的拉條」「想要服裝最多5套」「純白聖誕不要在裡面」)."""
+"""无限抽抽乐 page and costume picker (Leo 2026-12-04: 「无限抽抽乐介面太丑了」
+「没有需要那么长的拉条」「想要服装最多5套」「纯白圣诞不要在里面」)."""
 
 import os
 import unittest
@@ -73,7 +73,7 @@ class PickerSpeedTest(unittest.TestCase):
         app()
 
     def test_tile_face_is_made_once(self):
-        # Leo 2026-12-04 「選服裝視窗彈出滑動都很卡」: a scroll repaints from the kept face.
+        # Leo 2026-12-04 「选服装视窗弹出滑动都很卡」: a scroll repaints from the kept face.
         picker = CostumePicker([])
         picker.resize(900, 720)
         costume_picker._faces.clear()
@@ -144,7 +144,7 @@ class PageTest(unittest.TestCase):
             stop.assert_called_once_with(self.task)
 
     def test_start_here_is_never_handed_to_the_clone(self):
-        # Leo 2026-12-04 「點下去他直接說是用桌面分身跑 應該要讓人選」.
+        # Leo 2026-12-04 「点下去他直接说是用桌面分身跑 应该要让人选」.
         page = gacha_page.GachaPage()
         with mock.patch.object(gacha_page.actions, "start") as start, mock.patch.object(
             gacha_page.clone_flow, "remote_task", return_value=None
@@ -174,7 +174,7 @@ class PageTest(unittest.TestCase):
         open_clone.assert_called_once_with(page.window())
 
     def test_page_names_the_stop_key(self):
-        # Leo 2026-12-04 「設定頁要提醒哪個鍵中止」.
+        # Leo 2026-12-04 「设定页要提醒哪个键中止」.
         from src.ui.shell import hotkeys
 
         with mock.patch.object(hotkeys, "keys", return_value={hotkeys.PAUSE: "F9", hotkeys.STOP: "F10"}):
@@ -194,7 +194,7 @@ class PageTest(unittest.TestCase):
         self.assertFalse(any("SSR" in text for text in labels + words))
 
     def test_wheel_icon(self):
-        # Leo 2026-12-04 「抽抽樂的icon用轉盤」.
+        # Leo 2026-12-04 「抽抽乐的icon用转盘」.
         from pathlib import Path
 
         from src.ui.shell import icons, sidebar

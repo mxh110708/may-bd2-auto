@@ -513,7 +513,7 @@ class CollectionRunTest(unittest.TestCase):
         )
 
     def test_an_ordinary_card_is_done_once_its_three_maps_are_done(self):
-        # Leo 2026-10-21 「明明三張圖都有紀錄有吸收 就完成了」: badges read
+        # Leo 2026-10-21 「明明三张图都有纪录有吸收 就完成了」: badges read
         # open after all three maps no longer send the card round again.
         with tempfile.TemporaryDirectory() as temp_dir:
             progress = ProgressStore(
@@ -609,7 +609,7 @@ class CollectionRunTest(unittest.TestCase):
             with patch("src.tasks.map_trade.collector.COLLECTABLE_CARDS", cards):
                 result = Collector(task, object(), navigator, progress).run()
             self.assertTrue(result.success)
-            # 第6章 too (Leo 2026-10-21 「第六章確認跑過一遍就算完成」).
+            # 第6章 too (Leo 2026-10-21 「第六章确认跑过一遍就算完成」).
             for card in cards:
                 self.assertTrue(progress.state.card_verified(card.card_id))
 
@@ -1187,7 +1187,7 @@ class CollectorSkillTest(unittest.TestCase):
         self.assertEqual((), tuple(result.pending_actions))
 
     def test_skill_ocr_failure_still_presses_by_the_icon(self):
-        # Leo 2026-10-28 「除非你確定跑圖次數已經確實滿了」: an unread count no
+        # Leo 2026-10-28 「除非你确定跑图次数已经确实满了」: an unread count no
         # longer leaves the skill unpressed; the icon greying decides.
         collector, clicks, _statuses, _progress = self._skill_collector(
             {
@@ -2479,7 +2479,7 @@ class CollectorSkillTest(unittest.TestCase):
 
 
 class AbsorbUsedUpTest(unittest.TestCase):
-    """Leo 2026-10-05 「不開新章」: 吸收 at its limit -> the map is not started.
+    """Leo 2026-10-05 「不开新章」: 吸收 at its limit -> the map is not started.
     Since 2026-10-28 the limit counts only with the game agreeing: 吸收 grey
     with 探查 running (tests/test_map_count_never_blocks.py)."""
 
@@ -2678,7 +2678,7 @@ class EarlierClickTest(unittest.TestCase):
 
 
     def test_an_unread_icon_lets_the_old_press_go_instead_of_blocking(self):
-        # Leo 2026-10-20 「以遊戲為準」: a 2560x1440 player had ch1-3, 5, 6 all
+        # Leo 2026-10-20 「以游戏为准」: a 2560x1440 player had ch1-3, 5, 6 all
         # left 「上次按的技能今天确认不了，今天不再按这张图」.
         collector, voided = self._collector((3, 21))
         blocked = []
@@ -2697,7 +2697,7 @@ class EarlierClickTest(unittest.TestCase):
 
 
 class GameIconOverRecordTest(unittest.TestCase):
-    """Leo 2026-10-20 「以遊戲紀錄為主」: a record calling a skill done never
+    """Leo 2026-10-20 「以游戏纪录为主」: a record calling a skill done never
     keeps a press from a skill the game still shows bright."""
 
     def _prepare(self, state, *, second_pass=False):
@@ -2894,7 +2894,7 @@ class LowerCountMisreadTest(unittest.TestCase):
         self.assertEqual(("吸收",), tuple(result.pending_actions))
 
     def test_icon_greyed_by_the_press_is_done_whatever_the_count_read(self):
-        # Leo 2026-10-15: 「要以遊戲為主」.
+        # Leo 2026-10-15: 「要以游戏为主」.
         for after in (None, (16, 21)):
             result, record = self._run(ActionIconState.USED, after=after)
             self.assertTrue(result.completed, after)
@@ -3110,14 +3110,14 @@ class GreyAbsorbSkipsMapTest(unittest.TestCase):
         self.assertIn("召集可按", [result.message for result in results if not result.completed])
 
     def test_memory_edge_battle_area_still_presses_suppress(self):
-        # Leo 2026-10-15 「活動卡帶記憶邊緣 戰鬥區 就算沒資源能吸收 也要按壓制」.
+        # Leo 2026-10-15 「活动卡带记忆边缘 战斗区 就算没资源能吸收 也要按压制」.
         prepared, results, _states = self._grey_absorb_run(summon_grey=True, card_id="Q_ep5")
         self.assertEqual(["压制", "吸收", "召集"], prepared)
         self.assertEqual("压制可按", results[0].message)  # 压制 first (2026-12-05)
 
 
 class DimWaitTest(unittest.TestCase):
-    """Leo 2026-10-15 「按技能前都要罰站很久」: a grey icon is waited out only
+    """Leo 2026-10-15 「按技能前都要罚站很久」: a grey icon is waited out only
     right after 探查 was pressed, and once per bar."""
 
     def _collector(self, pressed_ago, waited=False):
@@ -3179,7 +3179,7 @@ class SlotPressTest(unittest.TestCase):
 
 class CountSkipReasonTest(unittest.TestCase):
     """A count that could not be read says what was read (Leo 2026-10-24
-    「錯誤要寫原因」); it was 「吸收次数 OCR 失败」."""
+    「错误要写原因」); it was 「吸收次数 OCR 失败」."""
 
     @staticmethod
     def _collector(reads):

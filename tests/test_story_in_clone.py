@@ -1,4 +1,4 @@
-"""Leo 2026-11-17 「桌面分身也要可以跑劇情」: the 推剧情 page starts it in the
+"""Leo 2026-11-17 「桌面分身也要可以跑剧情」: the 推剧情 page starts it in the
 桌面分身 (首页's 「在桌面分身跑」 only ran 一键日常), shows the run there and
 stops it from here."""
 

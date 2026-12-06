@@ -62,7 +62,7 @@ class CountTest(unittest.TestCase):
 
 
 class PeriodTest(unittest.TestCase):
-    """Leo 2026-11-19 「偵測到換賽季 就先把戰術教材鎖起來」「以後可以自動關 不用一直靠更新」."""
+    """Leo 2026-11-19 「侦测到换赛季 就先把战术教材锁起来」「以后可以自动关 不用一直靠更新」."""
 
     TODAY = date(2026, 11, 19)
 
@@ -73,7 +73,7 @@ class PeriodTest(unittest.TestCase):
 
     def test_days_left_on_the_list(self):
         self.assertEqual(stages.period_end("活动还剩27天", self.TODAY), date(2026, 12, 16))
-        self.assertEqual(stages.period_end("活動 還剩 3 天", self.TODAY), date(2026, 11, 22))
+        self.assertEqual(stages.period_end("活动 还剩 3 天", self.TODAY), date(2026, 11, 22))
         self.assertEqual(stages.period_end("活动 还剩5小时", self.TODAY), self.TODAY)
         self.assertIsNone(stages.period_end("塔洛斯战术教材", self.TODAY))
 
@@ -100,7 +100,7 @@ class PeriodTest(unittest.TestCase):
         self.assertIn("01-13", self.change(end=date(2027, 1, 13), **late))
         # nothing read now: the end seen has long passed
         self.assertIn("已经结束", self.change(today=date(2026, 12, 19), **late))
-        # Leo 「會不會卡到最後一天」: 10-28 read 21 days = 11-18, the period ran
+        # Leo 「会不会卡到最后一天」: 10-28 read 21 days = 11-18, the period ran
         # until the 11-19 update; the last day(s) still play
         old = dict(seen_end=date(2026, 11, 18))
         self.assertEqual("", self.change(today=date(2026, 11, 19), **old))

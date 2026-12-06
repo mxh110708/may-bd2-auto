@@ -14,7 +14,7 @@ from ok.util.logger import Logger
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from PySide6.QtWidgets import QWidget
 
-from src.ui.traditional import ui_text
+from src.ui.i18n import ui_text
 
 logger = Logger.get_logger(__name__)
 
@@ -60,7 +60,7 @@ class WindowResizeResult:
     original_rect: tuple[int, int, int, int] | None = field(default=None, compare=False)
     original_placement: tuple | None = field(default=None, compare=False)
     # Where the change put the window: a window the player moved since keeps
-    # its new place when it is put back (Leo 2026-12-04 「如果視窗化 拖動遊戲呢」).
+    # its new place when it is put back (Leo 2026-12-04 「如果视窗化 拖动游戏呢」).
     set_rect: tuple[int, int, int, int] | None = field(default=None, compare=False)
     # No title bar now: the screen has no room for a framed window this size,
     # so the game covers the whole screen like the game's own 全屏.

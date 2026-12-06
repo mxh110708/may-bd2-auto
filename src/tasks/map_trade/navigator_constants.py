@@ -588,10 +588,10 @@ TRADE_MERCHANT_TALENTS_REGION = reference_rect_to_relative_roi(
 # position moves with the camera (live: (1153,321), (1008,397) at 1080p).
 # In 梦幻广场 the same 对话/商店 + 砍价 merchant is 「F 洛兹」 (live 4K
 # 2026-10-20: with only 收集狂大叔, 17 of 21 square moves failed).
-# The 繁中 client calls him 「無聊的收藏狂大叔」: OCR reads 无聊的收藏狂大叔, cut
+# The 繁中 client calls him 「无聊的收藏狂大叔」: OCR reads 无聊的收藏狂大叔, cut
 # 「无聊的收藏狂」 or 「收藏狂人叔」 (2K clone 2026-11-18: the 收集-only pattern
 # never saw him, cooking failed and the run fled to the square).
-MERCHANT_PROMPT_PATTERN = r"收[集藏]狂[大人]?叔|无聊的?收[集藏]狂|洛[兹茲]"
+MERCHANT_PROMPT_PATTERN = r"收[集藏]狂[大人]?叔|无聊的?收[集藏]狂|洛兹"
 MERCHANT_PROMPT_OCR_ROI = (380, 120, 640, 260)
 MERCHANT_PROMPT_FAILURE_MESSAGE = "未识别到商人（洛兹／无聊收集狂大叔）的互动按钮"
 # Navigation toast when the destination is the area the character is in,
@@ -603,7 +603,7 @@ MERCHANT_TRAVEL_DIALOG_KEYWORDS = ("立即前往", "自动移动")
 MERCHANT_TRAVEL_DIALOG_OCR_ROI = (400, 260, 480, 140)
 MERCHANT_NAV_OUTCOME_TIMEOUT = 4.0
 # Walks may take this long while the screen moves; a still screen ends the
-# wait after STUCK_SECONDS (Leo 2026-10-14 「頂多等8秒到10秒」).
+# wait after STUCK_SECONDS (Leo 2026-10-14 「顶多等8秒到10秒」).
 MERCHANT_ARRIVAL_TIMEOUT = 40.0
 # A real 立即前往 teleports or walks within seconds; no prompt by then and
 # still in the field means it did nothing (live: the prompt shows ~2 s after
@@ -658,7 +658,7 @@ AREA_MAP_KEY = "M"
 # The game's interaction key: talks to the merchant when his prompt is unread.
 MERCHANT_TALK_KEY = "F"
 # The merchant menu's own key for 商店, shown under its bag icon bottom right
-# (player frame 2026-10-28; Leo 「像這個就可以按f2」).
+# (player frame 2026-10-28; Leo 「像这个就可以按f2」).
 MERCHANT_SHOP_KEY = "F2"
 # 箱庭内角色位置保持在上次离开处；不在商人旁时经小地图导航菜单的"商店"
 # 目的地传送到商人面前（已在商店区域内则改点区域地图上的商人图标）。
@@ -678,7 +678,7 @@ MERCHANT_NAV_GUIDE_TIMEOUT = 3.0
 MERCHANT_NAV_MENU_OCR_TIMEOUT = 6.0
 MERCHANT_NAV_MENU_OCR_INTERVAL = 0.5
 # ≡-menu entries of the safe restart: the hunting ground, else the town NPC
-# 艾琳 (Leo 2026-09-30: "選單沒有狩獵場 就一律直接傳去艾琳"; chapters 14 and 15
+# 艾琳 (Leo 2026-09-30: "选单没有狩猎场 就一律直接传去艾琳"; chapters 14 and 15
 # list her and no 狩猎场).
 HUNTING_GROUND_NAV_ENTRY = "狩猎场"
 TOWN_NPC_NAV_ENTRY = "艾琳"
@@ -727,7 +727,7 @@ SANDBOX_NAVIGATION_OPEN_TEMPLATES = (
     SANDBOX_NAVIGATION_RUN_TEMPLATE,
 )
 # Each footer word with the 繁中 client's own word for the same button: 繁中
-# 「在場域中查看 任務·0 世界地圖」 (2K clone 2026-11-03, the table turns 場域 into
+# 「在场域中查看 任务·0 世界地图」 (2K clone 2026-11-03, the table turns 场域 into
 # 战场) left the area map unconfirmed and 第14章 was skipped.
 SANDBOX_NAVIGATION_PAGE_KEYWORDS = (("在战场中查看",), ("探索", "任务"), ("世界地图",))
 # The area map's title starts with the map's kind: 「战斗 …」 or 「安全 …」.
@@ -1216,8 +1216,8 @@ TELEPORT_MAP_TITLE_REREAD_SCALES = (2.0, 3.0)
 # Teleport-map page order (left to right) by target key, for cards whose
 # pages do not follow ``card.targets`` (safe zone first).  Nightmare Winter's
 # safe zone 雷瓦汀据点 is the LAST page, so from it the battle maps are to the
-# left (Leo 2026-10-15 「活動卡帶第2的安全區是第三張地圖 要切換的時候螢幕不要再點
-# 右邊箭頭了」; live 2K 2026-10-15 pressed right twice there for ~20 s).
+# left (Leo 2026-10-15 「活动卡带第2的安全区是第三张地图 要切换的时候萤幕不要再点
+# 右边箭头了」; live 2K 2026-10-15 pressed right twice there for ~20 s).
 TELEPORT_PAGE_ORDER: dict[str, tuple[str, ...]] = {
     "Q_ep2": ("battle_area_1", "battle_area_2", "main_area"),
 }

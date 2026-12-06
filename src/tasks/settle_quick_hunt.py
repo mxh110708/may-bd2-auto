@@ -1,7 +1,7 @@
 """快速狩猎 on the 每日结算 page (game update 2026-12-03).
 
-Leo 12-03: 「照理來說已經不用進餐廳 和 狩獵場畫面了吧」, 「先點三條線 看數字
-然後選好下面一鍵進行」, 「難度要讓用戶選 預設都極難」.  The page's first four
+Leo 12-03: 「照理来说已经不用进餐厅 和 狩猎场画面了吧」, 「先点三条线 看数字
+然后选好下面一键进行」, 「难度要让用户选 预设都极难」.  The page's first four
 rows are the hunts, each with its own ☰ settings window:
 
     狩猎场      9.守山人休息处·中游   ☰   0次  MIN -10 +10 MAX   狩猎
@@ -103,7 +103,7 @@ MAX_WORD_BELOW_TITLE, MAX_WORD_HEIGHT = 48, 24
 MAX_DIM_P95 = 140  # lit ≈ 206, done ≈ 82
 # 「完成冒险航线游戏卡带所有主线任务后可解锁」 ~45 px under a locked row's title
 # (new account, 繁中 原版, Leo's frames 12-03).
-UNLOCK_WORDS = ("可解锁", "可解鎖", "后可解", "後可解")
+UNLOCK_WORDS = ("可解锁", "后可解")
 UNLOCK_BELOW_TITLE = 90
 
 # The 「XX 设置」 window, centred on the screen (y 540).  Its height follows
@@ -127,7 +127,7 @@ WINDOW_TOP_OVER_TITLE = 64  # window top above the title box centre
 # The window without its title read: its grey edges, centred on y 540, and
 # two of the 难度 tabs' words inside it (the page behind has none in
 # SETTINGS_TITLE_ROI).  Player v0.5.6 12-04: 「按了☰，没看到「圣石洞穴 设置」」.
-TAB_WORDS = {"中游": 0, "困难": 1, "困難": 1, "极难": 2, "極難": 2}
+TAB_WORDS = {"中游": 0, "困难": 1, "极难": 2}
 TAB_WORDS_MIN = 2
 TAB_BELOW_TOP = 124
 BUTTON_ABOVE_BOTTOM = 54
@@ -530,7 +530,7 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
 
     def run_quick_hunt(self) -> bool:
         # The old route (首页 快速狩猎 icon → 冒险航线/狩猎场 maps) is no longer
-        # walked (Leo 12-03 「已經不用進餐廳 和 狩獵場畫面了吧」).
+        # walked (Leo 12-03 「已经不用进餐厅 和 狩猎场画面了吧」).
         return self.run_settle_quick_hunt()
 
     def run_settle_quick_hunt(self) -> bool:
@@ -576,7 +576,7 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
     def _settle_quick_hunt_on_page(self) -> bool:
         """Set the hunts up (what can be), then 一键进行 whatever happened:
         it also does the 免费抽抽乐, 收菜, 任务奖励 and 游戏内容奖励 (Leo 12-03
-        「點一鍵進行 也會抽抽樂」)."""
+        「点一键进行 也会抽抽乐」)."""
         ok, maxed = self._settle_hunts_set_up()
         return self._settle_one_click(maxed) and ok
 
@@ -693,7 +693,7 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
     def _settle_rice_target(self, doubled: dict[str, bool]) -> str | None:
         case = double_case(doubled)
         if case is None:
-            # One of the two is always doubled (Leo 2026-10-12 「不會沒有雙倍」).
+            # One of the two is always doubled (Leo 2026-10-12 「不会没有双倍」).
             self.log_info("快速狩猎：哥布林遗迹和史莱姆王国都没认出 +100%，米饭先不打。")
             self._note_why("每日结算上没认出哥布林遗迹/史莱姆王国的 +100%")
             self._save_flow_diagnostic("settle_quick_hunt_no_double")

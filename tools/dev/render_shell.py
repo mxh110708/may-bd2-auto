@@ -3,7 +3,7 @@ PNGs, in light and dark (layout check across languages and Windows scaling).
 
     QT_SCALE_FACTOR=1.25 python tools/dev/render_shell.py <out dir> <language> [WxH]
 
-<language> is zh_CN, zh_TW, en_US, ja_JP or ko_KR.  QT_SCALE_FACTOR stands in
+<language> is zh_CN or en_US.  QT_SCALE_FACTOR stands in
 for Windows' 125 % / 150 % / 200 %.  Writes configs/ui_config.json (ignored by
 git) with the language before the app starts; run it from the repo root.
 Files: <out dir>/<theme>-<page>.png, then the dialogs as <theme>-dlg-<name>.png.
@@ -234,7 +234,7 @@ def dialogs(shell):
         return dialog.rows.itemAt(dialog.rows.count() - 1).widget()
 
     def own_slot():
-        # A slot with its own 帳號, items and 镜中之战 settings (Leo 2026-10-29).
+        # A slot with its own 帐号, items and 镜中之战 settings (Leo 2026-10-29).
         return Slot(
             hour=21, account="2", tasks=["快速狩猎", "自动PVP", "领取邮件"],
             settings={"自动PVP": {"竞技场战斗倍数": 2}},
@@ -244,8 +244,8 @@ def dialogs(shell):
         return next(i for i in schedule_ui._batch_items() if i.key == "自动PVP")
 
     def week(dialog):
-        # A shared week: 帳號 1 every evening, 帳號 2 on weekdays with its own
-        # items, 帳號 3 on weekend mornings (Leo 2026-10-29).
+        # A shared week: 帐号 1 every evening, 帐号 2 on weekdays with its own
+        # items, 帐号 3 on weekend mornings (Leo 2026-10-29).
         dialog.master.setChecked(True)
         dialog.working.slots = [
             Slot(hour=21, account="1"),
@@ -337,7 +337,6 @@ def dialogs(shell):
         ("schedule-edit", lambda: schedule_week.SlotEditor(own_slot(), [], accounts.accounts(), window).exec()),
         ("schedule-tasks", lambda: schedule_ui.TaskPickDialog(own_slot(), window).exec()),
         ("schedule-item-settings", lambda: schedule_ui.ItemSettingsDialog(pvp_item(), {"竞技场战斗倍数": 2}, window).exec()),
-        ("run-notify", lambda: run_notify_dialog.ask(window)),
         ("fps-notice", lambda: fps_notice.FpsNotice(["RivaTuner (RTSS)", "Bandicam"], window).exec()),
         ("account-mismatch", lambda: accounts_ui.MismatchDialog(window).exec()),
         ("clone-ask", lambda: clone_flow.ask_and_start(window, batch)),

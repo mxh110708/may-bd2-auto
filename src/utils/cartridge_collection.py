@@ -2,8 +2,8 @@
 
 镜中之战 is entered from here, never through 返回战场: entering any card makes
 it the recent one, so after 常客 返回战场 led into 格鲁菲餐厅 and PVP failed
-(clone 2026-10-11).  Leo: 「一律回主頁 進鏡中之戰」, 「從主頁進 就點右下角的卡帶
-p按鍵那邊」.  The machine shows the recent card's art, so it is pressed by its
+(clone 2026-10-11).  Leo: 「一律回主页 进镜中之战」, 「从主页进 就点右下角的卡带
+p按键那边」.  The machine shows the recent card's art, so it is pressed by its
 place once 主页 is confirmed, never matched by its picture.
 
 All points are 1920x1080 reference, read from Leo's 4K frames of 10-11.
@@ -20,8 +20,8 @@ HOME_CARTRIDGE_MACHINE_ATTEMPTS = 2
 # The game's own key for the machine on 主页 (4K-verified 10-11), sent once
 # after both clicks were swallowed.
 COLLECTION_KEY = "P"
-# Leo 10-11: 「可以不只認p嗎 感覺不夠穩」, then 「認p就好 f上面是直接返回卡帶」 and
-# 「如果識別不穩時 也可以按畫面上固定位置右下角那一大塊」.  Before the press the P
+# Leo 10-11: 「可以不只认p吗 感觉不够稳」, then 「认p就好 f上面是直接返回卡带」 and
+# 「如果识别不稳时 也可以按画面上固定位置右下角那一大块」.  Before the press the P
 # key cap under the machine must show on two frames in a row; it never
 # changes with the recent card.  Live 4K/2K/1080p 主页: 0.95-0.98; 珍藏集,
 # 餐厅, 公会, fields: no match.  Unsteady → the same fixed place is pressed
@@ -30,9 +30,9 @@ HOME_KEYCAP_P_ROI = (1648, 1002, 90, 86)
 HOME_KEYCAP_STEADY_FRAMES = 2
 HOME_KEYCAP_READS = 4
 
-COLLECTION_TITLE_PATTERNS = ("游戏卡珍藏集", "遊戲卡珍藏集")
+COLLECTION_TITLE_PATTERNS = ("游戏卡珍藏集",)
 COLLECTION_TITLE_ROI = (200, 10, 400, 80)
-BATTLE_ROW_PATTERNS = ("战斗玩法游戏卡带", "戰鬥玩法遊戲卡帶")
+BATTLE_ROW_PATTERNS = ("战斗玩法游戏卡带",)
 
 # From a row header's left edge and middle to the centre of the row's first
 # card (MIRROR WARS under 战斗玩法), clear of the card's "+" corner button.

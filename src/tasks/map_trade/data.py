@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from src.utils.calibration import FHD_1080
 
@@ -67,9 +66,9 @@ SHOP_UNFAVORITED_POINTS: dict[str, frozenset[int]] = {
 }
 
 # Favourited goods a player may drop once the bag clearly holds more than
-# cooking needs: Leo's trade sheet of 2026-11-19 (「對跑圖+跑商的玩家 購買優化
-# 事項」: 高價的 蘑菇、蝦仁、雞胸肉袋), slots checked on Leo's 繁中 shop
-# screenshots of the same day.  蘑菇 and 雞胸肉袋 on 剧情卡带 13 and 角色卡带 7
+# cooking needs: Leo's trade sheet of 2026-11-19 (「对跑图+跑商的玩家 购买优化
+# 事项」: 高价的 蘑菇、虾仁、鸡胸肉袋), slots checked on Leo's 繁中 shop
+# screenshots of the same day.  蘑菇 and 鸡胸肉袋 on 剧情卡带 13 and 角色卡带 7
 # are already left unfavourited above.
 SHOP_SPARE_FAVORITE_POINTS: dict[str, frozenset[int]] = {
     "S3": frozenset({3, 7}),  # 淡水虾, 蘑菇
@@ -210,24 +209,6 @@ def _shop_cartridge_templates(shop_id: str) -> tuple[str, ...]:
     return (normal,)
 
 
-# The crops hold the cartridge's name, and the 繁中 client's names differ: on
-# 10-24 角色游戏卡 2/3 scored about 0.69 (under the candidate floor) and
-# 剧情游戏卡 7 0.779 with a 0.015 margin.  Every cartridge has a 繁中 crop
-# beside the 简中 one as ``<name>_zh_tw.png``, cut at the same framing.
-SHOP_TW_TEMPLATE_IDS = frozenset(SHOP_CARTRIDGE_LABELS)
-
-
-_TEMPLATE_DIR = Path(__file__).resolve().parents[3] / "recognition-assets" / "template-assets"
-
-
-def _shop_match_templates(shop_id: str) -> tuple[str, ...]:
-    normal = _shop_cartridge_templates(shop_id)[0]
-    tw = normal.replace(".png", "_zh_tw.png")
-    if shop_id in SHOP_TW_TEMPLATE_IDS and (_TEMPLATE_DIR / tw).is_file():
-        return normal, tw
-    return (normal,)
-
-
 # This is the self-contained local purchase reference. Each cartridge points to
 # its local tab template and to the exact gray-star slots/relative coordinates that
 # must remain unfavorited. It deliberately does not depend on OCR product names or
@@ -237,7 +218,7 @@ SHOP_PURCHASE_REFERENCES: dict[str, ShopPurchaseReference] = {
         shop_id=shop_id,
         label=SHOP_CARTRIDGE_LABELS[shop_id],
         cartridge_templates=_shop_cartridge_templates(shop_id),
-        match_templates=_shop_match_templates(shop_id),
+        match_templates=_shop_cartridge_templates(shop_id),
         unfavorited_points=tuple(
             (slot, SHOP_FAVORITE_POINTS[slot])
             for slot in sorted(SHOP_UNFAVORITED_POINTS[shop_id])
@@ -326,7 +307,7 @@ def shop_purchase_reference(shop: str) -> ShopPurchaseReference:
         raise KeyError(f"未知商品卡带：{shop}") from exc
 
 ITEM_ALIASES: dict[str, tuple[str, ...]] = {
-    "姜黄": ("姜黃", "薑黄", "薑黃"),
+    "姜黄": ("姜黄",),
     "蜂蜜黄油杏仁": ("蜂蜜奶油杏仁", "Honey Butter Almond"),
     "炸三文鱼便当": ("炸鲑鱼便当", "Salmon Cutlet Lunchbox"),
     "卢戈山参烤串": ("卢戈烤山参串", "Lugo Ginseng Grilled Skewer"),
