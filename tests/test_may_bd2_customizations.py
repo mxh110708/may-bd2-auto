@@ -281,7 +281,7 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
 
         home = HomePage(lambda *_a: None, lambda *_a: None)
         self.assertFalse(hasattr(home, "live"))
-        self.assertGreaterEqual(home.log_panel.view.minimumHeight(), 360)
+        self.assertGreaterEqual(home.log_panel.view.minimumHeight(), 200)
 
         self.assertTrue(clone_desktop.VIEWER_MANIFEST.is_file())
         with tempfile.TemporaryDirectory() as folder:
@@ -731,6 +731,53 @@ class HomeRunningLayoutTest(unittest.TestCase):
             self.assertEqual(310, theme.run_timeline_width(root))
             theme.set_run_timeline_width(None, app_dir=root)
             self.assertIsNone(theme.run_timeline_width(root))
+
+    def test_live_log_card_bottom_aligns_with_sidebar_border(self):
+        from qfluentwidgets import FluentWindow
+
+        from src.tasks import run_report
+        from src.ui.shell import home, page as page_mod, sidebar, theme
+        from src.ui.shell.widgets import SHADOW_MARGINS
+
+        active_report = {
+            "label": "单独运行",
+            "started": 0,
+            "current": "story",
+            "rows": [{"key": "story", "name": "推剧情", "state": "run", "started": 0}],
+        }
+
+        win = FluentWindow()
+        self.addCleanup(win.close)
+        sb = sidebar.Sidebar()
+        hp = home.HomePage(open_task=lambda *_: None, navigate=lambda *_: None)
+        win.stackedWidget.addWidget(hp)
+        win.hBoxLayout.insertWidget(0, sb)
+        win.switchTo(hp)
+
+        with mock.patch.object(run_report, "active", return_value=active_report):
+            win.show()
+            for width, height in ((1040, 760), (940, 600)):
+                win.resize(width, height)
+                hp.refresh()
+                for _ in range(6):
+                    self.app.sendPostedEvents()
+                    self.app.processEvents()
+                self.assertEqual(0, hp.verticalScrollBar().maximum(), (width, height))
+                sb_bottom = sb.mapTo(win, sb.rect().bottomLeft()).y() - int(
+                    theme.shape("side_inset")
+                )
+                card_bottom = (
+                    hp.live_card.mapTo(win, hp.live_card.rect().bottomLeft()).y()
+                    - SHADOW_MARGINS[3]
+                )
+                self.assertEqual(sb_bottom, card_bottom, (width, height))
+
+        with mock.patch.object(run_report, "active", return_value=None):
+            hp.refresh()
+            for _ in range(4):
+                self.app.sendPostedEvents()
+                self.app.processEvents()
+            self.assertEqual(page_mod.PAGE_MARGINS[3], hp.body.contentsMargins().bottom())
 
     def test_story_start_reminder_fits_each_note_on_one_line(self):
         from PySide6.QtGui import QFontMetrics

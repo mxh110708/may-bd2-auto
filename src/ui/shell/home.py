@@ -59,7 +59,7 @@ from src.ui.shell import (
     schedule_ui,
     theme,
 )
-from src.ui.shell.page import Page
+from src.ui.shell.page import PAGE_MARGINS, Page
 from src.ui.shell.problem_page import ProblemCard
 from src.utils import accounts
 from src.ui.shell.safe import guarded
@@ -719,7 +719,7 @@ class RunLogPanel(QWidget):
         self.view.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.view.setMinimumHeight(360)
+        self.view.setMinimumHeight(200)
         self.view.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.view.setPlaceholderText(t("等待运行日志…"))
         font = QFont()
@@ -1063,6 +1063,14 @@ class HomePage(Page):
         self._build_idle()
         self._build_running()
         self._build_summary()
+        theme.on_theme_changed(self, lambda: self._sync_body_margins(self._mode))
+
+    def _sync_body_margins(self, mode: str) -> None:
+        """Align the running log card's visible bottom edge with the sidebar panel."""
+        left, top, right, bottom = PAGE_MARGINS
+        if mode == "run":
+            bottom = max(0, int(theme.shape("side_inset")) - SHADOW_MARGINS[3])
+        self.body.setContentsMargins(left, top, right, bottom)
 
     # ================================================================ idle
 
@@ -2011,6 +2019,7 @@ class HomePage(Page):
             mode = "idle"
         if mode != self._mode:
             self._mode = mode
+            self._sync_body_margins(mode)
             self._stop_pressed_at = None
             self.idle.setVisible(mode == "idle")
             self.running.setVisible(mode == "run")
