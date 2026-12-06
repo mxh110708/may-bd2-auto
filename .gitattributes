@@ -4,3 +4,12 @@
 *.yml text eol=lf
 *.json text eol=lf
 *.bat text eol=crlf
+
+/tests export-ignore
+/.github export-ignore
+/.githooks export-ignore
+/docs export-ignore
+/scripts export-ignore
+/run_tests.ps1 export-ignore
+/requirements-dev.txt export-ignore
+/uv.lock export-ignore

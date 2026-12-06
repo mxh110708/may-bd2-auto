@@ -48,6 +48,16 @@ def open_url(url: str) -> None:
     QDesktopServices.openUrl(QUrl(url))
 
 
+def _format_transfer_size(num_bytes: int) -> str:
+    if num_bytes >= 1024 * 1024:
+        return f"{num_bytes / (1024 * 1024):.1f} MB"
+    if num_bytes >= 1024:
+        return f"{num_bytes / 1024:.0f} KB"
+    if num_bytes > 0:
+        return f"{num_bytes} B"
+    return "0 KB"
+
+
 class LinkRow(QWidget):
     """Icon, title, one line, and an arrow."""
 
@@ -78,6 +88,7 @@ class PortableUpdaterPanel(Card):
     check_started = Signal()
     check_finished = Signal(dict)
     check_failed = Signal(str)
+    download_status = Signal(str)
     download_progress = Signal(int, int)
     update_staged = Signal(str)
     update_failed = Signal(str)
@@ -95,6 +106,7 @@ class PortableUpdaterPanel(Card):
         self._checking = False
         self._updating = False
         self._last_result: dict | None = None
+        self._download_status_text = ""
 
         root = vbox(self, (20, 16, 20, 16), 10)
 
@@ -137,6 +149,7 @@ class PortableUpdaterPanel(Card):
 
         self.check_finished.connect(self._on_check_finished)
         self.check_failed.connect(self._on_check_failed)
+        self.download_status.connect(self._on_download_status)
         self.download_progress.connect(self._on_download_progress)
         self.update_staged.connect(self._on_update_staged)
         self.update_failed.connect(self._on_update_failed)
@@ -214,6 +227,7 @@ class PortableUpdaterPanel(Card):
             )
             return
         self._updating = True
+        self._download_status_text = ""
         self.progress_label.set_text(t("正在准备下载更新包…"))
         self.progress_label.show()
         target = result["remote"]
@@ -230,6 +244,7 @@ class PortableUpdaterPanel(Card):
                     root=app_dir,
                     proxy_url=proxy_url,
                     progress_cb=lambda done, total: self.download_progress.emit(done, total),
+                    status_cb=lambda msg: self.download_status.emit(msg),
                 )
             except Exception as exc:
                 self.update_failed.emit(str(exc))
@@ -238,16 +253,20 @@ class PortableUpdaterPanel(Card):
 
         threading.Thread(target=worker, daemon=True, name="portable-update-download").start()
 
+    def _on_download_status(self, message: str) -> None:
+        self._download_status_text = message
+        self.progress_label.set_text(message)
+        self.progress_label.show()
+
     def _on_download_progress(self, downloaded: int, total: int) -> None:
-        done_mb = downloaded / (1024 * 1024)
         if total > 0:
-            total_mb = total / (1024 * 1024)
             pct = min(100, int(downloaded * 100 / total))
             self.progress_label.set_text(
-                f"正在下载更新包… {done_mb:.1f} / {total_mb:.1f} MB ({pct}%)"
+                f"正在下载更新包… {_format_transfer_size(downloaded)} / {_format_transfer_size(total)} ({pct}%)"
             )
         else:
-            self.progress_label.set_text(f"正在下载更新包… {done_mb:.1f} MB")
+            prefix = self._download_status_text.rstrip("…") if self._download_status_text else "正在下载更新"
+            self.progress_label.set_text(f"{prefix}… {_format_transfer_size(downloaded)}")
         self.progress_label.show()
 
     def _on_update_staged(self, _staging: str) -> None:

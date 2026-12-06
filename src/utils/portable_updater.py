@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 import zipfile
 from collections.abc import Callable
@@ -19,8 +20,11 @@ from typing import Any
 DEFAULT_REPO = "mxh110708/may-bd2-auto"
 DEFAULT_BRANCH = "main"
 VERSION_META_FILE = ".portable_version.json"
+UPDATE_MANIFEST_FILE = ".update_manifest.json"
 CONFIG_REL_PATH = Path("configs") / "updater.json"
 PROXY_MODES = ("system", "manual", "direct")
+COMPARE_API_FILE_LIMIT = 300
+MAX_INCREMENTAL_FILES = 80
 
 UPDATE_PATHS = (
     "main.py",
@@ -75,6 +79,48 @@ def can_apply_in_place(root: Path | None = None) -> bool:
     """Portable-only project: any non-Git directory supports in-place updates by default."""
     base = Path(root) if root is not None else app_root()
     return not is_git_checkout(base)
+
+
+def _is_valid_sha(sha: str | None) -> bool:
+    text = str(sha or "").strip()
+    return 7 <= len(text) <= 40 and all(ch in "0123456789abcdefABCDEF" for ch in text)
+
+
+def _normalize_rel_path(raw: str | None) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text or text.startswith("/") or text.endswith("/") or "\\" in text or ":" in text:
+        return None
+    parts = text.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return None
+    return text
+
+
+def is_update_path(rel_path: str) -> bool:
+    norm = _normalize_rel_path(rel_path)
+    if norm is None:
+        return False
+    top = norm.split("/", 1)[0]
+    if top in PROTECTED_TOP_LEVEL:
+        return False
+    for entry in UPDATE_PATHS:
+        if norm == entry or norm.startswith(entry + "/"):
+            return True
+    return False
+
+
+def _read_local_meta(root: Path | None = None) -> dict[str, Any]:
+    base = Path(root) if root is not None else app_root()
+    meta_file = base / VERSION_META_FILE
+    if not meta_file.is_file():
+        return {}
+    try:
+        data = json.loads(meta_file.read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
 
 
 def normalize_proxy_url(raw: str | None) -> str:
@@ -395,28 +441,178 @@ def check_updates(
     }
 
 
-def download_and_stage_update(
-    target: CommitInfo,
+def fetch_compare_plan(
+    base_sha: str,
+    target_sha: str,
     repo: str = DEFAULT_REPO,
-    branch: str = DEFAULT_BRANCH,
-    root: Path | None = None,
     proxy_url: str | None = None,
-    progress_cb: Callable[[int, int], None] | None = None,
+    timeout: int = 15,
     session=None,
-    timeout: int = 30,
-) -> Path:
+) -> tuple[list[str], list[str]] | None:
     import requests
 
-    base = Path(root) if root is not None else app_root()
-    staging_parent = base / "_update_staging"
-    if staging_parent.exists():
-        shutil.rmtree(staging_parent, ignore_errors=True)
-    staging_parent.mkdir(parents=True, exist_ok=True)
-    zip_path = staging_parent / "update.zip"
-    extract_dir = staging_parent / "extract"
+    if not _is_valid_sha(base_sha) or not _is_valid_sha(target_sha):
+        return None
 
     own_session = session is None
     client = session or _build_session(proxy_url)
+    url = f"https://api.github.com/repos/{repo}/compare/{base_sha}...{target_sha}"
+    try:
+        resp = client.get(url, timeout=timeout)
+        if resp.status_code != 200:
+            return None
+        payload = resp.json()
+    except (requests.exceptions.RequestException, ValueError):
+        return None
+    finally:
+        if own_session:
+            client.close()
+
+    if not isinstance(payload, dict):
+        return None
+    if payload.get("status") not in ("ahead", "identical"):
+        return None
+    files = payload.get("files")
+    if not isinstance(files, list) or len(files) >= COMPARE_API_FILE_LIMIT:
+        return None
+
+    upsert: list[str] = []
+    delete: list[str] = []
+    upsert_seen: set[str] = set()
+    delete_seen: set[str] = set()
+
+    def _add_upsert(path: str) -> None:
+        if path not in upsert_seen:
+            upsert_seen.add(path)
+            upsert.append(path)
+
+    def _add_delete(path: str) -> None:
+        if path not in delete_seen:
+            delete_seen.add(path)
+            delete.append(path)
+
+    for item in files:
+        if not isinstance(item, dict):
+            return None
+        status = str(item.get("status") or "").strip().lower()
+        filename = _normalize_rel_path(item.get("filename"))
+        if filename is None:
+            return None
+        if status in ("added", "modified", "changed", "copied"):
+            if is_update_path(filename):
+                _add_upsert(filename)
+        elif status == "removed":
+            if is_update_path(filename):
+                _add_delete(filename)
+        elif status == "renamed":
+            prev = _normalize_rel_path(item.get("previous_filename"))
+            if prev is None:
+                return None
+            if is_update_path(prev) and prev != filename:
+                _add_delete(prev)
+            if is_update_path(filename):
+                _add_upsert(filename)
+        else:
+            return None
+
+    delete = [path for path in delete if path not in upsert_seen]
+    if len(upsert) > MAX_INCREMENTAL_FILES:
+        return None
+    return upsert, delete
+
+
+def _download_incremental_stage(
+    client,
+    target: CommitInfo,
+    base_sha: str,
+    repo: str,
+    branch: str,
+    staging_parent: Path,
+    progress_cb: Callable[[int, int], None] | None,
+    status_cb: Callable[[str], None] | None,
+    timeout: int,
+) -> Path | None:
+    import requests
+
+    plan = fetch_compare_plan(
+        base_sha=base_sha,
+        target_sha=target.sha,
+        repo=repo,
+        timeout=timeout,
+        session=client,
+    )
+    if plan is None:
+        return None
+
+    upsert, delete = plan
+    staging_root = staging_parent / "patch"
+    staging_root.mkdir(parents=True, exist_ok=True)
+    downloaded = 0
+    total_files = len(upsert)
+
+    try:
+        for idx, rel in enumerate(upsert, start=1):
+            if status_cb is not None:
+                status_cb(f"正在增量更新（{idx}/{total_files}）…")
+            encoded = urllib.parse.quote(rel, safe="/")
+            url = f"https://raw.githubusercontent.com/{repo}/{target.sha}/{encoded}"
+            with client.get(url, stream=True, timeout=timeout, headers={"Accept": "*/*"}) as resp:
+                if resp.status_code != 200:
+                    shutil.rmtree(staging_root, ignore_errors=True)
+                    return None
+                dst_path = staging_root / rel
+                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                with dst_path.open("wb") as fh:
+                    for chunk in resp.iter_content(chunk_size=65536):
+                        if not chunk:
+                            continue
+                        fh.write(chunk)
+                        downloaded += len(chunk)
+                        if progress_cb is not None:
+                            progress_cb(downloaded, 0)
+    except requests.exceptions.RequestException:
+        shutil.rmtree(staging_root, ignore_errors=True)
+        return None
+
+    if not upsert and status_cb is not None:
+        status_cb("增量更新：无新增运行文件，正在整理更新…")
+
+    manifest = {
+        "mode": "incremental",
+        "base_sha": base_sha,
+        "target_sha": target.sha,
+        "upsert": upsert,
+        "delete": delete,
+    }
+    (staging_root / UPDATE_MANIFEST_FILE).write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    meta = {
+        "repo": repo,
+        "branch": branch,
+        **asdict(target),
+    }
+    (staging_root / VERSION_META_FILE).write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return staging_root
+
+
+def _download_full_zip_stage(
+    client,
+    target: CommitInfo,
+    repo: str,
+    branch: str,
+    staging_parent: Path,
+    progress_cb: Callable[[int, int], None] | None,
+    timeout: int,
+) -> Path:
+    import requests
+
+    zip_path = staging_parent / "update.zip"
+    extract_dir = staging_parent / "extract"
     ref = target.sha or branch
     url = f"https://codeload.github.com/{repo}/zip/{ref}"
     try:
@@ -435,9 +631,6 @@ def download_and_stage_update(
                         progress_cb(downloaded, total)
     except requests.exceptions.RequestException as exc:
         raise RuntimeError(f"下载更新包失败，请检查网络或代理设置：{exc}") from exc
-    finally:
-        if own_session:
-            client.close()
 
     with zipfile.ZipFile(zip_path, "r") as archive:
         archive.extractall(extract_dir)
@@ -447,6 +640,14 @@ def download_and_stage_update(
     if not (staging_root / "main.py").is_file() or not (staging_root / "src").is_dir():
         raise RuntimeError("下载的更新包结构不完整（缺少 main.py 或 src 目录）。")
 
+    manifest = {
+        "mode": "full",
+        "target_sha": target.sha,
+    }
+    (staging_root / UPDATE_MANIFEST_FILE).write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     meta = {
         "repo": repo,
         "branch": branch,
@@ -459,26 +660,154 @@ def download_and_stage_update(
     return staging_root
 
 
+def download_and_stage_update(
+    target: CommitInfo,
+    repo: str = DEFAULT_REPO,
+    branch: str = DEFAULT_BRANCH,
+    root: Path | None = None,
+    proxy_url: str | None = None,
+    progress_cb: Callable[[int, int], None] | None = None,
+    session=None,
+    timeout: int = 30,
+    base_sha: str | None = None,
+    status_cb: Callable[[str], None] | None = None,
+) -> Path:
+    base = Path(root) if root is not None else app_root()
+    if base_sha is not None:
+        effective_base_sha = base_sha.strip()
+    else:
+        local_meta = _read_local_meta(base)
+        meta_repo = str(local_meta.get("repo") or "").strip()
+        if meta_repo and meta_repo != repo:
+            effective_base_sha = ""
+        else:
+            effective_base_sha = read_local_commit(base).sha
+
+    staging_parent = base / "_update_staging"
+    if staging_parent.exists():
+        shutil.rmtree(staging_parent, ignore_errors=True)
+    staging_parent.mkdir(parents=True, exist_ok=True)
+
+    own_session = session is None
+    client = session or _build_session(proxy_url)
+    try:
+        if (
+            _is_valid_sha(effective_base_sha)
+            and _is_valid_sha(target.sha)
+            and effective_base_sha != target.sha
+        ):
+            if status_cb is not None:
+                status_cb("正在检查增量变更…")
+            staged = _download_incremental_stage(
+                client=client,
+                target=target,
+                base_sha=effective_base_sha,
+                repo=repo,
+                branch=branch,
+                staging_parent=staging_parent,
+                progress_cb=progress_cb,
+                status_cb=status_cb,
+                timeout=timeout,
+            )
+            if staged is not None:
+                return staged
+            if staging_parent.exists():
+                shutil.rmtree(staging_parent, ignore_errors=True)
+            staging_parent.mkdir(parents=True, exist_ok=True)
+            if status_cb is not None:
+                status_cb("已切换为完整更新包下载…")
+
+        return _download_full_zip_stage(
+            client=client,
+            target=target,
+            repo=repo,
+            branch=branch,
+            staging_parent=staging_parent,
+            progress_cb=progress_cb,
+            timeout=timeout,
+        )
+    finally:
+        if own_session:
+            client.close()
+
+
+def _prune_empty_parents(file_path: Path, app_dir: Path) -> None:
+    protected_roots = {app_dir} | {app_dir / entry.split("/", 1)[0] for entry in UPDATE_PATHS}
+    parent = file_path.parent
+    while parent not in protected_roots and app_dir in parent.parents:
+        try:
+            parent.rmdir()
+        except OSError:
+            break
+        parent = parent.parent
+
+
+def _remove_stale_pyc(dst_path: Path) -> None:
+    if dst_path.suffix != ".py":
+        return
+    pycache = dst_path.parent / "__pycache__"
+    if not pycache.is_dir():
+        return
+    for pyc in pycache.glob(f"{dst_path.stem}.*.pyc"):
+        try:
+            pyc.unlink()
+        except OSError:
+            pass
+    try:
+        pycache.rmdir()
+    except OSError:
+        pass
+
+
 def apply_staged_files(app_dir: Path, staging_dir: Path) -> None:
     app_dir = Path(app_dir).resolve()
     staging_dir = Path(staging_dir).resolve()
 
-    for rel in UPDATE_PATHS:
-        top = Path(rel).parts[0]
-        if top in PROTECTED_TOP_LEVEL:
-            continue
-        src_path = staging_dir / rel
-        if not src_path.exists():
-            continue
-        dst_path = app_dir / rel
-        if src_path.is_dir():
-            if dst_path.exists():
-                shutil.rmtree(dst_path)
+    manifest: dict[str, Any] = {}
+    manifest_path = staging_dir / UPDATE_MANIFEST_FILE
+    if manifest_path.is_file():
+        loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            manifest = loaded
+
+    if manifest.get("mode") == "incremental":
+        upsert = manifest.get("upsert") or []
+        delete = manifest.get("delete") or []
+        if not isinstance(upsert, list) or not isinstance(delete, list):
+            raise RuntimeError("增量更新清单格式无效。")
+        for rel in (*upsert, *delete):
+            if not isinstance(rel, str) or not is_update_path(rel):
+                raise RuntimeError(f"增量更新清单包含非法路径：{rel!r}")
+        for rel in upsert:
+            if not (staging_dir / rel).is_file():
+                raise RuntimeError(f"增量更新缺少暂存文件：{rel}")
+        for rel in delete:
+            dst_path = app_dir / rel
+            if dst_path.is_file() or dst_path.is_symlink():
+                dst_path.unlink()
+            _remove_stale_pyc(dst_path)
+            _prune_empty_parents(dst_path, app_dir)
+        for rel in upsert:
+            dst_path = app_dir / rel
             dst_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(src_path, dst_path)
-        else:
-            dst_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src_path, dst_path)
+            shutil.copy2(staging_dir / rel, dst_path)
+    else:
+        for rel in UPDATE_PATHS:
+            top = Path(rel).parts[0]
+            if top in PROTECTED_TOP_LEVEL:
+                continue
+            src_path = staging_dir / rel
+            if not src_path.exists():
+                continue
+            dst_path = app_dir / rel
+            if src_path.is_dir():
+                if dst_path.exists():
+                    shutil.rmtree(dst_path)
+                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(src_path, dst_path)
+            else:
+                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_path, dst_path)
 
     meta_src = staging_dir / VERSION_META_FILE
     if meta_src.is_file():
@@ -490,6 +819,7 @@ def apply_staged_files(app_dir: Path, staging_dir: Path) -> None:
 
 
 _DETACHED_HELPER_SCRIPT = '''"""Detached portable update applier for May BD2 Auto."""
+import json
 import os
 import shutil
 import subprocess
@@ -498,7 +828,9 @@ import time
 from pathlib import Path
 
 UPDATE_PATHS = {update_paths!r}
+PROTECTED_TOP_LEVEL = frozenset({protected_top_level!r})
 VERSION_META_FILE = {meta_file!r}
+UPDATE_MANIFEST_FILE = {manifest_file!r}
 
 
 def _pid_alive(pid: int) -> bool:
@@ -521,6 +853,110 @@ def _pid_alive(pid: int) -> bool:
         return False
 
 
+def _is_update_path(rel_path: str) -> bool:
+    if not isinstance(rel_path, str):
+        return False
+    text = rel_path.strip()
+    if not text or text.startswith("/") or text.endswith("/") or "\\\\" in text or ":" in text:
+        return False
+    parts = text.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return False
+    if parts[0] in PROTECTED_TOP_LEVEL:
+        return False
+    for entry in UPDATE_PATHS:
+        if text == entry or text.startswith(entry + "/"):
+            return True
+    return False
+
+
+def _prune_empty_parents(file_path: Path, app_dir: Path) -> None:
+    protected_roots = {{app_dir}} | {{app_dir / entry.split("/", 1)[0] for entry in UPDATE_PATHS}}
+    parent = file_path.parent
+    while parent not in protected_roots and app_dir in parent.parents:
+        try:
+            parent.rmdir()
+        except OSError:
+            break
+        parent = parent.parent
+
+
+def _remove_stale_pyc(dst_path: Path) -> None:
+    if dst_path.suffix != ".py":
+        return
+    pycache = dst_path.parent / "__pycache__"
+    if not pycache.is_dir():
+        return
+    for pyc in pycache.glob(f"{{dst_path.stem}}.*.pyc"):
+        try:
+            pyc.unlink()
+        except OSError:
+            pass
+    try:
+        pycache.rmdir()
+    except OSError:
+        pass
+
+
+def apply_update(app_dir: Path, staging_dir: Path) -> None:
+    app_dir = Path(app_dir).resolve()
+    staging_dir = Path(staging_dir).resolve()
+
+    manifest = {{}}
+    manifest_path = staging_dir / UPDATE_MANIFEST_FILE
+    if manifest_path.is_file():
+        loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            manifest = loaded
+
+    if manifest.get("mode") == "incremental":
+        upsert = manifest.get("upsert") or []
+        delete = manifest.get("delete") or []
+        if not isinstance(upsert, list) or not isinstance(delete, list):
+            raise RuntimeError("Invalid incremental update manifest.")
+        for rel in (*upsert, *delete):
+            if not _is_update_path(rel):
+                raise RuntimeError(f"Unsafe update path: {{rel!r}}")
+        for rel in upsert:
+            if not (staging_dir / rel).is_file():
+                raise RuntimeError(f"Missing staged file: {{rel}}")
+        for rel in delete:
+            dst_path = app_dir / rel
+            if dst_path.is_file() or dst_path.is_symlink():
+                dst_path.unlink()
+            _remove_stale_pyc(dst_path)
+            _prune_empty_parents(dst_path, app_dir)
+        for rel in upsert:
+            dst_path = app_dir / rel
+            dst_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(staging_dir / rel, dst_path)
+    else:
+        for rel in UPDATE_PATHS:
+            top = Path(rel).parts[0]
+            if top in PROTECTED_TOP_LEVEL:
+                continue
+            src_path = staging_dir / rel
+            if not src_path.exists():
+                continue
+            dst_path = app_dir / rel
+            if src_path.is_dir():
+                if dst_path.exists():
+                    shutil.rmtree(dst_path)
+                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(src_path, dst_path)
+            else:
+                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_path, dst_path)
+
+    meta_src = staging_dir / VERSION_META_FILE
+    if meta_src.is_file():
+        shutil.copy2(meta_src, app_dir / VERSION_META_FILE)
+
+    staging_parent = app_dir / "_update_staging"
+    if staging_parent.exists():
+        shutil.rmtree(staging_parent, ignore_errors=True)
+
+
 def main() -> int:
     pid = int(sys.argv[1])
     app_dir = Path(sys.argv[2]).resolve()
@@ -539,27 +975,7 @@ def main() -> int:
         time.sleep(0.25)
 
     try:
-        for rel in UPDATE_PATHS:
-            src_path = staging_dir / rel
-            if not src_path.exists():
-                continue
-            dst_path = app_dir / rel
-            if src_path.is_dir():
-                if dst_path.exists():
-                    shutil.rmtree(dst_path)
-                dst_path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copytree(src_path, dst_path)
-            else:
-                dst_path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src_path, dst_path)
-
-        meta_src = staging_dir / VERSION_META_FILE
-        if meta_src.is_file():
-            shutil.copy2(meta_src, app_dir / VERSION_META_FILE)
-
-        staging_parent = app_dir / "_update_staging"
-        if staging_parent.exists():
-            shutil.rmtree(staging_parent, ignore_errors=True)
+        apply_update(app_dir, staging_dir)
         log("update applied successfully")
     except Exception as exc:
         log(f"update failed: {{exc}}")
@@ -597,7 +1013,9 @@ def launch_detached_apply(
     helper.write_text(
         _DETACHED_HELPER_SCRIPT.format(
             update_paths=UPDATE_PATHS,
+            protected_top_level=sorted(PROTECTED_TOP_LEVEL),
             meta_file=VERSION_META_FILE,
+            manifest_file=UPDATE_MANIFEST_FILE,
         ),
         encoding="utf-8",
     )
