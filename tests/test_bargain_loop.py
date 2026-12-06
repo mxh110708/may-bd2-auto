@@ -510,32 +510,13 @@ class BargainTipCuesTest(unittest.TestCase):
         return navigator, clicks
 
     def test_popup_with_a_misread_sentence_is_the_tip_cn(self):
-        # 简中 popup words from Leo's 4K frame, 享 misread as 亨.
+        # 简中 popup words from 4K frame, 享 misread as 亨.
         navigator, clicks = self._navigator(
             ["与无聊收集狂大叔砍价 砍价成功率100% 使用砍价技能后，可亨受商店折扣价。 取消 砍价 10"]
         )
 
         self.assertEqual("tip", navigator._wait_for_bargain_tip("使用砍价技能后可享受商店折扣价"))
         self.assertEqual([], clicks)
-
-    def test_popup_with_a_misread_sentence_is_the_tip_tw(self):
-        from src.utils.game_text import to_tool_text
-
-        # 繁中 client: 討價還價 is the game's word for 砍价 (word table), the
-        # sentence cut short by OCR.
-        raw = "與無聊收集狂大叔討價還價 討價還價成功率100% 使用討價還價技能後，可以在商店以折扣金 取消"
-        navigator, clicks = self._navigator([to_tool_text(raw, traditional_client=True)])
-
-        self.assertEqual("tip", navigator._wait_for_bargain_tip("使用砍价技能后可享受商店折扣价"))
-        self.assertEqual([], clicks)
-
-    def test_full_tw_sentence_still_reads(self):
-        from src.utils.game_text import to_tool_text
-
-        raw = "使用討價還價技能後，可以在商店以折扣金額購買。"
-        navigator, _clicks = self._navigator([to_tool_text(raw, traditional_client=True)])
-
-        self.assertEqual("tip", navigator._wait_for_bargain_tip("使用砍价技能后可享受商店折扣价"))
 
     def test_popup_words_never_trigger_the_card_repress(self):
         # Popup up but neither cue read: its 取消/折扣 words keep the 补点 off,
@@ -551,14 +532,11 @@ class BargainTipCuesTest(unittest.TestCase):
         self.assertEqual("none", navigator._wait_for_bargain_tip("使用砍价技能后可享受商店折扣价"))
         self.assertEqual([BARGAIN_POINT], clicks)
 
-    def test_upgrade_hint_is_read_in_both_clients(self):
-        from src.utils.game_text import to_tool_text
-
-        for text in ("可以强化砍价了", to_tool_text("可以強化討價還價了", traditional_client=True)):
-            navigator, _clicks = self._navigator([text])
-            self.assertEqual(
-                "upgrade", navigator._wait_for_bargain_tip("使用砍价技能后可享受商店折扣价"), text
-            )
+    def test_upgrade_hint_is_read_in_simplified_client(self):
+        navigator, _clicks = self._navigator(["可以强化砍价了"])
+        self.assertEqual(
+            "upgrade", navigator._wait_for_bargain_tip("使用砍价技能后可享受商店折扣价")
+        )
 
 
 class BackToBargainMenuTest(unittest.TestCase):

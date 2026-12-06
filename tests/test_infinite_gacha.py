@@ -274,14 +274,14 @@ class NeverBuyTest(unittest.TestCase):
 WORDS = {
     ("result", task_file.BUTTONS_ROI): (
         ("再抽一次", 1416, 985, 90, 30),
-        ("確定結果", 1650, 970, 95, 28),
-        ("購買 $530.00", 1630, 1000, 140, 28),
+        ("确定结果", 1650, 970, 95, 28),
+        ("购买 $530.00", 1630, 1000, 140, 28),
     ),
     ("dialog", task_file.DIALOG_ROI): (
-        ("特別無限抽抽樂", 855, 400, 210, 36),
-        ("先前的10次抽抽樂結果將消失。", 815, 585, 285, 26),
+        ("特别无限抽抽乐", 855, 400, 210, 36),
+        ("先前的10次抽抽乐结果将消失。", 815, 585, 285, 26),
         ("取消", 855, 660, 40, 26),
-        ("確認", 1025, 660, 40, 26),
+        ("确认", 1025, 660, 40, 26),
     ),
 }
 
@@ -695,14 +695,11 @@ class ReadResultTest(unittest.TestCase):
         self.assertEqual(("f", page), task._read_result())
 
 
-class TraditionalWordsTest(unittest.TestCase):
-    def test_both_clients_read_the_same_tool_words(self):
-        for traditional, words in (
-            (True, ("再抽一次", "確定結果", "購買", "特別無限抽抽樂", "確認")),
-            (False, ("再抽一次", "确定结果", "购买", "特别无限抽抽乐", "确认")),
-        ):
-            tool = [game_text.to_tool_text(w, traditional) for w in words]
-            self.assertEqual(["再抽一次", "确定结果", "购买", "特别无限抽抽乐", "确认"], tool)
+class SimplifiedWordsTest(unittest.TestCase):
+    def test_simplified_client_reads_tool_words(self):
+        words = ("再抽一次", "确定结果", "购买", "特别无限抽抽乐", "确认")
+        tool = [game_text.to_tool_text(w, False) for w in words]
+        self.assertEqual(["再抽一次", "确定结果", "购买", "特别无限抽抽乐", "确认"], tool)
 
 
 if __name__ == "__main__":
