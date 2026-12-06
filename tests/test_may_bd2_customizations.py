@@ -215,6 +215,10 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
             fake_viewer = Path(folder) / "CloneDesktop.exe"
             fake_viewer.write_bytes(b"exe")
             with (
+                mock.patch.object(clone_desktop, "LAUNCH_RESULT", Path(folder) / "launch-result.txt"),
+                mock.patch.object(clone_desktop, "END_REQUEST", Path(folder) / "end-request.txt"),
+                mock.patch("src.utils.tray_mode.sync_viewer"),
+                mock.patch("src.utils.clone_quality.sync_viewer"),
                 mock.patch.object(clone_desktop, "update_viewer", return_value=True),
                 mock.patch.object(clone_desktop, "write_viewer_language"),
                 mock.patch.object(clone_desktop, "write_startup_list"),
@@ -578,6 +582,76 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
             orig_notify.assert_not_called()
             fake_window.show_notification("Task Done", None, False, True)
             orig_notify.assert_called_once()
+
+
+class HomeRunningLayoutTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_timeline_width_scales_compactly_without_eliding_task_names(self):
+        from src.ui.shell import home, theme
+
+        original_scale = theme.font_scale()
+        self.addCleanup(lambda: theme.set_font_scale(original_scale))
+
+        rows = [
+            {"key": "a", "name": "快速狩猎", "state": "done", "duration": 27},
+            {"key": "b", "name": "公会、小屋、酒馆", "state": "done", "duration": 6},
+            {"key": "c", "name": "镜中之战", "state": "done", "duration": 38, "note": "后台战斗 0/1"},
+            {"key": "d", "name": "活动每日战斗", "state": "done", "duration": 51},
+            {
+                "key": "e",
+                "name": "救赎之塔",
+                "state": "done",
+                "duration": 80,
+                "note": "已扫荡救赎之塔LV5 9场",
+            },
+            {"key": "f", "name": "低星装备强化分解", "state": "run", "started": 0},
+            {"key": "g", "name": "每周制作装备", "state": "wait"},
+            {"key": "h", "name": "领取人气投票", "state": "wait"},
+        ]
+
+        page = home.HomePage(open_task=lambda *_: None, navigate=lambda *_: None)
+        self.addCleanup(page.close)
+        page.idle.hide()
+        page.summary.hide()
+        page.running.show()
+        page.run_timeline.set_rows(rows, now=34)
+        page.resize(1200, 740)
+        page.show()
+
+        for scale, expected_width in (("small", 252), ("medium", 276), ("large", 304)):
+            theme.set_font_scale(scale)
+            page.running.layout().activate()
+            for _ in range(4):
+                self.app.sendPostedEvents()
+                self.app.processEvents()
+            self.assertEqual(expected_width, page.run_timeline.width(), scale)
+            for win_width in (1024, 1200):
+                page.resize(win_width, 740)
+                page.view.resize(win_width, page.view.height())
+                page.running.layout().activate()
+                for _ in range(6):
+                    self.app.sendPostedEvents()
+                    self.app.processEvents()
+                self.assertGreater(
+                    page.live_card.width(),
+                    page.run_timeline.width(),
+                    (scale, win_width),
+                )
+                if win_width >= 1200:
+                    self.assertGreaterEqual(
+                        page.live_card.width(),
+                        page.run_timeline.width() * 2,
+                        (scale, win_width),
+                    )
+                for row_widget in page.run_timeline._rows.values():
+                    self.assertEqual(
+                        row_widget.name.full_text(),
+                        row_widget.name.text(),
+                        (scale, win_width, row_widget.name.full_text()),
+                    )
 
 
 if __name__ == "__main__":

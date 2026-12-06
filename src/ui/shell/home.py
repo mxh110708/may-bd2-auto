@@ -378,7 +378,7 @@ class RunRow(QWidget):
     def __init__(self, name: str, parent=None):
         super().__init__(parent)
         self._state = "wait"
-        layout = hbox(self, (8, 7, 8, 7), 10)
+        layout = hbox(self, (8, 7, 8, 7), 8)
         self.icon = StateIcon("wait", 17)
         layout.addWidget(self.icon, 0, Qt.AlignTop)
         texts = vbox(None, (0, 0, 0, 0), 1)
@@ -419,11 +419,27 @@ class RunRow(QWidget):
 class Timeline(Card):
     """All rows of a run, top to bottom."""
 
+    WIDTH_BY_SCALE = {"small": 252, "medium": 276, "large": 304}
+
+    @classmethod
+    def target_width(cls) -> int:
+        return cls.WIDTH_BY_SCALE.get(theme.font_scale(), 276)
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.layout_ = vbox(self, (14, 8, 14, 8), 0)
+        self.layout_ = vbox(self, (12, 8, 12, 8), 0)
         self._keys: list[str] = []
         self._rows: dict[str, RunRow] = {}
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
+        self._apply_width()
+        theme.on_theme_changed(self, self._apply_width)
+
+    def _apply_width(self) -> None:
+        self.setFixedWidth(self.target_width())
+        self.updateGeometry()
+        if self.layout_ is not None:
+            self.layout_.invalidate()
+            self.layout_.activate()
 
     def set_rows(self, rows: list[dict], now: float | None = None) -> None:
         keys = [str(row.get("key")) for row in rows]
@@ -1333,8 +1349,9 @@ class HomePage(Page):
         column.addLayout(line)
         layout.addWidget(progress)
 
-        body = hbox(None, (0, 0, 0, 0), 16)
+        body = hbox(None, (0, 0, 0, 0), 12)
         live = Card()
+        live.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         live_layout = vbox(live, (16, 16, 16, 16), 12)
         now = hbox(None, (2, 0, 2, 0), 12)
         self.now_icon = IconTile("circle-dashed", 40, 21)
@@ -1352,13 +1369,13 @@ class HomePage(Page):
         live_layout.addWidget(Separator())
         self.log_panel = RunLogPanel()
         live_layout.addWidget(self.log_panel)
-        body.addWidget(live, 3)
+        self.live_card = live
+        body.addWidget(live, 1)
         self.run_timeline = Timeline()
-        self.run_timeline.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         right = vbox(None, (0, 0, 0, 0), 0)
         right.addWidget(self.run_timeline)
         right.addStretch(1)
-        body.addLayout(right, 2)
+        body.addLayout(right, 0)
         layout.addLayout(body)
 
     def _refresh_running(self, report: dict | None, task) -> None:
