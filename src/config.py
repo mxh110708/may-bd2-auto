@@ -10,6 +10,7 @@ from ok.util.GlobalConfig import create_basic_options
 from src import GAME_EXE, HWND_CLASS
 from src.capture.hdr_wgc import install as install_hdr_aware_capture
 from src.compat.bitblt_gdi import install as install_plain_gdi_bitblt
+from src.compat.elevate import allow_game_start_in_clone
 from src.compat.main_window_geometry import install_main_window_geometry_debounce
 from src.compat.no_console_flash import install_no_console_flash
 from src.compat.ocr_memory import install_ocr_memory_cap
@@ -46,7 +47,9 @@ install_hdr_aware_capture()
 install_ocr_memory_cap()
 enable_starter_launch_uri()
 enable_starter_launch_guard()
-# The start dialog no longer sits on 「加载中」 (YES-BD2 #56).
+# 桌面分身: Windows may start the tool there without Administrator.
+allow_game_start_in_clone()
+# The start dialog no longer sits on 「加载中」.
 install_start_watchdog()
 install_main_window_geometry_debounce()
 install_quiet_scheduled_open()

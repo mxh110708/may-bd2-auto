@@ -4864,3 +4864,9 @@ msgstr "View runtime logs and crash reports (files older than 15 days are cleane
 
 msgid "查看结算截图与问题诊断截图（每次启动自动清理 15 天前文件）"
 msgstr "View summary and diagnostic screenshots (files older than 15 days are cleaned on startup)"
+
+msgid "桌面分身内的程序 {seconds} 秒仍未启动，将继续等待。若长时间未打开，请在分身窗口中手动启动 May BD2 Auto；如仍失败请提供 {folder} 目录下的 viewer.log"
+msgstr "The app on the Clone Desktop hasn't opened after {seconds} seconds and will keep waiting. If it still doesn't open, start May BD2 Auto manually in the clone window; if the issue persists, provide viewer.log from {folder}"
+
+msgid "桌面分身内的程序始终未能启动，本次任务未开始运行。请在分身窗口中手动启动 May BD2 Auto 后重试；如仍失败请提供 {folder} 目录下的 viewer.log"
+msgstr "The app on the Clone Desktop never opened, so this run did not start. Start May BD2 Auto manually in the clone window and try again; if the issue persists, provide viewer.log from {folder}"

@@ -33,6 +33,12 @@ logger = Logger.get_logger(__name__)
 
 # Ten minutes to type the password; a job older than that is dropped.
 WAIT_SECONDS = 600
+# After the viewer started the tool in the clone, how long until that tool
+# shows itself (its status file, or the job taken) before the player is told.
+# Only a notice: the job still waits WAIT_SECONDS for a slow tool.
+TOOL_OPEN_SECONDS = 120
+# The tool in the clone writes its status every second (_publish).
+STATUS_FRESH_SECONDS = 10
 
 
 class _Launch(QObject):
@@ -43,17 +49,26 @@ class _Launch(QObject):
         self.timer.timeout.connect(guarded("clone launch check", self._poll, self.timer.stop))
         self.window = None
         self.scheduled = False
+        # Set once the viewer reported 「started」: now waiting for the tool there.
+        self.tool_since: float | None = None
+        self.had_job = False
+        self.told_slow = False
 
     def start(self, window, scheduled: bool = False) -> None:
         self.window = window
         self.scheduled = scheduled
         self.started_at = time.monotonic()
+        self.tool_since = None
+        self.told_slow = False
         self.timer.start(1000)
 
     def active(self) -> bool:
         return self.timer.isActive()
 
     def _poll(self) -> None:
+        if self.tool_since is not None:
+            self._wait_for_tool()
+            return
         result = clone_desktop.launch_result()
         waited = time.monotonic() - self.started_at
         if result is None:
@@ -62,15 +77,48 @@ class _Launch(QObject):
                 clone_desktop.clear_job()
                 self._scheduled_failed("桌面分身没有打开")
             return
-        self.timer.stop()
         if result.startswith(("started", "running")):
-            # Leo (2026-10-03, 13:04): this tool stays open to show progress,
-            # reports and settings while the one in the clone runs.
             message(self.window, "任务已在桌面分身中启动，可在此查看实时进度与报表")
-        else:
-            clone_desktop.clear_job()
-            message(self.window, launch_failure_text(result), error=True)
-            self._scheduled_failed(launch_failure_text(result))
+            # Started is not running: make sure the tool there really came up.
+            self.tool_since = time.monotonic()
+            self.had_job = clone_desktop.job_waiting(WAIT_SECONDS)
+            return
+        self.timer.stop()
+        clone_desktop.clear_job()
+        message(self.window, launch_failure_text(result), error=True)
+        self._scheduled_failed(launch_failure_text(result))
+
+    def _tool_alive(self) -> bool:
+        if clone_desktop.read_status(STATUS_FRESH_SECONDS) is not None:
+            return True
+        # Taken: the job file is gone (its age does not matter here, an
+        # expired job is not a taken one).
+        return self.had_job and not clone_desktop.job_waiting(float("inf"))
+
+    def _wait_for_tool(self) -> None:
+        if self._tool_alive():
+            self.timer.stop()
+            logger.info("clone: the tool in the clone is up")
+            return
+        if not clone_desktop.viewer_running():
+            # Closed by the player before the tool came up: nothing to tell.
+            self.timer.stop()
+            return
+        now = time.monotonic()
+        if not self.told_slow and now - (self.tool_since or now) > TOOL_OPEN_SECONDS:
+            # A notice only: the job keeps waiting for a slow tool.
+            self.told_slow = True
+            logger.warning(f"clone: the tool in the clone is not up after {TOOL_OPEN_SECONDS} s, still waiting")
+            message(self.window, tool_slow_text())
+        if now - self.started_at <= WAIT_SECONDS:
+            return
+        # The job's own limit (take_job drops it after WAIT_SECONDS): now it is over.
+        self.timer.stop()
+        logger.warning(f"clone: the tool in the clone never came up, job dropped after {WAIT_SECONDS} s")
+        clone_desktop.clear_job()
+        why = tool_not_up_text()
+        message(self.window, why, error=True)
+        self._scheduled_failed(why)
 
     def _scheduled_failed(self, why: str) -> None:
         """定时启动 sent it: the 跑完通知 says why nothing ran, now."""
@@ -80,6 +128,23 @@ class _Launch(QObject):
         from src.ui.shell import schedule_ui
 
         schedule_ui.clone_failed(why)
+
+
+def tool_slow_text() -> str:
+    """The tool in the clone is slow to come up: the job still waits for it."""
+    return tf(
+        "桌面分身内的程序 {seconds} 秒仍未启动，将继续等待。若长时间未打开，请在分身窗口中手动启动 May BD2 Auto；如仍失败请提供 {folder} 目录下的 viewer.log",
+        seconds=str(TOOL_OPEN_SECONDS),
+        folder=str(clone_desktop.DATA_DIR),
+    )
+
+
+def tool_not_up_text() -> str:
+    """The tool in the clone never came up while the job could wait."""
+    return tf(
+        "桌面分身内的程序始终未能启动，本次任务未开始运行。请在分身窗口中手动启动 May BD2 Auto 后重试；如仍失败请提供 {folder} 目录下的 viewer.log",
+        folder=str(clone_desktop.DATA_DIR),
+    )
 
 
 def launch_failure_text(result: str) -> str:
@@ -464,9 +529,13 @@ _job_timer: QTimer | None = None
 
 def run_pending_job_soon() -> None:
     """In the clone, watch for a task a start button outside hands over."""
-    global _job_timer, _startup_timer, _publish_timer, _live_timer
+    global _job_timer, _startup_timer, _publish_timer
     if not clone_desktop.in_clone() or _job_timer is not None:
         return
+    logger.info(
+        f"clone: tool up in the clone (Administrator={clone_desktop.is_admin()}, "
+        f"started with the clone flag={clone_desktop.launched_in_clone()})"
+    )
     # Also covers a tool that was already open in the clone when the button was pressed.
     _job_timer = QTimer()
     _job_timer.timeout.connect(guarded("clone job check", _run_pending_job))
