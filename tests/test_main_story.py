@@ -609,19 +609,39 @@ class WaitPressesNothingTest(unittest.TestCase):
         watch.look(Kind.EXIT_MENU, False)
         self.assertEqual(1, watch.plain)
 
-    def test_defeat_waits_with_no_press_and_does_not_end(self):
-        for kinds in ([Kind.DEFEAT], [Kind.OTHER], [Kind.DEFEAT, Kind.OTHER]):
-            pressed, seconds = self.run_on(kinds, first=Kind.DEFEAT)
-            self.assertEqual([], pressed, kinds)
-            self.assertGreater(seconds, story.STILL_PAUSE * 2, kinds)
+    def test_defeat_pauses_immediately_with_no_game_input(self):
+        pressed, _seconds = self.run_on([Kind.DEFEAT], looks=5, first=Kind.DEFEAT)
+        self.assertEqual(["pause"] * 5, pressed)
 
-    def test_goes_on_by_itself_after_the_retry(self):
+        for in_clone in (False, True):
+            with self.subTest(in_clone=in_clone):
+                task = story.MainStoryTask.__new__(story.MainStoryTask)
+                info = {}
+                calls = []
+                paused = []
+                task.info_set = lambda k, v: info.__setitem__(k, v)
+                task._in_clone = lambda: in_clone
+                task._call_player = calls.append
+                task.pause = lambda: paused.append(True)
+                task.waiting_for_player = False
+                task._pause_on_defeat()
+                self.assertTrue(task.waiting_for_player)
+                self.assertEqual("战斗失败，已暂停", info.get("状态"))
+                self.assertEqual([True], paused)
+                self.assertEqual(1, len(calls))
+                self.assertIn("战斗失败，已自动暂停", calls[0])
+                self.assertIn("继续", calls[0])
+                if in_clone:
+                    self.assertIn("桌面分身窗口", calls[0])
+
+    def test_resumes_pushing_story_after_defeat_pause(self):
         pressed, _seconds = self.run_on([Kind.SKIP], looks=6, first=Kind.DEFEAT)
-        self.assertIn("F2", pressed)
+        self.assertEqual("pause", pressed[0])
+        self.assertIn("F2", pressed[1:])
 
-    def test_a_retried_battle_presses_nothing(self):
+    def test_resumes_into_battle_after_defeat_pause_without_extra_press(self):
         pressed, _seconds = self.run_on([Kind.BATTLE], looks=30, first=Kind.DEFEAT)
-        self.assertEqual([], pressed)
+        self.assertEqual(["pause"], pressed)
 
     def test_no_press_with_the_screens_changing(self):
         pressed, _seconds = self.run_on(sorted(story.PLAYER_STEP_KINDS, key=lambda each: each.name))

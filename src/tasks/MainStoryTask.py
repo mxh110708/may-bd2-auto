@@ -477,7 +477,6 @@ class MainStoryTask(_ClaimTaskBase):
         walked_at = 0.0
         player_step: str | None = None  # the quest line while the player does a step
         player_new = ""  # the last other quest read during it
-        lost = False  # on the DEFEAT screen, or what follows until a known screen
         arrived_watch = ArrivedWatch()
         presses = 0  # on this kind of screen; a moving picture does not reset it
         esc_at: float | None = None  # the last-remedy Esc on this screen
@@ -544,7 +543,7 @@ class MainStoryTask(_ClaimTaskBase):
                 if kind == Kind.MANUAL and player_step is None:
                     player_step = screen.quest_text(boxes)
                     self._call_player(f"{LABEL}：游戏提示当前步骤无法自动进行，请手动完成，完成后将自动继续。")
-                waiting = player_step is not None or lost
+                waiting = player_step is not None
                 if progress.look(now, kind, screen.quest_text(boxes), new_line, waiting):
                     self._call_stalled(kind, progress.waited(now))
                 self.waiting_for_player = waiting or progress.stalled
@@ -580,21 +579,12 @@ class MainStoryTask(_ClaimTaskBase):
                     self.info_set("状态", "等待画面切换")
                     self.sleep(LOOK_GAP)
                     continue
-                if kind == Kind.DEFEAT or (lost and kind == Kind.OTHER):
-                    # 重新挑战 may ask first: an unknown screen is theirs too.
-                    if not lost:
-                        lost = True
-                        self._call_player(f"{LABEL}：战斗失败，请手动重新挑战，胜利后将自动继续。")
-                    self.waiting_for_player = True
-                    self.info_set("状态", "战斗失败")
-                    last_change = battle_at = now
-                    step = 0
-                    self.sleep(1.0)
-                    continue
-                if lost:
-                    lost = False
+                if kind == Kind.DEFEAT:
+                    self._pause_on_defeat()
                     self.waiting_for_player = False
-                    self.log_info(f"{LABEL}：识别到{kind.value}，继续推进。")
+                    last_small, step, last_change, battle_at = None, 0, time.monotonic(), time.monotonic()
+                    battle_wait = None
+                    continue
                 if kind in (Kind.OTHER, Kind.FIELD):
                     home = screen.home_seen(boxes)
                     if not home and now - home_look_at >= HOME_LOOK_EVERY:
@@ -787,4 +777,14 @@ class MainStoryTask(_ClaimTaskBase):
             self._call_player(f"{LABEL}：检测到游戏主页，已自动暂停。请在桌面分身窗口进入剧情后点击「继续」。")
         else:
             self.log_info(f"{LABEL}：检测到游戏主页，已自动暂停。返回剧情后点击「继续」即可恢复。")
+        self.pause()
+
+    def _pause_on_defeat(self) -> None:
+        """战斗失败直接暂停，避免玩家手动调整阵容或重新挑战时脚本抢操作。"""
+        self.waiting_for_player = True
+        self.info_set("状态", "战斗失败，已暂停")
+        if self._in_clone():
+            self._call_player(f"{LABEL}：战斗失败，已自动暂停。请在桌面分身窗口中手动处理后点击「继续」。")
+        else:
+            self._call_player(f"{LABEL}：战斗失败，已自动暂停。请手动处理后点击「继续」。")
         self.pause()
