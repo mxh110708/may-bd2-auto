@@ -73,10 +73,14 @@ FACE_HALF = 34
 PORTRAIT_SIZE = 285  # a portrait at 1080p, as big as the card's art
 PORTRAIT_STEPS = (0.95, 1.0, 1.05)
 
-# Scores (TM_CCOEFF_NORMED).  Right costume 0.89-0.99, wrong ones <= 0.70.
-MATCH_MIN = 0.82
-MAYBE_MIN = 0.72  # between this and MATCH_MIN: looked at again, then asked
-MATCH_MARGIN = 0.10  # ahead of every other costume of the list
+# Scores (TM_CCOEFF_NORMED on the detail pictures, DETAIL_BLUR).  Live:
+# right costume 0.75-0.91 under the light, other costumes <= 0.49 (raw-picture
+# bars were 0.82/0.72/0.10).
+DETAIL_BLUR = 4.0  # Gaussian sigma (work-image px) taken away from both pictures
+MATCH_MIN = 0.60
+MAYBE_MIN = 0.52  # between this and MATCH_MIN: looked at again, then asked
+MATCH_MARGIN = 0.15  # ahead of every other costume of the list
+RELOOK_FRAMES = 3  # more frames looked at before a 「not sure」 stops the run
 
 
 @dataclass(frozen=True)
@@ -215,21 +219,46 @@ def _sized(costume_id: str, size: int) -> np.ndarray | None:
     return cv2.resize(picture, (size, size), interpolation=cv2.INTER_AREA)
 
 
+def detail(picture: np.ndarray) -> np.ndarray:
+    """The picture's lines without its smooth colour (the 5★ shimmer)."""
+    image = picture.astype(np.float32)
+    return image - cv2.GaussianBlur(image, (0, 0), DETAIL_BLUR)
+
+
+@lru_cache(maxsize=1024)
+def _detail_sized(costume_id: str, size: int) -> np.ndarray | None:
+    picture = _sized(costume_id, size)
+    return None if picture is None else detail(picture)
+
+
 def portrait_sizes() -> tuple[int, ...]:
     return tuple(int(round(PORTRAIT_SIZE * WORK_SCALE * step)) for step in PORTRAIT_STEPS)
 
 
-def score(art: np.ndarray, costume_id: str, sizes: Iterable[int] | None = None, load=_sized) -> float:
-    """How well a card's face matches a costume's portrait (-1 … 1)."""
+def score(art, costume_id: str, sizes: Iterable[int] | None = None, load=_detail_sized) -> float:
+    """How well a card's face matches a costume's portrait (-1 … 1).
+
+    ``art`` is one face or the same card's face on several frames (the
+    best counts: the shimmer only takes away)."""
+    faces = art if isinstance(art, (list, tuple)) else [art]
     best = -1.0
-    if art.size == 0:
-        return best
-    for size in sizes or portrait_sizes():
-        picture = load(costume_id, size)
-        if picture is None or picture.shape[0] < art.shape[0] or picture.shape[1] < art.shape[1]:
+    for one in faces:
+        if one.size == 0:
             continue
-        best = max(best, float(template_match_response(picture, art, zero_mean=True).max()))
+        lines = one if one.dtype == np.float32 else detail(one)
+        for size in sizes or portrait_sizes():
+            picture = load(costume_id, size)
+            if picture is None or picture.shape[0] < lines.shape[0] or picture.shape[1] < lines.shape[1]:
+                continue
+            best = max(best, float(template_match_response(picture, lines, zero_mean=True).max()))
     return best
+
+
+def card_faces(smalls: Iterable[np.ndarray], page: Page) -> list[list[np.ndarray]]:
+    """Each card's face (detail picture) on every work image."""
+    smalls = list(smalls)
+    faces = [[face(small, card) for small in smalls] for card in page.cards]
+    return [[detail(art) for art in arts if art.size] for arts in faces]
 
 
 @dataclass(frozen=True)
@@ -241,6 +270,7 @@ class Found:
     maybe: bool = False  # close, not sure: look again / ask the player
     runner_up: str = ""
     runner_up_score: float = -1.0
+    strict: bool = True  # False: close, but not checked against every costume (another wanted one is far)
 
 
 def find_costume(
@@ -248,13 +278,15 @@ def find_costume(
     page: Page,
     costume_id: str,
     every: Callable[[], Iterable[str]],
-    load=_sized,
+    load=_detail_sized,
     taken: Iterable[int] = (),
+    arts: list | None = None,
 ) -> Found:
     """Is ``costume_id`` on the page?  Its best card, checked strictly."""
     taken = set(taken)
     best, best_card = -1.0, -1
-    arts = [face(small, card) for card in page.cards]
+    if arts is None:
+        arts = card_faces([small], page)
     for index, art in enumerate(arts):
         if index in taken:
             continue
@@ -296,7 +328,8 @@ class Verdict:
     found: tuple[Found, ...] = field(default_factory=tuple)
 
     def missing(self) -> tuple[str, ...]:
-        return tuple(f.costume for f in self.found if not f.sure)
+        """Wanted costumes not near any card of the page."""
+        return tuple(f.costume for f in self.found if f.card < 0)
 
 
 def judge(
@@ -304,45 +337,131 @@ def judge(
     page: Page,
     goal: Goal,
     every: Callable[[], Iterable[str]],
-    load=_sized,
+    load=_detail_sized,
+    more: Iterable[np.ndarray] = (),
 ) -> Verdict:
-    """Does a complete result page hold the goal?"""
+    """Does a complete result page hold the goal?
+
+    ``more``: the same page on later frames; each card counts its best
+    look (the 5★ shimmer moves on)."""
     ur = page.ur_count
     ur_ok = ur >= goal.min_ur
     found: list[Found] = []
     if goal.wanted and ur_ok:  # no UR enough: nothing to score (fast)
         small = work_image(frame)
+        smalls = [small] + [work_image(other) for other in more]
         # Quick pass first: one wanted costume nowhere near any card = not
-        # met and not maybe, so no card is checked against every costume
-        # (that strict check takes seconds; with two wanted costumes one of
-        # them often shows alone, Leo 「速度要快」).
-        arts = [face(small, card) for card in page.cards]
-        far = []
+        # met and not maybe, so no card is checked against every costume.
+        arts = card_faces(smalls, page)
+        quick, far = [], False
         for costume_id in goal.wanted:
-            best = max((score(art, costume_id, load=load) for art in arts), default=-1.0)
+            scores = [score(art, costume_id, load=load) for art in arts]
+            best = max(scores, default=-1.0)
             if best < MAYBE_MIN:
-                far.append(Found(costume_id, -1, best, False))
+                far = True
+                quick.append(Found(costume_id, -1, best, False))
+            else:
+                quick.append(Found(costume_id, scores.index(best), best, False, strict=False))
         if far:
-            return Verdict(False, False, ur, tuple(far))
+            return Verdict(False, False, ur, tuple(quick))
         taken: set[int] = set()
         for costume_id in goal.wanted:
-            hit = find_costume(small, page, costume_id, every, load=load, taken=taken)
+            hit = find_costume(small, page, costume_id, every, load=load, taken=taken, arts=arts)
             if hit.sure:
                 taken.add(hit.card)
             found.append(hit)
+    return verdict_of(found, ur, goal)
+
+
+def verdict_of(found: Iterable[Found], ur: int, goal: Goal) -> Verdict:
+    """Met / maybe from each wanted costume's finding (also after the card's
+    name was read)."""
+    found = tuple(found)
+    ur_ok = ur >= goal.min_ur
     costumes_ok = all(f.sure for f in found) if goal.wanted else True
     met = ur_ok and costumes_ok and (not goal.wanted or len(found) == len(goal.wanted))
     maybe = ur_ok and not met and bool(found) and all(f.sure or f.maybe for f in found)
-    return Verdict(met, maybe, ur, tuple(found))
+    return Verdict(met, maybe, ur, found)
 
 
-# Leo 2026-12-04 「想要服裝最多5套」: the picker holds five, older settings
-# with more are cut to the first five.
+# Tapping a card's face opens its detail popup: costume name on the first line,
+# character on the second, then 「服装」. Names count only when exactly matched.
+
+
+def _plain(text: str) -> str:
+    return "".join(ch for ch in str(text or "") if ch.isalnum())
+
+
+def _names_of(book, costume) -> tuple[set[str], set[str]]:
+    character = next((c for c in book.characters if c.name == costume.character), None)
+    costume_words = {_plain(costume.names.get("zh_cn") or ""), _plain(costume.name)}
+    who_words = {_plain(costume.character)}
+    if character is not None:
+        who_words.add(_plain(character.names.get("zh_cn") or ""))
+    costume_words.discard("")
+    who_words.discard("")
+    return costume_words, who_words
+
+
+def _named(seen: str, book, costume) -> bool:
+    costume_words, who_words = _names_of(book, costume)
+    return any(word in seen for word in costume_words) and any(word in seen for word in who_words)
+
+
+def name_says(text: str, costume_id: str) -> bool | None:
+    """Does a card detail's text name ``costume_id``?
+
+    True: its costume name and its character's name are both there, exactly
+    (two characters can share a costume name).  False: the text names
+    another costume of the list exactly.  None: nothing read, or a misread
+    that names no costume (then the player is asked; a good result is never
+    drawn away on a misread)."""
+    from src.tasks.fiend_hunt import costumes
+
+    seen = _plain(text)
+    if not seen:
+        return None
+    book = costumes.book()
+    costume = book.costume(costume_id)
+    if costume is not None and _named(seen, book, costume):
+        return True
+    for character in book.characters:
+        for other in book.costumes(character.name):
+            if other.id != costume_id and _named(seen, book, other):
+                return False
+    return None
+
+
+# The picker holds up to five wanted costumes; older settings with more are cut
+# to the first five.
 MAX_WANTED = 5
 
-# Costumes the 特别无限抽抽乐 can't give (Leo 2026-12-04 「純白聖誕不要在裡面」):
-# left out of the picker and of the look-alike check.
-NOT_IN_POOL = frozenset({"SacredJustia_2"})  # 朱斯缇亚 纯白圣诞
+# Costumes not available in the 特别无限抽抽乐 pool (read from 查看概率, 162 costumes):
+# excluded from the picker and from the look-alike check.
+NOT_IN_POOL = frozenset(
+    {
+        "SacredJustia_2",  # 神圣悠丝缇亚 纯白圣诞
+        # Collaboration characters, none in the list.
+        "Roxy_1", "Roxy_2", "Eris_1", "Eris_2",
+        "Yomi_1", "Yozakura_1", "Hikage_1", "Yumi_1",
+        "GoblinSlayer_1", "Priestess_1", "HighElfArcher_1", "SwordMaiden_1",
+        "Ikaruga_1", "KyoukaUzen_1", "TenkaIzumo_1", "RenYamashiro_1",
+        # Characters in the list without this costume.
+        "Justia_5",  # 悠丝缇亚 泳池派对
+        "Scheherazade_4",  # 莎赫拉查德 泳池派对
+        "Rou_4",  # 鲁 流浪猫
+        "Eclipse_2", "Eclipse_4",  # 伊柯利普斯 恶梦兔女郎 / 梦中的新娘
+        "Teresse_3",  # 泰瑞丝 海滨天使
+        "Celia_3",  # 西利亚 化妆舞会兔女郎
+        "Dalvi_2",  # 达非 暑假
+        "Loen_3",  # 罗安 名人兔女郎
+        "Morpeah_2",  # 墨菲亚 白日梦兔女郎
+        "Luvencia_3",  # 卢班希亚 海洋先锋
+        "Wilhelmina_3",  # 威廉明娜 银雪凝光女王
+        "Darian_2",  # 达丽安 半糖余韵兔女郎
+        "Mamonir_3",  # 马莫尼勒 奇迹圣诞
+    }
+)
 
 
 def in_pool(costume) -> bool:
