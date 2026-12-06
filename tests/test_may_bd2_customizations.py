@@ -623,6 +623,7 @@ class HomeRunningLayoutTest(unittest.TestCase):
 
         for scale, expected_width in (("small", 252), ("medium", 276), ("large", 320)):
             theme.set_font_scale(scale)
+            page.setStyleSheet(theme.style_sheet())
             page.running.layout().activate()
             for _ in range(4):
                 self.app.sendPostedEvents()

@@ -434,12 +434,25 @@ class Timeline(Card):
         self._apply_width()
         theme.on_theme_changed(self, self._apply_width)
 
-    def _apply_width(self) -> None:
-        self.setFixedWidth(self.target_width())
-        self.updateGeometry()
+    def _sync_rows_layout(self) -> None:
         if self.layout_ is not None:
             self.layout_.invalidate()
             self.layout_.activate()
+        for row in self._rows.values():
+            if row.layout() is not None:
+                row.layout().invalidate()
+                row.layout().activate()
+            row.name._apply_elide()
+
+    def _apply_width(self) -> None:
+        self.setFixedWidth(self.target_width())
+        self.updateGeometry()
+        self._sync_rows_layout()
+        QTimer.singleShot(0, self._sync_rows_layout)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._sync_rows_layout()
 
     def set_rows(self, rows: list[dict], now: float | None = None) -> None:
         keys = [str(row.get("key")) for row in rows]
