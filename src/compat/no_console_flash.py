@@ -169,6 +169,8 @@ def install_no_console_flash() -> bool:
                 kwargs["creationflags"] = flags | CREATE_NO_WINDOW
         return original_init(self, *args, **kwargs)
 
+    if getattr(original_init, "__real_pc_guard__", False):
+        patched_init.__real_pc_guard__ = True
     patched_init._may_bd2_no_console = True
     subprocess.Popen.__init__ = patched_init
     _INSTALLED = True

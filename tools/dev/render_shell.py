@@ -6,6 +6,8 @@ PNGs, in light and dark (layout check across languages and Windows scaling).
 <language> is zh_CN or en_US.  QT_SCALE_FACTOR stands in
 for Windows' 125 % / 150 % / 200 %.  Writes configs/ui_config.json (ignored by
 git) with the language before the app starts; run it from the repo root.
+configs/ is put back as it was when it ends (tools/live_test_guard.py), so a
+run on a PC does not leave its language or anything the app saved.
 Files: <out dir>/<theme>-<page>.png, then the dialogs as <theme>-dlg-<name>.png.
 Each dialog is also driven the way a player would (add a row, show a message)
 and drawn again as <theme>-dlg-<name>-<step>.png.  fit.jsonl lists what
@@ -30,6 +32,18 @@ language = sys.argv[2] if len(sys.argv) > 2 else "zh_CN"
 size = sys.argv[3] if len(sys.argv) > 3 else "1200x800"
 width, height = (int(part) for part in size.split("x"))
 os.makedirs(out, exist_ok=True)
+from tools.live_test_guard import keep_until_exit  # noqa: E402
+
+# Leo 2026-12-05 「测试绝不改你的电脑设置」: configs/ as it was, at every exit.
+# Put back by a helper once this process has ended: removing configs/ while
+# the app's threads still ran crashed the exit (0xC0000005, 2026-12-06).
+keep_until_exit(["configs"], name="render_shell", after_exit=True)
+
+
+def leave(code: int) -> None:
+    os._exit(code)
+
+
 os.makedirs("configs", exist_ok=True)
 ui_config = os.path.join("configs", "ui_config.json")
 try:
@@ -219,10 +233,10 @@ def dialogs(shell):
 
         return open_it
 
-    from src.ui.shell import fps_notice, run_notify_dialog, schedule_ui, schedule_week
-    from src.utils.scheduled_start import Slot
+    from src.ui.shell import fps_notice, schedule_ui, schedule_week
     from src.ui.shell.widgets import shell_buttons
     from src.utils import accounts
+    from src.utils.scheduled_start import Slot
 
     def five_accounts():
         # The menu's 新增账号 adds one and opens this list: the most rows.
@@ -291,14 +305,8 @@ def dialogs(shell):
             ("week", week),
             ("clash", clash),
             ("paused", pause_third),
-            ("save-error", lambda d: set_message(d, "Windows 不让建立定时：请重新打开 YES-BD2 再试，还是不行就重开电脑")),
+            ("save-error", lambda d: set_message(d, "Windows 不让建立定时：请重新打开 May BD2 Auto 再试，还是不行就重开电脑")),
             ("off", lambda d: d.master.setChecked(False)),
-        ],
-        "run-notify": [
-            ("bad-key", lambda d: d.edit.setText("abc")),
-            ("good-key", lambda d: d.edit.setText("SCT1234567890abcdef")),
-            ("sending", lambda d: d._say(run_notify_dialog.SENDING)),
-            ("test-failed", lambda d: d._show_test("发不出去：连不上 Server酱，看看网络，或者过几分钟再试")),
         ],
         "run-confirm": [
             ("other-mode", lambda d: d._set_mode([m for m in (run_confirm.MODE_LEFT, run_confirm.MODE_TICKED) if m != d.mode][0])),
@@ -393,7 +401,7 @@ def shoot(window):
     except Exception:
         traceback.print_exc()
     finally:
-        os._exit(0)
+        leave(0)
 
 
 original = ok.App.do_show_main
@@ -407,5 +415,5 @@ def do_show_main(self):
 ok.App.do_show_main = do_show_main
 import threading  # noqa: E402
 
-threading.Timer(150, lambda: os._exit(3)).start()
+threading.Timer(150, lambda: leave(3)).start()
 ok.OK(config).start()
