@@ -32,7 +32,7 @@ CHILD_META = {
     "领取常客圣石": ("常客圣石", "gem", "claim"),
     "快速狩猎": ("快速狩猎和一键进行", "crosshair", "fight"),
     "免费抽抽乐": ("免费抽抽乐", "gift", "claim"),
-    "爛装强化分解": ("低星装备分解", "recycle", "grow"),
+    "低星装备强化分解": ("低星装备分解", "recycle", "grow"),
     "每日精炼一次": ("每日精炼", "sparkles", "grow"),
     "自动PVP": ("镜中之战", "swords", "fight"),
     "广场女神像": ("广场女神像", "landmark", "grow"),
@@ -54,18 +54,6 @@ TASK_ICONS = {
     "回到主页": ("undo-2", "plain"),
     "自动登录游戏": ("log-in", "plain"),
 }
-
-# Internal task names that carry legacy/Traditional/colloquial labels -> clean UI display names.
-TASK_DISPLAY_NAMES = {
-    "爛装强化分解": "低星装备强化分解",
-    "烂装强化分解": "低星装备强化分解",
-    "白嫖抽抽乐": "免费抽抽乐",
-}
-
-
-def display_name(task_name: str) -> str:
-    """Return the polished UI display name for a task without altering its internal key."""
-    return TASK_DISPLAY_NAMES.get(task_name, task_name)
 
 
 def og():

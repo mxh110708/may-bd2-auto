@@ -1,12 +1,11 @@
 """无限抽抽乐: pick what to draw for, then one start button.
 
 Leo 2026-12-04: the 3.5 anniversary 「特別無限抽抽樂」 can be redrawn for
-free until the player buys a result.  「1用戶在角色庫設定好想要的服裝，抽抽樂
-剛好包含這些服裝即停止 2用戶選擇最少的SSR數量，滿足數量即停止 也可以多重設定」:
-the page holds the tool's costume list (the same portraits the result page
-is matched against, src/tasks/infinite_gacha.py) to tick costumes from, the
-least number of SSR, and the most redraws.  开始抽 runs InfiniteGachaTask
-on the result page the player left open; it never presses 确定结果/购买.
+free until the player buys a result.  The page holds the tool's costume list
+(the same portraits the result page is matched against,
+src/tasks/infinite_gacha.py) to tick costumes from, the least number of UR,
+and the most redraws.  开始抽取 runs InfiniteGachaTask on the result page the
+player left open; it never presses 确定结果/购买.
 """
 
 from __future__ import annotations
@@ -72,10 +71,10 @@ class GachaPage(Page):
         self.body.addWidget(hero)
 
         # Stop rules and the capsule: one line each (「沒有需要那麼長的拉條」).
-        self.ssr = Stepper()
-        self.ssr.setRange(0, 10)
-        self.ssr.setSpecialValueText(t("不限"))
-        self.ssr.valueChanged.connect(lambda value: self._save(keys.MIN_SSR_KEY, int(value)))
+        self.ur = Stepper()
+        self.ur.setRange(0, 10)
+        self.ur.setSpecialValueText(t("不限"))
+        self.ur.valueChanged.connect(lambda value: self._save(keys.MIN_UR_KEY, int(value)))
         self.max_draws = Stepper()
         self.max_draws.setRange(10, 3000)
         self.max_draws.setSingleStep(10)
@@ -88,7 +87,7 @@ class GachaPage(Page):
         self.body.addWidget(
             _grid(
                 [
-                    SmallCard("star", "UR 至少", self.ssr, "张"),
+                    SmallCard("star", "UR 至少", self.ur, "张"),
                     SmallCard("refresh-cw", "最多重抽", self.max_draws, "次"),
                     SmallCard("eye", "游戏内悬浮条", self.bar_toggle),
                 ],
@@ -98,7 +97,7 @@ class GachaPage(Page):
 
         # 要知道 as three short chips (「也不需要那麼多小字」).
         chips = hbox(None, (4, 2, 4, 0), 22)
-        # Leo 2026-12-04 「ssr至少 和 選中的服裝 兩個都滿足 才會停下」 (judge() is AND).
+        # Target costumes and UR count are combined with AND in judge().
         both = Chip("list-checks", t("需同时满足目标服装与 UR 数量条件"))
         both.setToolTip(t("UR 设为「不限」时仅检测服装；未选择服装时仅检测 UR 数量"))
         chips.addWidget(both)
@@ -168,7 +167,7 @@ class GachaPage(Page):
     def _load(self) -> None:
         keys = _keys()
         config = self._config()
-        self.ssr.setValue(keys.min_ssr(config.get(keys.MIN_SSR_KEY) if config else 0))
+        self.ur.setValue(keys.min_ur(config.get(keys.MIN_UR_KEY) if config else 0))
         self.max_draws.setValue(keys.max_draws(config.get(keys.MAX_DRAWS_KEY) if config else keys.DEFAULT_MAX_DRAWS))
         self._show_picked()
 
@@ -221,7 +220,7 @@ class GachaPage(Page):
         self.refresh()
 
     def _ready(self) -> bool:
-        return bool(self.picked()) or self.ssr.value() > 0
+        return bool(self.picked()) or self.ur.value() > 0
 
     def _stop_key_text(self) -> str:
         # Leo 2026-12-04 「設定頁要提醒哪個鍵中止」: the key set in 设置 (F10 unless changed).

@@ -17,20 +17,17 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication, QWidget
 
-from src.ui.traditional import to_traditional
 from src.utils import scheduled_start as ss
 from src.utils.scheduled_start import Settings, Slot
 from tests.ui_fit_audit import problems
 
 ROOT = Path(__file__).resolve().parents[1]
-LANGUAGES = ("zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR")
+LANGUAGES = ("zh_CN", "en_US")
 
 
 def _translator(language: str):
     if language == "zh_CN":
         return lambda text: text
-    if language == "zh_TW":
-        return to_traditional
     # The compiled catalog the tool ships (polib is not a project dependency).
     with (ROOT / "i18n" / language / "LC_MESSAGES" / "ok.mo").open("rb") as file:
         return gettext.GNUTranslations(file).gettext
@@ -379,7 +376,7 @@ class ScheduleDialogFitTest(unittest.TestCase):
         names = [
             "快速狩猎",
             "领取任务奖励",
-            "白嫖抽抽乐",
+            "免费抽抽乐",
             "广场女神像",
             "镜中之战",
             "每日跑商",

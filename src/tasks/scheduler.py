@@ -94,7 +94,7 @@ class SchedulePolicy:
 TASK_POLICIES: dict[str, SchedulePolicy] = {
     "公会、小屋、酒馆": SchedulePolicy("daily"),
     "快速狩猎": SchedulePolicy("daily"),
-    "白嫖抽抽乐": SchedulePolicy("daily"),
+    "免费抽抽乐": SchedulePolicy("daily"),
     "广场女神像": SchedulePolicy("daily"),
     "镜中之战": SchedulePolicy("daily"),
     "每日跑商": SchedulePolicy("daily"),
@@ -103,7 +103,7 @@ TASK_POLICIES: dict[str, SchedulePolicy] = {
     "亲密度谈心": SchedulePolicy("daily"),
     "领取常客圣石": SchedulePolicy("daily"),
     "每日精炼一次": SchedulePolicy("daily"),
-    "爛装强化分解": SchedulePolicy("daily"),
+    "低星装备强化分解": SchedulePolicy("daily"),
     "领取任务奖励": SchedulePolicy("daily"),
     "领取通行证": SchedulePolicy("daily"),
     "领取邮件": SchedulePolicy("daily"),

@@ -64,7 +64,7 @@ class ClaimFailTest(unittest.TestCase):
 class HasReasonTest(unittest.TestCase):
     def test_reasons(self):
         self.assertFalse(failure_reason.has_reason("邮箱：打开邮箱失败。", "邮箱"))
-        self.assertFalse(failure_reason.has_reason("白嫖抽抽乐确认服装池失败。", "白嫖抽抽乐"))
+        self.assertFalse(failure_reason.has_reason("免费抽抽乐确认服装池失败。", "免费抽抽乐"))
         self.assertTrue(failure_reason.has_reason("邮箱：打开邮箱失败：等了15秒。", "邮箱"))
         self.assertFalse(failure_reason.has_reason("完成", "邮箱"))
 
@@ -73,7 +73,7 @@ class EnsureTest(unittest.TestCase):
     """A run that returned False gets a reason before the 问题摘要 keeps it."""
 
     def _task(self, status, why=""):
-        task = SimpleNamespace(name="白嫖抽抽乐", _why=why, info={"状态": status})
+        task = SimpleNamespace(name="免费抽抽乐", _why=why, info={"状态": status})
         task.info_set = lambda key, value: task.info.__setitem__(key, value)
         task.log_warning = mock.Mock()
         return task
@@ -83,18 +83,18 @@ class EnsureTest(unittest.TestCase):
             return failure_reason.ensure(task, 0.0, status_before)
 
     def test_the_last_log_line_is_the_reason(self):
-        task = self._task("白嫖抽抽乐确认服装池失败。")
+        task = self._task("免费抽抽乐确认服装池失败。")
         lines = [
-            (1.0, 20, "白嫖抽抽乐：进入抽卡页"),
+            (1.0, 20, "免费抽抽乐：进入抽卡页"),
             (2.0, 20, "确认服装池：未确认服装抽抽乐页面，可能停留在装备池，不点击免费入口。"),
-            (3.0, 20, "白嫖抽抽乐：恢复主页"),
+            (3.0, 20, "免费抽抽乐：恢复主页"),
         ]
         text = self._ensure(task, lines)
         self.assertEqual(
             "确认服装池失败：确认服装池：未确认服装抽抽乐页面，可能停留在装备池，不点击免费入口",
             text,
         )
-        self.assertEqual(f"白嫖抽抽乐：{text}。", task.info["状态"])
+        self.assertEqual(f"免费抽抽乐：{text}。", task.info["状态"])
         self.assertEqual(text, task.info["当前阶段"])
         task.log_warning.assert_called_once()
 
@@ -110,35 +110,35 @@ class EnsureTest(unittest.TestCase):
         self.assertEqual("失败：未找到可点击 OCR 目标：选择金币航线", self._ensure(task, lines))
 
     def test_a_noted_reason_comes_first(self):
-        task = self._task("白嫖抽抽乐：领取失败。", why="按钮一直亮着")
+        task = self._task("免费抽抽乐：领取失败。", why="按钮一直亮着")
         self.assertEqual("领取失败：按钮一直亮着", self._ensure(task, [(1.0, 20, "别的")]))
 
     def test_nothing_logged_says_so(self):
-        task = self._task("白嫖抽抽乐：领取失败。")
+        task = self._task("免费抽抽乐：领取失败。")
         self.assertEqual(f"领取失败：{failure_reason.NO_REASON}", self._ensure(task, []))
 
     def test_a_reason_already_written_is_kept(self):
-        task = self._task("白嫖抽抽乐：领取失败：等了15秒。")
+        task = self._task("免费抽抽乐：领取失败：等了15秒。")
         self.assertEqual("领取失败：等了15秒", self._ensure(task, [(1.0, 20, "别的")]))
-        self.assertEqual("白嫖抽抽乐：领取失败：等了15秒。", task.info["状态"])
+        self.assertEqual("免费抽抽乐：领取失败：等了15秒。", task.info["状态"])
         task.log_warning.assert_not_called()
 
     def test_a_status_without_failure_is_not_rewritten(self):
         # run_history reads 失败 in 状态: a run it counts as done stays done.
-        task = self._task("白嫖抽抽乐：进入抽卡页")
+        task = self._task("免费抽抽乐：进入抽卡页")
         self._ensure(task, [(1.0, 20, "等待页面标题超时")])
-        self.assertEqual("白嫖抽抽乐：进入抽卡页", task.info["状态"])
+        self.assertEqual("免费抽抽乐：进入抽卡页", task.info["状态"])
         self.assertEqual("进入抽卡页，失败：等待页面标题超时", task.info["当前阶段"])
 
     def test_an_old_status_from_before_the_run_is_not_this_failure(self):
-        task = self._task("白嫖抽抽乐：领取失败。")
-        self._ensure(task, [(1.0, 20, "等待页面标题超时")], status_before="白嫖抽抽乐：领取失败。")
-        self.assertEqual("白嫖抽抽乐：领取失败。", task.info["状态"])
+        task = self._task("免费抽抽乐：领取失败。")
+        self._ensure(task, [(1.0, 20, "等待页面标题超时")], status_before="免费抽抽乐：领取失败。")
+        self.assertEqual("免费抽抽乐：领取失败。", task.info["状态"])
         self.assertEqual("失败：等待页面标题超时", task.info["当前阶段"])
 
 
     def test_it_never_breaks_the_run(self):
-        task = self._task("白嫖抽抽乐：领取失败。")
+        task = self._task("免费抽抽乐：领取失败。")
         task.info_set = mock.Mock(side_effect=AttributeError("logger"))
         with self.assertLogs("ok", level="ERROR"):
             self.assertEqual("", self._ensure(task, []))
@@ -152,7 +152,7 @@ class FailedRunTest(unittest.TestCase):
         class Task(BaseBD2Task):
             def __init__(self):
                 self._action_interval_lock = None  # as BaseBD2Task.__init__ sets
-                self.name = "白嫖抽抽乐"
+                self.name = "免费抽抽乐"
                 self.info = {}
                 self.warnings = []
 
@@ -169,14 +169,14 @@ class FailedRunTest(unittest.TestCase):
         return Task()
 
     def test_a_step_failure_gets_its_last_log_line(self):
-        task = self._task("白嫖抽抽乐确认服装池失败。")
+        task = self._task("免费抽抽乐确认服装池失败。")
         line = "确认服装池：未确认服装抽抽乐页面，可能停留在装备池，不点击免费入口。"
         with (
             mock.patch.object(problem_report, "recent_lines", return_value=[(1.0, 20, line)]),
             mock.patch.object(problem_report, "note_problem") as noted,
         ):
             self.assertFalse(task.run())
-        self.assertEqual(f"白嫖抽抽乐：确认服装池失败：{line}", task.info["状态"])
+        self.assertEqual(f"免费抽抽乐：确认服装池失败：{line}", task.info["状态"])
         noted.assert_called_once()
 
 

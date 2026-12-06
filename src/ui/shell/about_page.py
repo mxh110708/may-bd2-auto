@@ -49,9 +49,9 @@ def open_url(url: str) -> None:
 
 
 class LinkRow(QWidget):
-    """Icon, a title (with a quiet name beside it), one line, and an arrow."""
+    """Icon, title, one line, and an arrow."""
 
-    def __init__(self, icon_name: str, title: str, who: str, sub: str, url: str, parent=None):
+    def __init__(self, icon_name: str, title: str, sub: str, url: str, parent=None):
         super().__init__(parent)
         self.url = url
         layout = hbox(self, (2, 8, 2, 8), 12)
@@ -59,12 +59,7 @@ class LinkRow(QWidget):
         tile.follow_hover(self)
         layout.addWidget(tile)
         texts = vbox(None, (0, 0, 0, 0), 1)
-        top = hbox(None, (0, 0, 0, 0), 6)
-        top.addWidget(Text(title, "h3"))
-        if who:
-            top.addWidget(Text(who, "muted"))
-        top.addStretch(1)
-        texts.addLayout(top)
+        texts.addWidget(Text(title, "h3"))
         texts.addWidget(Text(sub, "muted", wrap=True))
         layout.addLayout(texts, 1)
         layout.addWidget(IconLabel("chevron-right", 16, "ink3"))
@@ -266,7 +261,7 @@ class PortableUpdaterPanel(Card):
 
 
 class AboutPage(Page):
-    interval = 5000
+    interval = 0
 
     def __init__(self, window, sidebar=None):
         super().__init__("shellAbout", "关于", "版本信息与在线更新")
@@ -309,7 +304,7 @@ class AboutPage(Page):
         left.addStretch(1)
         if PROJECT_URL:
             left.addWidget(Separator())
-            left.addWidget(LinkRow("code", "GitHub", "", "源代码、下载、问题反馈", PROJECT_URL))
+            left.addWidget(LinkRow("code", "GitHub", "源代码、下载、问题反馈", PROJECT_URL))
 
         update = Card()
         right = vbox(update, (20, 16, 20, 12), 10)

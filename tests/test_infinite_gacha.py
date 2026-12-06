@@ -41,11 +41,11 @@ class ResultPageTest(unittest.TestCase):
         page = gacha.read_page(frame(MAMONIR))
         self.assertTrue(page.complete)
         self.assertEqual([5, 3, 4, 3, 4, 3, 3, 3, 3, 3], [c.stars for c in page.cards])
-        self.assertEqual(1, page.ssr_count)
+        self.assertEqual(1, page.ur_count)
         page = gacha.read_page(frame(MARIA))
         self.assertEqual([5, 3, 3, 3, 3, 4, 3, 3, 3, 3], [c.stars for c in page.cards])
 
-    def test_rainbow_column_only_on_the_ssr(self):
+    def test_rainbow_column_only_on_the_ur(self):
         for name in (MAMONIR, MARIA):
             page = gacha.read_page(frame(name))
             self.assertEqual([True] + [False] * 9, [c.rainbow for c in page.cards], name)
@@ -59,10 +59,10 @@ class ResultPageTest(unittest.TestCase):
         for name in (DIALOG, REVEAL):
             self.assertFalse(gacha.read_page(frame(name)).complete, name)
 
-    def test_a_card_counts_as_ssr_by_stars_or_rainbow(self):
-        self.assertTrue(gacha.Card(0, 0, 5, False).ssr)
-        self.assertTrue(gacha.Card(0, 0, 4, True).ssr)  # stars misread: the column still says SSR
-        self.assertFalse(gacha.Card(0, 0, 4, False).ssr)
+    def test_a_card_counts_as_ur_by_stars_or_rainbow(self):
+        self.assertTrue(gacha.Card(0, 0, 5, False).ur)
+        self.assertTrue(gacha.Card(0, 0, 4, True).ur)  # stars misread: the column still says UR
+        self.assertFalse(gacha.Card(0, 0, 4, False).ur)
 
 
 class CostumeTest(unittest.TestCase):
@@ -104,13 +104,13 @@ class GoalTest(unittest.TestCase):
         image = frame(name)
         return gacha.judge(image, gacha.read_page(image), goal, gacha.every_costume)
 
-    def test_costumes_and_ssr_both_must_hold(self):
+    def test_costumes_and_ur_both_must_hold(self):
         self.assertTrue(self.judge(MAMONIR, gacha.Goal(("Mamonir_2", "Wiggle_2"), 1)).met)
         self.assertFalse(self.judge(MAMONIR, gacha.Goal(("Mamonir_2", "Wiggle_2"), 2)).met)
         self.assertFalse(self.judge(MAMONIR, gacha.Goal(("Mamonir_2", "Maria_1"), 1)).met)
         self.assertTrue(self.judge(MARIA, gacha.Goal(("Maria_1",), 0)).met)
 
-    def test_ssr_only(self):
+    def test_ur_only(self):
         self.assertTrue(self.judge(MARIA, gacha.Goal((), 1)).met)
         self.assertFalse(self.judge(MARIA, gacha.Goal((), 2)).met)
 
@@ -144,8 +144,8 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(("A_1", "B_2"), task_file.wanted_costumes(["A_1", "B_2", "A_1", ""]))
         self.assertEqual(("A_1", "B_2"), task_file.wanted_costumes("A_1，B_2"))
         self.assertEqual((), task_file.wanted_costumes(None))
-        self.assertEqual(10, task_file.min_ssr(99))
-        self.assertEqual(0, task_file.min_ssr("x"))
+        self.assertEqual(10, task_file.min_ur(99))
+        self.assertEqual(0, task_file.min_ur("x"))
         self.assertEqual(task_file.DEFAULT_MAX_DRAWS, task_file.max_draws(None))
 
     def test_older_settings_keep_five_costumes(self):
@@ -234,9 +234,9 @@ class FakeGame:
             self.now = "new"
 
 
-def fake_task(game, goal_costumes=(), ssr=0, draws=5):
+def fake_task(game, goal_costumes=(), ur=0, draws=5):
     task = object.__new__(task_file.InfiniteGachaTask)
-    task.config = {task_file.WANTED_KEY: list(goal_costumes), task_file.MIN_SSR_KEY: ssr, task_file.MAX_DRAWS_KEY: draws}
+    task.config = {task_file.WANTED_KEY: list(goal_costumes), task_file.MIN_UR_KEY: ur, task_file.MAX_DRAWS_KEY: draws}
     task.capture_frame = game.capture
     task._words = game.words
     task._click_reference = game.click
@@ -247,7 +247,6 @@ def fake_task(game, goal_costumes=(), ssr=0, draws=5):
     task.log_warning = lambda *_a, **_k: None
     task.notification = lambda *_a, **_k: None
     task._save = lambda *_a: None
-    task._traditional = lambda: True
     task.draws = 0
     return task
 
@@ -267,7 +266,7 @@ class DrawLoopTest(unittest.TestCase):
 
     def test_met_on_the_first_page_presses_nothing(self):
         game = FakeGame()
-        task = fake_task(game, ("Mamonir_2",), ssr=1)
+        task = fake_task(game, ("Mamonir_2",), ur=1)
         self.assertTrue(task.run())
         self.assertEqual([], game.clicks)
         self.assertEqual(0, task.draws)

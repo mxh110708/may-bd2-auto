@@ -251,7 +251,7 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertEqual("测试 English", game_text.to_tool_text("测试 English"))
 
         home = HomePage(lambda *_a: None, lambda *_a: None)
-        self.assertIsNone(home.live)
+        self.assertFalse(hasattr(home, "live"))
         self.assertGreaterEqual(home.log_panel.view.minimumHeight(), 360)
 
         self.assertTrue(clone_desktop.VIEWER_MANIFEST.is_file())
@@ -375,14 +375,26 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertIn("切回主桌面", viewer_cs)
 
     def test_display_names_and_about_page_cleanup(self):
+        from src.tasks.DailyBatchTask import DAILY_BATCH_CHILDREN
+        from src.tasks.FreeGachaTask import FreeGachaTask
+        from src.tasks.JunkGearTask import LABEL as JUNK_GEAR_LABEL
+        from src.tasks.scheduler import TASK_POLICIES
         from src.ui.shell import about_page, data
 
-        shown = data.display_name("爛装强化分解")
-        self.assertNotIn("爛", shown)
-        self.assertNotIn("裝", shown)
-        self.assertEqual("低星装备强化分解", shown)
+        self.assertEqual("低星装备强化分解", JUNK_GEAR_LABEL)
+        self.assertFalse(hasattr(data, "TASK_DISPLAY_NAMES"))
+        self.assertFalse(hasattr(data, "display_name"))
+        self.assertIn("低星装备强化分解", data.CHILD_META)
+        self.assertNotIn("爛装强化分解", data.CHILD_META)
+        self.assertIn("低星装备强化分解", [c.config_key for c in DAILY_BATCH_CHILDREN])
+        self.assertIn("低星装备强化分解", TASK_POLICIES)
+        self.assertIn("免费抽抽乐", TASK_POLICIES)
+        self.assertNotIn("白嫖抽抽乐", TASK_POLICIES)
+        self.assertNotIn("爛装强化分解", TASK_POLICIES)
+        self.assertEqual("免费抽抽乐", FreeGachaTask.__init__.__code__.co_consts[1])
 
         page = about_page.AboutPage(SimpleNamespace(about_tab=None))
+        self.assertEqual(0, page.interval)
         self.assertFalse(hasattr(page, "notes_box"))
         self.assertFalse(hasattr(page, "credit_rows"))
         self.assertFalse(hasattr(page.portable_updater, "compare_table"))

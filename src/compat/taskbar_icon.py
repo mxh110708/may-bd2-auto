@@ -1,15 +1,15 @@
-"""工作列按钮显示 YES-BD2 的图示，不是一张白纸（Leo 4K 2026-10-14 截图）。
+"""任务栏图标显示 May BD2 Auto 的正式图标，避免显示空白图标。
 
-工具是 pythonw.exe 跑的，又以管理员身份开着。没有自己的 AppUserModelID 时，
-Windows 把按钮算在 pythonw.exe 名下，图示要去问一个比自己权限高的视窗，
-问不到就画一张白纸。这里分三层补上，任何一层失败都只记一行日志：
+程序通过便携版内置 pythonw.exe 以管理员身份运行。没有独立的 AppUserModelID 时，
+Windows 会将任务栏按钮归属到 pythonw.exe，无法读取高权限窗口图标。这里分三层设置，
+任何一层失败都仅记录日志：
 
-1. 进程一开始就给自己一个固定的 AppUserModelID（必须在任何视窗出来之前）。
-2. 主视窗的属性写上同一个 ID，加上图示档 icons\\icon.ico、名称 YES-BD2、
-   重新打开的指令（安装版是启动器 exe）：工作列自己读 .ico 档，不用问视窗。
-3. 视窗图示直接用 .ico 里系统要的大小（大、小各一个）再设一次。
+1. 进程启动之初设置固定的 AppUserModelID（必须在任何窗口创建之前）。
+2. 主窗口属性写入同一 ID、图标文件 icons\\icon.ico、名称 May BD2 Auto、
+   以及重新启动命令（便携版为 MayBD2Auto.exe）。
+3. 使用 .ico 中系统所需的大/小尺寸图标显式发送 WM_SETICON。
 
-只在 Windows 上做；桌面分身里也一样做（那里也有工作列）。
+仅在 Windows 上执行；桌面分身窗口内同样生效。
 """
 
 from __future__ import annotations
@@ -19,10 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-# 2026-11-28 换成新的 ID：Windows 把旧 ID「nobell001.YES-BD2」的工作列图示记成
-# 白纸（Leo 4K 11-27 起），重开工具、重开档案总管、补开始菜单捷径、用管理员
-# 重送 WM_SETICON 都盖不掉；同一个视窗换新 ID 就马上是正确图示（实测：安装版
-# 只改这一行，重开后 15 秒、2 分钟都正常；改回旧 ID 又白）。不要改回旧 ID。
+# 避免沿用旧 ID 触发 Windows 任务栏图标缓存残留。
 APP_ID = "mxh110708.MayBD2Auto.App"
 RETIRED_APP_IDS = ("nobell001.YES-BD2", "nobell001.YES-BD2.App")
 DISPLAY_NAME = "May BD2 Auto"

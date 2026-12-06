@@ -199,7 +199,7 @@ DAILY_BATCH_CHILDREN = (
     # 2026-10-09, YES-BD2 issue #1: no separate 一键完成周常).
     DailyBatchChild("末日之书", DoomBookTask, weekly=True),
     # On the gear the 抽抽乐 and the battles above just gave.
-    DailyBatchChild("爛装强化分解", JunkGearTask),
+    DailyBatchChild("低星装备强化分解", JunkGearTask),
     # After 爛装: refines with what the dismantling gave.  Out of the daily run
     # on 12-03 (Leo 「現在不需要每日精煉了」), back on 12-04 (Leo 「然後把每日
     # 煉製加回來」).

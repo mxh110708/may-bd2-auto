@@ -70,6 +70,7 @@ jobs:
             tests.test_clone_guide_page `
             tests.test_game_status `
             tests.test_close_game_option `
+            tests.test_gacha_page `
             tests.test_guide_page `
             tests.test_launcher_update `
             tests.test_problem_reads `

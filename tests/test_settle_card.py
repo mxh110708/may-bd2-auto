@@ -25,7 +25,7 @@ ORDER = (
     "公会、小屋、酒馆",
     "领取常客圣石",
     "自动PVP",
-    "爛装强化分解",
+    "低星装备强化分解",
     "跑商",
     "领取任务奖励",
     "领取通行证",
@@ -42,7 +42,7 @@ class CardsTest(unittest.TestCase):
         cards = data.cards_of(_children())
         # Leo 12-03 「裡面的 公會酒館 常客 已經可以都拿掉了」: 公会签到 its own card.
         self.assertEqual(
-            ["每日结算", "公会、小屋、酒馆", "领取常客圣石", "自动PVP", "爛装强化分解", "跑商", "领取通行证"],
+            ["每日结算", "公会、小屋、酒馆", "领取常客圣石", "自动PVP", "低星装备强化分解", "跑商", "领取通行证"],
             [card.key for card in cards],
         )
         card = cards[0]

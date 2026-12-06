@@ -44,7 +44,6 @@ JOB_FILE = DATA_DIR / "pending-run.json"
 # The run in the clone, as the tool outside shows it (Leo, 2026-10-03 13:17:
 # everything is watched and operated on the real desktop).
 STATUS_FILE = DATA_DIR / "clone-status.json"
-LIVE_FILE = DATA_DIR / "clone-live.jpg"
 # "pause", "resume" or "stop" from the tool outside, done once by the tool inside.
 CONTROL_FILE = DATA_DIR / "clone-control.txt"
 MODES = ("normal", "clone")

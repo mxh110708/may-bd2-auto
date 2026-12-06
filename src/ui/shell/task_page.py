@@ -310,7 +310,7 @@ class TaskPage(Page):
                 self._add_row(item)
 
     def _add_row(self, item: _Item) -> None:
-        row = TaskRow(item.key, item.icon, item.kind, data.display_name(item.name), self.select)
+        row = TaskRow(item.key, item.icon, item.kind, item.name, self.select)
         self.list_layout.addWidget(row)
         self._rows[item.key] = row
 
@@ -324,7 +324,7 @@ class TaskPage(Page):
         head = hbox(None, (0, 0, 0, 0), 14)
         head.addWidget(IconTile(item.icon, 46, 24, kind=item.kind), 0, Qt.AlignTop)
         titles = vbox(None, (0, 0, 0, 0), 3)
-        titles.addWidget(Text(data.display_name(item.name), "h2"))
+        titles.addWidget(Text(item.name, "h2"))
         description = SETTLE_TEXT if item.parts else str(getattr(task, "description", "") or "")
         if description:
             titles.addWidget(Text(description, "sub", wrap=True))

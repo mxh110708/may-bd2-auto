@@ -2,8 +2,8 @@
 
 Bullets, not paragraphs (Leo: 「條列式言簡意賅…提示即可」), on cards turned
 left and right (Leo 2026-10-22 「要分類 卡片型式」「不要下拉 每個卡片左右切」):
-微信通知 first, then the two ways to run the dailies with a nudge to look at
-the settings once, then the three game settings 跑图 depends on, one each.
+the two ways to run the dailies with a nudge to look at the settings once,
+then the three game settings 跑图 depends on, one each.
 The game pictures are Leo's own screenshots with the parts to look at
 circled (assets/ui/guide); a click shows one large.
 """

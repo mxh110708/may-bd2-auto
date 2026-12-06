@@ -3664,68 +3664,6 @@ msgstr "{n} skipped"
 msgid "用时 {n} 分钟"
 msgstr "Took {n} min"
 
-msgid "跑完发到微信"
-msgstr "Send results to WeChat"
-
-msgid "一键完成日常跑完，把结果发到你自己的微信"
-msgstr "When Run All Dailies ends, send the results to your own WeChat"
-
-msgid "点下面的按钮，打开 Server酱 网站"
-msgstr "Click the button below to open the Server酱 site"
-
-msgid "用微信扫码登录，照网页提示关注公众号"
-msgstr ""
-"Scan the code with WeChat to log in, then follow the official account as the"
-" page says"
-
-msgid "复制 SCT 开头的那一串 SendKey"
-msgstr "Copy the SendKey that starts with SCT"
-
-msgid "贴到下面，按「发测试」，微信收到就好了"
-msgstr "Paste it below and press \"Send test\". Done once WeChat gets it"
-
-msgid "打开 Server酱 网站"
-msgstr "Open Server酱 site"
-
-msgid "贴上 SendKey"
-msgstr "Paste SendKey"
-
-msgid "只发完成几项、失败原因和用时，不发账号名称和电脑名称。免费版每天 5 则，一天跑一次只用 1 则。"
-msgstr ""
-"Only sends how many items were done, why any failed and how long it took; "
-"never account or PC names. Free plan: 5 a day; one run uses 1."
-
-msgid "测试已送达，看看微信"
-msgstr "Test sent. Check WeChat"
-
-msgid "正在发…"
-msgstr "Sending…"
-
-msgid "认出 SendKey 了"
-msgstr "SendKey recognised"
-
-msgid "发测试"
-msgstr "Send test"
-
-msgid "{when} 没送出：{why}"
-msgstr "{when} not sent: {why}"
-
-msgid "{when} 已送达"
-msgstr "{when} sent"
-
-msgid "跑完可以发到微信"
-msgstr "Results can go to WeChat"
-
-msgid "一键完成日常跑完，可以把结果发到你自己的微信。默认关闭，设定在「设置」里。"
-msgstr ""
-"When Run All Dailies ends, the results can be sent to your own WeChat. Off "
-"by default; it's in Settings."
-
-msgid "打开右边的开关，照着步骤用微信扫码拿到 SendKey，贴上就好。"
-msgstr ""
-"Turn on the switch at the right, follow the steps to get a SendKey by "
-"scanning with WeChat, and paste it."
-
 msgid "登录卡住了，游戏一直没进到主页，一键日常没有开始跑。请看一下游戏画面"
 msgstr ""
 "Login is stuck: the game never reached the home screen, so Run All Dailies "
@@ -3740,34 +3678,8 @@ msgstr ""
 "opening the tool if it is closed. Off by default; click this card to set it "
 "up."
 
-msgid "微信通知（跑完通知）"
-msgstr "WeChat notice (after a run)"
-
-msgid "一键完成日常跑完，结果自动发到你自己的微信"
-msgstr "When Run All Dailies ends, the result goes to your own WeChat"
-
-msgid "打开 Server酱 网站：sct.ftqq.com/sendkey"
-msgstr "Open the ServerChan site: sct.ftqq.com/sendkey"
-
-msgid "回到工具：左边「设置」→「通知」→「跑完发到微信」，点「设定」"
-msgstr ""
-"Back in the tool: Settings on the left → Notifications → Send results to "
-"WeChat, click Setup"
-
-msgid "贴上 SendKey，按「发测试」"
-msgstr "Paste the SendKey and press Send test"
-
-msgid "微信收到测试后按「完成」，以后每次跑完都会发"
-msgstr ""
-"Once the test reaches WeChat, press Done. Every run sends one from then on"
-
 msgid "去设置"
 msgstr "Go to Settings"
-
-msgid "免费版每天 5 则，一天跑一次只用 1 则。只发完成几项、失败原因和用时，不发账号名称。"
-msgstr ""
-"The free plan allows 5 messages a day; one run a day uses 1. Only the count "
-"done, failure reasons and time are sent, never account names."
 
 msgid "开始跑日常"
 msgstr "Run the dailies"
@@ -3777,9 +3689,6 @@ msgstr "Two ways to run; both buttons are on Home"
 
 msgid "在游戏里设一次就好"
 msgstr "Set them once in the game"
-
-msgid "微信通知"
-msgstr "WeChat notice"
 
 msgid "跑图设定"
 msgstr "Farming setup"
@@ -4539,9 +4448,6 @@ msgstr "Choose costumes"
 msgid "结果里选的服装全部都有才停；点头像移出"
 msgstr "Stops only when every chosen costume is in the result; click a portrait to remove it"
 
-msgid "最少 SSR（5★）张数"
-msgstr "Least SSR (5★) cards"
-
 msgid "不看"
 msgstr "Any"
 
@@ -4563,17 +4469,11 @@ msgstr "Open the Special Infinite Draw in the game, draw once and stay on the re
 msgid "正在抽"
 msgstr "Drawing"
 
-msgid "先选服装或 SSR 张数"
-msgstr "Choose costumes or SSR cards first"
-
 msgid "已选 {n} 套"
 msgstr "{n} chosen"
 
 msgid "没选"
 msgstr "None chosen"
-
-msgid "一直再抽一次，抽到想要的服装或 SSR 数量就停下叫你；绝不按购买"
-msgstr "Redraws until the costumes or SSR count you want show up, then stops and calls you; never presses Buy"
 
 msgid "已重抽"
 msgstr "Redrawn"
@@ -4622,9 +4522,6 @@ msgstr "{n}/{max} chosen"
 
 msgid "停止条件"
 msgstr "When to stop"
-
-msgid "SSR 至少几张"
-msgstr "At least how many SSR"
 
 msgid "跟服装都设定时，两个都满足才停"
 msgstr "With costumes set too, it stops only when both hold"
@@ -4677,9 +4574,6 @@ msgstr "Stops when it gets what you want; Buy is yours to press"
 msgid "想要 {n}/{max}"
 msgstr "Want {n}/{max}"
 
-msgid "SSR 至少"
-msgstr "SSR at least"
-
 msgid "最多再抽"
 msgstr "Most redraws"
 
@@ -4700,12 +4594,6 @@ msgstr "Show the bar on the game; its eye hides it too"
 
 msgid "选好卡带开启，一路推完"
 msgstr "Pick the cartridge, turn it on, it plays through"
-
-msgid "服装和 SSR 都满足才停"
-msgstr "Stops only when both the costumes and SSR hold"
-
-msgid "SSR 设「不看」就只看服装；没选服装就只看 SSR"
-msgstr "With SSR set to Any only the costumes count; with no costume chosen only SSR counts"
 
 msgid "最小化到托盘"
 msgstr "Minimize to tray"
@@ -4830,9 +4718,6 @@ msgstr "Not Run"
 msgid "已跳过"
 msgstr "Skipped"
 
-msgid "霞鹜文楷 LXGW WenKai"
-msgstr "LXGW WenKai"
-
 msgid "更新器"
 msgstr "Updater"
 
@@ -4857,32 +4742,8 @@ msgstr "Up to date"
 msgid "发现新版本"
 msgstr "Update available"
 
-msgid "发现新版本（领先 {n} 个提交）"
-msgstr "Update available ({n} commits ahead)"
-
 msgid "当前：{label}"
 msgstr "Active: {label}"
-
-msgid "来源"
-msgstr "Source"
-
-msgid "本地"
-msgstr "Local"
-
-msgid "上游仓库"
-msgstr "Upstream"
-
-msgid "作者"
-msgstr "Author"
-
-msgid "提交时间"
-msgstr "Date"
-
-msgid "提交信息"
-msgstr "Commit"
-
-msgid "详细提交历史"
-msgstr "Commit History"
 
 msgid "例如 http://127.0.0.1:7890"
 msgstr "e.g. http://127.0.0.1:7890"
@@ -4923,17 +4784,8 @@ msgstr "Standard"
 msgid "小号"
 msgstr "Small"
 
-msgid "偏大"
-msgstr "Large"
-
 msgid "大号"
 msgstr "Large"
-
-msgid "粘贴 SendKey，点击「发送测试」"
-msgstr "Paste your SendKey and click \"Send Test\""
-
-msgid "开启右侧开关，按步骤用微信扫码获取 SendKey 并粘贴即可。"
-msgstr "Turn on the switch on the right, scan with WeChat to get your SendKey, and paste it in."
 
 msgid "最小化时隐藏至右下角系统托盘，点击图标恢复窗口；桌面分身窗口同样生效且后台继续运行"
 msgstr "Hide to the system tray when minimized and click the icon to restore; Desktop Clone also stays running in the background"
@@ -4941,47 +4793,14 @@ msgstr "Hide to the system tray when minimized and click the icon to restore; De
 msgid "May BD2 Auto 已最小化至系统托盘，点击图标即可恢复窗口"
 msgstr "May BD2 Auto has been minimized to the system tray. Click the icon to restore the window."
 
-msgid "May BD2 Auto 测试"
-msgstr "May BD2 Auto Test"
-
-msgid "一键日常完成后可将结果自动推送至微信。默认关闭，可在「设置」中开启。"
-msgstr "Automatically push daily run results to WeChat upon completion. Off by default; enable it in Settings."
-
-msgid "一键日常完成后自动将执行结果推送至微信"
-msgstr "Automatically push daily run results to WeChat upon completion"
-
 msgid "不影响当前电脑使用，不占用键鼠"
 msgstr "Keep using your PC normally without losing mouse or keyboard control"
-
-msgid "仅发送完成项数、失败原因与耗时，不包含账号与电脑名称。免费版每日限 5 条，每天运行一次仅消耗 1 条。"
-msgstr "Only sends completed count, failure reasons, and duration — no account or PC names. Free plan allows 5 messages/day (1 per daily run)."
 
 msgid "任务勾选、运行次数与料理配置均在以下页面调整"
 msgstr "Configure task selections, run counts, and cooking options on these pages"
 
-msgid "使用微信扫码登录，按网页提示关注公众号"
-msgstr "Scan the QR code with WeChat to sign in and follow the official account as prompted"
-
-msgid "免费版每日限 5 条，每天执行一次仅消耗 1 条。仅发送完成项数、失败原因与耗时，不包含账号名称。"
-msgstr "Free plan allows 5 messages/day (1 per daily run). Only sends completed count, failure reasons, and duration — no account names."
-
-msgid "复制以 SCT 开头的 SendKey"
-msgstr "Copy the SendKey starting with SCT"
-
-msgid "完成后推送微信"
-msgstr "Push to WeChat on Finish"
-
-msgid "已识别 SendKey"
-msgstr "SendKey recognized"
-
 msgid "开启右侧开关即可。悬浮条不遮挡点击且不会被截图捕获，不影响图像识别。"
 msgstr "Turn on the switch on the right. The overlay does not block clicks or appear in screenshots, so image recognition is unaffected."
-
-msgid "微信收到测试消息后点击「完成」，后续每日运行结束将自动推送"
-msgstr "Click Done after receiving the test message in WeChat; future daily runs will push automatically"
-
-msgid "微信通知（完成后推送）"
-msgstr "WeChat Notifications (On Finish)"
 
 msgid "战场角色设置"
 msgstr "Field Character Setting"
@@ -4989,29 +4808,14 @@ msgstr "Field Character Setting"
 msgid "支持两种运行方式，均可在「首页」启动"
 msgstr "Two run modes are available, both launchable from Home"
 
-msgid "支持完成后推送微信"
-msgstr "WeChat Push on Finish Available"
-
 msgid "检查常用设置"
 msgstr "Review Common Settings"
-
-msgid "正在发送…"
-msgstr "Sending…"
-
-msgid "测试消息已发送，请在微信中查收"
-msgstr "Test message sent — please check WeChat"
 
 msgid "游戏位于前台运行，程序直接模拟操作"
 msgstr "Runs with the game in the foreground using direct input"
 
 msgid "游戏在独立分身窗口中运行，最小化也不会中断"
 msgstr "Runs the game in an isolated Desktop Clone window; minimizing will not interrupt it"
-
-msgid "点击下方按钮打开 Server酱 网站"
-msgstr "Click the button below to open the ServerChan website"
-
-msgid "粘贴至下方输入框并点击「发送测试」，微信收到消息即配置成功"
-msgstr "Paste it below and click Send Test; setup is complete once WeChat receives the message"
 
 msgid "若游戏未启动，将先提示并自动拉起"
 msgstr "Prompts and launches the game automatically if it is not running"
@@ -5024,9 +4828,6 @@ msgstr "Map Farming Settings"
 
 msgid "运行期间请勿操作鼠标与键盘"
 msgstr "Do not move the mouse or press keys while running"
-
-msgid "返回程序：左侧「设置」→「通知」→「完成后推送微信」，点击「设置」"
-msgstr "Return to the app: Settings -> Notifications -> Push to WeChat on Finish -> Configure"
 
 msgid "需 Windows 专业版及以上，配置方法见左侧「桌面分身」页"
 msgstr "Requires Windows Pro or higher; see Desktop Clone on the left for setup"
@@ -5042,6 +4843,9 @@ msgstr "Upgrade & Dismantle Low-Rarity Gear"
 
 msgid "低星装备分解"
 msgstr "Dismantle Low-Rarity Gear"
+
+msgid "最少UR数量"
+msgstr "Minimum UR count"
 
 msgid "UR 至少"
 msgstr "UR at least"

@@ -286,11 +286,10 @@ class PortableUpdaterUiTest(unittest.TestCase):
             (root / ".git").mkdir()
             self.assertFalse(portable_updater.can_apply_in_place(root))
 
-    def test_about_page_uses_portable_updater_when_ok_update_card_has_no_pyappify(self):
+    def test_about_page_always_hides_legacy_update_card_and_uses_portable_updater(self):
         from PySide6.QtWidgets import QWidget
 
         fake_ok_card = QWidget()
-        fake_ok_card.pyappify_module = SimpleNamespace(pyappify_version=None)
         window = SimpleNamespace(about_tab=SimpleNamespace(update_card=fake_ok_card))
 
         page = AboutPage(window)
@@ -299,17 +298,6 @@ class PortableUpdaterUiTest(unittest.TestCase):
         with mock.patch.object(page.portable_updater, "check_for_updates") as check:
             page.check_for_updates()
             check.assert_called_once()
-
-    def test_about_page_always_uses_portable_updater_by_default(self):
-        from PySide6.QtWidgets import QWidget
-
-        fake_ok_card = QWidget()
-        fake_ok_card.pyappify_module = SimpleNamespace(pyappify_version="1.2.3")
-        window = SimpleNamespace(about_tab=SimpleNamespace(update_card=fake_ok_card))
-
-        page = AboutPage(window)
-        self.assertIsNotNone(page.portable_updater)
-        self.assertTrue(fake_ok_card.isHidden())
 
 
 if __name__ == "__main__":

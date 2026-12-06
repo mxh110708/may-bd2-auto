@@ -33,9 +33,7 @@ from src.ui.shell.widgets import (
 )
 from src.utils import game_sound, game_status_bar, tray_mode, wait_settings
 
-# Each language in its own words.  The project's texts are written in
-# Simplified Chinese (Traditional is converted); English, Japanese and Korean
-# translate the framework's words and whatever the catalogs cover so far.
+# Supported UI languages: Simplified Chinese, English, or follow system.
 LANGUAGE_LABELS = {
     "zh_CN": "简体中文",
     "en_US": "English",
@@ -290,7 +288,6 @@ class SettingsPage(Page):
         game = self._section("游戏")
         # Always here (Leo 2026-12-03): opens the 原版 / 独立客户端 card, which
         # finds each copy's folder and lets the player point at another.
-        self.version_switch = None
         self.version_button = Button(
             version_button_text(), "secondary", "gamepad-2", on_click=self._pick_version
         )

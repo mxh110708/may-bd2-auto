@@ -2,9 +2,8 @@
 nothing squashed or cut, also after something inside changes.
 
 The 定时启动 window was squashed in v0.2.7 (Leo 2026-10-22) because its height
-was taken once.  The same check then found 跑完发到微信's title and subtitle
-squashed, and a deleted account's row still drawn below 账号's list.  Each
-window here opens with only events processed: nothing placed by hand.
+was taken once, and a deleted account's row was still drawn below 账号's list.
+Each window here opens with only events processed: nothing placed by hand.
 """
 
 import os
@@ -135,8 +134,7 @@ class FloatingFitTest(unittest.TestCase):
             dialog.close()
 
     def test_every_floating_panel_measures_itself_again(self):
-        """A dialog with its own Panel and its own one-time sizing is how
-        定时启动 and 跑完发到微信 got squashed: they all go through Floating."""
+        """Dialogs must go through Floating so their panels re-measure dynamically."""
         for path in SHELL.glob("*.py"):
             if path.name == "floating.py":
                 continue

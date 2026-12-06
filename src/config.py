@@ -25,20 +25,13 @@ from src.process_feature import process_feature
 from src.ui.quest_theme import apply_app_font
 from src.ui.quest_ui import install_quest_ui
 
-# This marker is replaced with the Git tag when PyAppify creates the update
-# repository.  Source checkouts always read the project version from pyproject.
-version = "release-tag-unset"
-
-
 def runtime_version(project_file: Path | None = None) -> str:
-    """Return the source package version or the inlined update-repository tag."""
+    """Return the project version from pyproject.toml."""
     project_file = project_file or Path(__file__).resolve().parents[1] / "pyproject.toml"
-    if project_file.is_file():
-        with project_file.open("rb") as file:
-            return tomllib.load(file)["project"]["version"]
-    if version == "release-tag-unset":
-        raise RuntimeError("Missing pyproject.toml and PyAppify release tag.")
-    return version
+    if not project_file.is_file():
+        raise RuntimeError("Missing pyproject.toml.")
+    with project_file.open("rb") as file:
+        return tomllib.load(file)["project"]["version"]
 
 install_no_console_flash()
 apply_app_font()
@@ -99,9 +92,6 @@ config = {
     "ocr": {
         "default": {
             "lib": "onnxocr",
-            # No auto_simplify: ok-script reads it from ocr, not ocr.default,
-            # so it never ran, and it must not: game_language needs the raw
-            # 繁中 text.  src/utils/game_text.py does the 繁→简 step itself.
             "params": {
                 "use_openvino": True,
                 # ok-script turns the NPU on when it is left out.  On an
@@ -170,7 +160,7 @@ config = {
         <p style="color:red;">
         Use automation only after understanding the risks for your account and game client.
         </p>
-        <p>本软件使用 Noto Sans TC / Noto Sans SC 字体（Google，SIL Open Font License 1.1）。
+        <p>本软件使用 LXGW WenKai Screen（霞鹜文楷，SIL Open Font License 1.1）字体。
         许可协议随附于 assets/fonts/OFL.txt。</p>
     """,
     "log_file": "logs/ok-bd2.log",

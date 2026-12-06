@@ -141,7 +141,8 @@ class Page(ScrollArea):
 
         self._failed = False
         self._timer = QTimer(self)
-        self._timer.setInterval(self.interval)
+        if self.interval > 0:
+            self._timer.setInterval(self.interval)
         self._timer.timeout.connect(self._page_tick)
         self.apply_style()
         theme.on_theme_changed(self, self.apply_style)
@@ -171,7 +172,8 @@ class Page(ScrollArea):
     def showEvent(self, event):
         super().showEvent(event)
         self._page_tick(force_align=False)
-        self._timer.start()
+        if self.interval > 0:
+            self._timer.start()
 
     def _align(self, force: bool = False) -> None:
         # Align top-level items on first show and when body structure changes,

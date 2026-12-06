@@ -1,9 +1,9 @@
 """The dimmed window over the tool with one floating panel in the middle
-(一键完成日常, 账号, 定时启动, 技能间隔, 跑完发到微信 ...).
+(一键完成日常, 账号, 定时启动, 技能间隔 ...).
 
 Every one of them measures its panel again whenever its content asks for
 more room: Leo's v0.2.7 (2026-10-22) showed 定时启动 squashed because its
-height was taken once, and the same check then found 跑完发到微信's title cut.
+height was taken once.
 """
 
 from __future__ import annotations

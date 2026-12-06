@@ -114,7 +114,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             # 2026-12-03 game update: 浏览街机菜单 and 小屋增加人气 are no longer
             # weekly missions, so both are gone.
             "末日之书",
-            "爛装强化分解",
+            "低星装备强化分解",
             # Leo 2026-12-03 「現在不需要每日精煉了」 took it out; 12-04
             # 「然後把每日煉製加回來」: back after 爛装.
             "每日精炼一次",
@@ -1998,10 +1998,10 @@ class JunkAfterGachaFlagTest(unittest.TestCase):
         task.child_tasks = (
             DailyBatchChild("快速狩猎", QuickHuntTask),
             DailyBatchChild("自动PVP", PVPTask),
-            DailyBatchChild("爛装强化分解", JunkGearTask),
+            DailyBatchChild("低星装备强化分解", JunkGearTask),
         )
         task.config = {
-            "启用": True, "快速狩猎": gacha_on, "自动PVP": True, "爛装强化分解": True,
+            "启用": True, "快速狩猎": gacha_on, "自动PVP": True, "低星装备强化分解": True,
             "失败后继续": True,
             # 每日结算 is one switch: the card off is every item off.
             "领取任务奖励": gacha_on,

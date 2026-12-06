@@ -1,10 +1,8 @@
 """特别无限抽抽乐: draw again until the result is what the player wants.
 
 Leo 2026-12-04: the 3.5 anniversary 「特別無限抽抽樂」 can be redrawn for free
-until the player buys a result.  「無限刷取 直到達到兩個條件之一 1用戶在角色庫設
-定好想要的服裝…即停止 2用戶選擇最少的SSR數量…也可以多重設定」: the player picks
-costumes and/or a least number of SSR on the 无限抽抽乐 page; both set =
-both must hold.
+until the player buys a result.  The player picks costumes and/or a least
+number of UR on the 无限抽抽乐 page; both set = both must hold.
 
 The player opens the pull and draws once; the task starts on its result
 page (it is not a 主页 task and never leaves the page).  Each round:
@@ -15,8 +13,8 @@ page (it is not a 主页 task and never leaves the page).  Each round:
    (sound + card, also out of the 桌面分身).  Never anything more:
    **确定结果 / 购买 is a real payment and is never pressed** — every click
    of this task goes through ``_click_safe``, which refuses the buy corner;
-3. else 再抽一次 → the 「特別無限抽抽樂」 dialog's 確認 (it only redraws,
-   Leo 2026-12-04) → skip the animation (top right, like 白嫖抽抽乐) →
+3. else 再抽一次 → the 「特别无限抽抽乐」 dialog's 确认 (it only redraws,
+   Leo 2026-12-04) → skip the animation (top right, like 免费抽抽乐) →
    the new result page.
 
 A result page that cannot be read whole is never drawn away: after a few
@@ -40,7 +38,7 @@ from src.utils.wait_limits import LOADING_MAX_SECONDS, STUCK_SECONDS, StillTimer
 
 LABEL = "无限抽抽乐"
 WANTED_KEY = "想要的服装"
-MIN_SSR_KEY = "最少SSR数量"
+MIN_UR_KEY = "最少UR数量"
 MAX_DRAWS_KEY = "最多重抽次数"
 DEFAULT_MAX_DRAWS = 1000
 MAX_DRAWS_LIMIT = 9999
@@ -50,7 +48,7 @@ BUTTONS_ROI = (1320, 940, 600, 140)  # 再抽一次 + 确定结果/购买
 DIALOG_ROI = (680, 360, 560, 400)  # 「特別無限抽抽樂」 … 取消 / 確認
 REROLL_POINT = (1462, 1000)  # measured centre, 2K clone 2026-12-04
 DIALOG_OK_POINT = (1044, 674)  # measured centre (取消 874,674)
-SKIP_POINT = (1770, 60)  # the animation's ⏭ (白嫖抽抽乐's skip spot)
+SKIP_POINT = (1770, 60)  # the animation's ⏭ (免费抽抽乐's skip spot)
 # The 确定结果/购买 button and everything right of 再抽一次 below it: no
 # click of this task may land here, whatever any read says.
 BUY_BOX = (1575, 940, 1920, 1080)  # x0, y0, x1, y1
@@ -96,7 +94,7 @@ def max_draws(value) -> int:
     return max(1, min(MAX_DRAWS_LIMIT, count))
 
 
-def min_ssr(value) -> int:
+def min_ur(value) -> int:
     try:
         count = int(value)
     except (TypeError, ValueError):
@@ -221,14 +219,14 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         self.default_config.update(
             {
                 WANTED_KEY: [],
-                MIN_SSR_KEY: 0,
+                MIN_UR_KEY: 0,
                 MAX_DRAWS_KEY: DEFAULT_MAX_DRAWS,
             }
         )
         self.config_description.update(
             {
                 WANTED_KEY: "在无限抽抽乐页选的服装；结果里全部都有才停。",
-                MIN_SSR_KEY: "结果中至少包含几张 UR（5★）时停止；0 表示不限 UR 数量。",
+                MIN_UR_KEY: "结果中至少包含几张 UR（5★）时停止；0 表示不限 UR 数量。",
                 MAX_DRAWS_KEY: "最多再抽几次，到了就停下。",
             }
         )
@@ -255,7 +253,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def goal(self) -> gacha.Goal:
         return gacha.Goal(
             wanted_costumes(self.config.get(WANTED_KEY)),
-            min_ssr(self.config.get(MIN_SSR_KEY)),
+            min_ur(self.config.get(MIN_UR_KEY)),
         )
 
     # ---- reading --------------------------------------------------------
@@ -557,25 +555,17 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
 
     # ---- endings --------------------------------------------------------
 
-    def _traditional(self) -> bool:
-        try:
-            from src.utils import game_language
-
-            return bool(game_language.client_is_traditional())
-        except Exception:
-            return True
-
     def _goal_line(self, goal: gacha.Goal) -> str:
         parts = []
         if goal.wanted:
-            parts.append("、".join(gacha.costume_label(c, self._traditional()) for c in goal.wanted))
-        if goal.min_ssr:
-            parts.append(f"UR 至少 {goal.min_ssr} 张")
+            parts.append("、".join(gacha.costume_label(c) for c in goal.wanted))
+        if goal.min_ur:
+            parts.append(f"UR 至少 {goal.min_ur} 张")
         return " + ".join(parts)
 
     def _note_page(self, page: gacha.Page, verdict: gacha.Verdict, goal: gacha.Goal) -> None:
         got = sum(1 for f in verdict.found if f.sure)
-        line = f"第 {self.draws + 1} 次结果：UR {verdict.ssr} 张（{page.stars_line()}）"
+        line = f"第 {self.draws + 1} 次结果：UR {verdict.ur} 张（{page.stars_line()}）"
         if goal.wanted:
             line += f"，目标服装 {got}/{len(goal.wanted)}" if verdict.found else "，UR 数量不足，跳过服装匹配"
         self.last_page_line = line
@@ -593,9 +583,9 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def _stop_met(self, frame, page, verdict, goal) -> bool:
         self._save(frame)
         where = [
-            f"第 {f.card + 1} 张 {gacha.costume_label(f.costume, self._traditional())}" for f in verdict.found if f.sure
+            f"第 {f.card + 1} 张 {gacha.costume_label(f.costume)}" for f in verdict.found if f.sure
         ]
-        detail = f"UR {verdict.ssr} 张" + (f"，{'、'.join(where)}" if where else "")
+        detail = f"UR {verdict.ur} 张" + (f"，{'、'.join(where)}" if where else "")
         message = f"无限抽抽乐抽到了（再抽 {self.draws} 次）：{detail}。请自己确认结果，要买就自己按购买。"
         self.got_it = True  # the capsule says 「抽取完成」
         self.info_set("状态", message)
@@ -605,7 +595,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def _stop_maybe(self, frame, verdict) -> bool:
         self._save(frame)
         close = [
-            f"第 {f.card + 1} 张像 {gacha.costume_label(f.costume, self._traditional())}"
+            f"第 {f.card + 1} 张像 {gacha.costume_label(f.costume)}"
             for f in verdict.found
             if f.maybe
         ]

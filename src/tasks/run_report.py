@@ -40,7 +40,6 @@ DONE = "done"
 SKIP = "skip"
 FAIL = "fail"
 
-# The batch whose reports go out as 跑完通知 (src/utils/run_notify.py).
 DAILY_LABEL = "一键完成日常"
 
 # Report end states.

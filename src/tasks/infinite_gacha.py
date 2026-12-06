@@ -15,9 +15,9 @@ violet one.  再抽一次 and 确定结果/购买 sit bottom right.
   gold bar ~14 px a star wide (1080p): 3★ 41-42, 4★ 55-56, 5★ 70.
   The bars also say where each card is, so no card place is written down.
 - Rainbow: the column above a 5★ card has green/yellow/cyan colour; above
-  every other card it is grey (saturation 3-11).  A card is SSR when its
+  every other card it is grey (saturation 3-11).  A card is UR when its
   stars say 5 OR its column is rainbow (Leo: each check two ways, either is
-  enough) — a missed SSR would be drawn away for good, a wrong one only
+  enough) — a missed UR would be drawn away for good, a wrong one only
   stops the run for the player to look.
 - Costume: the face is the costume's own art, the same picture as the
   tool's character list (fiend_hunt/data/costumes, souseha).  On Leo's two
@@ -87,7 +87,7 @@ class Card:
     rainbow: bool
 
     @property
-    def ssr(self) -> bool:
+    def ur(self) -> bool:
         return self.stars >= 5 or self.rainbow
 
 
@@ -100,8 +100,8 @@ class Page:
         return len(self.cards) == CARD_COUNT and all(c.stars in VALID_STARS for c in self.cards)
 
     @property
-    def ssr_count(self) -> int:
-        return sum(1 for card in self.cards if card.ssr)
+    def ur_count(self) -> int:
+        return sum(1 for card in self.cards if card.ur)
 
     def stars_line(self) -> str:
         return " ".join(f"{card.stars}★" + ("彩" if card.rainbow and card.stars < 5 else "") for card in self.cards)
@@ -281,18 +281,18 @@ class Goal:
     """What the player waits for; both parts set = both must hold (Leo)."""
 
     wanted: tuple[str, ...] = ()
-    min_ssr: int = 0
+    min_ur: int = 0
 
     @property
     def empty(self) -> bool:
-        return not self.wanted and self.min_ssr <= 0
+        return not self.wanted and self.min_ur <= 0
 
 
 @dataclass(frozen=True)
 class Verdict:
     met: bool
     maybe: bool  # a wanted costume looked close but not sure
-    ssr: int
+    ur: int
     found: tuple[Found, ...] = field(default_factory=tuple)
 
     def missing(self) -> tuple[str, ...]:
@@ -307,10 +307,10 @@ def judge(
     load=_sized,
 ) -> Verdict:
     """Does a complete result page hold the goal?"""
-    ssr = page.ssr_count
-    ssr_ok = ssr >= goal.min_ssr
+    ur = page.ur_count
+    ur_ok = ur >= goal.min_ur
     found: list[Found] = []
-    if goal.wanted and ssr_ok:  # no SSR enough: nothing to score (fast)
+    if goal.wanted and ur_ok:  # no UR enough: nothing to score (fast)
         small = work_image(frame)
         # Quick pass first: one wanted costume nowhere near any card = not
         # met and not maybe, so no card is checked against every costume
@@ -323,7 +323,7 @@ def judge(
             if best < MAYBE_MIN:
                 far.append(Found(costume_id, -1, best, False))
         if far:
-            return Verdict(False, False, ssr, tuple(far))
+            return Verdict(False, False, ur, tuple(far))
         taken: set[int] = set()
         for costume_id in goal.wanted:
             hit = find_costume(small, page, costume_id, every, load=load, taken=taken)
@@ -331,9 +331,9 @@ def judge(
                 taken.add(hit.card)
             found.append(hit)
     costumes_ok = all(f.sure for f in found) if goal.wanted else True
-    met = ssr_ok and costumes_ok and (not goal.wanted or len(found) == len(goal.wanted))
-    maybe = ssr_ok and not met and bool(found) and all(f.sure or f.maybe for f in found)
-    return Verdict(met, maybe, ssr, tuple(found))
+    met = ur_ok and costumes_ok and (not goal.wanted or len(found) == len(goal.wanted))
+    maybe = ur_ok and not met and bool(found) and all(f.sure or f.maybe for f in found)
+    return Verdict(met, maybe, ur, tuple(found))
 
 
 # Leo 2026-12-04 「想要服裝最多5套」: the picker holds five, older settings
@@ -362,15 +362,14 @@ def every_costume() -> tuple[str, ...]:
     )
 
 
-def costume_label(costume_id: str, traditional: bool = True) -> str:
-    """「角色 服装」 in the player's script, or the id when unknown."""
+def costume_label(costume_id: str) -> str:
+    """「角色「服装」」 in Simplified Chinese, or the id when unknown."""
     from src.tasks.fiend_hunt import costumes
 
     book = costumes.book()
     costume = book.costume(costume_id)
     if costume is None:
         return costume_id
-    lang = "zh_tw" if traditional else "zh_cn"
     character = next((c for c in book.characters if c.name == costume.character), None)
-    who = (character.names.get(lang) if character else "") or costume.character
-    return f"{who}「{costume.names.get(lang) or costume.name}」"
+    who = (character.names.get("zh_cn") if character else "") or costume.character
+    return f"{who}「{costume.names.get('zh_cn') or costume.name}」"

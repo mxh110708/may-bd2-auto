@@ -70,7 +70,7 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
 
         self.assertTrue(FreeGachaTask.run(task))
         self.assertEqual(
-            [("白嫖抽抽乐：流程完成。", True)],
+            [("免费抽抽乐：流程完成。", True)],
             notifications,
         )
 
@@ -131,10 +131,10 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         task.home_after_done = lambda name: recovered.append(name) or True
 
         self.assertTrue(FreeGachaTask.run(task))
-        self.assertEqual(["白嫖抽抽乐"], recovered)
+        self.assertEqual(["免费抽抽乐"], recovered)
         # Recorded the moment both pools were drawn, before the way home.
         self.assertEqual([free_gacha_module.DRAWN_RECORD_PATH], self.recorded)
-        self.assertIn(("状态", "白嫖抽抽乐完成。"), statuses)
+        self.assertIn(("状态", "免费抽抽乐完成。"), statuses)
 
     @staticmethod
     def _fake_clock():
@@ -321,15 +321,15 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         )
 
         self.assertFalse(FreeGachaTask.run(task))
-        self.assertEqual(["白嫖抽抽乐入口前主页确认"], confirmations)
-        self.assertIn(("状态", "白嫖抽抽乐入口前主页确认失败。"), statuses)
+        self.assertEqual(["免费抽抽乐入口前主页确认"], confirmations)
+        self.assertIn(("状态", "免费抽抽乐入口前主页确认失败。"), statuses)
 
     def test_run_failure_paths_write_failure_status(self):
         # 中途失败的路径必须把"失败"写进状态，否则 run_history 会把本次
         # 运行记成成功、调度账本当天不再补跑（BUG-20260912-01）。
         cases = [
-            ("stuck", True, "白嫖抽抽乐进入抽卡页失败。"),
-            ("target", False, "白嫖抽抽乐进入抽卡页失败。"),
+            ("stuck", True, "免费抽抽乐进入抽卡页失败。"),
+            ("target", False, "免费抽抽乐进入抽卡页失败。"),
         ]
         for loading_state, gacha_found, expected_status in cases:
             with self.subTest(loading_state=loading_state):
@@ -903,7 +903,7 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         )
 
         self.assertFalse(FreeGachaTask._run_free_section(task, "装备抽抽乐", True))
-        self.assertIn(("状态", "白嫖抽抽乐装备抽抽乐免费入口判断失败。"), statuses)
+        self.assertIn(("状态", "免费抽抽乐装备抽抽乐免费入口判断失败。"), statuses)
 
     def test_run_free_section_skips_when_ocr_confirms_no_free_entry(self):
         task = object.__new__(FreeGachaTask)
@@ -1015,7 +1015,7 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         )
 
         self.assertFalse(FreeGachaTask.run(task))
-        self.assertIn(("状态", "白嫖抽抽乐确认服装池失败。"), statuses)
+        self.assertIn(("状态", "免费抽抽乐确认服装池失败。"), statuses)
         self.assertNotIn((175, 432), clicks)
 
     def test_confirm_submission_stops_when_dialog_closes(self):
@@ -1111,7 +1111,7 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         )
 
         self.assertFalse(FreeGachaTask._run_free_section(task, "服装抽抽乐", True))
-        self.assertIn(("状态", "白嫖抽抽乐服装抽抽乐确认提交失败。"), statuses)
+        self.assertIn(("状态", "免费抽抽乐服装抽抽乐确认提交失败。"), statuses)
 
 
 if __name__ == "__main__":

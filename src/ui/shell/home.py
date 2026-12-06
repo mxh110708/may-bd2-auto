@@ -20,7 +20,7 @@ from PySide6.QtCore import (
     QTimer,
     QVariantAnimation,
 )
-from PySide6.QtGui import QFont, QImage, QPainter, QPen, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QFont, QPainter, QPen, QPixmap, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QAbstractButton,
     QDialog,
@@ -478,86 +478,6 @@ class PictureDialog(QDialog):
 
     def keyPressEvent(self, event):
         self.accept()
-
-
-class LiveView(QWidget):
-    """The game picture during a run (the start page's live preview, slower)."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        from src.ui.live_screenshot import LiveScreenshotWidget
-
-        layout = vbox(self, (0, 0, 0, 0), 0)
-        self.live = LiveScreenshotWidget()
-        # Twice a second, reusing the running task's own frames; while the task
-        # waits, one extra screenshot a second at most (each costs more with
-        # Windows HDR on).
-        self.live.timer.setInterval(500)
-        self.live.reuse_frame_age = 0.6
-        self.live.own_capture_gap = 1.0
-        self.live.status_label.hide()
-        layout.addWidget(self.live)
-        self.tag = QLabel(self.live.preview)
-        self.tag.move(10, 10)
-        self._remote_path = None
-        self._remote_timer = QTimer(self)
-        self._remote_timer.timeout.connect(guarded("clone live picture", self._load_remote))
-        self.apply_style()
-        theme.on_theme_changed(self, self.apply_style)
-
-    def apply_style(self) -> None:
-        shot = theme.tokens()["shot"]
-        self.live.preview.setStyleSheet(
-            f"QLabel {{ background-color: {shot}; border-radius: {theme.radius()}px;"
-            " color: rgba(255, 255, 255, 150); }"
-        )
-        self.tag.setText(data.tr("实时画面"))
-        self.tag.setStyleSheet(
-            "QLabel { color: #FFFFFF; background: rgba(0, 0, 0, 0.55); border-radius: 4px;"
-            " padding: 2px 8px; font-size: 11px; }"
-        )
-        self.tag.adjustSize()
-
-    def set_remote(self, path) -> None:
-        """Show the picture the tool in the 桌面分身 writes instead of capturing here.
-
-        This tool cannot see a game window on another Windows session.  The
-        picture is read four times a second, as often as the clone writes it
-        (once a second with the page looked laggy, Leo 2026-10-07).
-        """
-        if path is None:
-            self._remote_timer.stop()
-            self._remote_path = None
-            if self._remote_stamp is not None:
-                self._remote_stamp = None
-                if self.isVisible():
-                    self.live.start_preview()
-            return
-        if self.live.timer.isActive():
-            # Shown again: the local preview restarted and drew over the picture.
-            self._remote_stamp = None
-        self.live.stop_preview()
-        self._remote_path = path
-        if not self._remote_timer.isActive():
-            self._remote_timer.start(250)
-        self._load_remote()
-
-    def _load_remote(self) -> None:
-        path = self._remote_path
-        if path is None or not self.isVisible():
-            return
-        try:
-            stamp = path.stat().st_mtime
-        except OSError:
-            return
-        if stamp == self._remote_stamp:
-            return
-        image = QImage(str(path))
-        if not image.isNull():
-            self._remote_stamp = stamp
-            self.live.preview.set_image(image)
-
-    _remote_stamp: float | None = None
 
 
 class RunLogPanel(QWidget):
@@ -1393,7 +1313,6 @@ class HomePage(Page):
         body = hbox(None, (0, 0, 0, 0), 16)
         live = Card()
         live_layout = vbox(live, (16, 16, 16, 16), 12)
-        self.live = None
         now = hbox(None, (2, 0, 2, 0), 12)
         self.now_icon = IconTile("circle-dashed", 40, 21)
         now.addWidget(self.now_icon)

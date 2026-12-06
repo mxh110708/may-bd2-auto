@@ -171,7 +171,7 @@ class TaskScheduleStoreTest(unittest.TestCase):
         for name in (
             "公会、小屋、酒馆",
             "快速狩猎",
-            "白嫖抽抽乐",
+            "免费抽抽乐",
             "广场女神像",
             "镜中之战",
             "每日跑商",
@@ -179,7 +179,7 @@ class TaskScheduleStoreTest(unittest.TestCase):
             "救赎之塔",
             "领取常客圣石",
             "每日精炼一次",
-            "爛装强化分解",
+            "低星装备强化分解",
             "领取任务奖励",
             "领取通行证",
             "领取邮件",

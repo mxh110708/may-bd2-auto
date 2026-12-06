@@ -709,10 +709,7 @@ def _get_out_of_the_way() -> None:
 
 
 _publish_timer: QTimer | None = None
-_live_timer: QTimer | None = None
-_last_live = {"running": False}
-LIVE_WIDTH = 960
-LIVE_INTERVAL_MS = 250
+_clone_running = {"running": False}
 
 
 _fullscreen_tries: dict[int, list[float]] = {}
@@ -827,7 +824,7 @@ def _close_remote_tools() -> None:
 
 
 def _publish() -> None:
-    """In the clone: write the run state and a small game picture for the tool outside."""
+    """In the clone: write the run state for the tool outside."""
     try:
         _make_game_fullscreen()
     except Exception as exc:
@@ -846,10 +843,10 @@ def _publish() -> None:
         clone_desktop.write_atomic(
             clone_desktop.STATUS_FILE, json.dumps(status, ensure_ascii=False).encode("utf-8")
         )
-        _last_live["running"] = status["running"]
+        _clone_running["running"] = status["running"]
     except Exception as exc:
         logger.debug(f"clone publish failed: {exc}")
-    if _last_live.get("running"):
+    if _clone_running.get("running"):
         try:
             _keep_game_in_front()
         except Exception as exc:
@@ -904,15 +901,6 @@ def _keep_game_in_front() -> None:
     from src.tasks.BaseBD2Task import _set_foreground_attached
 
     _set_foreground_attached(game)
-
-
-def _publish_live() -> None:
-    """In the clone: the game picture for the tool outside, four times a second.
-
-    Once a second looked laggy and jerky outside (Leo 2026-10-07).
-    """
-    if _last_live.get("running"):
-        _write_live_picture()
 
 
 # ------------------------------------------------------- notices from the clone
@@ -1036,52 +1024,6 @@ def run_status() -> dict:
         "logs": recent,
         "notices": recent_notices(),
     }
-
-
-LIVE_FRAME_AGE = 0.3
-OWN_CAPTURE_GAP = 0.5
-
-
-def _live_frame():
-    """The running task's latest frame, or a capture of our own when the task
-    has not taken one lately (it waits or sleeps), at most twice a second."""
-    from src.ui.live_screenshot import LiveScreenshotWidget
-
-    frame = LiveScreenshotWidget._recent_executor_frame(LIVE_FRAME_AGE)
-    if frame is not None:
-        return frame
-    if time.time() - _last_live.get("own_at", 0.0) < OWN_CAPTURE_GAP:
-        return None
-    _last_live["own_at"] = time.time()
-    try:
-        from ok import og
-
-        method = og.device_manager.capture_method
-        if method is None or (hasattr(method, "connected") and not method.connected()):
-            return None
-        return method.get_frame()
-    except Exception:
-        return None
-
-
-def _write_live_picture() -> None:
-    import cv2
-
-    frame = _live_frame()
-    if frame is None or frame is _last_live.get("frame"):
-        return
-    _last_live["frame"] = frame
-    height, width = frame.shape[:2]
-    if width > LIVE_WIDTH:
-        frame = cv2.resize(frame, (LIVE_WIDTH, round(height * LIVE_WIDTH / width)))
-    ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
-    if not ok:
-        return
-    try:
-        clone_desktop.write_atomic(clone_desktop.LIVE_FILE, encoded.tobytes())
-    except OSError:
-        # The tool outside is reading the old picture; the next tick writes it.
-        _last_live["frame"] = None
 
 
 def _stop_cancelled_start() -> None:

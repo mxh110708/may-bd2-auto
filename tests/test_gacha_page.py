@@ -105,7 +105,7 @@ class PickerSpeedTest(unittest.TestCase):
 class PageTest(unittest.TestCase):
     def setUp(self):
         app()
-        self.config = {"想要的服装": FIVE_STARS + ["SacredJustia_2"], "最少SSR数量": 3, "最多重抽次数": 500}
+        self.config = {"想要的服装": FIVE_STARS + ["SacredJustia_2"], "最少UR数量": 3, "最多重抽次数": 500}
         self.task = SimpleNamespace(config=self.config, info={})
         patches = [
             mock.patch.object(gacha_page.data, "task_by_class_name", return_value=self.task),
@@ -118,10 +118,10 @@ class PageTest(unittest.TestCase):
 
     def test_page_uses_small_steppers_not_long_sliders(self):
         page = gacha_page.GachaPage()
-        self.assertIsInstance(page.ssr, Stepper)
+        self.assertIsInstance(page.ur, Stepper)
         self.assertIsInstance(page.max_draws, Stepper)
         self.assertEqual([], page.findChildren(Slider))
-        self.assertEqual(3, page.ssr.value())
+        self.assertEqual(3, page.ur.value())
         self.assertEqual(500, page.max_draws.value())
 
     def test_page_shows_picks_and_free_places(self):
@@ -184,7 +184,7 @@ class PageTest(unittest.TestCase):
             self.assertNotIn("F10", page.stop_chip.text())
 
     def test_page_says_both_rules_must_hold(self):
-        # Leo 2026-12-04 「ssr至少 和 選中的服裝 兩個都滿足 才會停下」.
+        # Target costumes and UR count are combined with AND.
         page = gacha_page.GachaPage()
         words = [chip.text() for chip in page.findChildren(gacha_page.Chip)]
         self.assertIn("需同时满足目标服装与 UR 数量条件", words)
@@ -203,8 +203,8 @@ class PageTest(unittest.TestCase):
 
     def test_stepper_change_saves(self):
         page = gacha_page.GachaPage()
-        page.ssr.setValue(5)
-        self.assertEqual(5, self.config["最少SSR数量"])
+        page.ur.setValue(5)
+        self.assertEqual(5, self.config["最少UR数量"])
 
 
 if __name__ == "__main__":

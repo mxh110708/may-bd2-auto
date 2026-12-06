@@ -375,7 +375,7 @@ def _hide_old_navigation(window) -> None:
 def _silence_legacy_background(window) -> None:
     """Stop ok-script's hidden legacy update checks, dialogs and polling timers.
 
-    Without this, ok's hidden MainWindow schedules a PyAppify update check 30 s
+    Without this, ok's hidden MainWindow schedules a legacy update check 30 s
     after startup, keeps hidden TaskTab 1-second timers and StartCard's 100 ms
     hotkey thread running, lets legacy StartCard status bars or copyright
     dialogs flash, and emits idle 'Game Exited' popups when no task is active.
@@ -437,9 +437,6 @@ def _silence_legacy_background(window) -> None:
         "onetime_tab",
         "trigger_tab",
         "schedule_tab",
-        "one_time_task_tab",
-        "trigger_task_tab",
-        "task_tab",
     ):
         tab = getattr(window, tab_name, None)
         if tab is not None:

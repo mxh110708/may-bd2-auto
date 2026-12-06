@@ -133,9 +133,7 @@ DETAIL_READ_RETRIES = 3
 # A junk verdict is read twice this far apart: a 穿戴中 tag or lock drawn late
 # on a slow PC would otherwise send the item to auto-dismantle.
 DETAIL_CONFIRM_SECONDS = 1.0
-# The task's own name (self.name) stays 爛装强化分解: it keys the saved
-# settings and the 一键日常 tick.  Texts players read say 烂装.
-LABEL = "烂装强化分解"
+LABEL = "低星装备强化分解"
 # The weekly 制作装备 default: +5 dismantles the crafted N item.
 CRAFT_N_TARGET_LEVEL = 5
 # Every item detail popup shows this line; the plain bag grid never does.
@@ -399,7 +397,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = "爛装强化分解"
+        self.name = "低星装备强化分解"
         self.description = (
             "一键日常里紧接免费抽抽乐时，先只处理带黄色!的新装备，不动背包筛选和排序；"
             "没有拆到时，背包先筛选出 R、再筛选出 SR（按获得时间排序），看最前面几件："

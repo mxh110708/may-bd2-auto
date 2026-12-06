@@ -231,7 +231,7 @@ class JunkSafetyTest(unittest.TestCase):
         from src.tasks.JunkGearTask import JunkGearTask
 
         task = object.__new__(JunkGearTask)
-        task.name = "爛装强化分解"
+        task.name = "低星装备强化分解"
         task.config = {}
         task.info = {}
         task.info_set = lambda key, value: task.info.__setitem__(key, value)

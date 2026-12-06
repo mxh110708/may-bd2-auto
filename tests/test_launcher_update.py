@@ -95,9 +95,7 @@ class LauncherUpdateConfigTest(unittest.TestCase):
         self.assertEqual((True, ""), basic_options.validator("Launch with DX11", False))
 
     def test_no_launcher_upgrade_from_the_upstream_release(self):
-        # The upstream launcher zip would point installs back at ok-bd2's
-        # update repository; ok's own upgrade is also cancelled when the tool
-        # closes.  Our launcher swap lives in src/compat/launcher_swap.py.
+        # Portable-only edition never enables ok-script's legacy update_pyappify flow.
         self.assertNotIn("update_pyappify", config)
 
     def test_config_exposes_download_link_for_update_errors(self):

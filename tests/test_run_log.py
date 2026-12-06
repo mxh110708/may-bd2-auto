@@ -39,7 +39,7 @@ class RunLogTest(unittest.TestCase):
             "一键完成日常": {
                 "label": "一键完成日常", "finished": now,
                 "rows": [
-                    {"key": "a", "name": "白嫖抽抽乐", "state": "done",
+                    {"key": "a", "name": "免费抽抽乐", "state": "done",
                      "started": now - 50, "finished": now - 10, "duration": 40, "note": ""},
                     {"key": "b", "name": "每周跑图", "state": "skip",
                      "started": None, "finished": None, "note": "本周已完成"},
@@ -47,7 +47,7 @@ class RunLogTest(unittest.TestCase):
             }
         }), encoding="utf-8")
         entries = run_log.entries(folder=self.path)
-        self.assertEqual(["白嫖抽抽乐"], [entry["name"] for entry in entries])
+        self.assertEqual(["免费抽抽乐"], [entry["name"] for entry in entries])
         self.assertEqual("一键完成日常", entries[0]["via"])
 
     def test_batch_rows_log_next_to_their_report(self):
@@ -62,7 +62,7 @@ class RunLogTest(unittest.TestCase):
 
     def test_a_note_added_while_running_stays_on_a_done_row(self):
         run_report.set_report_file(str(Path(self.path, "reports.json")))
-        run_report.begin("一键完成日常", "all", [("k", "爛装强化分解")])
+        run_report.begin("一键完成日常", "all", [("k", "低星装备强化分解")])
         run_report.add_current_note("not running yet")  # no current row: dropped
         run_report.row_started("k")
         run_report.add_current_note("新装备 2 件都没拆")

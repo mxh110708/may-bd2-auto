@@ -356,7 +356,7 @@ class GachaCapsuleTest(unittest.TestCase):
         return SimpleNamespace(
             name="无限抽抽乐", start_time=1000.0, enabled=True, paused=False,
             status_bar_always=True, status_bar_plain=True, status_bar_key=game_status_bar.GACHA_KEY,
-            status_bar_linger=1800.0, info={"状态": "无限抽抽乐：第 3 次结果 SSR 1 张"},
+            status_bar_linger=1800.0, info={"状态": "无限抽抽乐：第 3 次结果 UR 1 张"},
             status_bar_step=lambda: "抽取中", status_bar_end=lambda: "抽取完成" if got_it else None,
         )
 

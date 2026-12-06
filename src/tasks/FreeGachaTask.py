@@ -68,7 +68,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = "白嫖抽抽乐"
+        self.name = "免费抽抽乐"
         self.description = "领取服装和装备的所有免费抽抽乐。"
         self.icon = FluentIcon.GAME
         self.group_name = "日常/周常"
@@ -130,14 +130,14 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
     def run(self):
         if day_record.done_today(DRAWN_RECORD_PATH):
             self.done_already("今天已经抽过")
-            self.info_set("状态", "白嫖抽抽乐今天已经抽过。")
-            self.log_info("白嫖抽抽乐：今天已经抽完免费抽抽乐，跳过。")
+            self.info_set("状态", "免费抽抽乐今天已经抽过。")
+            self.log_info("免费抽抽乐：今天已经抽完免费抽抽乐，跳过。")
             return True
 
-        self.info_set("状态", "启动白嫖抽抽乐。")
-        if not self._wait_for_home_confirmation("白嫖抽抽乐入口前主页确认"):
-            self.info_set("状态", "白嫖抽抽乐入口前主页确认失败。")
-            self.log_info("白嫖抽抽乐：入口前还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上），不点击抽抽乐入口。")
+        self.info_set("状态", "启动免费抽抽乐。")
+        if not self._wait_for_home_confirmation("免费抽抽乐入口前主页确认"):
+            self.info_set("状态", "免费抽抽乐入口前主页确认失败。")
+            self.log_info("免费抽抽乐：入口前还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上），不点击抽抽乐入口。")
             return False
         if not self._enter_gacha_page():
             return self._fail_run("进入抽卡页")
@@ -170,10 +170,10 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         if not self._return_home("抽抽乐返回主页"):
             # Both pools' free draws are done: the chore is judged on that,
             # not on the way home (player 2026-10-31: done draw shown 失败).
-            self.home_after_done("白嫖抽抽乐")
+            self.home_after_done("免费抽抽乐")
 
-        self.info_set("状态", "白嫖抽抽乐完成。")
-        self.log_completion("白嫖抽抽乐：流程完成。")
+        self.info_set("状态", "免费抽抽乐完成。")
+        self.log_completion("免费抽抽乐：流程完成。")
         return True
 
     def _enter_gacha_page(self) -> bool:
@@ -319,7 +319,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
     def _fail_run(self, stage: str) -> bool:
         # 失败路径必须把"失败"写进状态，否则 run_history 会把本次运行
         # 记成成功，调度账本当天不再补跑（BUG-20260912-01）。
-        self.info_set("状态", f"白嫖抽抽乐{stage}失败。")
+        self.info_set("状态", f"免费抽抽乐{stage}失败。")
         return False
 
     def _run_free_section(
