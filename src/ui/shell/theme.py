@@ -115,8 +115,7 @@ LIGHT = {
     "badge_run": _LAV_SOFT,
     "badge_run_ink": _LAV,
     "badge_ok": "#E4F1EF",
-    # 必看 on 使用说明: the dusty rose, a step deeper so the small text reads
-    # (Leo 2026-10-22 「没那么违和的红字」)
+    # Important / warning rose pill and badge
     "badge_must": "#FAEBEF",
     "badge_must_ink": "#BF5F78",
     "box": "#FFFFFF",
@@ -290,11 +289,35 @@ FONT_SCALE_DELTAS = {"small": 0, "medium": 2, "large": 4}
 DEFAULT_FONT_SCALE = "medium"
 
 _UI_PREFS_PATH = Path("configs") / "ui_prefs.json"
+_UNSET = object()
 _font_scale_cache: str | None = None
+_run_timeline_width_cache: int | None | object = _UNSET
+MIN_RUN_TIMELINE_WIDTH = 180
 
 
 def _ui_prefs_file(app_dir: Path | None = None) -> Path:
     return (Path(app_dir) / "configs" / "ui_prefs.json") if app_dir is not None else _UI_PREFS_PATH
+
+
+def _read_ui_prefs(app_dir: Path | None = None) -> dict:
+    path = _ui_prefs_file(app_dir)
+    try:
+        if path.is_file():
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return raw
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def _write_ui_prefs(data: dict, app_dir: Path | None = None) -> None:
+    path = _ui_prefs_file(app_dir)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        pass
 
 
 def font_scale(app_dir: Path | None = None) -> str:
@@ -302,15 +325,8 @@ def font_scale(app_dir: Path | None = None) -> str:
     global _font_scale_cache
     if app_dir is None and _font_scale_cache in FONT_SCALE_DELTAS:
         return _font_scale_cache
-    path = _ui_prefs_file(app_dir)
-    value = DEFAULT_FONT_SCALE
-    try:
-        if path.is_file():
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict) and raw.get("font_scale") in FONT_SCALE_DELTAS:
-                value = str(raw["font_scale"])
-    except (OSError, ValueError):
-        pass
+    raw = _read_ui_prefs(app_dir)
+    value = str(raw["font_scale"]) if raw.get("font_scale") in FONT_SCALE_DELTAS else DEFAULT_FONT_SCALE
     if app_dir is None:
         _font_scale_cache = value
     return value
@@ -320,21 +336,9 @@ def set_font_scale(scale: str, app_dir: Path | None = None) -> str:
     """Persist and apply a new global font size tier live without restarting."""
     global _font_scale_cache
     chosen = scale if scale in FONT_SCALE_DELTAS else DEFAULT_FONT_SCALE
-    path = _ui_prefs_file(app_dir)
-    data: dict = {}
-    try:
-        if path.is_file():
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                data = raw
-    except (OSError, ValueError):
-        data = {}
+    data = _read_ui_prefs(app_dir)
     data["font_scale"] = chosen
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    except OSError:
-        pass
+    _write_ui_prefs(data, app_dir)
     if app_dir is None:
         changed = _font_scale_cache != chosen
         _font_scale_cache = chosen
@@ -347,6 +351,34 @@ def set_font_scale(scale: str, app_dir: Path | None = None) -> str:
         if changed and _watcher is not None:
             _watcher._fire()
     return chosen
+
+
+def run_timeline_width(app_dir: Path | None = None) -> int | None:
+    """Return the user-dragged right timeline width in pixels, or None for default."""
+    global _run_timeline_width_cache
+    if app_dir is None and _run_timeline_width_cache is not _UNSET:
+        return _run_timeline_width_cache
+    raw = _read_ui_prefs(app_dir)
+    val = raw.get("run_timeline_width")
+    width = int(val) if isinstance(val, (int, float)) and not isinstance(val, bool) and int(val) >= MIN_RUN_TIMELINE_WIDTH else None
+    if app_dir is None:
+        _run_timeline_width_cache = width
+    return width
+
+
+def set_run_timeline_width(width: int | None, app_dir: Path | None = None) -> int | None:
+    """Persist a custom right timeline width, or pass None to restore the default."""
+    global _run_timeline_width_cache
+    saved = max(MIN_RUN_TIMELINE_WIDTH, int(width)) if width is not None else None
+    data = _read_ui_prefs(app_dir)
+    if saved is None:
+        data.pop("run_timeline_width", None)
+    else:
+        data["run_timeline_width"] = saved
+    _write_ui_prefs(data, app_dir)
+    if app_dir is None:
+        _run_timeline_width_cache = saved
+    return saved
 
 
 def font_px(base: int) -> int:

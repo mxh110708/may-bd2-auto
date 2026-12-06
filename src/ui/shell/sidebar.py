@@ -406,8 +406,7 @@ class Sidebar(QWidget):
         self.theme_switch.set_value(self._theme_now())
 
     def _item(self, key: str, label: str, icon_name: str) -> NavItem:
-        # Leo 2026-10-09: 使用说明 bolder (2026-10-22 bold), always marked 必看.
-        item = NavItem(key, label, icon_name, self, strong=key == "guide")
+        item = NavItem(key, label, icon_name, self)
         item.clicked.connect(lambda *_a, k=key: self.navigate.emit(k))
         item.installEventFilter(self)
         self.items[key] = item

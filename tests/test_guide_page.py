@@ -52,7 +52,7 @@ class GuidePageTest(unittest.TestCase):
         page = GuidePage()
         cards = page.slides.cards
         self.assertEqual(4, len(cards))
-        self.assertIn("开始跑日常", cards[0].title.text())
+        self.assertIn("快速上手", cards[0].title.text())
         self.assertEqual(["start", "map", "map", "map"], page._topic_of)
         page.close()
 
@@ -81,20 +81,18 @@ class GuidePageTest(unittest.TestCase):
                 self.assertTrue(Path(guide_page.picture_path(name)).exists())
                 self.assertTrue(GuidePicture(name, 300).has_picture())
 
-    def test_badge_always_says_must_read(self):
-        # Leo 2026-10-09: always marked 必看 (it used to go once opened).
+    def test_guide_has_no_must_read_badge(self):
         sidebar = SimpleNamespace(items={"guide": _Item()})
         navigated = []
         page = GuidePage(navigated.append, sidebar)
-        self.assertEqual("必看", sidebar.items["guide"].badge)
-        # Leo 2026-10-22: in the soft rose, not the plain grey chip.
-        self.assertEqual("must", sidebar.items["guide"].kind)
+        self.assertEqual("", sidebar.items["guide"].badge)
+        self.assertEqual("", sidebar.items["guide"].kind)
         page.show()
         self.app.processEvents()
-        self.assertEqual("必看", sidebar.items["guide"].badge)
+        self.assertEqual("", sidebar.items["guide"].badge)
         self.assertTrue(guide_page.seen())
         GuidePage(navigated.append, sidebar)
-        self.assertEqual("必看", sidebar.items["guide"].badge)
+        self.assertEqual("", sidebar.items["guide"].badge)
         page.close()
 
     def test_settings_buttons_open_their_pages(self):
@@ -114,12 +112,10 @@ class GuidePageTest(unittest.TestCase):
         self.assertEqual([], sorted(missing))
 
     def test_map_skills_card_says_where_the_cooking_skill_goes(self):
-        # Leo 2026-11-28: 跑商 kept failing with no cooking skill on the
-        # bottom-right bar; the 跑图 skills card now says to put it there.
-        line = "跑商要做料理：料理技能也要放在右下角（哪一组、哪一格都可以）"
+        line = "跑商需制作料理：请将「料理」技能放入右下角（任意组位均可）"
         self.assertIn(f'"{line}"', SOURCE)
-        self.assertLess(SOURCE.index("四个技能放同一组"), SOURCE.index(line))
-        self.assertLess(SOURCE.index(line), SOURCE.index("左上角保持小地图"))
+        self.assertLess(SOURCE.index("天赋技能编排"), SOURCE.index(line))
+        self.assertLess(SOURCE.index(line), SOURCE.index("保持小地图默认缩放"))
         for lang in ("en_US",):
             with self.subTest(lang=lang):
                 catalog = gettext.translation("ok", CATALOG_ROOT, languages=[lang])

@@ -26,27 +26,27 @@ class ChecksTest(unittest.TestCase):
         rows = _rows()
         self.assertTrue(all(row.tone == OK and not row.action for row in rows.values()))
         self.assertIn("DESKTOP-ABC\\leo", rows["登录账户"].text)
-        self.assertIn("开机密码", rows["登录密码"].text)
+        self.assertIn("登录密码", rows["登录密码"].text)
 
     def test_microsoft_account_wants_the_microsoft_password(self):
         rows = _rows(microsoft=True, account="MicrosoftAccount\\leo@outlook.com")
         self.assertIn("leo@outlook.com", rows["登录账户"].text)
         self.assertNotIn("MicrosoftAccount", rows["登录账户"].text)
-        self.assertIn("微软账号密码", rows["登录密码"].text)
-        self.assertIn("非 PIN", rows["登录密码"].text)
+        self.assertIn("微软账户密码", rows["登录密码"].text)
+        self.assertIn("PIN", rows["登录密码"].text)
 
     def test_each_known_problem_offers_its_fix(self):
         self.assertEqual("首次配置", _rows(ready=False)["首次配置"].action)
-        self.assertEqual("首次配置", _rows(removed=True)["分身程序"].action)
-        self.assertEqual("帮我打开", _rows(service="disabled")["远程桌面服务"].action)
+        self.assertEqual("重新配置", _rows(removed=True)["分身程序"].action)
+        self.assertEqual("一键启用", _rows(service="disabled")["远程桌面服务"].action)
         self.assertEqual(BAD, _rows(service="missing")["远程桌面服务"].tone)
         self.assertEqual("", _rows(service="missing")["远程桌面服务"].action)
-        self.assertEqual("帮我关掉", _rows(hello_only=True)["Windows Hello"].action)
+        self.assertEqual("一键关闭", _rows(hello_only=True)["Windows Hello"].action)
 
     def test_unknown_account(self):
         rows = _rows(microsoft=None, account=None)
         self.assertEqual(WARN, rows["登录账户"].tone)
-        self.assertIn("非 PIN", rows["登录密码"].text)
+        self.assertIn("PIN", rows["登录密码"].text)
 
     def test_every_question_has_steps(self):
         questions = [question for question, _steps, _folder in page.QUESTIONS]
@@ -76,7 +76,7 @@ class PageTest(unittest.TestCase):
             shown = page.CloneGuidePage()
             shown.refresh()
             self.assertEqual(6, shown.rows.count())
-            shown._fix("帮我打开")
+            shown._fix("一键启用")
             enable.assert_called_once_with()
             self.assertIn("已启用", shown.note.full_text())
 

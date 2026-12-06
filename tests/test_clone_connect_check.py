@@ -183,7 +183,7 @@ class AskAndStartTest(unittest.TestCase):
     def test_disabled_service_is_turned_on_then_goes(self):
         started, box, enable, open_clone, _message = self._ask("disabled")
         self.assertTrue(started)
-        self.assertEqual("帮我打开", box.yes)
+        self.assertEqual("一键启用", box.yes)
         self.assertIn("外部设备无法连接", box.text)
         enable.assert_called_once()
         open_clone.assert_called_once()

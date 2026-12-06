@@ -191,7 +191,14 @@ class PageTest(unittest.TestCase):
         self.assertIn("需同时满足目标服装与 UR 数量条件", words)
         labels = [lbl.text() for lbl in page.findChildren(gacha_page.Text)]
         self.assertIn("UR 至少", labels)
-        self.assertFalse(any("SSR" in text for text in labels + words))
+        self.assertIn("个", labels)
+        self.assertFalse(any("SSR" in text or "张数" in text for text in labels + words))
+
+        self.config["想要的服装"] = []
+        self.config["最少UR数量"] = 0
+        page._load()
+        self.assertEqual("请选择目标服装或 UR 数量", page.start_button.text())
+        self.assertFalse(page.start_button.isEnabled())
 
     def test_wheel_icon(self):
         # Leo 2026-12-04 「抽抽乐的icon用转盘」.

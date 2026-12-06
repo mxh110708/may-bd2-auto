@@ -87,7 +87,7 @@ class GachaPage(Page):
         self.body.addWidget(
             _grid(
                 [
-                    SmallCard("star", "UR 至少", self.ur, "张"),
+                    SmallCard("star", "UR 至少", self.ur, "个"),
                     SmallCard("refresh-cw", "最多重抽", self.max_draws, "次"),
                     SmallCard("eye", "游戏内悬浮条", self.bar_toggle),
                 ],
@@ -243,7 +243,7 @@ class GachaPage(Page):
         self.start_clone.setEnabled(
             task is not None and self._ready() and actions.can_start() and not clone_flow.busy_in_clone()
         )
-        set_pill(self.count, tf("想要 {n}/{max}", n=len(picked), max=MAX_CHOSEN), "ok" if picked else None)
+        set_pill(self.count, tf("目标服装 {n}/{max}", n=len(picked), max=MAX_CHOSEN), "ok" if picked else None)
         info = (getattr(task, "info", {}) or {}) if task is not None else {}
         line = str(info.get("上次结果") or "")
         done = str(info.get("已重抽") or "")
@@ -256,7 +256,7 @@ class GachaPage(Page):
             text = " · ".join(p for p in (f"{t('已重抽')} {done}" if done else "", line) if p)
         else:
             set_pill(self.state, t("未运行"))
-            self.start_button.set_label("开始抽取" if self._ready() else "先选服装或 UR 张数")
+            self.start_button.set_label("开始抽取" if self._ready() else "请选择目标服装或 UR 数量")
             self.start_button.set_kind("primary")
             self.start_button.set_icon_name("play")
             self.start_button.setEnabled(task is not None and self._ready() and actions.can_start())

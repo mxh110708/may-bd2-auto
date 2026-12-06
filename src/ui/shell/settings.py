@@ -247,6 +247,18 @@ class SettingsPage(Page):
             )
         )
         look.addWidget(Separator(indent=ROW_INDENT))
+        self.reset_split_button = Button(
+            "恢复默认", "secondary", "rotate-ccw", size="sm", on_click=self._reset_run_split
+        )
+        self.run_split_row = HubRow(
+            "arrow-left-right",
+            "首页运行栏宽",
+            "",
+            control=self.reset_split_button,
+        )
+        self._refresh_run_split()
+        look.addWidget(self.run_split_row)
+        look.addWidget(Separator(indent=ROW_INDENT))
         self.language_switch = Select()  # oink-ui Select (2026-11-09)
         for mode, label in LANGUAGE_LABELS.items():
             # Native names stay as written; only 跟随系统 follows the UI language.
@@ -612,8 +624,26 @@ class SettingsPage(Page):
     def _set_font_scale(scale: str) -> None:
         theme.set_font_scale(scale)
 
+    def _reset_run_split(self) -> None:
+        theme.set_run_timeline_width(None)
+        self._refresh_run_split()
+
+    def _refresh_run_split(self) -> None:
+        custom = theme.run_timeline_width()
+        if custom is None:
+            self.run_split_row.set_sub(
+                "当前为默认宽度分配；运行任务时可拖动日志与任务列表中间的分割线自由调整"
+            )
+            self.reset_split_button.setEnabled(False)
+        else:
+            self.run_split_row.set_sub(
+                tf("当前任务列表宽度 {px}px；可点击右侧按钮恢复默认分配", px=custom)
+            )
+            self.reset_split_button.setEnabled(True)
+
     def refresh(self) -> None:
         self.font_scale_switch.set_value(theme.font_scale())
+        self._refresh_run_split()
         self._show_language()
         self.notify_toggle.set_checked_quietly(system_notification_on())
         self.mute_toggle.set_checked_quietly(game_sound.enabled())

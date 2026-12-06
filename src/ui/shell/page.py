@@ -20,7 +20,7 @@ CARD_EDGE = SHADOW_MARGINS[0]
 
 
 def _has_card(item) -> bool:
-    widget = item.widget() if hasattr(item, "widget") else item
+    widget = item if isinstance(item, QWidget) else (item.widget() if hasattr(item, "widget") else None)
     if isinstance(widget, QWidget):
         return isinstance(widget, Card) or bool(widget.findChildren(Card))
     layout = item.layout() if hasattr(item, "layout") else None
@@ -31,7 +31,7 @@ def _has_card(item) -> bool:
 
 def _empty(item) -> bool:
     """A container with nothing in it yet (filled later, maybe with cards)."""
-    widget = item.widget() if hasattr(item, "widget") else item
+    widget = item if isinstance(item, QWidget) else (item.widget() if hasattr(item, "widget") else None)
     if isinstance(widget, QWidget):
         return widget.layout() is not None and not widget.findChildren(QWidget)
     layout = item.layout() if hasattr(item, "layout") else None

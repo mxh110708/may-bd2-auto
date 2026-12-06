@@ -75,7 +75,7 @@ class _Launch(QObject):
             if waited > WAIT_SECONDS or (waited > 30 and not clone_desktop.viewer_running()):
                 self.timer.stop()
                 clone_desktop.clear_job()
-                self._scheduled_failed("桌面分身没有打开")
+                self._scheduled_failed("桌面分身未能正常打开")
             return
         if result.startswith(("started", "running")):
             message(self.window, "任务已在桌面分身中启动，可在此查看实时进度与报表")
@@ -229,10 +229,10 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
         steps = t((
             "需先启用一项 Windows 服务：\n"
             "• 桌面分身依赖「远程桌面服务」，当前已被禁用\n"
-            "• 点击「帮我打开」，并在 Windows 权限弹窗中点击「是」\n"
+            "• 点击「一键启用」，并在 Windows 权限弹窗中点击「是」\n"
             "• 仅允许本机回环启动，外部设备无法连接"
         ))
-        yes = "帮我打开"
+        yes = "一键启用"
     elif hello:
         # Players could not find the Settings switch: Windows hides it when
         # face, fingerprint and PIN are all unavailable (2026-10-12).  Leo
@@ -240,10 +240,10 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
         steps = t((
             "需先关闭一项 Windows 设置：\n"
             "• 桌面分身需要使用账户密码登录，当前系统仅允许 Windows Hello\n"
-            "• 点击「帮我关掉」，在 Windows 权限弹窗中点击「是」\n"
+            "• 点击「一键关闭」，在 Windows 权限弹窗中点击「是」\n"
             "• 首次进入分身需输入账户密码（非 PIN），勾选后将自动记住"
         ))
-        yes = "帮我关掉"
+        yes = "一键关闭"
     else:
         steps = t((
             "点击「前往」后：\n"
@@ -375,7 +375,7 @@ def end_idle_clone(window) -> bool:
     if not box.exec():
         return False
     if busy_in_clone():
-        message(window, "分身里刚开始跑任务，这里先不开始", error=True)
+        message(window, "桌面分身已开始执行任务，已取消本次主桌面启动", error=True)
         return False
     QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:

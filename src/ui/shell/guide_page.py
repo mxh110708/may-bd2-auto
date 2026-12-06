@@ -304,10 +304,10 @@ class GuidePage(Page):
     time, tabs for the three topics on top, arrows and dots under it."""
 
     interval = 60000
-    TOPICS = (("start", "开始跑日常"), ("map", "跑图设置"))
+    TOPICS = (("start", "快速上手"), ("map", "跑图设置"))
 
     def __init__(self, navigate: Callable[[str], None] | None = None, sidebar=None):
-        super().__init__("shellGuide", "使用说明", "首次使用建议先阅读以下说明")
+        super().__init__("shellGuide", "使用说明", "首次使用前建议先完成以下基础检查与游戏内设置")
         self._navigate = navigate
         self._sidebar = sidebar
         self._topic_of: list[str] = []
@@ -346,10 +346,6 @@ class GuidePage(Page):
             shortcut.setContext(Qt.WidgetWithChildrenShortcut)
             shortcut.activated.connect(lambda s=step: self.go(s))
         self.show_card(0)
-        # Leo 2026-10-09: always marked 必看 (it used to go once opened);
-        # 2026-10-22 in a soft rose.
-        if sidebar is not None and "guide" in getattr(sidebar, "items", {}):
-            sidebar.items["guide"].set_badge("必看", "must")
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -404,25 +400,25 @@ class GuidePage(Page):
     # ---------------------------------------------------------- 1 开始跑
 
     def _build_start(self) -> None:
-        column = self._category("start", "play", "开始跑日常", "支持两种运行方式，均可在「首页」启动")
+        column = self._category("start", "play", "快速上手", "支持以下两种运行方式，均可在「首页」直接启动")
         row = hbox(None, (0, 0, 0, 0), 12)
         for title, tag, lines in (
             (
                 "一键完成日常",
-                "最常用",
+                "常规模式",
                 (
-                    "游戏位于前台运行，程序直接模拟操作",
-                    "运行期间请勿操作鼠标与键盘",
-                    "若游戏未启动，将先提示并自动拉起",
+                    "游戏在当前桌面运行，由程序自动操作键鼠",
+                    "执行期间请勿移动鼠标或操作键盘",
+                    "若游戏尚未启动，程序将自动拉起并尝试登录",
                 ),
             ),
             (
                 "桌面分身运行",
-                "边跑边用电脑",
+                "后台不抢键鼠",
                 (
-                    "游戏在独立分身窗口中运行，最小化也不会中断",
-                    "不影响当前电脑使用，不占用键鼠",
-                    "需 Windows 专业版及以上，配置方法见左侧「桌面分身」页",
+                    "在独立的后台桌面窗口中运行游戏，最小化也不会中断",
+                    "不占用主桌面的鼠标与键盘，可正常办公或娱乐",
+                    "仅支持 Windows 专业版及以上，详见左侧「桌面分身」页",
                 ),
             ),
         ):
@@ -439,8 +435,8 @@ class GuidePage(Page):
 
         column.addWidget(Separator())
         texts = vbox(None, (0, 0, 0, 0), 2)
-        texts.addWidget(Text("检查常用设置", "h2"))
-        texts.addWidget(Text("任务勾选、运行次数与料理配置均在以下页面调整", "guide_note", wrap=True))
+        texts.addWidget(Text("配置常用任务", "h2"))
+        texts.addWidget(Text("任务开关、执行次数、跑商料理与跑图路线均可在以下页面调整", "guide_note", wrap=True))
         column.addLayout(texts)
         buttons = hbox(None, (0, 0, 0, 0), 8)
         for key, label in (
@@ -469,32 +465,33 @@ class GuidePage(Page):
         )
 
     def _build_map(self) -> None:
-        column = self._step(1, "四个技能放同一组")
+        column = self._step(1, "天赋技能编排")
         row = hbox(None, (0, 0, 0, 0), 18)
         row.addWidget(SlidePicture("skills", 300), 0, Qt.AlignTop | Qt.AlignLeft)
         texts = vbox(None, (0, 4, 0, 0), 8)
         self._bullets(
             texts,
             (
-                # Leo 2026-12-05 「只要技能栏这四个技能有在同一个tab里面就好 不用照
-                # 顺序排」「压制要是最先的」.
-                "右下角技能：探查、吸收、召集、压制四个放在同一组（哪一格都可以）",
-                "用哪一组技能（TAB 切换的 1/2/3）都可以",
-                "战斗区域先按压制清怪，再按探查、吸收、召集",
-                "跑商要做料理：料理技能也要放在右下角（哪一组、哪一格都可以）",
-                "建议跑之前先放好",
+                "右下角放入探查、吸收、召集、压制四个技能（同组即可，顺序不限）",
+                "第 1 / 2 / 3 组均可（按 TAB 切换）",
+                "战斗区优先施放「压制」清怪，再依次使用探查、吸收、召集",
+                "跑商需制作料理：请将「料理」技能放入右下角（任意组位均可）",
+                "建议启动跑图前提前配置",
             ),
         )
         texts.addStretch(1)
         row.addLayout(texts, 1)
         column.addLayout(row, 1)
 
-        column = self._step(2, "左上角保持小地图")
-        self._bullets(column, ("地图放大了，按小地图旁边的「−」缩回来",))
+        column = self._step(2, "保持小地图默认缩放")
+        self._bullets(
+            column,
+            ("保持左上角小地图为默认尺寸，放大时点击旁边的「−」缩小",),
+        )
         row = hbox(None, (0, 0, 0, 0), 14)
         for name, label, tone in (
-            ("minimap_small", "✓ 保持小地图", "ok"),
-            ("minimap_big", "✗ 不要放大", "bad"),
+            ("minimap_small", "✓ 默认小地图", "ok"),
+            ("minimap_big", "✗ 请勿放大", "bad"),
         ):
             box = vbox(None, (0, 0, 0, 0), 8)
             box.addWidget(pill(label, tone), 0, Qt.AlignLeft)
@@ -505,13 +502,13 @@ class GuidePage(Page):
         column = self._step(3, "战场角色设置", important=True)
         row = hbox(None, (0, 0, 0, 0), 18)
         left = vbox(None, (0, 0, 0, 0), 10)
-        self._bullets(left, ("点画面最下面中间的按钮",))
+        self._bullets(left, ("点击游戏画面底部中央的阵形设置按钮",))
         left.addWidget(SlidePicture("battle_button", 260), 0, Qt.AlignLeft)
         self._bullets(
             left,
             (
-                "「天赋技能使用角色设置」一定要选右边的「战场角色」",
-                "上面的阵形选哪个都可以",
+                "将「天赋技能使用角色设置」设为右侧的「战场角色」",
+                "上方的战斗阵形可按需自由选择",
             ),
         )
         left.addStretch(1)

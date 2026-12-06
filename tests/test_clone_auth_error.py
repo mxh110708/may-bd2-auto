@@ -80,7 +80,7 @@ class FailureFlowTest(unittest.TestCase):
 class GuidePageTest(unittest.TestCase):
     def test_question_for_this_box(self):
         questions = [q for q, _steps, _f in clone_guide_page.QUESTIONS]
-        self.assertIn("提示「身份验证错误」「无法连接到本地安全机构」", questions)
+        self.assertIn("提示身份验证错误或无法连接本地安全机构", questions)
 
 
 class MicrosoftAccountPasswordTest(unittest.TestCase):
@@ -134,7 +134,7 @@ class MicrosoftAccountPasswordTest(unittest.TestCase):
 
     def test_guide_page_has_the_runas_steps(self):
         found = {q: steps for q, steps, _f in clone_guide_page.QUESTIONS}
-        steps = found["提示「你的凭据不工作」「登录没有成功」（微软账户）"]
+        steps = found["微软账户提示凭据无效或登录未成功"]
         self.assertTrue(any("runas /u:MicrosoftAccount\\" in step for step in steps))
         self.assertTrue(any("PIN" in step for step in steps))
 

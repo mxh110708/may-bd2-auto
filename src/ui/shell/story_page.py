@@ -19,7 +19,7 @@ Leo 2026-12-03 「提示音要在推剧情设定页让用户试听 调音量」�
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QLinearGradient, QPainter
+from PySide6.QtGui import QFont, QFontMetrics, QLinearGradient, QPainter
 from PySide6.QtWidgets import QGridLayout, QSizePolicy, QWidget
 
 from src.ui.shell import actions, clone_flow, data, hotkeys, icons, theme
@@ -369,7 +369,7 @@ def _grid(cards, columns: int) -> QWidget:
 class StartReminder(Floating):
     """「也要提醒用户」: what changes while 推主线 is on, then 开启 / 取消."""
 
-    PANEL_WIDTH = 460 - 2 * Panel.SHADOW
+    PANEL_WIDTH = 540
     MARGIN = 64
     PAD = (24, 20)
 
@@ -385,12 +385,15 @@ class StartReminder(Floating):
         titles.addWidget(Text(sub, "sub", wrap=True))
         head.addLayout(titles, 1)
         column.addLayout(head)
+        self.note_labels: list[Text] = []
         for icon_name, title, line in NOTES:
             row = hbox(None, (0, 0, 0, 0), 10)
             row.addWidget(Tile(icon_name, 26), 0, Qt.AlignTop)
             texts = vbox(None, (0, 0, 0, 0), 1)
             texts.addWidget(Text(title, "h3"))
-            texts.addWidget(Text(line, "card_desc", wrap=True))
+            desc = Text(line, "card_desc", wrap=True)
+            self.note_labels.append(desc)
+            texts.addWidget(desc)
             row.addLayout(texts, 1)
             column.addLayout(row)
         buttons = hbox(None, (0, 6, 0, 0), 8)
@@ -398,6 +401,16 @@ class StartReminder(Floating):
         buttons.addWidget(Button("取消", "secondary", on_click=self.reject))
         buttons.addWidget(Button("开启", "primary", "play", on_click=self.accept))
         column.addLayout(buttons)
+
+        # Size panel wide enough for each note line to stay single-line across font scales.
+        desc_font = QFont(self.font())
+        desc_font.setPixelSize(theme.font_px(13))
+        fm = QFontMetrics(desc_font)
+        note_w = max(fm.horizontalAdvance(t(line)) for _icon, _title, line in NOTES)
+        sub_w = fm.horizontalAdvance(t(sub))
+        note_need = note_w + 2 * self.PAD[0] + 26 + 10 + 24
+        head_need = sub_w + 2 * self.PAD[0] + 40 + 12 + 24
+        self.PANEL_WIDTH = min(700, max(540, note_need, head_need))
 
     def mouseReleaseEvent(self, event):
         if not self.panel.geometry().contains(event.position().toPoint()):

@@ -35,6 +35,8 @@ from PySide6.QtWidgets import (
     QAbstractButton,
     QDialog,
     QSizePolicy,
+    QSplitter,
+    QSplitterHandle,
     QTextEdit,
     QWidget,
 )
@@ -419,6 +421,7 @@ class RunRow(QWidget):
 class Timeline(Card):
     """All rows of a run, top to bottom."""
 
+    MIN_WIDTH = theme.MIN_RUN_TIMELINE_WIDTH
     WIDTH_BY_SCALE = {"small": 252, "medium": 276, "large": 320}
 
     @classmethod
@@ -430,9 +433,9 @@ class Timeline(Card):
         self.layout_ = vbox(self, (12, 8, 12, 8), 0)
         self._keys: list[str] = []
         self._rows: dict[str, RunRow] = {}
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
-        self._apply_width()
-        theme.on_theme_changed(self, self._apply_width)
+        self.setMinimumWidth(self.MIN_WIDTH)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        theme.on_theme_changed(self, self._on_theme_changed)
 
     def _sync_rows_layout(self) -> None:
         if self.layout_ is not None:
@@ -444,8 +447,7 @@ class Timeline(Card):
                 row.layout().activate()
             row.name._apply_elide()
 
-    def _apply_width(self) -> None:
-        self.setFixedWidth(self.target_width())
+    def _on_theme_changed(self) -> None:
         self.updateGeometry()
         self._sync_rows_layout()
         QTimer.singleShot(0, self._sync_rows_layout)
@@ -518,16 +520,173 @@ class PictureDialog(QDialog):
         self.accept()
 
 
+class _RunSplitterHandle(QSplitterHandle):
+    """Subtle draggable divider between live logs and task list; highlights on hover."""
+
+    def __init__(self, orientation: Qt.Orientation, parent: RunSplitter):
+        super().__init__(orientation, parent)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.SplitHCursor)
+        self.setToolTip(t("拖动调整日志与任务列表宽度，双击恢复默认宽度"))
+        self._dragging = False
+        self._hover = motion.HoverFade(self, self.update)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            self._dragging = True
+            self.update()
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._dragging:
+            self._dragging = False
+            self.update()
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            parent = self.splitter()
+            if isinstance(parent, RunSplitter):
+                parent.reset_default_widths()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(Qt.NoPen)
+        active = 1.0 if self._dragging else float(self._hover.value)
+        cx = self.width() / 2.0
+        full_h = max(36.0, self.height() - 28.0)
+        bar_h = 36.0 + (full_h - 36.0) * active
+        bar_w = 2.0 + 1.0 * active
+        y = (self.height() - bar_h) / 2.0
+        colour = mix(theme.color("line2", 0.7), theme.color("primary"), active)
+        painter.setBrush(colour)
+        painter.drawRoundedRect(QRectF(cx - bar_w / 2.0, y, bar_w, bar_h), bar_w / 2.0, bar_w / 2.0)
+
+
+class RunSplitter(QSplitter):
+    """Horizontal splitter for live logs (left) and task timeline (right)."""
+
+    MIN_LOG_WIDTH = 340
+    MIN_TIMELINE_WIDTH = Timeline.MIN_WIDTH
+    HANDLE_WIDTH = 12
+
+    def __init__(
+        self,
+        live_card: QWidget,
+        timeline: Timeline,
+        on_customized_changed: Callable[[bool], None] | None = None,
+        parent=None,
+    ):
+        super().__init__(Qt.Horizontal, parent)
+        self._live_card = live_card
+        self._timeline = timeline
+        self._on_customized_changed = on_customized_changed
+        self._applying = False
+        self._last_saved_pref: int | None = theme.run_timeline_width()
+
+        self.setChildrenCollapsible(False)
+        self.setHandleWidth(self.HANDLE_WIDTH)
+        self.setOpaqueResize(True)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+        live_card.setMinimumWidth(self.MIN_LOG_WIDTH)
+        self.addWidget(live_card)
+
+        self.timeline_pane = QWidget(self)
+        self.timeline_pane.setMinimumWidth(self.MIN_TIMELINE_WIDTH)
+        self.timeline_pane.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        pane_layout = vbox(self.timeline_pane, (0, 0, 0, 0), 0)
+        pane_layout.addWidget(timeline)
+        pane_layout.addStretch(1)
+        self.addWidget(self.timeline_pane)
+
+        self.setStretchFactor(0, 1)
+        self.setStretchFactor(1, 0)
+        self.splitterMoved.connect(self._on_splitter_moved)
+        theme.on_theme_changed(self, self.apply_preferred_widths)
+
+    def createHandle(self) -> QSplitterHandle:
+        return _RunSplitterHandle(self.orientation(), self)
+
+    def _notify_customized(self) -> None:
+        if self._on_customized_changed is not None:
+            self._on_customized_changed(theme.run_timeline_width() is not None)
+
+    def _clamp_right_width(self, desired: int, available: int) -> int:
+        max_right = max(self.MIN_TIMELINE_WIDTH, available - self.MIN_LOG_WIDTH)
+        return max(self.MIN_TIMELINE_WIDTH, min(int(desired), max_right))
+
+    def apply_preferred_widths(self) -> None:
+        available = self.width() - self.handleWidth()
+        custom = theme.run_timeline_width()
+        self._last_saved_pref = custom
+        self._notify_customized()
+        if available <= self.MIN_TIMELINE_WIDTH:
+            return
+        desired = custom if custom is not None else Timeline.target_width()
+        right_w = self._clamp_right_width(desired, available)
+        left_w = max(1, available - right_w)
+        self._applying = True
+        try:
+            self.setSizes([left_w, right_w])
+        finally:
+            self._applying = False
+        self._timeline._sync_rows_layout()
+
+    def sync_from_prefs(self) -> None:
+        current = theme.run_timeline_width()
+        if current != self._last_saved_pref:
+            self.apply_preferred_widths()
+
+    def set_custom_timeline_width(self, width: int) -> None:
+        available = self.width() - self.handleWidth()
+        clamped = (
+            self._clamp_right_width(width, available)
+            if available > self.MIN_TIMELINE_WIDTH
+            else max(self.MIN_TIMELINE_WIDTH, int(width))
+        )
+        theme.set_run_timeline_width(clamped)
+        self.apply_preferred_widths()
+
+    def reset_default_widths(self) -> None:
+        theme.set_run_timeline_width(None)
+        self.apply_preferred_widths()
+
+    def _on_splitter_moved(self, _pos: int, _index: int) -> None:
+        if self._applying:
+            return
+        sizes = self.sizes()
+        if len(sizes) < 2:
+            return
+        right_w = max(self.MIN_TIMELINE_WIDTH, int(sizes[1]))
+        self._last_saved_pref = theme.set_run_timeline_width(right_w)
+        self._notify_customized()
+        self._timeline._sync_rows_layout()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.apply_preferred_widths()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.apply_preferred_widths()
+
+
 class RunLogPanel(QWidget):
     """Scrollable multi-line live log panel (Alas-style) with auto-scroll toggle."""
 
     MAX_LINES = 500
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, on_reset_width: Callable[[], None] | None = None):
         super().__init__(parent)
         self._auto_scroll = True
         self._scrolling = False
         self._entries: deque[tuple[str, int, str]] = deque(maxlen=self.MAX_LINES)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
         layout = vbox(self, (0, 0, 0, 0), 8)
         head = hbox(None, (2, 0, 2, 0), 8)
@@ -535,10 +694,18 @@ class RunLogPanel(QWidget):
         self.count_label = Text("0 条", "muted")
         head.addWidget(self.count_label, 0, Qt.AlignVCenter)
         head.addStretch(1)
+        self.reset_width_button = Button(
+            "恢复默认宽度", "flat", size="sm", parent=self, on_click=on_reset_width
+        )
+        self.reset_width_button.setToolTip(t("恢复日志与任务列表默认宽度（也可双击中间分割线）"))
+        if on_reset_width is None:
+            self.reset_width_button.hide()
+        self.reset_width_button.setEnabled(False)
         self.auto_button = Button(
             "自动滚动 开", "ghost", size="sm", on_click=self.toggle_auto_scroll
         )
         self.clear_button = Button("清空", "flat", size="sm", on_click=self.clear)
+        head.addWidget(self.reset_width_button, 0, Qt.AlignVCenter)
         head.addWidget(self.auto_button, 0, Qt.AlignVCenter)
         head.addWidget(self.clear_button, 0, Qt.AlignVCenter)
         layout.addLayout(head)
@@ -553,7 +720,7 @@ class RunLogPanel(QWidget):
         self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.view.setMinimumHeight(360)
-        self.view.setMaximumHeight(520)
+        self.view.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.view.setPlaceholderText(t("等待运行日志…"))
         font = QFont()
         font.setFamilies(
@@ -562,8 +729,11 @@ class RunLogPanel(QWidget):
         font.setPixelSize(theme.font_px(12))
         self.view.setFont(font)
         self.view.verticalScrollBar().valueChanged.connect(self._on_scroll_changed)
-        layout.addWidget(self.view)
+        layout.addWidget(self.view, 1)
         theme.on_theme_changed(self, self._rerender)
+
+    def set_reset_width_enabled(self, customized: bool) -> None:
+        self.reset_width_button.setEnabled(bool(customized))
 
     @property
     def auto_scroll(self) -> bool:
@@ -888,9 +1058,8 @@ class HomePage(Page):
         self.running = QWidget(self.view)
         self.summary = QWidget(self.view)
         for view in (self.idle, self.running, self.summary):
-            self.body.addWidget(view)
+            self.body.addWidget(view, 1)
             view.hide()
-        self.body.addStretch(1)
         self._build_idle()
         self._build_running()
         self._build_summary()
@@ -1015,6 +1184,7 @@ class HomePage(Page):
         layout.addWidget(self.week_box)
         self.game_size = GameSizeCard()
         layout.addWidget(self.game_size)
+        layout.addStretch(1)
         self._tile_keys: list[str] = []
         self._tiles: dict[str, BoardTile] = {}
         self._moving: QParallelAnimationGroup | None = None
@@ -1349,6 +1519,7 @@ class HomePage(Page):
     # ================================================================ running
 
     def _build_running(self) -> None:
+        self.running.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         layout = vbox(self.running, (0, 0, 0, 0), 16)
         progress = Card()
         column = vbox(progress, (18, 16, 18, 14), 10)
@@ -1360,11 +1531,10 @@ class HomePage(Page):
         line.addWidget(self.run_count, 1)
         line.addWidget(self.run_time)
         column.addLayout(line)
-        layout.addWidget(progress)
+        layout.addWidget(progress, 0)
 
-        body = hbox(None, (0, 0, 0, 0), 12)
         live = Card()
-        live.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        live.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         live_layout = vbox(live, (16, 16, 16, 16), 12)
         now = hbox(None, (2, 0, 2, 0), 12)
         self.now_icon = IconTile("circle-dashed", 40, 21)
@@ -1380,18 +1550,23 @@ class HomePage(Page):
         now.addWidget(self.now_clock)
         live_layout.addLayout(now)
         live_layout.addWidget(Separator())
-        self.log_panel = RunLogPanel()
-        live_layout.addWidget(self.log_panel)
+        self.log_panel = RunLogPanel(on_reset_width=self._reset_run_split)
+        live_layout.addWidget(self.log_panel, 1)
         self.live_card = live
-        body.addWidget(live, 1)
         self.run_timeline = Timeline()
-        right = vbox(None, (0, 0, 0, 0), 0)
-        right.addWidget(self.run_timeline)
-        right.addStretch(1)
-        body.addLayout(right, 0)
-        layout.addLayout(body)
+        self.run_splitter = RunSplitter(
+            live,
+            self.run_timeline,
+            on_customized_changed=self.log_panel.set_reset_width_enabled,
+            parent=self.running,
+        )
+        layout.addWidget(self.run_splitter, 1)
+
+    def _reset_run_split(self) -> None:
+        self.run_splitter.reset_default_widths()
 
     def _refresh_running(self, report: dict | None, task) -> None:
+        self.run_splitter.sync_from_prefs()
         now = time.time()
         if report is not None:
             rows = report.get("rows") or []
@@ -1641,6 +1816,7 @@ class HomePage(Page):
         side.addStretch(1)
         body.addWidget(self.sum_side, 2)
         layout.addWidget(self.sum_body)
+        layout.addStretch(1)
         self._shown_summary_key = None
         self._summary_pictures = False
         self._problem_found = False

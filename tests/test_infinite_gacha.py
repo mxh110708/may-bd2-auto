@@ -209,8 +209,8 @@ class GoalTest(unittest.TestCase):
         self.assertEqual(0, near.card)
         self.assertFalse(near.strict)
         line = task_file.InfiniteGachaTask._scores_line(verdict)
-        self.assertIn("Mamonir_2 第 1 张", line)
-        self.assertIn("没细比", line)
+        self.assertIn("Mamonir_2 第 1 位", line)
+        self.assertIn("未复核", line)
         self.assertIn("Maria_1 最高", line)
 
     def test_no_goal_is_empty(self):
@@ -345,7 +345,7 @@ class DrawLoopTest(unittest.TestCase):
             task = fake_task(game, ("Maria_1",))
             self.assertTrue(task.run())
             self.assertEqual(1, task.draws)
-            self.assertIn("抽到了", task.info["状态"])
+            self.assertIn("已命中目标", task.info["状态"])
             self.assertEqual("new", game.now)  # stopped on the new page
             self.assertFalse(any(task_file.in_buy_box(*c) for c in game.clicks))
             # 再抽一次, 确认 (from the read boxes), then ⏭
@@ -379,7 +379,7 @@ class DrawLoopTest(unittest.TestCase):
             self.assertFalse(task.run())
         finally:
             module.monotonic = real
-        self.assertIn("没认出结果页", task.info["状态"])
+        self.assertIn("未能完整识别结果页", task.info["状态"])
 
     def test_old_page_after_confirm_is_not_the_new_result(self):
         faces = task_file.faces_signature(frame(MAMONIR), gacha.read_page(frame(MAMONIR)))
@@ -416,18 +416,18 @@ class RelookTest(unittest.TestCase):
     def test_sure_on_a_later_frame_stops_as_got_it(self):
         task, game, calls = self.run_with([self.MAYBE, self.MET])
         self.assertEqual([0, gacha.RELOOK_FRAMES], calls)
-        self.assertIn("抽到了", task.info["状态"])
+        self.assertIn("已命中目标", task.info["状态"])
         self.assertEqual([], game.clicks)  # nothing pressed, no buy
 
     def test_not_it_on_later_frames_draws_on(self):
         task, game, calls = self.run_with([self.MAYBE, self.NOT, self.NOT])
         self.assertEqual(1, task.draws)
-        self.assertNotIn("不够确定", task.info["状态"])
+        self.assertNotIn("置信度不足", task.info["状态"])
         self.assertFalse(any(task_file.in_buy_box(*c) for c in game.clicks))
 
     def test_still_not_sure_asks_the_player(self):
         task, game, calls = self.run_with([self.MAYBE, self.MAYBE])
-        self.assertIn("不够确定", task.info["状态"])
+        self.assertIn("置信度不足", task.info["状态"])
         self.assertEqual(0, task.draws)
 
     def test_log_says_each_wanted_costume_score(self):
@@ -441,7 +441,7 @@ class RelookTest(unittest.TestCase):
             ),
         )
         line = task_file.InfiniteGachaTask._scores_line(verdict)
-        self.assertIn("Maria_1 第 3 张 0.43 不够确定，次像 Loen_3 0.21", line)
+        self.assertIn("Maria_1 第 3 位 0.43 待确认，次近 Loen_3 0.21", line)
         self.assertIn("Wiggle_1 最高 0.12", line)
 
     def test_frames_of_another_page_are_not_counted(self):
@@ -528,21 +528,21 @@ class ReadNameLoopTest(unittest.TestCase):
         game = DetailGame()
         task, result = self.run_game(game)
         self.assertTrue(result)
-        self.assertIn("抽到了", task.info["状态"])
+        self.assertIn("已命中目标", task.info["状态"])
         self.assertEqual([(416, 517), task_file.DETAIL_CLOSE_POINT], [(round(x), round(y)) for x, y in game.clicks])
         self.assertEqual("result", game.now)  # popup closed, page kept
 
     def test_another_name_draws_on(self):
         game = DetailGame(names=("卢戈猎人", "君特", "服装"))
         task, _ = self.run_game(game)
-        self.assertNotIn("不够确定", task.info["状态"])
+        self.assertNotIn("置信度不足", task.info["状态"])
         self.assertIn(task_file.REROLL_POINT, [(round(x), round(y)) for x, y in game.clicks])
         self.assertFalse(any(task_file.in_buy_box(*c) for c in game.clicks))
 
     def test_unreadable_name_asks_the_player(self):
         game = DetailGame(names=("服装",))
         task, _ = self.run_game(game)
-        self.assertIn("不够确定", task.info["状态"])
+        self.assertIn("置信度不足", task.info["状态"])
         self.assertNotIn(task_file.REROLL_POINT, [(round(x), round(y)) for x, y in game.clicks])
 
     def test_swallowed_tap_is_tapped_once_more(self):
@@ -561,7 +561,7 @@ class ReadNameLoopTest(unittest.TestCase):
         task, result = self.run_game(game)
         task_clicks = [(round(x), round(y)) for x, y in game.clicks]
         self.assertTrue(result)
-        self.assertIn("抽到了", task.info["状态"])
+        self.assertIn("已命中目标", task.info["状态"])
         self.assertEqual([(416, 517), (416, 517), task_file.DETAIL_CLOSE_POINT], task_clicks)
 
     def test_popup_that_does_not_close_stops_without_drawing(self):
@@ -576,7 +576,7 @@ class ReadNameLoopTest(unittest.TestCase):
         finally:
             module.monotonic = real
         self.assertFalse(result)
-        self.assertIn("服装详情没关掉", task.info["状态"])
+        self.assertIn("服装详情弹窗未能关闭", task.info["状态"])
         self.assertNotIn(task_file.REROLL_POINT, [(round(x), round(y)) for x, y in game.clicks])
         self.assertFalse(any(task_file.in_buy_box(*c) for c in game.clicks))
 

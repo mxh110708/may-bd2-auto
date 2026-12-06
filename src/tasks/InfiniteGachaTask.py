@@ -237,9 +237,9 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         )
         self.config_description.update(
             {
-                WANTED_KEY: "在无限抽抽乐页选的服装；结果里全部都有才停。",
-                MIN_UR_KEY: "结果中至少包含几张 UR（5★）时停止；0 表示不限 UR 数量。",
-                MAX_DRAWS_KEY: "最多再抽几次，到了就停下。",
+                WANTED_KEY: "在无限抽抽乐页勾选的目标服装；单次结果同时包含全部所选服装时停止。",
+                MIN_UR_KEY: "单次结果中至少包含指定数量的 UR（5★）时停止；设为 0 表示不限制 UR 数量。",
+                MAX_DRAWS_KEY: "达到设定的最大重抽次数后自动停止。",
             }
         )
         self.config_type.update({MAX_DRAWS_KEY: {"min": 1, "max": MAX_DRAWS_LIMIT, "step": 1}})
@@ -356,8 +356,8 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         timing = self.__dict__.pop("timing", None) or {"looks": 0, "capture": 0.0, "look": 0.0}
         looks = max(1, timing["looks"])
         return (
-            f"{LABEL}：这一轮 {seconds:.1f} 秒，看画面 {timing['looks']} 次，"
-            f"截图平均 {timing['capture'] * 1000 / looks:.0f} 毫秒，判断平均 {timing['look'] * 1000 / looks:.0f} 毫秒"
+            f"{LABEL}：本轮耗时 {seconds:.1f} 秒，识别画面 {timing['looks']} 次，"
+            f"截图均耗 {timing['capture'] * 1000 / looks:.0f} ms，判定均耗 {timing['look'] * 1000 / looks:.0f} ms"
         )
 
     def _look(self, frame) -> dict:
@@ -411,7 +411,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def _click_safe(self, x: float, y: float, label: str) -> bool:
         """Every press of this task: never inside the buy corner."""
         if in_buy_box(x, y):
-            self.log_warning(f"{LABEL}：{label} 的位置在「确定结果/购买」上，不按。")
+            self.log_warning(f"{LABEL}：「{label}」坐标落入「确定结果/购买」保护区，已拦截点击。")
             return False
         self._click_reference(int(round(x)), int(round(y)), after_sleep=0.0)  # 不用确认：调用处每次重看画面，没变才补按
         self.info_set("按下", label)
@@ -432,7 +432,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         self.got_it = False
         self.handed = None
         self._forget_buttons()  # the window may have moved or resized since last run
-        self.info_set("状态", f"{LABEL}：开始，最多再抽 {total} 次。")
+        self.info_set("状态", f"{LABEL}：已启动，上限重抽 {total} 次。")
         self.info_set("目标", self._goal_line(goal))
         self.info_set("已重抽", f"0/{total}")
         round_started = None
@@ -452,19 +452,19 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
                 more = self._relook(page)
                 if more:
                     verdict = gacha.judge(frame, page, goal, gacha.every_costume, more=more)
-                    self.log_info(f"{LABEL}：服装不够确定，多看 {len(more)} 张画面后：{self._verdict_word(verdict)}")
+                    self.log_info(f"{LABEL}：服装匹配置信度不足，补采 {len(more)} 帧后判定：{self._verdict_word(verdict)}")
             if verdict.maybe:
                 # Still not sure: open the card and read its name.
                 verdict = self._read_names(page, verdict, goal)
                 if verdict is None:
-                    return self._stop_stuck("服装详情没关掉，结果页没回来，没有再抽")
+                    return self._stop_stuck("服装详情弹窗未能关闭，未回到结果页，已中止后续重抽")
             self._note_page(page, verdict, goal)
             if verdict.met:
                 return self._stop_met(frame, page, verdict, goal)
             if verdict.maybe:
                 return self._stop_maybe(frame, verdict)
             if self.draws >= total:
-                message = f"{LABEL}：已经再抽 {self.draws} 次（设定的上限），还没抽到想要的，停下。"
+                message = f"{LABEL}：已达到重抽上限（{self.draws} 次），尚未抽中目标组合，已自动停止。"
                 self.info_set("状态", message)
                 self.log_warning(message, notify=True)
                 return True
@@ -517,17 +517,17 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         skip_at = 0.0
         # The result page was just read: 再抽一次 at once, no look first.
         if not self._click_safe(*REROLL_POINT, "再抽一次"):  # 不用确认：下面的循环每次重看，结果页还在就补按
-            return self._stop_stuck("再抽一次的位置不对")
+            return self._stop_stuck("「再抽一次」按钮坐标异常")
         presses["reroll"] = 1
         last_press["reroll"] = monotonic()
         while True:
             now = monotonic()
             if now - started > LOADING_MAX_SECONDS:
-                return self._stop_stuck("再抽一次后 45 秒还没看到新的结果页")
+                return self._stop_stuck("点击「再抽一次」后 45 秒内未检测到新的结果页")
             frame, seen = self._see()
             kind = seen["kind"]
             if kind == "spend":
-                return self._stop_stuck(f"出现了不是无限抽抽乐的付费画面（{seen['text'][:30]}），不按")
+                return self._stop_stuck(f"检测到非无限抽抽乐付费弹窗（{seen['text'][:30]}），已拦截操作")
             if kind == "result":
                 if not same_faces(old_faces, faces_signature(frame, seen["page"])):
                     # The new result; a settled one is judged as it is (one
@@ -540,14 +540,14 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
                 confirmed = False
                 if now - last_press["reroll"] >= PRESS_AGAIN_AFTER:
                     if presses["reroll"] >= PRESSES_MAX:
-                        return self._stop_stuck("按了再抽一次没有反应")
+                        return self._stop_stuck("多次点击「再抽一次」无响应")
                     if presses["reroll"]:
-                        self.log_info(f"{LABEL}：结果页还是同一页，再按一次再抽一次。")
+                        self.log_info(f"{LABEL}：结果页未变化，再次点击「再抽一次」。")
                     # The button's measured centre (2K clone 1080p: 1462,1000), not
                     # the OCR box: the box of 「确认」 sat 24 px low and one press
                     # hit the button's edge and did nothing.
                     if not self._click_safe(*REROLL_POINT, "再抽一次"):  # 不用确认：这个循环每次重看，结果页还在就补按
-                        return self._stop_stuck("再抽一次的位置不对")
+                        return self._stop_stuck("「再抽一次」按钮坐标异常")
                     presses["reroll"] += 1
                     last_press["reroll"] = monotonic()
                 self.sleep(LOOK_GAP)
@@ -555,9 +555,9 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
             if kind == "dialog":
                 if now - last_press["ok"] >= PRESS_AGAIN_AFTER:
                     if presses["ok"] >= PRESSES_MAX:
-                        return self._stop_stuck("按了确认框的确认没有反应")
+                        return self._stop_stuck("多次点击确认弹窗无响应")
                     if presses["ok"]:
-                        self.log_info(f"{LABEL}：确认框还在，再按一次确认。")
+                        self.log_info(f"{LABEL}：确认弹窗未关闭，再次点击「确认」。")
                     self._click_safe(*DIALOG_OK_POINT, "确认")  # 不用确认：这个循环每次重看，确认框还在就补按
                     presses["ok"] += 1
                     last_press["ok"] = monotonic()
@@ -571,7 +571,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
                 continue
             # The animation (or a 5★ reveal): its ⏭ top right.
             if still.still_for(frame, now) >= STUCK_SECONDS:
-                return self._stop_stuck(f"抽卡动画后的画面 {STUCK_SECONDS:.0f} 秒没有变化，也不是结果页")
+                return self._stop_stuck(f"抽卡动画后画面持续 {STUCK_SECONDS:.0f} 秒无变化且未进入结果页")
             if now >= skip_at:
                 self._click_safe(*SKIP_POINT, "跳过动画")  # 不用确认：动画还在就一直点跳过
                 skip_at = monotonic() + SKIP_GAP  # 自己等：两次点跳过的间隔，不是等画面
@@ -584,7 +584,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         if goal.wanted:
             parts.append("、".join(gacha.costume_label(c) for c in goal.wanted))
         if goal.min_ur:
-            parts.append(f"UR 至少 {goal.min_ur} 张")
+            parts.append(f"UR 至少 {goal.min_ur} 个")
         return " + ".join(parts)
 
     def _relook(self, page: gacha.Page) -> list:
@@ -609,8 +609,8 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
                 return None
             says = gacha.name_says(text, f.costume)
             label = gacha.costume_label(f.costume)
-            word = {True: "是想要的", False: "不是想要的"}.get(says, "没读懂，还是不确定")
-            self.log_info(f"{LABEL}：点开第 {f.card + 1} 张看名称「{text}」，对 {label}：{word}")
+            word = {True: "匹配目标", False: "非目标服装"}.get(says, "无法确认")
+            self.log_info(f"{LABEL}：查看第 {f.card + 1} 个格位详情「{text}」，比对 {label}：{word}")
             if says is True:
                 found[index] = replace(f, sure=True, maybe=False)
             elif says is False:
@@ -623,7 +623,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         card = page.cards[index]
         text, opened, frame = "", False, None
         for _tap in range(2):  # a swallowed tap is tapped once more
-            if not self._click_safe(card.x, card.y - DETAIL_TAP_ABOVE, f"第 {index + 1} 张卡片（看服装名称）"):  # 不用确认：下面等详情框，没开再点一次
+            if not self._click_safe(card.x, card.y - DETAIL_TAP_ABOVE, f"第 {index + 1} 个格位（查看服装名称）"):  # 不用确认：下面等详情框，没开再点一次
                 return ""
             started = monotonic()
             while monotonic() - started < DETAIL_WAIT:
@@ -666,35 +666,35 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     @staticmethod
     def _verdict_word(verdict: gacha.Verdict) -> str:
         if verdict.met:
-            return "确定抽到"
+            return "确认命中"
         if verdict.maybe:
-            return "还是不确定"
-        return "不是想要的，继续抽"
+            return "仍无法确认"
+        return "未命中目标，继续重抽"
 
     def _note_page(self, page: gacha.Page, verdict: gacha.Verdict, goal: gacha.Goal) -> None:
         got = sum(1 for f in verdict.found if f.sure)
-        line = f"第 {self.draws + 1} 次结果：UR {verdict.ur} 张（{page.stars_line()}）"
+        line = f"第 {self.draws + 1} 次结果：UR {verdict.ur} 个（{page.stars_line()}）"
         if goal.wanted:
             line += f"，目标服装 {got}/{len(goal.wanted)}" if verdict.found else "，UR 数量不足，跳过服装匹配"
         self.last_page_line = line
         self.info_set("上次结果", line)
         scores = self._scores_line(verdict)
-        self.log_info(f"{LABEL}：{line}" + (f"；分数 {scores}" if scores else ""))
+        self.log_info(f"{LABEL}：{line}" + (f"；匹配分 {scores}" if scores else ""))
 
     @staticmethod
     def _scores_line(verdict: gacha.Verdict) -> str:
-        """Each wanted costume's score, for a player's log (why 「不够确定」)."""
+        """Each wanted costume's score, for a player's log (why confidence was low)."""
         parts = []
         for f in verdict.found:
             if f.card < 0:
                 parts.append(f"{f.costume} 最高 {f.score:.2f}")
                 continue
             if not f.strict:
-                parts.append(f"{f.costume} 第 {f.card + 1} 张 {f.score:.2f}（另一件不在这页，没细比）")
+                parts.append(f"{f.costume} 第 {f.card + 1} 位 {f.score:.2f}（其余目标缺失，未复核）")
                 continue
-            state = "确定" if f.sure else ("不够确定" if f.maybe else "不是")
-            rival = f"，次像 {f.runner_up} {f.runner_up_score:.2f}" if f.runner_up else ""
-            parts.append(f"{f.costume} 第 {f.card + 1} 张 {f.score:.2f} {state}{rival}")
+            state = "确认" if f.sure else ("待确认" if f.maybe else "不匹配")
+            rival = f"，次近 {f.runner_up} {f.runner_up_score:.2f}" if f.runner_up else ""
+            parts.append(f"{f.costume} 第 {f.card + 1} 位 {f.score:.2f} {state}{rival}")
         return "；".join(parts)
 
     def _save(self, frame) -> None:
@@ -703,15 +703,15 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
 
             run_report.save_picture(frame, "gacha")
         except Exception as exc:
-            self.log_info(f"{LABEL}：结果截图没存下（{exc}）。")
+            self.log_info(f"{LABEL}：结果截图保存失败（{exc}）。")
 
     def _stop_met(self, frame, page, verdict, goal) -> bool:
         self._save(frame)
         where = [
-            f"第 {f.card + 1} 张 {gacha.costume_label(f.costume)}" for f in verdict.found if f.sure
+            f"第 {f.card + 1} 位 {gacha.costume_label(f.costume)}" for f in verdict.found if f.sure
         ]
-        detail = f"UR {verdict.ur} 张" + (f"，{'、'.join(where)}" if where else "")
-        message = f"无限抽抽乐抽到了（再抽 {self.draws} 次）：{detail}。请自己确认结果，要买就自己按购买。"
+        detail = f"UR {verdict.ur} 个" + (f"，{'、'.join(where)}" if where else "")
+        message = f"无限抽抽乐已命中目标（共重抽 {self.draws} 次）：{detail}。请人工核对结果，如需购买请手动操作。"
         self.got_it = True  # the capsule says 「抽取完成」
         self.info_set("状态", message)
         player_call.call(self, message)
@@ -720,11 +720,11 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def _stop_maybe(self, frame, verdict) -> bool:
         self._save(frame)
         close = [
-            f"第 {f.card + 1} 张像 {gacha.costume_label(f.costume)}"
+            f"第 {f.card + 1} 位疑似 {gacha.costume_label(f.costume)}"
             for f in verdict.found
             if f.maybe
         ]
-        message = f"无限抽抽乐：{'、'.join(close)}，但不够确定，先停下请你看一下。要继续就再按开始。"
+        message = f"无限抽抽乐：{'、'.join(close)} 置信度不足，已暂停等待人工确认；如需继续请重新启动。"
         self.info_set("状态", message)
         player_call.call(self, message)
         return True
@@ -733,15 +733,15 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         frame = self.capture_frame()
         self._save(frame)
         message = (
-            "无限抽抽乐：未识别出结果页的 10 张卡，没有再抽（怕把好结果抽掉）。"
-            "请停在特别无限抽抽乐的结果页再开始。"
+            "无限抽抽乐：未能完整识别结果页的 10 个抽卡格位，已自动停止以防跳过有效结果。"
+            "请确认游戏停留在特别无限抽抽乐结果页后重试。"
         )
         self.info_set("状态", message)
         player_call.call(self, message)
         return False
 
     def _stop_stuck(self, why: str) -> bool:
-        message = f"无限抽抽乐：{why}，停下了（已再抽 {self.draws} 次）。"
+        message = f"无限抽抽乐：{why}，已停止（已重抽 {self.draws} 次）。"
         self.info_set("状态", message)
         player_call.call(self, message)
         return False

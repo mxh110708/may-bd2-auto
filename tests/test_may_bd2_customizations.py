@@ -590,10 +590,14 @@ class HomeRunningLayoutTest(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def test_timeline_width_scales_compactly_without_eliding_task_names(self):
+        from src.tasks import run_report
         from src.ui.shell import home, theme
 
         original_scale = theme.font_scale()
+        original_split = theme.run_timeline_width()
         self.addCleanup(lambda: theme.set_font_scale(original_scale))
+        self.addCleanup(lambda: theme.set_run_timeline_width(original_split))
+        theme.set_run_timeline_width(None)
 
         rows = [
             {"key": "a", "name": "快速狩猎", "state": "done", "duration": 27},
@@ -611,48 +615,159 @@ class HomeRunningLayoutTest(unittest.TestCase):
             {"key": "g", "name": "每周制作装备", "state": "wait"},
             {"key": "h", "name": "领取人气投票", "state": "wait"},
         ]
+        active_report = {"label": "一键完成日常", "started": 0, "current": "f", "rows": rows}
 
-        page = home.HomePage(open_task=lambda *_: None, navigate=lambda *_: None)
-        self.addCleanup(page.close)
-        page.idle.hide()
-        page.summary.hide()
-        page.running.show()
-        page.run_timeline.set_rows(rows, now=34)
-        page.resize(1200, 740)
-        page.show()
+        with mock.patch.object(run_report, "active", return_value=active_report):
+            page = home.HomePage(open_task=lambda *_: None, navigate=lambda *_: None)
+            self.addCleanup(page.close)
+            page.resize(1200, 740)
+            page.show()
 
-        for scale, expected_width in (("small", 252), ("medium", 276), ("large", 320)):
-            theme.set_font_scale(scale)
-            page.setStyleSheet(theme.style_sheet())
-            page.running.layout().activate()
+            for scale, expected_width in (("small", 252), ("medium", 276), ("large", 320)):
+                theme.set_font_scale(scale)
+                page.setStyleSheet(theme.style_sheet())
+                page.running.layout().activate()
+                for _ in range(4):
+                    self.app.sendPostedEvents()
+                    self.app.processEvents()
+                self.assertEqual(expected_width, page.run_timeline.width(), scale)
+                for win_width in (1024, 1200):
+                    page.resize(win_width, 740)
+                    page.view.resize(win_width, page.view.height())
+                    page.running.layout().activate()
+                    for _ in range(6):
+                        self.app.sendPostedEvents()
+                        self.app.processEvents()
+                    self.assertGreater(
+                        page.live_card.width(),
+                        page.run_timeline.width(),
+                        (scale, win_width),
+                    )
+                    if win_width >= 1200:
+                        self.assertGreaterEqual(
+                            page.live_card.width(),
+                            page.run_timeline.width() * 2,
+                            (scale, win_width),
+                        )
+                    for row_widget in page.run_timeline._rows.values():
+                        self.assertEqual(
+                            row_widget.name.full_text(),
+                            row_widget.name.text(),
+                            (scale, win_width, row_widget.name.full_text()),
+                        )
+
+    def test_live_log_stretches_to_bottom_and_splitter_persists_and_resets(self):
+        from src.tasks import run_report
+        from src.ui.shell import home, settings, theme
+
+        original_scale = theme.font_scale()
+        original_split = theme.run_timeline_width()
+        self.addCleanup(lambda: theme.set_font_scale(original_scale))
+        self.addCleanup(lambda: theme.set_run_timeline_width(original_split))
+        theme.set_font_scale("medium")
+        theme.set_run_timeline_width(None)
+
+        active_report = {
+            "label": "单独运行",
+            "started": 0,
+            "current": "story",
+            "rows": [{"key": "story", "name": "推剧情", "state": "run", "started": 0}],
+        }
+
+        with mock.patch.object(run_report, "active", return_value=active_report):
+            page = home.HomePage(open_task=lambda *_: None, navigate=lambda *_: None)
+            self.addCleanup(page.close)
+            page.resize(1200, 740)
+            page.show()
             for _ in range(4):
                 self.app.sendPostedEvents()
                 self.app.processEvents()
-            self.assertEqual(expected_width, page.run_timeline.width(), scale)
-            for win_width in (1024, 1200):
-                page.resize(win_width, 740)
-                page.view.resize(win_width, page.view.height())
-                page.running.layout().activate()
-                for _ in range(6):
-                    self.app.sendPostedEvents()
-                    self.app.processEvents()
-                self.assertGreater(
-                    page.live_card.width(),
-                    page.run_timeline.width(),
-                    (scale, win_width),
+            height_740 = page.live_card.height()
+
+            page.resize(1200, 960)
+            for _ in range(6):
+                self.app.sendPostedEvents()
+                self.app.processEvents()
+            height_960 = page.live_card.height()
+            self.assertGreater(height_960, height_740 + 150)
+            self.assertGreater(page.log_panel.view.height(), 520)
+
+            # Customizing width via splitter persists and enables reset controls
+            self.assertFalse(page.log_panel.reset_width_button.isEnabled())
+            page.run_splitter.set_custom_timeline_width(360)
+            for _ in range(4):
+                self.app.sendPostedEvents()
+                self.app.processEvents()
+            self.assertEqual(360, theme.run_timeline_width())
+            self.assertEqual(360, page.run_timeline.width())
+            self.assertTrue(page.log_panel.reset_width_button.isEnabled())
+
+            # Reset button on Home restores default width
+            page.log_panel.reset_width_button.click()
+            for _ in range(4):
+                self.app.sendPostedEvents()
+                self.app.processEvents()
+            self.assertIsNone(theme.run_timeline_width())
+            self.assertEqual(home.Timeline.target_width(), page.run_timeline.width())
+            self.assertFalse(page.log_panel.reset_width_button.isEnabled())
+
+            # Settings page also exposes reset and syncs HomePage
+            page.run_splitter.set_custom_timeline_width(340)
+            spage = settings.SettingsPage(SimpleNamespace())
+            self.addCleanup(spage.close)
+            spage.refresh()
+            self.assertTrue(spage.reset_split_button.isEnabled())
+            spage.reset_split_button.click()
+            self.assertIsNone(theme.run_timeline_width())
+            self.assertFalse(spage.reset_split_button.isEnabled())
+            page.run_splitter.sync_from_prefs()
+            self.assertEqual(home.Timeline.target_width(), page.run_timeline.width())
+
+        # Persistence round-trip with isolated app_dir
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertIsNone(theme.run_timeline_width(root))
+            theme.set_run_timeline_width(310, app_dir=root)
+            self.assertEqual(310, theme.run_timeline_width(root))
+            theme.set_run_timeline_width(None, app_dir=root)
+            self.assertIsNone(theme.run_timeline_width(root))
+
+    def test_story_start_reminder_fits_each_note_on_one_line(self):
+        from PySide6.QtGui import QFontMetrics
+        from PySide6.QtWidgets import QWidget
+
+        from src.ui.shell import story_page, theme
+
+        original_scale = theme.font_scale()
+        self.addCleanup(lambda: theme.set_font_scale(original_scale))
+
+        parent = QWidget()
+        parent.resize(1200, 740)
+        parent.show()
+        self.addCleanup(parent.close)
+
+        for scale in theme.FONT_SCALES:
+            theme.set_font_scale(scale)
+            dialog = story_page.StartReminder(parent)
+            self.addCleanup(dialog.close)
+            dialog.show()
+            for _ in range(4):
+                self.app.sendPostedEvents()
+                self.app.processEvents()
+            self.assertLessEqual(dialog.panel.width(), parent.width() - dialog.MARGIN, scale)
+            for label in dialog.note_labels:
+                fm = QFontMetrics(label.font())
+                self.assertGreaterEqual(
+                    label.width(),
+                    fm.horizontalAdvance(label.text()),
+                    (scale, label.text()),
                 )
-                if win_width >= 1200:
-                    self.assertGreaterEqual(
-                        page.live_card.width(),
-                        page.run_timeline.width() * 2,
-                        (scale, win_width),
-                    )
-                for row_widget in page.run_timeline._rows.values():
-                    self.assertEqual(
-                        row_widget.name.full_text(),
-                        row_widget.name.text(),
-                        (scale, win_width, row_widget.name.full_text()),
-                    )
+                self.assertLessEqual(
+                    label.height(),
+                    fm.lineSpacing() * 1.6,
+                    (scale, label.text()),
+                )
+            dialog.close()
 
 
 if __name__ == "__main__":

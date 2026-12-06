@@ -4945,3 +4945,264 @@ msgstr "Reads: {text}"
 
 msgid "返回主程序查看结算"
 msgstr "Return to app for summary"
+
+msgid "快速上手"
+msgstr "Quick Start"
+
+msgid "首次使用前建议先完成以下基础检查与游戏内设置"
+msgstr "Complete these basic checks and in-game settings before your first run"
+
+msgid "支持以下两种运行方式，均可在「首页」直接启动"
+msgstr "Two run modes are available — start either from Home"
+
+msgid "常规模式"
+msgstr "Standard"
+
+msgid "游戏在当前桌面运行，由程序自动操作键鼠"
+msgstr "Runs the game on your current desktop with automated mouse and keyboard input"
+
+msgid "执行期间请勿移动鼠标或操作键盘"
+msgstr "Avoid moving the mouse or typing while tasks are running"
+
+msgid "若游戏尚未启动，程序将自动拉起并尝试登录"
+msgstr "Automatically launches and signs into the game if it is not open"
+
+msgid "后台不抢键鼠"
+msgstr "Background"
+
+msgid "在独立的后台桌面窗口中运行游戏，最小化也不会中断"
+msgstr "Runs the game in an isolated background desktop; minimizing does not interrupt tasks"
+
+msgid "不占用主桌面的鼠标与键盘，可正常办公或娱乐"
+msgstr "Leaves your main desktop mouse and keyboard completely free"
+
+msgid "仅支持 Windows 专业版及以上，详见左侧「桌面分身」页"
+msgstr "Requires Windows Pro or higher — see Desktop Clone on the left for setup"
+
+msgid "配置常用任务"
+msgstr "Configure Tasks"
+
+msgid "任务开关、执行次数、跑商料理与跑图路线均可在以下页面调整"
+msgstr "Adjust task toggles, run counts, trade dishes, and map routes on these pages"
+
+msgid "天赋技能编排"
+msgstr "Talent Skill Layout"
+
+msgid "将「探查」「吸收」「召集」「压制」四个天赋技能放入右下角同一技能组（格位顺序不限）"
+msgstr "Place Search, Absorb, Assemble, and Overpower in the same bottom-right skill group (any slot order)"
+
+msgid "使用第 1 / 2 / 3 组均可（游戏内按 TAB 切换）"
+msgstr "Any skill group (1, 2, or 3 via TAB) works"
+
+msgid "进入战斗区域时程序将先施放「压制」清怪，再依次使用「探查」「吸收」「召集」"
+msgstr "In combat zones, Overpower runs first to clear enemies, followed by Search, Absorb, and Assemble"
+
+msgid "若需执行跑商料理，请同时将「料理」技能放入右下角技能栏（任意组别与格位均可）"
+msgstr "If cooking for Daily Trade, also place Cooking on the bottom-right skill bar (any group or slot)"
+
+msgid "建议在启动跑图前提前配置完成"
+msgstr "Recommended to configure before starting Map Collection"
+
+msgid "保持小地图默认缩放"
+msgstr "Keep Minimap Default Size"
+
+msgid "请保持左上角小地图为默认尺寸；若处于放大状态，点击小地图旁的「−」按钮缩小"
+msgstr "Keep the top-left minimap at default size; if zoomed in, click \"−\" beside it to zoom back out"
+
+msgid "✓ 默认小地图"
+msgstr "✓ Default Minimap"
+
+msgid "✗ 请勿放大"
+msgstr "✗ Do Not Zoom In"
+
+msgid "点击游戏画面底部中央的阵形设置按钮"
+msgstr "Click the formation button at the bottom center of the screen"
+
+msgid "将「天赋技能使用角色设置」设为右侧的「战场角色」"
+msgstr "Set \"Talent Skill Character\" to \"Field Character\" on the right"
+
+msgid "上方的战斗阵形可按需自由选择"
+msgstr "You may choose any battle formation above"
+
+msgid "微软账户密码（用于登录 account.microsoft.com），不可使用 PIN"
+msgstr "Microsoft account password (used on account.microsoft.com), not PIN"
+
+msgid "本机 Windows 登录密码，不可使用 PIN"
+msgstr "Local Windows sign-in password, not PIN"
+
+msgid "当前 Windows 账户密码，不可使用 PIN"
+msgstr "Windows account password, not PIN"
+
+msgid "专业版及以上，支持使用"
+msgstr "Pro or higher, supported"
+
+msgid "分身程序文件缺失，可能已被安全软件误删"
+msgstr "Clone viewer files are missing (possibly removed by antivirus software)"
+
+msgid "重新配置"
+msgstr "Reconfigure"
+
+msgid "当前系统缺失该服务（可能为精简版系统），无法使用"
+msgstr "Service missing on this system (possibly a stripped Windows edition); unavailable"
+
+msgid "服务已禁用"
+msgstr "Service disabled"
+
+msgid "一键启用"
+msgstr "Enable Now"
+
+msgid "运行正常"
+msgstr "Running normally"
+
+msgid "当前仅允许 Windows Hello 登录，需开启密码登录"
+msgstr "Windows Hello-only sign-in is enabled; password sign-in must be allowed"
+
+msgid "一键关闭"
+msgstr "Turn Off Now"
+
+msgid "已允许密码登录"
+msgstr "Password sign-in allowed"
+
+msgid "在弹出的 Windows 权限确认框中点击「是」"
+msgstr "Click \"Yes\" in the Windows permission prompt"
+
+msgid "输入上方提示的账户密码，并勾选「记住凭据」"
+msgstr "Enter the account password shown above and check \"Remember credentials\""
+
+msgid "打开分身目录"
+msgstr "Open Clone Folder"
+
+msgid "请确认输入的是上方「登录密码」对应的账户密码，而非开机 PIN 码"
+msgstr "Enter the account password listed under Sign-in Password above, not your PIN"
+
+msgid "若平时仅使用 PIN 或人脸识别登录，请按 Win+L 锁屏并切换钥匙图标，使用账户密码登录系统一次"
+msgstr "If you normally use PIN or face unlock, press Win+L, click the key icon, and sign in once with your password"
+
+msgid "完成后返回首页再次点击「桌面分身运行」"
+msgstr "Return to Home and click \"Run in Desktop Clone\" again"
+
+msgid "提示身份验证错误或无法连接本地安全机构"
+msgstr "Authentication error or cannot contact Local Security Authority"
+
+msgid "若账户密码已过期，请按 Ctrl+Alt+Del 选择「更改密码」并设置新密码"
+msgstr "If your password has expired, press Ctrl+Alt+Del, choose \"Change a password\", and set a new one"
+
+msgid "若为公司或校园域控电脑，请连接对应内网后重试；如受策略限制请改用常规模式"
+msgstr "On domain-joined work/school PCs, connect to your organization network first or use Standard mode"
+
+msgid "其他情况请根据分身窗口的错误提示进行排查"
+msgstr "For other errors, follow the prompt shown in the Desktop Clone window"
+
+msgid "微软账户提示凭据无效或登录未成功"
+msgstr "Microsoft account reports invalid credentials or sign-in failed"
+
+msgid "请确认输入的是微软账户密码（登录 account.microsoft.com 所用密码），而非 PIN 码"
+msgstr "Enter your Microsoft account password (used on account.microsoft.com), not your PIN"
+
+msgid "按 Win+R 打开运行框，输入 runas /u:MicrosoftAccount\\你的微软邮箱 winver 后点击确定"
+msgstr "Press Win+R, run: runas /u:MicrosoftAccount\\your-email winver, then click OK"
+
+msgid "在弹出的命令行窗口中输入微软账户密码（输入时不显示字符）并按 Enter，成功弹出系统版本窗口即可"
+msgstr "Type your Microsoft password in the console window (characters are hidden) and press Enter until the Windows version dialog appears"
+
+msgid "返回首页再次点击「桌面分身运行」"
+msgstr "Return to Home and click \"Run in Desktop Clone\" again"
+
+msgid "无法连接桌面分身（错误码 516 等）"
+msgstr "Cannot connect to Desktop Clone (error 516, etc.)"
+
+msgid "完全关闭程序后重新启动再试"
+msgstr "Close the app completely and relaunch it"
+
+msgid "重启电脑后再次尝试（首次完成配置后通常需要重启系统生效）"
+msgstr "Restart Windows and try again (first-time setup often requires a reboot)"
+
+msgid "使用过系统精简工具或安装过 RDP Wrapper 的系统可能不兼容桌面分身"
+msgstr "Stripped Windows builds or systems modified with RDP Wrapper may not be compatible"
+
+msgid "分身程序文件缺失或无法启动"
+msgstr "Clone viewer missing or failed to launch"
+
+msgid "请在安全软件（如火绒、360 等）中将分身数据目录添加至信任区"
+msgstr "Add the Desktop Clone data folder to your antivirus exclusion list"
+
+msgid "点击上方环境检查中的「重新配置」按钮重新生成程序文件"
+msgstr "Click \"Reconfigure\" in the environment check above to regenerate the files"
+
+msgid "首页未显示「桌面分身运行」按钮"
+msgstr "\"Run in Desktop Clone\" button not shown on Home"
+
+msgid "桌面分身依赖 Windows 专业版、企业版或教育版，家庭版系统不支持此功能"
+msgstr "Desktop Clone requires Windows Pro, Enterprise, or Education; Home edition is not supported"
+
+msgid "家庭版用户请直接使用首页「一键完成日常」"
+msgstr "On Windows Home, use \"Run All Dailies\" on Home instead"
+
+msgid "当前 Windows 账户未设置密码"
+msgstr "No password set on current Windows account"
+
+msgid "Windows 子会话登录机制要求账户必须设置密码，空密码无法连接"
+msgstr "Windows sub-sessions require a non-empty account password"
+
+msgid "请前往 Windows「设置 → 账户 → 登录选项」为当前账户添加密码"
+msgstr "Open Windows Settings → Accounts → Sign-in options to add a password"
+
+msgid "排查后仍无法解决"
+msgstr "Still not resolved"
+
+msgid "前往左侧「问题反馈」页导出最近一次运行的摘要卡片或日志"
+msgstr "Go to Problem Feedback on the left to export the latest run summary card or log"
+
+msgid "可一并打开分身数据目录，查看或附带其中的 viewer.log 以便定位问题"
+msgstr "You can also open the clone data folder to inspect or attach viewer.log"
+
+msgid "桌面分身未能正常打开"
+msgstr "Desktop Clone failed to open"
+
+msgid "桌面分身已开始执行任务，已取消本次主桌面启动"
+msgstr "Desktop Clone has already started a task; main desktop start cancelled"
+
+msgid "个"
+msgstr "pcs"
+
+msgid "目标服装 {n}/{max}"
+msgstr "Targets {n}/{max}"
+
+msgid "请选择目标服装或 UR 数量"
+msgstr "Select target costumes or min UR"
+
+msgid "拖动调整日志与任务列表宽度，双击恢复默认宽度"
+msgstr "Drag to resize log and task list panes; double-click to reset default widths"
+
+msgid "恢复默认宽度"
+msgstr "Reset Width"
+
+msgid "恢复日志与任务列表默认宽度（也可双击中间分割线）"
+msgstr "Restore default log and task list widths (or double-click the divider)"
+
+msgid "首页运行栏宽"
+msgstr "Home Run Layout Width"
+
+msgid "当前为默认宽度分配；运行任务时可拖动日志与任务列表中间的分割线自由调整"
+msgstr "Using default widths; drag the divider between live logs and the task list while running to adjust"
+
+msgid "当前任务列表宽度 {px}px；可点击右侧按钮恢复默认分配"
+msgstr "Custom task list width: {px}px — click Reset Default to restore"
+
+msgid "右下角放入探查、吸收、召集、压制四个技能（同组即可，顺序不限）"
+msgstr "Place Search, Absorb, Assemble, and Overpower in the same bottom-right skill group (any order)"
+
+msgid "第 1 / 2 / 3 组均可（按 TAB 切换）"
+msgstr "Any skill group (1, 2, or 3 via TAB) works"
+
+msgid "战斗区优先施放「压制」清怪，再依次使用探查、吸收、召集"
+msgstr "In combat zones, Overpower clears enemies first, then Search, Absorb, and Assemble"
+
+msgid "跑商需制作料理：请将「料理」技能放入右下角（任意组位均可）"
+msgstr "For Daily Trade cooking, also place Cooking on the bottom-right skill bar (any group or slot)"
+
+msgid "建议启动跑图前提前配置"
+msgstr "Recommended to configure before starting Map Collection"
+
+msgid "保持左上角小地图为默认尺寸，放大时点击旁边的「−」缩小"
+msgstr "Keep the top-left minimap at default size; click \"−\" beside it if zoomed in"
