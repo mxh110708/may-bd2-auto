@@ -293,6 +293,22 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
             clone_quality.sync_viewer("high", viewer_file=qfile)
             self.assertEqual("high", qfile.read_text(encoding="ascii").strip())
 
+        eco = clone_quality.TIER_SPECS["eco"]
+        balanced = clone_quality.TIER_SPECS["balanced"]
+        high = clone_quality.TIER_SPECS["high"]
+        self.assertEqual((1920, 1080), (eco.desktop_width, eco.desktop_height))
+        self.assertEqual((1280, 720), (eco.window_width, eco.window_height))
+        self.assertIn("1280×720", eco.summary)
+        self.assertEqual((1920, 1080), (balanced.desktop_width, balanced.desktop_height))
+        self.assertEqual((1920, 1080), (balanced.window_width, balanced.window_height))
+        self.assertIn("1920×1080", balanced.summary)
+        self.assertEqual((2560, 1440), (high.desktop_width, high.desktop_height))
+        self.assertEqual((2560, 1440), (high.window_width, high.window_height))
+        self.assertIn("2560×1440", high.summary)
+        viewer_cs = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encoding="utf-8")
+        self.assertIn('quality == "high" ? new Size(2560, 1440) : new Size(1920, 1080)', viewer_cs)
+        self.assertIn('quality == "high" ? 2560 : quality == "eco" ? 1280 : 1920', viewer_cs)
+
     def test_building_shell_pages_never_shows_parentless_widgets(self):
         from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 

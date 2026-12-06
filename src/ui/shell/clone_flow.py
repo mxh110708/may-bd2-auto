@@ -101,8 +101,11 @@ class _Launch(QObject):
             logger.info("clone: the tool in the clone is up")
             return
         if not clone_desktop.viewer_running():
-            # Closed by the player before the tool came up: nothing to tell.
+            # Closed by the player before the tool came up: drop the pending job
+            # so buttons are not locked for WAIT_SECONDS, without showing an error.
             self.timer.stop()
+            if not clone_desktop.tool_running_in_clone():
+                clone_desktop.clear_job()
             return
         now = time.monotonic()
         if not self.told_slow and now - (self.tool_since or now) > TOOL_OPEN_SECONDS:
@@ -279,6 +282,22 @@ def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] |
     return open_clone(window, task, run_mode, stages=stages)
 
 
+def _has_live_waiting_job() -> bool:
+    """True when pending-run.json is fresh and the clone viewer or tool is still alive.
+
+    If both the viewer and the clone tool are already gone (and no launch is in
+    progress), the job file is orphaned and would otherwise keep start buttons
+    disabled for WAIT_SECONDS (10 min); clear it immediately.
+    """
+    if not clone_desktop.job_waiting(WAIT_SECONDS):
+        return False
+    if clone_desktop.viewer_running() or clone_desktop.tool_running_in_clone():
+        return True
+    logger.info("clone: cleared orphaned pending-run.json (viewer and clone tool not running)")
+    clone_desktop.clear_job()
+    return False
+
+
 def busy_in_clone() -> bool:
     """Outside the clone: a run is going, or about to start, in the clone.
 
@@ -291,7 +310,7 @@ def busy_in_clone() -> bool:
     return (
         launching()
         or remote_task() is not None
-        or clone_desktop.job_waiting(WAIT_SECONDS)
+        or _has_live_waiting_job()
     )
 
 
@@ -591,6 +610,19 @@ START_RETRIES = 2
 # 2026-10-10: stopped 13:43:18, 领取常客圣石 started 13:43:42).  That task is
 # stopped as soon as it shows up enabled, for as long as a start can take.
 _cancelled_start: dict = {}
+# 暂停 pressed while the clone is still opening the game / waiting for login /
+# waiting for ok's executor to pick up the one-time task: hold the start (or
+# pause the task as soon as it becomes current) instead of dropping the press.
+_pending_pause: dict = {"on": False}
+
+
+def _has_pending_start() -> bool:
+    if _waiting_job or _started_job:
+        return True
+    return any(
+        bool(getattr(task, "enabled", False)) or bool(getattr(task, "_start_after_login", False))
+        for task in data.onetime_tasks()
+    )
 
 
 def drop_waiting_job() -> bool:
@@ -599,6 +631,7 @@ def drop_waiting_job() -> bool:
     waited = bool(_waiting_job)
     _waiting_job.clear()
     _started_job.clear()
+    _pending_pause["on"] = False
     return waited
 
 
@@ -624,6 +657,9 @@ def _run_pending_job() -> None:
     if _waiting_job:
         task, run_mode = _waiting_job["task"], _waiting_job["run_mode"]
         by_player = _waiting_job.get("by_player", True)
+        if _pending_pause.get("on"):
+            _waiting_job["until"] = max(_waiting_job["until"], time.time() + LOGIN_WAIT_SECONDS)
+            return
         waiting = _login_pending() or not actions.game_running()
         if waiting and time.time() < _waiting_job["until"]:
             return
@@ -638,6 +674,7 @@ def _run_pending_job() -> None:
         if task is None:
             logger.warning(f"clone job: no task named {job.get('task')!r}")
             return
+        _pending_pause["on"] = False
         run_mode = job.get("run_mode")
         by_player = job.get("by_player", True) is not False
         _take_stages(task, job.get("stages"))
@@ -1045,6 +1082,8 @@ def run_status() -> dict:
 
     report = run_report.active()
     current = data.current_task()
+    running_current = current
+    onetime = data.onetime_tasks()
     shown = current
     if report is not None:
         key = report.get("current")
@@ -1061,7 +1100,7 @@ def run_status() -> dict:
             break
     # A started batch waits, not current, while the auto-login runs first;
     # the tool outside should already show the run then.
-    queued = next((task for task in data.onetime_tasks() if task.enabled), None)
+    queued = next((task for task in onetime if task.enabled), None)
     if current is None and report is None and queued is not None:
         current = queued
     if current is None and report is None and _waiting_job:
@@ -1071,7 +1110,7 @@ def run_status() -> dict:
         # Between the auto-login's checks nothing is current: the run outside
         # went "ended" and back, and its PC was let sleep (live 2026-10-10).
         waiting = next(
-            (task for task in data.onetime_tasks() if getattr(task, "_start_after_login", False)),
+            (task for task in onetime if getattr(task, "_start_after_login", False)),
             None,
         )
         if waiting is not None:
@@ -1081,6 +1120,12 @@ def run_status() -> dict:
         # The game is opening (or opened again): the run is on its way.
         current = _started_job["task"]
         stage = stage or "正在打开游戏"
+    pending_pause = bool(_pending_pause.get("on")) and current is not None
+    if pending_pause and running_current not in onetime:
+        if stage in ("等待自动登录完成", "正在打开游戏"):
+            stage = f"已暂停（{stage}）"
+        else:
+            stage = "已暂停，点击「继续」后开始"
     started_at = (report or {}).get("started") or getattr(current, "start_time", 0) or None
     try:
         from src.tasks import problem_report
@@ -1100,7 +1145,7 @@ def run_status() -> dict:
         "running": current is not None or report is not None,
         "report": report,
         "task": str(getattr(current, "name", "") or ""),
-        "paused": bool(getattr(current, "paused", False)),
+        "paused": bool(getattr(current, "paused", False)) or pending_pause,
         # 推剧情 waits for the player without a pause (their step, a lost
         # battle): the tool outside keeps its 「需要你」 card up meanwhile.
         "waiting": bool(getattr(current, "waiting_for_player", False)),
@@ -1129,21 +1174,43 @@ def _stop_cancelled_start() -> None:
 def _apply_control() -> None:
     _stop_cancelled_start()
     command = clone_desktop.take_control()
+    current = data.current_task()
+    onetime = data.onetime_tasks()
+    if command is not None:
+        logger.info(f"clone: {command} from the tool outside")
+    if command == "stop":
+        _pending_pause["on"] = False
+    elif command == "resume" and _pending_pause.get("on"):
+        _pending_pause["on"] = False
+        logger.info("clone: queued pause cleared by resume")
+        if current not in onetime:
+            if _job_timer is not None and _waiting_job:
+                _run_pending_job()
+            return
+    if _pending_pause.get("on"):
+        if current in onetime:
+            _pending_pause["on"] = False
+            if not current.paused:
+                logger.info(f"clone: applying pending pause to {current.name}")
+                current.pause()
+        elif not _has_pending_start():
+            _pending_pause["on"] = False
     if command is None:
         return
     from src.ui.shell import actions
 
-    logger.info(f"clone: {command} from the tool outside")
-    current = data.current_task()
-    if current not in data.onetime_tasks():
+    if current not in onetime:
         # Nothing runs yet (the login wait), or only the auto-login check:
         # a stop cancels the waiting or queued run, never the saved 自动登录游戏,
         # and a trigger's pause would pause the whole executor.
         if command == "stop":
             starting = _started_job.get("task")
-            actions.stop(next((task for task in data.onetime_tasks() if task.enabled), None))
+            actions.stop(next((task for task in onetime if task.enabled), None))
             if starting is not None and not starting.enabled:
                 _cancelled_start.update(task=starting, until=time.time() + START_CHECK_SECONDS)
+        elif command == "pause" and _has_pending_start():
+            _pending_pause["on"] = True
+            logger.info("clone: pause queued while task is starting")
         else:
             logger.info(f"clone: {command} ignored, nothing is running yet")
         return

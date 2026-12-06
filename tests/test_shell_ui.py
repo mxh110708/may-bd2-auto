@@ -280,7 +280,9 @@ class CloneControlDuringLoginWaitTest(unittest.TestCase):
         self.login = mock.Mock(spec=AutoLoginTask)
         self.login._enabled = True  # on for this run only
         self.login.config = {"_enabled": False}
-        self.single = mock.Mock(name="跑图路线测试", _start_after_login=False)
+        self.single = mock.Mock(
+            name="跑图路线测试", _start_after_login=False, enabled=False, paused=False
+        )
         self.onetime = [self.single]
         self.current = None
         self.command = "stop"
@@ -296,8 +298,10 @@ class CloneControlDuringLoginWaitTest(unittest.TestCase):
             self.addCleanup(patch.stop)
         clone_flow._waiting_job.clear()
         clone_flow._started_job.clear()
+        clone_flow._pending_pause["on"] = False
         self.addCleanup(clone_flow._waiting_job.clear)
         self.addCleanup(clone_flow._started_job.clear)
+        self.addCleanup(lambda: clone_flow._pending_pause.update(on=False))
 
     def _wait(self):
         self.flow._waiting_job.update(task=self.single, run_mode=None, until=9e12)
@@ -345,13 +349,64 @@ class CloneControlDuringLoginWaitTest(unittest.TestCase):
     def test_pause_with_nothing_running_is_ignored(self):
         self._wait()
         for current in (None, self.login):
-            for command in ("pause", "resume"):
-                with self.subTest(current=current, command=command):
-                    self.current, self.command = current, command
-                    self.flow._apply_control()
+            with self.subTest(current=current):
+                self.current, self.command = current, "pause"
+                self.flow._apply_control()
+                self.assertTrue(self.flow._pending_pause["on"])
+                self.current, self.command = current, "resume"
+                self.flow._apply_control()
+                self.assertFalse(self.flow._pending_pause["on"])
         self.login.pause.assert_not_called()
         self.login.unpause.assert_not_called()
         self.assertTrue(self.flow._waiting_job)  # still waits
+
+    def test_pause_when_idle_with_no_pending_job_is_ignored(self):
+        self.current, self.command = None, "pause"
+        self.flow._apply_control()
+        self.assertFalse(self.flow._pending_pause["on"])
+
+    def test_pending_pause_holds_waiting_job_until_resumed(self):
+        self._wait()
+        self.current, self.command = None, "pause"
+        self.flow._apply_control()
+        self.assertTrue(self.flow._pending_pause["on"])
+        with (
+            mock.patch.object(data, "busy", return_value=False),
+            mock.patch.object(self.flow, "_login_pending", return_value=False),
+            mock.patch.object(actions, "game_running", return_value=True),
+            mock.patch.object(self.flow, "_get_out_of_the_way"),
+            mock.patch.object(actions, "start") as started,
+        ):
+            self.flow._run_pending_job()
+            started.assert_not_called()
+            self.assertTrue(self.flow._waiting_job)
+            self.command = "resume"
+            self.flow._apply_control()
+            self.assertFalse(self.flow._pending_pause["on"])
+            self.flow._run_pending_job()
+            started.assert_called_once()
+
+    def test_pending_pause_applies_as_soon_as_task_becomes_current(self):
+        self.flow._started_job.update(task=self.single, run_mode=None, at=0.0, tries=0, seen=False)
+        self.current, self.command = None, "pause"
+        self.flow._apply_control()
+        self.assertTrue(self.flow._pending_pause["on"])
+        self.single.pause.assert_not_called()
+
+        self.current, self.command = self.single, None
+        self.flow._apply_control()
+        self.single.pause.assert_called_once_with()
+        self.assertFalse(self.flow._pending_pause["on"])
+
+    def test_stop_clears_pending_pause(self):
+        self._wait()
+        self.current, self.command = None, "pause"
+        self.flow._apply_control()
+        self.assertTrue(self.flow._pending_pause["on"])
+        self.command = "stop"
+        self.flow._apply_control()
+        self.assertFalse(self.flow._pending_pause["on"])
+        self.assertEqual({}, self.flow._waiting_job)
 
     def test_stop_while_a_task_runs_stops_it(self):
         self.current = self.single
@@ -409,6 +464,24 @@ class CloneRunStatusTest(unittest.TestCase):
             mock.patch.object(clone_flow, "own_version", lambda: "test"),
         ):
             self.assertFalse(clone_flow.run_status()["running"])
+
+    def test_pending_pause_is_reflected_in_run_status(self):
+        from src.ui.shell import clone_flow
+
+        story = SimpleNamespace(name="推剧情", enabled=False, paused=False, start_time=0)
+        with (
+            mock.patch.dict(clone_flow._waiting_job, {"task": story, "run_mode": None, "until": 9e12}, clear=True),
+            mock.patch.dict(clone_flow._pending_pause, {"on": True}, clear=True),
+            mock.patch("src.tasks.run_report.active", return_value=None),
+            mock.patch.object(data, "current_task", lambda: None),
+            mock.patch.object(data, "onetime_tasks", lambda: [story]),
+            mock.patch.object(clone_flow, "own_version", lambda: "test"),
+        ):
+            status = clone_flow.run_status()
+        self.assertTrue(status["running"])
+        self.assertTrue(status["paused"])
+        self.assertEqual("推剧情", status["task"])
+        self.assertEqual("已暂停（等待自动登录完成）", status["stage"])
 
 
 class CloneJobLoginTest(unittest.TestCase):
@@ -696,6 +769,29 @@ class CloneStartTest(unittest.TestCase):
 
         with mock.patch.object(clone_desktop, "job_waiting", return_value=True):
             self.assertTrue(self.clone_flow.busy_in_clone())
+
+    def test_orphaned_pending_job_is_cleared_and_does_not_block(self):
+        from src.utils import clone_desktop
+
+        with (
+            mock.patch.object(clone_desktop, "job_waiting", return_value=True),
+            mock.patch.object(clone_desktop, "viewer_running", return_value=False),
+            mock.patch.object(clone_desktop, "clear_job") as clear_job,
+        ):
+            self.assertFalse(self.clone_flow.busy_in_clone())
+            clear_job.assert_called_once_with()
+
+    def test_waiting_job_still_blocks_while_clone_tool_is_running(self):
+        from src.utils import clone_desktop
+
+        self.tool = True
+        with (
+            mock.patch.object(clone_desktop, "job_waiting", return_value=True),
+            mock.patch.object(clone_desktop, "viewer_running", return_value=False),
+            mock.patch.object(clone_desktop, "clear_job") as clear_job,
+        ):
+            self.assertTrue(self.clone_flow.busy_in_clone())
+            clear_job.assert_not_called()
 
     def test_an_idle_clone_is_closed_after_asking(self):
         self.assertTrue(self._start())

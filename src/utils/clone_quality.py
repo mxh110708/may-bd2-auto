@@ -16,6 +16,8 @@ class TierSpec:
     key: str
     label: str
     summary: str
+    desktop_width: int
+    desktop_height: int
     window_width: int
     window_height: int
     color_depth: int
@@ -29,6 +31,8 @@ TIER_SPECS: dict[str, TierSpec] = {
         key="eco",
         label="节能低占用",
         summary="1280×720 窗口 · 16 位色 · ~15 FPS · 开启压缩（最低资源占用，适合纯挂机）",
+        desktop_width=1920,
+        desktop_height=1080,
         window_width=1280,
         window_height=720,
         color_depth=16,
@@ -39,9 +43,11 @@ TIER_SPECS: dict[str, TierSpec] = {
     "balanced": TierSpec(
         key="balanced",
         label="均衡",
-        summary="1600×900 窗口 · 32 位色 · ~30 FPS · 无压缩回环 + 硬件视频加速（推荐）",
-        window_width=1600,
-        window_height=900,
+        summary="1920×1080 点对点 · 32 位色 · ~30 FPS · 无压缩回环 + 硬件视频加速（推荐）",
+        desktop_width=1920,
+        desktop_height=1080,
+        window_width=1920,
+        window_height=1080,
         color_depth=32,
         fps_interval_ms=33,
         gpu_accel=True,
@@ -50,9 +56,11 @@ TIER_SPECS: dict[str, TierSpec] = {
     "high": TierSpec(
         key="high",
         label="高清流畅",
-        summary="1920×1080 点对点 · 32 位色 · ~60 FPS · GPU 硬件编码 + AVC444（最高清晰度与流畅度）",
-        window_width=1920,
-        window_height=1080,
+        summary="2560×1440 点对点 · 32 位色 · ~60 FPS · GPU 硬件编码 + AVC444（最高清晰度与流畅度）",
+        desktop_width=2560,
+        desktop_height=1440,
+        window_width=2560,
+        window_height=1440,
         color_depth=32,
         fps_interval_ms=15,
         gpu_accel=True,

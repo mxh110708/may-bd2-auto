@@ -260,10 +260,11 @@ static class Program
 
     const string Title = "桌面分身";
     const string WindowTitlePrefix = "May BD2 Auto · 桌面分身";
-    // The tool's 1080p reference size; the window scales it to fit.  The tool
-    // in the clone puts the game in fullscreen, which fills exactly this (a
-    // window with its title bar did not fit and the taskbar covered it).
-    const int DesktopWidth = 1920, DesktopHeight = 1080;
+    // 1080p for eco/balanced, 1440p (16:9) for high; SmartSizing scales down when the window is smaller.
+    static Size DesktopSize(string quality)
+    {
+        return quality == "high" ? new Size(2560, 1440) : new Size(1920, 1080);
+    }
     // A wrong password must not lock the account: a logon that has never
     // worked is not retried, and reconnects stop after a few failures.
     const int MaxReconnects = 3;
@@ -308,8 +309,8 @@ static class Program
 
     static Size FitClientSize(string quality)
     {
-        int targetW = quality == "high" ? 1920 : quality == "eco" ? 1280 : 1600;
-        int targetH = quality == "high" ? 1080 : quality == "eco" ? 720 : 900;
+        int targetW = quality == "high" ? 2560 : quality == "eco" ? 1280 : 1920;
+        int targetH = quality == "high" ? 1440 : quality == "eco" ? 720 : 1080;
         try
         {
             Rectangle area = Screen.PrimaryScreen.WorkingArea;
@@ -1362,9 +1363,10 @@ static class Program
                  : "登录桌面分身失败。\n\n" + SignInProblem(preCheck) + "\n账号：" + account);
             return 1;
         }
+        Size desktopSize = DesktopSize(quality);
         Size clientSize = FitClientSize(quality);
         var form = new Form { Text = WindowTitlePrefix + "（正在连接...）", ClientSize = clientSize, ShowIcon = true };
-        Log("viewer quality=" + quality + ", client=" + clientSize.Width + "x" + clientSize.Height);
+        Log("viewer quality=" + quality + ", desktop=" + desktopSize.Width + "x" + desktopSize.Height + ", client=" + clientSize.Width + "x" + clientSize.Height);
         Icon icon = LoadAppIcon(iconPath);
         form.Icon = icon;
         ApplyWindowIcons(form, iconPath);
@@ -1403,8 +1405,8 @@ static class Program
                 ocx.UserName = account;
                 ocx.AdvancedSettings2.ClearTextPassword = password;
                 try { ocx.AdvancedSettings2.RDPPort = RdpPort(); } catch { }
-                ocx.DesktopWidth = DesktopWidth;
-                ocx.DesktopHeight = DesktopHeight;
+                ocx.DesktopWidth = desktopSize.Width;
+                ocx.DesktopHeight = desktopSize.Height;
                 try { ocx.AdvancedSettings2.SmartSizing = true; } catch { }
                 // Reconnecting must not pull the keyboard away from what the user is doing.
                 try { ocx.AdvancedSettings2.GrabFocusOnConnect = false; } catch { }

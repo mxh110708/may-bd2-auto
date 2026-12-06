@@ -200,6 +200,7 @@ class ToolNeverCameUpTest(unittest.TestCase):
         self.job = True
         self.job_ages = []
         self.viewer = True
+        self.tool_running = False
         self.failed = []
 
         def job_waiting(max_age):
@@ -211,6 +212,7 @@ class ToolNeverCameUpTest(unittest.TestCase):
             mock.patch.object(clone_flow.time, "monotonic", lambda: self.clock[0]),
             mock.patch.object(clone_desktop, "launch_result", lambda: "started"),
             mock.patch.object(clone_desktop, "viewer_running", lambda: self.viewer),
+            mock.patch.object(clone_desktop, "tool_running_in_clone", lambda: self.tool_running),
             mock.patch.object(clone_desktop, "read_status", lambda max_age: self.status),
             mock.patch.object(clone_desktop, "job_waiting", job_waiting),
             mock.patch.object(clone_desktop, "clear_job", lambda: self.cleared.append(True)),
@@ -275,6 +277,16 @@ class ToolNeverCameUpTest(unittest.TestCase):
 
     def test_closed_viewer_stops_watching_without_a_word(self):
         self._after(1)
+        self.viewer = False
+        self._after(5)
+        self.assertFalse(self.launch.active())
+        self.assertEqual(1, len(self.messages))
+        self.assertEqual([], self.failed)
+        self.assertTrue(self.cleared)
+
+    def test_closed_viewer_keeps_job_when_clone_tool_is_still_running(self):
+        self._after(1)
+        self.tool_running = True
         self.viewer = False
         self._after(5)
         self.assertFalse(self.launch.active())
