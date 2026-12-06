@@ -621,7 +621,7 @@ class HomeRunningLayoutTest(unittest.TestCase):
         page.resize(1200, 740)
         page.show()
 
-        for scale, expected_width in (("small", 252), ("medium", 276), ("large", 304)):
+        for scale, expected_width in (("small", 252), ("medium", 276), ("large", 320)):
             theme.set_font_scale(scale)
             page.running.layout().activate()
             for _ in range(4):

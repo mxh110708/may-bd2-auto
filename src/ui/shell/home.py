@@ -419,7 +419,7 @@ class RunRow(QWidget):
 class Timeline(Card):
     """All rows of a run, top to bottom."""
 
-    WIDTH_BY_SCALE = {"small": 252, "medium": 276, "large": 304}
+    WIDTH_BY_SCALE = {"small": 252, "medium": 276, "large": 320}
 
     @classmethod
     def target_width(cls) -> int:
