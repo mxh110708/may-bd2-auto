@@ -56,7 +56,7 @@ class SkillPracticeTask(MapAutomationTaskBase):
             "纯视觉自动练习 6 类天赋技能：探查、飞奔、疾速、危险侦测、隐身在第 1/2 章安全区"
             "同图批量施放并切图重置；砍价前往第 1 章商人循环执行且不购买商品。"
         )
-        self.icon = FluentIcon.FLASHLIGHT
+        self.icon = FluentIcon.SPEED_HIGH
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
         self.visible = False  # launched from the dedicated 技能练习 page

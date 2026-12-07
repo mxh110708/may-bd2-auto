@@ -249,5 +249,30 @@ class SkillPracticePageTests(unittest.TestCase):
         self.assertEqual(re.findall(r"#[0-9A-Fa-f]{6}\b", src), [])
 
 
+class SkillPracticeTaskStartupTests(unittest.TestCase):
+    def test_all_configured_onetime_tasks_initialize_cleanly(self):
+        from ok.util.clazz import init_class_by_name
+        from qfluentwidgets import FluentIcon
+
+        from src.config import config
+
+        executor = mock.MagicMock()
+        executor.config = {}
+        ok_app = mock.MagicMock()
+
+        skill_task = None
+        for mod, cls in config["onetime_tasks"]:
+            with self.subTest(task=f"{mod}.{cls}"):
+                task = init_class_by_name(mod, cls, executor=executor, app=ok_app)
+                self.assertIsNotNone(task)
+                if cls == "SkillPracticeTask":
+                    skill_task = task
+
+        self.assertIsNotNone(skill_task)
+        self.assertEqual(skill_task.name, "技能练习")
+        self.assertEqual(skill_task.icon, FluentIcon.SPEED_HIGH)
+        self.assertFalse(skill_task.default_config[models.AUTO_USE_BOOK_KEY])
+
+
 if __name__ == "__main__":
     unittest.main()
