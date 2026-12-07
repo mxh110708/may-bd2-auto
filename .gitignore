@@ -37,6 +37,8 @@ plugins/
 # .NET sidecar
 tools/sidecar/**/bin/
 tools/sidecar/**/obj/
+!tools/sidecar/dustweave/assets/updates/
+!tools/sidecar/dustweave/assets/updates/trust.json
 
 # Python
 __pycache__/
