@@ -102,6 +102,103 @@ class AboutPageTest(unittest.TestCase):
         urls = [row.url for row in page.findChildren(about_page.LinkRow)]
         self.assertEqual([about_page.PROJECT_URL], urls)
 
+    def test_about_page_shows_plugin_update_notice_and_navigates_to_plugins(self):
+        from src.utils import plugin_manager, portable_updater
+
+        about_badge = []
+        plugins_badge = []
+        navigated = []
+        sidebar = SimpleNamespace(
+            items={
+                "about": SimpleNamespace(set_badge=lambda text: about_badge.append(text)),
+                "plugins": SimpleNamespace(set_badge=lambda text: plugins_badge.append(text)),
+            }
+        )
+        page = AboutPage(
+            SimpleNamespace(about_tab=None),
+            sidebar=sidebar,
+            navigate=lambda key: navigated.append(key),
+        )
+        self.assertTrue(page.plugin_update_row.isHidden())
+        remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-07 12:00:00", "ok")
+        plugin_update = plugin_manager.PluginUpdateInfo(
+            plugin_id="dotnet-sidecar",
+            name="增强扩展引擎 (.NET 8 Sidecar)",
+            local_version="0.6.5",
+            remote_tag="v0.6.6",
+            has_update=True,
+        )
+        page._portable_check_finished(
+            {
+                "local": remote,
+                "remote": remote,
+                "commits": [remote],
+                "has_update": False,
+                "behind_count": 0,
+                "plugin_updates": [plugin_update],
+            }
+        )
+        self.assertFalse(page.plugin_update_row.isHidden())
+        self.assertIn("v0.6.6", page.plugin_update_text.text())
+        self.assertEqual("新", plugins_badge[-1])
+        page.plugin_update_button.click()
+        self.assertEqual(["plugins"], navigated)
+
+        # Auto-updated notice hides the button and clears the badge.
+        page._portable_check_finished(
+            {
+                "local": remote,
+                "remote": remote,
+                "commits": [remote],
+                "has_update": False,
+                "behind_count": 0,
+                "plugin_updates": [],
+                "plugin_auto_updated": [plugin_update],
+            }
+        )
+        self.assertFalse(page.plugin_update_row.isHidden())
+        self.assertTrue(page.plugin_update_button.isHidden())
+        self.assertIn("v0.6.6", page.plugin_update_text.text())
+        self.assertEqual("", plugins_badge[-1])
+
+        page._portable_check_finished(
+            {
+                "local": remote,
+                "remote": remote,
+                "commits": [remote],
+                "has_update": False,
+                "behind_count": 0,
+                "plugin_updates": [],
+                "plugin_auto_updated": [],
+            }
+        )
+        self.assertTrue(page.plugin_update_row.isHidden())
+        self.assertEqual("", plugins_badge[-1])
+
+        # Helper auto-updates when idle + enabled, and defers to pending when sidecar is busy.
+        cfg = {"repo": "test/project", "proxy_mode": "direct", "proxy_url": ""}
+        with (
+            mock.patch.object(plugin_manager, "check_enabled_plugin_updates", return_value=[plugin_update]),
+            mock.patch.object(plugin_manager, "is_auto_update_enabled", return_value=True),
+            mock.patch.object(about_page, "_is_sidecar_busy", return_value=False),
+            mock.patch.object(plugin_manager, "download_and_install_plugin") as dl,
+        ):
+            pending, auto_updated = about_page._check_and_auto_update_plugins(None, cfg)
+            dl.assert_called_once()
+            self.assertEqual([], pending)
+            self.assertEqual([plugin_update], auto_updated)
+
+        with (
+            mock.patch.object(plugin_manager, "check_enabled_plugin_updates", return_value=[plugin_update]),
+            mock.patch.object(plugin_manager, "is_auto_update_enabled", return_value=True),
+            mock.patch.object(about_page, "_is_sidecar_busy", return_value=True),
+            mock.patch.object(plugin_manager, "download_and_install_plugin") as dl,
+        ):
+            pending, auto_updated = about_page._check_and_auto_update_plugins(None, cfg)
+            dl.assert_not_called()
+            self.assertEqual([plugin_update], pending)
+            self.assertEqual([], auto_updated)
+
 
 if __name__ == "__main__":
     unittest.main()

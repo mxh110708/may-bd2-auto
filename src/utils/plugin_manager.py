@@ -55,6 +55,7 @@ class PluginStatus:
     entry_path: Path | None
     install_dir: Path
     error: str
+    auto_update: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,16 @@ class RemotePluginRelease:
     download_url: str
     sha256_url: str
     size: int
+
+
+@dataclass(frozen=True)
+class PluginUpdateInfo:
+    plugin_id: str
+    name: str
+    local_version: str
+    remote_tag: str
+    has_update: bool
+    release: RemotePluginRelease | None = None
 
 
 DOTNET_SIDECAR_ID = "dotnet-sidecar"
@@ -147,7 +158,9 @@ def inspect_plugin(plugin_id: str, root: Path | None = None) -> PluginStatus:
         if not installed:
             return PluginStatus(spec, False, False, False, "", None, install_dir, "")
 
-        enabled = load_plugin_state(root).get(plugin_id, {}).get("enabled") is True
+        entry = load_plugin_state(root).get(plugin_id, {})
+        enabled = entry.get("enabled") is True
+        auto_update = entry.get("auto_update") is True
         version = _read_json_object(install_dir / spec.manifest_rel).get("version")
         version = version.strip() if isinstance(version, str) else ""
         return PluginStatus(
@@ -159,6 +172,7 @@ def inspect_plugin(plugin_id: str, root: Path | None = None) -> PluginStatus:
             entry_path=entry_path if healthy else None,
             install_dir=install_dir,
             error="" if healthy else f"插件缺少入口程序 {spec.entry_rel}，请重新安装。",
+            auto_update=auto_update,
         )
 
 
@@ -181,6 +195,22 @@ def set_plugin_enabled(plugin_id: str, enabled: bool, root: Path | None = None) 
     get_plugin_spec(plugin_id)
     with _lifecycle_lock:
         _write_enabled(plugin_id, enabled, root)
+        return inspect_plugin(plugin_id, root)
+
+
+def is_auto_update_enabled(plugin_id: str, root: Path | None = None) -> bool:
+    get_plugin_spec(plugin_id)
+    return load_plugin_state(root).get(plugin_id, {}).get("auto_update") is True
+
+
+def set_plugin_auto_update(
+    plugin_id: str, enabled: bool, root: Path | None = None
+) -> PluginStatus:
+    get_plugin_spec(plugin_id)
+    with _lifecycle_lock:
+        state = load_plugin_state(root)
+        state.setdefault(plugin_id, {})["auto_update"] = bool(enabled)
+        save_plugin_state(state, root)
         return inspect_plugin(plugin_id, root)
 
 
@@ -344,6 +374,85 @@ def fetch_latest_release_asset(
     )
 
 
+def _normalize_version_tuple(raw: str | None) -> tuple[int, ...] | None:
+    text = str(raw or "").strip().lstrip("vV")
+    if not text:
+        return None
+    core = text.split("+", 1)[0].split("-", 1)[0]
+    parts = core.split(".")
+    if not parts or not all(part.isdigit() for part in parts):
+        return None
+    return tuple(int(part) for part in parts)
+
+
+def is_remote_newer(local_version: str, remote_tag: str, installed_tag: str = "") -> bool:
+    remote = str(remote_tag or "").strip()
+    if not remote:
+        return False
+    saved_tag = str(installed_tag or "").strip()
+    if saved_tag and saved_tag.lstrip("vV").lower() == remote.lstrip("vV").lower():
+        return False
+    local_tuple = _normalize_version_tuple(local_version)
+    remote_tuple = _normalize_version_tuple(remote)
+    if local_tuple is not None and remote_tuple is not None:
+        max_len = max(len(local_tuple), len(remote_tuple))
+        padded_local = local_tuple + (0,) * (max_len - len(local_tuple))
+        padded_remote = remote_tuple + (0,) * (max_len - len(remote_tuple))
+        return padded_remote > padded_local
+    local_norm = str(local_version or "").strip().lstrip("vV").lower()
+    remote_norm = remote.lstrip("vV").lower()
+    if not local_norm or local_norm == "unknown":
+        return True
+    return local_norm != remote_norm
+
+
+def check_enabled_plugin_updates(
+    root: Path | None = None,
+    cfg: dict[str, Any] | None = None,
+    session=None,
+    timeout: int = 15,
+) -> list[PluginUpdateInfo]:
+    enabled_plugins: list[PluginStatus] = []
+    for spec in list_plugins():
+        status = inspect_plugin(spec.id, root)
+        if status.installed and status.healthy and status.enabled:
+            enabled_plugins.append(status)
+    if not enabled_plugins:
+        return []
+
+    settings = cfg if cfg is not None else portable_updater.load_updater_config(root)
+    repo = str(settings.get("repo") or portable_updater.DEFAULT_REPO).strip() or portable_updater.DEFAULT_REPO
+    proxy_url, _ = portable_updater.resolve_proxy(settings)
+    state = load_plugin_state(root)
+    results: list[PluginUpdateInfo] = []
+    for status in enabled_plugins:
+        installed_tag = str(state.get(status.spec.id, {}).get("installed_tag") or "")
+        try:
+            release = fetch_latest_release_asset(
+                status.spec.id,
+                repo=repo,
+                proxy_url=proxy_url,
+                session=session,
+                timeout=timeout,
+                root=root,
+            )
+        except Exception as exc:
+            logger.warning("检查插件 %s 更新失败：%s", status.spec.id, exc)
+            continue
+        has_update = is_remote_newer(status.version, release.tag, installed_tag=installed_tag)
+        results.append(
+            PluginUpdateInfo(
+                plugin_id=status.spec.id,
+                name=status.spec.name,
+                local_version=status.version,
+                remote_tag=release.tag,
+                has_update=has_update,
+                release=release,
+            )
+        )
+    return results
+
+
 def _check_cancelled(cancel_event: threading.Event | None) -> None:
     if cancel_event is not None and cancel_event.is_set():
         raise portable_updater.UpdateCancelledError("已取消下载插件。")
@@ -406,7 +515,13 @@ def download_and_install_plugin(
             if status_cb is not None:
                 status_cb("正在校验并安装插件…")
             _check_cancelled(cancel_event)
-            return install_from_zip(plugin_id, zip_path, expected_sha256, root, stop_cb)
+            status = install_from_zip(plugin_id, zip_path, expected_sha256, root, stop_cb)
+            if release.tag:
+                with _lifecycle_lock:
+                    state = load_plugin_state(root)
+                    state.setdefault(plugin_id, {})["installed_tag"] = release.tag
+                    save_plugin_state(state, root)
+            return status
         finally:
             shutil.rmtree(download_dir)
 
@@ -432,4 +547,10 @@ def uninstall_plugin(
         stop_sidecar_if_loaded()
         if target.exists():
             shutil.rmtree(target)
-        return set_plugin_enabled(plugin_id, False, root)
+        state = load_plugin_state(root)
+        entry = state.setdefault(plugin_id, {})
+        entry["enabled"] = False
+        entry.pop("auto_update", None)
+        entry.pop("installed_tag", None)
+        save_plugin_state(state, root)
+        return inspect_plugin(plugin_id, root)

@@ -51,6 +51,15 @@ if (-not $SkipZip) {
 }
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
+    $pyproject = Join-Path $repoRoot "pyproject.toml"
+    if (Test-Path -LiteralPath $pyproject) {
+        $match = Select-String -LiteralPath $pyproject -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+        if ($match) {
+            $Version = $match.Matches[0].Groups[1].Value.Trim()
+        }
+    }
+}
+if ([string]::IsNullOrWhiteSpace($Version)) {
     $projectXml = [xml](Get-Content -LiteralPath $project -Raw)
     $versionNode = $projectXml.SelectSingleNode("/Project/PropertyGroup/Version[not(@Condition)]")
     $Version = if ($versionNode) { $versionNode.InnerText } else { "0.1.0" }

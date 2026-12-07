@@ -124,7 +124,7 @@ class Shell(QObject):
         self.sidebar.navigate.connect(self._sidebar_clicked)
         from src.ui.shell.about_page import AboutPage
 
-        self.pages["about"] = AboutPage(window, self.sidebar)
+        self.pages["about"] = AboutPage(window, self.sidebar, navigate=self.navigate)
         self.pages["about"].schedule_portable_check()
         from src.ui.shell.guide_page import GuidePage
 
@@ -253,6 +253,12 @@ class Shell(QObject):
                 self.pages[feature.key] = page
                 self._add_later_page(page)
                 self._plugin_page_keys.add(feature.key)
+
+        if "plugins" in self.sidebar.items:
+            self.sidebar.items["plugins"].set_badge("")
+        about = dict.get(self.pages, "about")
+        if about is not None and hasattr(about, "_plugin_updates_available"):
+            about._plugin_updates_available([])
 
     # ------------------------------------------------------------ keep awake
 

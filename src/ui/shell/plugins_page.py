@@ -7,7 +7,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QThread, QTimer, Signal, Slot
+from PySide6.QtCore import Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QFileDialog
 from qfluentwidgets import MessageBox
 
@@ -17,6 +17,7 @@ from src.ui.shell.widgets import (
     Bar,
     Button,
     Card,
+    Separator,
     Text,
     Toggle,
     hbox,
@@ -141,6 +142,25 @@ class PluginsPage(Page):
         controls.addWidget(self.uninstall_button)
         layout.addLayout(controls)
 
+        layout.addWidget(Separator(card))
+        auto_row = hbox(None, (0, 2, 0, 2), 12)
+        auto_texts = vbox(None, (0, 0, 0, 0), 2)
+        auto_texts.addWidget(Text("自动更新插件", "sub", card))
+        auto_texts.addWidget(
+            Text(
+                "开启后主程序检测更新发现插件新版本且插件空闲时，后台自动下载并更新",
+                "muted",
+                card,
+                wrap=True,
+            )
+        )
+        auto_row.addLayout(auto_texts, 1)
+        self.auto_update_toggle = Toggle(parent=card)
+        self.auto_update_toggle.setAccessibleName(t("自动更新插件"))
+        self.auto_update_toggle.toggled.connect(self._set_auto_update)
+        auto_row.addWidget(self.auto_update_toggle, 0, Qt.AlignVCenter)
+        layout.addLayout(auto_row)
+
         progress_row = hbox(spacing=8)
         self.progress_bar = Bar(card)
         self.cancel_button = Button("取消", size="sm", parent=card, on_click=self._cancel_download)
@@ -180,6 +200,8 @@ class PluginsPage(Page):
         self.local_button.setEnabled(idle)
         self.enabled_toggle.setEnabled(idle and status.installed and status.healthy)
         self.enabled_toggle.set_checked_quietly(status.enabled and status.healthy)
+        self.auto_update_toggle.setEnabled(idle and status.installed and status.healthy)
+        self.auto_update_toggle.set_checked_quietly(status.auto_update and status.healthy)
         self.uninstall_button.setEnabled(idle and status.installed)
         self.progress_bar.setVisible(not idle)
         self.cancel_button.setVisible(not idle)
@@ -260,6 +282,12 @@ class PluginsPage(Page):
         )
         if not enabled and not self.enabled_toggle.isChecked():
             plugin_manager.stop_sidecar_if_loaded()
+
+    def _set_auto_update(self, enabled: bool) -> None:
+        self._change_plugin(
+            lambda: plugin_manager.set_plugin_auto_update(PLUGIN_ID, enabled, self.root),
+            "已开启插件自动更新" if enabled else "已关闭插件自动更新",
+        )
 
     def _uninstall(self) -> None:
         box = MessageBox(

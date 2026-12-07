@@ -94,20 +94,25 @@ class PluginPageTest(unittest.TestCase):
         self.assertEqual("v1.2.3", page.version.text())
         self.assertTrue(page.enabled_toggle.isEnabled())
         self.assertTrue(page.enabled_toggle.isChecked())
+        self.assertTrue(page.auto_update_toggle.isEnabled())
+        self.assertFalse(page.auto_update_toggle.isChecked())
+        page.auto_update_toggle.click()
+        self.assertTrue(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
         self.assertEqual("检查更新", page.online_button.text())
         self.assertEqual(["soul"], [f.key for f in plugin_manager.active_features(self.root)])
-        changed.assert_called_once_with()
+        self.assertEqual(2, changed.call_count)
 
         page.enabled_toggle.click()
         self.assertEqual("已停用", page.status_badge.text())
         self.assertEqual([], plugin_manager.active_features(self.root))
-        self.assertEqual(2, changed.call_count)
+        self.assertEqual(3, changed.call_count)
         with mock.patch.object(plugins_page.MessageBox, "exec", return_value=True):
             page.uninstall_button.click()
         self.assertFalse(plugin_manager.plugin_dir(PLUGIN_ID, self.root).exists())
         self.assertEqual("未安装", page.status_badge.text())
         self.assertFalse(page.uninstall_button.isEnabled())
-        self.assertEqual(3, changed.call_count)
+        self.assertFalse(page.auto_update_toggle.isEnabled())
+        self.assertEqual(4, changed.call_count)
 
     def test_online_install_progress_and_cancellation_on_close(self):
         changed = mock.Mock()

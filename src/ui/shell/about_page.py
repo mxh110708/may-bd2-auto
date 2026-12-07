@@ -29,7 +29,7 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.utils import portable_updater
+from src.utils import plugin_manager, portable_updater
 
 logger = Logger.get_logger(__name__)
 
@@ -56,6 +56,48 @@ def _in_clone_session() -> bool:
         return bool(in_clone())
     except Exception:
         return False
+
+
+def _is_sidecar_busy() -> bool:
+    try:
+        from src.utils import sidecar_client
+
+        return bool(sidecar_client.is_busy())
+    except Exception:
+        return False
+
+
+def _check_and_auto_update_plugins(
+    app_dir: Path | None, cfg_snapshot: dict
+) -> tuple[list, list]:
+    plugin_updates = plugin_manager.check_enabled_plugin_updates(root=app_dir, cfg=cfg_snapshot)
+    pending = []
+    auto_updated = []
+    proxy_url, _ = portable_updater.resolve_proxy(cfg_snapshot)
+    repo = cfg_snapshot.get("repo") or portable_updater.DEFAULT_REPO
+    for update in plugin_updates:
+        if not update.has_update:
+            continue
+        if (
+            plugin_manager.is_auto_update_enabled(update.plugin_id, root=app_dir)
+            and not _is_sidecar_busy()
+        ):
+            try:
+                plugin_manager.download_and_install_plugin(
+                    update.plugin_id,
+                    repo=repo,
+                    proxy_url=proxy_url,
+                    root=app_dir,
+                    stop_cb=plugin_manager.stop_sidecar_if_loaded,
+                )
+            except Exception as exc:
+                logger.warning(f"plugin auto-update skipped ({update.plugin_id}): {exc}")
+                pending.append(update)
+            else:
+                auto_updated.append(update)
+        else:
+            pending.append(update)
+    return pending, auto_updated
 
 
 _format_transfer_size = portable_updater.format_transfer_size
@@ -238,6 +280,14 @@ class PortableUpdaterPanel(Card):
             except Exception as exc:
                 self.check_failed.emit(str(exc))
                 return
+            try:
+                pending, auto_updated = _check_and_auto_update_plugins(app_dir, cfg_snapshot)
+                result["plugin_updates"] = pending
+                result["plugin_auto_updated"] = auto_updated
+            except Exception as exc:
+                logger.warning(f"plugin update check skipped: {exc}")
+                result["plugin_updates"] = []
+                result["plugin_auto_updated"] = []
             self.check_finished.emit(result)
 
         threading.Thread(target=worker, daemon=True, name="portable-update-check").start()
@@ -317,10 +367,11 @@ class PortableUpdaterPanel(Card):
 class AboutPage(Page):
     interval = 0
 
-    def __init__(self, window, sidebar=None):
+    def __init__(self, window, sidebar=None, navigate=None):
         super().__init__("shellAbout", "关于", "版本信息与在线更新")
         self._window = window
         self._sidebar = sidebar
+        self._navigate = navigate
         self._startup_check_active = False
         self.portable_updater: PortableUpdaterPanel | None = None
         self._build_version()
@@ -399,6 +450,19 @@ class AboutPage(Page):
         self.error_text.hide()
         right.addWidget(self.error_text)
 
+        self.plugin_update_row = QWidget(update)
+        plugin_row_layout = hbox(self.plugin_update_row, (0, 2, 0, 0), 8)
+        plugin_row_layout.addWidget(IconLabel("plug", 14, "accent"), 0, Qt.AlignVCenter)
+        self.plugin_update_text = Text("", "sub", self.plugin_update_row, wrap=True)
+        plugin_row_layout.addWidget(self.plugin_update_text, 1, Qt.AlignVCenter)
+        self.plugin_update_button = Button(
+            "前往更新", size="sm", parent=self.plugin_update_row, on_click=self._open_plugins
+        )
+        self.plugin_update_button.setVisible(callable(self._navigate))
+        plugin_row_layout.addWidget(self.plugin_update_button, 0, Qt.AlignVCenter)
+        self.plugin_update_row.hide()
+        right.addWidget(self.plugin_update_row)
+
         card = getattr(getattr(self._window, "about_tab", None), "update_card", None)
         if isinstance(card, QWidget):
             card.hide()
@@ -407,6 +471,32 @@ class AboutPage(Page):
         set_pill(self.update_pill, "有新版本" if available else "", "run" if available else None)
         if self._sidebar is not None and "about" in getattr(self._sidebar, "items", {}):
             self._sidebar.items["about"].set_badge(t("新") if available else "")
+
+    def _plugin_updates_available(self, updates: list, auto_updated: list | None = None) -> None:
+        has_updates = bool(updates)
+        has_auto_updated = bool(auto_updated)
+        if has_updates:
+            first = updates[0]
+            tag = getattr(first, "remote_tag", "") or ""
+            self.plugin_update_text.set_text(
+                tf("扩展插件有新版本（{tag}），可前往「扩展插件」更新", tag=tag)
+            )
+            self.plugin_update_button.setVisible(callable(self._navigate))
+            self.plugin_update_row.show()
+        elif has_auto_updated:
+            first = auto_updated[0]
+            tag = getattr(first, "remote_tag", "") or ""
+            self.plugin_update_text.set_text(tf("扩展插件已自动更新至 {tag}", tag=tag))
+            self.plugin_update_button.hide()
+            self.plugin_update_row.show()
+        else:
+            self.plugin_update_row.hide()
+        if self._sidebar is not None and "plugins" in getattr(self._sidebar, "items", {}):
+            self._sidebar.items["plugins"].set_badge(t("新") if has_updates else "")
+
+    def _open_plugins(self, _checked: bool = False) -> None:
+        if callable(self._navigate):
+            self._navigate("plugins")
 
     def check_for_updates(self) -> None:
         if self.check_button.working():
@@ -473,6 +563,10 @@ class AboutPage(Page):
         self.error_text.hide()
         has_update = bool(result.get("has_update"))
         self._update_available(has_update)
+        self._plugin_updates_available(
+            result.get("plugin_updates") or [],
+            result.get("plugin_auto_updated") or [],
+        )
         if has_update:
             msg = t("发现新版本")
             set_prop(self.status_text, "role", "sub")

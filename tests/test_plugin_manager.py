@@ -34,11 +34,13 @@ def _response(body: bytes, status: int = 200) -> requests.Response:
     return response
 
 
-def _release_response(size: int, *, checksum: bool = True) -> requests.Response:
+def _release_response(
+    size: int = 1024, *, checksum: bool = True, tag: str = "v1.2.3"
+) -> requests.Response:
     assets = [{"name": SPEC.asset_name, "browser_download_url": ZIP_URL, "size": size}]
     if checksum:
         assets.append({"name": SPEC.sha256_asset_name, "browser_download_url": SHA_URL})
-    return _response(json.dumps({"tag_name": "v1.2.3", "assets": assets}).encode())
+    return _response(json.dumps({"tag_name": tag, "assets": assets}).encode())
 
 
 class PluginManagerTest(unittest.TestCase):
@@ -300,6 +302,54 @@ class PluginManagerTest(unittest.TestCase):
         stop_cb.assert_not_called()
         self.assertFalse(self.install_dir.exists())
         self.assert_no_work_dirs()
+
+    def test_is_remote_newer_and_check_enabled_plugin_updates(self):
+        self.assertTrue(plugin_manager.is_remote_newer("0.6.5", "v0.6.6"))
+        self.assertFalse(plugin_manager.is_remote_newer("0.6.6", "v0.6.6"))
+        self.assertFalse(plugin_manager.is_remote_newer("0.6.7", "v0.6.6"))
+        self.assertFalse(plugin_manager.is_remote_newer("0.1.0", "v0.6.6", installed_tag="v0.6.6"))
+        self.assertTrue(plugin_manager.is_remote_newer("unknown", "v0.6.6"))
+
+        # Uninstalled / disabled plugin makes zero HTTP requests.
+        client = mock.Mock()
+        self.assertEqual([], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client))
+        client.get.assert_not_called()
+
+        # Installed + disabled still makes zero HTTP requests.
+        plugin_manager.install_from_zip(
+            PLUGIN_ID,
+            self.make_zip(version="0.6.5"),
+            root=self.root,
+        )
+        self.assertFalse(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
+        updated_status = plugin_manager.set_plugin_auto_update(PLUGIN_ID, True, self.root)
+        self.assertTrue(updated_status.auto_update)
+        self.assertTrue(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
+        plugin_manager.set_plugin_enabled(PLUGIN_ID, False, root=self.root)
+        self.assertEqual([], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client))
+        client.get.assert_not_called()
+
+        # Enabled + older local version -> has_update=True.
+        plugin_manager.set_plugin_enabled(PLUGIN_ID, True, root=self.root)
+        client.get.return_value = _release_response(tag="v0.6.6")
+        updates = plugin_manager.check_enabled_plugin_updates(root=self.root, session=client)
+        self.assertEqual(1, len(updates))
+        self.assertTrue(updates[0].has_update)
+        self.assertEqual("v0.6.6", updates[0].remote_tag)
+
+        # Same version -> has_update=False.
+        client.get.return_value = _release_response(tag="v0.6.5")
+        updates = plugin_manager.check_enabled_plugin_updates(root=self.root, session=client)
+        self.assertEqual(1, len(updates))
+        self.assertFalse(updates[0].has_update)
+
+        # Network error is swallowed cleanly.
+        client.get.side_effect = RuntimeError("offline")
+        self.assertEqual([], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client))
+
+        # Uninstall resets auto_update too.
+        plugin_manager.uninstall_plugin(PLUGIN_ID, root=self.root)
+        self.assertFalse(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
 
 
 class PluginNavigationTest(unittest.TestCase):

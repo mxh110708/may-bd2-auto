@@ -5566,3 +5566,24 @@ msgstr "GitHub returned invalid plugin release data."
 
 msgid "GitHub 返回的插件发布信息缺少资源列表。"
 msgstr "The GitHub plugin release is missing its asset list."
+
+msgid "前往更新"
+msgstr "Go to Plugins"
+
+msgid "扩展插件有新版本（{tag}），可前往「扩展插件」更新"
+msgstr "Plugin update available ({tag}). Open Plugins to update."
+
+msgid "自动更新插件"
+msgstr "Auto-update plugin"
+
+msgid "开启后主程序检测更新发现插件新版本且插件空闲时，后台自动下载并更新"
+msgstr "Automatically download and install plugin updates in the background when idle."
+
+msgid "已开启插件自动更新"
+msgstr "Plugin auto-update enabled"
+
+msgid "已关闭插件自动更新"
+msgstr "Plugin auto-update disabled"
+
+msgid "扩展插件已自动更新至 {tag}"
+msgstr "Plugin automatically updated to {tag}"
