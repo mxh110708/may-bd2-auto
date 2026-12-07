@@ -217,6 +217,15 @@ def batch_children(batch) -> list[Child]:
     return children
 
 
+def in_week_box(child) -> bool:
+    """The 本周任务 box takes the 周常, except 偷窃: its card sits right
+    behind 每周跑图 among today's; it is still done once a week.
+    The home board and the run-confirm window group the same way."""
+    from src.tasks.DailyBatchTask import STEAL_CHILD_KEY
+
+    return bool(child.weekly) and child.key != STEAL_CHILD_KEY
+
+
 def batch_cards(batch) -> list[Child]:
     """The batch as the player sees it: the 每日结算 items as one card."""
     return cards_of(batch_children(batch))
