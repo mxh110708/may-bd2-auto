@@ -6,9 +6,10 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal, Slot
+from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtWidgets import QFrame, QGridLayout, QPlainTextEdit
 
+from src.ui.shell import clone_flow
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.widgets import Button, Card, Segmented, Select, Text, Toggle, hbox, t, tf, vbox
 from src.utils.sidecar_client import SidecarClient, get_sidecar_client
@@ -42,6 +43,9 @@ class SidecarPage(Page):
         self._unsubscribe: Callable[[], None] | None = None
         self._current_status: dict = {}
         self._running = False
+        self._remote_active = False
+        self.clone_button: Button | None = None
+        self._clone_timer: QTimer | None = None
         self.metrics: dict[str, Text] = {}
 
         self.controls_card = Card(self.view)
@@ -69,6 +73,26 @@ class SidecarPage(Page):
             label, kind, icon, parent=self.controls_card, on_click=lambda: self._run(name, callback)
         )
         self.buttons.insertWidget(self.buttons.count() - 1, button)
+        return button
+
+    def _add_clone_control(self, action: str = "start", payload: dict | None = None) -> Button:
+        def start_in_clone():
+            clone_flow.start_sidecar_in_clone(self.window(), self.feature, action, payload)
+            self._poll_remote_clone()
+
+        button = Button(
+            "桌面分身运行",
+            "secondary",
+            "monitor",
+            parent=self.controls_card,
+            on_click=start_in_clone,
+        )
+        button.setToolTip(
+            t("在桌面分身中启动并运行此扩展功能，实时进度与操作会同步回主桌面窗口")
+        )
+        button.setVisible(clone_flow.available())
+        self.buttons.insertWidget(self.buttons.count() - 1, button)
+        self.clone_button = button
         return button
 
     def _build_metrics(self, title: str, labels: dict[str, str]) -> None:
@@ -154,7 +178,32 @@ class SidecarPage(Page):
         self._bridge.exited.connect(self._on_exit, Qt.QueuedConnection)
         self._bridge.operation_finished.connect(self._operation_finished, Qt.QueuedConnection)
         self._subscribe()
+        self._clone_timer = QTimer(self)
+        self._clone_timer.setInterval(1200)
+        self._clone_timer.timeout.connect(self._poll_remote_clone)
         self._render_status(self.client.feature_snapshot(self.feature))
+
+    def _poll_remote_clone(self) -> None:
+        if not clone_flow.available():
+            return
+        remote = clone_flow.remote_sidecar_snapshot(self.feature)
+        if remote is not None and isinstance(remote.get("status"), dict):
+            status = remote["status"]
+            remote_busy = bool(
+                remote.get("running")
+                or status.get("busy")
+                or status.get("busyOp")
+                or status.get("running")
+            )
+            if remote_busy or status.get("connected"):
+                self._remote_active = True
+                self._current_status = status
+                self._running = remote_busy
+                self._render_feature(status, remote_busy)
+                return
+        if self._remote_active:
+            self._remote_active = False
+            self._render_status(self.client.feature_snapshot(self.feature))
 
     def _subscribe(self) -> None:
         self._unsubscribe = self.client.subscribe(
@@ -163,6 +212,8 @@ class SidecarPage(Page):
         self.destroyed.connect(self._unsubscribe)
 
     def closeEvent(self, event):
+        if self._clone_timer is not None:
+            self._clone_timer.stop()
         if self._unsubscribe is not None:
             self.destroyed.disconnect(self._unsubscribe)
             self._unsubscribe()
@@ -174,9 +225,21 @@ class SidecarPage(Page):
         if self._unsubscribe is None:
             self._subscribe()
             self._render_status(self.client.feature_snapshot(self.feature))
+        if self._clone_timer is not None and clone_flow.available():
+            self._clone_timer.start()
+            self._poll_remote_clone()
+
+    def hideEvent(self, event):
+        if self._clone_timer is not None:
+            self._clone_timer.stop()
+        super().hideEvent(event)
 
     def _run(self, name: str, operation: Callable[[], object]) -> None:
         if self._pending:
+            return
+        if self._remote_active and name != "settings":
+            clone_flow.send_sidecar_in_clone(self.feature, name)
+            self._poll_remote_clone()
             return
         self._pending = name
         if name == "settings":
@@ -276,15 +339,18 @@ class SidecarPage(Page):
         elif busy and status.get("running") is False:
             label = "启动中" if reason == "正在启动…" else "连接中"
         elif busy:
-            label, tone = running_label, "ok"
+            label, tone = (f"分身·{running_label}" if self._remote_active else running_label), "ok"
         elif connected:
-            label, tone = "已连接", "ok"
+            label, tone = ("分身已连接" if self._remote_active else "已连接"), "ok"
         elif reason == "已停止":
             label = stopped_label
         self._present(label, tone, reason if reason != "等待连接" else "", error, action)
         idle = not (self._pending or busy)
-        self.connect_button.setEnabled(idle and not connected)
+        self.connect_button.setEnabled(idle)
         self.start_button.setEnabled(idle)
+        if self.clone_button is not None:
+            self.clone_button.setVisible(clone_flow.available())
+            self.clone_button.setEnabled(idle and not clone_flow.busy_in_clone())
         self.stop_button.setEnabled(not self._pending and busy)
         return label
 

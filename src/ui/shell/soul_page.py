@@ -6,10 +6,11 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal, Slot
+from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QFrame, QGridLayout, QPlainTextEdit
 from qfluentwidgets import MessageBox
 
+from src.ui.shell import clone_flow
 from src.ui.shell.page import Page
 from src.ui.shell.widgets import (
     Button,
@@ -24,7 +25,6 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.utils import clone_desktop
 from src.utils.sidecar_client import (
     SOLVER_CANDIDATE_OPTIONS,
     SidecarClient,
@@ -85,6 +85,7 @@ class SoulPage(Page):
         self._worker: threading.Thread | None = None
         self._state = "ready"
         self._running = False
+        self._remote_active = False
         self._build_controls()
         self._build_metrics()
         self._build_settings(load_soul_settings(root if root is not None else self.client.root))
@@ -105,7 +106,38 @@ class SoulPage(Page):
         )
         self.destroyed.connect(unsubscribe)
         QApplication.instance().aboutToQuit.connect(self._finish_before_quit)
+        self._clone_timer = QTimer(self)
+        self._clone_timer.setInterval(1200)
+        self._clone_timer.timeout.connect(self._poll_remote_clone)
         self._render_status(self.client.snapshot())
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if clone_flow.available():
+            self._clone_timer.start()
+            self._poll_remote_clone()
+
+    def hideEvent(self, event):
+        self._clone_timer.stop()
+        super().hideEvent(event)
+
+    def closeEvent(self, event):
+        self._clone_timer.stop()
+        super().closeEvent(event)
+
+    def _poll_remote_clone(self) -> None:
+        if not clone_flow.available():
+            return
+        remote = clone_flow.remote_sidecar_snapshot("soul")
+        if remote is not None and isinstance(remote.get("status"), dict):
+            remote_busy = bool(remote.get("running"))
+            if remote_busy:
+                self._remote_active = True
+                self._render_status(remote)
+                return
+        if self._remote_active:
+            self._remote_active = False
+            self._render_status(self.client.snapshot())
 
     def _build_controls(self) -> None:
         card = Card(self.view)
@@ -123,26 +155,28 @@ class SoulPage(Page):
         self.resume_button = Button(
             "继续当前进度", "primary", "play", parent=card, on_click=self._resume
         )
+        self.clone_button = Button(
+            "桌面分身运行",
+            "secondary",
+            "monitor",
+            parent=card,
+            on_click=self._start_in_clone,
+        )
+        self.clone_button.setToolTip(
+            t("在桌面分身中启动并运行魂之盘，实时战况与暂停操作会同步回主桌面窗口")
+        )
+        self.clone_button.setVisible(clone_flow.available())
         self.restart_button = Button(
             "重新开始五关", icon_name="rotate-ccw", parent=card, on_click=self._restart
         )
         self.pause_button = Button("暂停", icon_name="pause", parent=card, on_click=self._pause)
-        for button in (self.resume_button, self.restart_button, self.pause_button):
+        for button in (self.resume_button, self.clone_button, self.restart_button, self.pause_button):
             controls.addWidget(button)
         controls.addStretch(1)
         layout.addLayout(controls)
         self.control_feedback = Text("", "body", card, wrap=True)
         self.control_feedback.hide()
         layout.addWidget(self.control_feedback)
-        if not clone_desktop.in_clone():
-            layout.addWidget(
-                Text(
-                    "如果游戏在桌面分身中运行，请在分身窗口内的工具中操作魂之盘。",
-                    "meta",
-                    card,
-                    wrap=True,
-                )
-            )
         self.body.addWidget(card)
 
     def _build_metrics(self) -> None:
@@ -273,16 +307,24 @@ class SoulPage(Page):
         elif self._running and state == "paused":
             state = "pausing"
         label, tone = _STATES.get(state, _STATES["ready"])
+        if self._remote_active and self._running:
+            label = f"分身·{label}"
         self.state.set_text(label)
         set_prop(self.state, "tone", tone)
         idle = not self._pending
         self.resume_button.setEnabled(idle and not self._running)
+        self.clone_button.setVisible(clone_flow.available())
+        self.clone_button.setEnabled(idle and not self._running and not clone_flow.busy_in_clone())
         self.restart_button.setEnabled(idle and not self._running)
         self.pause_button.setEnabled(idle and self._running and state != "pausing")
         self.save_button.setEnabled(idle)
 
     def _resume(self) -> None:
         self._run("start", self.client.start_soul)
+
+    def _start_in_clone(self) -> None:
+        clone_flow.start_sidecar_in_clone(self.window(), "soul", "start", {"resume": True})
+        self._poll_remote_clone()
 
     def _restart(self) -> None:
         box = MessageBox(
@@ -295,6 +337,10 @@ class SoulPage(Page):
             self._run("start", lambda: self.client.start_soul(resume=False))
 
     def _pause(self) -> None:
+        if self._remote_active:
+            clone_flow.send_sidecar_in_clone("soul", "pause")
+            self._poll_remote_clone()
+            return
         self._run("pause", self.client.pause_soul)
 
     def _save_settings(self) -> None:

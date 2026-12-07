@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QGridLayout, QSizePolicy, QWidget
 
 from src.ui.shell import (
     actions,
+    clone_flow,
     data,
     icons,
     map_week_reset,
@@ -211,6 +212,13 @@ class MapPage(Page):
         self.start_button = self.add_action(
             Button("开始跑图", "primary", "play", on_click=self._start)
         )
+        self.clone_button = self.add_action(
+            Button("桌面分身运行", "secondary", "monitor", on_click=self._start_in_clone)
+        )
+        self.clone_button.setToolTip(
+            t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
+        )
+        self.clone_button.setVisible(clone_flow.available())
         self.more_button = self.add_action(
             Button("", "icon", "ellipsis", on_click=self._toggle_more)
         )
@@ -327,7 +335,17 @@ class MapPage(Page):
     # ---------------------------------------------------------------- actions
 
     def _start(self) -> None:
-        actions.start(self.task(), self.window())
+        actions.start(self.task(), self.window(), here=True)
+        self.refresh()
+
+    def _start_in_clone(self) -> None:
+        task = self.task()
+        if task is None or data.busy() or clone_flow.busy_in_clone():
+            return
+        if not clone_flow.ready_to_go():
+            clone_flow.ask_and_start(self.window(), task)
+        else:
+            clone_flow.open_clone(self.window(), task)
         self.refresh()
 
     def _toggle_more(self) -> None:
@@ -459,6 +477,10 @@ class MapPage(Page):
         else:
             set_pill(self.status, "未纳入一键日常")
         self.start_button.setEnabled(actions.can_start() and task is not None)
+        self.clone_button.setVisible(clone_flow.available())
+        self.clone_button.setEnabled(
+            actions.can_start() and task is not None and not clone_flow.busy_in_clone()
+        )
         self.restart_week.setEnabled(not data.busy())
         if task is not None:
             self.limit.set_value(str(int(task.config.get(LIMIT_KEY, 0) or 0)))

@@ -49,11 +49,15 @@ class FishingPage(SidecarPage):
             parent,
         )
         self.connect_button = self._control(
-            "连接游戏", "connect", self.client.connect_fishing, "plug"
+            "读取游戏状态", "connect", self.client.connect_fishing, "refresh-cw"
+        )
+        self.connect_button.setToolTip(
+            t("仅预连接游戏以读取已解锁海域列表、鱼饵与背包状态，不会开始钓鱼；直接点击「开始钓鱼」也会自动连接。")
         )
         self.start_button = self._control(
             "开始钓鱼", "start", self.client.start_fishing, "play", "primary"
         )
+        self._add_clone_control("start")
         self.stop_button = self._control("停止钓鱼", "stop", self.client.stop_fishing, "square")
         self._build_metrics(
             "钓鱼进度",

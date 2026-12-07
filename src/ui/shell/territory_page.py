@@ -37,11 +37,15 @@ class TerritoryPage(SidecarPage):
             parent,
         )
         self.connect_button = self._control(
-            "连接游戏", "connect", self.client.connect_territory, "plug"
+            "读取游戏状态", "connect", self.client.connect_territory, "refresh-cw"
+        )
+        self.connect_button.setToolTip(
+            t("仅预连接游戏以读取已解锁料理配方、固定作物列表与领地资源状态，不会开始自动化；直接点击「开始自动化」也会自动连接。")
         )
         self.start_button = self._control(
             "开始自动化", "start", self.client.start_territory, "play", "primary"
         )
+        self._add_clone_control("start")
         self.stop_button = self._control("暂停", "stop", self.client.stop_territory, "pause")
         self._build_metrics(
             "领地进度",

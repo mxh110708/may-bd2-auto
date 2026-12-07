@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from src.ui.shell import clone_flow
 from src.ui.shell.sidecar_page import SidecarPage
 from src.ui.shell.widgets import Text, fmt_duration
-from src.utils import clone_desktop
 from src.utils.sidecar_client import SidecarClient
 
 _STATES = {
@@ -34,20 +34,12 @@ class LastNightPage(SidecarPage):
         self.read_button = self._control(
             "读取游戏数据", "read", self.client.read_lastnight, "download", "primary"
         )
+        self._add_clone_control("read")
         self.optimize_button = self._control(
             "开始寻优", "optimize", self.client.optimize_lastnight, "play"
         )
         self.stop_button = self._control("停止", "stop", self.client.stop_lastnight, "square")
         self.write_button = self._control("写回游戏", "write", self.client.save_lastnight, "check")
-        if not clone_desktop.in_clone():
-            self.controls_layout.addWidget(
-                Text(
-                    "如果游戏在桌面分身中运行，请在分身窗口内的工具中读取和写回配装。",
-                    "meta",
-                    self.controls_card,
-                    wrap=True,
-                )
-            )
         self._build_metrics(
             "配装进度",
             {
@@ -115,6 +107,9 @@ class LastNightPage(SidecarPage):
         )
         idle = not (self._pending or busy)
         self.read_button.setEnabled(idle)
+        if self.clone_button is not None:
+            self.clone_button.setVisible(clone_flow.available())
+            self.clone_button.setEnabled(idle and not clone_flow.busy_in_clone())
         self.optimize_button.setEnabled(idle and bool(status.get("hasCapture")))
         self.write_button.setEnabled(
             idle and bool(status.get("hasResult") and status.get("canSave"))

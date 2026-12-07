@@ -314,6 +314,7 @@ def busy_in_clone() -> bool:
     return (
         launching()
         or remote_task() is not None
+        or remote_sidecar_busy()
         or _has_live_waiting_job()
     )
 
@@ -599,6 +600,7 @@ def _close_startup_programs() -> None:
 
 
 _waiting_job: dict = {}
+_waiting_sidecar_job: dict = {}
 LOGIN_WAIT_SECONDS = 600
 # A started job whose game never came up (live 2026-10-10 02:19: the game
 # closed itself in the clone right after opening; the start timed out and the
@@ -704,6 +706,15 @@ def _run_pending_job() -> None:
         return
     if data.busy():
         return
+    if _waiting_sidecar_job:
+        waiting = _login_pending() or not actions.game_running()
+        if waiting and time.time() < _waiting_sidecar_job["until"]:
+            return
+        cmd = _waiting_sidecar_job.pop("sidecar", None)
+        _waiting_sidecar_job.clear()
+        if isinstance(cmd, dict) and not (waiting and _login_waits_on_terms()):
+            _dispatch_sidecar_command(cmd)
+        return
     if _waiting_job:
         task, run_mode = _waiting_job["task"], _waiting_job["run_mode"]
         by_player = _waiting_job.get("by_player", True)
@@ -722,6 +733,25 @@ def _run_pending_job() -> None:
             return
         job = clone_desktop.take_job(WAIT_SECONDS)
         if job is None:
+            return
+        sidecar_cmd = job.get("sidecar")
+        if isinstance(sidecar_cmd, dict):
+            _reload_settings()
+            log_in_this_run()
+            actions.rearm_login_for_closed_game()
+            actions.wake_login()
+            opening = not actions.game_running()
+            if opening:
+                logger.info(f"clone job: opening the game before sidecar {sidecar_cmd.get('feature')}")
+                _open_game_only()
+            if opening or _login_pending():
+                _waiting_sidecar_job.update(
+                    sidecar=sidecar_cmd,
+                    until=time.time() + LOGIN_WAIT_SECONDS,
+                )
+                return
+            _get_out_of_the_way()
+            _dispatch_sidecar_command(sidecar_cmd)
             return
         task = data.task_by_name(job.get("task", ""))
         if task is None:
@@ -1016,6 +1046,8 @@ def _publish() -> None:
         logger.debug(f"clone remote-control check failed: {exc}")
     try:
         _apply_control()
+        _apply_sidecar_command()
+        _publish_sidecar_status()
         status = run_status()
         clone_desktop.write_atomic(
             clone_desktop.STATUS_FILE, json.dumps(status, ensure_ascii=False).encode("utf-8")
@@ -1193,12 +1225,21 @@ def run_status() -> dict:
         ]
     except Exception:
         recent = []
+    sidecar_busy = False
+    sidecar_feature = None
+    try:
+        from src.utils import sidecar_client
+
+        sidecar_busy = sidecar_client.is_busy()
+        sidecar_feature = sidecar_client.active_feature()
+    except Exception:
+        pass
     return {
         "at": time.time(),
         "version": own_version(),
-        "running": current is not None or report is not None,
+        "running": current is not None or report is not None or sidecar_busy,
         "report": report,
-        "task": str(getattr(current, "name", "") or ""),
+        "task": str(getattr(current, "name", "") or (sidecar_feature or "")),
         "paused": bool(getattr(current, "paused", False)) or pending_pause,
         # 推剧情 waits for the player without a pause (their step, a lost
         # battle): the tool outside keeps its 「需要你」 card up meanwhile.
@@ -1381,6 +1422,159 @@ def remote_control(command: str) -> None:
 def log_remote_press(command: str, source) -> None:
     """Which press sent a 暂停/停止 to the run in the clone (button or key)."""
     logger.info(f"clone: {command} sent to the 桌面分身 ({source if isinstance(source, str) else 'button'})")
+
+
+# ------------------------------------------------------- sidecar across clone
+
+
+def _dispatch_sidecar_command(cmd: dict) -> None:
+    """In the clone: execute a Sidecar plugin command on a daemon worker thread."""
+    feature = str(cmd.get("feature") or "").strip()
+    action = str(cmd.get("action") or "").strip()
+    payload = cmd.get("payload") if isinstance(cmd.get("payload"), dict) else {}
+    if not feature or not action:
+        return
+
+    def run():
+        try:
+            from src.utils import sidecar_client
+
+            client = sidecar_client.get_sidecar_client()
+            if feature == "soul":
+                if action == "start":
+                    client.start_soul(resume=bool(payload.get("resume", True)))
+                elif action in ("pause", "stop"):
+                    client.pause_soul()
+            elif feature == "lastnight":
+                if action == "read":
+                    client.read_lastnight()
+                elif action == "optimize":
+                    client.optimize_lastnight()
+                elif action in ("write", "save"):
+                    client.save_lastnight()
+                elif action == "stop":
+                    client.stop_lastnight()
+            elif feature == "fishing":
+                if action == "connect":
+                    client.connect_fishing()
+                elif action == "start":
+                    client.start_fishing()
+                elif action == "stop":
+                    client.stop_fishing()
+            elif feature == "territory":
+                if action == "connect":
+                    client.connect_territory()
+                elif action == "start":
+                    client.start_territory()
+                elif action == "stop":
+                    client.stop_territory()
+            elif feature == "territorydefense":
+                if action == "connect":
+                    client.connect_territorydefense()
+                elif action == "start":
+                    client.start_territorydefense()
+                elif action == "stop":
+                    client.stop_territorydefense()
+        except Exception as exc:
+            logger.warning(f"clone sidecar {feature}.{action} failed: {exc}")
+
+    threading.Thread(target=run, name=f"clone-sidecar-{feature}-{action}", daemon=True).start()
+
+
+def _apply_sidecar_command() -> None:
+    cmd = clone_desktop.take_sidecar_command()
+    if cmd is not None:
+        logger.info(f"clone: sidecar command {cmd.get('feature')}.{cmd.get('action')} from outside")
+        _dispatch_sidecar_command(cmd)
+
+
+def _publish_sidecar_status() -> None:
+    """In the clone: publish Sidecar snapshots only when Sidecar has been loaded."""
+    try:
+        from src.utils import sidecar_client
+
+        client = getattr(sidecar_client, "_client", None)
+        if client is None:
+            return
+        features = {}
+        for key in ("soul", "lastnight", "fishing", "territory", "territorydefense"):
+            features[key] = client.snapshot() if key == "soul" else client.feature_snapshot(key)
+        clone_desktop.write_sidecar_status(
+            {
+                "busy": sidecar_client.is_busy(),
+                "active_feature": sidecar_client.active_feature(),
+                "features": features,
+            }
+        )
+    except Exception as exc:
+        logger.debug(f"clone sidecar publish failed: {exc}")
+
+
+def remote_sidecar_status() -> dict | None:
+    if clone_desktop.in_clone():
+        return None
+    return clone_desktop.read_sidecar_status(FRESH_SECONDS * 2)
+
+
+def remote_sidecar_snapshot(feature: str) -> dict | None:
+    data_map = remote_sidecar_status()
+    if not isinstance(data_map, dict):
+        return None
+    features = data_map.get("features")
+    if not isinstance(features, dict):
+        return None
+    snap = features.get(feature)
+    return snap if isinstance(snap, dict) else None
+
+
+def remote_sidecar_busy(feature: str | None = None) -> bool:
+    data_map = remote_sidecar_status()
+    if not isinstance(data_map, dict):
+        return False
+    if feature is None:
+        return bool(data_map.get("busy"))
+    if data_map.get("active_feature") == feature and bool(data_map.get("busy")):
+        return True
+    snap = remote_sidecar_snapshot(feature)
+    if not isinstance(snap, dict):
+        return False
+    status = snap.get("status") if isinstance(snap.get("status"), dict) else {}
+    return bool(snap.get("running") or status.get("busy") or status.get("running"))
+
+
+def send_sidecar_in_clone(feature: str, action: str, payload: dict | None = None) -> bool:
+    if clone_desktop.in_clone():
+        return False
+    clone_desktop.send_sidecar_command(feature, action, payload)
+    logger.info(f"clone: sent sidecar command {feature}.{action} to 桌面分身")
+    return True
+
+
+def start_sidecar_in_clone(
+    window, feature: str, action: str = "start", payload: dict | None = None
+) -> bool:
+    """Outside: launch or reuse 桌面分身 and run a Sidecar feature command inside it."""
+    if clone_desktop.in_clone():
+        return False
+    if not clone_desktop.ready():
+        message(window, "桌面分身尚未配置，请先前往「桌面分身」页点击「首次配置」", error=True)
+        return False
+    if clone_desktop.viewer_running() and clone_desktop.tool_running_in_clone():
+        send_sidecar_in_clone(feature, action, payload)
+        message(window, "已交由桌面分身执行，状态将实时同步至此")
+        return True
+    sidecar_job = {"feature": feature, "action": action, "payload": dict(payload or {})}
+    clone_desktop.request_job("", None, sidecar=sidecar_job)
+    opened = clone_desktop.open_viewer()
+    if not opened:
+        clone_desktop.clear_job()
+        message(window, "未能打开桌面分身，请检查分身配置后重试", error=True)
+        return False
+    global _launch
+    if _launch is None:
+        _launch = _Launch()
+    _launch.start(window, scheduled=False)
+    return True
 
 
 def front_is_ours() -> bool:

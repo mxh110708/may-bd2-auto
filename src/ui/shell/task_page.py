@@ -6,7 +6,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from src.ui.shell import actions, data, motion, theme
+from src.ui.shell import actions, clone_flow, data, motion, theme
 from src.ui.shell.config_form import ConfigForm
 from src.ui.shell.page import Page
 from src.ui.shell.widgets import (
@@ -176,6 +176,13 @@ class TaskPage(Page):
             self.start_button = self.add_action(
                 Button(batch_name, "primary", "play", on_click=self._start_batch)
             )
+            self.clone_batch_button = self.add_action(
+                Button("桌面分身运行", "secondary", "monitor", on_click=self._start_batch_in_clone)
+            )
+            self.clone_batch_button.setToolTip(
+                t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
+            )
+            self.clone_batch_button.setVisible(clone_flow.available())
             self.more_button = self.add_action(
                 Button("", "icon", "ellipsis", on_click=self._toggle_options)
             )
@@ -264,6 +271,10 @@ class TaskPage(Page):
                 )
             )
             self.start_button.setEnabled(actions.can_start() and batch is not None)
+            self.clone_batch_button.setVisible(clone_flow.available())
+            self.clone_batch_button.setEnabled(
+                actions.can_start() and batch is not None and not clone_flow.busy_in_clone()
+            )
         else:
             self.set_sub("选择任务并完成配置后点击开始")
         keys = [(item.key, item.included) for item in items]
@@ -334,6 +345,7 @@ class TaskPage(Page):
         if description:
             titles.addWidget(Text(description, "sub", wrap=True))
         head.addLayout(titles, 1)
+        run_buttons = hbox(None, (0, 0, 0, 0), 8)
         self.run_one = Button(
             "开始" if item.included is None else "单独运行",
             "secondary",
@@ -343,7 +355,20 @@ class TaskPage(Page):
                 else (lambda t=task: self._start_one(t))
             ),
         )
-        head.addWidget(self.run_one, 0, Qt.AlignTop)
+        run_buttons.addWidget(self.run_one)
+        self.run_one_clone = Button(
+            "分身运行",
+            "secondary",
+            "monitor",
+            on_click=(
+                (lambda i=item: self._start_parts_in_clone(i)) if item.parts
+                else (lambda t=task: self._start_one_in_clone(t))
+            ),
+        )
+        self.run_one_clone.setToolTip(t("在桌面分身中单独运行该任务"))
+        self.run_one_clone.setVisible(clone_flow.available())
+        run_buttons.addWidget(self.run_one_clone)
+        head.addLayout(run_buttons, 0)
         self.detail_layout.addLayout(head)
 
         stats = Inset()
@@ -524,6 +549,12 @@ class TaskPage(Page):
         self.run_one.setEnabled(
             actions.can_start() and (item.task is not None or bool(item.parts))
         )
+        self.run_one_clone.setVisible(clone_flow.available())
+        self.run_one_clone.setEnabled(
+            actions.can_start()
+            and not clone_flow.busy_in_clone()
+            and (item.task is not None or bool(item.parts))
+        )
         if self.include_toggle is not None:
             self.include_toggle.set_checked_quietly(bool(item.included))
 
@@ -532,13 +563,47 @@ class TaskPage(Page):
         self.refresh()
 
     def _start_one(self, task) -> None:
-        actions.start(task, self.window())
+        actions.start(task, self.window(), here=True)
+        self.refresh()
+
+    def _start_one_in_clone(self, task) -> None:
+        if task is None or data.busy() or clone_flow.busy_in_clone():
+            return
+        if not clone_flow.ready_to_go():
+            clone_flow.ask_and_start(self.window(), task)
+        else:
+            clone_flow.open_clone(self.window(), task)
+        self.refresh()
+
+    def _start_parts_in_clone(self, item: _Item) -> None:
+        from src.tasks.DailyBatchTask import RUN_MODE_ALL
+
+        batch = self.batch()
+        if batch is None or data.busy() or clone_flow.busy_in_clone():
+            return
+        keys = [part.key for part in data.card_parts(item.child)]
+        if not clone_flow.ready_to_go():
+            clone_flow.ask_and_start(self.window(), batch, RUN_MODE_ALL)
+        else:
+            clone_flow.open_clone(self.window(), batch, RUN_MODE_ALL, auto={"scheduled": {"tasks": keys}})
         self.refresh()
 
     def _start_batch(self) -> None:
         from src.tasks.DailyBatchTask import RUN_MODE_ALL
 
-        actions.start(self.batch(), self.window(), RUN_MODE_ALL)
+        actions.start(self.batch(), self.window(), RUN_MODE_ALL, here=True)
+        self.refresh()
+
+    def _start_batch_in_clone(self) -> None:
+        from src.tasks.DailyBatchTask import RUN_MODE_ALL
+
+        batch = self.batch()
+        if batch is None or data.busy() or clone_flow.busy_in_clone():
+            return
+        if not clone_flow.ready_to_go():
+            clone_flow.ask_and_start(self.window(), batch, RUN_MODE_ALL)
+        else:
+            clone_flow.open_clone(self.window(), batch, RUN_MODE_ALL)
         self.refresh()
 
     # ---------------------------------------------------------------- batch options

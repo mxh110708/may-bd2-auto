@@ -46,6 +46,9 @@ JOB_FILE = DATA_DIR / "pending-run.json"
 STATUS_FILE = DATA_DIR / "clone-status.json"
 # "pause", "resume" or "stop" from the tool outside, done once by the tool inside.
 CONTROL_FILE = DATA_DIR / "clone-control.txt"
+# Sidecar plugin commands & live telemetry bridged across the clone session.
+SIDECAR_CMD_FILE = DATA_DIR / "clone-sidecar-cmd.json"
+SIDECAR_STATUS_FILE = DATA_DIR / "clone-sidecar-status.json"
 MODES = ("normal", "clone")
 
 
@@ -837,12 +840,14 @@ def request_job(
     by_player: bool = True,
     scheduled: dict | None = None,
     stages: list[int] | None = None,
+    sidecar: dict | None = None,
 ) -> None:
     """``by_player`` False: 打开就自动跑 handed it over, not a press (a job
     file without the key is a press, as before).  ``scheduled``: 定时启动
     started it; the slot's own items and settings go with it, since the
     tool in the clone is another process.  ``stages``: the 塔洛斯 stages
-    ticked on the page (left out: the stages not cleared)."""
+    ticked on the page (left out: the stages not cleared).  ``sidecar``:
+    a Sidecar plugin command to execute inside the clone session."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     job = {"task": task, "run_mode": run_mode, "at": time.time()}
     if stages is not None:
@@ -851,6 +856,8 @@ def request_job(
         job["by_player"] = False
     if scheduled is not None:
         job["scheduled"] = scheduled
+    if sidecar is not None:
+        job["sidecar"] = dict(sidecar)
     JOB_FILE.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
 
 
@@ -893,6 +900,55 @@ def take_control() -> str | None:
     except OSError:
         return None
     return command or None
+
+
+def send_sidecar_command(feature: str, action: str, payload: dict | None = None) -> None:
+    """Send a one-shot Sidecar plugin command from outside to the tool inside the clone."""
+    data = {
+        "feature": str(feature),
+        "action": str(action),
+        "payload": dict(payload) if isinstance(payload, dict) else {},
+        "at": time.time(),
+    }
+    write_atomic(SIDECAR_CMD_FILE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
+
+def take_sidecar_command(max_age: float = 30.0) -> dict | None:
+    try:
+        raw = json.loads(SIDECAR_CMD_FILE.read_text(encoding="utf-8"))
+        SIDECAR_CMD_FILE.unlink()
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    try:
+        if time.time() - float(raw.get("at", 0)) > max_age:
+            return None
+    except (TypeError, ValueError):
+        return None
+    return raw
+
+
+def write_sidecar_status(status: dict) -> None:
+    payload = dict(status)
+    payload["at"] = time.time()
+    write_atomic(SIDECAR_STATUS_FILE, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+
+def read_sidecar_status(max_age: float = 10.0) -> dict | None:
+    try:
+        status = json.loads(SIDECAR_STATUS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(status, dict):
+        return None
+    try:
+        at = float(status.get("at", 0))
+    except (TypeError, ValueError):
+        return None
+    if time.time() - at > max_age:
+        return None
+    return status
 
 
 def job_waiting(max_age: float) -> bool:

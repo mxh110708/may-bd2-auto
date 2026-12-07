@@ -16,7 +16,7 @@ from src.tasks.map_trade.trade_place import (
     TRADE_PLACES,
     trade_place,
 )
-from src.ui.shell import actions, data, motion, theme
+from src.ui.shell import actions, clone_flow, data, motion, theme
 from src.ui.shell.config_form import ConfigForm
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.trade_assets import (
@@ -400,6 +400,13 @@ class TradePage(Page):
         self.start_button = self.add_action(
             Button("开始跑商", "primary", "play", on_click=self._start)
         )
+        self.clone_button = self.add_action(
+            Button("桌面分身运行", "secondary", "monitor", on_click=self._start_in_clone)
+        )
+        self.clone_button.setToolTip(
+            t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
+        )
+        self.clone_button.setVisible(clone_flow.available())
         self.more_button = self.add_action(
             Button("", "icon", "ellipsis", on_click=self._toggle_more)
         )
@@ -1082,7 +1089,17 @@ class TradePage(Page):
         self.more.setVisible(not self.more.isVisible())
 
     def _start(self) -> None:
-        actions.start(self.task(), self.window())
+        actions.start(self.task(), self.window(), here=True)
+        self.refresh()
+
+    def _start_in_clone(self) -> None:
+        task = self.task()
+        if task is None or data.busy() or clone_flow.busy_in_clone():
+            return
+        if not clone_flow.ready_to_go():
+            clone_flow.ask_and_start(self.window(), task)
+        else:
+            clone_flow.open_clone(self.window(), task)
         self.refresh()
 
     # ---------------------------------------------------------------- refresh
@@ -1092,6 +1109,8 @@ class TradePage(Page):
         task = self.task()
         if task is None:
             self.start_button.setEnabled(False)
+            self.clone_button.setVisible(clone_flow.available())
+            self.clone_button.setEnabled(False)
             return
         config = task.config
         current = data.current_task()
@@ -1106,6 +1125,8 @@ class TradePage(Page):
         else:
             set_pill(self.status, "今日尚未运行")
         self.start_button.setEnabled(actions.can_start())
+        self.clone_button.setVisible(clone_flow.available())
+        self.clone_button.setEnabled(actions.can_start() and not clone_flow.busy_in_clone())
         place = trade_place(config)
         self.place.set_value(place)
         self.favorites_row.set_picture(data.cartridge_picture(PLACE_PICTURES[place]))
