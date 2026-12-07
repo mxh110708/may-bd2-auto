@@ -488,7 +488,7 @@ def walk_route(
     pulses = 0
     lost = 0
     if arrived():
-        return WalkResult(True, "已经在旁边", None, 0, looks)
+        return WalkResult(True, "已处于目标附近", None, 0, looks)
     for index, point in enumerate(route):
         stuck = 0
         side_steps = 0
@@ -496,14 +496,14 @@ def walk_route(
         while True:
             if pulses >= PULSES_MAX:
                 return WalkResult(
-                    False, f"走了 {pulses} 次还没到第 {index + 1} 个路标", position, pulses, looks
+                    False, f"移动 {pulses} 次后仍未到达第 {index + 1} 个路标", position, pulses, looks
                 )
             found = locate(current_map, position)
             if found is None:
                 lost += 1
                 if lost > LOST_LOOKS_MAX:
                     return WalkResult(
-                        False, f"小地图连续 {lost} 次认不出位置", position, pulses, looks
+                        False, f"小地图连续 {lost} 次定位失败", position, pulses, looks
                     )
                 if point.next_map:
                     # Through the door already: the next map's points.
@@ -522,13 +522,13 @@ def walk_route(
                     hold(steps_toward(point.x - position[0], point.y - position[1], pulse / 2))
                     pulses += 1
                 if arrived():
-                    return WalkResult(True, "看到目标", position, pulses, looks)
+                    return WalkResult(True, "已识别到目标", position, pulses, looks)
                 continue
             lost = 0
             position = found
             looks.append(found)
             if arrived():
-                return WalkResult(True, "看到目标", position, pulses, looks)
+                return WalkResult(True, "已识别到目标", position, pulses, looks)
             dx, dy = point.x - position[0], point.y - position[1]
             distance = hypot(dx, dy)
             if distance <= point.radius and not point.next_map:
@@ -543,7 +543,7 @@ def walk_route(
                 if side_steps >= SIDE_STEPS_MAX:
                     return WalkResult(
                         False,
-                        f"往第 {index + 1} 个路标走不动（停在 {position[0]:.0f},{position[1]:.0f}）",
+                        f"前往第 {index + 1} 个路标受阻，无法继续移动（停在 {position[0]:.0f},{position[1]:.0f}）",
                         position,
                         pulses,
                         looks,
@@ -564,7 +564,7 @@ def walk_route(
     last = route[-1] if route else None
     for _ in range(FINAL_NUDGES):
         if arrived():
-            return WalkResult(True, "看到目标", position, pulses, looks)
+            return WalkResult(True, "已识别到目标", position, pulses, looks)
         if last is None:
             break
         found = locate(current_map, position)
@@ -579,8 +579,8 @@ def walk_route(
         hold(steps_toward(dx, dy, pulse / 3))
         pulses += 1
     if arrived():
-        return WalkResult(True, "看到目标", position, pulses, looks)
-    return WalkResult(False, "走到最后一个路标还没看到目标", position, pulses, looks)
+        return WalkResult(True, "已识别到目标", position, pulses, looks)
+    return WalkResult(False, "到达终点路标后仍未识别到目标", position, pulses, looks)
 
 
 # ------------------------------------------------------------------ planning

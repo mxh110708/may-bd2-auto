@@ -18,22 +18,27 @@ from __future__ import annotations
 
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
+from src.tasks import problem_report
 from src.tasks.steal import week_record
 from src.tasks.steal.runner import LOG, StealResult, StealRunner
 from src.tasks.steal.targets import known_targets
+from src.utils.frozen_screen import FrozenScreen, FrozenWatch
 
 STEAL_IN_MAP_RUN_KEY = "跑图时顺便偷窃"
 STEAL_IN_MAP_RUN_DESCRIPTION = (
-    "跑图到每章的城镇时顺便偷这章名单上的 NPC（每周一次，每次花 4 个结晶），"
-    "跑完再去没顺路的章节补偷；开了以后一键日常里排在跑图后面的「偷窃」只补跑图没偷到的。"
+    "跑图进入各章城镇时顺便对该章目标 NPC 执行偷窃（每周一次，每次消耗 4 个天赋特效药），"
+    "跑图结束后再补偷未顺路章节；开启后，一键日常中紧随跑图之后的「偷窃」仅补偷尚未完成的 NPC。"
 )
 # 一键日常 tells its 偷窃 item that 每周跑图 will steal (batch overlay).
 MAP_RUN_STEALS_KEY = "_跑图会顺便偷窃"
+STEAL_TASK_NAME = "每周偷窃"
+CATCH_UP_PHASE_NAME = "补偷未顺路 NPC"
+DEFER_CATCH_UP_KEY = "_补偷交由偷窃任务"
 # The 偷窃 item then steals only what the map run has not (Leo 2026-12-07
 # 「早就跑過圖了 要補偷竊…不要卡灰技能去跑圖報錯」: 每周跑图 already done this
 # week is skipped by the batch before it runs, so its steals never happen).
-SKIP_NOTE = "跑图时已经顺便偷完，这里不另外跑"
-CATCH_UP_NOTE = "跑图没偷到的，这里补偷"
+SKIP_NOTE = "跑图期间已完成本周全部偷窃，跳过本次执行"
+CATCH_UP_NOTE = "补偷跑图期间未顺路完成的 NPC"
 CARD_IDS = frozenset(target.card_id for target in known_targets())
 
 
@@ -58,11 +63,17 @@ class StealAlongMapRun:
         if card_id not in CARD_IDS:
             return
         try:
-            self.runner.steal_card(card_id)
+            with problem_report.attribute_task(self.task, STEAL_TASK_NAME):
+                self.runner.steal_card(card_id)
         except (TaskDisabledException, FinishedException):
             raise  # stopped, or the player took over (PlayerSteppedIn)
+        except FrozenScreen as exc:
+            if getattr(self.task, "_frozen_watch", None) is not None:
+                self.task._frozen_watch = FrozenWatch()
+            self.task.log_warning(f"{LOG}：{card_id} 顺便偷窃失败，已跳过并继续跑图：{exc!r}")
         except Exception as exc:  # noqa: BLE001 - the map run goes on
-            self.task.log_warning(f"{LOG}：{card_id} 顺便偷窃出错，跳过，继续跑图：{exc!r}")
+            self.task.log_warning(f"{LOG}：{card_id} 顺便偷窃失败，已跳过并继续跑图：{exc!r}")
 
     def catch_up(self) -> StealResult:
-        return self.runner.catch_up()
+        with problem_report.attribute_task(self.task, STEAL_TASK_NAME):
+            return self.runner.catch_up()

@@ -40,7 +40,7 @@ OWN_PAGE_KEYS = {
 
 # Settings shown on a task but kept on another: (owner task name, key, label).
 BORROWED_KEYS = {
-    "StealTask": ("每周跑图", "跑图时顺便偷窃", "和跑图一起偷"),
+    "StealTask": ("每周跑图", "跑图时顺便偷窃", "跑图时顺便偷窃"),
 }
 
 BATCH_OPTION_LABELS = {

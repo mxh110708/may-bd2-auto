@@ -567,6 +567,15 @@ class ChildBatchTask(BaseTask):
         own = (getattr(self, "_slot_settings", None) or {}).get(MAP_CHILD_KEY) or {}
         return with_map_run.wanted(ChainMap(own, getattr(task, "config", None) or {}))
 
+    def _steal_child_handles_catch_up(self) -> bool:
+        """一键日常中若「偷窃」已勾选且紧随「每周跑图」执行，则由「偷窃」负责补偷未顺路 NPC，
+        避免补偷失败错误归因到「每周跑图」或重复执行两次补偷。"""
+        return (
+            any(child.config_key == STEAL_CHILD_KEY for child in self.child_tasks)
+            and self._ticked(STEAL_CHILD_KEY)
+            and self._child_task(StealTask) is not None
+        )
+
     def _ticked(self, key: str) -> bool:
         """This run does ``key``: the 定时启动 slot's own list, else the tick."""
         if key == VOTE_CHILD_KEY and self._vote_over():
@@ -817,6 +826,8 @@ class ChildBatchTask(BaseTask):
                     # right before: the battles' gear comes in between, all
                     # of it marked 「!」 as new too).
                     overlay[AFTER_GACHA_KEY] = GACHA_CHILD_KEY in self._gacha_finished
+                if child.task_class is MapCollectionTask:
+                    overlay[with_map_run.DEFER_CATCH_UP_KEY] = self._steal_child_handles_catch_up()
                 if child.task_class is StealTask:
                     overlay[with_map_run.MAP_RUN_STEALS_KEY] = self._map_run_steals()
                 if child.config_key == GUILD_CHILD_KEY:

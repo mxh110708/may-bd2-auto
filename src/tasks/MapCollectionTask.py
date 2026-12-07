@@ -39,6 +39,8 @@ class MapCollectionTask(MapAutomationTaskBase):
     ocr_threshold_key = MAP_OCR_THRESHOLD_KEY
     task_log_name = "跑图"
     diagnostic_prefix = "map_collection"
+    phase_task_names = {with_map_run.CATCH_UP_PHASE_NAME: with_map_run.STEAL_TASK_NAME}
+    phase_log_names = {with_map_run.CATCH_UP_PHASE_NAME: "偷窃"}
     status_keys = [
         "状态",
         "当前阶段",
@@ -176,7 +178,14 @@ class MapCollectionTask(MapAutomationTaskBase):
         if with_map_run.wanted(self.config):
             steal = with_map_run.StealAlongMapRun(self, vision, navigator)
             collector.steal_in_town = steal.in_town
-            phases.append(("补偷没顺路的 NPC", with_map_run.STEAL_IN_MAP_RUN_KEY, steal.catch_up))
+            if not bool(self.config.get(with_map_run.DEFER_CATCH_UP_KEY, False)):
+                phases.append(
+                    (
+                        with_map_run.CATCH_UP_PHASE_NAME,
+                        with_map_run.STEAL_IN_MAP_RUN_KEY,
+                        steal.catch_up,
+                    )
+                )
         return self._run_phases(navigator, tuple(phases))
 
 
@@ -243,7 +252,7 @@ class MapRouteTestTask(MapCollectionTask):
             steal.in_town(card.card_id)
             stolen_secs = monotonic() - began
             steal = None
-            self.log_info(f"跑图路线测试：{card.label}顺便偷窃用了 {stolen_secs:.0f}s。")
+            self.log_info(f"跑图路线测试：{card.label}顺便偷窃耗时 {stolen_secs:.0f}s。")
 
         here = navigator.current_collection_target(card)
         current = next((t for t in card.targets if t.key == here), None)

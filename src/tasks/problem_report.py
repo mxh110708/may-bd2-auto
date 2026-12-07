@@ -16,6 +16,7 @@ Windows user name, no paths.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import re
@@ -263,6 +264,30 @@ def recent_log_entries(
     return found[-limit:] if limit > 0 else found
 
 
+def _task_name(task) -> str:
+    return str(getattr(task, "_problem_task_name", "") or getattr(task, "name", "") or "")
+
+
+@contextlib.contextmanager
+def attribute_task(task, name: str):
+    """Temporarily attribute steps, reads and problem records of ``task`` to ``name``."""
+    if task is None or not name:
+        yield
+        return
+    previous = getattr(task, "_problem_task_name", "")
+    task._problem_task_name = str(name)
+    try:
+        yield
+    finally:
+        if previous:
+            task._problem_task_name = previous
+        else:
+            try:
+                delattr(task, "_problem_task_name")
+            except AttributeError:
+                task._problem_task_name = ""
+
+
 # ------------------------------------------------------------- readings
 
 
@@ -284,7 +309,7 @@ def note_read(task, key, value, now: float | None = None) -> None:
     if not text or text == "-":
         return
     now = time.time() if now is None else now
-    where = (threading.get_ident(), str(getattr(task, "name", "") or ""), name)
+    where = (threading.get_ident(), _task_name(task), name)
     with _lock:
         last = _reads.pop(where, None)  # re-inserted last: the oldest go first
         _reads[where] = (now, text)
@@ -318,7 +343,7 @@ def last_check(task, within: float = READ_WINDOW, now: float | None = None) -> t
     it stuck (「活动页 OCR」 and what it read) names the screen it waited for.
     """
     now = time.time() if now is None else now
-    name = str(getattr(task, "name", "") or "")
+    name = _task_name(task)
     thread = threading.get_ident()
     best = None
     with _lock:
@@ -348,7 +373,7 @@ def note_stuck(task, step: str = "", now: float | None = None) -> None:
     step = plain(scrub(str(step or ""))).strip()[:READ_CHARS]
     with _lock:
         kept = _current.get("give_up") if _current is not None else None
-        if kept is not None and kept.get("task") == str(getattr(task, "name", "") or ""):
+        if kept is not None and kept.get("task") == _task_name(task):
             kept["stuck"] = True
             if step:
                 kept["stage"] = step
@@ -536,9 +561,10 @@ def note_give_up(task, frame, now: float | None = None) -> None:
             return  # another thread's task (a trigger) is not this run
         earlier = current.get("give_up") or {}
         stuck_stage = ""
+        task_name = _task_name(task)
         if (
             earlier.get("stuck")
-            and earlier.get("task") == str(getattr(task, "name", "") or "")
+            and earlier.get("task") == task_name
             and now - float(earlier.get("at") or 0) <= STUCK_KEEP_SECONDS
         ):
             # The failure screenshot right after the stuck watch fired: the
@@ -546,11 +572,11 @@ def note_give_up(task, frame, now: float | None = None) -> None:
             stuck_stage = str(earlier.get("stage") or "")
         current["give_up"] = {
             "at": now,
-            "task": str(getattr(task, "name", "") or ""),
+            "task": task_name,
             "frame": kept,
             "before": [(at, small) for at, small in _before if at <= now - BEFORE_SKIP],
             "logs": _logs(current, now, PROBLEM_LOG_LINES),
-            "reads": _readings(current, str(getattr(task, "name", "") or ""), now),
+            "reads": _readings(current, task_name, now),
             "steps": _steps(current, now),
             # Where it was then: after the trip home 当前阶段 may have moved on.
             "stage": stuck_stage or _stage(task),
@@ -590,13 +616,14 @@ def note_skip(task, frame, now: float | None = None) -> None:
             return
         if current.get("skip") is not None:
             return
+        task_name = _task_name(task)
         current["skip"] = {
             "at": now,
-            "task": str(getattr(task, "name", "") or ""),
+            "task": task_name,
             "frame": kept,
             "before": [(at, small) for at, small in _before if at <= now - BEFORE_SKIP],
             "logs": _logs(current, now, PROBLEM_LOG_LINES),
-            "reads": _readings(current, str(getattr(task, "name", "") or ""), now),
+            "reads": _readings(current, task_name, now),
             "steps": _steps(current, now),
         }
 
@@ -627,7 +654,7 @@ def note_leaving_step(task, frame, now: float | None = None) -> None:
         kept = current.get("give_up")
         if not (
             kept is not None
-            and kept.get("task") == str(getattr(task, "name", "") or "")
+            and kept.get("task") == _task_name(task)
             and not kept.get("recovered")
         ):
             note_give_up(task, frame, now)
@@ -645,7 +672,7 @@ def note_stage(task, value=None, now: float | None = None) -> None:
     if _current is None:
         return
     now = time.time() if now is None else now
-    name = str(getattr(task, "name", "") or "")
+    name = _task_name(task)
     step = ""
     if value is not None:
         step = plain(scrub(str(value))).strip()
@@ -665,7 +692,7 @@ def note_stage(task, value=None, now: float | None = None) -> None:
         if (
             kept is not None
             and kept.get("recovered")
-            and kept.get("task") == str(getattr(task, "name", "") or "")
+            and kept.get("task") == name
         ):
             current.pop("give_up", None)
 
@@ -1064,7 +1091,7 @@ def _stage(task) -> str:
         info = task_info_snapshot(task)
     except Exception:
         return ""
-    name = str(getattr(task, "name", "") or "")
+    name = _task_name(task)
     for key in ("当前阶段", "状态"):
         text = str(info.get(key) or "").strip()
         if text and text != "-":
@@ -1077,7 +1104,7 @@ def _stage(task) -> str:
 def _capture(task, how: str, note: str, current: dict) -> dict:
     now = time.time()
     executor = getattr(task, "executor", None)
-    name = str(getattr(task, "name", "") or "")
+    name = _task_name(task)
     give_up = current.get("give_up") if how == "fail" else None
     if give_up is not None and give_up.get("task") != name:
         give_up = None

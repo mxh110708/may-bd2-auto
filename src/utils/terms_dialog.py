@@ -20,8 +20,8 @@ AGREE_WORDS = ("同意", "동의", "agree")
 AGREE_ALL_WORDS = ("全部同意", "すべて同意", "모두동의", "agreeall", "agreetoall")
 # What the dialog asks the player, also shown when a run stops on it.
 TERMS_MESSAGE = (
-    "游戏在问你是否同意《棕色尘埃2》使用条款。这要你本人同意，"
-    "工具不会替你按「全部同意」或「开始游戏」；请自己看过后按下去，按完工具会接着登录。"
+    "游戏当前停留在《棕色尘埃2》使用条款确认界面，需要您本人手动确认；"
+    "工具不会代点「全部同意」或「开始游戏」，确认完成后将自动继续登录。"
 )
 
 

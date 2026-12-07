@@ -106,6 +106,8 @@ class MapAutomationTaskBase(BaseBD2Task):
     # A phase that only makes sense after another one worked (料理 cooks what
     # 买 bought today): it is not run when that one failed.
     phase_needs: dict[str, str] = {}
+    phase_task_names: dict[str, str] = {}
+    phase_log_names: dict[str, str] = {}
 
     def _run_phases(self, navigator, phases, after_home=None) -> bool:
         completed: list[str] = []
@@ -134,50 +136,53 @@ class MapAutomationTaskBase(BaseBD2Task):
                     skipped.append(name)
                     self.log_info(f"{self.task_log_name}：{needed}没有成功，这次不做{name}。")
                     continue
-                self.info_set("当前阶段", name)
-                self.log_info(f"{self.task_log_name}：开始{name}。")
-                try:
-                    result = action()
-                    success = bool(getattr(result, "success", result))
-                    message = str(getattr(result, "message", ""))
-                    if message:
-                        self.log_info(f"{name}：{message}")
-                    if success and getattr(result, "skipped", False):
-                        # Nothing done, for a reason the player fixes in the
-                        # game (no favourites to buy, 砍价 to star up): 跳过,
-                        # with the reason on the report (Leo 2026-10-28).
-                        skipped.append(name)
-                        held.append(name)
-                        run_report.add_current_note(f"{name}跳过：{message}")
-                    else:
-                        (completed if success else failed).append(name)
-                    if not success:
-                        if message and not first_why:
-                            first_why = message if len(phases) == 1 else f"{name}：{message}"
-                        self._note_phase_problem("fail", f"{name}：{message}" if message else name)
-                        self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_failed")
-                except (TaskDisabledException, FinishedException):
-                    raise
-                except FrozenScreen as exc:
-                    # The stuck guard fired inside a phase.  Caught as a plain
-                    # error it gave the 问题摘要 「买：」 with no reason, and the
-                    # fired watch failed every later phase (a player's 1080p
-                    # run, 2026-10-16).  Say why, start the watch over, go on.
-                    why = stuck_reason(self, exc)
-                    if getattr(self, "_frozen_watch", None) is not None:
-                        self._frozen_watch = FrozenWatch()
-                    failed.append(name)
-                    first_why = first_why or f"{name}：{why}"
-                    self._note_phase_problem("fail", f"{name}：{why}")
-                    self.log_warning(f"{name}：{why}。")
-                    self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_frozen")
-                except Exception as exc:
-                    failed.append(name)
-                    # No code text on the 状态 line; the 问题摘要 keeps it.
-                    first_why = first_why or f"{name}出了程序错误（详情见问题摘要）"
-                    self._note_phase_problem("error", f"{name}：{exc}")
-                    self.log_error(f"{self.task_log_name}子流程失败：{name}。", exc)
-                    self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_error")
+                phase_task = getattr(self, "phase_task_names", {}).get(name, "")
+                phase_log = getattr(self, "phase_log_names", {}).get(name, self.task_log_name)
+                with problem_report.attribute_task(self, phase_task):
+                    self.info_set("当前阶段", name)
+                    self.log_info(f"{phase_log}：开始{name}。")
+                    try:
+                        result = action()
+                        success = bool(getattr(result, "success", result))
+                        message = str(getattr(result, "message", ""))
+                        if message:
+                            self.log_info(f"{name}：{message}")
+                        if success and getattr(result, "skipped", False):
+                            # Nothing done, for a reason the player fixes in the
+                            # game (no favourites to buy, 砍价 to star up): 跳过,
+                            # with the reason on the report (Leo 2026-10-28).
+                            skipped.append(name)
+                            held.append(name)
+                            run_report.add_current_note(f"{name}跳过：{message}")
+                        else:
+                            (completed if success else failed).append(name)
+                        if not success:
+                            if message and not first_why:
+                                first_why = message if len(phases) == 1 else f"{name}：{message}"
+                            self._note_phase_problem("fail", f"{name}：{message}" if message else name)
+                            self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_failed")
+                    except (TaskDisabledException, FinishedException):
+                        raise
+                    except FrozenScreen as exc:
+                        # The stuck guard fired inside a phase.  Caught as a plain
+                        # error it gave the 问题摘要 「买：」 with no reason, and the
+                        # fired watch failed every later phase (a player's 1080p
+                        # run, 2026-10-16).  Say why, start the watch over, go on.
+                        why = stuck_reason(self, exc)
+                        if getattr(self, "_frozen_watch", None) is not None:
+                            self._frozen_watch = FrozenWatch()
+                        failed.append(name)
+                        first_why = first_why or f"{name}：{why}"
+                        self._note_phase_problem("fail", f"{name}：{why}")
+                        self.log_warning(f"{name}：{why}。")
+                        self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_frozen")
+                    except Exception as exc:
+                        failed.append(name)
+                        # No code text on the 状态 line; the 问题摘要 keeps it.
+                        first_why = first_why or f"{name}出了程序错误（详情见问题摘要）"
+                        self._note_phase_problem("error", f"{name}：{exc}")
+                        self.log_error(f"{phase_log}子流程失败：{name}。", exc)
+                        self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_error")
                 if name not in failed or index + 1 == len(phases):
                     continue
                 # Audit #14: a failed 买 or 料理 also stopped the day's 卖.
@@ -208,11 +213,16 @@ class MapAutomationTaskBase(BaseBD2Task):
             why = " ".join(first_why.split()).rstrip("。.；;")
             if len(why) > STATUS_WHY_CHARS:
                 why = why[: STATUS_WHY_CHARS - 1] + "…"
+            phase_log_names = getattr(self, "phase_log_names", {})
+            failed_log_names = {phase_log_names.get(item, self.task_log_name) for item in failed}
+            status_owner = (
+                next(iter(failed_log_names)) if len(failed_log_names) == 1 else self.task_log_name
+            )
             self.info_set(
                 "状态",
-                f"{self.task_log_name}部分流程未完成：{why}。"
+                f"{status_owner}部分流程未完成：{why}。"
                 if why
-                else f"{self.task_log_name}部分流程未完成。",
+                else f"{status_owner}部分流程未完成。",
             )
             return False
         if held:

@@ -669,9 +669,9 @@ def _login_waits_on_terms() -> bool:
 def terms_job_text(task_name: str) -> str:
     """The clone job given up on the terms dialog: what the player reads."""
     return tf(
-        "「{task}」没有开始：游戏停在「同意《棕色尘埃2》使用条款」的画面，等了 {minutes} 分钟没人同意。"
-        "这要你本人同意，工具不会替你按，也不会按 Esc（这个画面按 Esc 游戏会直接关掉）。"
-        "请在桌面分身里勾「全部同意」再按「开始游戏」，然后重新开始",
+        "「{task}」未启动：游戏停留在《棕色尘埃2》使用条款确认界面，等待 {minutes} 分钟仍未同意。"
+        "该界面需本人手动确认，工具不会代为点击或按 Esc（按 Esc 会直接关闭游戏）。"
+        "请在桌面分身中勾选「全部同意」并点击「开始游戏」，然后重新启动任务",
         task=data.tr(task_name),
         minutes=str(LOGIN_WAIT_SECONDS // 60),
     )

@@ -97,8 +97,8 @@ TOP_RIGHT_HOME_PRESSES_MAX = 2
 # The game's 使用条款 dialog (src/utils/terms_dialog.py): nothing is pressed
 # there, Esc least of all (it closes the game at once).
 TERMS_WHY = (
-    "游戏停在「同意《棕色尘埃2》使用条款」的画面，这要你本人同意；"
-    "工具不会替你按，也不会按 Esc（在这个画面按 Esc 游戏会直接关掉）"
+    "游戏停留在《棕色尘埃2》使用条款确认界面，需要您本人手动同意；"
+    "工具不会代为点击，也不会按 Esc（该界面按 Esc 会直接关闭游戏）"
 )
 
 

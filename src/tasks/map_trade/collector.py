@@ -1198,7 +1198,7 @@ class Collector(SkillExecutionMixin):
         """跑图时顺便偷窃 in the card's town; False = nothing pending any more."""
         self._stage(f"{card.label}：在{card.targets[0].title}顺便偷窃")
         self.steal_in_town(card.card_id)
-        self._stage(f"{card.label}：顺便偷窃结束，继续跑图")
+        self._stage(f"{card.label}：顺便偷窃完成，继续跑图")
         return False
 
     def _stage(self, step: str) -> None:

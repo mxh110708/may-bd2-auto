@@ -339,7 +339,17 @@ class MapTaskWiringTest(unittest.TestCase):
 
     def test_switch_on_adds_the_hook_and_the_catch_up(self):
         names, collector = self.phases_for({with_map_run.STEAL_IN_MAP_RUN_KEY: True})
-        self.assertEqual(["地图采集", "补偷没顺路的 NPC"], names)
+        self.assertEqual(["地图采集", with_map_run.CATCH_UP_PHASE_NAME], names)
+        self.assertIsNotNone(collector.steal_in_town)
+
+    def test_deferred_catch_up_keeps_town_hook_without_catch_up_phase(self):
+        names, collector = self.phases_for(
+            {
+                with_map_run.STEAL_IN_MAP_RUN_KEY: True,
+                with_map_run.DEFER_CATCH_UP_KEY: True,
+            }
+        )
+        self.assertEqual(["地图采集"], names)
         self.assertIsNotNone(collector.steal_in_town)
 
     def test_switch_off_is_the_map_run_as_before(self):
@@ -353,7 +363,7 @@ class MapTaskWiringTest(unittest.TestCase):
         # failed must still steal; the catch-up never waits on 地图采集.
         from src.tasks.MapCollectionTask import MapCollectionTask
 
-        self.assertNotIn("补偷没顺路的 NPC", MapCollectionTask.phase_needs)
+        self.assertNotIn(with_map_run.CATCH_UP_PHASE_NAME, MapCollectionTask.phase_needs)
 
     def test_option_on_the_card_off_by_default(self):
         from src.tasks.MapCollectionTask import MapCollectionTask
@@ -483,6 +493,212 @@ class RouteTestHookTest(unittest.TestCase):
         card, seen, line = self.walk("last")
         self.assertEqual("steal Q_sp7", seen[-1])
         self.assertIn("通过", line)
+
+
+class StealProblemAttributionTest(RecordDir):
+    """Steal errors during or after map collection must attribute to 每周偷窃, not 每周跑图."""
+
+    def test_in_town_attributes_steps_and_resets_frozen_watch(self):
+        from src.tasks import problem_report
+        from src.utils.frozen_screen import FrozenScreen, FrozenWatch
+
+        old_watch = FrozenWatch()
+        warnings: list[str] = []
+
+        class _Task:
+            name = "每周跑图"
+
+            def __init__(self):
+                self._frozen_watch = old_watch
+
+            def log_warning(self, msg, **_k):
+                warnings.append(msg)
+
+        task = _Task()
+
+        def steal_card(_card_id):
+            problem_report.note_stage(task, "点击偷窃确认")
+            raise FrozenScreen("frozen during steal")
+
+        along = with_map_run.StealAlongMapRun(
+            task, None, None, runner=SimpleNamespace(steal_card=steal_card)
+        )
+        problem_report.begin(task)
+        try:
+            along.in_town("Q_sp5")
+            problem_report.note_stage(task, "地图采集：继续跑图")
+            steps = list(problem_report._current["steps"])
+        finally:
+            problem_report._drop()
+            problem_report._reads.clear()
+
+        self.assertEqual([("每周偷窃", "点击偷窃确认"), ("每周跑图", "地图采集：继续跑图")], [
+            (s["task"], s["text"]) for s in steps
+        ])
+        self.assertIsNot(task._frozen_watch, old_watch)
+        self.assertEqual(1, len(warnings))
+        self.assertIn("继续跑图", warnings[0])
+
+    def test_standalone_map_run_catch_up_failure_attributes_to_steal(self):
+        from src.tasks import MapCollectionTask as module
+        from src.tasks import problem_report
+        from src.tasks.steal.runner import StealResult
+
+        task = module.MapCollectionTask(SimpleNamespace(scene=None), SimpleNamespace(debug=False))
+        task.config = {with_map_run.STEAL_IN_MAP_RUN_KEY: True}
+        task.log_info = lambda *_a, **_k: None
+        task.log_warning = lambda *_a, **_k: None
+        task.log_error = lambda *_a, **_k: None
+        task._save_diagnostic = lambda *_a, **_k: None
+
+        nav = SimpleNamespace(return_home=lambda: SimpleNamespace(success=True, message=""))
+
+        def fake_catch_up():
+            task.info_set("当前阶段", "点击偷窃确认")
+            return StealResult(False, "确认偷窃未生效（天赋特效药可能不足）")
+
+        problem_report.begin(task)
+        try:
+            ok = task._run_phases(
+                nav,
+                (
+                    ("地图采集", None, lambda: SimpleNamespace(success=True, message="采集完成")),
+                    (
+                        with_map_run.CATCH_UP_PHASE_NAME,
+                        with_map_run.STEAL_IN_MAP_RUN_KEY,
+                        fake_catch_up,
+                    ),
+                ),
+            )
+            problem = problem_report._current["problem"]
+            steps = list(problem_report._current["steps"])
+        finally:
+            problem_report._drop()
+            problem_report._reads.clear()
+
+        self.assertFalse(ok)
+        self.assertIsNotNone(problem)
+        self.assertEqual(with_map_run.STEAL_TASK_NAME, problem["task"])
+        self.assertIn("天赋特效药可能不足", problem["note"])
+        self.assertTrue(
+            str(task.info.get("状态", "")).startswith("偷窃部分流程未完成"),
+            task.info.get("状态"),
+        )
+        steal_steps = [s for s in steps if s["text"] in (with_map_run.CATCH_UP_PHASE_NAME, "点击偷窃确认")]
+        self.assertEqual(2, len(steal_steps))
+        self.assertTrue(all(s["task"] == with_map_run.STEAL_TASK_NAME for s in steal_steps))
+
+    def test_daily_batch_defers_catch_up_to_steal_child(self):
+        from src.tasks import DailyBatchTask as batch_module
+        from src.tasks import problem_report, run_report
+        from src.tasks.DailyBatchTask import (
+            MAP_CHILD_KEY,
+            STEAL_CHILD_KEY,
+            DailyBatchChild,
+            DailyBatchTask,
+        )
+        from src.tasks.MapCollectionTask import MapCollectionTask
+        from src.tasks.StealTask import StealTask
+
+        calls: list[str] = []
+
+        class _FakeMap(MapCollectionTask):
+            def __init__(self):
+                self.name = "每周跑图"
+                self.config = {with_map_run.STEAL_IN_MAP_RUN_KEY: True}
+                self.info = {}
+                self.done_already_note = ""
+
+            def info_clear(self):
+                self.info.clear()
+
+            def run(self):
+                calls.append(f"map:defer={bool(self.config.get(with_map_run.DEFER_CATCH_UP_KEY, False))}")
+                return True
+
+        class _FakeSteal(StealTask):
+            def __init__(self):
+                self.name = "每周偷窃"
+                self.config = {}
+                self.info = {}
+                self.done_already_note = ""
+
+            def info_clear(self):
+                self.info.clear()
+
+            def run(self):
+                calls.append(f"steal:along={bool(self.config.get(with_map_run.MAP_RUN_STEALS_KEY, False))}")
+                self.info["状态"] = "偷窃部分流程未完成：确认偷窃未生效（天赋特效药可能不足）。"
+                problem_report.note_problem(self, "fail", "确认偷窃未生效（天赋特效药可能不足）")
+                return False
+
+        map_task = _FakeMap()
+        steal_task = _FakeSteal()
+        batch = object.__new__(DailyBatchTask)
+        batch.name = "一键完成日常"
+        batch.child_tasks = (
+            DailyBatchChild(MAP_CHILD_KEY, MapCollectionTask),
+            DailyBatchChild(STEAL_CHILD_KEY, StealTask, weekly=True),
+        )
+        batch.config = {
+            "失败后继续": True,
+            MAP_CHILD_KEY: True,
+            STEAL_CHILD_KEY: True,
+        }
+        batch._executor = SimpleNamespace(
+            onetime_tasks=[map_task, steal_task],
+            trigger_tasks=[],
+            get_task_by_class=lambda cls: (
+                map_task
+                if issubclass(cls, MapCollectionTask)
+                else (steal_task if issubclass(cls, StealTask) else None)
+            ),
+            reset_scene=lambda check_enabled=False: None,
+        )
+        batch._enabled = True
+        batch._slot_ticks = None
+        batch._slot_settings = {}
+        batch._vote_over = lambda: False
+        batch.info = {}
+        batch.info_set = lambda key, val: batch.info.__setitem__(key, val)
+        batch.log_info = lambda *_a, **_k: None
+        batch.log_warning = lambda *_a, **_k: None
+        batch.log_error = lambda *_a, **_k: None
+        batch._sync_weekly_ticks = lambda _h: []
+        batch._recover_home = lambda _t: True
+        batch._game_closed = lambda: False
+        batch._finish_background_pvp = lambda _w: None
+        batch._maybe_close_game_after_failures = lambda: None
+        batch._maybe_shutdown_after_failures = lambda: None
+        batch._plan_close_clone = lambda **_k: None
+
+        fake_schedule = SimpleNamespace(
+            is_due=lambda _name: True,
+            last_run_ok=lambda _name: True,
+            delay_after_run=lambda *_a, **_k: None,
+        )
+        problem_report.begin(batch)
+        try:
+            with (
+                mock.patch.object(batch_module.game_process, "game_running", return_value=True),
+                mock.patch("src.tasks.scheduler.default_store", return_value=fake_schedule),
+                mock.patch("src.tasks.run_history.default_store", return_value=SimpleNamespace(last_run=lambda _n: None)),
+                mock.patch.object(run_report, "row_started"),
+                mock.patch.object(run_report, "row_ended"),
+                mock.patch.object(run_report, "add_note"),
+            ):
+                ok = batch._run_children(batch_module.RUN_MODE_ALL)
+            problem = problem_report._current["problem"]
+        finally:
+            problem_report._drop()
+            problem_report._reads.clear()
+
+        self.assertFalse(ok)
+        self.assertEqual(["map:defer=True", "steal:along=True"], calls)
+        self.assertEqual("每周跑图", batch.info["完成"])
+        self.assertEqual("偷窃", batch.info["失败"])
+        self.assertIsNotNone(problem)
+        self.assertEqual("每周偷窃", problem["task"])
 
 
 if __name__ == "__main__":

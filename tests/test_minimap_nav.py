@@ -272,7 +272,7 @@ class WalkTest(unittest.TestCase):
         game = Game(self.town, self.walk, start, seed=2)
         result = self.go(game, goal, locate=lambda name, near: None, arrived=lambda: False)
         self.assertFalse(result.arrived)
-        self.assertIn("认不出位置", result.reason)
+        self.assertIn("定位失败", result.reason)
 
     def test_walled_in_gives_up_with_where_it_stood(self):
         start, goal = self.trip(15)
@@ -284,7 +284,7 @@ class WalkTest(unittest.TestCase):
             [nav.Waypoint(*goal)], self.locate_with(game), game.hold, lambda: False, "town"
         )
         self.assertFalse(result.arrived)
-        self.assertIn("走不动", result.reason)
+        self.assertIn("受阻", result.reason)
         self.assertLess(len(game.presses), nav.PULSES_MAX)
 
     def test_planner_keeps_to_the_floor(self):

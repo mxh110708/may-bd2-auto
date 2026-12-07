@@ -211,7 +211,7 @@ class LegPickTest(unittest.TestCase):
         runner = self.runner(np.zeros((1080, 1920, 3), np.uint8))
         legs = map_walk.LEGS["从容自若的佣兵"]
         self.assertIsNone(runner._pick_leg(_target("从容自若的佣兵"), legs, runner._leg_locators(_target("从容自若的佣兵"), legs)))
-        self.assertIn("最像的分数", runner.task.logs[-1])
+        self.assertIn("最高匹配分数", runner.task.logs[-1])
 
 
 class _StepsRunner(StealRunner):
@@ -366,7 +366,7 @@ class DoorTest(unittest.TestCase):
         locate = runner._minimap_locate(locators[0])
         self.assertFalse(runner._walk_into_door(target, street, path, locate, locators[0], (guild, locators[1])))
         self.assertEqual([], runner.pushes)
-        self.assertTrue(runner._reach_why.startswith("门口认不出位置"))
+        self.assertTrue(runner._reach_why.startswith("门口定位失败"))
 
     def test_shop_place_is_not_trusted_the_timed_steps_go_to_its_door(self):
         # 罗戴夫's shop: nothing placed (loading/black here); the timed steps
