@@ -25,6 +25,7 @@ from src.interaction.BD2Interaction import BD2Interaction
 from src.process_feature import process_feature
 from src.ui.quest_theme import apply_app_font
 from src.ui.quest_ui import install_quest_ui
+from src.utils.keep_awake import install_clone_display_cap
 
 def runtime_version(project_file: Path | None = None) -> str:
     """Return the project version from pyproject.toml."""
@@ -56,6 +57,8 @@ install_quiet_scheduled_open()
 install_quest_ui()
 # Opening: ok's hidden old pages no longer slow the window down (Leo 2026-11-17).
 install_startup_speed()
+# 桌面分身: a run there no longer turns the player's monitor on (Leo 2026-12-07).
+install_clone_display_cap()
 
 DX11_OPTION = "Launch with DX11"
 
@@ -212,6 +215,7 @@ config = {
         ["src.tasks.EventRewardTask", "EventRewardTask"],
         ["src.tasks.CraftGearTask", "CraftGearTask"],
         ["src.tasks.DoomBookTask", "DoomBookTask"],
+        ["src.tasks.StealTask", "StealTask"],
         ["src.tasks.AffinityTalkTask", "AffinityTalkTask"],
         ["src.tasks.recovery", "ReturnHomeTask"],
         ["src.tasks.recovery", "FieldBattleEscapeTestTask"],

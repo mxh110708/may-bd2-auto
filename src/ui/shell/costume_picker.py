@@ -42,6 +42,7 @@ ELEMENTS = (
 )
 STARS = {"all": "全部", "5": "5★", "4": "4★", "3": "3★"}
 MAX_CHOSEN = 5  # Leo 2026-12-04 「想要服装最多5套」 (infinite_gacha.MAX_WANTED)
+POOL_STAR = 5  # the picker offers 5★ only
 
 
 class Entry:
@@ -370,19 +371,100 @@ class ChosenRow(QWidget):
         self.grid.invalidate()
 
 
+class MiniFaces(QAbstractButton):
+    """Many chosen costumes as small faces in rows (the 范围 on the page); a
+    click opens the picker.  Past ``rows`` rows the last face is 「+N」."""
+
+    SIZE = 40
+    GAP = 6
+
+    def __init__(self, on_click: Callable[[], None] | None = None, rows: int = 2, parent=None):
+        super().__init__(parent)
+        self.ids: list[str] = []
+        self.rows = rows
+        policy = self.sizePolicy()
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+        if on_click is not None:
+            self.setCursor(Qt.PointingHandCursor)
+            self.clicked.connect(on_click)
+
+    def show_ids(self, ids: list[str]) -> None:
+        known = by_id()
+        self.ids = [c for c in ids if c in known]
+        self.setToolTip(
+            "、".join(known[c].label for c in self.ids[:40])
+            + (" …" if len(self.ids) > 40 else "")
+        )
+        self.updateGeometry()
+        self.update()
+
+    def _per_row(self, width: int) -> int:
+        return max(1, (width + self.GAP) // (self.SIZE + self.GAP))
+
+    def _shown_rows(self, width: int) -> int:
+        per = self._per_row(width)
+        return min(self.rows, max(1, -(-len(self.ids) // per))) if self.ids else 0
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        rows = self._shown_rows(width)
+        return rows * self.SIZE + max(0, rows - 1) * self.GAP
+
+    def sizeHint(self):
+        from PySide6.QtCore import QSize
+
+        return QSize(8 * (self.SIZE + self.GAP), self.heightForWidth(8 * (self.SIZE + self.GAP)))
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        per = self._per_row(self.width())
+        room = per * self._shown_rows(self.width())
+        known = by_id()
+        shown = self.ids if len(self.ids) <= room else self.ids[: max(0, room - 1)]
+        for index, costume_id in enumerate(shown):
+            x, y = (index % per) * (self.SIZE + self.GAP), (index // per) * (self.SIZE + self.GAP)
+            entry = known[costume_id]
+            _face(
+                painter,
+                QRectF(x, y, self.SIZE, self.SIZE),
+                portrait(costume_id),
+                8,
+                False,
+                _back(entry.element),
+            )
+        if len(shown) < len(self.ids):
+            index = len(shown)
+            x, y = (index % per) * (self.SIZE + self.GAP), (index // per) * (self.SIZE + self.GAP)
+            rect = QRectF(x, y, self.SIZE, self.SIZE)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(theme.color("primary", 0.14))
+            painter.drawRoundedRect(rect, 8, 8)
+            font = QFont(painter.font())
+            font.setPixelSize(13)
+            painter.setFont(theme.strong(font, digits=True))
+            painter.setPen(theme.color("primary"))
+            painter.drawText(rect, Qt.AlignCenter, f"+{len(self.ids) - len(shown)}")
+
+
 class CostumePicker(QWidget):
     """The dialog's body; ``chosen`` holds the costumes as edited."""
 
-    def __init__(self, chosen: list[str], parent=None):
+    def __init__(self, chosen: list[str], parent=None, limit: int | None = MAX_CHOSEN):
         super().__init__(parent)
+        self.limit = limit
+        self.only_star = POOL_STAR
         self.saved = list(chosen)
-        self.chosen = [c for c in chosen if c in by_id()][:MAX_CHOSEN]
+        self.chosen = self._cut([c for c in chosen if self._keeps(c)])
         self.full_hint = False
         self.setMinimumWidth(820)
         column = vbox(self, (0, 0, 0, 0), 14)
 
         top = hbox(None, (0, 0, 0, 0), 12)
-        top.addWidget(Text("选择目标服装", "h2"))
+        top.addWidget(Text("选择目标服装" if limit is not None else "选择范围", "h2"))
         top.addStretch(1)
         column.addLayout(top)
 
@@ -397,11 +479,14 @@ class CostumePicker(QWidget):
         line = hbox(None, (0, 0, 0, 0), 8)
         self.count = Text("", "muted")
         line.addWidget(self.count, 1)
+        if limit is None:
+            line.addWidget(Button("全选这些", "ghost", "list-checks", size="sm", on_click=self.add_shown))
         line.addWidget(Button("清空", "ghost", "trash-2", size="sm", on_click=self.clear))
         line.addWidget(Button("还原", "ghost", "rotate-ccw", size="sm", on_click=self._reset))
         slots_column.addLayout(line)
-        self.row = ChosenRow(self.toggle, empty_slots=MAX_CHOSEN)
+        self.row = ChosenRow(self.toggle, empty_slots=limit or 0)
         slots_column.addWidget(self.row)
+        self.row.setVisible(limit is not None)
         column.addWidget(self.slots_box)
 
         filters = hbox(None, (0, 0, 0, 0), 10)
@@ -417,6 +502,7 @@ class CostumePicker(QWidget):
         self.stars = Segmented(list(STARS), "all", labels=STARS)
         self.stars.changed.connect(lambda _value: self._filter())
         filters.addWidget(self.stars)
+        self.stars.setVisible(self.only_star is None)
         self.elements = [ElementChip(key, icon, word, self._filter) for key, icon, word in ELEMENTS]
         for chip in self.elements:
             filters.addWidget(chip)
@@ -444,12 +530,31 @@ class CostumePicker(QWidget):
         column.addWidget(self.scroll, 1)
         self._show()
 
+    def _offered(self, costume_id: str) -> bool:
+        entry = by_id().get(costume_id)
+        return entry is not None and (self.only_star is None or entry.star == self.only_star)
+
+    def _keeps(self, costume_id: str) -> bool:
+        return self._offered(costume_id) if self.limit is None else costume_id in by_id()
+
+    def _cut(self, ids: list[str]) -> list[str]:
+        return ids if self.limit is None else ids[: self.limit]
+
+    def add_shown(self) -> None:
+        """「全选这些」: every costume the search and filters show now."""
+        for tile in self.tiles:
+            if tile.entry.id not in self.chosen and self._matches(tile.entry):
+                if self.limit is not None and len(self.chosen) >= self.limit:
+                    break
+                self.chosen.append(tile.entry.id)
+        self._show()
+
     def toggle(self, costume_id: str) -> None:
         if costume_id in self.chosen:
             self.chosen.remove(costume_id)
             self.full_hint = False
-        elif len(self.chosen) >= MAX_CHOSEN:
-            self.full_hint = True  # Leo 2026-12-04 「想要服装最多5套」
+        elif self.limit is not None and len(self.chosen) >= self.limit:
+            self.full_hint = True
         else:
             self.chosen.append(costume_id)
             self.full_hint = False
@@ -461,13 +566,18 @@ class CostumePicker(QWidget):
         self._show()
 
     def _reset(self) -> None:
-        self.chosen = [c for c in self.saved if c in by_id()][:MAX_CHOSEN]
+        self.chosen = self._cut([c for c in self.saved if self._keeps(c)])
         self.full_hint = False
         self._show()
 
     def _show(self) -> None:
         self.row.show_chosen(self.chosen)
-        if getattr(self, "full_hint", False):
+        if self.limit is None:
+            self.count.set_text(
+                tf("已选 {n} 套 · 点击服装加入或移出；命中指定数量范围服装时停止", n=len(self.chosen))
+            )
+            set_prop(self.count, "tone", "")
+        elif getattr(self, "full_hint", False):
             self.count.set_text(tf("最多选择 {max} 套：请先点击上方头像移除一套后再添加", max=MAX_CHOSEN))
             set_prop(self.count, "tone", "bad")
         else:
@@ -491,7 +601,7 @@ class CostumePicker(QWidget):
 
     def _build_grid(self) -> None:
         """Every costume of the list, once, by star."""
-        rows = entries()
+        rows = tuple(e for e in entries() if self.only_star is None or e.star == self.only_star)
         for star in sorted({e.star for e in rows}, reverse=True):
             group = QWidget()
             group_column = vbox(group, (0, 0, 0, 0), 0)
@@ -528,7 +638,7 @@ class CostumePicker(QWidget):
         self.none.setHidden(any(shown.values()))
 
 
-def pick_costumes(chosen: list[str], parent) -> list[str] | None:
+def pick_costumes(chosen: list[str], parent, limit: int | None = MAX_CHOSEN) -> list[str] | None:
     """Show the picker; the chosen costumes, or None if cancelled."""
     from qfluentwidgets import MessageBoxBase
 
@@ -536,7 +646,7 @@ def pick_costumes(chosen: list[str], parent) -> list[str] | None:
     # The dialog's blurred drop shadow re-rendered the whole dialog on every
     # scroll frame (about twice the cost of the tiles themselves, 2x screens).
     box.widget.setGraphicsEffect(None)
-    picker = CostumePicker(chosen, box)
+    picker = CostumePicker(chosen, box, limit=limit)
     # Inside Fluent's dialog the tool's style sheet doesn't reach: the 清空/
     # 还原 buttons and the star chips drew black on Windows (Leo's test copy
     # 2026-12-04).  Give the picker the tool's sheet itself.

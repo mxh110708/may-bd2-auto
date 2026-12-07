@@ -15,7 +15,7 @@ from src.ui.shell.guide_page import GuidePage, GuidePicture
 from src.ui.shell.sidebar import Sidebar
 
 CATALOG_ROOT = Path(__file__).resolve().parents[1] / "i18n"
-PICTURES = ("skills", "minimap_small", "minimap_big", "battle_button", "battle_dialog")
+PICTURES = ("skills", "battle_button", "battle_dialog")
 SOURCE = Path(guide_page.__file__).read_text(encoding="utf-8")
 
 
@@ -51,9 +51,9 @@ class GuidePageTest(unittest.TestCase):
     def test_guide_is_grouped_in_cards_start_first(self):
         page = GuidePage()
         cards = page.slides.cards
-        self.assertEqual(4, len(cards))
+        self.assertEqual(3, len(cards))
         self.assertIn("快速上手", cards[0].title.text())
-        self.assertEqual(["start", "map", "map", "map"], page._topic_of)
+        self.assertEqual(["start", "map", "map"], page._topic_of)
         page.close()
 
     def test_cards_turn_left_and_right_without_scrolling(self):
@@ -70,9 +70,9 @@ class GuidePageTest(unittest.TestCase):
         page._show_topic("map")
         self.assertEqual(1, page.slides.index)
         page.show_card(99)
-        self.assertEqual(3, page.slides.index)
+        self.assertEqual(2, page.slides.index)
         self.assertFalse(page.next.isEnabled())
-        self.assertEqual("4 / 4", page.count.text())
+        self.assertEqual("3 / 3", page.count.text())
         page.close()
 
     def test_every_picture_exists_and_loads(self):
@@ -111,11 +111,16 @@ class GuidePageTest(unittest.TestCase):
         missing = [text for text in texts if catalog.gettext(text) == text]
         self.assertEqual([], sorted(missing))
 
+    def test_no_minimap_card(self):
+        self.assertNotIn("保持小地图默认缩放", SOURCE)
+        self.assertNotIn("minimap_small", SOURCE)
+        self.assertIn("以下两项设置", SOURCE)
+
     def test_map_skills_card_says_where_the_cooking_skill_goes(self):
         line = "跑商需制作料理：请将「料理」技能放入右下角（任意组位均可）"
         self.assertIn(f'"{line}"', SOURCE)
         self.assertLess(SOURCE.index("天赋技能编排"), SOURCE.index(line))
-        self.assertLess(SOURCE.index(line), SOURCE.index("保持小地图默认缩放"))
+        self.assertLess(SOURCE.index(line), SOURCE.index("战场角色设置"))
         for lang in ("en_US",):
             with self.subTest(lang=lang):
                 catalog = gettext.translation("ok", CATALOG_ROOT, languages=[lang])

@@ -132,6 +132,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             # the daily items, before the long map run.
             "领取人气投票",
             "每周跑图",
+            "偷窃",
         ]
         from src.tasks.DailyBatchTask import DAILY_BATCH_CHILDREN
 

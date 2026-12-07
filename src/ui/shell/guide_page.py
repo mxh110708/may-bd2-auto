@@ -454,12 +454,12 @@ class GuidePage(Page):
     # ---------------------------------------------------------- 3 跑图
 
     def _step(self, number: int, title: str, important: bool = False):
-        """One of the three 跑图 settings, a card of its own."""
+        """One of the two 跑图 settings, a card of its own."""
         return self._category(
             "map",
             "map",
             title,
-            tf("跑图前请先在游戏内完成以下三项设置（{n}/3）", n=number),
+            tf("跑图前请先在游戏内完成以下两项设置（{n}/2）", n=number),
             "重要" if important else "",
             "must",
         )
@@ -483,23 +483,7 @@ class GuidePage(Page):
         row.addLayout(texts, 1)
         column.addLayout(row, 1)
 
-        column = self._step(2, "保持小地图默认缩放")
-        self._bullets(
-            column,
-            ("保持左上角小地图为默认尺寸，放大时点击旁边的「−」缩小",),
-        )
-        row = hbox(None, (0, 0, 0, 0), 14)
-        for name, label, tone in (
-            ("minimap_small", "✓ 默认小地图", "ok"),
-            ("minimap_big", "✗ 请勿放大", "bad"),
-        ):
-            box = vbox(None, (0, 0, 0, 0), 8)
-            box.addWidget(pill(label, tone), 0, Qt.AlignLeft)
-            box.addWidget(SlidePicture(name, 340), 1, Qt.AlignTop | Qt.AlignLeft)
-            row.addLayout(box, 1)
-        column.addLayout(row, 1)
-
-        column = self._step(3, "战场角色设置", important=True)
+        column = self._step(2, "战场角色设置", important=True)
         row = hbox(None, (0, 0, 0, 0), 18)
         left = vbox(None, (0, 0, 0, 0), 10)
         self._bullets(left, ("点击游戏画面底部中央的阵形设置按钮",))

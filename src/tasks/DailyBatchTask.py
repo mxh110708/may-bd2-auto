@@ -27,6 +27,8 @@ from src.tasks.QuickHuntTask import QuickHuntTask
 from src.tasks.RedemptionTowerTask import RedemptionTowerTask
 from src.tasks.RewardClaimTasks import MailRewardTask, MissionRewardTask, PassRewardTask, VoteRewardTask
 from src.tasks.run_history import day_start_ts
+from src.tasks.steal import with_map_run
+from src.tasks.StealTask import StealTask
 from src.tasks.task_notifications import (
     log_task_completion,
     suppress_task_completion_notifications,
@@ -161,6 +163,9 @@ GUILD_CHILD_KEY = "公会、小屋、酒馆"
 # DailyTask's 每日结算 steps, never run by the 公会签到 card (一键进行 does them).
 GUILD_SETTLE_STEPS = ("执行一键收菜", "执行游戏内容奖励")
 
+# 偷窃 rides right behind 每周跑图 (ordered_children).
+STEAL_CHILD_KEY = "偷窃"
+
 DAILY_BATCH_CHILDREN = (
     # Order (Leo 2026-12-03 「你没有抽抽乐 怎么强化分解低星装备」, then 「每日结算
     # 先好了 而且你怎么又把低星装备分解排在抽抽乐前面」): the 每日结算 card first
@@ -218,6 +223,7 @@ DAILY_BATCH_CHILDREN = (
     # ends at once when the home screen has no 人气投票 icon any more.
     DailyBatchChild("领取人气投票", VoteRewardTask),
     DailyBatchChild("每周跑图", MapCollectionTask),
+    DailyBatchChild(STEAL_CHILD_KEY, StealTask, weekly=True),
 )
 
 # 每周跑图 runs last by default; the player can move it to the front on 首页
@@ -235,12 +241,18 @@ MAP_FIRST_KEY = "每周跑图最先跑"
 
 
 def ordered_children(children, map_first: bool) -> tuple:
-    """``children`` with 每周跑图 moved to the front when ``map_first``."""
+    """``children`` with 每周跑图 moved to the front when ``map_first``; 偷窃
+    always right behind it."""
     children = tuple(children)
-    if not map_first:
+    pair = tuple(child for child in children if child.config_key == MAP_CHILD_KEY)
+    if pair:
+        pair += tuple(child for child in children if child.config_key == STEAL_CHILD_KEY)
+    rest = tuple(child for child in children if child not in pair)
+    if map_first:
+        return pair + rest
+    if not pair:
         return children
-    first = tuple(child for child in children if child.config_key == MAP_CHILD_KEY)
-    return first + tuple(child for child in children if child.config_key != MAP_CHILD_KEY)
+    return rest + pair
 
 
 class ChildBatchTask(BaseTask):
@@ -545,6 +557,16 @@ class ChildBatchTask(BaseTask):
                 run_report.finish(self._report_ended)
                 self._close_clone_if_planned()
 
+    def _map_run_steals(self) -> bool:
+        """每周跑图 runs in this batch with 跑图时顺便偷窃 on."""
+        if not any(child.config_key == MAP_CHILD_KEY for child in self.child_tasks):
+            return False
+        if not self._ticked(MAP_CHILD_KEY):
+            return False
+        task = self._child_task(MapCollectionTask)
+        own = (getattr(self, "_slot_settings", None) or {}).get(MAP_CHILD_KEY) or {}
+        return with_map_run.wanted(ChainMap(own, getattr(task, "config", None) or {}))
+
     def _ticked(self, key: str) -> bool:
         """This run does ``key``: the 定时启动 slot's own list, else the tick."""
         if key == VOTE_CHILD_KEY and self._vote_over():
@@ -795,6 +817,8 @@ class ChildBatchTask(BaseTask):
                     # right before: the battles' gear comes in between, all
                     # of it marked 「!」 as new too).
                     overlay[AFTER_GACHA_KEY] = GACHA_CHILD_KEY in self._gacha_finished
+                if child.task_class is StealTask:
+                    overlay[with_map_run.MAP_RUN_STEALS_KEY] = self._map_run_steals()
                 if child.config_key == GUILD_CHILD_KEY:
                     # The card is 公会签到 only, nothing on 每日结算 (Leo
                     # 2026-12-03 「不要跑在每日结算里面 因为他们是不同东西」).

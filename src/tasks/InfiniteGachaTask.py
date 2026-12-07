@@ -43,6 +43,11 @@ LABEL = "无限抽抽乐"
 WANTED_KEY = "想要的服装"
 MIN_UR_KEY = "最少UR数量"
 MAX_DRAWS_KEY = "最多重抽次数"
+POOL_KEY = "范围服装"
+POOL_MIN_KEY = "范围至少几张"
+MODE_KEY = "停止方式"
+MODE_WANTED = "指定服装"
+MODE_POOL = "范围"
 DEFAULT_MAX_DRAWS = 1000
 MAX_DRAWS_LIMIT = 9999
 
@@ -114,17 +119,38 @@ def min_ur(value) -> int:
     return max(0, min(gacha.CARD_COUNT, count))
 
 
-def wanted_costumes(value) -> tuple[str, ...]:
+def _costume_list(value) -> list[str]:
     if isinstance(value, str):
         value = [part for part in value.replace("，", ",").split(",")]
     if not isinstance(value, (list, tuple)):
-        return ()
+        return []
     seen: list[str] = []
     for item in value:
         item = str(item or "").strip()
         if item and item not in seen and item not in gacha.NOT_IN_POOL:
             seen.append(item)
-    return tuple(seen[: gacha.MAX_WANTED])
+    return seen
+
+
+def wanted_costumes(value) -> tuple[str, ...]:
+    return tuple(_costume_list(value)[: gacha.MAX_WANTED])
+
+
+def pool_costumes(value) -> tuple[str, ...]:
+    """The 范围: as many costumes as the player ticks (no five cap)."""
+    return tuple(_costume_list(value))
+
+
+def stop_mode(value) -> str:
+    return MODE_POOL if value == MODE_POOL else MODE_WANTED
+
+
+def pool_min(value) -> int:
+    try:
+        count = int(value)
+    except (TypeError, ValueError):
+        count = 0
+    return max(0, min(gacha.CARD_COUNT, count))
 
 
 def in_buy_box(x: float, y: float) -> bool:
@@ -233,6 +259,9 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
                 WANTED_KEY: [],
                 MIN_UR_KEY: 0,
                 MAX_DRAWS_KEY: DEFAULT_MAX_DRAWS,
+                POOL_KEY: [],
+                POOL_MIN_KEY: 0,
+                MODE_KEY: MODE_WANTED,
             }
         )
         self.config_description.update(
@@ -240,6 +269,9 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
                 WANTED_KEY: "在无限抽抽乐页勾选的目标服装；单次结果同时包含全部所选服装时停止。",
                 MIN_UR_KEY: "单次结果中至少包含指定数量的 UR（5★）时停止；设为 0 表示不限制 UR 数量。",
                 MAX_DRAWS_KEY: "达到设定的最大重抽次数后自动停止。",
+                POOL_KEY: "在无限抽抽乐页勾选的服装范围（数量不限）。",
+                POOL_MIN_KEY: "单次结果中至少命中多少件范围服装时停止；设为 0 表示不启用范围条件。",
+                MODE_KEY: "指定服装（最多 5 套全部命中）或范围（命中指定数量），二选一。",
             }
         )
         self.config_type.update({MAX_DRAWS_KEY: {"min": 1, "max": MAX_DRAWS_LIMIT, "step": 1}})
@@ -263,10 +295,15 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     # ---- settings -------------------------------------------------------
 
     def goal(self) -> gacha.Goal:
-        return gacha.Goal(
-            wanted_costumes(self.config.get(WANTED_KEY)),
-            min_ur(self.config.get(MIN_UR_KEY)),
-        )
+        ur = min_ur(self.config.get(MIN_UR_KEY))
+        if stop_mode(self.config.get(MODE_KEY)) == MODE_POOL:
+            return gacha.Goal(
+                (),
+                0,
+                pool_costumes(self.config.get(POOL_KEY)),
+                pool_min(self.config.get(POOL_MIN_KEY)),
+            )
+        return gacha.Goal(wanted_costumes(self.config.get(WANTED_KEY)), ur)
 
     # ---- reading --------------------------------------------------------
 
@@ -585,6 +622,8 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
             parts.append("、".join(gacha.costume_label(c) for c in goal.wanted))
         if goal.min_ur:
             parts.append(f"UR 至少 {goal.min_ur} 个")
+        if goal.pool_on:
+            parts.append(f"范围 {len(goal.pool)} 套里至少 {goal.pool_need} 个")
         return " + ".join(parts)
 
     def _relook(self, page: gacha.Page) -> list:
@@ -600,22 +639,37 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def _read_names(self, page: gacha.Page, verdict: gacha.Verdict, goal: gacha.Goal):
         """Each 「not sure」 card's name read off its detail; None when the
         result page did not come back (nothing more is pressed then)."""
-        found = list(verdict.found)
-        for index, f in enumerate(found):
-            if not f.maybe or not 0 <= f.card < len(page.cards):
-                continue
-            text = self._card_text(page, f.card)
-            if text is None:
-                return None
-            says = gacha.name_says(text, f.costume)
-            label = gacha.costume_label(f.costume)
-            word = {True: "匹配目标", False: "非目标服装"}.get(says, "无法确认")
-            self.log_info(f"{LABEL}：查看第 {f.card + 1} 个格位详情「{text}」，比对 {label}：{word}")
-            if says is True:
-                found[index] = replace(f, sure=True, maybe=False)
-            elif says is False:
-                found[index] = replace(f, maybe=False)
-        return gacha.verdict_of(found, verdict.ur, goal)
+        lists = [list(verdict.found), list(verdict.pool_found)]
+        read: dict[int, str] = {}
+        for which, found in enumerate(lists):
+            for index, f in enumerate(found):
+                if not f.maybe or not 0 <= f.card < len(page.cards):
+                    continue
+                if f.card not in read:
+                    text = self._card_text(page, f.card)
+                    if text is None:
+                        return None
+                    read[f.card] = text
+                text = read[f.card]
+                says = gacha.name_says(text, f.costume)
+                label = gacha.costume_label(f.costume)
+                word = {True: "匹配目标", False: "非目标服装"}.get(says, "无法确认")
+                self.log_info(f"{LABEL}：查看第 {f.card + 1} 个格位详情「{text}」，比对 {label}：{word}")
+                if says is False and which == 1:
+                    other = next(
+                        (c for c in goal.pool if c != f.costume and gacha.name_says(text, c) is True),
+                        "",
+                    )
+                    if other:
+                        named = gacha.costume_label(other)
+                        self.log_info(f"{LABEL}：第 {f.card + 1} 个格位属于范围服装 {named}，计入命中")
+                        found[index] = replace(f, costume=other, sure=True, maybe=False)
+                        continue
+                if says is True:
+                    found[index] = replace(f, sure=True, maybe=False)
+                elif says is False:
+                    found[index] = replace(f, maybe=False)
+        return gacha.verdict_of(lists[0], verdict.ur, goal, lists[1])
 
     def _card_text(self, page: gacha.Page, index: int) -> str | None:
         """Tap card ``index``, read its detail, close it.  "" when nothing
@@ -676,6 +730,8 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         line = f"第 {self.draws + 1} 次结果：UR {verdict.ur} 个（{page.stars_line()}）"
         if goal.wanted:
             line += f"，目标服装 {got}/{len(goal.wanted)}" if verdict.found else "，UR 数量不足，跳过服装匹配"
+        if goal.pool_on:
+            line += f"，范围 {verdict.pool_sure}/{goal.pool_need} 个"
         self.last_page_line = line
         self.info_set("上次结果", line)
         scores = self._scores_line(verdict)
@@ -685,12 +741,14 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def _scores_line(verdict: gacha.Verdict) -> str:
         """Each wanted costume's score, for a player's log (why confidence was low)."""
         parts = []
-        for f in verdict.found:
+        for f in verdict.found + tuple(
+            replace(f, costume=f"范围 {f.costume}") for f in verdict.pool_found
+        ):
             if f.card < 0:
                 parts.append(f"{f.costume} 最高 {f.score:.2f}")
                 continue
             if not f.strict:
-                parts.append(f"{f.costume} 第 {f.card + 1} 位 {f.score:.2f}（其余目标缺失，未复核）")
+                parts.append(f"{f.costume} 第 {f.card + 1} 位 {f.score:.2f}（条件不足，未复核）")
                 continue
             state = "确认" if f.sure else ("待确认" if f.maybe else "不匹配")
             rival = f"，次近 {f.runner_up} {f.runner_up_score:.2f}" if f.runner_up else ""
@@ -708,7 +766,8 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     def _stop_met(self, frame, page, verdict, goal) -> bool:
         self._save(frame)
         where = [
-            f"第 {f.card + 1} 位 {gacha.costume_label(f.costume)}" for f in verdict.found if f.sure
+            f"第 {f.card + 1} 位 {gacha.costume_label(f.costume)}"
+            for f in sorted(self._sure_cards(verdict).values(), key=lambda f: f.card)
         ]
         detail = f"UR {verdict.ur} 个" + (f"，{'、'.join(where)}" if where else "")
         message = f"无限抽抽乐已命中目标（共重抽 {self.draws} 次）：{detail}。请人工核对结果，如需购买请手动操作。"
@@ -717,11 +776,20 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
         player_call.call(self, message)
         return True
 
+    @staticmethod
+    def _sure_cards(verdict: gacha.Verdict) -> dict:
+        """Each sure card once (a card can be wanted and in the 范围)."""
+        cards = {}
+        for f in verdict.found + verdict.pool_found:
+            if f.sure and f.card >= 0:
+                cards.setdefault(f.card, f)
+        return cards
+
     def _stop_maybe(self, frame, verdict) -> bool:
         self._save(frame)
         close = [
             f"第 {f.card + 1} 位疑似 {gacha.costume_label(f.costume)}"
-            for f in verdict.found
+            for f in verdict.found + verdict.pool_found
             if f.maybe
         ]
         message = f"无限抽抽乐：{'、'.join(close)} 置信度不足，已暂停等待人工确认；如需继续请重新启动。"

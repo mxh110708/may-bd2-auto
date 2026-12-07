@@ -5206,3 +5206,69 @@ msgstr "Recommended to configure before starting Map Collection"
 
 msgid "保持左上角小地图为默认尺寸，放大时点击旁边的「−」缩小"
 msgstr "Keep the top-left minimap at default size; click \"−\" beside it if zoomed in"
+
+msgid "跑图前请先在游戏内完成以下两项设置（{n}/2）"
+msgstr "Complete these two in-game settings before farming ({n}/2)"
+
+msgid "至少"
+msgstr "At least"
+
+msgid "选范围"
+msgstr "Pick range"
+
+msgid "选择范围"
+msgstr "Choose range"
+
+msgid "全选这些"
+msgstr "Select shown"
+
+msgid "已选 {n} 套 · 点击服装加入或移出；命中指定数量范围服装时停止"
+msgstr "{n} picked · Click a costume to add or remove; stops when enough cards are from the range"
+
+msgid "指定服装"
+msgstr "Set costumes"
+
+msgid "最多 5 套，同时抽中全部所选服装时停止"
+msgstr "Up to 5; stops when all selected costumes appear"
+
+msgid "或"
+msgstr "or"
+
+msgid "范围"
+msgstr "Range"
+
+msgid "5★ 服装可任意多选，抽到其中指定数量即停"
+msgstr "Pick any number of 5★ costumes; stops at N cards from them"
+
+msgid "请选择范围服装与数量"
+msgstr "Choose a range and a count first"
+
+msgid "「{task}」没有开始：游戏停在「同意《棕色尘埃2》使用条款」的画面，等了 {minutes} 分钟没人同意。这要你本人同意，工具不会替你按，也不会按 Esc（这个画面按 Esc 游戏会直接关掉）。请在桌面分身里勾「全部同意」再按「开始游戏」，然后重新开始"
+msgstr "\"{task}\" did not start: the game is on the \"Agree to the Brown Dust 2 Terms of Service\" screen and nobody agreed within {minutes} minutes. Only you can agree; the tool will not press it for you, and will not press Esc either (Esc on this screen closes the game). On the Clone Desktop tick \"Agree to All\", press \"Start Game\", then start again"
+
+msgid "每周偷窃"
+msgstr "Weekly Steal"
+
+msgid "偷窃"
+msgstr "Steal"
+
+msgid "进剧情卡带找名单上的 NPC，按 F 后用每个会偷窃的角色各偷一次金币（每次花 4 个结晶，每周一次）。"
+msgstr "Goes into the story packs to the listed NPCs, presses F and steals Gold once with every character that can steal (4 crystals each time, once a week)."
+
+msgid "跑图时顺便偷窃"
+msgstr "Steal while farming maps"
+
+msgid "跑图到每章的城镇时顺便偷这章名单上的 NPC（每周一次，每次花 4 个结晶），跑完再去没顺路的章节补偷；开了以后一键日常里排在跑图后面的「偷窃」只补跑图没偷到的。"
+msgstr "When the map run reaches each chapter's town, it also steals from that chapter's listed NPCs (once a week, 4 crystals each time), then after the map run steals from the chapters it did not pass; with this on, Daily Run's 「Steal」 right after the map run only steals what the map run did not."
+
+msgid "跑图时会顺便偷窃，这里不另外跑"
+msgstr "Stealing is done during the map run, not separately here"
+
+msgid "跑图时已经顺便偷完，这里不另外跑"
+msgstr "Already stolen on the map run; not run again here"
+
+msgid "跑图没偷到的，这里补偷"
+msgstr "Stealing here what the map run did not get to"
+
+msgid "和跑图一起偷"
+msgstr "Steal along the map run"

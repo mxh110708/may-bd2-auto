@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.tasks import problem_report, run_report
-from src.tasks.DailyBatchTask import MAP_CHILD_KEY
+from src.tasks.DailyBatchTask import MAP_CHILD_KEY, STEAL_CHILD_KEY
 from src.tasks.BaseBD2Task import task_info_snapshot
 from src.tasks.map_trade import account_check
 from src.ui.shell import (
@@ -960,10 +960,24 @@ class GameSizeCard(Card):
         if self.controller.busy:
             return
         hwnd = self._live_hwnd()
-        due = self._watch.due(hwnd, self._live_size(), self._saved, self._idle(), time.monotonic())
+        due = self._watch.due(
+            hwnd,
+            self._live_size(),
+            self._saved,
+            self._idle(),
+            time.monotonic(),
+            fullscreen=self._fullscreen(hwnd),
+        )
         if due:
             self._watch.done(hwnd)
             self.controller.apply_saved_resolution(self._saved)
+
+    def _fullscreen(self, hwnd: int) -> bool:
+        if not hwnd or self._saved is None:
+            return False
+        from src.ui.manual_resolution import covers_monitor
+
+        return covers_monitor(hwnd)
 
     def set_status(self, status: str) -> None:
         self._message = status
@@ -1016,6 +1030,12 @@ class GameSizeCard(Card):
 # 停止 with nothing to see here (桌面分身, login wait): how long the
 # 「正在停止…」 button stays grey before it can be pressed again.
 STOP_GRACE_SECONDS = 20
+
+
+def _in_week_box(child) -> bool:
+    """The 本周任务 box takes the 周常, except 偷窃: its card sits right
+    behind 每周跑图 among today's; it is still done once a week."""
+    return bool(child.weekly) and child.key != STEAL_CHILD_KEY
 
 
 class HomePage(Page):
@@ -1312,10 +1332,10 @@ class HomePage(Page):
                     on_include=self._set_included,
                     on_move=self._move_map if child.key == MAP_CHILD_KEY else None,
                 )
-                (self.week_tiles if child.weekly else self.tiles).addWidget(tile)
+                (self.week_tiles if _in_week_box(child) else self.tiles).addWidget(tile)
                 self._tiles[child.key] = tile
             self._tile_keys = keys
-        has_week = any(child.weekly for child in children)
+        has_week = any(_in_week_box(child) for child in children)
         self.week_head.setVisible(has_week)
         self.week_box.setVisible(has_week)
         self.week_note.set_text(
@@ -1357,9 +1377,13 @@ class HomePage(Page):
         first = not data.map_first()
         if not data.set_map_first(first):
             return
-        cards = [tile for tile in self._tiles.values() if not tile.child.weekly]
+        cards = [tile for tile in self._tiles.values() if not _in_week_box(tile.child)]
         before = {card: card.pos() for card in cards}
         self.tiles.move_widget(tile, 0 if first else -1)
+        steal = self._tiles.get(STEAL_CHILD_KEY)
+        if steal is not None and steal in cards:
+            # 偷窃 rides right behind 每周跑图 (DailyBatchTask.ordered_children).
+            self.tiles.move_widget(steal, 1 if first else -1)
         # Lay out now (not on the next event) so the cards can be put back and slid.
         self.tiles.activate()
         batch = data.task_by_name(data.DAILY_BATCH)
