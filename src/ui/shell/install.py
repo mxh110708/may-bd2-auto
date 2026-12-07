@@ -94,9 +94,11 @@ class Shell(QObject):
         from src.ui.shell.report_page import ReportPage
         from src.ui.shell.settings import SettingsPage
         from src.ui.shell.sidebar import Sidebar
+        from src.ui.shell.skill_practice_page import SkillPracticePage
         from src.ui.shell.story_page import StoryPage
         from src.ui.shell.talos_page import TalosPage
         from src.ui.shell.task_page import TaskPage
+        from src.ui.shell.tools_page import ToolsPage
         from src.ui.shell.trade import TradePage
 
         self.window = window
@@ -115,9 +117,11 @@ class Shell(QObject):
         )
         self.pages.later("trade", TradePage)
         self.pages.later("map", MapPage)
+        self.pages.later("tools", lambda: ToolsPage(self.navigate))
         self.pages.later("story", StoryPage)
         self.pages.later("talos", TalosPage)
         self.pages.later("gacha", GachaPage)
+        self.pages.later("skill_practice", SkillPracticePage)
         self.pages.later("plugins", self._make_plugins_page)
         self.pages.later("settings", lambda: SettingsPage(window))
         self.sidebar = Sidebar(window)
@@ -226,6 +230,7 @@ class Shell(QObject):
         from src.ui.shell.lastnight_page import LastNightPage
         from src.ui.shell.page import Page
         from src.ui.shell.soul_page import SoulPage
+        from src.ui.shell.territory_defense_page import TerritoryDefensePage
         from src.ui.shell.territory_page import TerritoryPage
 
         stack = self.window.stackedWidget
@@ -234,6 +239,7 @@ class Shell(QObject):
             "lastnight": LastNightPage,
             "fishing": FishingPage,
             "territory": TerritoryPage,
+            "territorydefense": TerritoryDefensePage,
         }.get(feature.key)
         if page_type is not None:
             return page_type(parent=stack)
@@ -264,6 +270,12 @@ class Shell(QObject):
 
         if "plugins" in self.sidebar.items:
             self.sidebar.items["plugins"].set_badge("")
+        home = dict.get(self.pages, "home")
+        if home is not None and hasattr(home, "refresh_tools"):
+            home.refresh_tools()
+        tools = dict.get(self.pages, "tools")
+        if tools is not None and hasattr(tools, "refresh_tools"):
+            tools.refresh_tools()
         about = dict.get(self.pages, "about")
         if about is not None and hasattr(about, "_plugin_updates_available"):
             about._plugin_updates_available([])

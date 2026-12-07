@@ -74,6 +74,7 @@ class PluginManagerTest(unittest.TestCase):
                 ("lastnight", "末日配装", "book-open"),
                 ("fishing", "自动钓鱼", "droplet"),
                 ("territory", "领地助手", "castle"),
+                ("territorydefense", "领地保卫战", "shield"),
             ],
             [(feature.key, feature.title, feature.icon) for feature in SPEC.features],
         )
@@ -403,20 +404,21 @@ class PluginNavigationTest(unittest.TestCase):
             self.app.processEvents()
         self.assertEqual([], flashes)
         nav = sidebar.items["soul"]
-        self.assertIs(nav.parent(), sidebar)
-        self.assertTrue(nav.isVisible())
-        layout = sidebar.layout()
-        self.assertEqual(layout.indexOf(sidebar.items["gacha"]) + 1, layout.indexOf(nav))
+        self.assertTrue(sidebar.isAncestorOf(nav))
+        plugin_layout = sidebar.groups["plugin_tools"].body_layout
+        self.assertGreaterEqual(plugin_layout.indexOf(nav), 0)
         self.assertEqual(["soul"], sidebar._plugin_keys)
         sidebar.navigate.connect(sidebar.select)
         nav.click()
         self.assertEqual("soul", sidebar._selected)
+        self.assertEqual("tools", sidebar.active_rail())
+        self.assertTrue(nav.isVisible())
 
         sidebar.sync_plugin_items([])
         self.assertNotIn("soul", sidebar.items)
         self.assertIsNone(sidebar._selected)
         self.assertTrue(nav.isHidden())
-        self.assertEqual(-1, layout.indexOf(nav))
+        self.assertEqual(-1, plugin_layout.indexOf(nav))
 
     def test_shell_unmounts_current_plugin_page_and_navigates_to_plugins(self):
         from PySide6.QtCore import QObject
@@ -428,6 +430,7 @@ class PluginNavigationTest(unittest.TestCase):
         from src.ui.shell.nav_history import History
         from src.ui.shell.sidebar import Sidebar
         from src.ui.shell.soul_page import SoulPage
+        from src.ui.shell.territory_defense_page import TerritoryDefensePage
         from src.ui.shell.territory_page import TerritoryPage
         from src.utils import sidecar_client
 
@@ -458,7 +461,9 @@ class PluginNavigationTest(unittest.TestCase):
             page = shell.pages["soul"]
             shell.sync_plugins()
         for feature, page_type in zip(
-            SPEC.features, (SoulPage, LastNightPage, FishingPage, TerritoryPage), strict=True
+            SPEC.features,
+            (SoulPage, LastNightPage, FishingPage, TerritoryPage, TerritoryDefensePage),
+            strict=True,
         ):
             with self.subTest(feature=feature.key):
                 self.assertIsInstance(shell.pages[feature.key], page_type)

@@ -1,22 +1,24 @@
-"""Manage the optional .NET extension from the native shell."""
+"""Manage the optional .NET extension and per-plugin feature selection."""
 
 from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QFileDialog
 from qfluentwidgets import MessageBox
 
-from src.ui.shell.page import Page
+from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.widgets import (
     Alert,
     Bar,
     Button,
     Card,
+    CheckBox,
+    IconTile,
     Separator,
     Text,
     Toggle,
@@ -37,9 +39,10 @@ class _Download(QThread):
     progress = Signal(object, object)
     status = Signal(str)
 
-    def __init__(self, root: Path | None):
+    def __init__(self, root: Path | None, selected_features: Sequence[str] | None = None):
         super().__init__(QApplication.instance())
         self.root = root
+        self.selected_features = list(selected_features) if selected_features is not None else None
         self.cancel_event = threading.Event()
         self.error: Exception | None = None
 
@@ -59,14 +62,17 @@ class _Download(QThread):
             plugin_manager.stop_sidecar_if_loaded()
 
         try:
-            plugin_manager.download_and_install_plugin(
-                PLUGIN_ID,
+            kwargs = dict(
                 root=self.root,
                 progress_cb=self.progress.emit,
                 status_cb=self.status.emit,
                 cancel_event=self.cancel_event,
                 stop_cb=stop_before_install,
             )
+            all_keys = [f.key for f in plugin_manager.get_plugin_spec(PLUGIN_ID).features]
+            if self.selected_features is not None and list(self.selected_features) != all_keys:
+                kwargs["selected_features"] = self.selected_features
+            plugin_manager.download_and_install_plugin(PLUGIN_ID, **kwargs)
         except Exception as exc:
             self.error = exc
 
@@ -81,7 +87,7 @@ class PluginsPage(Page):
         parent=None,
     ):
         super().__init__(
-            "shellPlugins", "扩展插件", "按需安装可选扩展，日常主程序保持纯净无注入", parent
+            "shellPlugins", "扩展插件", "按需勾选安装与启停扩展功能，未选中功能不会激活", parent
         )
         self.root = root
         self.on_plugins_changed = on_plugins_changed
@@ -94,6 +100,7 @@ class PluginsPage(Page):
         alert_layout.addWidget(Text(spec.risk_notice, "body", alert, wrap=True))
         self.body.addWidget(alert)
 
+        # Card 1: Shared .NET 8 Runtime status & lifecycle
         card = Card(self.view)
         layout = vbox(card, (18, 16, 18, 16), 10)
         heading = hbox(spacing=8)
@@ -103,27 +110,21 @@ class PluginsPage(Page):
         heading.addWidget(self.status_badge)
         heading.addWidget(self.version)
         layout.addLayout(heading)
-        layout.addWidget(Text(spec.summary, "meta", card, wrap=True))
-        for feature in spec.features:
-            layout.addWidget(
-                Text(
-                    tf(
-                        "{name}：{description}",
-                        name=t(feature.title),
-                        description=t(feature.description),
-                    ),
-                    "body",
-                    card,
-                    wrap=True,
-                )
+        layout.addWidget(
+            Text(
+                "5 个扩展功能共享同一份独立 .NET 8 运行时（避免重复下载），下方可按需勾选安装或单独启停。",
+                "meta",
+                card,
+                wrap=True,
             )
+        )
         self.error_text = Text("", "meta", card, wrap=True)
         self.error_text.hide()
         layout.addWidget(self.error_text)
 
         controls = hbox(spacing=8)
         self.online_button = Button(
-            "在线安装", "primary", "download", parent=card, on_click=self._start_download
+            "安装所选插件", "primary", "download", parent=card, on_click=self._start_download
         )
         self.local_button = Button(
             "从本地压缩包安装", icon_name="folder-open", parent=card, on_click=self._install_local
@@ -137,7 +138,7 @@ class PluginsPage(Page):
         controls.addWidget(self.online_button)
         controls.addWidget(self.local_button)
         controls.addStretch(1)
-        controls.addWidget(Text("启用", "body", card))
+        controls.addWidget(Text("总开关", "body", card))
         controls.addWidget(self.enabled_toggle)
         controls.addWidget(self.uninstall_button)
         layout.addLayout(controls)
@@ -173,11 +174,70 @@ class PluginsPage(Page):
         self._feedback_timer.timeout.connect(self.feedback.hide)
         self.feedback.hide()
         self.body.addWidget(card)
+
+        # Card 2: Per-plugin feature selection (pre-install checkboxes + post-install toggles)
+        features_card = Card(self.view)
+        features_layout = vbox(features_card, (18, 16, 18, 16), 10)
+        f_head = hbox(spacing=8)
+        f_head.addWidget(Text("可选插件", "h2", features_card), 1)
+        self.select_all_button = Button(
+            "全选", "ghost", size="sm", parent=features_card, on_click=lambda: self._select_all(True)
+        )
+        self.clear_all_button = Button(
+            "清空", "ghost", size="sm", parent=features_card, on_click=lambda: self._select_all(False)
+        )
+        f_head.addWidget(self.select_all_button)
+        f_head.addWidget(self.clear_all_button)
+        features_layout.addLayout(f_head)
+        self.features_hint = Text("", "muted", features_card, wrap=True)
+        features_layout.addWidget(self.features_hint)
+
+        self.feature_checks: dict[str, CheckBox] = {}
+        self.feature_toggles: dict[str, Toggle] = {}
+        self.feature_pills: dict[str, Text] = {}
+        for index, feature in enumerate(spec.features):
+            if index > 0:
+                features_layout.addWidget(Separator(features_card))
+            row = hbox(spacing=10)
+            check = CheckBox("", True, features_card)
+            check.setFixedSize(26, 26)
+            check.setAccessibleName(t(feature.title))
+            check.toggled.connect(self._selection_changed)
+            self.feature_checks[feature.key] = check
+            row.addWidget(check, 0, Qt.AlignVCenter)
+            row.addWidget(IconTile(feature.icon, 32, 17, parent=features_card), 0, Qt.AlignVCenter)
+            info = vbox(None, (0, 0, 0, 0), 2)
+            info.addWidget(Text(feature.title, "h3", features_card))
+            info.addWidget(Text(feature.description, "muted", features_card, wrap=True))
+            row.addLayout(info, 1)
+            state_pill = pill("未安装")
+            self.feature_pills[feature.key] = state_pill
+            row.addWidget(state_pill, 0, Qt.AlignVCenter)
+            toggle = Toggle(False, features_card)
+            toggle.setAccessibleName(t(feature.title))
+            toggle.toggled.connect(lambda on, k=feature.key: self._set_feature_enabled(k, on))
+            self.feature_toggles[feature.key] = toggle
+            row.addWidget(toggle, 0, Qt.AlignVCenter)
+            features_layout.addLayout(row)
+
+        self.body.addWidget(features_card)
         self.body.addStretch(1)
+        self.refresh()
+
+    def selected_install_features(self) -> list[str]:
+        return [key for key, box in self.feature_checks.items() if box.isChecked()]
+
+    def _select_all(self, checked: bool) -> None:
+        for box in self.feature_checks.values():
+            box.set_checked_quietly(checked)
+        self.refresh()
+
+    def _selection_changed(self, _checked: bool) -> None:
         self.refresh()
 
     def refresh(self) -> None:
         status = plugin_manager.inspect_plugin(PLUGIN_ID, self.root)
+        enabled_keys = set(plugin_manager.enabled_feature_keys(PLUGIN_ID, self.root))
         if not status.installed:
             label, tone = "未安装", ""
         elif not status.healthy:
@@ -194,10 +254,45 @@ class PluginsPage(Page):
         version = status.version if status.version != "unknown" else ""
         self.version.set_text(f"v{version.lstrip('v')}" if version else "")
         self.version.setVisible(bool(version))
-        self.online_button.setText(t("检查更新" if status.installed else "在线安装"))
+
         idle = self._download is None
-        self.online_button.setEnabled(idle)
-        self.local_button.setEnabled(idle)
+        picked = self.selected_install_features()
+        if status.installed:
+            self.online_button.setText(t("检查更新"))
+            self.online_button.setEnabled(idle)
+            self.local_button.setEnabled(idle)
+            self.features_hint.set_text("可随时单独开启或关闭任意插件，关闭后将立即从首页与工具箱隐藏。")
+        else:
+            self.online_button.setText(
+                tf("安装所选插件 ({n})", n=len(picked)) if picked else t("请先勾选插件")
+            )
+            self.online_button.setEnabled(idle and bool(picked))
+            self.local_button.setEnabled(idle and bool(picked))
+            self.features_hint.set_text("安装前请勾选需要的功能，未勾选的插件不会激活或显示在界面中。")
+
+        self.select_all_button.setVisible(not status.installed)
+        self.clear_all_button.setVisible(not status.installed)
+        self.select_all_button.setEnabled(idle)
+        self.clear_all_button.setEnabled(idle)
+
+        for key, check in self.feature_checks.items():
+            check.setVisible(not status.installed)
+            check.setEnabled(idle)
+            toggle = self.feature_toggles[key]
+            toggle.setVisible(status.installed)
+            toggle.setEnabled(idle and status.installed and status.healthy and status.enabled)
+            is_on = status.installed and status.healthy and status.enabled and key in enabled_keys
+            toggle.set_checked_quietly(key in enabled_keys and status.installed and status.healthy)
+            state_pill = self.feature_pills[key]
+            if not status.installed:
+                set_pill(state_pill, "已选" if check.isChecked() else "未选", "ok" if check.isChecked() else None)
+            elif not status.healthy:
+                set_pill(state_pill, "异常", "warn")
+            elif is_on:
+                set_pill(state_pill, "已启用", "ok")
+            else:
+                set_pill(state_pill, "未启用")
+
         self.enabled_toggle.setEnabled(idle and status.installed and status.healthy)
         self.enabled_toggle.set_checked_quietly(status.enabled and status.healthy)
         self.auto_update_toggle.setEnabled(idle and status.installed and status.healthy)
@@ -222,7 +317,12 @@ class PluginsPage(Page):
     def _start_download(self) -> None:
         if self._download is not None:
             return
-        worker = self._download = _Download(self.root)
+        status = plugin_manager.inspect_plugin(PLUGIN_ID, self.root)
+        selected = None if status.installed else self.selected_install_features()
+        if selected is not None and not selected:
+            self._show_feedback("请至少勾选一个插件后再安装。")
+            return
+        worker = self._download = _Download(self.root, selected_features=selected)
         worker.progress.connect(self._update_progress)
         worker.status.connect(self._show_feedback)
         worker.finished.connect(self._download_finished)
@@ -261,6 +361,11 @@ class PluginsPage(Page):
                 self._show_feedback(tf("插件操作失败：{error}", error=t(str(error))))
 
     def _install_local(self) -> None:
+        status = plugin_manager.inspect_plugin(PLUGIN_ID, self.root)
+        selected = None if status.installed else self.selected_install_features()
+        if selected is not None and not selected:
+            self._show_feedback("请至少勾选一个插件后再安装。")
+            return
         path, _ = QFileDialog.getOpenFileName(
             self, t("从本地压缩包安装"), "", t("ZIP 压缩包 (*.zip)")
         )
@@ -271,9 +376,31 @@ class PluginsPage(Page):
                     Path(path),
                     root=self.root,
                     stop_cb=plugin_manager.stop_sidecar_if_loaded,
+                    selected_features=selected,
                 ),
                 "插件安装完成",
             )
+
+    def _set_feature_enabled(self, feature_key: str, enabled: bool) -> None:
+        if not enabled:
+            plugin_manager.stop_sidecar_if_loaded()
+        self._change_plugin(
+            lambda: plugin_manager.set_feature_enabled(PLUGIN_ID, feature_key, enabled, self.root),
+            "已启用插件功能" if enabled else "已关闭插件功能",
+        )
+        if not enabled and not plugin_manager.enabled_feature_keys(PLUGIN_ID, self.root):
+            box = MessageBox(
+                t("全部插件已关闭"),
+                t("已关闭所有扩展插件，是否同时卸载共享 .NET 8 运行时以释放磁盘空间？"),
+                self.window(),
+            )
+            box.yesButton.setText(t("卸载运行时"))
+            box.cancelButton.setText(t("仅保持关闭"))
+            shell_buttons(box)
+            if box.exec():
+                self._change_plugin(
+                    lambda: plugin_manager.uninstall_plugin(PLUGIN_ID, self.root), "插件已卸载"
+                )
 
     def _set_enabled(self, enabled: bool) -> None:
         self._change_plugin(

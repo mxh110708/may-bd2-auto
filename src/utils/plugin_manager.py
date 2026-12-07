@@ -10,7 +10,7 @@ import shutil
 import stat
 import threading
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
@@ -81,7 +81,7 @@ PLUGIN_CATALOG: dict[str, PluginSpec] = {
     DOTNET_SIDECAR_ID: PluginSpec(
         id=DOTNET_SIDECAR_ID,
         name="增强扩展引擎 (.NET 8 Sidecar)",
-        summary="独立自包含 .NET 8 扩展引擎，按需启用魂之盘、末日配装、自动钓鱼与领地助手。",
+        summary="独立自包含 .NET 8 扩展引擎，按需启用魂之盘、末日配装、自动钓鱼、领地助手与领地保卫战。",
         asset_name="may-bd2-auto-sidecar-win64.zip",
         sha256_asset_name="may-bd2-auto-sidecar-win64.zip.sha256",
         entry_rel="MayBD2Sidecar.exe",
@@ -102,6 +102,12 @@ PLUGIN_CATALOG: dict[str, PluginSpec] = {
                 "领地助手",
                 "castle",
                 "自动采矿、砍树、按配方或固定作物种植、料理与余量售卖",
+            ),
+            PluginFeature(
+                "territorydefense",
+                "领地保卫战",
+                "shield",
+                "自动推图、速刷首领、全图清野、刷野扫荡与满包自动分解/合成续刷",
             ),
         ),
         risk_notice=(
@@ -193,18 +199,74 @@ def inspect_plugin(plugin_id: str, root: Path | None = None) -> PluginStatus:
         )
 
 
+def _normalize_feature_keys(spec: PluginSpec, keys: Sequence[str] | None) -> list[str]:
+    valid = [feature.key for feature in spec.features]
+    if keys is None:
+        return valid
+    wanted = {str(key) for key in keys}
+    return [key for key in valid if key in wanted]
+
+
+def enabled_feature_keys(plugin_id: str, root: Path | None = None) -> list[str]:
+    spec = get_plugin_spec(plugin_id)
+    entry = load_plugin_state(root).get(plugin_id, {})
+    raw = entry.get("enabled_features")
+    if isinstance(raw, list):
+        return _normalize_feature_keys(spec, raw)
+    return [feature.key for feature in spec.features]
+
+
+def set_enabled_features(
+    plugin_id: str, feature_keys: Sequence[str], root: Path | None = None
+) -> PluginStatus:
+    spec = get_plugin_spec(plugin_id)
+    normalized = _normalize_feature_keys(spec, feature_keys)
+    with _lifecycle_lock:
+        state = load_plugin_state(root)
+        entry = state.setdefault(plugin_id, {})
+        entry["enabled_features"] = normalized
+        save_plugin_state(state, root)
+        return inspect_plugin(plugin_id, root)
+
+
+def set_feature_enabled(
+    plugin_id: str, feature_key: str, enabled: bool, root: Path | None = None
+) -> PluginStatus:
+    spec = get_plugin_spec(plugin_id)
+    valid = {feature.key for feature in spec.features}
+    if feature_key not in valid:
+        raise ValueError(f"未知插件功能：{feature_key!r}。")
+    with _lifecycle_lock:
+        current = enabled_feature_keys(plugin_id, root)
+        if enabled and feature_key not in current:
+            current.append(feature_key)
+        elif not enabled and feature_key in current:
+            current.remove(feature_key)
+        return set_enabled_features(plugin_id, current, root)
+
+
 def active_features(root: Path | None = None) -> list[PluginFeature]:
     features = []
     for spec in list_plugins():
         status = inspect_plugin(spec.id, root)
         if status.installed and status.healthy and status.enabled:
-            features.extend(spec.features)
+            allowed = set(enabled_feature_keys(spec.id, root))
+            features.extend(feature for feature in spec.features if feature.key in allowed)
     return features
 
 
-def _write_enabled(plugin_id: str, enabled: bool, root: Path | None = None) -> None:
+def _write_enabled(
+    plugin_id: str,
+    enabled: bool,
+    root: Path | None = None,
+    selected_features: Sequence[str] | None = None,
+) -> None:
+    spec = get_plugin_spec(plugin_id)
     state = load_plugin_state(root)
-    state.setdefault(plugin_id, {})["enabled"] = enabled
+    entry = state.setdefault(plugin_id, {})
+    entry["enabled"] = enabled
+    if selected_features is not None:
+        entry["enabled_features"] = _normalize_feature_keys(spec, selected_features)
     save_plugin_state(state, root)
 
 
@@ -284,6 +346,7 @@ def install_from_zip(
     expected_sha256: str | None = None,
     root: Path | None = None,
     stop_cb: Callable[[], None] | None = None,
+    selected_features: Sequence[str] | None = None,
 ) -> PluginStatus:
     spec = get_plugin_spec(plugin_id)
     if expected_sha256 is not None:
@@ -312,7 +375,7 @@ def install_from_zip(
             try:
                 source.rename(target)
                 try:
-                    _write_enabled(plugin_id, True, root)
+                    _write_enabled(plugin_id, True, root, selected_features=selected_features)
                 except Exception:
                     target.rename(source)
                     raise
@@ -489,6 +552,7 @@ def download_and_install_plugin(
     timeout: int = 30,
     root: Path | None = None,
     stop_cb: Callable[[], None] | None = None,
+    selected_features: Sequence[str] | None = None,
 ) -> PluginStatus:
     import requests
 
@@ -535,7 +599,14 @@ def download_and_install_plugin(
             if status_cb is not None:
                 status_cb("正在校验并安装插件…")
             _check_cancelled(cancel_event)
-            status = install_from_zip(plugin_id, zip_path, expected_sha256, root, stop_cb)
+            status = install_from_zip(
+                plugin_id,
+                zip_path,
+                expected_sha256,
+                root,
+                stop_cb,
+                selected_features=selected_features,
+            )
             if release.tag:
                 with _lifecycle_lock:
                     state = load_plugin_state(root)
@@ -572,5 +643,6 @@ def uninstall_plugin(
         entry["enabled"] = False
         entry.pop("auto_update", None)
         entry.pop("installed_tag", None)
+        entry.pop("enabled_features", None)
         save_plugin_state(state, root)
         return inspect_plugin(plugin_id, root)

@@ -1204,14 +1204,107 @@ class HomePage(Page):
         layout.addWidget(self.week_head)
         self.week_box, self.week_tiles = grid_container(148, 10, None, 112)
         layout.addWidget(self.week_box)
+
+        # Quick-launch section for enabled extension plugins & standalone tools
+        self.tools_head = QWidget()
+        tools_head = hbox(self.tools_head, (0, 6, 0, 0), 10)
+        tools_head.addWidget(Text("扩展插件与工具", "h2"))
+        tools_head.addWidget(Text("独立工具与已启用的扩展插件快捷入口", "muted"), 1)
+        tools_head.addWidget(
+            Button(
+                "工具总览",
+                "ghost",
+                size="sm",
+                on_click=lambda: self._navigate("tools"),
+            )
+        )
+        tools_head.addWidget(
+            Button(
+                "管理插件",
+                "ghost",
+                size="sm",
+                on_click=lambda: self._navigate("plugins"),
+            )
+        )
+        layout.addWidget(self.tools_head)
+        self.tools_box, self.tools_grid = grid_container(148, 10, None, 102)
+        layout.addWidget(self.tools_box)
+
         self.game_size = GameSizeCard()
         layout.addWidget(self.game_size)
         layout.addStretch(1)
         self._tile_keys: list[str] = []
         self._tiles: dict[str, BoardTile] = {}
+        self._tool_keys: list[str] = []
+        self._tool_tiles: dict[str, ClickableCard] = {}
         self._moving: QParallelAnimationGroup | None = None
         # (when, account id, progress): a switched account reads its own.
         self._map_cache: tuple[float, str, object] = (0.0, "", None)
+        self.refresh_tools()
+
+    def refresh_tools(self) -> None:
+        """Rebuild or refresh the 首页 「扩展插件与工具」 quick-launch tiles."""
+        from src.ui.shell.tools_page import VISION_TOOLS, ToolEntry, tool_live_state
+        from src.utils import plugin_manager
+
+        plugin_entries = [
+            ToolEntry(
+                key=feature.key,
+                title=feature.title,
+                icon=feature.icon,
+                description=feature.description,
+                source="plugin",
+                kind={
+                    "soul": "fight",
+                    "lastnight": "week",
+                    "fishing": "trade",
+                    "territory": "grow",
+                    "territorydefense": "fight",
+                }.get(feature.key, "plain"),
+            )
+            for feature in plugin_manager.active_features()
+        ]
+        entries: list[ToolEntry] = [*plugin_entries, *VISION_TOOLS]
+        if not plugin_entries:
+            entries.append(
+                ToolEntry("plugins", "安装扩展插件", "plug", "按需勾选安装扩展功能", "plugin", "plain")
+            )
+        keys = [entry.key for entry in entries]
+        if keys != self._tool_keys:
+            for tile in self._tool_tiles.values():
+                tile.setParent(None)
+                tile.deleteLater()
+            self._tool_tiles = {}
+            for entry in entries:
+                tile = ClickableCard(self.tools_box, on_click=lambda k=entry.key: self._navigate(k))
+                col = vbox(tile, (12, 11, 12, 10), 4)
+                top = hbox(None, (0, 0, 0, 0), 6)
+                icon_tile = IconTile(entry.icon, 28, 16, kind=entry.kind, parent=tile)
+                icon_tile.follow_hover(tile)
+                top.addWidget(icon_tile)
+                top.addStretch(1)
+                tag = Text("扩展插件" if entry.source == "plugin" else "纯视觉", "tag", tile)
+                top.addWidget(tag)
+                col.addLayout(top)
+                col.addSpacing(4)
+                col.addWidget(Text(entry.title, "h3", tile, elide=True))
+                state_text = Text("", "muted", tile, elide=True)
+                col.addWidget(state_text)
+                tile._tool_entry = entry
+                tile._state_text = state_text
+                self.tools_grid.addWidget(tile)
+                self._tool_tiles[entry.key] = tile
+            self._tool_keys = keys
+
+        for tile in self._tool_tiles.values():
+            entry = tile._tool_entry
+            if entry.key == "plugins":
+                tile._state_text.set_text("点击按需安装")
+                tile._state_text.set_role("muted")
+                continue
+            label, tone = tool_live_state(entry)
+            tile._state_text.set_text(label)
+            tile._state_text.set_role("ok" if tone == "ok" else "muted")
 
     def _refresh_idle(self) -> None:
         self.set_eyebrow("")
@@ -1221,6 +1314,7 @@ class HomePage(Page):
         )
         self.game_size.refresh()
         self.schedule_card.refresh()
+        self.refresh_tools()
         batch = data.task_by_name(data.DAILY_BATCH)
         data.sync_weekly_ticks(batch)
         children = data.batch_cards(batch)

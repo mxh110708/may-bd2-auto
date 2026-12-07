@@ -6025,3 +6025,684 @@ msgstr "Surplus sell keep threshold"
 
 msgid "已做 {cooked} / 可做 {cookable}"
 msgstr "Cooked {cooked} / Cookable {cookable}"
+
+msgid "独立自包含 .NET 8 扩展引擎，按需启用魂之盘、末日配装、自动钓鱼、领地助手与领地保卫战。"
+msgstr "Standalone .NET 8 extension engine for Soul Board, Last Night, Auto Fishing, Territory Helper, and Territory Defense."
+
+msgid "领地保卫战"
+msgstr "Territory Defense"
+
+msgid "自动推图、速刷首领、全图清野、刷野扫荡与满包自动分解/合成续刷"
+msgstr "Auto progression, boss rush, full clear, field farm, and bag-full auto dismantle/merge resume"
+
+msgid "自动推图、速刷首领、清野扫荡，支持满包自动分解或合成续刷"
+msgstr "Auto progression, boss rush, and field farming with bag-full auto dismantle or merge"
+
+msgid "自动推图"
+msgstr "Progression"
+
+msgid "速刷首领"
+msgstr "Boss Rush"
+
+msgid "全图清野"
+msgstr "Full Clear"
+
+msgid "刷野扫荡"
+msgstr "Field Farm"
+
+msgid "地狱5首领"
+msgstr "Hell 5 Boss"
+
+msgid "按当前进度自动推图（含地狱 3–5 阶段），必要时自动装配与升级。"
+msgstr "Automatically progresses through stages (including Hell 3-5) with auto-equip and upgrades as needed."
+
+msgid "直奔首领房间速刷首领，适合快速获取结晶与首领掉落。"
+msgstr "Rushes straight to the boss room for fast crystals and boss drops."
+
+msgid "先清理地图野怪再击败首领，兼顾图鉴、圣物与首领奖励。"
+msgstr "Clears field mobs before defeating the boss for collection, artifacts, and boss rewards."
+
+msgid "清理野外怪物并循环重开，支持开启自动寻宝按关卡补全圣物图鉴。"
+msgstr "Clears field mobs in a loop, with optional Auto Treasure Hunt to complete artifact collection."
+
+msgid "专攻地狱第 5 关首领（含技能预判与反卡顿走位），高效率刷取后期圣物。"
+msgstr "Targets Hell Stage 5 boss with skill prediction and anti-stall pathing for endgame artifacts."
+
+msgid "普通"
+msgstr "Normal"
+
+msgid "地狱"
+msgstr "Hell"
+
+msgid "保持当前角色"
+msgstr "Keep Current Character"
+
+msgid "角色 101"
+msgstr "Character 101"
+
+msgid "角色 102"
+msgstr "Character 102"
+
+msgid "保持游戏设置"
+msgstr "Keep Game Setting"
+
+msgid "全部拾取"
+msgstr "Loot All"
+
+msgid "仅拾取 1 星以上"
+msgstr "Loot 1-Star+ Only"
+
+msgid "仅拾取 2 星以上"
+msgstr "Loot 2-Star+ Only"
+
+msgid "5轮"
+msgstr "5 rounds"
+
+msgid "10轮"
+msgstr "10 rounds"
+
+msgid "20轮"
+msgstr "20 rounds"
+
+msgid "50轮"
+msgstr "50 rounds"
+
+msgid "100轮"
+msgstr "100 rounds"
+
+msgid "仅绕路清野"
+msgstr "Clear on Detour"
+
+msgid "总是清野"
+msgstr "Always Clear"
+
+msgid "不清野"
+msgstr "Skip Field"
+
+msgid "自动分解"
+msgstr "Auto Dismantle"
+
+msgid "自动合成"
+msgstr "Auto Merge"
+
+msgid "已就绪"
+msgstr "Ready"
+
+msgid "正在连接游戏"
+msgstr "Connecting to game"
+
+msgid "等待游戏状态同步"
+msgstr "Waiting for game state sync"
+
+msgid "正在启动"
+msgstr "Starting"
+
+msgid "请先进入领地保卫战界面"
+msgstr "Please enter the Territory Defense screen first"
+
+msgid "请先完成领地保卫战引导教程"
+msgstr "Please complete the Territory Defense tutorial first"
+
+msgid "圣物背包已满"
+msgstr "Artifact bag is full"
+
+msgid "背包已满（剩余均为受保护圣物）"
+msgstr "Bag full (only protected artifacts remain)"
+
+msgid "背包已满且结晶不足，无法继续合成"
+msgstr "Bag full and insufficient crystals to merge"
+
+msgid "开启自动清理后请至少勾选 1 星或 2 星"
+msgstr "Select at least 1-star or 2-star when auto-clean is enabled"
+
+msgid "正在准备进场"
+msgstr "Preparing entry"
+
+msgid "正在选择角色"
+msgstr "Selecting character"
+
+msgid "正在选择关卡"
+msgstr "Selecting stage"
+
+msgid "正在进入战斗"
+msgstr "Entering battle"
+
+msgid "关卡加载中"
+msgstr "Loading stage"
+
+msgid "正在升级技能"
+msgstr "Upgrading skills"
+
+msgid "正在装配圣物"
+msgstr "Equipping artifacts"
+
+msgid "正在强化圣物"
+msgstr "Upgrading artifacts"
+
+msgid "正在刷取体力套"
+msgstr "Farming stamina set"
+
+msgid "正在刷取地狱5配装"
+msgstr "Farming Hell 5 gear"
+
+msgid "直奔首领中"
+msgstr "Rushing boss"
+
+msgid "首领战中"
+msgstr "Fighting boss"
+
+msgid "清理野怪中"
+msgstr "Clearing mobs"
+
+msgid "闪避中"
+msgstr "Dodging"
+
+msgid "冲刺闪避"
+msgstr "Dash dodge"
+
+msgid "冲刺反击"
+msgstr "Dash lunge counter"
+
+msgid "无敌帧躲避"
+msgstr "Dash i-frame"
+
+msgid "冲刺赶路"
+msgstr "Dash sprint"
+
+msgid "脱离包围"
+msgstr "Uncrowding"
+
+msgid "脱困调整中"
+msgstr "Unsticking"
+
+msgid "施放技能 1"
+msgstr "Casting Skill 1"
+
+msgid "施放技能 2"
+msgstr "Casting Skill 2"
+
+msgid "施放技能 3"
+msgstr "Casting Skill 3"
+
+msgid "移动中"
+msgstr "Moving"
+
+msgid "拾取战利品"
+msgstr "Looting drops"
+
+msgid "等待首领演出"
+msgstr "Waiting for boss cutscene"
+
+msgid "收集掉落中"
+msgstr "Collecting drops"
+
+msgid "结算中"
+msgstr "Settling"
+
+msgid "重试关卡中"
+msgstr "Retrying stage"
+
+msgid "前往下一关"
+msgstr "Advancing to next stage"
+
+msgid "返回准备界面"
+msgstr "Returning to prep"
+
+msgid "切换关卡中"
+msgstr "Switching stage"
+
+msgid "重新开始扫荡"
+msgstr "Restarting farm"
+
+msgid "野怪已清完"
+msgstr "Field cleared"
+
+msgid "背包已满，退出清理"
+msgstr "Bag full, exiting to clean"
+
+msgid "自动分解圣物中"
+msgstr "Auto-dismantling artifacts"
+
+msgid "自动合成圣物中"
+msgstr "Auto-merging artifacts"
+
+msgid "领取奖励中"
+msgstr "Claiming rewards"
+
+msgid "清理完成，继续续刷"
+msgstr "Cleanup done, resuming"
+
+msgid "已达到设定轮次上限"
+msgstr "Round limit reached"
+
+msgid "全部关卡已通关"
+msgstr "All stages cleared"
+
+msgid "当前战力受阻，已停止推图"
+msgstr "Progression blocked, stopped"
+
+msgid "当前已解锁关卡的图鉴圣物已集齐"
+msgstr "All unlocked collection artifacts obtained"
+
+msgid "自动寻宝需先解锁困难难度（2-1）"
+msgstr "Treasure Hunt requires Hard difficulty (2-1) unlocked"
+
+msgid "连续战败次数达到上限，已停止"
+msgstr "Consecutive defeat limit reached, stopped"
+
+msgid "目标关卡尚未解锁"
+msgstr "Target stage is locked"
+
+msgid "进入战斗超时"
+msgstr "Battle entry timed out"
+
+msgid "自动清理超时"
+msgstr "Auto-clean timed out"
+
+msgid "模式设置无效"
+msgstr "Invalid mode setting"
+
+msgid "运行出现异常"
+msgstr "Runtime error"
+
+msgid "游戏控制权已释放"
+msgstr "Game control lease expired"
+
+msgid "{stage}（未解锁）"
+msgstr "{stage} (Locked)"
+
+msgid "开始战斗"
+msgstr "Start Battle"
+
+msgid "战斗进度"
+msgstr "Battle Progress"
+
+msgid "完成轮次"
+msgstr "Rounds"
+
+msgid "本次结晶"
+msgstr "Session Crystals"
+
+msgid "圣物背包"
+msgstr "Artifact Bag"
+
+msgid "生命/首领血量"
+msgstr "HP / Boss HP"
+
+msgid "当前提示"
+msgstr "Current Info"
+
+msgid "保卫战设置"
+msgstr "Defense Settings"
+
+msgid "运行模式"
+msgstr "Mode"
+
+msgid "自动寻宝（按 2-1 起补全圣物图鉴）"
+msgstr "Auto Treasure Hunt (collect artifacts from 2-1)"
+
+msgid "检测到尚未通关全部关卡，建议先使用「自动推图」通关后再进行速刷或扫荡。"
+msgstr "Not all stages are cleared yet; Progression mode is recommended before farming."
+
+msgid "目标关卡"
+msgstr "Target Stage"
+
+msgid "出战角色"
+msgstr "Character"
+
+msgid "最大轮次"
+msgstr "Max Rounds"
+
+msgid "推图清野策略"
+msgstr "Progression Field Clear"
+
+msgid "拾取与背包管理"
+msgstr "Loot & Bag Protection"
+
+msgid "拾取过滤"
+msgstr "Loot Filter"
+
+msgid "满包自动清理并续刷"
+msgstr "Auto-clean on full bag & resume"
+
+msgid "清理方式"
+msgstr "Cleanup Action"
+
+msgid "处理 1 星圣物"
+msgstr "Process 1-star artifacts"
+
+msgid "处理 2 星圣物"
+msgstr "Process 2-star artifacts"
+
+msgid "未开启自动清理时，圣物背包满将自动停止战斗以保护已有圣物。"
+msgstr "When auto-clean is off, battle stops automatically when the artifact bag is full."
+
+msgid "自动选择最高地狱5关卡"
+msgstr "Auto-select highest Boss 5 stage"
+
+msgid "自动选择合适关卡"
+msgstr "Auto-select stage"
+
+msgid "起始推图关卡"
+msgstr "Starting Stage"
+
+msgid "地狱5目标关卡"
+msgstr "Boss 5 Stage"
+
+msgid "合成 1 星圣物"
+msgstr "Merge 1-star artifacts"
+
+msgid "分解 1 星圣物"
+msgstr "Dismantle 1-star artifacts"
+
+msgid "合成 2 星圣物"
+msgstr "Merge 2-star artifacts"
+
+msgid "分解 2 星圣物"
+msgstr "Dismantle 2-star artifacts"
+
+msgid "请至少勾选 1 星或 2 星圣物，否则满包时无法自动清理。"
+msgstr "Select at least 1-star or 2-star artifacts for auto-cleanup."
+
+msgid "满包后优先按所选星级自动合成升星，保留已装备与受保护圣物。"
+msgstr "Automatically merges selected grades when full, keeping equipped and protected artifacts."
+
+msgid "满包后按所选星级自动分解为结晶并续刷，保留已装备与受保护圣物。"
+msgstr "Automatically dismantles selected grades into crystals and resumes, keeping equipped and protected artifacts."
+
+msgid "已解锁关卡圣物已集齐：{owned}/{expected}（总图鉴 {total}）"
+msgstr "Unlocked stage artifacts complete: {owned}/{expected} (total {total})"
+
+msgid "寻宝目标：{stage}（当前格 {have}/{tot}，总进度 {owned}/{all_tot}）"
+msgstr "Treasure target: {stage} (slot {have}/{tot}, total {owned}/{all_tot})"
+
+msgid "首领 {pct}%"
+msgstr "Boss {pct}%"
+
+msgid "角色 {pct}%"
+msgstr "HP {pct}%"
+
+msgid "技能练习"
+msgstr "Skill Practice"
+
+msgid "纯视觉自动练习 6 类天赋技能：野外技能同图批放并切换 1/2 章重置，砍价复用广场商人循环"
+msgstr "Pure-vision practice for 6 talent skills: batch field skills across Ch.1/2 safe zones and loop Ch.1 merchant bargain"
+
+msgid "开始练习"
+msgstr "Start Practice"
+
+msgid "全部清零"
+msgstr "Clear All"
+
+msgid "野外天赋技能（第 1、2 章安全区切图同图批放）"
+msgstr "Field Talent Skills (Ch.1/2 Safe Zone Batching)"
+
+msgid "勾选多项野外技能时，会在同一张安全区地图内依次施放后再切图重置，减少切图次数。"
+msgstr "When multiple field skills are set, all are cast on the same safe map before switching chapters to reset."
+
+msgid "商人天赋技能（第 1 章商人循环砍价）"
+msgstr "Merchant Talent Skill (Ch.1 Bargain Loop)"
+
+msgid "运行参数与安全说明"
+msgstr "Options & Safety Notice"
+
+msgid "野外技能施放间隔"
+msgstr "Field Skill Interval"
+
+msgid "使用前提：请提前解锁剧情第 1、2 章，并将待练野外技能放入右下角快捷技能栏（第 1–3 组任意格）。"
+msgstr "Prerequisite: Unlock Story Ch.1 & Ch.2 and place target field skills in bottom-right quick skill bars (Groups 1–3)."
+
+msgid "安全边界：本功能 100% 纯视觉执行，绝不自动购买天赋特效药，也不自动使用天赋书；药水不足或弹出付费提示时会自动停止。"
+msgstr "Safety: 100% pure-vision. Never buys Talent Pills or uses Talent Books; stops automatically if pills run out or a paid prompt appears."
+
+msgid "不练"
+msgstr "Off"
+
+msgid "清零"
+msgstr "Reset"
+
+msgid "尚未设置练习次数，请为至少一项技能设置目标次数后开始。"
+msgstr "No practice rounds set. Choose at least one skill count to begin."
+
+msgid "本次计划练习共 {total} 次：{detail}"
+msgstr "Planned {total} rounds total: {detail}"
+
+msgid "练习中"
+msgstr "Practicing"
+
+msgid "技能进度"
+msgstr "Skill Progress"
+
+msgid "切图次数"
+msgstr "Chapter Switches"
+
+msgid "已切图 {count} 次"
+msgstr "{count} switches"
+
+msgid "探查"
+msgstr "Search"
+
+msgid "飞奔"
+msgstr "Dash"
+
+msgid "疾速"
+msgstr "Swiftness"
+
+msgid "危险侦测"
+msgstr "Danger Detection"
+
+msgid "隐身"
+msgstr "Hide"
+
+msgid "砍价"
+msgstr "Bargain"
+
+msgid "在安全区施放探查天赋，切图后重置"
+msgstr "Cast Search in safe zone, switch chapter to reset"
+
+msgid "在安全区施放飞奔天赋，切图后重置"
+msgstr "Cast Dash in safe zone, switch chapter to reset"
+
+msgid "在安全区施放疾速天赋，切图后重置"
+msgstr "Cast Swiftness in safe zone, switch chapter to reset"
+
+msgid "在安全区施放危险侦测天赋，切图后重置"
+msgstr "Cast Danger Detection in safe zone, switch chapter to reset"
+
+msgid "在安全区施放隐身天赋，切图后重置"
+msgstr "Cast Hide in safe zone, switch chapter to reset"
+
+msgid "前往第 1 章商人循环砍价，不购买商品"
+msgstr "Loop Bargain at Ch.1 merchant without buying items"
+
+msgid "工具"
+msgstr "Tools"
+
+msgid "管理"
+msgstr "Manage"
+
+msgid "日常与报表"
+msgstr "Daily & Reports"
+
+msgid "独立工具与插件"
+msgstr "Tools & Plugins"
+
+msgid "插件与系统设置"
+msgstr "Plugins & Settings"
+
+msgid "日常任务"
+msgstr "Daily Tasks"
+
+msgid "工具总览"
+msgstr "Tools Overview"
+
+msgid "纯视觉工具"
+msgstr "Pure-Vision Tools"
+
+msgid "前往安装插件"
+msgstr "Install Plugins"
+
+msgid "扩展与环境"
+msgstr "Plugins & Environment"
+
+msgid "帮助与设置"
+msgstr "Help & Settings"
+
+msgid "独立纯视觉工具与按需启用的扩展插件集中入口"
+msgstr "Unified hub for standalone pure-vision tools and optional plugins"
+
+msgid "管理扩展插件"
+msgstr "Manage Plugins"
+
+msgid "管理插件"
+msgstr "Manage Plugins"
+
+msgid "点击打开 →"
+msgstr "Open →"
+
+msgid "纯视觉"
+msgstr "Pure Vision"
+
+msgid "扩展插件与工具"
+msgstr "Plugins & Tools"
+
+msgid "独立工具与已启用的扩展插件快捷入口"
+msgstr "Quick launch for standalone tools and enabled plugins"
+
+msgid "尚未启用任何扩展插件"
+msgstr "No extension plugins enabled yet"
+
+msgid "可前往「扩展插件」按需勾选安装魂之盘、末日配装、自动钓鱼、领地助手或领地保卫战。"
+msgstr "Open Extensions to selectively install Soul, Last Night, Fishing, Territory, or Territory Defense."
+
+msgid "前往扩展插件"
+msgstr "Open Extensions"
+
+msgid "安装扩展插件"
+msgstr "Install Plugins"
+
+msgid "按需勾选安装扩展功能"
+msgstr "Selectively install optional plugins"
+
+msgid "点击按需安装"
+msgstr "Click to install"
+
+msgid "暂无已启用项目"
+msgstr "No enabled items"
+
+msgid "分身运行中"
+msgstr "Running in Clone"
+
+msgid "分身已连接"
+msgstr "Connected in Clone"
+
+msgid "分身练习中"
+msgstr "Practicing in Clone"
+
+msgid "分身运行"
+msgstr "Run in Clone"
+
+msgid "在桌面分身中单独运行该任务"
+msgstr "Run this task alone in Desktop Clone"
+
+msgid "在桌面分身中启动并运行此扩展功能，实时进度与操作会同步回主桌面窗口"
+msgstr "Launch and run this extension inside Desktop Clone with live telemetry synced to this window"
+
+msgid "在桌面分身中启动并运行魂之盘，实时战况与暂停操作会同步回主桌面窗口"
+msgstr "Launch and run Soul inside Desktop Clone with live status synced to this window"
+
+msgid "读取游戏状态"
+msgstr "Read Game State"
+
+msgid "仅预连接游戏以读取已解锁海域列表、鱼饵与背包状态，不会开始钓鱼；直接点击「开始钓鱼」也会自动连接。"
+msgstr "Pre-connect to read unlocked fishing maps, bait, and bag state without starting automation. Clicking Start also auto-connects."
+
+msgid "仅预连接游戏以读取已解锁料理配方、固定作物列表与领地资源状态，不会开始自动化；直接点击「开始自动化」也会自动连接。"
+msgstr "Pre-connect to read unlocked recipes, crops, and territory resources without starting automation. Clicking Start also auto-connects."
+
+msgid "仅预连接游戏以读取已解锁关卡列表、图鉴寻宝与圣物背包状态，不会开始战斗；直接点击「开始战斗」也会自动连接。"
+msgstr "Pre-connect to read unlocked stages, treasure progress, and relic bag state without starting battle. Clicking Start also auto-connects."
+
+msgid "自动使用背包天赋书升星"
+msgstr "Auto-use owned Talent Books to rank up"
+
+msgid "经验满时自动消耗背包已有天赋书升星继续练习；书不足或出现购买/钻石提示立即取消，绝不自动购买"
+msgstr "Automatically uses owned Talent Books when EXP is full; immediately cancels if books are short or any purchase/diamond prompt appears."
+
+msgid "安全边界：本功能 100% 纯视觉执行，绝不自动购买天赋特效药或天赋书；药水不足或弹出付费/购买提示时立即停止。"
+msgstr "Safety boundary: 100% pure vision, never buys Talent Pills or Talent Books; stops immediately if pills run out or a paid/purchase prompt appears."
+
+msgid "按需勾选安装与启停扩展功能，未选中功能不会激活"
+msgstr "Selectively install and toggle optional plugins; unselected features stay inactive"
+
+msgid "5 个扩展功能共享同一份独立 .NET 8 运行时（避免重复下载），下方可按需勾选安装或单独启停。"
+msgstr "All 5 plugins share one self-contained .NET 8 runtime (no duplicate downloads). Select what to install or toggle below."
+
+msgid "总开关"
+msgstr "Master Switch"
+
+msgid "可选插件"
+msgstr "Optional Plugins"
+
+msgid "安装所选插件"
+msgstr "Install Selected Plugins"
+
+msgid "安装所选插件 ({n})"
+msgstr "Install Selected ({n})"
+
+msgid "请先勾选插件"
+msgstr "Select Plugins First"
+
+msgid "安装前请勾选需要的功能，未勾选的插件不会激活或显示在界面中。"
+msgstr "Select the plugins you want before installing. Unselected plugins stay inactive and hidden."
+
+msgid "可随时单独开启或关闭任意插件，关闭后将立即从首页与工具箱隐藏。"
+msgstr "Toggle any plugin on or off at any time; disabled plugins are immediately hidden from Home and Tools."
+
+msgid "已选"
+msgstr "Selected"
+
+msgid "未选"
+msgstr "Unselected"
+
+msgid "未启用"
+msgstr "Disabled"
+
+msgid "请至少勾选一个插件后再安装。"
+msgstr "Please select at least one plugin before installing."
+
+msgid "已启用插件功能"
+msgstr "Plugin feature enabled"
+
+msgid "已关闭插件功能"
+msgstr "Plugin feature disabled"
+
+msgid "全部插件已关闭"
+msgstr "All Plugins Disabled"
+
+msgid "已关闭所有扩展插件，是否同时卸载共享 .NET 8 运行时以释放磁盘空间？"
+msgstr "All extension plugins are now disabled. Uninstall the shared .NET 8 runtime to free disk space?"
+
+msgid "卸载运行时"
+msgstr "Uninstall Runtime"
+
+msgid "仅保持关闭"
+msgstr "Keep Disabled"
+
+msgid "清野折返无伤害超时，正在自动重开本关"
+msgstr "Field clearing stalled without damage; restarting stage"
+
+msgid "回刷安全关时清图"
+msgstr "Clear on Fallback Farm"
+
+msgid "备战第五关：正在第 3 关刷取耐力装"
+msgstr "Preparing for Boss 5: farming Set 7 stamina gear on Stage X-3"
+
+msgid "开荒回刷：正在安全关刷宝提升练度"
+msgstr "Progression farm: clearing safe stage for upgrades"
+
+msgid "自动升技能、换装强化并一路推至极难 3-5；暂未通关当前关时自动回刷安全关提升练度并阶段性复战。"
+msgstr "Auto-levels skills, equips & upgrades gear to Hell 3-5, and farms safe fallback stages when blocked."
+
+msgid "专攻地狱第 5 关首领（含八段冲锋轨迹预判与反卡顿走位），高效率刷取后期圣物。"
+msgstr "Dedicated Hell Boss 5 farm with 8-dash wall-slide prediction and anti-stall pathing."

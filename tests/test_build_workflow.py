@@ -318,7 +318,7 @@ class BuildWorkflowTest(unittest.TestCase):
             self.assertTrue(status.enabled)
             self.assertEqual("0.1.0", status.version)
             self.assertEqual(
-            ["soul", "lastnight", "fishing", "territory"],
+            ["soul", "lastnight", "fishing", "territory", "territorydefense"],
             [f.key for f in plugin_manager.active_features(root=out)],
         )
 

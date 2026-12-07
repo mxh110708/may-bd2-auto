@@ -65,6 +65,9 @@ jobs:
             tests.test_plugin_manager `
             tests.test_sidecar_client `
             tests.test_plugin_pages `
+            tests.test_territory_defense `
+            tests.test_skill_practice `
+            tests.test_stage2_refactor `
             tests.test_app_font `
             tests.test_ui_design_language `
             tests.test_translations `

@@ -112,7 +112,7 @@ class PluginPageTest(unittest.TestCase):
         self.assertTrue(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
         self.assertEqual("检查更新", page.online_button.text())
         self.assertEqual(
-            ["soul", "lastnight", "fishing", "territory"],
+            ["soul", "lastnight", "fishing", "territory", "territorydefense"],
             [f.key for f in plugin_manager.active_features(self.root)],
         )
         self.assertEqual(2, changed.call_count)
