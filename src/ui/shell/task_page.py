@@ -1,4 +1,4 @@
-"""任务设定: tasks on the left, the picked one's state and settings on the right."""
+"""日常编排 & single-task detail view: no nested double-sidebar."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from src.ui.shell.page import Page
 from src.ui.shell.widgets import (
     Button,
     Card,
+    IconLabel,
     IconTile,
     Inset,
     Separator,
@@ -27,13 +28,11 @@ from src.ui.shell.widgets import (
     vbox,
 )
 
-# Tasks whose settings live on their own page; the list only points there.
+# Tasks whose settings live on their own dedicated page.
 OWN_PAGES = {
-    "MapTradeTask": ("trade", "跑商", "采购清单、料理制作与每日出售策略均在此页设置"),
-    "MapCollectionTask": ("map", "跑图", "卡带选择与每次运行上限均在此页设置"),
+    "MapTradeTask": ("trade", "每日跑商", "采购清单、料理制作与每日出售策略均在此页设置"),
+    "MapCollectionTask": ("map", "每周跑图", "卡带选择与每次运行上限均在此页设置"),
 }
-# Settings of an OWN_PAGES task that are also changed right here (Leo
-# 2026-10-20: 跑图's 技能间隔 「任务设定里也要可以让用户调整」).
 OWN_PAGE_KEYS = {
     "MapCollectionTask": ("技能间隔秒数",),
 }
@@ -45,23 +44,16 @@ BORROWED_KEYS = {
 
 BATCH_OPTION_LABELS = {
     "失败后继续": "单项失败后继续执行后续任务",
-    # Leo 2026-10-25: players who auto-run on open never see the confirm
-    # window, so 关闭游戏 sits next to 关机 here too (same config key).
     "完成日常后关闭游戏": "完成后关闭游戏",
-    # Leo 2026-11-02 「让他选择」: close only with no failure, or always.
     "关闭游戏时机": "关闭时机",
-    # Leo 2026-11-08: a run in the 桌面分身 can end the clone too.
     "完成日常后关闭分身": "桌面分身完成后关闭分身",
     "关闭分身方式": "关闭分身方式",
-    # 什么时候关 above applies to it too (player 2026-11-29).
     "完成日常后自动关机": "完成后自动关机",
-    # No 「允许一键运行」 (player 2026-11-05, Leo 「直接移除他」): turned off,
-    # every press of 一键完成日常 ended at once with nothing run.
 }
 
 
 class TaskRow(QWidget):
-    """One task in the left list: icon, name, today's state."""
+    """One task row in the 日常编排 overview list: icon, name, today's state, arrow."""
 
     def __init__(self, key: str, icon_name: str, kind: str, name: str, on_click, parent=None):
         super().__init__(parent)
@@ -70,17 +62,18 @@ class TaskRow(QWidget):
         self._hover = motion.HoverFade(self, self.update)
         self._on_click = on_click
         self.setCursor(Qt.PointingHandCursor)
-        layout = hbox(self, (8, 6, 10, 6), 10)
-        self.tile = IconTile(icon_name, 26, 15, kind=kind)
+        layout = hbox(self, (10, 6, 10, 6), 10)
+        self.tile = IconTile(icon_name, 28, 15, kind=kind, parent=self)
         self.tile.follow_hover(self)
         layout.addWidget(self.tile)
-        self.name = Text(name, "h3", elide=True)
+        self.name = Text(name, "h3", self, elide=True)
         layout.addWidget(self.name, 1)
-        self.mark = StateIcon("done", 13)
-        self.state = Text("", "muted")
+        self.mark = StateIcon("done", 13, self)
+        self.state = Text("", "muted", self)
         layout.addWidget(self.mark)
         layout.addWidget(self.state)
-        self.setFixedHeight(40)
+        layout.addWidget(IconLabel("chevron-right", 14, "ink3", parent=self))
+        self.setFixedHeight(42)
 
     def set_selected(self, selected: bool) -> None:
         if selected != self._selected:
@@ -148,7 +141,7 @@ class _Item:
 
 
 class TaskPage(Page):
-    """Master-detail page over a batch's children, or over a plain task list."""
+    """Full-width 日常编排 overview or single-task detail view (driven by Layer-2 sidebar)."""
 
     interval = 2000
 
@@ -161,16 +154,19 @@ class TaskPage(Page):
         navigate=None,
     ):
         super().__init__(object_name, title)
+        self._overview_title = title
         self._navigate = navigate
         self.batch_name = batch_name
         self.weekly = weekly
-        self._weekly_names: set[str] = set()  # 周常 inside 一键日常
+        self._weekly_names: set[str] = set()
+        self._mode: str = "overview"  # "overview" or "detail"
         self._selected: str | None = None
         self._rows: dict[str, TaskRow] = {}
         self._row_keys: list = []
         self._detail_key = None
-        self._focus_part: str | None = None  # 每日结算 item a walk-through asked for
+        self._focus_part: str | None = None
         self._part_forms: dict[str, ConfigForm] = {}
+        self._options_built = False
 
         if batch_name:
             self.start_button = self.add_action(
@@ -183,32 +179,29 @@ class TaskPage(Page):
                 t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
             )
             self.clone_batch_button.setVisible(clone_flow.available())
-            self.more_button = self.add_action(
-                Button("", "icon", "ellipsis", on_click=self._toggle_options)
-            )
-            self.more_button.setToolTip(data.tr("批量运行选项"))
-            self.options = Card()
-            self.options.hide()
-            self.body.addWidget(self.options)
-            self._options_built = False
 
-        columns = hbox(None, (0, 0, 0, 0), 16)
-        self.list_card = Card()
-        self.list_card.setFixedWidth(312)
-        self.list_layout = vbox(self.list_card, (10, 12, 10, 12), 2)
-        self.list_card.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
-        left = vbox(None, (0, 0, 0, 0), 0)
-        left.addWidget(self.list_card)
-        left.addStretch(1)
-        columns.addLayout(left)
-        self.detail = Card()
+        # ---- Overview mode (日常编排: batch options + full-width task execution list) ----
+        self.overview_view = QWidget(self.view)
+        overview_layout = vbox(self.overview_view, (0, 0, 0, 0), 16)
+        self.options = Card(self.overview_view)
+        self.options.hide()
+        overview_layout.addWidget(self.options)
+
+        self.list_card = Card(self.overview_view)
+        self.list_layout = vbox(self.list_card, (12, 14, 12, 14), 2)
+        self.list_card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        overview_layout.addWidget(self.list_card)
+        self.body.addWidget(self.overview_view)
+
+        # ---- Detail mode (single concrete task full-width settings) ----
+        self.detail_view = QWidget(self.view)
+        detail_wrap = vbox(self.detail_view, (0, 0, 0, 0), 14)
+        self.detail = Card(self.detail_view)
         self.detail_layout = vbox(self.detail, (22, 20, 22, 20), 16)
-        self.detail.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
-        right = vbox(None, (0, 0, 0, 0), 0)
-        right.addWidget(self.detail)
-        right.addStretch(1)
-        columns.addLayout(right, 1)
-        self.body.addLayout(columns)
+        self.detail.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        detail_wrap.addWidget(self.detail)
+        self.detail_view.hide()
+        self.body.addWidget(self.detail_view)
         self.body.addStretch(1)
 
     # ---------------------------------------------------------------- data
@@ -242,41 +235,72 @@ class TaskPage(Page):
             return data.child_record(item.child) or {}
         return data.last_run(item.name) or {}
 
+    def show_overview(self) -> None:
+        self._mode = "overview"
+        self.overview_view.show()
+        self.detail_view.hide()
+        self.set_title(self._overview_title)
+        if self.batch_name:
+            self.start_button.show()
+            self.clone_batch_button.setVisible(clone_flow.available())
+        self.refresh()
+
     def select(self, key: str | None) -> None:
         if key in data.SETTLE_PARTS:
-            # A 每日结算 item: its card, with that item's settings in front.
             self._focus_part = key
             key = data.SETTLE_KEY
         self._selected = key
+        self._mode = "detail"
+        self.overview_view.hide()
+        self.detail_view.show()
+        if self.batch_name:
+            self.start_button.hide()
+            self.clone_batch_button.hide()
         self.refresh()
         form = self._part_forms.get(self._focus_part or "")
         if key == data.SETTLE_KEY and form is not None:
             self.form = form
 
+    def _row_clicked(self, key: str) -> None:
+        if self._navigate is not None:
+            if key == "跑商":
+                self._navigate("trade")
+                return
+            if key == "每周跑图":
+                self._navigate("map")
+                return
+            self._navigate(f"task:{key}")
+            return
+        self.select(key)
+
     # ---------------------------------------------------------------- refresh
+
+    def _ensure_options_card(self) -> None:
+        if not self.batch_name:
+            return
+        batch = self.batch()
+        if batch is None:
+            self.options.hide()
+            return
+        if not self._options_built:
+            keys = [key for key in BATCH_OPTION_LABELS if key in batch.config]
+            if not keys:
+                self.options.hide()
+                return
+            column = vbox(self.options, (20, 16, 20, 16), 12)
+            column.addWidget(Text("批量运行选项", "h3", self.options))
+            self._options_form = ConfigForm(batch, keys=keys, labels=BATCH_OPTION_LABELS)
+            column.addWidget(self._options_form)
+            self._options_built = True
+        else:
+            self._options_form.sync()
+        self.options.show()
 
     def refresh(self) -> None:
         items = self.items()
         included = [item for item in items if item.included]
         batch = self.batch()
-        if self.batch_name:
-            done = sum(1 for item in included if self._done(item))
-            self.set_sub(
-                tf(
-                    "一键运行将按左侧顺序执行 {n} 项 · 本周已完成 {done} 项"
-                    if self.weekly
-                    else "一键运行将按左侧顺序执行 {n} 项 · 今日已完成 {done} 项",
-                    n=len(included),
-                    done=done,
-                )
-            )
-            self.start_button.setEnabled(actions.can_start() and batch is not None)
-            self.clone_batch_button.setVisible(clone_flow.available())
-            self.clone_batch_button.setEnabled(
-                actions.can_start() and batch is not None and not clone_flow.busy_in_clone()
-            )
-        else:
-            self.set_sub("选择任务并完成配置后点击开始")
+
         keys = [(item.key, item.included) for item in items]
         if keys != self._row_keys:
             self._build_list(items)
@@ -287,7 +311,7 @@ class TaskPage(Page):
             row = self._rows.get(item.key)
             if row is None:
                 continue
-            row.set_selected(item.key == self._selected)
+            row.set_selected(item.key == self._selected and self._mode == "detail")
             weekly = self.weekly or item.name in self._weekly_names
             if self._done(item):
                 record = self._record(item)
@@ -299,10 +323,38 @@ class TaskPage(Page):
                 row.set_state("off", "已跳过")
             else:
                 row.set_state("wait", "本周未完成" if weekly else "未完成")
+
+        if self._mode == "overview":
+            self._ensure_options_card()
+            self.set_title(self._overview_title)
+            if self.batch_name:
+                done = sum(1 for item in included if self._done(item))
+                self.set_sub(
+                    tf(
+                        "一键运行将按下方顺序执行 {n} 项 · 本周已完成 {done} 项"
+                        if self.weekly
+                        else "一键运行将按下方顺序执行 {n} 项 · 今日已完成 {done} 项",
+                        n=len(included),
+                        done=done,
+                    )
+                )
+                self.start_button.show()
+                self.start_button.setEnabled(actions.can_start() and batch is not None)
+                self.clone_batch_button.setVisible(clone_flow.available())
+                self.clone_batch_button.setEnabled(
+                    actions.can_start() and batch is not None and not clone_flow.busy_in_clone()
+                )
+            else:
+                self.set_sub("选择任务并完成配置后点击开始")
+            return
+
         selected = next((item for item in items if item.key == self._selected), None)
         if selected is not None and selected.key != self._detail_key:
             self._build_detail(selected)
         if selected is not None:
+            self.set_title(selected.name)
+            weekly = self.weekly or selected.name in self._weekly_names
+            self.set_sub("每周任务详细设置" if weekly else "每日任务详细设置")
             self._refresh_detail(selected)
 
     def _build_list(self, items: list[_Item]) -> None:
@@ -310,23 +362,23 @@ class TaskPage(Page):
         self._rows = {}
         if self.batch_name:
             head = hbox(None, (8, 0, 8, 6), 6)
-            head.addWidget(Text("执行顺序", "eyebrow"), 1)
+            head.addWidget(Text("执行顺序（点击任意项进入详细设置）", "eyebrow", self.list_card), 1)
             self.list_layout.addLayout(head)
         for item in [item for item in items if item.included is not False]:
             self._add_row(item)
         excluded = [item for item in items if item.included is False]
         if excluded:
             self.list_layout.addSpacing(8)
-            self.list_layout.addWidget(Separator())
+            self.list_layout.addWidget(Separator(self.list_card))
             self.list_layout.addSpacing(4)
-            label = Text("未加入一键日常", "eyebrow")
+            label = Text("未加入一键日常", "eyebrow", self.list_card)
             label.setContentsMargins(8, 4, 8, 4)
             self.list_layout.addWidget(label)
             for item in excluded:
                 self._add_row(item)
 
     def _add_row(self, item: _Item) -> None:
-        row = TaskRow(item.key, item.icon, item.kind, item.name, self.select)
+        row = TaskRow(item.key, item.icon, item.kind, item.name, self._row_clicked, self.list_card)
         self.list_layout.addWidget(row)
         self._rows[item.key] = row
 
@@ -338,20 +390,22 @@ class TaskPage(Page):
         self._part_forms = {}
         task = item.task
         head = hbox(None, (0, 0, 0, 0), 14)
-        head.addWidget(IconTile(item.icon, 46, 24, kind=item.kind), 0, Qt.AlignTop)
+        head.addWidget(IconTile(item.icon, 46, 24, kind=item.kind, parent=self.detail), 0, Qt.AlignTop)
         titles = vbox(None, (0, 0, 0, 0), 3)
-        titles.addWidget(Text(item.name, "h2"))
+        titles.addWidget(Text(item.name, "h2", self.detail))
         description = SETTLE_TEXT if item.parts else str(getattr(task, "description", "") or "")
         if description:
-            titles.addWidget(Text(description, "sub", wrap=True))
+            titles.addWidget(Text(description, "sub", self.detail, wrap=True))
         head.addLayout(titles, 1)
         run_buttons = hbox(None, (0, 0, 0, 0), 8)
         self.run_one = Button(
             "开始" if item.included is None else "单独运行",
-            "secondary",
+            "primary",
             "play",
+            parent=self.detail,
             on_click=(
-                (lambda i=item: self._start_parts(i)) if item.parts
+                (lambda i=item: self._start_parts(i))
+                if item.parts
                 else (lambda t=task: self._start_one(t))
             ),
         )
@@ -360,8 +414,10 @@ class TaskPage(Page):
             "分身运行",
             "secondary",
             "monitor",
+            parent=self.detail,
             on_click=(
-                (lambda i=item: self._start_parts_in_clone(i)) if item.parts
+                (lambda i=item: self._start_parts_in_clone(i))
+                if item.parts
                 else (lambda t=task: self._start_one_in_clone(t))
             ),
         )
@@ -371,24 +427,23 @@ class TaskPage(Page):
         head.addLayout(run_buttons, 0)
         self.detail_layout.addLayout(head)
 
-        stats = Inset()
+        stats = Inset(self.detail)
         stats_row = hbox(stats, (16, 12, 16, 12), 24)
         first = vbox(None, (0, 0, 0, 0), 4)
         weekly = self.weekly or item.name in self._weekly_names
-        first.addWidget(Text("本周" if weekly else "今天", "muted"))
-        self.stat_state = Text("", "h3")
+        first.addWidget(Text("本周" if weekly else "今天", "muted", stats))
+        self.stat_state = Text("", "h3", stats)
         first.addWidget(self.stat_state)
         stats_row.addLayout(first, 1)
         second = vbox(None, (0, 0, 0, 0), 4)
-        second.addWidget(Text("上次用时", "muted"))
-        self.stat_time = Text("", "h3")
+        second.addWidget(Text("上次用时", "muted", stats))
+        self.stat_time = Text("", "h3", stats)
         second.addWidget(self.stat_time)
         stats_row.addLayout(second, 1)
         third = vbox(None, (0, 0, 0, 0), 4)
-        third.addWidget(Text("最近 7 天", "muted"))
-        self.stat_week = WeekDots()
-        # The dots sit on the values' line, not lower (2026-10-22 check).
-        dots = QWidget()
+        third.addWidget(Text("最近 7 天", "muted", stats))
+        self.stat_week = WeekDots(stats)
+        dots = QWidget(stats)
         dots.setFixedHeight(self.stat_state.sizeHint().height())
         hbox(dots).addWidget(self.stat_week, 0, Qt.AlignLeft | Qt.AlignVCenter)
         third.addWidget(dots)
@@ -399,13 +454,13 @@ class TaskPage(Page):
 
         self.include_toggle = None
         if item.included is not None:
-            include = Inset()
+            include = Inset(self.detail)
             include_row = hbox(include, (16, 10, 16, 10), 12)
             texts = vbox(None, (0, 0, 0, 0), 2)
-            texts.addWidget(Text(tf("加入{batch}", batch=t(self.batch_name)), "h3"))
-            texts.addWidget(Text("关闭后仅可在此处单独运行", "muted"))
+            texts.addWidget(Text(tf("加入{batch}", batch=t(self.batch_name)), "h3", include))
+            texts.addWidget(Text("关闭后仅可在此处单独运行", "muted", include))
             include_row.addLayout(texts, 1)
-            self.include_toggle = Toggle(bool(item.included))
+            self.include_toggle = Toggle(bool(item.included), include)
             self.include_toggle.toggled.connect(
                 lambda on, key=item.key: self._set_included(key, on)
             )
@@ -418,17 +473,18 @@ class TaskPage(Page):
             self._build_parts(item)
         elif own is not None and self._navigate is not None:
             page_key, page_name, hint = own
-            pointer = Inset()
+            pointer = Inset(self.detail)
             pointer_row = hbox(pointer, (16, 10, 16, 10), 12)
             texts = vbox(None, (0, 0, 0, 0), 2)
-            texts.addWidget(Text(tf("相关设置在「{page}」页", page=t(page_name)), "h3"))
-            texts.addWidget(Text(hint, "muted", wrap=True))
+            texts.addWidget(Text(tf("相关设置在「{page}」页", page=t(page_name)), "h3", pointer))
+            texts.addWidget(Text(hint, "muted", pointer, wrap=True))
             pointer_row.addLayout(texts, 1)
             pointer_row.addWidget(
                 Button(
                     tf("前往{page}页", page=t(page_name)),
                     "secondary",
                     size="sm",
+                    parent=pointer,
                     on_click=lambda k=page_key: self._navigate(k),
                 )
             )
@@ -437,31 +493,31 @@ class TaskPage(Page):
                 key for key in OWN_PAGE_KEYS.get(type(task).__name__, ()) if key in task.config
             ]
             if keys:
-                box = Inset()
+                box = Inset(self.detail)
                 box_row = hbox(box, (16, 10, 16, 10), 12)
                 form = ConfigForm(task, keys=keys)
                 box_row.addWidget(form)
                 self.detail_layout.addWidget(box)
                 self.form = form
         elif task is not None:
-            # Same right edge as the 加入一键… switch above, which sits in a
-            # box with a 16 px inner margin (Leo, 2026-10-04: 开关没有对齐).
             form = ConfigForm(task, skip=("启用",), right_inset=16)
             borrowed = self._borrowed_form(task)
             if borrowed is not None and form.is_empty():
                 form.deleteLater()
-                self.detail_layout.addWidget(Separator())
-                self.detail_layout.addWidget(Text("参数设置", "h3"))
+                self.detail_layout.addWidget(Separator(self.detail))
+                self.detail_layout.addWidget(Text("参数设置", "h3", self.detail))
                 self.detail_layout.addWidget(borrowed)
             elif borrowed is not None:
                 self.detail_layout.addWidget(borrowed)
             if not form.is_empty():
-                self.detail_layout.addWidget(Separator())
-                self.detail_layout.addWidget(Text("参数设置", "h3"))
+                self.detail_layout.addWidget(Separator(self.detail))
+                self.detail_layout.addWidget(Text("参数设置", "h3", self.detail))
                 self.detail_layout.addWidget(form)
                 foot = hbox(None, (0, 4, 0, 0), 12)
-                foot.addWidget(Button("恢复默认", "ghost", size="sm", on_click=form.reset))
-                foot.addWidget(Text("修改后自动保存并立即生效", "muted"))
+                foot.addWidget(
+                    Button("恢复默认", "ghost", size="sm", parent=self.detail, on_click=form.reset)
+                )
+                foot.addWidget(Text("修改后自动保存并立即生效", "muted", self.detail))
                 foot.addStretch(1)
                 self.detail_layout.addLayout(foot)
                 self.form = form
@@ -481,15 +537,14 @@ class TaskPage(Page):
         return ConfigForm(owner, keys=[key], labels={key: label}, right_inset=16)
 
     def _build_parts(self, item: _Item) -> None:
-        """每日结算: each item's settings, one under the other.  No switch of
-        their own: 一键进行 needs them all (Leo 2026-12-03 「结算里面的不要给
-        各自关了 没意义 而且没有全开 就不能点一键了」), the card's is enough."""
         forms = []
         for part in item.parts:
-            self.detail_layout.addWidget(Separator())
+            self.detail_layout.addWidget(Separator(self.detail))
             row = hbox(None, (0, 0, 0, 0), 12)
-            row.addWidget(IconTile(part.icon, 30, 17, kind=part.kind), 0, Qt.AlignVCenter)
-            row.addWidget(Text(part.short, "h3"), 1, Qt.AlignVCenter)
+            row.addWidget(
+                IconTile(part.icon, 30, 17, kind=part.kind, parent=self.detail), 0, Qt.AlignVCenter
+            )
+            row.addWidget(Text(part.short, "h3", self.detail), 1, Qt.AlignVCenter)
             self.detail_layout.addLayout(row)
             if part.task is None:
                 continue
@@ -503,16 +558,20 @@ class TaskPage(Page):
         if forms:
             foot = hbox(None, (0, 4, 0, 0), 12)
             foot.addWidget(
-                Button("恢复默认", "ghost", size="sm", on_click=lambda: [f.reset() for f in forms])
+                Button(
+                    "恢复默认",
+                    "ghost",
+                    size="sm",
+                    parent=self.detail,
+                    on_click=lambda: [f.reset() for f in forms],
+                )
             )
-            foot.addWidget(Text("修改后自动保存并立即生效", "muted"))
+            foot.addWidget(Text("修改后自动保存并立即生效", "muted", self.detail))
             foot.addStretch(1)
             self.detail_layout.addLayout(foot)
             self.form = self._part_forms.get(self._focus_part or "") or forms[0]
 
     def _start_parts(self, item: _Item) -> None:
-        """每日结算's 单独跑一次: 一键日常 with only its items, each at its own
-        place."""
         from src.tasks.DailyBatchTask import RUN_MODE_ALL
         from src.utils import scheduled_start
 
@@ -585,7 +644,9 @@ class TaskPage(Page):
         if not clone_flow.ready_to_go():
             clone_flow.ask_and_start(self.window(), batch, RUN_MODE_ALL)
         else:
-            clone_flow.open_clone(self.window(), batch, RUN_MODE_ALL, auto={"scheduled": {"tasks": keys}})
+            clone_flow.open_clone(
+                self.window(), batch, RUN_MODE_ALL, auto={"scheduled": {"tasks": keys}}
+            )
         self.refresh()
 
     def _start_batch(self) -> None:
@@ -605,23 +666,3 @@ class TaskPage(Page):
         else:
             clone_flow.open_clone(self.window(), batch, RUN_MODE_ALL)
         self.refresh()
-
-    # ---------------------------------------------------------------- batch options
-
-    def _toggle_options(self) -> None:
-        if not self._options_built:
-            batch = self.batch()
-            if batch is None:
-                return
-            column = vbox(self.options, (20, 16, 20, 16), 12)
-            column.addWidget(Text("批量运行选项", "h3"))
-            keys = [
-                key for key in BATCH_OPTION_LABELS if key in batch.config
-            ]
-            self._options_form = ConfigForm(batch, keys=keys, labels=BATCH_OPTION_LABELS)
-            column.addWidget(self._options_form)
-            self._options_built = True
-        elif not self.options.isVisible():
-            # 关闭游戏 can also change in the 一键日常 confirm window.
-            self._options_form.sync()
-        self.options.setVisible(not self.options.isVisible())

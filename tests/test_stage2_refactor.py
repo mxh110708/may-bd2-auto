@@ -22,6 +22,7 @@ from src.tasks.map_trade.navigator_trade import BARGAIN_UPGRADE_MESSAGE
 from src.tasks.skill_practice import detector
 from src.tasks.skill_practice.runner import SkillPracticeRunner
 from src.ui.shell import (
+    about_page,
     clone_flow,
     fishing_page,
     home,
@@ -31,9 +32,10 @@ from src.ui.shell import (
     sidebar,
     skill_practice_page,
     soul_page,
+    task_page,
     territory_defense_page,
     territory_page,
-    tools_page,
+    tool_catalog,
     trade,
 )
 from src.utils import clone_desktop, plugin_manager, sidecar_client
@@ -119,24 +121,50 @@ class Stage2RefactorTest(unittest.TestCase):
         page.feature_toggles["soul"].click()
         self.assertIn("soul", plugin_manager.enabled_feature_keys(PLUGIN_ID, self.root))
 
-    def test_alas_three_layer_sidebar_rail_and_group_auto_expand(self):
+    def test_holistic_two_workspace_sidebar_and_concrete_task_tree(self):
         sb = sidebar.Sidebar()
-        sb.sync_plugin_items([("fishing", "自动钓鱼", "droplet"), ("territorydefense", "领地保卫战", "shield")])
-        sb.groups["plugin_tools"].set_expanded(False)
-        self.assertFalse(sb.groups["plugin_tools"].is_expanded())
+        sb.sync_plugin_items(
+            [("fishing", "自动钓鱼", "droplet"), ("territorydefense", "领地保卫战", "shield")]
+        )
+        # No redundant report or tools hub pages.
+        self.assertNotIn("report", sb.items)
+        self.assertNotIn("tools", sb.items)
 
+        # Distinct icons between Layer-1 system rail and Layer-2 settings item.
+        self.assertEqual("sliders-horizontal", sb.rail_buttons["system"]._icon)
+        self.assertEqual("settings", sb.items["settings"]._icon)
+        self.assertNotEqual(sb.rail_buttons["system"]._icon, sb.items["settings"]._icon)
+
+        # Legible sidebar typography (>= 12px rail, >= 13px group & nav items).
+        self.assertGreaterEqual(sb.rail_buttons["tasks"].label_pixel_size(), 12)
+        self.assertGreaterEqual(sb.groups["daily_tasks"].header.title_pixel_size(), 13)
+        self.assertGreaterEqual(sb.items["home"]._label_font().pixelSize(), 13)
+
+        # Concrete tasks live under daily_tasks & weekly_tasks without overlap.
+        self.assertIn("task:自动PVP", sb.items)
+        self.assertIn("trade", sb.items)
+        self.assertIn("map", sb.items)
+        self.assertIn("task:偷窃", sb.items)
+        self.assertFalse(sb.groups["daily_tasks"].is_expanded())
+
+        sb.select("task:自动PVP")
+        self.assertEqual("tasks", sb.active_rail())
+        self.assertTrue(sb.groups["daily_tasks"].is_expanded())
+        self.assertEqual("task:自动PVP", sb._selected)
+
+        sb.groups["plugin_tools"].set_expanded(False)
         sb.select("territorydefense")
-        self.assertEqual("tools", sb.active_rail())
+        self.assertEqual("tasks", sb.active_rail())
         self.assertTrue(sb.groups["plugin_tools"].is_expanded())
-        self.assertEqual("territorydefense", sb._selected)
 
         sb.select("plugins")
-        self.assertEqual("manage", sb.active_rail())
+        self.assertEqual("system", sb.active_rail())
 
-        sb.select("trade")
-        self.assertEqual("daily", sb.active_rail())
+        sb.select("map")
+        self.assertEqual("tasks", sb.active_rail())
+        self.assertTrue(sb.groups["weekly_tasks"].is_expanded())
 
-    def test_tools_page_and_home_quick_section_surface_enabled_plugins(self):
+    def test_home_quick_section_and_unified_about_plugin_updates(self):
         plugin_manager.install_from_zip(
             PLUGIN_ID,
             self._make_sidecar_zip(),
@@ -144,14 +172,12 @@ class Stage2RefactorTest(unittest.TestCase):
             selected_features=["fishing", "territorydefense"],
         )
         navigated = []
-        tp = tools_page.ToolsPage(navigated.append, root=self.root)
-        self.assertIn("fishing", tp._cards)
-        self.assertIn("territorydefense", tp._cards)
-        self.assertNotIn("soul", tp._cards)
-        self.assertIn("skill_practice", tp._cards)
-
-        tp.filter_switch.button("plugin").click()
-        self.assertEqual({"fishing", "territorydefense"}, set(tp._cards.keys()))
+        entries = tool_catalog.all_tool_entries(self.root)
+        entry_keys = {e.key for e in entries}
+        self.assertIn("fishing", entry_keys)
+        self.assertIn("territorydefense", entry_keys)
+        self.assertNotIn("soul", entry_keys)
+        self.assertIn("skill_practice", entry_keys)
 
         with mock.patch.object(
             plugin_manager,
@@ -159,9 +185,29 @@ class Stage2RefactorTest(unittest.TestCase):
             return_value=plugin_manager.active_features(self.root),
         ):
             hp = home.HomePage(lambda *_: None, navigated.append)
+            self.assertFalse(hasattr(hp, "report_button"))
+            self.assertFalse(hasattr(hp, "last_card"))
             self.assertIn("fishing", hp._tool_tiles)
             self.assertIn("territorydefense", hp._tool_tiles)
             self.assertIn("skill_practice", hp._tool_tiles)
+
+        # Unified Version & Updates page persists plugin auto-update.
+        ap = about_page.AboutPage(SimpleNamespace(about_tab=None), plugin_root=self.root)
+        self.assertTrue(ap.plugin_auto_update_toggle.isEnabled())
+        self.assertFalse(ap.plugin_auto_update_toggle.isChecked())
+        ap.plugin_auto_update_toggle.click()
+        self.assertTrue(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
+
+    def test_task_page_switches_between_overview_and_single_task_detail(self):
+        navigated = []
+        tp = task_page.TaskPage("t", "日常编排", batch_name=None, navigate=navigated.append)
+        self.assertEqual("overview", tp._mode)
+        self.assertFalse(tp.overview_view.isHidden())
+        self.assertTrue(tp.detail_view.isHidden())
+        tp._row_clicked("跑商")
+        tp._row_clicked("每周跑图")
+        tp._row_clicked("自动PVP")
+        self.assertEqual(["trade", "map", "task:自动PVP"], navigated)
 
     def test_connect_button_renamed_to_read_game_state_and_clone_buttons_present(self):
         client = sidecar_client.SidecarClient(self.root)

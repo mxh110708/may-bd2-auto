@@ -1,19 +1,21 @@
-"""关于：版本信息、在线更新与使用须知。"""
+"""版本与更新：主程序与扩展插件统一在线更新、网络代理与项目信息。"""
 
 from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from ok import Logger
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication, QLineEdit, QWidget
 
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.progress_button import ProgressButton
 from src.ui.shell.widgets import (
+    Bar,
     Button,
     Card,
     IconLabel,
@@ -364,20 +366,76 @@ class PortableUpdaterPanel(Card):
         self.progress_label.hide()
 
 
+class _PluginUpdateWorker(QThread):
+    progress = Signal(object, object)
+    status = Signal(str)
+
+    def __init__(self, root: Path | None):
+        super().__init__(QApplication.instance())
+        self.root = root
+        self.cancel_event = threading.Event()
+        self.error: Exception | None = None
+
+    @Slot()
+    def cancel(self) -> None:
+        self.cancel_event.set()
+
+    @Slot()
+    def stop(self) -> None:
+        self.cancel()
+        self.wait()
+
+    def run(self) -> None:
+        def stop_before_install():
+            if self.cancel_event.is_set():
+                raise portable_updater.UpdateCancelledError("已取消下载插件。")
+            plugin_manager.stop_sidecar_if_loaded()
+
+        try:
+            plugin_manager.download_and_install_plugin(
+                plugin_manager.DOTNET_SIDECAR_ID,
+                root=self.root,
+                progress_cb=self.progress.emit,
+                status_cb=self.status.emit,
+                cancel_event=self.cancel_event,
+                stop_cb=stop_before_install,
+            )
+        except Exception as exc:
+            self.error = exc
+
+
 class AboutPage(Page):
     interval = 0
 
-    def __init__(self, window, sidebar=None, navigate=None):
-        super().__init__("shellAbout", "关于", "版本信息与在线更新")
+    def __init__(
+        self,
+        window,
+        sidebar=None,
+        navigate=None,
+        on_plugins_changed: Callable[[], None] | None = None,
+        plugin_root: Path | None = None,
+    ):
+        super().__init__(
+            "shellAbout",
+            "版本与更新",
+            "主程序与扩展插件在线更新、网络代理与项目信息",
+        )
         self._window = window
         self._sidebar = sidebar
         self._navigate = navigate
+        self._on_plugins_changed = on_plugins_changed
+        self._plugin_root = plugin_root
+        self._plugin_worker: _PluginUpdateWorker | None = None
+        self._main_has_update = False
+        self._plugin_has_update = False
         self._startup_check_active = False
         self.portable_updater: PortableUpdaterPanel | None = None
         self._build_version()
+        self._build_plugin_updater()
         self._build_portable_updater()
         self._build_notice()
         self.body.addStretch(1)
+        self.refresh_plugin_status()
 
     def _section(self, title: str):
         self.body.addWidget(Text(title, "eyebrow"))
@@ -441,7 +499,7 @@ class AboutPage(Page):
         self._checking = False
         state.addWidget(self.check_button, 0, Qt.AlignVCenter)
         self.portable_update_button = Button(
-            "立即更新", "primary", "download", on_click=self._start_portable_update
+            "立即更新主程序", "primary", "download", on_click=self._start_portable_update
         )
         self.portable_update_button.hide()
         state.addWidget(self.portable_update_button, 0, Qt.AlignVCenter)
@@ -450,49 +508,230 @@ class AboutPage(Page):
         self.error_text.hide()
         right.addWidget(self.error_text)
 
-        self.plugin_update_row = QWidget(update)
-        plugin_row_layout = hbox(self.plugin_update_row, (0, 2, 0, 0), 8)
-        plugin_row_layout.addWidget(IconLabel("plug", 14, "accent"), 0, Qt.AlignVCenter)
-        self.plugin_update_text = Text("", "sub", self.plugin_update_row, wrap=True)
-        plugin_row_layout.addWidget(self.plugin_update_text, 1, Qt.AlignVCenter)
-        self.plugin_update_button = Button(
-            "前往更新", size="sm", parent=self.plugin_update_row, on_click=self._open_plugins
-        )
-        self.plugin_update_button.setVisible(callable(self._navigate))
-        plugin_row_layout.addWidget(self.plugin_update_button, 0, Qt.AlignVCenter)
-        self.plugin_update_row.hide()
-        right.addWidget(self.plugin_update_row)
-
         card = getattr(getattr(self._window, "about_tab", None), "update_card", None)
         if isinstance(card, QWidget):
             card.hide()
 
-    def _update_available(self, available: bool) -> None:
-        set_pill(self.update_pill, "有新版本" if available else "", "run" if available else None)
+    def _build_plugin_updater(self) -> None:
+        spec = plugin_manager.get_plugin_spec(plugin_manager.DOTNET_SIDECAR_ID)
+        self.body.addWidget(Text("扩展插件更新", "eyebrow"))
+        card = Card(self.view)
+        layout = vbox(card, (20, 16, 20, 14), 10)
+
+        head = hbox(None, (0, 0, 0, 0), 8)
+        head.addWidget(IconLabel("plug", 16, "accent", parent=card), 0, Qt.AlignVCenter)
+        head.addWidget(Text(spec.name, "h3", card), 1, Qt.AlignVCenter)
+        self.plugin_status_badge = Text("", "pill", card)
+        self.plugin_version_badge = Text("", "meta", card)
+        head.addWidget(self.plugin_status_badge, 0, Qt.AlignVCenter)
+        head.addWidget(self.plugin_version_badge, 0, Qt.AlignVCenter)
+        layout.addLayout(head)
+
+        self.plugin_update_row = QWidget(card)
+        plugin_row_layout = hbox(self.plugin_update_row, (0, 2, 0, 0), 8)
+        self.plugin_update_text = Text("", "sub", self.plugin_update_row, wrap=True)
+        plugin_row_layout.addWidget(self.plugin_update_text, 1, Qt.AlignVCenter)
+        self.plugin_install_button = Button(
+            "更新扩展插件",
+            "primary",
+            "download",
+            size="sm",
+            parent=self.plugin_update_row,
+            on_click=self._start_plugin_update,
+        )
+        plugin_row_layout.addWidget(self.plugin_install_button, 0, Qt.AlignVCenter)
+        self.plugin_update_button = Button(
+            "前往安装",
+            "secondary",
+            size="sm",
+            parent=self.plugin_update_row,
+            on_click=self._open_plugins,
+        )
+        plugin_row_layout.addWidget(self.plugin_update_button, 0, Qt.AlignVCenter)
+        layout.addWidget(self.plugin_update_row)
+
+        progress_row = hbox(None, (0, 0, 0, 0), 8)
+        self.plugin_progress_bar = Bar(card)
+        self.plugin_cancel_button = Button(
+            "取消", size="sm", parent=card, on_click=self._cancel_plugin_update
+        )
+        progress_row.addWidget(self.plugin_progress_bar, 1)
+        progress_row.addWidget(self.plugin_cancel_button)
+        layout.addLayout(progress_row)
+
+        self.plugin_feedback = Text("", "meta", card, wrap=True)
+        self.plugin_feedback.hide()
+        layout.addWidget(self.plugin_feedback)
+
+        layout.addWidget(Separator(card))
+        auto_row = hbox(None, (0, 2, 0, 2), 12)
+        auto_texts = vbox(None, (0, 0, 0, 0), 2)
+        auto_texts.addWidget(Text("自动更新插件", "sub", card))
+        auto_texts.addWidget(
+            Text(
+                "开启后主程序检测更新发现插件新版本且插件空闲时，后台自动下载并更新",
+                "muted",
+                card,
+                wrap=True,
+            )
+        )
+        auto_row.addLayout(auto_texts, 1)
+        self.plugin_auto_update_toggle = Toggle(False, card)
+        self.plugin_auto_update_toggle.setAccessibleName(t("自动更新插件"))
+        self.plugin_auto_update_toggle.toggled.connect(self._set_plugin_auto_update)
+        auto_row.addWidget(self.plugin_auto_update_toggle, 0, Qt.AlignVCenter)
+        layout.addLayout(auto_row)
+
+        self.body.addWidget(card)
+
+    def refresh_plugin_status(self) -> None:
+        status = plugin_manager.inspect_plugin(plugin_manager.DOTNET_SIDECAR_ID, self._plugin_root)
+        idle = self._plugin_worker is None
+        if not status.installed:
+            label, tone = "未安装", ""
+        elif not status.healthy:
+            label, tone = "文件异常", "bad"
+        elif status.enabled:
+            label, tone = "已启用", "ok"
+        else:
+            label, tone = "已停用", ""
+        self.plugin_status_badge.set_text(label)
+        set_prop(self.plugin_status_badge, "tone", tone)
+        version = status.version if status.version != "unknown" else ""
+        self.plugin_version_badge.set_text(f"v{version.lstrip('v')}" if version else "")
+        self.plugin_version_badge.setVisible(bool(version))
+
+        self.plugin_auto_update_toggle.setEnabled(idle and status.installed and status.healthy)
+        self.plugin_auto_update_toggle.set_checked_quietly(status.auto_update and status.healthy)
+        self.plugin_progress_bar.setVisible(not idle)
+        self.plugin_cancel_button.setVisible(not idle)
+
+        if not status.installed:
+            self.plugin_update_text.set_text("尚未安装扩展插件，可前往「扩展插件」按需勾选安装")
+            self.plugin_install_button.hide()
+            self.plugin_update_button.setText(t("前往安装"))
+            self.plugin_update_button.setVisible(callable(self._navigate))
+        else:
+            if not self._plugin_has_update and not self.plugin_update_text.text():
+                self.plugin_update_text.set_text("点击上方「检查更新」可同步检测主程序与扩展插件版本")
+            self.plugin_install_button.setVisible(True)
+            self.plugin_install_button.setEnabled(idle)
+            self.plugin_update_button.hide()
+
+    def _set_plugin_auto_update(self, enabled: bool) -> None:
+        try:
+            plugin_manager.set_plugin_auto_update(
+                plugin_manager.DOTNET_SIDECAR_ID, bool(enabled), self._plugin_root
+            )
+            self.plugin_feedback.set_text(
+                t("已开启插件自动更新") if enabled else t("已关闭插件自动更新")
+            )
+            self.plugin_feedback.show()
+            if callable(self._on_plugins_changed):
+                self._on_plugins_changed()
+        except Exception as exc:
+            self.plugin_feedback.set_text(tf("插件操作失败：{error}", error=t(str(exc))))
+            self.plugin_feedback.show()
+            self.refresh_plugin_status()
+
+    def _start_plugin_update(self) -> None:
+        if self._plugin_worker is not None:
+            return
+        worker = self._plugin_worker = _PluginUpdateWorker(self._plugin_root)
+        worker.progress.connect(self._on_plugin_progress)
+        worker.status.connect(self._on_plugin_status)
+        worker.finished.connect(self._on_plugin_finished)
+        worker.finished.connect(worker.deleteLater)
+        self.destroyed.connect(worker.cancel)
+        app = QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(worker.stop)
+        self.plugin_progress_bar.set_value(0)
+        self.plugin_cancel_button.setEnabled(True)
+        self.plugin_feedback.set_text(t("正在检查并下载扩展插件更新…"))
+        self.plugin_feedback.show()
+        self.refresh_plugin_status()
+        worker.start()
+
+    @Slot(object, object)
+    def _on_plugin_progress(self, done: int, total: int) -> None:
+        if total > 0:
+            self.plugin_progress_bar.set_value(done / total)
+
+    @Slot(str)
+    def _on_plugin_status(self, message: str) -> None:
+        self.plugin_feedback.set_text(message)
+        self.plugin_feedback.show()
+
+    def _cancel_plugin_update(self) -> None:
+        if self._plugin_worker is not None:
+            self._plugin_worker.cancel()
+            self.plugin_cancel_button.setEnabled(False)
+            self.plugin_feedback.set_text(t("正在取消下载…"))
+            self.plugin_feedback.show()
+
+    @Slot()
+    def _on_plugin_finished(self) -> None:
+        error = self._plugin_worker.error if self._plugin_worker is not None else None
+        self._plugin_worker = None
+        if error is None:
+            self._plugin_has_update = False
+            self.plugin_update_text.set_text(t("扩展插件已是最新版本"))
+            self.plugin_feedback.set_text(t("扩展插件更新完成"))
+            self.plugin_feedback.show()
+            self._sync_update_badge()
+            self.refresh_plugin_status()
+            if callable(self._on_plugins_changed):
+                self._on_plugins_changed()
+        else:
+            self.refresh_plugin_status()
+            if isinstance(error, portable_updater.UpdateCancelledError):
+                self.plugin_feedback.set_text(t("已取消下载插件。"))
+            else:
+                self.plugin_feedback.set_text(tf("插件操作失败：{error}", error=t(str(error))))
+            self.plugin_feedback.show()
+
+    def closeEvent(self, event):
+        self._cancel_plugin_update()
+        super().closeEvent(event)
+
+    def _sync_update_badge(self) -> None:
+        any_update = self._main_has_update or self._plugin_has_update
         if self._sidebar is not None and "about" in getattr(self._sidebar, "items", {}):
-            self._sidebar.items["about"].set_badge(t("新") if available else "")
+            self._sidebar.items["about"].set_badge(t("新") if any_update else "")
+        if self._sidebar is not None and "plugins" in getattr(self._sidebar, "items", {}):
+            self._sidebar.items["plugins"].set_badge("")
+
+    def _update_available(self, available: bool) -> None:
+        self._main_has_update = bool(available)
+        set_pill(self.update_pill, "有新版本" if available else "", "run" if available else None)
+        self._sync_update_badge()
 
     def _plugin_updates_available(self, updates: list, auto_updated: list | None = None) -> None:
         has_updates = bool(updates)
         has_auto_updated = bool(auto_updated)
+        self._plugin_has_update = has_updates
         if has_updates:
             first = updates[0]
             tag = getattr(first, "remote_tag", "") or ""
-            self.plugin_update_text.set_text(
-                tf("扩展插件有新版本（{tag}），可前往「扩展插件」更新", tag=tag)
-            )
-            self.plugin_update_button.setVisible(callable(self._navigate))
-            self.plugin_update_row.show()
+            self.plugin_update_text.set_text(tf("发现扩展插件新版本（{tag}），可立即更新", tag=tag))
+            self.plugin_install_button.setVisible(True)
+            self.plugin_install_button.setEnabled(self._plugin_worker is None)
+            self.plugin_update_button.hide()
         elif has_auto_updated:
             first = auto_updated[0]
             tag = getattr(first, "remote_tag", "") or ""
             self.plugin_update_text.set_text(tf("扩展插件已自动更新至 {tag}", tag=tag))
             self.plugin_update_button.hide()
-            self.plugin_update_row.show()
         else:
-            self.plugin_update_row.hide()
-        if self._sidebar is not None and "plugins" in getattr(self._sidebar, "items", {}):
-            self._sidebar.items["plugins"].set_badge(t("新") if has_updates else "")
+            status = plugin_manager.inspect_plugin(
+                plugin_manager.DOTNET_SIDECAR_ID, self._plugin_root
+            )
+            if status.installed:
+                self.plugin_update_text.set_text(t("扩展插件已是最新版本"))
+            else:
+                self.plugin_update_text.set_text(t("尚未安装扩展插件，可前往「扩展插件」按需勾选安装"))
+        self._sync_update_badge()
 
     def _open_plugins(self, _checked: bool = False) -> None:
         if callable(self._navigate):

@@ -85,12 +85,14 @@ class PluginsPage(Page):
         on_plugins_changed: Callable[[], None] | None = None,
         root: Path | None = None,
         parent=None,
+        navigate: Callable[[str], None] | None = None,
     ):
         super().__init__(
             "shellPlugins", "扩展插件", "按需勾选安装与启停扩展功能，未选中功能不会激活", parent
         )
         self.root = root
         self.on_plugins_changed = on_plugins_changed
+        self._navigate = navigate
         self._download: _Download | None = None
         spec = plugin_manager.get_plugin_spec(PLUGIN_ID)
 
@@ -126,6 +128,13 @@ class PluginsPage(Page):
         self.online_button = Button(
             "安装所选插件", "primary", "download", parent=card, on_click=self._start_download
         )
+        self.update_link_button = Button(
+            "前往版本与更新",
+            "secondary",
+            "refresh-cw",
+            parent=card,
+            on_click=self._open_updates,
+        )
         self.local_button = Button(
             "从本地压缩包安装", icon_name="folder-open", parent=card, on_click=self._install_local
         )
@@ -136,6 +145,7 @@ class PluginsPage(Page):
             "卸载插件", icon_name="trash-2", parent=card, on_click=self._uninstall
         )
         controls.addWidget(self.online_button)
+        controls.addWidget(self.update_link_button)
         controls.addWidget(self.local_button)
         controls.addStretch(1)
         controls.addWidget(Text("总开关", "body", card))
@@ -143,24 +153,8 @@ class PluginsPage(Page):
         controls.addWidget(self.uninstall_button)
         layout.addLayout(controls)
 
-        layout.addWidget(Separator(card))
-        auto_row = hbox(None, (0, 2, 0, 2), 12)
-        auto_texts = vbox(None, (0, 0, 0, 0), 2)
-        auto_texts.addWidget(Text("自动更新插件", "sub", card))
-        auto_texts.addWidget(
-            Text(
-                "开启后主程序检测更新发现插件新版本且插件空闲时，后台自动下载并更新",
-                "muted",
-                card,
-                wrap=True,
-            )
-        )
-        auto_row.addLayout(auto_texts, 1)
-        self.auto_update_toggle = Toggle(parent=card)
-        self.auto_update_toggle.setAccessibleName(t("自动更新插件"))
-        self.auto_update_toggle.toggled.connect(self._set_auto_update)
-        auto_row.addWidget(self.auto_update_toggle, 0, Qt.AlignVCenter)
-        layout.addLayout(auto_row)
+        self.update_hint = Text("版本检查与自动更新已统一归入「版本与更新」页", "muted", card, wrap=True)
+        layout.addWidget(self.update_hint)
 
         progress_row = hbox(spacing=8)
         self.progress_bar = Bar(card)
@@ -258,15 +252,20 @@ class PluginsPage(Page):
         idle = self._download is None
         picked = self.selected_install_features()
         if status.installed:
-            self.online_button.setText(t("检查更新"))
-            self.online_button.setEnabled(idle)
+            self.online_button.hide()
+            self.update_link_button.setVisible(callable(self._navigate))
+            self.update_link_button.setEnabled(idle)
+            self.update_hint.show()
             self.local_button.setEnabled(idle)
-            self.features_hint.set_text("可随时单独开启或关闭任意插件，关闭后将立即从首页与工具箱隐藏。")
+            self.features_hint.set_text("可随时单独开启或关闭任意插件，关闭后将立即从首页与左侧树隐藏。")
         else:
+            self.online_button.show()
             self.online_button.setText(
                 tf("安装所选插件 ({n})", n=len(picked)) if picked else t("请先勾选插件")
             )
             self.online_button.setEnabled(idle and bool(picked))
+            self.update_link_button.hide()
+            self.update_hint.hide()
             self.local_button.setEnabled(idle and bool(picked))
             self.features_hint.set_text("安装前请勾选需要的功能，未勾选的插件不会激活或显示在界面中。")
 
@@ -295,11 +294,13 @@ class PluginsPage(Page):
 
         self.enabled_toggle.setEnabled(idle and status.installed and status.healthy)
         self.enabled_toggle.set_checked_quietly(status.enabled and status.healthy)
-        self.auto_update_toggle.setEnabled(idle and status.installed and status.healthy)
-        self.auto_update_toggle.set_checked_quietly(status.auto_update and status.healthy)
         self.uninstall_button.setEnabled(idle and status.installed)
         self.progress_bar.setVisible(not idle)
         self.cancel_button.setVisible(not idle)
+
+    def _open_updates(self) -> None:
+        if callable(self._navigate):
+            self._navigate("about")
 
     @Slot(str)
     def _show_feedback(self, message: str) -> None:

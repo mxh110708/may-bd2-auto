@@ -91,33 +91,27 @@ class Shell(QObject):
         from src.ui.shell.gacha_page import GachaPage
         from src.ui.shell.home import HomePage
         from src.ui.shell.map_page import MapPage
-        from src.ui.shell.report_page import ReportPage
         from src.ui.shell.settings import SettingsPage
         from src.ui.shell.sidebar import Sidebar
         from src.ui.shell.skill_practice_page import SkillPracticePage
         from src.ui.shell.story_page import StoryPage
         from src.ui.shell.talos_page import TalosPage
         from src.ui.shell.task_page import TaskPage
-        from src.ui.shell.tools_page import ToolsPage
         from src.ui.shell.trade import TradePage
 
         self.window = window
-        # 首页, 关于 and 使用说明 are built before the window shows; the rest
-        # right after it showed, or at once when something asks for one
-        # (Leo 2026-11-17 「启动工具的速度可不可以再快一点」: they took 0.7 s).
         self.pages = LaterPages(self._add_later_page)
         self._plugin_page_keys: set[str] = set()
+        self._active_page_key: str | None = None
         self.pages["home"] = HomePage(self.open_task, self.navigate)
-        self.pages.later("report", ReportPage)
         self.pages.later(
             "daily",
             lambda: TaskPage(
-                "shellDaily", "任务设置", batch_name=data.DAILY_BATCH, navigate=self.navigate
+                "shellDaily", "日常编排", batch_name=data.DAILY_BATCH, navigate=self.navigate
             ),
         )
         self.pages.later("trade", TradePage)
         self.pages.later("map", MapPage)
-        self.pages.later("tools", lambda: ToolsPage(self.navigate))
         self.pages.later("story", StoryPage)
         self.pages.later("talos", TalosPage)
         self.pages.later("gacha", GachaPage)
@@ -128,7 +122,9 @@ class Shell(QObject):
         self.sidebar.navigate.connect(self._sidebar_clicked)
         from src.ui.shell.about_page import AboutPage
 
-        self.pages["about"] = AboutPage(window, self.sidebar, navigate=self.navigate)
+        self.pages["about"] = AboutPage(
+            window, self.sidebar, navigate=self.navigate, on_plugins_changed=self.sync_plugins
+        )
         self.pages["about"].schedule_portable_check()
         from src.ui.shell.guide_page import GuidePage
 
@@ -223,7 +219,11 @@ class Shell(QObject):
     def _make_plugins_page(self) -> QWidget:
         from src.ui.shell.plugins_page import PluginsPage
 
-        return PluginsPage(on_plugins_changed=self.sync_plugins, parent=self.window.stackedWidget)
+        return PluginsPage(
+            on_plugins_changed=self.sync_plugins,
+            parent=self.window.stackedWidget,
+            navigate=self.navigate,
+        )
 
     def _make_plugin_page(self, feature: plugin_manager.PluginFeature) -> QWidget:
         from src.ui.shell.fishing_page import FishingPage
@@ -273,11 +273,13 @@ class Shell(QObject):
         home = dict.get(self.pages, "home")
         if home is not None and hasattr(home, "refresh_tools"):
             home.refresh_tools()
-        tools = dict.get(self.pages, "tools")
-        if tools is not None and hasattr(tools, "refresh_tools"):
-            tools.refresh_tools()
+        plugins = dict.get(self.pages, "plugins")
+        if plugins is not None and hasattr(plugins, "refresh"):
+            plugins.refresh()
         about = dict.get(self.pages, "about")
-        if about is not None and hasattr(about, "_plugin_updates_available"):
+        if about is not None and hasattr(about, "refresh_plugin_status"):
+            about.refresh_plugin_status()
+        elif about is not None and hasattr(about, "_plugin_updates_available"):
             about._plugin_updates_available([])
 
     # ------------------------------------------------------------ keep awake
@@ -334,8 +336,41 @@ class Shell(QObject):
     # ------------------------------------------------------------ navigation
 
     def navigate(self, key: str) -> None:
+        if key == "task:跑商":
+            self.navigate("trade")
+            return
+        if key == "task:每周跑图":
+            self.navigate("map")
+            return
+        if key.startswith("task:"):
+            task_key = key[5:]
+            page = self.pages.get("daily")
+            if page is None:
+                return
+            canonical = f"task:{data.SETTLE_KEY}" if task_key in data.SETTLE_PARTS else key
+            self._active_page_key = canonical
+            self.window.switchTo(page)
+            select = getattr(page, "select", None)
+            if callable(select):
+                select(task_key)
+            self.history.arrived(canonical)
+            self.sidebar.select(canonical)
+            return
+        if key == "daily":
+            page = self.pages.get("daily")
+            if page is None:
+                return
+            self._active_page_key = "daily"
+            self.window.switchTo(page)
+            show_overview = getattr(page, "show_overview", None)
+            if callable(show_overview):
+                show_overview()
+            self.history.arrived("daily")
+            self.sidebar.select("daily")
+            return
         page = self.pages.get(key)
         if page is not None:
+            self._active_page_key = key
             self.window.switchTo(page)
 
     def go_back(self) -> None:
@@ -366,6 +401,15 @@ class Shell(QObject):
         self.navigate("home")
 
     def open_task(self, page_key: str, task_key: str) -> None:
+        if page_key == "daily":
+            if task_key == "跑商":
+                self.navigate("trade")
+                return
+            if task_key == "每周跑图":
+                self.navigate("map")
+                return
+            self.navigate(f"task:{task_key}")
+            return
         page = self.pages.get(page_key)
         if page is None:
             return
@@ -378,8 +422,15 @@ class Shell(QObject):
         current = self.window.stackedWidget.currentWidget()
         for key, page in self.pages.items():
             if page is current:
-                self.history.arrived(key)
-                self.sidebar.select(key)
+                effective_key = (
+                    self._active_page_key
+                    if key == "daily"
+                    and self._active_page_key
+                    and self._active_page_key.startswith("task:")
+                    else key
+                )
+                self.history.arrived(effective_key)
+                self.sidebar.select(effective_key)
                 return
         if current is getattr(self.window, "about_tab", None):
             # ok opens its old About page after an update or a copyright

@@ -119,7 +119,6 @@ class AboutPageTest(unittest.TestCase):
             sidebar=sidebar,
             navigate=lambda key: navigated.append(key),
         )
-        self.assertTrue(page.plugin_update_row.isHidden())
         remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-07 12:00:00", "ok")
         plugin_update = plugin_manager.PluginUpdateInfo(
             plugin_id="dotnet-sidecar",
@@ -138,13 +137,13 @@ class AboutPageTest(unittest.TestCase):
                 "plugin_updates": [plugin_update],
             }
         )
-        self.assertFalse(page.plugin_update_row.isHidden())
         self.assertIn("v0.6.6", page.plugin_update_text.text())
-        self.assertEqual("新", plugins_badge[-1])
-        page.plugin_update_button.click()
-        self.assertEqual(["plugins"], navigated)
+        # Unified update badge lives on "about" (版本与更新), never split onto "plugins".
+        self.assertEqual("新", about_badge[-1])
+        self.assertEqual("", plugins_badge[-1])
+        self.assertFalse(page.plugin_install_button.isHidden())
 
-        # Auto-updated notice hides the button and clears the badge.
+        # Auto-updated notice clears the badge.
         page._portable_check_finished(
             {
                 "local": remote,
@@ -156,9 +155,8 @@ class AboutPageTest(unittest.TestCase):
                 "plugin_auto_updated": [plugin_update],
             }
         )
-        self.assertFalse(page.plugin_update_row.isHidden())
-        self.assertTrue(page.plugin_update_button.isHidden())
         self.assertIn("v0.6.6", page.plugin_update_text.text())
+        self.assertEqual("", about_badge[-1])
         self.assertEqual("", plugins_badge[-1])
 
         page._portable_check_finished(
@@ -172,7 +170,7 @@ class AboutPageTest(unittest.TestCase):
                 "plugin_auto_updated": [],
             }
         )
-        self.assertTrue(page.plugin_update_row.isHidden())
+        self.assertEqual("", about_badge[-1])
         self.assertEqual("", plugins_badge[-1])
 
         # Helper auto-updates when idle + enabled, and defers to pending when sidecar is busy.

@@ -1102,17 +1102,6 @@ class HomePage(Page):
         self.hero_sub = Text("", "sub", wrap=True)
         texts.addWidget(self.hero_title)
         texts.addWidget(self.hero_sub)
-        # Leo 2026-10-05: the report right under the day's state, as a button.
-        report_row = hbox(None, (0, 8, 0, 0), 0)
-        self.report_button = Button(
-            "查看今日报表",
-            "secondary",
-            "list-checks",
-            on_click=lambda: self._navigate("report"),
-        )
-        report_row.addWidget(self.report_button)
-        report_row.addStretch(1)
-        texts.addLayout(report_row)
         texts.addStretch(1)
         hero.addLayout(texts, 1)
         buttons = vbox(None, (0, 0, 0, 0), 6)
@@ -1170,16 +1159,10 @@ class HomePage(Page):
         self._show_autorun_clone(autorun.enabled())
         layout.addWidget(self.hero)
 
-        stats, grid = grid_container(200, 12, 3)
-        # 本周周常 is gone: the 周常 are tiles of 一键日常 now (Leo 2026-10-09).
+        stats, grid = grid_container(260, 12, 2)
         self.map_card = StatCard("map", "本周跑图", "map", lambda: self._navigate("map"))
-        # Leo 2026-10-05: not only the last run; the card opens 今日报表.
-        self.last_card = StatCard(
-            "list-checks", "今日报表", "plain", lambda: self._navigate("report")
-        )
-        # Leo 2026-10-22: 定时启动 in the third place of this row.
         self.schedule_card = ScheduleCard()
-        for card in (self.map_card, self.last_card, self.schedule_card):
+        for card in (self.map_card, self.schedule_card):
             grid.addWidget(card)
         layout.addWidget(stats)
 
@@ -1212,14 +1195,6 @@ class HomePage(Page):
         tools_head.addWidget(Text("独立工具与已启用的扩展插件快捷入口", "muted"), 1)
         tools_head.addWidget(
             Button(
-                "工具总览",
-                "ghost",
-                size="sm",
-                on_click=lambda: self._navigate("tools"),
-            )
-        )
-        tools_head.addWidget(
-            Button(
                 "管理插件",
                 "ghost",
                 size="sm",
@@ -1244,7 +1219,7 @@ class HomePage(Page):
 
     def refresh_tools(self) -> None:
         """Rebuild or refresh the 首页 「扩展插件与工具」 quick-launch tiles."""
-        from src.ui.shell.tools_page import VISION_TOOLS, ToolEntry, tool_live_state
+        from src.ui.shell.tool_catalog import VISION_TOOLS, ToolEntry, tool_live_state
         from src.utils import plugin_manager
 
         plugin_entries = [
@@ -1382,30 +1357,6 @@ class HomePage(Page):
             )
         else:
             self.map_card.set("-", "", 0, "暂无跑图记录")
-
-        from src.tasks import run_log
-
-        groups = run_log.group_by_task(run_log.entries())
-        if groups:
-            done = sum(
-                1 for _name, runs in groups if any(r.get("state") == run_log.DONE for r in runs)
-            )
-            failed = sum(
-                1
-                for _name, runs in groups
-                if not any(r.get("state") == run_log.DONE for r in runs)
-                and runs[-1].get("state") == run_log.FAIL
-            )
-            last = max((r.get("finished") or 0) for _name, runs in groups for r in runs)
-            self.last_card.set(
-                str(len(groups)),
-                tf("项 · 最后 {time}", time=data.clock_text(last)),
-                done / max(1, len(groups)),
-                tf("完成 {done} 项 · 失败 {failed} 项 · 点击查看详情", done=done, failed=failed),
-                failed == 0,
-            )
-        else:
-            self.last_card.set("-", "今日尚未运行", 0, "完成后将在此显示今日结果")
 
         keys = [child.key for child in children]
         if keys != self._tile_keys:

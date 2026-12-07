@@ -411,7 +411,7 @@ class PluginNavigationTest(unittest.TestCase):
         sidebar.navigate.connect(sidebar.select)
         nav.click()
         self.assertEqual("soul", sidebar._selected)
-        self.assertEqual("tools", sidebar.active_rail())
+        self.assertEqual("tasks", sidebar.active_rail())
         self.assertTrue(nav.isVisible())
 
         sidebar.sync_plugin_items([])

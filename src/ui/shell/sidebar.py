@@ -1,4 +1,4 @@
-"""Alas-inspired 3-layer left navigation: slim workspace rail + collapsible grouped tree + status footer."""
+"""Holistic 3-layer left navigation: 2 orthogonal workspaces + collapsible concrete task tree."""
 
 from __future__ import annotations
 
@@ -40,21 +40,51 @@ from src.ui.shell.widgets import (
 )
 
 ICON_FILE = Path(__file__).resolve().parents[3] / "icons" / "icon.png"
-RAIL_WIDTH = 54
-TREE_WIDTH = 176
+RAIL_WIDTH = 60
+TREE_WIDTH = 192
 SIDE_WIDTH = RAIL_WIDTH + TREE_WIDTH
 THEME_LABELS = {"light": "淡紫", "dark": "深色"}
 
+# Layer-1 orthogonal workspaces: icons never overlap with Layer-2 leaves.
 RAIL_SPECS = (
-    ("daily", "日常", "calendar-check", "日常与报表"),
-    ("tools", "工具", "hammer", "独立工具与插件"),
-    ("manage", "管理", "settings", "插件与系统设置"),
+    ("tasks", "任务", "gamepad-2", "自动化任务与玩法"),
+    ("system", "系统", "sliders-horizontal", "设置、插件与更新"),
 )
 RAIL_DEFAULT_PAGE = {
-    "daily": "home",
-    "tools": "tools",
-    "manage": "plugins",
+    "tasks": "home",
+    "system": "settings",
 }
+
+DAILY_TASK_ITEMS: tuple[tuple[str, str, str], ...] = (
+    ("daily", "日常编排", "list-checks"),
+    ("task:每日结算", "每日结算", "calendar-check"),
+    ("task:公会、小屋、酒馆", "公会签到", "house"),
+    ("task:自动PVP", "镜中之战", "swords"),
+    ("task:活动每日战斗", "活动战斗", "zap"),
+    ("task:救赎之塔", "救赎之塔", "castle"),
+    ("task:低星装备强化分解", "低星装备分解", "recycle"),
+    ("task:每日精炼一次", "每日精炼", "sparkles"),
+    ("task:亲密度谈心", "亲密度谈心", "message-circle-heart"),
+    ("trade", "每日跑商", "coins"),
+    ("task:领取通行证", "通行证", "ticket"),
+    ("task:领取邮件", "邮件", "mail"),
+    ("task:领取活动奖励", "活动奖励", "star"),
+    ("task:领取人气投票", "人气投票", "heart"),
+)
+
+WEEKLY_TASK_ITEMS: tuple[tuple[str, str, str], ...] = (
+    ("map", "每周跑图", "map"),
+    ("task:偷窃", "每周偷窃", "hand"),
+    ("task:制作装备", "每周制作装备", "hammer"),
+    ("task:末日之书", "末日之书", "book-open"),
+)
+
+SPECIAL_TOOL_ITEMS: tuple[tuple[str, str, str], ...] = (
+    ("story", "推剧情", "scroll-text"),
+    ("talos", "塔洛斯教材", "sword"),
+    ("gacha", "无限抽抽乐", "roulette"),
+    ("skill_practice", "技能练习", "flame"),
+)
 
 
 def _mix(a: QColor, b: QColor, amount: float) -> QColor:
@@ -71,7 +101,7 @@ def _mix(a: QColor, b: QColor, amount: float) -> QColor:
 
 
 class _RailButton(QAbstractButton):
-    """Layer-1 slim vertical rail button (icon + 2-char label + active left bar + running dot)."""
+    """Layer-1 vertical workspace rail button (icon + label + active bar + running dot)."""
 
     def __init__(self, key: str, label: str, icon_name: str, parent=None):
         super().__init__(parent)
@@ -87,7 +117,7 @@ class _RailButton(QAbstractButton):
         self._hover_anim.valueChanged.connect(self._set_hover)
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.NoFocus)
-        self.setFixedSize(RAIL_WIDTH - 8, 48)
+        self.setFixedSize(RAIL_WIDTH - 8, 54)
 
     def set_selected(self, selected: bool) -> None:
         if selected != self._selected:
@@ -98,6 +128,9 @@ class _RailButton(QAbstractButton):
         if running != self._running:
             self._running = running
             self.update()
+
+    def label_pixel_size(self) -> int:
+        return theme.font_px(12)
 
     def enterEvent(self, event):
         self._fade_hover(1.0)
@@ -138,17 +171,17 @@ class _RailButton(QAbstractButton):
         text_color = theme.color("nav_on_ink" if self._selected else "ink2")
         icons.paint(
             painter,
-            QRectF((self.width() - 18) / 2, 7, 18, 18),
+            QRectF((self.width() - 20) / 2, 8, 20, 20),
             self._icon,
             icon_color,
             1.9,
         )
         font = QFont(self.font())
-        font.setPixelSize(theme.font_px(11))
+        font.setPixelSize(self.label_pixel_size())
         font.setWeight(theme.body_weight())
         painter.setFont(font)
         painter.setPen(text_color)
-        painter.drawText(QRectF(0, 27, self.width(), 16), Qt.AlignCenter, self._label)
+        painter.drawText(QRectF(0, 30, self.width(), 18), Qt.AlignCenter, self._label)
 
         if self._running:
             painter.setPen(Qt.NoPen)
@@ -171,10 +204,13 @@ class _GroupHeader(QAbstractButton):
         self._hover_anim.valueChanged.connect(self._set_hover)
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.NoFocus)
-        self.setFixedHeight(26)
+        self.setFixedHeight(32)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self._spin = Spinner(11, self, colour="badge_run_ink")
+        self._spin = Spinner(12, self, colour="badge_run_ink")
         self._spin.hide()
+
+    def title_pixel_size(self) -> int:
+        return theme.font_px(13)
 
     def set_expanded(self, expanded: bool) -> None:
         if expanded != self._expanded:
@@ -196,7 +232,7 @@ class _GroupHeader(QAbstractButton):
         show = self._running and not self._expanded
         self._spin.setVisible(show)
         if show:
-            self._spin.move(self.width() - 18, (self.height() - 11) // 2)
+            self._spin.move(self.width() - 18, (self.height() - 12) // 2)
 
     def enterEvent(self, event):
         self._fade_hover(1.0)
@@ -224,13 +260,19 @@ class _GroupHeader(QAbstractButton):
             painter.setBrush(theme.color("ink", 0.04 * self._hover))
             painter.drawRoundedRect(QRectF(self.rect()), theme.corner(5), theme.corner(5))
         chevron = "chevron-down" if self._expanded else "chevron-right"
-        icons.paint(painter, QRectF(4, (self.height() - 13) / 2, 13, 13), chevron, theme.color("ink3"), 2.0)
+        icons.paint(
+            painter, QRectF(4, (self.height() - 14) / 2, 14, 14), chevron, theme.color("ink3"), 2.0
+        )
         font = QFont(self.font())
-        font.setPixelSize(theme.font_px(11))
+        font.setPixelSize(self.title_pixel_size())
         theme.strong(font)
         painter.setFont(font)
         painter.setPen(theme.color("ink2"))
-        painter.drawText(QRectF(20, 0, self.width() - 36, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self._title)
+        painter.drawText(
+            QRectF(22, 0, self.width() - 38, self.height()),
+            Qt.AlignVCenter | Qt.AlignLeft,
+            self._title,
+        )
 
 
 class _NavGroup(QWidget):
@@ -269,7 +311,7 @@ class _NavGroup(QWidget):
 
 
 class NavItem(QAbstractButton):
-    """Layer-2 tree leaf row: icon + label + optional right badge + Alas-style left accent bar."""
+    """Layer-2 tree leaf row: icon + label + optional right badge + active left accent bar."""
 
     def __init__(self, key: str, label: str, icon_name: str, parent=None, strong=False, muted=False):
         super().__init__(parent)
@@ -289,8 +331,8 @@ class NavItem(QAbstractButton):
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.NoFocus)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.setFixedHeight(32)
-        self._spin = Spinner(11, self, colour="badge_run_ink")
+        self.setFixedHeight(36)
+        self._spin = Spinner(12, self, colour="badge_run_ink")
         self._spin.hide()
 
     def set_selected(self, selected: bool) -> None:
@@ -307,12 +349,12 @@ class NavItem(QAbstractButton):
 
     def _label_font(self) -> QFont:
         font = QFont(self.font())
-        font.setPixelSize(theme.font_px(12))
+        font.setPixelSize(theme.font_px(13))
         font.setWeight(theme.body_weight())
         return font
 
     def sizeHint(self) -> QSize:
-        return QSize(TREE_WIDTH - 16, 32)
+        return QSize(TREE_WIDTH - 16, 36)
 
     def enterEvent(self, event):
         self._fade_hover(1.0)
@@ -338,15 +380,15 @@ class NavItem(QAbstractButton):
 
     def _badge_font(self) -> QFont:
         font = QFont(self.font())
-        font.setPixelSize(theme.font_px(10))
+        font.setPixelSize(theme.font_px(11))
         return theme.strong(font)
 
     def _badge_rect(self) -> QRectF:
         metrics = QFontMetrics(self._badge_font())
         text_w = metrics.horizontalAdvance(self._badge) if self._badge else 0
-        spin_w = 13 if self._badge_kind == "run" else 0
-        width = max(18, text_w + spin_w + 10)
-        return QRectF(self.width() - 4 - width, (self.height() - 17) / 2, width, 17)
+        spin_w = 14 if self._badge_kind == "run" else 0
+        width = max(20, text_w + spin_w + 10)
+        return QRectF(self.width() - 4 - width, (self.height() - 19) / 2, width, 19)
 
     def _place_spinner(self) -> None:
         running = self._badge_kind == "run"
@@ -367,7 +409,7 @@ class NavItem(QAbstractButton):
             painter.drawRoundedRect(box, corner, corner)
             painter.setPen(Qt.NoPen)
             painter.setBrush(theme.color("primary"))
-            painter.drawRoundedRect(QRectF(1.0, 7.0, 3.0, self.height() - 14.0), 1.5, 1.5)
+            painter.drawRoundedRect(QRectF(1.0, 8.0, 3.0, self.height() - 16.0), 1.5, 1.5)
         elif self._hover > 0:
             painter.setPen(Qt.NoPen)
             painter.setBrush(theme.color("ink", 0.05 * self._hover))
@@ -377,7 +419,7 @@ class NavItem(QAbstractButton):
         icon_color = theme.color(
             "primary" if self._selected else ("ink3" if self._muted else "nav_icon")
         )
-        side = 15 + (1.2 * self._hover if not self._selected else 0.0)
+        side = 16 + (1.2 * self._hover if not self._selected else 0.0)
         icons.paint(
             painter,
             QRectF(10, (self.height() - side) / 2, side, side),
@@ -390,7 +432,7 @@ class NavItem(QAbstractButton):
         badge_space = 0
         if self._badge or self._badge_kind == "run":
             badge_space = int(self._badge_rect().width()) + 6
-        text_rect = QRectF(31, 0, max(20, self.width() - 34 - badge_space), self.height())
+        text_rect = QRectF(33, 0, max(20, self.width() - 36 - badge_space), self.height())
         elided = QFontMetrics(self._label_font()).elidedText(
             self._label, Qt.ElideRight, int(text_rect.width())
         )
@@ -413,40 +455,38 @@ class NavItem(QAbstractButton):
         painter.drawRoundedRect(rect, theme.corner(4, 8), theme.corner(4, 8))
         if self._badge_kind == "ok" and self._badge == "✓":
             icons.paint(
-                painter, QRectF(rect.center().x() - 5.5, rect.y() + 3, 11, 11), "check", ink, 2.6
+                painter, QRectF(rect.center().x() - 5.5, rect.y() + 4, 11, 11), "check", ink, 2.6
             )
             return
         painter.setPen(ink)
         painter.setFont(self._badge_font())
-        offset = 13 if self._badge_kind == "run" else 0
+        offset = 14 if self._badge_kind == "run" else 0
         painter.drawText(rect.adjusted(offset, 0, 0, 0), Qt.AlignCenter, self._badge)
 
 
 class Sidebar(QWidget):
-    """Alas-inspired 3-layer sidebar: Layer 1 slim rail + Layer 2 collapsible grouped tree + footer."""
+    """3-layer sidebar: Layer 1 orthogonal 2-workspace rail + Layer 2 concrete task tree + footer."""
 
     navigate = Signal(str)
 
-    # Kept as canonical metadata tuples for callers & tests (guide stays above settings in BOTTOM).
+    # Canonical metadata tuples for callers & tests (guide stays above settings in BOTTOM).
     PAGES = (
         ("home", "首页", "house"),
-        ("report", "今日报表", "list-checks"),
-        ("daily", "任务设置", "calendar-check"),
+        ("daily", "日常编排", "list-checks"),
         ("trade", "每日跑商", "coins"),
         ("map", "每周跑图", "map"),
-        ("tools", "工具总览", "hammer"),
         ("story", "推剧情", "scroll-text"),
-        ("talos", "塔洛斯教材", "swords"),
+        ("talos", "塔洛斯教材", "sword"),
         ("gacha", "无限抽抽乐", "roulette"),
-        ("skill_practice", "技能练习", "zap"),
+        ("skill_practice", "技能练习", "flame"),
     )
     BOTTOM = (
         ("guide", "使用说明", "book-open"),
         ("problem", "问题反馈", "message-circle-warning"),
         ("clone", "桌面分身", "monitor"),
         ("plugins", "扩展插件", "plug"),
-        ("settings", "设置", "settings"),
-        ("about", "关于", "info"),
+        ("settings", "常规设置", "settings"),
+        ("about", "版本与更新", "refresh-cw"),
     )
 
     def __init__(self, parent=None):
@@ -459,18 +499,18 @@ class Sidebar(QWidget):
         self.items: dict[str, NavItem] = {}
         self._plugin_keys: list[str] = []
         self._selected: str | None = None
-        self._active_rail: str = "daily"
+        self._active_rail: str = "tasks"
         self._key_to_rail: dict[str, str] = {}
         self._key_to_group: dict[str, _NavGroup] = {}
         self.rail_buttons: dict[str, _RailButton] = {}
         self.groups: dict[str, _NavGroup] = {}
 
-        # ---- Layer 1: Slim Icon Rail ----
+        # ---- Layer 1: Orthogonal 2-Workspace Rail ----
         self.rail = QWidget(self)
         self.rail.setFixedWidth(RAIL_WIDTH)
-        rail_layout = vbox(self.rail, (4, 14, 4, 12), 6)
+        rail_layout = vbox(self.rail, (4, 14, 4, 12), 8)
         logo = QWidget(self.rail)
-        logo.setFixedSize(30, 30)
+        logo.setFixedSize(32, 32)
         self._logo_pixmap = QPixmap(str(ICON_FILE)) if ICON_FILE.exists() else QPixmap()
         logo.paintEvent = lambda _e, w=logo: self._paint_logo(w)
         rail_layout.addWidget(logo, 0, Qt.AlignHCenter)
@@ -488,9 +528,9 @@ class Sidebar(QWidget):
         self.tree_col.setFixedWidth(TREE_WIDTH)
         tree_layout = vbox(self.tree_col, (8, 12, 10, 12), 6)
 
-        header_box = vbox(None, (4, 2, 4, 4), 1)
+        header_box = vbox(None, (4, 2, 4, 4), 2)
         header_box.addWidget(Text("May BD2 Auto", "h3", self.tree_col))
-        self.rail_subtitle = Text("日常与报表", "muted", self.tree_col, elide=True)
+        self.rail_subtitle = Text("自动化任务与玩法", "muted", self.tree_col, elide=True)
         header_box.addWidget(self.rail_subtitle)
         tree_layout.addLayout(header_box)
 
@@ -503,18 +543,25 @@ class Sidebar(QWidget):
         self.tree_scroll.viewport().setAutoFillBackground(False)
         self.tree_scroll.setStyleSheet("background: transparent; border: none;")
         self.tree_scroll.viewport().setStyleSheet("background: transparent;")
+        self.tree_scroll.verticalScrollBar().setStyleSheet(
+            f"QScrollBar:vertical {{ background: transparent; width: 6px; margin: 2px 0; }}"
+            f"QScrollBar::handle:vertical {{ background: {theme.rgba('ink', 0.18)}; border-radius: 3px; min-height: 24px; }}"
+            f"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}"
+            f"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}"
+        )
 
         self.tree_stack = QStackedWidget(self.tree_scroll)
         self.tree_stack.setAutoFillBackground(False)
         self.tree_stack.setStyleSheet("background: transparent;")
         self._rail_pages: dict[str, QWidget] = {}
-        self._build_daily_tree()
-        self._build_tools_tree()
-        self._build_manage_tree()
+        self._build_tasks_tree()
+        self._build_system_tree()
         self.tree_scroll.setWidget(self.tree_stack)
         tree_layout.addWidget(self.tree_scroll, 1)
 
-        self.theme_switch = Segmented(THEME_LABELS, self._theme_now(), self.tree_col, labels=THEME_LABELS)
+        self.theme_switch = Segmented(
+            THEME_LABELS, self._theme_now(), self.tree_col, labels=THEME_LABELS
+        )
         self.theme_switch.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.theme_switch.changed.connect(self._switch_theme)
         tree_layout.addWidget(self.theme_switch)
@@ -522,7 +569,7 @@ class Sidebar(QWidget):
         tree_layout.addWidget(self.footer)
         self._root_layout.addWidget(self.tree_col)
 
-        self._switch_rail("daily", navigate_default=False)
+        self._switch_rail("tasks", navigate_default=False)
 
         self._timer = QTimer(self)
         self._timer.setInterval(1500)
@@ -537,47 +584,39 @@ class Sidebar(QWidget):
         self.apply_style()
         theme.on_theme_changed(self, self.apply_style)
 
-    def _build_daily_tree(self) -> None:
+    def _build_tasks_tree(self) -> None:
         container = QWidget(self.tree_stack)
         container.setAutoFillBackground(False)
         container.setStyleSheet("background: transparent;")
         layout = vbox(container, (0, 0, 2, 0), 2)
-        for key, label, icon_name in (
-            ("home", "首页", "house"),
-            ("report", "今日报表", "list-checks"),
-        ):
-            layout.addWidget(self._register_item(key, label, icon_name, "daily", None, container))
-        group = _NavGroup("日常任务", expanded=True, parent=container)
-        self.groups["daily_tasks"] = group
-        for key, label, icon_name in (
-            ("daily", "任务设置", "calendar-check"),
-            ("trade", "跑商", "coins"),
-            ("map", "跑图", "map"),
-        ):
-            group.add_item(self._register_item(key, label, icon_name, "daily", group, group.body))
-        layout.addWidget(group)
-        layout.addStretch(1)
-        self._rail_pages["daily"] = container
-        self.tree_stack.addWidget(container)
 
-    def _build_tools_tree(self) -> None:
-        container = QWidget(self.tree_stack)
-        container.setAutoFillBackground(False)
-        container.setStyleSheet("background: transparent;")
-        layout = vbox(container, (0, 0, 2, 0), 2)
-        layout.addWidget(self._register_item("tools", "工具总览", "hammer", "tools", None, container))
-        vision_group = _NavGroup("纯视觉工具", expanded=True, parent=container)
-        self.groups["vision_tools"] = vision_group
-        for key, label, icon_name in (
-            ("story", "推剧情", "scroll-text"),
-            ("talos", "塔洛斯教材", "swords"),
-            ("gacha", "无限抽抽乐", "roulette"),
-            ("skill_practice", "技能练习", "zap"),
-        ):
-            vision_group.add_item(
-                self._register_item(key, label, icon_name, "tools", vision_group, vision_group.body)
+        layout.addWidget(self._register_item("home", "首页", "house", "tasks", None, container))
+
+        daily_group = _NavGroup("每日任务", expanded=False, parent=container)
+        self.groups["daily_tasks"] = daily_group
+        for key, label, icon_name in DAILY_TASK_ITEMS:
+            daily_group.add_item(
+                self._register_item(key, label, icon_name, "tasks", daily_group, daily_group.body)
             )
-        layout.addWidget(vision_group)
+        layout.addWidget(daily_group)
+
+        weekly_group = _NavGroup("每周任务", expanded=False, parent=container)
+        self.groups["weekly_tasks"] = weekly_group
+        for key, label, icon_name in WEEKLY_TASK_ITEMS:
+            weekly_group.add_item(
+                self._register_item(key, label, icon_name, "tasks", weekly_group, weekly_group.body)
+            )
+        layout.addWidget(weekly_group)
+
+        special_group = _NavGroup("专项玩法", expanded=True, parent=container)
+        self.groups["special_tools"] = special_group
+        for key, label, icon_name in SPECIAL_TOOL_ITEMS:
+            special_group.add_item(
+                self._register_item(
+                    key, label, icon_name, "tasks", special_group, special_group.body
+                )
+            )
+        layout.addWidget(special_group)
 
         plugin_group = _NavGroup("扩展插件", expanded=True, parent=container)
         self.groups["plugin_tools"] = plugin_group
@@ -587,40 +626,45 @@ class Sidebar(QWidget):
         self._empty_plugins_item.clicked.connect(lambda *_a: self.navigate.emit("plugins"))
         plugin_group.add_item(self._empty_plugins_item)
         layout.addWidget(plugin_group)
+
         layout.addStretch(1)
-        self._rail_pages["tools"] = container
+        self._rail_pages["tasks"] = container
         self.tree_stack.addWidget(container)
 
-    def _build_manage_tree(self) -> None:
+    def _build_system_tree(self) -> None:
         container = QWidget(self.tree_stack)
         container.setAutoFillBackground(False)
         container.setStyleSheet("background: transparent;")
         layout = vbox(container, (0, 0, 2, 0), 2)
-        env_group = _NavGroup("扩展与环境", expanded=True, parent=container)
-        self.groups["manage_env"] = env_group
+
+        config_group = _NavGroup("设置与扩展", expanded=True, parent=container)
+        self.groups["sys_config"] = config_group
         for key, label, icon_name in (
+            ("settings", "常规设置", "settings"),
             ("plugins", "扩展插件", "plug"),
+            ("about", "版本与更新", "refresh-cw"),
+        ):
+            config_group.add_item(
+                self._register_item(
+                    key, label, icon_name, "system", config_group, config_group.body
+                )
+            )
+        layout.addWidget(config_group)
+
+        env_group = _NavGroup("环境与帮助", expanded=True, parent=container)
+        self.groups["sys_env"] = env_group
+        for key, label, icon_name in (
             ("clone", "桌面分身", "monitor"),
+            ("guide", "使用说明", "book-open"),
+            ("problem", "问题反馈", "message-circle-warning"),
         ):
             env_group.add_item(
-                self._register_item(key, label, icon_name, "manage", env_group, env_group.body)
+                self._register_item(key, label, icon_name, "system", env_group, env_group.body)
             )
         layout.addWidget(env_group)
 
-        help_group = _NavGroup("帮助与设置", expanded=True, parent=container)
-        self.groups["manage_help"] = help_group
-        for key, label, icon_name in (
-            ("guide", "使用说明", "book-open"),
-            ("problem", "问题反馈", "message-circle-warning"),
-            ("settings", "设置", "settings"),
-            ("about", "关于", "info"),
-        ):
-            help_group.add_item(
-                self._register_item(key, label, icon_name, "manage", help_group, help_group.body)
-            )
-        layout.addWidget(help_group)
         layout.addStretch(1)
-        self._rail_pages["manage"] = container
+        self._rail_pages["system"] = container
         self.tree_stack.addWidget(container)
 
     def _register_item(
@@ -649,7 +693,14 @@ class Sidebar(QWidget):
         self._active_rail = rail_key
         for key, btn in self.rail_buttons.items():
             btn.set_selected(key == rail_key)
+        for key, page in self._rail_pages.items():
+            page.setSizePolicy(
+                QSizePolicy.Expanding,
+                QSizePolicy.Preferred if key == rail_key else QSizePolicy.Ignored,
+            )
         self.tree_stack.setCurrentWidget(self._rail_pages[rail_key])
+        self.tree_stack.adjustSize()
+        self.tree_scroll.verticalScrollBar().setValue(0)
         subtitle = next((sub for rk, _lbl, _ico, sub in RAIL_SPECS if rk == rail_key), "")
         self.rail_subtitle.set_text(subtitle)
         if navigate_default and self._key_to_rail.get(self._selected or "") != rail_key:
@@ -692,7 +743,7 @@ class Sidebar(QWidget):
             item = self.items.get(key)
             if item is None:
                 new_item = self._register_item(
-                    key, label, icon_name, "tools", plugin_group, plugin_group.body
+                    key, label, icon_name, "tasks", plugin_group, plugin_group.body
                 )
                 plugin_group.body_layout.insertWidget(index, new_item)
             elif plugin_group.body_layout.indexOf(item) != index:
@@ -714,6 +765,12 @@ class Sidebar(QWidget):
 
     def apply_style(self) -> None:
         self.setStyleSheet(theme.style_sheet())
+        self.tree_scroll.verticalScrollBar().setStyleSheet(
+            f"QScrollBar:vertical {{ background: transparent; width: 6px; margin: 2px 0; }}"
+            f"QScrollBar::handle:vertical {{ background: {theme.rgba('ink', 0.18)}; border-radius: 3px; min-height: 24px; }}"
+            f"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}"
+            f"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}"
+        )
         self.theme_switch.set_value(self._theme_now())
         inset = int(theme.shape("side_inset"))
         self.setFixedWidth(SIDE_WIDTH + 2 * inset)
@@ -736,7 +793,6 @@ class Sidebar(QWidget):
             painter.setBrush(theme.color("side"))
             panel = QRectF(self.rect()).adjusted(inset, inset, -inset / 2, -inset)
             painter.drawRoundedRect(panel, 22, 22)
-        # Subtle divider between Layer-1 rail and Layer-2 tree
         divider_x = inset + RAIL_WIDTH - 0.5
         painter.setPen(QPen(theme.color("line"), 1))
         painter.drawLine(
@@ -800,7 +856,7 @@ class Sidebar(QWidget):
                 or (report is not None and report.get("current") == name)
             )
 
-        vision_busy_any = False
+        special_busy_any = False
         for key, task_name, cls_name in (
             ("story", "", "MainStoryTask"),
             ("talos", "", "TalosTask"),
@@ -809,25 +865,53 @@ class Sidebar(QWidget):
         ):
             running = _task_running(task_name, cls_name)
             if running:
-                vision_busy_any = True
+                special_busy_any = True
             if key in self.items:
                 self.items[key].set_badge("", "run" if running else "")
 
         batch_name = data.DAILY_BATCH
         batch = data.task_by_name(batch_name)
-        children = [child for child in data.batch_cards(batch) if child.included]
-        done = sum(1 for child in children if data.child_done(child))
+        all_cards = data.batch_cards(batch)
+        card_map = {child.key: child for child in all_cards}
+        included = [child for child in all_cards if child.included]
+        done = sum(1 for child in included if data.child_done(child))
         daily_running = report is not None and report.get("label") == batch_name
         if daily_running:
             rows = report.get("rows") or []
             finished = sum(1 for row in rows if row.get("state") in ("done", "skip", "fail"))
             self.items["daily"].set_badge(f"{finished}/{len(rows)}", "run")
-        elif children:
+        elif included:
             self.items["daily"].set_badge(
-                f"{done}/{len(children)}", "ok" if done == len(children) else ""
+                f"{done}/{len(included)}", "ok" if done == len(included) else ""
             )
         else:
             self.items["daily"].set_badge("")
+
+        daily_leaf_busy = False
+        weekly_leaf_busy = False
+        for item_key, item in self.items.items():
+            if not item_key.startswith("task:"):
+                continue
+            child_key = item_key[5:]
+            child = card_map.get(child_key)
+            if child_key == "领取人气投票" and batch is not None:
+                item.setVisible(child is not None)
+            if child is None:
+                item.set_badge("")
+                continue
+            running = _task_running(child.name) or (
+                report is not None and report.get("current") in (child.key, child.name)
+            )
+            if running:
+                item.set_badge("", "run")
+                if child.weekly:
+                    weekly_leaf_busy = True
+                else:
+                    daily_leaf_busy = True
+            elif data.child_done(child):
+                item.set_badge("✓", "ok")
+            else:
+                item.set_badge("")
 
         trade_running = _task_running("每日跑商") or (
             report is not None and report.get("current") == "跑商"
@@ -837,7 +921,7 @@ class Sidebar(QWidget):
         elif data.done_today("每日跑商"):
             self.items["trade"].set_badge("✓", "ok")
         else:
-            self.items["trade"].set_badge("未运行")
+            self.items["trade"].set_badge("")
 
         map_running = _task_running("每周跑图")
         if map_running:
@@ -849,12 +933,15 @@ class Sidebar(QWidget):
                 self._refresh_map_now()
             self.items["map"].set_badge(*self._map_badge)
 
-        daily_group_busy = daily_running or trade_running or map_running
+        daily_group_busy = daily_running or daily_leaf_busy or trade_running
+        weekly_group_busy = weekly_leaf_busy or map_running
         self.groups["daily_tasks"].set_running(daily_group_busy)
-        self.groups["vision_tools"].set_running(vision_busy_any)
+        self.groups["weekly_tasks"].set_running(weekly_group_busy)
+        self.groups["special_tools"].set_running(special_busy_any)
         self.groups["plugin_tools"].set_running(plugin_busy_any)
-        self.rail_buttons["daily"].set_running(daily_group_busy)
-        self.rail_buttons["tools"].set_running(vision_busy_any or plugin_busy_any)
+        self.rail_buttons["tasks"].set_running(
+            daily_group_busy or weekly_group_busy or special_busy_any or plugin_busy_any
+        )
 
     _map_badge: tuple[str, str] | None = None
     _map_badge_account = ""
