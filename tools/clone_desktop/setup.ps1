@@ -37,6 +37,7 @@ param(
     [switch]$AllowRdp,
     [ValidateSet('eco', 'balanced', 'high')]
     [string]$Quality = 'balanced',
+    [int]$Fps = 0,
     [switch]$ApplyQualityOnly,
     # Internal: the Administrator half, started by this script itself.
     [switch]$AdminPart,
@@ -54,8 +55,21 @@ $winStationsKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinSta
 $tsPolicyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
 $clientKey = 'HKCU:\Software\Microsoft\Terminal Server Client'
 
-function Apply-RdpQualityPolicies([hashtable]$state, [string]$tier) {
-    $interval = if ($tier -eq 'high') { 15 } elseif ($tier -eq 'eco') { 66 } else { 33 }
+function Apply-RdpQualityPolicies([hashtable]$state, [string]$tier, [int]$fps = 0) {
+    $allowedFps = switch ($tier) {
+        'eco'  { @(15, 30) }
+        'high' { @(60, 90, 120) }
+        default { @(30, 60) }
+    }
+    $effectiveFps = if ($allowedFps -contains $fps) { $fps } else { $allowedFps[0] }
+    $interval = switch ($effectiveFps) {
+        15  { 66 }
+        30  { 33 }
+        60  { 15 }
+        90  { 11 }
+        120 { 8 }
+        default { 33 }
+    }
     if (-not $state.ContainsKey('dwmFrameIntervalBefore')) {
         $prev = (Get-ItemProperty -Path $winStationsKey -Name DWMFRAMEINTERVAL -ErrorAction SilentlyContinue).DWMFRAMEINTERVAL
         $state['dwmFrameIntervalBefore'] = $prev
@@ -79,7 +93,7 @@ function Apply-RdpQualityPolicies([hashtable]$state, [string]$tier) {
     Set-ItemProperty -Path $tsPolicyKey -Name AVCHardwareEncodePreferred -Value $hw -Type DWord
     Set-ItemProperty -Path $tsPolicyKey -Name fEnableWddmDriver -Value $hw -Type DWord
     Set-ItemProperty -Path $tsPolicyKey -Name AVC444ModePreferred -Value $avc444 -Type DWord
-    Say "已应用桌面分身性能档位：$tier（DWMFRAMEINTERVAL=$interval, GPU=$hw, AVC444=$avc444）"
+    Say "已应用桌面分身性能档位：$tier / ${effectiveFps} FPS（DWMFRAMEINTERVAL=$interval, GPU=$hw, AVC444=$avc444）"
 }
 
 function Restore-RdpQualityPolicies([hashtable]$state) {
@@ -195,7 +209,7 @@ function Invoke-AdminPart {
     }
 
     if ($ApplyQualityOnly) {
-        Apply-RdpQualityPolicies $state $Quality
+        Apply-RdpQualityPolicies $state $Quality $Fps
         return
     }
 
@@ -212,7 +226,7 @@ function Invoke-AdminPart {
     [void][Bd2Auto.ChildSessions]::WTSEnableChildSessions($true)
     if (-not (Test-ChildSessions)) { throw '无法开启桌面分身功能（WTSEnableChildSessions 失败）' }
     Say '桌面分身功能：已开启'
-    Apply-RdpQualityPolicies $state $Quality
+    Apply-RdpQualityPolicies $state $Quality $Fps
     if (-not $AllowRdp) { return }
 
     if (-not $state.ContainsKey('denyBefore')) {
@@ -237,7 +251,7 @@ function Invoke-Elevated {
         return $true
     }
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"",
-        '-AdminPart', '-DataDir', "`"$DataDir`"", '-Quality', $Quality)
+        '-AdminPart', '-DataDir', "`"$DataDir`"", '-Quality', $Quality, '-Fps', "$Fps")
     if ($Undo) { $argList += '-Undo' }
     if ($AllowRdp) { $argList += '-AllowRdp' }
     if ($ApplyQualityOnly) { $argList += '-ApplyQualityOnly' }

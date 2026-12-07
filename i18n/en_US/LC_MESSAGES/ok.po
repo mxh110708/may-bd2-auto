@@ -4736,6 +4736,9 @@ msgstr "Balanced"
 msgid "高清流畅"
 msgstr "High"
 
+msgid "目标帧率"
+msgstr "Target Frame Rate"
+
 msgid "系统级流畅度优化"
 msgstr "System GPU & FPS Boost"
 

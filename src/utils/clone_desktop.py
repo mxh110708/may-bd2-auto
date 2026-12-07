@@ -576,6 +576,15 @@ def run_setup(undo: bool = False) -> None:
     ]
     if undo:
         command.append("-Undo")
+    else:
+        try:
+            from src.utils import clone_quality
+
+            tier = clone_quality.current_tier()
+            fps = clone_quality.current_fps(tier)
+            command += ["-Quality", tier, "-Fps", str(fps)]
+        except Exception:
+            pass
     subprocess.Popen(command, cwd=str(REPO), creationflags=subprocess.CREATE_NEW_CONSOLE)
 
 

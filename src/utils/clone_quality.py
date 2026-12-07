@@ -24,6 +24,17 @@ class TierSpec:
     fps_interval_ms: int
     gpu_accel: bool
     avc444: bool
+    fps_options: tuple[int, ...]
+    default_fps: int
+
+
+FPS_INTERVAL_MS: dict[int, int] = {
+    15: 66,
+    30: 33,
+    60: 15,
+    90: 11,
+    120: 8,
+}
 
 
 TIER_SPECS: dict[str, TierSpec] = {
@@ -39,6 +50,8 @@ TIER_SPECS: dict[str, TierSpec] = {
         fps_interval_ms=66,
         gpu_accel=False,
         avc444=False,
+        fps_options=(15, 30),
+        default_fps=15,
     ),
     "balanced": TierSpec(
         key="balanced",
@@ -52,6 +65,8 @@ TIER_SPECS: dict[str, TierSpec] = {
         fps_interval_ms=33,
         gpu_accel=True,
         avc444=False,
+        fps_options=(30, 60),
+        default_fps=30,
     ),
     "high": TierSpec(
         key="high",
@@ -65,6 +80,8 @@ TIER_SPECS: dict[str, TierSpec] = {
         fps_interval_ms=15,
         gpu_accel=True,
         avc444=True,
+        fps_options=(60, 90, 120),
+        default_fps=60,
     ),
 }
 
@@ -88,28 +105,109 @@ def tier_spec(value: str | None = None, app_dir: Path | None = None) -> TierSpec
     return TIER_SPECS[key]
 
 
-def current_tier(app_dir: Path | None = None) -> str:
+def fps_options(tier: str | None = None, app_dir: Path | None = None) -> tuple[int, ...]:
+    return tier_spec(tier, app_dir).fps_options
+
+
+def normalize_fps(tier: str, value: int | str | None) -> int:
+    spec = TIER_SPECS[normalize_tier(tier)]
+    try:
+        parsed = int(value) if value is not None else spec.default_fps
+    except (TypeError, ValueError):
+        return spec.default_fps
+    return parsed if parsed in spec.fps_options else spec.default_fps
+
+
+def _read_profile(app_dir: Path | None = None) -> dict:
     base = Path(app_dir) if app_dir is not None else app_root()
     path = base / CONFIG_REL_PATH
     if path.is_file():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
-                return normalize_tier(data.get("quality"))
+                return data
         except Exception:
             pass
+    return {}
+
+
+def current_tier(app_dir: Path | None = None) -> str:
+    data = _read_profile(app_dir)
+    if data:
+        return normalize_tier(data.get("quality"))
     return DEFAULT_TIER
 
 
-def set_tier(tier: str, app_dir: Path | None = None, sync: bool = True) -> str:
+def current_fps(tier: str | None = None, app_dir: Path | None = None) -> int:
+    data = _read_profile(app_dir)
+    saved_tier = normalize_tier(data.get("quality")) if data else DEFAULT_TIER
+    target_tier = saved_tier if tier is None else normalize_tier(tier)
+    fps_by_tier = data.get("fps_by_tier")
+    if isinstance(fps_by_tier, dict) and target_tier in fps_by_tier:
+        return normalize_fps(target_tier, fps_by_tier[target_tier])
+    if target_tier == saved_tier and "fps" in data:
+        return normalize_fps(target_tier, data.get("fps"))
+    return TIER_SPECS[target_tier].default_fps
+
+
+def fps_interval_ms(tier: str | None = None, fps: int | None = None, app_dir: Path | None = None) -> int:
+    key = current_tier(app_dir) if tier is None else normalize_tier(tier)
+    eff_fps = current_fps(key, app_dir) if fps is None else normalize_fps(key, fps)
+    return FPS_INTERVAL_MS[eff_fps]
+
+
+def tier_summary(tier: str | None = None, fps: int | None = None, app_dir: Path | None = None) -> str:
+    key = current_tier(app_dir) if tier is None else normalize_tier(tier)
+    eff_fps = current_fps(key, app_dir) if fps is None else normalize_fps(key, fps)
+    if key == "eco":
+        return f"1280×720 窗口 · 16 位色 · ~{eff_fps} FPS · 开启压缩（最低资源占用，适合纯挂机）"
+    if key == "high":
+        return f"2560×1440 点对点 · 32 位色 · ~{eff_fps} FPS · GPU 硬件编码 + AVC444（最高清晰度与流畅度）"
+    return f"1920×1080 点对点 · 32 位色 · ~{eff_fps} FPS · 无压缩回环 + 硬件视频加速（推荐）"
+
+
+def fps_hint(tier: str | None = None, fps: int | None = None, app_dir: Path | None = None) -> str:
+    key = current_tier(app_dir) if tier is None else normalize_tier(tier)
+    eff_fps = current_fps(key, app_dir) if fps is None else normalize_fps(key, fps)
+    interval = FPS_INTERVAL_MS[eff_fps]
+    if eff_fps > 60:
+        return (
+            f"当前上限 {eff_fps} FPS（DWMFRAMEINTERVAL={interval} ms；"
+            "超过 60 FPS 受 Windows 远程桌面实际刷新上限与显卡能力影响，需点击「应用到系统」并重开分身生效）"
+        )
+    return f"当前上限 {eff_fps} FPS（DWMFRAMEINTERVAL={interval} ms；需点击「应用到系统」并重开桌面分身窗口后生效）"
+
+
+def set_tier(tier: str, app_dir: Path | None = None, sync: bool = True, fps: int | None = None) -> str:
     key = normalize_tier(tier)
     base = Path(app_dir) if app_dir is not None else app_root()
+    data = _read_profile(base)
+    raw_map = data.get("fps_by_tier")
+    fps_by_tier: dict[str, int] = {}
+    if isinstance(raw_map, dict):
+        for tier_key, val in raw_map.items():
+            if tier_key in TIER_SPECS:
+                fps_by_tier[tier_key] = normalize_fps(tier_key, val)
+    eff_fps = normalize_fps(key, fps) if fps is not None else current_fps(key, app_dir=base)
+    fps_by_tier[key] = eff_fps
     path = base / CONFIG_REL_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"quality": key}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    payload = {
+        "quality": key,
+        "fps": eff_fps,
+        "fps_by_tier": fps_by_tier,
+    }
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if sync:
         sync_viewer(key)
     return key
+
+
+def set_fps(fps: int | str, tier: str | None = None, app_dir: Path | None = None, sync: bool = True) -> int:
+    key = current_tier(app_dir) if tier is None else normalize_tier(tier)
+    eff_fps = normalize_fps(key, fps)
+    set_tier(key, app_dir=app_dir, sync=sync, fps=eff_fps)
+    return eff_fps
 
 
 def sync_viewer(tier: str | None = None, viewer_file: Path | None = None) -> str:
@@ -123,11 +221,12 @@ def sync_viewer(tier: str | None = None, viewer_file: Path | None = None) -> str
     return key
 
 
-def apply_system_optimization(tier: str | None = None) -> bool:
+def apply_system_optimization(tier: str | None = None, fps: int | None = None) -> bool:
     """Apply reversible Windows RDP GPU/FPS registry tuning for the chosen tier."""
     if sys.platform != "win32":
         return False
     key = current_tier() if tier is None else normalize_tier(tier)
+    eff_fps = current_fps(key) if fps is None else normalize_fps(key, fps)
     script = clone_desktop.SETUP_SCRIPT
     if not script.is_file():
         return False
@@ -141,6 +240,8 @@ def apply_system_optimization(tier: str | None = None) -> bool:
         "-ApplyQualityOnly",
         "-Quality",
         key,
+        "-Fps",
+        str(eff_fps),
         "-NoPause",
     ]
     kwargs = {}

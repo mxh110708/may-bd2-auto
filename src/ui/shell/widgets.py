@@ -1601,15 +1601,26 @@ class Segmented(QFrame):
         # changes how a run plays (Leo 2026-10-06, 服装技能).
         self._accent = accent
         self.setAttribute(Qt.WA_StyledBackground, True)
-        layout = hbox(self, (3, 3, 3, 3), 2)
+        self._layout = hbox(self, (3, 3, 3, 3), 2)
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
         self._buttons: dict[str, QPushButton] = {}
+        self._populate_options(options, labels)
+        # The chosen option's pill is painted here and slides between options.
+        self._pill = motion.Tween(self, self.update, 380, QRectF(), QEasingCurve.OutBack)
+        self.set_value(current)
+        self.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+
+    def _populate_options(
+        self,
+        options: Iterable[str],
+        labels: dict[str, str] | None = None,
+    ) -> None:
         for option in options:
             button = QPushButton(t((labels or {}).get(option, option)), self)
             button.setProperty("seg", True)
-            button.setProperty("segAccent", accent)
-            if accent:
+            button.setProperty("segAccent", self._accent)
+            if self._accent:
                 # White text on violet: Windows' ClearType colours the edges
                 # for a light ground and the right side of 「10」 looked cut
                 # (Leo 2026-11-09), so these use plain grey smoothing.
@@ -1621,13 +1632,35 @@ class Segmented(QFrame):
             button.setFocusPolicy(Qt.NoFocus)
             button.clicked.connect(lambda _checked=False, value=option: self._clicked(value))
             self._group.addButton(button)
-            layout.addWidget(button)
+            self._layout.addWidget(button)
             self._buttons[option] = button
             button.toggled.connect(lambda on, b=button: on and self._slide_to(b))
-        # The chosen option's pill is painted here and slides between options.
-        self._pill = motion.Tween(self, self.update, 380, QRectF(), QEasingCurve.OutBack)
+
+    def set_options(
+        self,
+        options: Iterable[str],
+        current: str | None = None,
+        labels: dict[str, str] | None = None,
+    ) -> None:
+        option_list = list(options)
+        expected_labels = [t((labels or {}).get(option, option)) for option in option_list]
+        if list(self._buttons.keys()) == option_list and [
+            button.text() for button in self._buttons.values()
+        ] == expected_labels:
+            self.set_value(current)
+            return
+        self._last = None
+        self._pill.go(QRectF(), animate=False)
+        for button in list(self._buttons.values()):
+            self._group.removeButton(button)
+            self._layout.removeWidget(button)
+            button.hide()
+            button.deleteLater()
+        self._buttons.clear()
+        self._populate_options(option_list, labels)
         self.set_value(current)
-        self.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+        self.updateGeometry()
+        self.update()
 
     def _checked(self) -> QPushButton | None:
         return next((b for b in self._buttons.values() if b.isChecked()), None)
