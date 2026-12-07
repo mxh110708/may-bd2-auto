@@ -198,6 +198,7 @@ config = {
         ["src.tasks.SquareGoddessTask", "SquareGoddessTask"],
         ["src.tasks.MapTradeTask", "MapTradeTask"],
         ["src.tasks.BargainLoopTask", "BargainLoopTask"],
+        ["src.tasks.SkillPracticeTask", "SkillPracticeTask"],
         ["src.tasks.MapCollectionTask", "MapCollectionTask"],
         ["src.tasks.MapCollectionTask", "MapRouteTestTask"],
         ["src.tasks.FreeGachaTask", "FreeGachaTask"],
