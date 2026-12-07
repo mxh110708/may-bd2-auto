@@ -64,6 +64,7 @@ PROTECTED_TOP_LEVEL = frozenset(
         "runtime",
         ".venv",
         "configs",
+        "plugins",
         "logs",
         "config",
         ".git",

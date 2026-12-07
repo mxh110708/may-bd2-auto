@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <DustweaveUpdateTrustFile Condition="'$(DustweaveUpdateTrustFile)' == ''">$(MSBuildThisFileDirectory)assets/updates/trust.json</DustweaveUpdateTrustFile>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Deterministic>true</Deterministic>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/Dustweave/</PathMap>
+    <DustweaveRuntimeVersion>8.0.33</DustweaveRuntimeVersion>
+  </PropertyGroup>
+  <!-- Keep connection identities independent from the product label. Standalone tools use their own props. -->
+  <PropertyGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('Dustweave.'))">
+    <Version>0.7.27</Version>
+    <DustweaveVersion Condition="'$(DustweaveVersion)' == ''">1.8.13</DustweaveVersion>
+  </PropertyGroup>
+</Project>

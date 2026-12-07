@@ -60,6 +60,11 @@ class History:
         self._pending.append(self.current)
         return self.current
 
+    def discard(self, key: str) -> None:
+        """Remove steps for a page that is no longer available."""
+        for steps in (self.back, self.forward, self._pending):
+            steps[:] = [step for step in steps if step != key]
+
 
 class BackForward(QObject):
     """Wires the inputs on ``window`` to ``back`` / ``forward``.

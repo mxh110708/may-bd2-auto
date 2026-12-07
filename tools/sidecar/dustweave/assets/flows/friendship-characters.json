@@ -1,0 +1,188 @@
+[
+  {
+    "id": 501,
+    "textCn": "鲁 · 白色猫咪",
+    "textTw": "魯 · 白色貓咪",
+    "textEn": "Rou · White Cat"
+  },
+  {
+    "id": 801,
+    "textCn": "露比雅 · 沙漠之刺",
+    "textTw": "露比雅 · 沙漠之刺",
+    "textEn": "Rubia · Thorn of the Desert"
+  },
+  {
+    "id": 1001,
+    "textCn": "席比雅 · 沙漠之花",
+    "textTw": "席比雅 · 沙漠之花",
+    "textEn": "Sylvia · Desert Flower"
+  },
+  {
+    "id": 1002,
+    "textCn": "席比雅 · 剑后",
+    "textTw": "席比雅 · 劍后",
+    "textEn": "Sylvia · The Sword Queen"
+  },
+  {
+    "id": 1207,
+    "textCn": "莉亚特里斯 · 女仆代号R",
+    "textTw": "莉亞特里斯 · 女僕代號R",
+    "textEn": "Liatris · Maid Name R"
+  },
+  {
+    "id": 3502,
+    "textCn": "神圣悠丝缇亚 · 纯白圣诞",
+    "textTw": "神聖悠絲緹亞 · 純白聖誕",
+    "textEn": "Sacred Justia · Pure Santa"
+  },
+  {
+    "id": 3604,
+    "textCn": "奥利维耶 · 传奇退役",
+    "textTw": "奧利維爾 · 引退的傳奇",
+    "textEn": "Olivier · Retired Legend"
+  },
+  {
+    "id": 3701,
+    "textCn": "布莱德 · 使徒",
+    "textTw": "布萊德 · 使者",
+    "textEn": "Blade · Apostle"
+  },
+  {
+    "id": 3801,
+    "textCn": "黎维塔 · 暗黑圣女",
+    "textTw": "黎維塔 · 暗黑聖女",
+    "textEn": "Liberta · Dark Saintess"
+  },
+  {
+    "id": 4101,
+    "textCn": "提尔 · 星光守护者",
+    "textTw": "提爾 · 星光守護者",
+    "textEn": "Tyr · Starlight Guardian"
+  },
+  {
+    "id": 4102,
+    "textCn": "提尔 · 澄心无邪兔女郎",
+    "textTw": "提爾 · 軟萌兔女郎",
+    "textEn": "Tyr · Innocent Bunny"
+  },
+  {
+    "id": 4301,
+    "textCn": "内肯达莉亚 · 神枪手",
+    "textTw": "涅肯達莉亞 · 致命之眼",
+    "textEn": "Nekyndalia · Deadeye"
+  },
+  {
+    "id": 4302,
+    "textCn": "内肯达莉亚 · 白缕轻缠木乃伊",
+    "textTw": "涅肯達莉亞 · 殘破木乃伊",
+    "textEn": "Nekyndalia · Unraveling Mummy"
+  },
+  {
+    "id": 60804,
+    "textCn": "爱丽洁 · 稚心佳人",
+    "textTw": "愛麗潔 · 天真的小姐",
+    "textEn": "Elise · Naive Lady"
+  },
+  {
+    "id": 61003,
+    "textCn": "海伦娜 · 客栈晴晖",
+    "textTw": "海倫娜 · 客棧暖陽",
+    "textEn": "Helena · Sunny Inn Hand"
+  },
+  {
+    "id": 61302,
+    "textCn": "达非 · 明月",
+    "textTw": "達非 · 明月",
+    "textEn": "Dalvi · Bright Moon"
+  },
+  {
+    "id": 61306,
+    "textCn": "达非 · 机智恋人",
+    "textTw": "達非 · 詭計戀人",
+    "textEn": "Dalvi · Tricky Lover"
+  },
+  {
+    "id": 65102,
+    "textCn": "尤里 · 白雷",
+    "textTw": "尤里 · 白雷",
+    "textEn": "Yuri · Whitebolt"
+  },
+  {
+    "id": 65103,
+    "textCn": "尤里 · 回归偶像",
+    "textTw": "尤里 · 回歸偶像",
+    "textEn": "Yuri · Comeback Idol"
+  },
+  {
+    "id": 66907,
+    "textCn": "克蕾西亚 · 天守传人",
+    "textTw": "克蕾西亞 · 天守繼承者",
+    "textEn": "Glacia · Heavenly Guardian Successor"
+  },
+  {
+    "id": 67103,
+    "textCn": "格兰希特 · 恶作剧幽灵",
+    "textTw": "葛蘭西特 · 惡作劇幽靈",
+    "textEn": "Granhildr · Boo Ghost"
+  },
+  {
+    "id": 67104,
+    "textCn": "格兰希特 · 战地医疗兵",
+    "textTw": "葛蘭西特 · 戰地醫護兵",
+    "textEn": "Granhildr · Combat Medic"
+  },
+  {
+    "id": 67203,
+    "textCn": "贝那卡 · 折桂之姿",
+    "textTw": "貝那卡 · 勝利應援",
+    "textEn": "Venaka · Cheers to Victory"
+  },
+  {
+    "id": 67302,
+    "textCn": "莱维亚 · 猜忌之夜",
+    "textTw": "萊維亞 · 忌妒之夜",
+    "textEn": "Levia · Night of Jealousy"
+  },
+  {
+    "id": 67502,
+    "textCn": "卢班希亚 · 印鉴掠夺者",
+    "textTw": "盧班希亞 · 印鑑掠奪者",
+    "textEn": "Luvencia · Deal Snatcher"
+  },
+  {
+    "id": 67504,
+    "textCn": "卢班希亚 · 海洋先锋",
+    "textTw": "盧班希亞 · 海洋先鋒",
+    "textEn": "Luvencia · Ocean Vanguard"
+  },
+  {
+    "id": 67801,
+    "textCn": "马莫尼勒 · 玄夜",
+    "textTw": "馬莫尼勒 · 死亡之夜",
+    "textEn": "Mamonir · Night of Death"
+  },
+  {
+    "id": 67804,
+    "textCn": "马莫尼勒 · 奇迹圣诞",
+    "textTw": "馬莫尼勒 · 奇蹟聖誕",
+    "textEn": "Mamonir · Miracle Santa"
+  },
+  {
+    "id": 67901,
+    "textCn": "阿奇拉 · 战场猛兽",
+    "textTw": "阿奇拉 · 戰場猛獸",
+    "textEn": "Aquila · Savage Warrior"
+  },
+  {
+    "id": 67902,
+    "textCn": "阿奇拉 · 被封印的欲望",
+    "textTw": "阿奇拉 · 封印的欲望",
+    "textEn": "Aquila · Sealed Desires"
+  },
+  {
+    "id": 68001,
+    "textCn": "斐杰 · 叛夜",
+    "textTw": "斐傑 · 背叛之夜",
+    "textEn": "Valze · Night of Betrayal"
+  }
+]

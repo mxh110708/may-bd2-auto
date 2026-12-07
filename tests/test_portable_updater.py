@@ -110,6 +110,11 @@ class ProxyAndConfigTest(unittest.TestCase):
 
 
 class UpdateCheckAndApplyTest(unittest.TestCase):
+    def test_plugins_are_protected_from_portable_updates(self):
+        self.assertIn("plugins", portable_updater.PROTECTED_TOP_LEVEL)
+        self.assertFalse(portable_updater.is_update_path("plugins/dotnet-sidecar/MayBD2Sidecar.exe"))
+        self.assertNotIn("tools/sidecar", portable_updater.UPDATE_PATHS)
+
     def test_check_updates_compares_local_and_remote(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

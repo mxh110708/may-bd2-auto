@@ -1552,7 +1552,8 @@ class HomePage(Page):
 
     def _build_running(self) -> None:
         self.running.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        layout = vbox(self.running, (0, 0, 0, 0), 16)
+        # Keep the log card within the running page at the shell's minimum height.
+        layout = vbox(self.running, (0, 0, 0, 0), 8)
         progress = Card()
         column = vbox(progress, (18, 16, 18, 14), 10)
         self.segs = SegBar(height=10)

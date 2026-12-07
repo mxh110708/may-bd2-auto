@@ -662,7 +662,7 @@ QPushButton[kind="select"]:hover {{ background: {t["fill_hover"]}; }}
 
 QToolTip {{ color: {t["on_inverse"]}; background: {t["inverse"]}; border: none; border-radius: 8px;
     padding: 5px 9px; }}
-QTextEdit#runLogView {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
+QTextEdit#runLogView, QPlainTextEdit#runLogView {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
     border-radius: 10px; padding: 6px 8px; font-size: {fp(12)}px;
     selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
 QLineEdit#updaterProxyInput {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};

@@ -18,6 +18,7 @@ and its notices.
 | LXGW WenKai Screen (霞鹜文楷) | `assets/fonts/` | SIL Open Font License 1.1, see `assets/fonts/OFL.txt` | https://github.com/lxgw/LxgwWenKai-Screen |
 | Lucide icons | `assets/ui/icons/` | ISC, see `assets/ui/icons/LICENSE` | https://github.com/lucide-icons/lucide |
 | ChildStream (clone-desktop viewer, adapted) | `tools/clone_desktop/` | MIT, see `tools/clone_desktop/LICENSE-childstream.txt` | https://github.com/mattxslv/childstream |
+| Dustweave | `tools/sidecar/` | MIT License, Copyright (c) 2026 MadestSamurai, see `tools/sidecar/LICENSE-dustweave-MIT.txt` | https://cnb.cool/dustweave/Dustweave |
 | Lucian UX/UI Prompt #438 ("Loading to done button", ported to Qt) | `src/ui/shell/progress_button.py` | MIT License (c) 2026 Seokwoooo | https://lucianlabs.dev/uxui-prompt/#438 |
 | Item icons | `assets/ui/items/` | Game art hosted by BD2DB; rights stay with the game's publisher, see `assets/ui/items/SOURCE.md` | https://browndust2-db.souseha.com/ |
 
@@ -46,6 +47,12 @@ and its notices.
 | PySide6 | Qt UI binding | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only | https://code.qt.io/cgit/pyside/pyside-setup.git |
 | PySide6-Fluent-Widgets | Fluent UI widgets | GPL-3.0 | https://github.com/zhiyiYo/PyQt-Fluent-Widgets/tree/PySide6 |
 | pywin32 | Windows API bindings | PSF License | https://github.com/mhammond/pywin32 |
+
+## Optional .NET 8 Sidecar Dependencies
+
+The Dustweave sidecar uses SharpMonoInjector (vendored with its license in
+`tools/sidecar/dustweave/third-party/SharpMonoInjector/`), Lib.Harmony,
+Mono.Cecil, and Microsoft.CodeAnalysis.CSharp.
 
 ## Game And Platform Materials
 

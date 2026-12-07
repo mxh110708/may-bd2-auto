@@ -5275,3 +5275,294 @@ msgstr "Stealing here what the map run did not get to"
 
 msgid "和跑图一起偷"
 msgstr "Steal along the map run"
+
+msgid "扩展插件"
+msgstr "Plugins"
+
+msgid "魂之盘"
+msgstr "Soul Board"
+
+msgid "按需安装可选扩展，日常主程序保持纯净无注入"
+msgstr "Install optional plugins on demand. Daily tasks remain injection-free."
+
+msgid "按需安装可选扩展"
+msgstr "Install optional plugins on demand"
+
+msgid "风险与隔离说明"
+msgstr "Risk & Isolation"
+
+msgid "仅当你手动启动插件功能时，此可选插件才会向游戏进程注入本地 .NET 8 助手。插件闲置期间，日常任务保持 100% 纯视觉、零注入。卸载此插件会彻底移除插件的全部 .NET 二进制文件。"
+msgstr "This optional plugin injects a local .NET 8 helper into the game only when you manually start a plugin feature. While idle, all daily tasks stay 100% vision-based and injection-free. Uninstalling removes all .NET binaries completely."
+
+msgid "增强扩展引擎 (.NET 8 Sidecar)"
+msgstr "Extension Engine (.NET 8 Sidecar)"
+
+msgid "独立自包含 .NET 8 扩展引擎，按需启用魂之盘等高级扩展功能。"
+msgstr "Self-contained .NET 8 engine for optional features such as Soul Board."
+
+msgid "魂之盘 5 关自动决策与战斗辅助"
+msgstr "Automated planning and battle assistance across all 5 stages"
+
+msgid "{name}：{description}"
+msgstr "{name}: {description}"
+
+msgid "未安装"
+msgstr "Not Installed"
+
+msgid "已启用"
+msgstr "Enabled"
+
+msgid "已停用"
+msgstr "Disabled"
+
+msgid "文件异常"
+msgstr "Corrupted Files"
+
+msgid "在线安装"
+msgstr "Install Online"
+
+msgid "从本地压缩包安装"
+msgstr "Install from Local ZIP"
+
+msgid "卸载插件"
+msgstr "Uninstall Plugin"
+
+msgid "确定卸载增强扩展引擎并移除其全部 .NET 文件吗？"
+msgstr "Uninstall the Extension Engine and remove all its .NET files?"
+
+msgid "插件已卸载"
+msgstr "Plugin uninstalled"
+
+msgid "ZIP 压缩包 (*.zip)"
+msgstr "ZIP archive (*.zip)"
+
+msgid "正在检查插件版本…"
+msgstr "Checking plugin version…"
+
+msgid "正在下载插件…"
+msgstr "Downloading plugin…"
+
+msgid "正在校验并安装插件…"
+msgstr "Verifying and installing plugin…"
+
+msgid "正在取消下载…"
+msgstr "Cancelling download…"
+
+msgid "已取消下载插件。"
+msgstr "Plugin download cancelled."
+
+msgid "插件安装完成"
+msgstr "Plugin installed"
+
+msgid "插件操作失败：{error}"
+msgstr "Plugin operation failed: {error}"
+
+msgid "五关自动规划与战斗辅助（由 .NET 8 扩展引擎驱动）"
+msgstr "Automated planning and battle assistance for five stages, powered by the .NET 8 Extension Engine"
+
+msgid "运行控制"
+msgstr "Controls"
+
+msgid "继续当前进度"
+msgstr "Resume Progress"
+
+msgid "重新开始五关"
+msgstr "Restart 5 Stages"
+
+msgid "确定放弃当前进度，从第一关重新开始吗？"
+msgstr "Discard current progress and restart from Stage 1?"
+
+msgid "如果游戏在桌面分身中运行，请在分身窗口内的工具中操作魂之盘。"
+msgstr "If the game is running in Desktop Clone, operate Soul Board from the tool inside the clone window."
+
+msgid "修改保存在本地，插件空闲时不会启动后台进程。"
+msgstr "Saved locally. No background process starts while the plugin is idle."
+
+msgid "暂无运行日志，点击上方「继续当前进度」或「重新开始五关」启动。"
+msgstr "No logs yet. Click \"Resume Progress\" or \"Restart 5 Stages\" above to start."
+
+msgid "待机"
+msgstr "Idle"
+
+msgid "连接中"
+msgstr "Connecting"
+
+msgid "重连中"
+msgstr "Reconnecting"
+
+msgid "进入关卡中"
+msgstr "Entering stage"
+
+msgid "规划中"
+msgstr "Planning"
+
+msgid "应用方案中"
+msgstr "Applying plan"
+
+msgid "刷新商店中"
+msgstr "Refreshing shop"
+
+msgid "战斗中"
+msgstr "Battling"
+
+msgid "进入下一波"
+msgstr "Advancing to next wave"
+
+msgid "战斗胜利"
+msgstr "Battle won"
+
+msgid "战斗失败"
+msgstr "Battle lost"
+
+msgid "挑战失败"
+msgstr "Challenge failed"
+
+msgid "重试中"
+msgstr "Retrying"
+
+msgid "已恢复进度"
+msgstr "Progress resumed"
+
+msgid "暂停中"
+msgstr "Pausing"
+
+msgid "出错"
+msgstr "Error"
+
+msgid "玩家：{name}"
+msgstr "Player: {name}"
+
+msgid "实时战况"
+msgstr "Live battle status"
+
+msgid "当前关卡"
+msgstr "Current stage"
+
+msgid "生命"
+msgstr "Life"
+
+msgid "胜 / 负"
+msgstr "Wins / losses"
+
+msgid "预测胜率"
+msgstr "Predicted win rate"
+
+msgid "决策进度"
+msgstr "Planning progress"
+
+msgid "已用时间"
+msgstr "Elapsed time"
+
+msgid "关卡 {dungeon}"
+msgstr "Stage {dungeon}"
+
+msgid "关卡 {dungeon} · {wave}/{total} 波"
+msgstr "Stage {dungeon} · Wave {wave}/{total}"
+
+msgid "筛选组合"
+msgstr "Screening combinations"
+
+msgid "优化阵容"
+msgstr "Optimizing lineup"
+
+msgid "验证方案"
+msgstr "Verifying plans"
+
+msgid "求解器设置"
+msgstr "Solver settings"
+
+msgid "并发线程 / 性能档位"
+msgstr "Worker threads / performance"
+
+msgid "省电（1 线程）"
+msgstr "Eco (1 thread)"
+
+msgid "均衡（2 线程）"
+msgstr "Balanced (2 threads)"
+
+msgid "全速（3 线程）"
+msgstr "Full speed (3 threads)"
+
+msgid "每关候选方案数"
+msgstr "Candidate plans per stage"
+
+msgid "保存设置"
+msgstr "Save settings"
+
+msgid "正在保存设置…"
+msgstr "Saving settings…"
+
+msgid "设置已保存"
+msgstr "Settings saved"
+
+msgid "保存设置失败：{error}"
+msgstr "Could not save settings: {error}"
+
+msgid "运行日志"
+msgstr "Run log"
+
+msgid "清空日志"
+msgstr "Clear log"
+
+msgid "信息"
+msgstr "Info"
+
+msgid "警告"
+msgstr "Warning"
+
+msgid "「魂之盘」正在运行，请先暂停后再启动其他任务"
+msgstr "Pause Soul Board before starting another task."
+
+msgid "当前已有日常/脚本任务正在运行，请先停止后再启动魂之盘"
+msgstr "Stop the current daily or script task before starting Soul Board."
+
+msgid "请先在扩展插件中安装并启用增强扩展引擎"
+msgstr "Install and enable the Extension Engine in Plugins first."
+
+msgid "等待扩展引擎启动超时"
+msgstr "Timed out waiting for the Extension Engine to start."
+
+msgid "扩展引擎正在关闭，请稍后重试"
+msgstr "The Extension Engine is shutting down. Try again shortly."
+
+msgid "扩展引擎返回了无效的消息"
+msgstr "The Extension Engine returned an invalid message."
+
+msgid "扩展引擎命令失败"
+msgstr "The Extension Engine command failed."
+
+msgid "扩展引擎已退出"
+msgstr "The Extension Engine has exited."
+
+msgid "扩展引擎未运行"
+msgstr "The Extension Engine is idle."
+
+msgid "无法向扩展引擎发送命令"
+msgstr "Could not send a command to the Extension Engine."
+
+msgid "等待扩展引擎响应超时"
+msgstr "Timed out waiting for the Extension Engine to respond."
+
+msgid "魂之盘已在运行中"
+msgstr "Soul Board is already running."
+
+msgid "插件安装包不是有效的 ZIP 文件。"
+msgstr "The plugin package is not a valid ZIP file."
+
+msgid "插件安装包的 SHA-256 校验失败。"
+msgstr "The plugin package failed SHA-256 verification."
+
+msgid "SHA-256 校验文件格式无效。"
+msgstr "The SHA-256 checksum file is invalid."
+
+msgid "获取插件发布信息失败，请检查网络或代理设置。"
+msgstr "Could not load the latest plugin release. Check the network or proxy settings."
+
+msgid "下载插件失败，请检查网络或代理设置。"
+msgstr "Could not download the plugin. Check the network or proxy settings."
+
+msgid "GitHub 返回的插件发布信息格式无效。"
+msgstr "GitHub returned invalid plugin release data."
+
+msgid "GitHub 返回的插件发布信息缺少资源列表。"
+msgstr "The GitHub plugin release is missing its asset list."

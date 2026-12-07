@@ -7,6 +7,7 @@ from collections.abc import Callable
 from ok import Logger
 
 from src.ui.shell import data
+from src.utils import sidecar_client
 
 logger = Logger.get_logger(__name__)
 
@@ -26,8 +27,22 @@ def _notify_started() -> None:
             logger.error("start callback failed", exc)
 
 
+def _sidecar_busy() -> bool:
+    try:
+        return sidecar_client.is_busy()
+    except Exception as exc:
+        logger.error("could not check Soul status", exc)
+        return False
+
+
+def _refuse_while_soul_runs(window) -> bool:
+    logger.info("start refused: Soul is running or starting")
+    _warn(window, "「魂之盘」正在运行，请先暂停后再启动其他任务")
+    return False
+
+
 def can_start() -> bool:
-    return not data.busy() and data.executor() is not None
+    return not data.busy() and not _sidecar_busy() and data.executor() is not None
 
 
 def start(
@@ -44,9 +59,18 @@ def start(
         _warn(window, "未找到该任务，请重启程序后重试")
         return False
     logger.info(f"start pressed: {getattr(task, 'name', task)} (mode {run_mode or '-'})")
+    if sidecar_client.task_start_lock.locked() or _sidecar_busy():
+        return _refuse_while_soul_runs(window)
     if task.enabled and task.paused:
         show_minimized_game(_shows_game(window, by_player))
-        task.unpause()
+        if not sidecar_client.task_start_lock.acquire(blocking=False):
+            return _refuse_while_soul_runs(window)
+        try:
+            if _sidecar_busy():
+                return _refuse_while_soul_runs(window)
+            task.unpause()
+        finally:
+            sidecar_client.task_start_lock.release()
         if not getattr(task, "stays_behind", False) and _shows_game(window, by_player):
             bring_game_to_front()
         _notify_started()
@@ -110,12 +134,18 @@ def start(
     # Before the start looks at the game: a minimized one fails that look
     # until the start times out (推剧情 2026-12-06).
     show_minimized_game(_shows_game(window, by_player))
+    if not sidecar_client.task_start_lock.acquire(blocking=False):
+        return _refuse_while_soul_runs(window)
     try:
+        if _sidecar_busy():
+            return _refuse_while_soul_runs(window)
         data.og().app.start_controller.start(task)
     except Exception as exc:
         logger.error(f"start {task.name} failed", exc)
         _warn(window, data.tr("开始失败：{error}").format(error=exc))
         return False
+    finally:
+        sidecar_client.task_start_lock.release()
     if not getattr(task, "stays_behind", False) and _shows_game(window, by_player):
         bring_game_to_front()
     _notify_started()

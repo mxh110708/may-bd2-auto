@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>MayBD2Sidecar</AssemblyName>
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
+    <Version>0.1.0</Version>
+    <Version Condition="'$(MayBD2SidecarVersion)' != ''">$(MayBD2SidecarVersion)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../dustweave/src/Soul/Dustweave.Soul.csproj" />
+    <ProjectReference Include="../dustweave/src/Connection/Dustweave.Connection.csproj" Aliases="liveUtility" />
+    <ProjectReference Include="../dustweave/tools/TableExporter/Dustweave.TableExporter.csproj" />
+  </ItemGroup>
+</Project>

@@ -15,7 +15,10 @@
 </p>
 
 > [!IMPORTANT]
-> - 前往 [Releases](https://github.com/mxh110708/may-bd2-auto/releases/latest) 下载 **`may-bd2-auto-portable-win64.zip`**，解压至任意**纯英文路径**（如 `D:\MayBD2Auto`），运行 **`MayBD2Auto.exe`**。
+> - 前往 [Releases](https://github.com/mxh110708/may-bd2-auto/releases/latest) 按需选择下载：
+>   - **完整版（`may-bd2-auto-full-win64.zip`）**：内置自包含 `.NET 8` 扩展插件，开箱可用「魂之盘」等扩展功能。
+>   - **轻量版（`may-bd2-auto-portable-win64.zip`）**：纯 Python 主程序，不含 `.NET 8` 插件；需要时可在左侧「扩展插件」页一键在线下载安装。
+>   - 解压至任意**纯英文路径**（如 `D:\MayBD2Auto`），运行 **`MayBD2Auto.exe`**。
 > - **仅支持 Windows PC 桌面版《棕色尘埃2》**（不支持手机与模拟器）；请将游戏语言设为**简体中文**，画面比例保持 **16:9**（支持 1080p / 2K / 4K）。
 
 ---

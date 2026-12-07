@@ -843,6 +843,8 @@ class HomeRunningLayoutTest(unittest.TestCase):
         from src.ui.shell import home, page as page_mod, sidebar, theme
         from src.ui.shell.widgets import SHADOW_MARGINS
 
+        self.addCleanup(theme.set_font_scale, theme.font_scale())
+        theme.set_font_scale(theme.DEFAULT_FONT_SCALE)
         active_report = {
             "label": "单独运行",
             "started": 0,
@@ -860,21 +862,25 @@ class HomeRunningLayoutTest(unittest.TestCase):
 
         with mock.patch.object(run_report, "active", return_value=active_report):
             win.show()
-            for width, height in ((1040, 760), (940, 600)):
-                win.resize(width, height)
-                hp.refresh()
-                for _ in range(6):
-                    self.app.sendPostedEvents()
-                    self.app.processEvents()
-                self.assertEqual(0, hp.verticalScrollBar().maximum(), (width, height))
-                sb_bottom = sb.mapTo(win, sb.rect().bottomLeft()).y() - int(
-                    theme.shape("side_inset")
-                )
-                card_bottom = (
-                    hp.live_card.mapTo(win, hp.live_card.rect().bottomLeft()).y()
-                    - SHADOW_MARGINS[3]
-                )
-                self.assertEqual(sb_bottom, card_bottom, (width, height))
+            for features in ([], [("soul", "魂之盘", "sparkles")]):
+                sb.sync_plugin_items(features)
+                for width, height in ((1040, 760), (940, 600)):
+                    with self.subTest(size=(width, height), plugin_active=bool(features)):
+                        win.resize(width, height)
+                        hp.refresh()
+                        for _ in range(6):
+                            self.app.sendPostedEvents()
+                            self.app.processEvents()
+                        self.assertEqual((width, height), (win.width(), win.height()))
+                        self.assertEqual(0, hp.verticalScrollBar().maximum())
+                        sb_bottom = sb.mapTo(win, sb.rect().bottomLeft()).y() - int(
+                            theme.shape("side_inset")
+                        )
+                        card_bottom = (
+                            hp.live_card.mapTo(win, hp.live_card.rect().bottomLeft()).y()
+                            - SHADOW_MARGINS[3]
+                        )
+                        self.assertEqual(sb_bottom, card_bottom)
 
         with mock.patch.object(run_report, "active", return_value=None):
             hp.refresh()

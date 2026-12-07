@@ -46,7 +46,7 @@ class GuidePageTest(unittest.TestCase):
         keys = [key for key, _label, _icon in Sidebar.BOTTOM]
         # Leo 2026-10-14: 桌面分身 has its own guide page under 使用说明;
         # 2026-10-22: 使用说明 first of these.
-        self.assertEqual(["guide", "problem", "clone", "settings", "about"], keys)
+        self.assertEqual(["guide", "problem", "clone", "plugins", "settings", "about"], keys)
 
     def test_guide_is_grouped_in_cards_start_first(self):
         page = GuidePage()

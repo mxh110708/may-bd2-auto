@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -18,7 +18,7 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QAbstractButton, QFrame, QSizePolicy, QWidget
+from PySide6.QtWidgets import QAbstractButton, QFrame, QSizePolicy, QSpacerItem, QWidget
 
 from src.ui.shell import clone_flow, data, icons, motion, theme
 from src.ui.shell.safe import guarded
@@ -157,7 +157,9 @@ class NavItem(QAbstractButton):
         self._badge_kind = ""
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.NoFocus)
-        self.setFixedHeight(36)
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        self.setMinimumHeight(22)
+        self.setMaximumHeight(36)
         self._spin = Spinner(12, self, colour="badge_run_ink")
         self._spin.hide()
 
@@ -256,14 +258,14 @@ class NavItem(QAbstractButton):
         # Hovered: the icon grows a little (selected ones stay put).
         grow = hover
         if round_icons:
-            side = 28 + 1.5 * grow
+            side = min(28 + 1.5 * grow, self.height() - 2)
             circle = QRectF(18 - side / 2, (self.height() - side) / 2, side, side)
             ring = theme.color("ring")
             ring.setAlphaF(ring.alphaF() * (1.0 - on))
             painter.setPen(QPen(ring, 1.2) if on < 1 else Qt.NoPen)
             painter.setBrush(_mix(theme.color("card"), theme.color("nav_on_circle"), on))
             painter.drawEllipse(circle.adjusted(0.6, 0.6, -0.6, -0.6))
-            pad = 6.5 - 0.5 * grow
+            pad = min(6.5 - 0.5 * grow, side / 4)
             icons.paint(painter, circle.adjusted(pad, pad, -pad, -pad), self._icon, icon, 1.9)
         else:
             side = 18 + 2.5 * grow
@@ -307,7 +309,7 @@ class NavItem(QAbstractButton):
 
 
 class Sidebar(QWidget):
-    """Brand, page list, 设置/关于 and the game or run status at the bottom."""
+    """Brand, page list and the game or run status at the bottom."""
 
     navigate = Signal(str)
 
@@ -333,6 +335,7 @@ class Sidebar(QWidget):
         ("problem", "问题反馈", "message-circle-warning"),
         # Leo 2026-10-14: 桌面分身 gets its own guide (setup and fixes).
         ("clone", "桌面分身", "monitor"),
+        ("plugins", "扩展插件", "plug"),
         ("settings", "设置", "settings"),
         ("about", "关于", "info"),
     )
@@ -358,15 +361,17 @@ class Sidebar(QWidget):
         brand_row.addLayout(names, 1)
         brand.setFixedHeight(46)
         layout.addWidget(brand)
-        layout.addSpacing(14)
+        layout.addSpacerItem(QSpacerItem(0, 14, QSizePolicy.Minimum, QSizePolicy.Preferred))
 
         self.items: dict[str, NavItem] = {}
+        self._plugin_keys: list[str] = []
         self._selected: str | None = None
         self._slide_from: QRectF | None = None
         self._drawn_pill: QRectF | None = None
         self._slide = _Slide(self, self._slide_step)
         for key, label, icon_name in self.PAGES:
             layout.addWidget(self._item(key, label, icon_name))
+        self._plugin_start = layout.count()
         layout.addStretch(1)
         for key, label, icon_name in self.BOTTOM:
             layout.addWidget(self._item(key, label, icon_name))
@@ -377,7 +382,7 @@ class Sidebar(QWidget):
         self.theme_switch.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.theme_switch.changed.connect(self._switch_theme)
         layout.addWidget(self.theme_switch)
-        layout.addSpacing(10)
+        layout.addSpacerItem(QSpacerItem(0, 10, QSizePolicy.Minimum, QSizePolicy.Preferred))
         self.footer = _StatusFooter(self)
         layout.addWidget(self.footer)
 
@@ -411,6 +416,37 @@ class Sidebar(QWidget):
         item.installEventFilter(self)
         self.items[key] = item
         return item
+
+    def sync_plugin_items(self, features: Sequence[tuple[str, str, str]]) -> None:
+        static_keys = self.items.keys() - set(self._plugin_keys)
+        wanted: dict[str, tuple[str, str]] = {}
+        for key, label, icon_name in features:
+            if key not in static_keys:
+                wanted.setdefault(key, (label, icon_name))
+
+        for key in self._plugin_keys:
+            if key in wanted:
+                continue
+            item = self.items.pop(key)
+            if self._selected == key:
+                self.select(None)
+            item.removeEventFilter(self)
+            item.hide()
+            self._layout.removeWidget(item)
+            item.deleteLater()
+
+        for index, (key, (label, icon_name)) in enumerate(wanted.items(), self._plugin_start):
+            item = self.items.get(key)
+            if item is None:
+                self._layout.insertWidget(index, self._item(key, label, icon_name))
+            elif self._layout.indexOf(item) != index:
+                self._layout.removeWidget(item)
+                self._layout.insertWidget(index, item)
+
+        self._plugin_keys = list(wanted)
+        self._layout.activate()
+        self._slide_step()
+        self.update()
 
     def _paint_logo(self, widget: QWidget) -> None:
         painter = QPainter(widget)
@@ -529,6 +565,17 @@ class Sidebar(QWidget):
         self.footer.refresh()
 
     def _refresh_badges(self) -> None:
+        if "soul" in self.items:
+            try:
+                from src.utils import sidecar_client
+
+                running = sidecar_client.is_busy()
+            except Exception:
+                running = False
+            if running:
+                self.items["soul"].set_badge("", "run")
+            else:
+                self.items["soul"].set_badge("")
         report, current = clone_flow.active_run()
         for key, batch_name in (("daily", data.DAILY_BATCH),):
             batch = data.task_by_name(batch_name)

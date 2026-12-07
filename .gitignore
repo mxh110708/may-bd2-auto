@@ -32,6 +32,11 @@ upstream/
 # Internal AI handoff notes and local-only archives (keep in .local-dev/)
 /docs/handoff/
 /output/
+plugins/
+
+# .NET sidecar
+tools/sidecar/**/bin/
+tools/sidecar/**/obj/
 
 # Python
 __pycache__/

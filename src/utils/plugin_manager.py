@@ -1,0 +1,435 @@
+"""Install and activate optional plugins independently of the portable updater."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import re
+import shutil
+import stat
+import threading
+import zipfile
+from collections.abc import Callable
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path, PureWindowsPath
+from typing import Any
+from uuid import uuid4
+
+from src.utils import portable_updater
+
+_CHUNK_SIZE = 64 * 1024
+_lifecycle_lock = threading.RLock()
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class PluginFeature:
+    key: str
+    title: str
+    icon: str
+    description: str
+
+
+@dataclass(frozen=True)
+class PluginSpec:
+    id: str
+    name: str
+    summary: str
+    asset_name: str
+    sha256_asset_name: str
+    entry_rel: str
+    manifest_rel: str
+    features: tuple[PluginFeature, ...]
+    risk_notice: str
+
+
+@dataclass(frozen=True)
+class PluginStatus:
+    spec: PluginSpec
+    installed: bool
+    enabled: bool
+    healthy: bool
+    version: str
+    entry_path: Path | None
+    install_dir: Path
+    error: str
+
+
+@dataclass(frozen=True)
+class RemotePluginRelease:
+    tag: str
+    download_url: str
+    sha256_url: str
+    size: int
+
+
+DOTNET_SIDECAR_ID = "dotnet-sidecar"
+PLUGIN_CATALOG: dict[str, PluginSpec] = {
+    DOTNET_SIDECAR_ID: PluginSpec(
+        id=DOTNET_SIDECAR_ID,
+        name="增强扩展引擎 (.NET 8 Sidecar)",
+        summary="独立自包含 .NET 8 扩展引擎，按需启用魂之盘等高级扩展功能。",
+        asset_name="may-bd2-auto-sidecar-win64.zip",
+        sha256_asset_name="may-bd2-auto-sidecar-win64.zip.sha256",
+        entry_rel="MayBD2Sidecar.exe",
+        manifest_rel="plugin_manifest.json",
+        features=(PluginFeature("soul", "魂之盘", "sparkles", "魂之盘 5 关自动决策与战斗辅助"),),
+        risk_notice=(
+            "仅当你手动启动插件功能时，此可选插件才会向游戏进程注入本地 .NET 8 助手。"
+            "插件闲置期间，日常任务保持 100% 纯视觉、零注入。"
+            "卸载此插件会彻底移除插件的全部 .NET 二进制文件。"
+        ),
+    ),
+}
+
+
+def list_plugins() -> tuple[PluginSpec, ...]:
+    return tuple(PLUGIN_CATALOG.values())
+
+
+def get_plugin_spec(plugin_id: str) -> PluginSpec:
+    return PLUGIN_CATALOG[plugin_id]
+
+
+def plugins_root(root: Path | None = None) -> Path:
+    base = Path(root) if root is not None else portable_updater.app_root()
+    return base / "plugins"
+
+
+def plugin_dir(plugin_id: str, root: Path | None = None) -> Path:
+    return plugins_root(root) / get_plugin_spec(plugin_id).id
+
+
+def state_path(root: Path | None = None) -> Path:
+    base = Path(root) if root is not None else portable_updater.app_root()
+    return base / "configs" / "plugins.json"
+
+
+def _read_json_object(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def load_plugin_state(root: Path | None = None) -> dict[str, dict[str, Any]]:
+    return {
+        key: value
+        for key, value in _read_json_object(state_path(root)).items()
+        if isinstance(value, dict)
+    }
+
+
+def save_plugin_state(state: dict[str, dict[str, Any]], root: Path | None = None) -> None:
+    path = state_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}-{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(
+            json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def inspect_plugin(plugin_id: str, root: Path | None = None) -> PluginStatus:
+    spec = get_plugin_spec(plugin_id)
+    install_dir = plugin_dir(plugin_id, root)
+    entry_path = install_dir / spec.entry_rel
+    with _lifecycle_lock:
+        has_directory = install_dir.is_dir()
+        healthy = has_directory and entry_path.is_file()
+        installed = healthy or (has_directory and next(install_dir.iterdir(), None) is not None)
+        if not installed:
+            return PluginStatus(spec, False, False, False, "", None, install_dir, "")
+
+        enabled = load_plugin_state(root).get(plugin_id, {}).get("enabled") is True
+        version = _read_json_object(install_dir / spec.manifest_rel).get("version")
+        version = version.strip() if isinstance(version, str) else ""
+        return PluginStatus(
+            spec=spec,
+            installed=True,
+            enabled=enabled,
+            healthy=healthy,
+            version=version or "unknown",
+            entry_path=entry_path if healthy else None,
+            install_dir=install_dir,
+            error="" if healthy else f"插件缺少入口程序 {spec.entry_rel}，请重新安装。",
+        )
+
+
+def active_features(root: Path | None = None) -> list[PluginFeature]:
+    features = []
+    for spec in list_plugins():
+        status = inspect_plugin(spec.id, root)
+        if status.installed and status.healthy and status.enabled:
+            features.extend(spec.features)
+    return features
+
+
+def _write_enabled(plugin_id: str, enabled: bool, root: Path | None = None) -> None:
+    state = load_plugin_state(root)
+    state.setdefault(plugin_id, {})["enabled"] = enabled
+    save_plugin_state(state, root)
+
+
+def set_plugin_enabled(plugin_id: str, enabled: bool, root: Path | None = None) -> PluginStatus:
+    get_plugin_spec(plugin_id)
+    with _lifecycle_lock:
+        _write_enabled(plugin_id, enabled, root)
+        return inspect_plugin(plugin_id, root)
+
+
+def parse_sha256_text(text: str) -> str:
+    match = re.match(r"([a-fA-F0-9]{64})(?:\s|$)", text.lstrip("\ufeff").strip())
+    if match is None:
+        raise ValueError("SHA-256 校验文件格式无效。")
+    return match[1].lower()
+
+
+def verify_zip_sha256(zip_path: Path, expected_sha256: str) -> None:
+    expected = parse_sha256_text(expected_sha256)
+    digest = hashlib.sha256()
+    with zip_path.open("rb") as archive:
+        for chunk in iter(lambda: archive.read(_CHUNK_SIZE), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != expected:
+        raise ValueError("插件安装包的 SHA-256 校验失败。")
+
+
+def _zip_member_path(member: zipfile.ZipInfo) -> Path:
+    name = member.orig_filename.replace("\\", "/")
+    parts = name.removesuffix("/").split("/")
+    if stat.S_ISLNK(member.external_attr >> 16) or any(
+        not part
+        or part.endswith((".", " "))
+        or PureWindowsPath(part).is_reserved()
+        or any(ord(char) < 32 or char in '<>:"|?*' for char in part)
+        for part in parts
+    ):
+        raise ValueError(f"插件安装包包含不安全的路径：{member.orig_filename!r}。")
+    return Path(*parts)
+
+
+def _extract_zip(zip_path: Path, staging: Path) -> None:
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            members = [(member, _zip_member_path(member)) for member in archive.infolist()]
+            for member, relative in members:
+                target = staging / relative
+                if member.orig_filename.endswith(("/", "\\")):
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.open(member) as source, target.open("wb") as dest:
+                        shutil.copyfileobj(source, dest, _CHUNK_SIZE)
+    except zipfile.BadZipFile as exc:
+        raise ValueError("插件安装包不是有效的 ZIP 文件。") from exc
+
+
+def install_from_zip(
+    plugin_id: str,
+    zip_path: Path,
+    expected_sha256: str | None = None,
+    root: Path | None = None,
+    stop_cb: Callable[[], None] | None = None,
+) -> PluginStatus:
+    spec = get_plugin_spec(plugin_id)
+    if expected_sha256 is not None:
+        verify_zip_sha256(zip_path, expected_sha256)
+
+    target = plugin_dir(plugin_id, root)
+    suffix = uuid4().hex[:8]
+    staging = target.with_name(f".staging-{plugin_id}-{suffix}")
+    backup = target.with_name(f".backup-{plugin_id}-{suffix}")
+    staging.mkdir(parents=True)
+    try:
+        _extract_zip(zip_path, staging)
+        source = staging
+        if not (source / spec.entry_rel).is_file():
+            children = list(staging.iterdir())
+            if len(children) == 1 and children[0].is_dir():
+                source = children[0]
+        if not (source / spec.entry_rel).is_file():
+            raise ValueError(f"插件安装包缺少入口程序 {spec.entry_rel}。")
+
+        with _lifecycle_lock:
+            if stop_cb is not None:
+                stop_cb()
+            if target.is_dir():
+                target.rename(backup)
+            try:
+                source.rename(target)
+                try:
+                    _write_enabled(plugin_id, True, root)
+                except Exception:
+                    target.rename(source)
+                    raise
+            except Exception:
+                if backup.exists():
+                    backup.rename(target)
+                raise
+            if backup.exists():
+                shutil.rmtree(backup)
+            return inspect_plugin(plugin_id, root)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+@contextmanager
+def _release_session(repo: str | None, proxy_url: str | None, session, root: Path | None = None):
+    if repo is None or session is None:
+        config = portable_updater.load_updater_config(root)
+        repo = repo or config["repo"]
+        if session is None and proxy_url is None:
+            proxy_url, _ = portable_updater.resolve_proxy(config)
+    if session is not None:
+        yield repo, session
+        return
+
+    client = portable_updater._build_session(proxy_url)
+    try:
+        yield repo, client
+    finally:
+        client.close()
+
+
+def fetch_latest_release_asset(
+    plugin_id: str,
+    repo: str | None = None,
+    proxy_url: str | None = None,
+    session=None,
+    timeout: int = 15,
+    root: Path | None = None,
+) -> RemotePluginRelease:
+    import requests
+
+    spec = get_plugin_spec(plugin_id)
+    with _release_session(repo, proxy_url, session, root) as (repo, client):
+        url = f"https://api.github.com/repos/{repo}/releases/latest"
+        try:
+            response = client.get(url, timeout=timeout)
+        except requests.exceptions.RequestException as exc:
+            raise RuntimeError("获取插件发布信息失败，请检查网络或代理设置。") from exc
+        if response.status_code != 200:
+            raise RuntimeError(f"获取插件发布信息失败（HTTP {response.status_code}）。")
+        try:
+            release = response.json()
+        except ValueError as exc:
+            raise RuntimeError("GitHub 返回的插件发布信息格式无效。") from exc
+
+    if not isinstance(release, dict) or not isinstance(release.get("assets"), list):
+        raise RuntimeError("GitHub 返回的插件发布信息缺少资源列表。")
+    assets = {
+        asset["name"]: asset
+        for asset in release["assets"]
+        if isinstance(asset, dict) and isinstance(asset.get("name"), str)
+    }
+    package = assets.get(spec.asset_name, {})
+    download_url = package.get("browser_download_url")
+    if not isinstance(download_url, str) or not download_url:
+        raise RuntimeError(f"最新发布中未找到插件安装包 {spec.asset_name}。")
+    checksum = assets.get(spec.sha256_asset_name, {})
+    sha256_url = checksum.get("browser_download_url")
+    size = package.get("size")
+    return RemotePluginRelease(
+        tag=str(release.get("tag_name") or ""),
+        download_url=download_url,
+        sha256_url=sha256_url if isinstance(sha256_url, str) else "",
+        size=size if isinstance(size, int) else 0,
+    )
+
+
+def _check_cancelled(cancel_event: threading.Event | None) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise portable_updater.UpdateCancelledError("已取消下载插件。")
+
+
+def download_and_install_plugin(
+    plugin_id: str,
+    repo: str | None = None,
+    proxy_url: str | None = None,
+    progress_cb: Callable[[int, int], None] | None = None,
+    status_cb: Callable[[str], None] | None = None,
+    cancel_event: threading.Event | None = None,
+    session=None,
+    timeout: int = 30,
+    root: Path | None = None,
+    stop_cb: Callable[[], None] | None = None,
+) -> PluginStatus:
+    import requests
+
+    spec = get_plugin_spec(plugin_id)
+    _check_cancelled(cancel_event)
+    if status_cb is not None:
+        status_cb("正在检查插件版本…")
+    with _release_session(repo, proxy_url, session, root) as (repo, client):
+        release = fetch_latest_release_asset(
+            plugin_id, repo, session=client, timeout=timeout, root=root
+        )
+        _check_cancelled(cancel_event)
+        download_dir = plugins_root(root) / f".download-{plugin_id}-{uuid4().hex}"
+        download_dir.mkdir(parents=True)
+        try:
+            zip_path = download_dir / spec.asset_name
+            if status_cb is not None:
+                status_cb("正在下载插件…")
+            expected_sha256 = None
+            try:
+                with client.get(release.download_url, stream=True, timeout=timeout) as response:
+                    if response.status_code != 200:
+                        raise RuntimeError(f"下载插件安装包失败（HTTP {response.status_code}）。")
+                    total = int(response.headers.get("Content-Length") or release.size)
+                    downloaded = 0
+                    with zip_path.open("wb") as archive:
+                        for chunk in response.iter_content(chunk_size=_CHUNK_SIZE):
+                            _check_cancelled(cancel_event)
+                            if not chunk:
+                                continue
+                            archive.write(chunk)
+                            downloaded += len(chunk)
+                            if progress_cb is not None:
+                                progress_cb(downloaded, total)
+                _check_cancelled(cancel_event)
+                if release.sha256_url:
+                    response = client.get(release.sha256_url, timeout=timeout)
+                    if response.status_code != 200:
+                        raise RuntimeError(f"下载插件校验文件失败（HTTP {response.status_code}）。")
+                    expected_sha256 = parse_sha256_text(response.text)
+            except requests.exceptions.RequestException as exc:
+                raise RuntimeError("下载插件失败，请检查网络或代理设置。") from exc
+
+            if status_cb is not None:
+                status_cb("正在校验并安装插件…")
+            _check_cancelled(cancel_event)
+            return install_from_zip(plugin_id, zip_path, expected_sha256, root, stop_cb)
+        finally:
+            shutil.rmtree(download_dir)
+
+
+def stop_sidecar_if_loaded() -> None:
+    try:
+        from src.utils import sidecar_client
+
+        sidecar_client.stop_all_if_loaded()
+    except ImportError:
+        pass
+    except Exception:
+        logger.exception("停止插件扩展引擎失败。")
+
+
+def uninstall_plugin(
+    plugin_id: str, root: Path | None = None, stop_cb: Callable[[], None] | None = None
+) -> PluginStatus:
+    target = plugin_dir(plugin_id, root)
+    with _lifecycle_lock:
+        if stop_cb is not None:
+            stop_cb()
+        stop_sidecar_if_loaded()
+        if target.exists():
+            shutil.rmtree(target)
+        return set_plugin_enabled(plugin_id, False, root)

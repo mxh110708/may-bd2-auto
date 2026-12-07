@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><PlatformTarget>x64</PlatformTarget><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>Dustweave.Core</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Localization/Messages.zh-CN.txt" LogicalName="Dustweave.Messages.zh-CN.txt" WithCulture="false" />
+    <EmbeddedResource Include="../../assets/flows/room-flow.json" LogicalName="Dustweave.room-flow.json" />
+    <EmbeddedResource Include="../../assets/flows/friendship-characters.json" LogicalName="Dustweave.friendship-characters.json" />
+    <EmbeddedResource Include="../../assets/flows/voting-characters.json" LogicalName="Dustweave.voting-characters.json" />
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../LogMaintenance/EquipmentLogs.cs" Link="LogMaintenance/EquipmentLogs.cs" />
+    <Compile Include="../../third-party/SharpMonoInjector/*.cs" Link="Injector/%(Filename)%(Extension)" />
+    <ProjectReference Include="../Compatibility/Dustweave.Compatibility.csproj" />
+    <ProjectReference Include="../Accounts/Dustweave.Accounts.csproj" />
+  </ItemGroup>
+<ItemGroup><Compile Include="../Shared/Ipc/common/*.cs;../Shared/Ipc/desktop/*.cs"/></ItemGroup>  <ItemGroup><EmbeddedResource Include="../../assets/flows/ui-policy.json" LogicalName="Dustweave.ui-policy.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../assets/flows/guild-flow.json" LogicalName="Dustweave.guild-flow.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="../../assets/rules/daily/gacha/GachaTable.json" LogicalName="Dustweave.GachaTable.json" /><EmbeddedResource Include="../../assets/rules/daily/gacha/GachaGroupTable.json" LogicalName="Dustweave.GachaGroupTable.json" /></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../third-party/highs/highs.dll" Condition="Exists('../../third-party/highs/highs.dll')" LogicalName="Dustweave.highs.dll" />
+    <EmbeddedResource Include="../../third-party/highs/LICENSE.txt" Condition="Exists('../../third-party/highs/LICENSE.txt')" LogicalName="Dustweave.Highs.LICENSE.txt" />
+  </ItemGroup>
+  <ItemGroup><Using Include="BD2Daily" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="$(DustweaveUpdateTrustFile)" LogicalName="Dustweave.update-trust.json" /></ItemGroup>
+  <ItemGroup><AssemblyMetadata Include="DustweaveVersion" Value="$(DustweaveVersion)" /></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../LastNight/assets/dustweave-lastnight.dll" Condition="Exists('../LastNight/assets/dustweave-lastnight.dll')" LogicalName="Dustweave.lastnight.dll" />
+    <EmbeddedResource Include="../LastNight/assets/build.json" Condition="Exists('../LastNight/assets/build.json')" LogicalName="Dustweave.lastnight.build.json" />
+  </ItemGroup>
+<ItemGroup><Compile Include="../Mansion/Planning.cs;../Mansion/Motion.cs;../Mansion/RouteGuide.cs;../Mansion/RunGoal.cs" Link="Mansion/%(Filename)%(Extension)" /></ItemGroup><ItemGroup><Compile Include="../Packaging/SharedResources.cs" Link="Packaging/SharedResources.cs" /></ItemGroup><ItemGroup><Compile Include="../Pandora/Planner.cs;../Pandora/CombatSimulation.cs;../Pandora/CombatFlow.cs;../Pandora/CombatWorker.cs;../Pandora/CombatTactics.cs;../Pandora/BossKiting.cs;../Pandora/RegionPlanner.cs;../Pandora/AttackArea.cs;../Pandora/SkillPlanner.cs;../Pandora/ComboPlanner.cs;../Pandora/ChallengeBuildPlanner.cs;../Pandora/LoopRules.cs" Link="Pandora/%(Filename)%(Extension)" /></ItemGroup>
+<ItemGroup><Compile Include="../TerritoryDefense/Planning.cs;../TerritoryDefense/LoopRules.cs;../TerritoryDefense/GearPlanner.cs" Link="TerritoryDefense/%(Filename)%(Extension)" /></ItemGroup></Project>
