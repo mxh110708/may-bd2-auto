@@ -54,7 +54,7 @@ public static class SidecarSuiteComposition
 
     public static async Task<byte[]> PrepareModule(string managed, string id, Action<string> progress, CancellationToken cancel)
     {
-        if (id != "daily")
+        if (id is not ("daily" or "territory-defense"))
             throw new ArgumentException($"Unsupported suite module: {id}", nameof(id));
 
         await Compiler.WaitAsync(cancel);
@@ -63,8 +63,13 @@ public static class SidecarSuiteComposition
             string root = DailyIdentity.DataRoot;
             using var lease = DailyCacheStorage.Lease(root);
             string clientKey = ClientInputs.ReadManaged(managed).Key;
-            var moduleVersion = typeof(LiveEntry).Assembly.ManifestModule.ModuleVersionId;
-            string key = DailyIdentity.Hash($"module-v1|{id}|{moduleVersion}|{DailyPlugin.Current.Fingerprint}");
+            bool territoryDefense = id == "territory-defense";
+            var moduleVersion = territoryDefense
+                ? typeof(TerritoryDefenseCompiler).Assembly.ManifestModule.ModuleVersionId
+                : typeof(LiveEntry).Assembly.ManifestModule.ModuleVersionId;
+            string key = territoryDefense
+                ? DailyIdentity.Hash($"module-v1|{id}|{moduleVersion}|")
+                : DailyIdentity.Hash($"module-v1|{id}|{moduleVersion}|{DailyPlugin.Current.Fingerprint}");
             string directory = Path.Combine(DailyCacheStorage.Area(root, "suite-cache"), "modules", id, key, clientKey);
             string dll = Path.Combine(directory, "module.dll");
             string json = Path.Combine(directory, "module.json");
@@ -74,29 +79,39 @@ public static class SidecarSuiteComposition
             if (cached is not null)
                 return cached;
 
-            progress("正在编译日常组件…");
-            string target = Path.Combine(directory, "build-" + Guid.NewGuid().ToString("N"));
-            try
-            {
-                await Task.Run(() => LiveEntry.RunAsync(["prepare", managed, target], false, cancellation: cancel), cancel);
-                var bridge = new FileInfo(Path.Combine(target, "bridge.dll"));
-                if (!bridge.Exists || bridge.Length is <= 0 or > MaxModuleBytes)
-                    throw new InvalidDataException("The compiled daily bridge is missing or has an invalid size.");
+            progress(territoryDefense ? "正在编译领地保卫战组件…" : "正在编译日常组件…");
+            byte[] payload = territoryDefense
+                ? await Task.Run(() => TerritoryDefenseCompiler.Prepare(managed), cancel)
+                : await PrepareDailyModule(managed, directory, cancel);
+            if (payload.Length is <= 0 or > MaxModuleBytes)
+                throw new InvalidDataException($"The compiled {id} module has an invalid size.");
 
-                byte[] payload = await File.ReadAllBytesAsync(bridge.FullName, cancel);
-                ClientInputs.RequireStable(managed, clientKey);
-                await SavePayload(dll, payload, cancel);
-                DailyJson.Write(json, new ModuleStamp(Hash(payload)));
-                return payload;
-            }
-            finally
-            {
-                DailyCacheStorage.DiscardBuild(directory, target);
-            }
+            ClientInputs.RequireStable(managed, clientKey);
+            await SavePayload(dll, payload, cancel);
+            DailyJson.Write(json, new ModuleStamp(Hash(payload)));
+            return payload;
         }
         finally
         {
             Compiler.Release();
+        }
+    }
+
+    private static async Task<byte[]> PrepareDailyModule(string managed, string directory, CancellationToken cancel)
+    {
+        string target = Path.Combine(directory, "build-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await Task.Run(() => LiveEntry.RunAsync(["prepare", managed, target], false, cancellation: cancel), cancel);
+            var bridge = new FileInfo(Path.Combine(target, "bridge.dll"));
+            if (!bridge.Exists || bridge.Length is <= 0 or > MaxModuleBytes)
+                throw new InvalidDataException("The compiled daily bridge is missing or has an invalid size.");
+
+            return await File.ReadAllBytesAsync(bridge.FullName, cancel);
+        }
+        finally
+        {
+            DailyCacheStorage.DiscardBuild(directory, target);
         }
     }
 

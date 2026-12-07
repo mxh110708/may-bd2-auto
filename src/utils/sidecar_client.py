@@ -38,6 +38,8 @@ _START_COMMANDS = {
     "fishing.start",
     "territory.connect",
     "territory.start",
+    "territorydefense.connect",
+    "territorydefense.start",
 }
 
 
@@ -236,11 +238,47 @@ def save_territory_settings(
     return normalized
 
 
+_TERRITORY_DEFENSE_MODES = ("Progression", "BossRush", "FullClear", "FieldFarm", "Boss5Farm")
+
+
+def normalize_territorydefense_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
+    mode = _setting(settings, "mode", "Progression")
+    char_id = _setting(settings, "characterId", 0)
+    return {
+        "mode": mode if mode in _TERRITORY_DEFENSE_MODES else "Progression",
+        "stageId": _integer(settings, "stageId", 0, 0, 15),
+        "characterId": char_id if type(char_id) is int and char_id in (0, 101, 102) else 0,
+        "maxRounds": _integer(settings, "maxRounds", 0, 0, 1000),
+        "lootingType": _integer(settings, "lootingType", -1, -1, 2),
+        "fieldTreasureHunt": _switch(settings, "fieldTreasureHunt", False),
+        "progressionFieldClear": _integer(settings, "progressionFieldClear", 0, 0, 2),
+        "autoDismantle": _switch(settings, "autoDismantle", False),
+        "excessAction": _integer(settings, "excessAction", 0, 0, 1),
+        "dismantleGrade1": _switch(settings, "dismantleGrade1", True),
+        "dismantleGrade2": _switch(settings, "dismantleGrade2", False),
+    }
+
+
+def load_territorydefense_settings(root: Path | None = None) -> dict[str, Any]:
+    return normalize_territorydefense_settings(
+        plugin_manager._read_json_object(_settings_path("territorydefense", root))
+    )
+
+
+def save_territorydefense_settings(
+    settings: Mapping[str, Any], root: Path | None = None
+) -> dict[str, Any]:
+    normalized = normalize_territorydefense_settings(settings)
+    _write_settings(_settings_path("territorydefense", root), normalized)
+    return normalized
+
+
 _LOAD_SETTINGS = {
     "soul": load_soul_settings,
     "lastnight": load_lastnight_settings,
     "fishing": load_fishing_settings,
     "territory": load_territory_settings,
+    "territorydefense": load_territorydefense_settings,
 }
 
 
@@ -701,6 +739,29 @@ class SidecarClient:
 
     def stop_territory(self, timeout: float = 10.0) -> dict[str, Any]:
         return self._stop_feature("territory.stop", timeout)
+
+    def get_territorydefense_state(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._get_feature_state("territorydefense", timeout)
+
+    def configure_territorydefense(
+        self, settings: Mapping[str, Any], timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._configure_feature(
+            "territorydefense",
+            settings,
+            timeout,
+            normalize_territorydefense_settings,
+            save_territorydefense_settings,
+        )
+
+    def connect_territorydefense(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("territorydefense.connect", timeout)
+
+    def start_territorydefense(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("territorydefense.start", timeout)
+
+    def stop_territorydefense(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._stop_feature("territorydefense.stop", timeout)
 
     def shutdown(self, timeout: float = 5.0) -> None:
         with self._lock:

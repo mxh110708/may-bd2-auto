@@ -572,6 +572,22 @@ namespace BD2Daily.Live {
    if(type.GetField("ὠὩὭὦὧὣὬὫὩὧὣ",flags).GetValue(ui).ToString()!="NpcTalent"||(int)type.GetField("ὥὦὥὮὧὥὢὫὯὣὤ",flags).GetValue(ui)!=1)return true;
    return !(bool)type.GetField("ὨὡὥὪὥὦὭὧὠὬὩ",flags).GetValue(ui);
   }
+  internal static bool QuickMenuInputReady(UIBase value,out string state){
+   state="";
+   var ui=value as QuickMenuUI;if(ui==null)return true;
+   try{
+    bool canClose=ui.CanCloseUI();
+    bool locked=ui.ὧὭὨὢὥὩὫὯὠὫὭ;
+    var field=GameFieldManager.ὪὫὢὨὯὭὦὪὦὨὣ;
+    var player=field==null?null:field.ὪὨὯὢὫὮὨὩὮὡὬ;
+    var anim=player==null?null:player.ὯὧὨὨὡὭὡὭὧὥὧ;
+    bool hasAnim=anim!=null;
+    bool playing=hasAnim&&anim.ὦὡὮὫὧὠὮὡὭὭὬ;
+    bool getItem=hasAnim&&anim.ὯὨὤὪὤὢὠὨὨὤὣ;
+    state=UiInteractionReadiness.QuickMenuInputState(canClose,locked,hasAnim,playing,getItem);
+    return UiInteractionReadiness.QuickMenuReady(canClose,locked,hasAnim,playing,getItem);
+   }catch(Exception){state="quick_menu_readiness_error";return false;}
+  }
   internal static void StealTalk(BalloonScriptUI ui,Command c){
    var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic;var type=ui.GetType();
    var npc=(NPCController)type.GetField("ὠὩὤὮὯὪὡὪὦὯὢ",flags).GetValue(ui);

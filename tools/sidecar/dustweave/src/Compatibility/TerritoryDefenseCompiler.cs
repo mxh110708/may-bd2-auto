@@ -10,7 +10,7 @@ namespace Dustweave.Compatibility;
 /// <summary>Resolve the installed client's Life.LifeAction contracts semantically without shipping client symbol maps.</summary>
 public static class TerritoryDefenseCompiler
 {
-    public static string Fingerprint => MetadataIndex.Hash("territory-defense-public-v15|" + typeof(TerritoryDefenseCompiler).Module.ModuleVersionId);
+    public static string Fingerprint => MetadataIndex.Hash("territory-defense-public-v28|" + typeof(TerritoryDefenseCompiler).Module.ModuleVersionId);
 
     public static byte[] Prepare(string managed)
     {
@@ -66,6 +66,7 @@ public static class TerritoryDefenseCompiler
         Method("tableArtifactCombine", tableHelper.Methods.Single(m => m.IsStatic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType is GenericInstanceType g && g.ElementType.Name == "IList`1" && g.GenericArguments[0].Name == "LifeActionManagementArtifactInfo" && m.ReturnType.Name == "LifeActionArtifactCombineTable"));
         Method("tableCharSkillGroup", tableHelper.Methods.Single(m => m.IsStatic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.Name == "Int32" && m.ReturnType.Name == "LifeActionCharSkillGroupTable"));
         Method("tableSkillList", tableHelper.Methods.Single(m => m.IsStatic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.Name == "Int32" && m.ReturnType is GenericInstanceType g && g.ElementType.Name == "IReadOnlyList`1" && g.GenericArguments[0].Name == "LifeActionSkillTable"));
+        Method("tableRangeSkillList", tableHelper.Methods.Single(m => m.IsStatic && m.Parameters.Count == 1 && m.Parameters[0].ParameterType.Name == "Int32" && m.ReturnType is GenericInstanceType g && g.ElementType.Name == "IReadOnlyList`1" && g.GenericArguments[0].Name == "LifeActionRangeSkillTable"));
         Method("tableSkill", tableHelper.Methods.Single(m => m.IsStatic && m.Parameters.Count == 2 && m.Parameters[0].ParameterType.Name == "Int32" && m.Parameters[1].ParameterType.Name == "Int32" && m.ReturnType.Name == "LifeActionSkillTable"));
 
         // 3b. Artifact upgrade material & currency inventory lookups (extracted from AvatarActionArtifactUpgradeUI)

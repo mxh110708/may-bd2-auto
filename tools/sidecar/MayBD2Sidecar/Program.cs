@@ -13,7 +13,8 @@ internal static class Program
 {
     internal static string Version { get; } = typeof(Program).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
-    internal static IReadOnlyList<string> Features { get; } = Array.AsReadOnly(new[] { "soul", "lastnight", "fishing", "territory" });
+    internal static IReadOnlyList<string> Features { get; } =
+        Array.AsReadOnly(new[] { "soul", "lastnight", "fishing", "territory", "territorydefense" });
     internal static JsonSerializerOptions JsonOptions { get; } = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -85,7 +86,8 @@ internal static class Program
                     Environment.SetEnvironmentVariable("BD2_DAILY_DATA_ROOT", root);
                     SidecarSuiteComposition.Configure(DailySuiteOwner.Inherits(args));
                     await new SidecarServer(Console.In, protocolOutput, new SoulSessionController(root),
-                        new LastNightController(root), new FishingController(), new TerritoryController()).RunAsync();
+                        new LastNightController(root), new FishingController(), new TerritoryController(),
+                        new TerritoryDefenseController(root)).RunAsync();
                     return 0;
                 }
                 catch (Exception error)

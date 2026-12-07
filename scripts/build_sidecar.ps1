@@ -100,7 +100,7 @@ try {
         version  = $Version
         built_at = [DateTimeOffset]::UtcNow.ToString("o")
         entry    = "MayBD2Sidecar.exe"
-        features = @("soul", "lastnight", "fishing", "territory")
+        features = @("soul", "lastnight", "fishing", "territory", "territorydefense")
     }
     $manifestJson = ($manifest | ConvertTo-Json) + "`n"
     [IO.File]::WriteAllText((Join-Path $absOut "plugin_manifest.json"), $manifestJson, $utf8NoBom)

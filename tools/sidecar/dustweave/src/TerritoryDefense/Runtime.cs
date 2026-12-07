@@ -57,6 +57,10 @@ namespace Dustweave.TerritoryDefense.Runtime
         readonly HashSet<int> blacklistedLootIds = new HashSet<int>();
         readonly Dictionary<int, float> tempSkippedMobUntil = new Dictionary<int, float>();
         readonly Dictionary<int, int> mobStallFailCounts = new Dictionary<int, int>();
+        readonly Dictionary<int, int> fieldEnemyLastHp = new Dictionary<int, int>();
+        readonly HashSet<int> fieldSeenEnemyIds = new HashSet<int>();
+        readonly List<int> fieldDeadEnemyIds = new List<int>();
+        readonly FieldOscillationWatchdog fieldOscillation = new FieldOscillationWatchdog();
         int focusedLootId, focusedMobId, focusedMobHp;
         float focusedMobProgressAt, lastMobUnstickAt;
         int focusedCampId, focusedCampUnsticks, lastFieldMobCount = -1;
@@ -66,7 +70,7 @@ namespace Dustweave.TerritoryDefense.Runtime
         Collider bossTriggerCol, bossWallCol;
         Vector3 bossRoomCenter;
         bool bossRoomResolved, bossRoomEntered, skippedBossCutscene;
-        bool fieldFarmGiveUpPending, bossStalemateGiveUpPending;
+        bool fieldFarmGiveUpPending, bossStalemateGiveUpPending, fieldStallRestartPending;
         int bossStalemateBestHp;
         float bossStalemateBestAt;
         int fieldMobsRemaining;
@@ -87,12 +91,19 @@ namespace Dustweave.TerritoryDefense.Runtime
         int progressionOpFailures;
         bool retriedAfterUpgradeThisStage;
         bool progressionUseStaminaSet;
+        bool progressionRequireDpsGear;
         bool staminaDetourPowerFarm;
+        string bagSetsSummary = "";
         int staminaDetourReturnStage, staminaDetourRounds, staminaDetourBatchRounds, staminaDetourSinceMaintenance, staminaDetourMinGrade;
         int maxedBoss5Defeats;
         long lastDetourCreditBattleId;
         int sessionSkillUpgrades, sessionEquipChanges, sessionArtifactUpgrades;
         bool playerHasStaminaSet;
+        double rangedSkill1Range = 4.8;
+        double rangedTornadoRadius = 3.0;
+        bool rangedSkill2AppliesVulnerable;
+        int battleSkill1Casts, battleSkill2Casts, battleSkill3Casts, battleDashCount;
+        bool lastTornadoActive;
 
         Point2 prevMove;
         bool inBattle;
@@ -162,7 +173,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                     if (Live) Act();
                     else Release();
                 }
-                if (Live && inBattle && !fieldFarmGiveUpPending && !bossStalemateGiveUpPending && !dismantlePending)
+                if (Live && inBattle && !fieldFarmGiveUpPending && !bossStalemateGiveUpPending && !fieldStallRestartPending && !dismantlePending)
                 {
                     if (now >= nextCombat)
                     {
@@ -217,6 +228,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                 progressionOpFailures = 0;
                 retriedAfterUpgradeThisStage = false;
                 progressionUseStaminaSet = false;
+                progressionRequireDpsGear = false;
                 staminaDetourPowerFarm = false;
                 staminaDetourReturnStage = 0;
                 staminaDetourRounds = 0;
@@ -239,6 +251,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                 combineBatchFailures = 0;
                 fieldFarmGiveUpPending = false;
                 bossStalemateGiveUpPending = false;
+                fieldStallRestartPending = false;
                 bossStalemateBestHp = 0;
                 bossStalemateBestAt = 0f;
                 // Do not double-credit an already-open Result/Defeat UI from a prior run as Round 1 of the new run.
@@ -269,6 +282,8 @@ namespace Dustweave.TerritoryDefense.Runtime
             blacklistedLootIds.Clear();
             tempSkippedMobUntil.Clear();
             mobStallFailCounts.Clear();
+            fieldEnemyLastHp.Clear();
+            fieldOscillation.Reset();
             focusedLootId = 0;
             focusedMobId = 0;
             focusedMobHp = 0;
@@ -303,6 +318,11 @@ namespace Dustweave.TerritoryDefense.Runtime
             tickMsSum = 0;
             maxTickMs = 0;
             tickCount = 0;
+            battleSkill1Casts = 0;
+            battleSkill2Casts = 0;
+            battleSkill3Casts = 0;
+            battleDashCount = 0;
+            lastTornadoActive = false;
         }
 
         void Observe()
@@ -321,6 +341,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                 && !dismantlePending
                 && !fieldFarmGiveUpPending
                 && !bossStalemateGiveUpPending
+                && !fieldStallRestartPending
                 && (master == null || !master.IsClearStage)
                 && (playerMaxHp <= 0 || playerHp > 0)
                 && stages.Length > 0;
@@ -384,6 +405,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                     allStagesCleared = stages.Any(s => s.Id == LoopRules.MaxStageId && s.Cleared);
                     characters = Native.GetCharacters(prep);
                     treasurePlan = ComputeTreasureHuntPlan();
+                    bagSetsSummary = Native.SummarizeBagSets();
                 }
                 selectedCharacterId = Native.GetSelectedCharacterId(prep);
             }
@@ -402,11 +424,12 @@ namespace Dustweave.TerritoryDefense.Runtime
                     enteringBattleSince = 0;
                     fieldFarmGiveUpPending = false;
                     bossStalemateGiveUpPending = false;
+                    fieldStallRestartPending = false;
                     progressionExitCompletePending = false;
                     ResetBattleCache();
                     cachedHud = hud;
                     spawnDropMeta = Native.BuildSpawnDropMeta();
-                    playerHasStaminaSet = Native.HasStaminaSetEquipped(selectedCharacterId);
+                    RefreshBattleCharacterMeta(selectedCharacterId);
                 }
                 else if (master.StageId > 0)
                 {
@@ -427,11 +450,12 @@ namespace Dustweave.TerritoryDefense.Runtime
                         enteringBattleSince = 0;
                         fieldFarmGiveUpPending = false;
                         bossStalemateGiveUpPending = false;
+                        fieldStallRestartPending = false;
                         progressionExitCompletePending = false;
                         ResetBattleCache();
                         cachedHud = hud;
                         spawnDropMeta = Native.BuildSpawnDropMeta();
-                        playerHasStaminaSet = Native.HasStaminaSetEquipped(selectedCharacterId);
+                        RefreshBattleCharacterMeta(selectedCharacterId);
                     }
                 }
             }
@@ -523,7 +547,7 @@ namespace Dustweave.TerritoryDefense.Runtime
             if (now < nextUi) return;
 
             // Fast-path during uninterrupted combat: avoid scanning activeUis when we already confirmed clean Battle HUD
-            if (inBattle && !dismantlePending && !fieldFarmGiveUpPending && !bossStalemateGiveUpPending && cachedHud != null && topUiName == "LifeActionGameFieldDefaultUI")
+            if (inBattle && !dismantlePending && !fieldFarmGiveUpPending && !bossStalemateGiveUpPending && !fieldStallRestartPending && cachedHud != null && topUiName == "LifeActionGameFieldDefaultUI")
             {
                 enteringBattleSince = 0;
                 reason = string.IsNullOrEmpty(combatAction) ? "fighting" : combatAction;
@@ -558,6 +582,18 @@ namespace Dustweave.TerritoryDefense.Runtime
             {
                 HandleBossStalemateGiveUp(now, prepUi, giveUpPopup, pausePopup, hud);
                 return;
+            }
+            if (fieldStallRestartPending)
+            {
+                if (rightResult != null || resultPopup != null)
+                {
+                    fieldStallRestartPending = false;
+                }
+                else
+                {
+                    HandleFieldStallRestart(now, prepUi, giveUpPopup, pausePopup, hud);
+                    return;
+                }
             }
 
             // 5. RewardReceivePopupUI (dismiss cleanly if opened unexpectedly after dismantle/first-clear)
@@ -893,11 +929,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                     bool returnToBlocked;
                     if (staminaDetourPowerFarm)
                     {
-                        bool hasMeaningfulUpgrade = staminaDetourBatchRounds >= 2
-                            && (HasProgressionMaintenanceWork(staminaDetourReturnStage) || HasPendingHighGradeDrop(charId));
-                        returnToBlocked = hasMeaningfulUpgrade
-                            || staminaDetourBatchRounds >= LoopRules.StaminaDetourRetryInterval
-                            || staminaDetourRounds >= LoopRules.MaxStaminaDetourRounds;
+                        returnToBlocked = LoopRules.ShouldReturnFromPowerFarmDetour(staminaDetourBatchRounds, staminaDetourRounds);
                     }
                     else
                     {
@@ -955,6 +987,10 @@ namespace Dustweave.TerritoryDefense.Runtime
                 {
                     progressionUseStaminaSet = false;
                     staminaDetourMinGrade = 1;
+                }
+                else
+                {
+                    progressionRequireDpsGear = false;
                 }
                 if (completedRounds == 0 && !(control.StageId == 0 && activeStageId >= LoopRules.MaxStageId))
                 {
@@ -1058,12 +1094,24 @@ namespace Dustweave.TerritoryDefense.Runtime
             {
                 if (staminaDetourReturnStage > 0)
                 {
+                    if (!Native.Ready(resultPopup)) { reason = "settling"; return; }
                     if (consecutiveDefeats >= 2)
                     {
-                        Finish("progression-blocked", "Stage " + staminaDetourReturnStage);
-                        return;
+                        int curFarm = activeStageId > 0 ? activeStageId : progressionStageId;
+                        bool isDpsDetour = staminaDetourReturnStage > 0 && !LoopRules.IsBoss5Stage(staminaDetourReturnStage);
+                        int lowerFarm = LoopRules.ResolveLowerProgressionFarmStage(curFarm, highestUnlockedStage, preferStaminaStage: !staminaDetourPowerFarm, preferDamageStage: isDpsDetour);
+                        consecutiveDefeats = 0;
+                        progressionOpFailures = 0;
+                        if (lowerFarm != curFarm)
+                        {
+                            progressionStageId = lowerFarm;
+                            staminaDetourSinceMaintenance = 0;
+                            resultPopup.ClickExitButtonByGamePad();
+                            nextUi = now + 0.70f;
+                            reason = staminaDetourPowerFarm ? "farming-boss5-gear" : "farming-stamina-set";
+                            return;
+                        }
                     }
-                    if (!Native.Ready(resultPopup)) { reason = "settling"; return; }
                     if (HasProgressionMaintenanceWork(progressionStageId))
                     {
                         resultPopup.ClickExitButtonByGamePad();
@@ -1127,7 +1175,8 @@ namespace Dustweave.TerritoryDefense.Runtime
                         reason = "farming-stamina-set";
                         return;
                     }
-                    var readiness = LoopRules.EvaluateBoss5Readiness(Native.GetCharacterSkills(charId), Native.GetEquippedArtifacts(charId, false));
+                    var equippedB5 = Native.GetEquippedArtifacts(charId, false);
+                    var readiness = LoopRules.EvaluateBoss5Readiness(Native.GetCharacterSkills(charId), equippedB5);
                     if (LoopRules.ShouldDetourForPowerFarm(retryStage, highestUnlockedStage, readiness, staminaDetourRounds))
                     {
                         if (!Native.Ready(resultPopup)) { reason = "settling"; return; }
@@ -1145,31 +1194,64 @@ namespace Dustweave.TerritoryDefense.Runtime
                         reason = "farming-boss5-gear";
                         return;
                     }
-                    if (readiness.Ready && maxedBoss5Defeats < 1)
+                    if (!Native.Ready(resultPopup)) { reason = "settling"; return; }
+                    int stamFarm = LoopRules.ResolveStaminaFarmStage(highestUnlockedStage);
+                    if (maxedBoss5Defeats >= 1 && stamFarm >= 8 && LoopRules.HasUnmaxedGradeStaminaSet(equippedB5))
                     {
-                        if (!Native.Ready(resultPopup)) { reason = "settling"; return; }
-                        maxedBoss5Defeats++;
+                        staminaDetourReturnStage = retryStage;
+                        staminaDetourPowerFarm = true;
+                        staminaDetourBatchRounds = 0;
+                        staminaDetourSinceMaintenance = 0;
+                        staminaDetourMinGrade = 3;
+                        progressionStageId = stamFarm;
+                        maxedBoss5Defeats = 0;
+                        retriedAfterUpgradeThisStage = false;
+                        progressionOpFailures = 0;
                         consecutiveDefeats = 0;
-                        resultPopup.ClickRetryButtonByGamePad();
-                        enteringBattleSince = now;
-                        nextUi = now + 0.80f;
-                        reason = "retrying";
+                        resultPopup.ClickExitButtonByGamePad();
+                        nextUi = now + 0.70f;
+                        reason = "farming-boss5-gear";
                         return;
                     }
+                    maxedBoss5Defeats++;
+                    consecutiveDefeats = 0;
+                    resultPopup.ClickRetryButtonByGamePad();
+                    enteringBattleSince = now;
+                    nextUi = now + 0.80f;
+                    reason = "retrying";
+                    return;
                 }
                 else
                 {
                     int charId = control.CharacterId > 0 ? control.CharacterId : selectedCharacterId;
+                    int attackType = ResolveCharAttackType(charId);
+                    var inv = Native.GetInventorySnapshots(false);
+                    if (!progressionRequireDpsGear)
+                    {
+                        progressionRequireDpsGear = true;
+                        if (HasProgressionMaintenanceWork(retryStage, includeGreenRecycle: true))
+                        {
+                            if (!Native.Ready(resultPopup)) { reason = "settling"; return; }
+                            retriedAfterUpgradeThisStage = false;
+                            progressionOpFailures = 0;
+                            consecutiveDefeats = 0;
+                            progressionStageId = retryStage;
+                            resultPopup.ClickExitButtonByGamePad();
+                            nextUi = now + 0.70f;
+                            reason = "returning-prep";
+                            return;
+                        }
+                    }
                     var skills = Native.GetCharacterSkills(charId);
                     var equipped = Native.GetEquippedArtifacts(charId, false);
-                    if (LoopRules.ShouldDetourForNonBoss5PowerFarm(retryStage, highestUnlockedStage, skills, equipped, staminaDetourRounds))
+                    if (LoopRules.ShouldDetourForNonBoss5PowerFarm(retryStage, highestUnlockedStage, skills, equipped, staminaDetourRounds, charAttackType: attackType, inventory: inv))
                     {
                         if (!Native.Ready(resultPopup)) { reason = "settling"; return; }
                         staminaDetourReturnStage = retryStage;
                         staminaDetourPowerFarm = true;
                         staminaDetourBatchRounds = 0;
                         staminaDetourSinceMaintenance = 0;
-                        progressionStageId = LoopRules.ResolveProgressionFarmStage(retryStage, highestUnlockedStage);
+                        progressionStageId = LoopRules.ResolveProgressionFarmStage(retryStage, highestUnlockedStage, attackType, inv);
                         retriedAfterUpgradeThisStage = false;
                         progressionOpFailures = 0;
                         consecutiveDefeats = 0;
@@ -1180,7 +1262,23 @@ namespace Dustweave.TerritoryDefense.Runtime
                     }
                 }
 
-                Finish("progression-blocked", "Stage " + retryStage);
+                // Stage 1-1 fallback: never block in Progression mode; return to prep if upgrades are ready, else retry directly.
+                if (!Native.Ready(resultPopup)) { reason = "settling"; return; }
+                consecutiveDefeats = 0;
+                retriedAfterUpgradeThisStage = false;
+                progressionOpFailures = 0;
+                progressionStageId = retryStage > 0 ? retryStage : 1;
+                if (HasProgressionMaintenanceWork(progressionStageId))
+                {
+                    resultPopup.ClickExitButtonByGamePad();
+                    nextUi = now + 0.70f;
+                    reason = "returning-prep";
+                    return;
+                }
+                resultPopup.ClickRetryButtonByGamePad();
+                enteringBattleSince = now;
+                nextUi = now + 0.80f;
+                reason = "retrying";
                 return;
             }
             if (control.MaxConsecutiveDefeats > 0 && consecutiveDefeats >= control.MaxConsecutiveDefeats)
@@ -1314,7 +1412,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                     var r = master.Rewards[i];
                     if (r.ItemType != 74) continue;
                     var tbl = Native.GetArtifactTable(r.ItemId);
-                    if (tbl == null || tbl.SetType != LoopRules.StaminaSetType) continue;
+                    if (tbl == null) continue;
                     inv.Add(new ArtifactSnapshot
                     {
                         InstanceId = -(i + 1),
@@ -1380,18 +1478,33 @@ namespace Dustweave.TerritoryDefense.Runtime
             return false;
         }
 
+        bool ShouldPreferDpsGear(int nextStageId, int attackType, IList<ArtifactSnapshot> inv, bool preferStamina)
+        {
+            if (preferStamina) return false;
+            if (progressionRequireDpsGear) return true;
+            if (nextStageId >= 4 && nextStageId % 5 == 4 && LoopRules.HasCompleteOffensiveSet(inv, attackType, minGrade: 2))
+                return true;
+            if (staminaDetourReturnStage > 0 && !LoopRules.IsBoss5Stage(staminaDetourReturnStage)
+                && LoopRules.HasCompleteOffensiveSet(inv, attackType, minGrade: 2))
+                return true;
+            return false;
+        }
+
         bool HasProgressionMaintenanceWork(int nextStageId, bool includeGreenRecycle = false)
         {
             int charId = control.CharacterId > 0 ? control.CharacterId : selectedCharacterId;
             int attackType = ResolveCharAttackType(charId);
             var inv = Native.GetInventorySnapshots(false);
-            bool autoStaminaHellBoss5 = nextStageId >= 15 && LoopRules.IsBoss5Stage(nextStageId) && LoopRules.HasCompleteStaminaSet(inv, charId, minGrade: 2);
-            bool preferStamina = (progressionUseStaminaSet || autoStaminaHellBoss5) && LoopRules.IsBoss5Stage(nextStageId);
+            bool targetingBoss5 = LoopRules.IsBoss5Stage(nextStageId) || LoopRules.IsBoss5Stage(staminaDetourReturnStage);
+            bool autoStaminaBoss5 = (nextStageId >= 10 || staminaDetourReturnStage >= 10) && targetingBoss5 && LoopRules.HasCompleteStaminaSet(inv, charId, minGrade: 2);
+            bool preferStamina = (progressionUseStaminaSet || autoStaminaBoss5) && targetingBoss5;
+            bool preferDps = ShouldPreferDpsGear(nextStageId, attackType, inv, preferStamina);
             long pendingCrystals = PendingVictoryCrystals();
             long crystals = Native.GetManaCrystal() + pendingCrystals;
             if (GearPlanner.ChooseNextSkillUpgrade(Native.GetCharacterSkills(charId), crystals) != null)
                 return true;
-            var loadout = GearPlanner.ChooseBestLoadout(charId, attackType, inv, Native.GetSetBonuses(), preferStamina);
+            var setBonuses = Native.GetSetBonuses();
+            var loadout = GearPlanner.ChooseBestLoadout(charId, attackType, inv, setBonuses, preferStamina, preferDps);
             if (loadout.HasUpgrade)
                 return true;
             if (includeGreenRecycle)
@@ -1408,7 +1521,9 @@ namespace Dustweave.TerritoryDefense.Runtime
                     return true;
                 }
             }
-            if (GearPlanner.ChooseArtifactToUpgrade(Native.GetEquippedArtifacts(charId, true, pendingCrystals), preferStamina, allowGrade1: true) != null)
+            var invWithAfford = Native.GetInventorySnapshots(true, pendingCrystals);
+            var upgradeTargets = GearPlanner.SelectUpgradeCandidates(charId, attackType, invWithAfford, setBonuses, preferStamina, preferDps);
+            if (GearPlanner.ChooseArtifactToUpgrade(upgradeTargets, preferStamina, allowGrade1: true) != null)
                 return true;
             return false;
         }
@@ -1441,12 +1556,14 @@ namespace Dustweave.TerritoryDefense.Runtime
             int charId = selectedCharacterId;
             int attackType = ResolveCharAttackType(charId);
             var inv = Native.GetInventorySnapshots(false);
-            bool autoStaminaHellBoss5 = nextStageId >= 15 && LoopRules.IsBoss5Stage(nextStageId) && LoopRules.HasCompleteStaminaSet(inv, charId, minGrade: 2);
-            bool preferStamina = (progressionUseStaminaSet || autoStaminaHellBoss5) && LoopRules.IsBoss5Stage(nextStageId);
-            if (autoStaminaHellBoss5) progressionUseStaminaSet = true;
+            bool targetingBoss5 = LoopRules.IsBoss5Stage(nextStageId) || LoopRules.IsBoss5Stage(staminaDetourReturnStage);
+            bool autoStaminaBoss5 = (nextStageId >= 10 || staminaDetourReturnStage >= 10) && targetingBoss5 && LoopRules.HasCompleteStaminaSet(inv, charId, minGrade: 2);
+            bool preferStamina = (progressionUseStaminaSet || autoStaminaBoss5) && targetingBoss5;
+            if (autoStaminaBoss5) progressionUseStaminaSet = true;
+            bool preferDps = ShouldPreferDpsGear(nextStageId, attackType, inv, preferStamina);
 
             // 1. Equip strongest compatible artifacts FIRST so newly obtained blue/gold pieces replace old green ones
-            var loadout = GearPlanner.ChooseBestLoadout(charId, attackType, inv, Native.GetSetBonuses(), preferStamina);
+            var loadout = GearPlanner.ChooseBestLoadout(charId, attackType, inv, Native.GetSetBonuses(), preferStamina, preferDps);
             if (loadout.HasUpgrade)
             {
                 var piece = loadout.PiecesToEquip[0];
@@ -1517,8 +1634,11 @@ namespace Dustweave.TerritoryDefense.Runtime
                 return true;
             }
 
-            // 4. Upgrade equipped artifacts (prioritizes Grade 3 > Grade 2 > Grade 1, and Set 7 when facing Boss 5)
-            var nextArt = GearPlanner.ChooseArtifactToUpgrade(Native.GetEquippedArtifacts(charId, true), preferStamina, allowGrade1: true);
+            // 4. Upgrade target loadout artifacts evaluated at MaxLevel potential (so unenhanced Grade 3 Purples in the bag
+            //    are upgraded directly until their live stats surpass an enhanced Grade 2 Blue, instead of being ignored!)
+            var invWithAfford = Native.GetInventorySnapshots(true);
+            var upgradeTargets = GearPlanner.SelectUpgradeCandidates(charId, attackType, invWithAfford, Native.GetSetBonuses(), preferStamina, preferDps);
+            var nextArt = GearPlanner.ChooseArtifactToUpgrade(upgradeTargets, preferStamina, allowGrade1: true);
             if (nextArt != null)
             {
                 progressionOpInFlight = true;
@@ -1613,6 +1733,44 @@ namespace Dustweave.TerritoryDefense.Runtime
             }
         }
 
+        void HandleFieldStallRestart(float now, AvatarActionMonsterHuntUI prepUi, AvatarActionBattleGiveUpPopupUI giveUpPopup, AvatarActionPausePopupUI pausePopup, LifeActionGameFieldDefaultUI hud)
+        {
+            Release();
+            if (prepUi != null)
+            {
+                fieldStallRestartPending = false;
+                nextUi = now + 0.45f;
+                reason = "restarting-stage";
+                return;
+            }
+            if (giveUpPopup != null)
+            {
+                if (Native.Ready(giveUpPopup))
+                {
+                    giveUpPopup.ClickOkButtonByGamePad();
+                    nextUi = now + 0.75f;
+                }
+                reason = "restarting-stage";
+                return;
+            }
+            if (pausePopup != null)
+            {
+                if (Native.Ready(pausePopup))
+                {
+                    pausePopup.ClickGiveUpButtonByGamePad();
+                    nextUi = now + 0.45f;
+                }
+                reason = "restarting-stage";
+                return;
+            }
+            if (hud != null)
+            {
+                hud.ClickPauseButtonByGamePad();
+                nextUi = now + 0.45f;
+                reason = "restarting-stage";
+            }
+        }
+
         void HandleBossStalemateGiveUp(float now, AvatarActionMonsterHuntUI prepUi, AvatarActionBattleGiveUpPopupUI giveUpPopup, AvatarActionPausePopupUI pausePopup, LifeActionGameFieldDefaultUI hud)
         {
             Release();
@@ -1623,9 +1781,15 @@ namespace Dustweave.TerritoryDefense.Runtime
                 bossStalemateBestAt = 0f;
                 int retryStage = activeStageId > 0 ? activeStageId : progressionStageId;
                 progressionOpFailures = 0;
+                consecutiveDefeats = 0;
                 if (staminaDetourReturnStage > 0)
                 {
-                    Finish("progression-blocked", "Stage " + staminaDetourReturnStage);
+                    bool isDpsDetour = !LoopRules.IsBoss5Stage(staminaDetourReturnStage);
+                    int lowerFarm = LoopRules.ResolveLowerProgressionFarmStage(retryStage, highestUnlockedStage, preferStaminaStage: !staminaDetourPowerFarm, preferDamageStage: isDpsDetour);
+                    progressionStageId = lowerFarm;
+                    staminaDetourSinceMaintenance = 0;
+                    nextUi = now + 0.45f;
+                    reason = staminaDetourPowerFarm ? "farming-boss5-gear" : "farming-stamina-set";
                     return;
                 }
                 if (HasProgressionMaintenanceWork(retryStage, includeGreenRecycle: true))
@@ -1663,7 +1827,8 @@ namespace Dustweave.TerritoryDefense.Runtime
                         reason = "farming-stamina-set";
                         return;
                     }
-                    var readiness = LoopRules.EvaluateBoss5Readiness(Native.GetCharacterSkills(charId), Native.GetEquippedArtifacts(charId, false));
+                    var equippedB5 = Native.GetEquippedArtifacts(charId, false);
+                    var readiness = LoopRules.EvaluateBoss5Readiness(Native.GetCharacterSkills(charId), equippedB5);
                     if (LoopRules.ShouldDetourForPowerFarm(retryStage, highestUnlockedStage, readiness, staminaDetourRounds))
                     {
                         staminaDetourReturnStage = retryStage;
@@ -1677,25 +1842,57 @@ namespace Dustweave.TerritoryDefense.Runtime
                         reason = "farming-boss5-gear";
                         return;
                     }
-                }
-                else
-                {
-                    var skills = Native.GetCharacterSkills(charId);
-                    var equipped = Native.GetEquippedArtifacts(charId, false);
-                    if (LoopRules.ShouldDetourForNonBoss5PowerFarm(retryStage, highestUnlockedStage, skills, equipped, staminaDetourRounds))
+                    int stamFarm = LoopRules.ResolveStaminaFarmStage(highestUnlockedStage);
+                    if (stamFarm >= 8 && LoopRules.HasUnmaxedGradeStaminaSet(equippedB5))
                     {
                         staminaDetourReturnStage = retryStage;
                         staminaDetourPowerFarm = true;
                         staminaDetourBatchRounds = 0;
                         staminaDetourSinceMaintenance = 0;
-                        progressionStageId = LoopRules.ResolveProgressionFarmStage(retryStage, highestUnlockedStage);
+                        staminaDetourMinGrade = 3;
+                        progressionStageId = stamFarm;
                         retriedAfterUpgradeThisStage = false;
                         nextUi = now + 0.45f;
                         reason = "farming-boss5-gear";
                         return;
                     }
                 }
-                Finish("progression-blocked", "Stage " + retryStage);
+                else
+                {
+                    int attackType = ResolveCharAttackType(charId);
+                    var inv = Native.GetInventorySnapshots(false);
+                    if (!progressionRequireDpsGear)
+                    {
+                        progressionRequireDpsGear = true;
+                        if (HasProgressionMaintenanceWork(retryStage, includeGreenRecycle: true))
+                        {
+                            progressionStageId = retryStage;
+                            retriedAfterUpgradeThisStage = false;
+                            nextUi = now + 0.45f;
+                            reason = "returning-prep";
+                            return;
+                        }
+                    }
+                    var skills = Native.GetCharacterSkills(charId);
+                    var equipped = Native.GetEquippedArtifacts(charId, false);
+                    if (LoopRules.ShouldDetourForNonBoss5PowerFarm(retryStage, highestUnlockedStage, skills, equipped, staminaDetourRounds, charAttackType: attackType, inventory: inv))
+                    {
+                        staminaDetourReturnStage = retryStage;
+                        staminaDetourPowerFarm = true;
+                        staminaDetourBatchRounds = 0;
+                        staminaDetourSinceMaintenance = 0;
+                        progressionStageId = LoopRules.ResolveProgressionFarmStage(retryStage, highestUnlockedStage, attackType, inv);
+                        retriedAfterUpgradeThisStage = false;
+                        nextUi = now + 0.45f;
+                        reason = "farming-boss5-gear";
+                        return;
+                    }
+                }
+                // Never block in Progression mode: re-enter the frontier stage cleanly.
+                progressionStageId = retryStage > 0 ? retryStage : 1;
+                retriedAfterUpgradeThisStage = false;
+                nextUi = now + 0.45f;
+                reason = "returning-prep";
                 return;
             }
             if (giveUpPopup != null)
@@ -2114,6 +2311,25 @@ namespace Dustweave.TerritoryDefense.Runtime
             bool inBossBounds = bossTriggerCol != null && bossTriggerCol.bounds.Contains(playerPos3);
             if (wallActive || inBossBounds) bossRoomEntered = true;
 
+            // Field-clearing oscillation & zero-damage auto-restart watchdog (>30s back-and-forth without dealing damage).
+            // Completely inert once inside the Boss Room.
+            if (bossRoomEntered)
+            {
+                fieldOscillation.Reset();
+            }
+            else
+            {
+                bool dealtFieldDamage = TrackFieldEnemyDamage(entities, controllers);
+                if (fieldOscillation.Update(now, playerPos, prevMove.LengthSq() > 0.01, false, dealtFieldDamage))
+                {
+                    fieldStallRestartPending = true;
+                    fieldOscillation.Reset();
+                    Release();
+                    combatAction = "restarting-stage";
+                    return;
+                }
+            }
+
             if (control.Mode == "Progression" && bossRoomEntered && bossSnap != null && bossSnap.MaxHp > 0 && bossSnap.Hp > 0)
             {
                 if (bossStalemateBestHp <= 0)
@@ -2205,6 +2421,7 @@ namespace Dustweave.TerritoryDefense.Runtime
 
             // Macro Objective Selection
             bool bossRushTransit = false;
+            bool approachingLoot = false;
             EnemySnapshot target = null;
             Vector3? navDestination = null;
             bool targetBlockedByObstacle = false;
@@ -2297,8 +2514,10 @@ namespace Dustweave.TerritoryDefense.Runtime
                     return;
                 }
 
-                // 2) Scoop nearby ground drops (<= 6.5m) right after clearing the current camp, and sweep all drops once camps cleared
-                double lootSearchRadius = camps.Count == 0 ? double.PositiveInfinity : (closeThreat == null ? 6.5 : 0.0);
+                // 2) Scoop nearby ground drops (<= 6.5m) right after clearing the current camp, and sweep all drops once camps cleared.
+                //    Keep currently-focused close drop (<= 3.2m) sticky unless a mob is directly on top of us (< 2.8m) to avoid loot/mob flicker.
+                bool keepStickyLoot = focusedLootId != 0 && (closeThreat == null || closeThreatDist >= 2.8);
+                double lootSearchRadius = camps.Count == 0 ? double.PositiveInfinity : (closeThreat == null ? 6.5 : (keepStickyLoot ? 3.2 : 0.0));
                 var nextLoot = lootSearchRadius > 0 ? CampPlanner.ChooseNearestLoot(playerPos, lootSnapshots, lootSearchRadius) : null;
                 if (nextLoot != null)
                 {
@@ -2310,6 +2529,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                 if (nextLoot != null)
                 {
                     double ld = Point2.Distance(playerPos, nextLoot.Position);
+                    if (ld <= 4.8) approachingLoot = true;
                     if (ld > 0.85)
                         navDestination = new Vector3((float)nextLoot.Position.X, playerPos3.y, (float)nextLoot.Position.Z);
                     // Within 0.85m (< 2.0m SphereCollider radius): stand briefly so >= 0.1s dwell triggers FlyToPlayer
@@ -2464,7 +2684,9 @@ namespace Dustweave.TerritoryDefense.Runtime
             bool isDashing = Native.CtrlIsDashing(playerCtrl);
             bool isSkillBusy = Native.CtrlIsSkillBusy(playerCtrl);
             bool canMove = Native.CtrlCanMove(playerCtrl);
-            bool isTornado = selectedCharacterId == 102 && Native.IsPlayerTornadoActive(runner, playerEntityId);
+            double activeTornadoRadius = selectedCharacterId == 102 ? Native.GetPlayerTornadoRadius(runner, playerEntityId) : 0.0;
+            bool isTornado = activeTornadoRadius > 0.1;
+            lastTornadoActive = isTornado;
             if (playerEntity != null)
             {
                 playerStamina = Native.PlayerStamina(playerEntity);
@@ -2474,7 +2696,7 @@ namespace Dustweave.TerritoryDefense.Runtime
             bool dashBlocked = !Native.CanPlayerDash(runner);
 
             float y = playerPos3.y;
-            const float maxRayDist = 4.5f;
+            const float maxRayDist = 6.5f;
             Func<Point2, double> rayClearance = dir =>
             {
                 NavMeshHit hit;
@@ -2513,7 +2735,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                     unstickUntil = now + (unstickRetries >= 2 ? 1.15f : 0.85f);
                     unstickCooldownUntil = now + 2.5f;
                     nextPath = 0;
-                    if (!dashBlocked && bestUnstickClr >= 2.3 && playerStamina >= Native.GetDashCost() && now - lastDashClick > 1.0f && now - lastMobUnstickAt > 1.5f)
+                    if (!dashBlocked && !isTornado && bestUnstickClr >= 2.3 && playerStamina >= Native.GetDashCost() && now - lastDashClick > 1.0f && now - lastMobUnstickAt > 1.5f)
                     {
                         var esc3 = new Vector3((float)unstickDir.X, 0f, (float)unstickDir.Z).normalized;
                         playerCtrl.SetInputDirection(esc3);
@@ -2555,6 +2777,10 @@ namespace Dustweave.TerritoryDefense.Runtime
             combatInput.DashBlocked = dashBlocked;
             combatInput.IsCastingLockedSkill = isSkillBusy && !canMove;
             combatInput.IsTornadoActive = isTornado;
+            combatInput.ActiveTornadoRadius = activeTornadoRadius;
+            combatInput.RangedSkill1Range = rangedSkill1Range;
+            combatInput.RangedTornadoRadius = rangedTornadoRadius;
+            combatInput.RangedSkill2AppliesVulnerable = rangedSkill2AppliesVulnerable;
             combatInput.Skill1Ready = Native.CanUseSkill(playerEntity, 1);
             combatInput.Skill2Ready = Native.CanUseSkill(playerEntity, 2);
             combatInput.Skill3Ready = Native.CanUseSkill(playerEntity, 3);
@@ -2568,7 +2794,7 @@ namespace Dustweave.TerritoryDefense.Runtime
             combatInput.NavHint = navHint;
             combatInput.HasNavHint = hasNavHint;
             combatInput.TargetBlockedByObstacle = targetBlockedByObstacle;
-            combatInput.DisableSprintDash = inUnstick || now < unstickCooldownUntil;
+            combatInput.DisableSprintDash = inUnstick || now < unstickCooldownUntil || approachingLoot;
             combatInput.IncomingTargetHitEta = incomingTargetHitEta;
             combatInput.IncomingTargetHitFromBoss = incomingTargetHitFromBoss;
             combatInput.TargetChasingAuraRadius = targetChasingAuraRadius;
@@ -2584,7 +2810,17 @@ namespace Dustweave.TerritoryDefense.Runtime
             combatAction = inUnstick && !decision.UseDash && decision.Reason != "dodge" ? "unstick" : decision.Reason;
             prevMove = decision.MoveDir;
 
-            if (decision.MoveDir.LengthSq() > 0.01)
+            bool firingRangedDirectionalSkill = !decision.UseDash
+                && decision.CastSkillSlot > 0
+                && now - lastSkillClick >= 0.25f
+                && selectedCharacterId == 102
+                && (decision.CastSkillSlot == 1 || decision.CastSkillSlot == 2);
+
+            if (firingRangedDirectionalSkill)
+            {
+                Release();
+            }
+            else if (decision.MoveDir.LengthSq() > 0.01)
             {
                 var dir3 = new Vector3((float)decision.MoveDir.X, 0f, (float)decision.MoveDir.Z).normalized;
                 playerCtrl.SetInputDirection(dir3);
@@ -2599,6 +2835,7 @@ namespace Dustweave.TerritoryDefense.Runtime
             {
                 hud.ClickDashButtonByGamePad();
                 lastDashClick = now;
+                battleDashCount++;
             }
             else if (decision.CastSkillSlot > 0 && now - lastSkillClick >= 0.25f)
             {
@@ -2606,7 +2843,74 @@ namespace Dustweave.TerritoryDefense.Runtime
                     playerCtrl.LookAtPosition(new Vector3((float)target.Position.X, y, (float)target.Position.Z));
                 Native.ClickSkill(hud, decision.CastSkillSlot);
                 lastSkillClick = now;
+                if (decision.CastSkillSlot == 1) battleSkill1Casts++;
+                else if (decision.CastSkillSlot == 2) battleSkill2Casts++;
+                else if (decision.CastSkillSlot == 3) battleSkill3Casts++;
             }
+        }
+
+        void RefreshBattleCharacterMeta(int charId)
+        {
+            playerHasStaminaSet = Native.HasStaminaSetEquipped(charId);
+            rangedSkill1Range = 4.8;
+            rangedTornadoRadius = 3.0;
+            rangedSkill2AppliesVulnerable = false;
+            if (charId != 102) return;
+            var skills = Native.GetCharacterSkills(charId);
+            for (int i = 0; i < skills.Count; i++)
+            {
+                var s = skills[i];
+                if (s == null) continue;
+                if (s.SlotIndex == 1)
+                    rangedSkill1Range = s.Level >= 10 ? 6.8 : (s.Level >= 5 ? 5.8 : 4.8);
+                else if (s.SlotIndex == 2)
+                    rangedSkill2AppliesVulnerable = s.Level >= 5;
+                else if (s.SlotIndex == 3)
+                    rangedTornadoRadius = s.Level >= 5 ? 4.0 : 3.0;
+            }
+        }
+
+        bool TrackFieldEnemyDamage(IDictionary entities, Dictionary<int, LifeActionControllerBase> controllers)
+        {
+            bool dealtDamage = false;
+            fieldSeenEnemyIds.Clear();
+            for (int i = 0; i < enemySnapshots.Count; i++)
+            {
+                var e = enemySnapshots[i];
+                fieldSeenEnemyIds.Add(e.Id);
+                int prevHp;
+                if (fieldEnemyLastHp.TryGetValue(e.Id, out prevHp))
+                {
+                    if (e.Hp < prevHp) dealtDamage = true;
+                }
+                else if (e.MaxHp > 0 && e.Hp < e.MaxHp)
+                {
+                    dealtDamage = true;
+                }
+                fieldEnemyLastHp[e.Id] = e.Hp;
+            }
+
+            fieldDeadEnemyIds.Clear();
+            foreach (var kv in fieldEnemyLastHp)
+            {
+                if (fieldSeenEnemyIds.Contains(kv.Key)) continue;
+                object ent = entities.Contains(kv.Key) ? entities[kv.Key] : null;
+                LifeActionControllerBase ctrl;
+                controllers.TryGetValue(kv.Key, out ctrl);
+                var mc = ctrl as LifeActionMonsterController;
+                bool confirmedDead = (ent != null && Native.EntityHp(ent) <= 0)
+                    || (mc != null && Native.CtrlIsDead(mc))
+                    || (ent == null && ctrl == null);
+                if (confirmedDead)
+                {
+                    dealtDamage = true;
+                    fieldDeadEnemyIds.Add(kv.Key);
+                }
+            }
+            for (int i = 0; i < fieldDeadEnemyIds.Count; i++)
+                fieldEnemyLastHp.Remove(fieldDeadEnemyIds[i]);
+
+            return dealtDamage;
         }
 
         float StaticPhysicsClearance(Vector3 origin3, Vector3 unitDir3, float maxDist, float radius)
@@ -2842,6 +3146,12 @@ namespace Dustweave.TerritoryDefense.Runtime
                 SessionSkillUpgrades = sessionSkillUpgrades,
                 SessionEquipChanges = sessionEquipChanges,
                 SessionArtifactUpgrades = sessionArtifactUpgrades,
+                Skill1Casts = battleSkill1Casts,
+                Skill2Casts = battleSkill2Casts,
+                Skill3Casts = battleSkill3Casts,
+                DashCount = battleDashCount,
+                TornadoActive = lastTornadoActive,
+                BagSetsSummary = bagSetsSummary,
                 TreasureProgress = new
                 {
                     treasurePlan.Status,
@@ -2869,7 +3179,9 @@ namespace Dustweave.TerritoryDefense.Runtime
                     c.StaminaMaxedCount,
                     c.StaminaGearMaxed,
                     c.Boss5Ready,
-                    c.EquippedCount
+                    c.EquippedCount,
+                    c.SkillLevels,
+                    c.EquippedSummary
                 }).ToArray()
             };
             RuntimeFiles.Write(Path.Combine(Loader.Root, "state.json"), Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(snapshot)));

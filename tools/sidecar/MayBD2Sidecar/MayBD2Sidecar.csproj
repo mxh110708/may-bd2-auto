@@ -12,10 +12,12 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../dustweave/src/Core/Dustweave.Core.csproj" Aliases="global,dailyCore" />
     <ProjectReference Include="../dustweave/src/Soul/Dustweave.Soul.csproj" />
     <ProjectReference Include="../dustweave/src/Fishing/core/Dustweave.Fishing.Core.csproj" />
     <ProjectReference Include="../dustweave/src/Territory/core/Dustweave.Territory.Core.csproj" />
     <ProjectReference Include="../dustweave/src/Connection/Dustweave.Connection.csproj" Aliases="liveUtility" />
     <ProjectReference Include="../dustweave/tools/TableExporter/Dustweave.TableExporter.csproj" />
+    <InternalsVisibleTo Include="MayBD2Sidecar.Tests" />
   </ItemGroup>
 </Project>

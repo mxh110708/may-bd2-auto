@@ -72,7 +72,7 @@ namespace Dustweave.TerritoryDefense
         // 6=CriticalChance, 7=CriticalDamageRate, 8=MoveSpeed, 9=Stamina, 10=AttackSpeed,
         // 11=HpRegen, 12=HpAbsorb, 13=CoolDownReduction, 14=MonsterBonusDamage,
         // 15=BossBonusDamage, 16=PdefPenetration, 17=MdefPenetration, 18=StaminaRegen
-        public static double ScoreStat(int statsType, int calculationType, double value, int charAttackType, bool preferStaminaSet)
+        public static double ScoreStat(int statsType, int calculationType, double value, int charAttackType, bool preferStaminaSet, bool preferDpsGear = false)
         {
             if (value <= 0) return 0;
             // Ignore opposite offensive stats (charAttackType: 0 = Physical, 1 = Magic)
@@ -80,26 +80,27 @@ namespace Dustweave.TerritoryDefense
             if (charAttackType == 1 && (statsType == 2 || statsType == 16)) return 0;
 
             bool isPct = calculationType == 1;
+            double dmgBoost = (preferDpsGear && !preferStaminaSet) ? 1.45 : 1.0;
             switch (statsType)
             {
-                case 1: return isPct ? value * 55.0 : value * 0.005;          // Health
+                case 1: return (isPct ? value * 55.0 : value * 0.005) * (preferDpsGear && !preferStaminaSet ? 0.25 : 1.0); // Health
                 case 2:                                                        // PhysicalPower
-                case 3: return isPct ? value * 420.0 : value * 0.24;          // MagicPower
+                case 3: return (isPct ? value * 420.0 : value * 0.24) * dmgBoost; // MagicPower
                 case 4:                                                        // PhysicalDefense
-                case 5: return value * 45.0;                                   // MagicDefense
-                case 6: return value * 700.0;                                  // CriticalChance
-                case 7: return value * 65.0;                                   // CriticalDamageRate
-                case 8: return value * (preferStaminaSet ? 160.0 : 12.0);     // MoveSpeed (+1.0 m/s huge on Boss 5!)
-                case 9: return value * (preferStaminaSet ? 0.14 : 0.008);     // Stamina
-                case 10: return value * 240.0;                                 // AttackSpeed
-                case 11: return value * 0.03;                                  // HpRegen
-                case 12: return value * 900.0;                                 // HpAbsorb (Lifesteal)
-                case 13: return value * 220.0;                                 // CoolDownReduction
-                case 14: return value * 60.0;                                  // MonsterBonusDamage
-                case 15: return value * 160.0;                                 // BossBonusDamage
+                case 5: return value * (preferDpsGear && !preferStaminaSet ? 12.0 : 45.0); // MagicDefense
+                case 6: return value * 700.0 * dmgBoost;                       // CriticalChance
+                case 7: return value * 65.0 * dmgBoost;                        // CriticalDamageRate
+                case 8: return value * (preferStaminaSet ? 180.0 : (preferDpsGear ? 12.0 : 65.0)); // MoveSpeed
+                case 9: return value * (preferStaminaSet ? 0.16 : (preferDpsGear ? 0.01 : 0.08));  // Stamina
+                case 10: return value * 240.0 * dmgBoost;                      // AttackSpeed
+                case 11: return value * (preferDpsGear && !preferStaminaSet ? 0.01 : 0.03); // HpRegen
+                case 12: return value * (preferDpsGear && !preferStaminaSet ? 250.0 : 900.0); // HpAbsorb (Lifesteal)
+                case 13: return value * 220.0 * dmgBoost;                      // CoolDownReduction
+                case 14: return value * 60.0 * dmgBoost;                       // MonsterBonusDamage
+                case 15: return value * 160.0 * dmgBoost;                      // BossBonusDamage
                 case 16:                                                       // PdefPenetration
-                case 17: return value * 1400.0;                                // MdefPenetration
-                case 18: return value * (preferStaminaSet ? 0.90 : 0.06);     // StaminaRegen
+                case 17: return value * 1400.0 * dmgBoost;                     // MdefPenetration
+                case 18: return value * (preferStaminaSet ? 1.00 : (preferDpsGear ? 0.04 : 0.45)); // StaminaRegen
                 default: return 0;
             }
         }
@@ -113,14 +114,15 @@ namespace Dustweave.TerritoryDefense
             return opt.Value + opt.GrowthValue * lv;
         }
 
-        public static double ScoreArtifact(ArtifactSnapshot art, int charAttackType, bool preferStaminaSet)
+        public static double ScoreArtifact(ArtifactSnapshot art, int charAttackType, bool preferStaminaSet, bool preferDpsGear = false, bool evaluateAtMaxLevel = false)
         {
             if (art == null) return double.NegativeInfinity;
             double score = 0;
+            int evalLevel = evaluateAtMaxLevel ? (art.MaxLevel > 0 ? art.MaxLevel : 10) : art.Level;
             if (art.MainOption != null)
             {
-                double v = EvaluateOptionValue(art.MainOption, art.Level);
-                score += ScoreStat(art.MainOption.StatsType, art.MainOption.CalculationType, v, charAttackType, preferStaminaSet);
+                double v = EvaluateOptionValue(art.MainOption, evalLevel);
+                score += ScoreStat(art.MainOption.StatsType, art.MainOption.CalculationType, v, charAttackType, preferStaminaSet, preferDpsGear);
             }
             if (art.SubOptions != null)
             {
@@ -130,25 +132,42 @@ namespace Dustweave.TerritoryDefense
                     if (sub == null) continue;
                     // Suboptions do not grow on upgrade, evaluate at base value
                     double v = EvaluateOptionValue(sub, 0);
-                    score += ScoreStat(sub.StatsType, sub.CalculationType, v, charAttackType, preferStaminaSet);
+                    score += ScoreStat(sub.StatsType, sub.CalculationType, v, charAttackType, preferStaminaSet, preferDpsGear);
                 }
             }
-            // Small deterministic grade & level tie-breaker when raw option values are close
-            score += art.Grade * 8.0 + art.Level * 1.5;
+            // Grade weight reflects higher stat ceiling + extra suboptions without artificially double-counting
+            // enhancement level (which is already reflected in MainOption growth), so an upgraded Grade 3 Purple
+            // cleanly overtakes an enhanced Grade 2 Blue as soon as its real stats catch up (+2..+4).
+            // Under forced DPS mode (e.g. Hell 3-4 regen check), reduce weights on zero-DPS utility gear so damage gear wins.
+            if (preferDpsGear && !preferStaminaSet)
+            {
+                bool offensiveSet = LoopRules.IsOffensiveSet(art.SetType, charAttackType);
+                score += art.Grade * (offensiveSet ? 12.0 : 4.0) + evalLevel * (offensiveSet ? 0.8 : 0.3);
+            }
+            else
+            {
+                score += art.Grade * 12.0 + evalLevel * 0.8;
+            }
             if (preferStaminaSet && art.SetType == LoopRules.StaminaSetType)
                 score += 18.0;
             return score;
         }
 
-        public static double ScoreSetBonus(SetBonusSnapshot bonus, int charAttackType, bool preferStaminaSet)
+        public static double ScoreSetBonus(SetBonusSnapshot bonus, int charAttackType, bool preferStaminaSet, bool preferDpsGear = false)
         {
             if (bonus == null || bonus.StatsTypes == null || bonus.Values == null) return 0;
-            double score = 15.0; // Coherence bonus for activating a 3-piece set
+            // Completing a 3-piece set is much stronger than wearing broken mixed pieces:
+            // offensive 3-piece sets outscore Set 7 on non-Boss-5 DPS stages, while complete enhanced Set 7 outscores broken mixed blues.
+            double score;
+            if (preferDpsGear && !preferStaminaSet)
+                score = LoopRules.IsOffensiveSet(bonus.SetType, charAttackType) ? 240.0 : 0.0;
+            else
+                score = bonus.SetType == LoopRules.StaminaSetType ? 40.0 : 120.0;
             int n = Math.Min(bonus.StatsTypes.Length, bonus.Values.Length);
             for (int i = 0; i < n; i++)
             {
                 int calc = bonus.CalculationTypes != null && i < bonus.CalculationTypes.Length ? bonus.CalculationTypes[i] : 0;
-                score += ScoreStat(bonus.StatsTypes[i], calc, bonus.Values[i], charAttackType, preferStaminaSet);
+                score += ScoreStat(bonus.StatsTypes[i], calc, bonus.Values[i], charAttackType, preferStaminaSet, preferDpsGear);
             }
             if (preferStaminaSet && bonus.SetType == LoopRules.StaminaSetType)
                 score += 110.0;
@@ -161,20 +180,23 @@ namespace Dustweave.TerritoryDefense
             ArtifactSnapshot stockings,
             int charAttackType,
             IDictionary<int, SetBonusSnapshot> setBonuses,
-            bool preferStaminaSet)
+            bool preferStaminaSet,
+            bool preferDpsGear = false,
+            bool evaluateAtMaxLevel = false)
         {
             double total = 0;
-            if (bra != null) total += ScoreArtifact(bra, charAttackType, preferStaminaSet);
-            if (panties != null) total += ScoreArtifact(panties, charAttackType, preferStaminaSet);
-            if (stockings != null) total += ScoreArtifact(stockings, charAttackType, preferStaminaSet);
+            if (bra != null) total += ScoreArtifact(bra, charAttackType, preferStaminaSet, preferDpsGear, evaluateAtMaxLevel);
+            if (panties != null) total += ScoreArtifact(panties, charAttackType, preferStaminaSet, preferDpsGear, evaluateAtMaxLevel);
+            if (stockings != null) total += ScoreArtifact(stockings, charAttackType, preferStaminaSet, preferDpsGear, evaluateAtMaxLevel);
             if (bra != null && panties != null && stockings != null
                 && bra.SetType > 0 && bra.SetType == panties.SetType && bra.SetType == stockings.SetType)
             {
                 SetBonusSnapshot bonus = null;
                 if (setBonuses != null) setBonuses.TryGetValue(bra.SetType, out bonus);
                 total += bonus != null
-                    ? ScoreSetBonus(bonus, charAttackType, preferStaminaSet)
-                    : (preferStaminaSet && bra.SetType == LoopRules.StaminaSetType ? 180.0 : 35.0);
+                    ? ScoreSetBonus(bonus, charAttackType, preferStaminaSet, preferDpsGear)
+                    : (preferStaminaSet && bra.SetType == LoopRules.StaminaSetType ? 180.0
+                        : (preferDpsGear && !preferStaminaSet && LoopRules.IsOffensiveSet(bra.SetType, charAttackType) ? 240.0 : 35.0));
             }
             return total;
         }
@@ -182,21 +204,33 @@ namespace Dustweave.TerritoryDefense
         /// <summary>
         /// Selects the most cost-effective affordable skill upgrade (lowest ManaCrystal cost first;
         /// tie-breaker: Ultimate > NormalAttack > Skill1 > Skill2).
+        /// Once all non-ultimate skills have passed their Lv 5 milestones, prioritizes an affordable
+        /// Ultimate upgrade (e.g. Char 102 Tornado Lv2->3 8% MaxHP) whenever its cost is within 1.6x of the cheapest skill.
         /// </summary>
         public static SkillSlotInfo ChooseNextSkillUpgrade(IList<SkillSlotInfo> skills, long manaCrystal)
         {
             if (skills == null || skills.Count == 0 || manaCrystal <= 0) return null;
             SkillSlotInfo best = null;
+            SkillSlotInfo affordableUlt = null;
+            bool allNonUltAtMilestone = true;
             for (int i = 0; i < skills.Count; i++)
             {
                 var s = skills[i];
-                if (s == null || s.Level >= s.MaxLevel || s.NextUpgradeCost <= 0 || s.NextUpgradeCost > manaCrystal)
+                if (s == null) continue;
+                if (s.SlotIndex != 3 && s.Level < 5 && s.Level < s.MaxLevel)
+                    allNonUltAtMilestone = false;
+                if (s.Level >= s.MaxLevel || s.NextUpgradeCost <= 0 || s.NextUpgradeCost > manaCrystal)
                     continue;
+                if (s.SlotIndex == 3)
+                    affordableUlt = s;
                 if (best == null) { best = s; continue; }
                 if (s.NextUpgradeCost < best.NextUpgradeCost) { best = s; continue; }
                 if (s.NextUpgradeCost == best.NextUpgradeCost && SkillTiePriority(s.SlotIndex) < SkillTiePriority(best.SlotIndex))
                     best = s;
             }
+            if (allNonUltAtMilestone && affordableUlt != null && best != null && best.SlotIndex != 3
+                && affordableUlt.NextUpgradeCost <= (long)(best.NextUpgradeCost * 1.60))
+                return affordableUlt;
             return best;
         }
 
@@ -211,13 +245,17 @@ namespace Dustweave.TerritoryDefense
         /// <summary>
         /// Chooses the strongest compatible 3-piece loadout (Bra/Panties/Stockings) from active inventory,
         /// allowing compatible pieces currently worn by another character to be unequipped and swapped over.
+        /// When evaluateAtMaxLevel is true, scores every piece at its MaxLevel ceiling to identify long-term
+        /// upgrade targets (e.g. an unenhanced Grade 3 Purple in the bag that should replace an enhanced Grade 2 Blue).
         /// </summary>
         public static LoadoutPlan ChooseBestLoadout(
             int charId,
             int charAttackType,
             IList<ArtifactSnapshot> inventory,
             IDictionary<int, SetBonusSnapshot> setBonuses,
-            bool preferStaminaSet)
+            bool preferStaminaSet,
+            bool preferDpsGear = false,
+            bool evaluateAtMaxLevel = false)
         {
             var plan = new LoadoutPlan();
             if (inventory == null || inventory.Count == 0) return plan;
@@ -242,7 +280,7 @@ namespace Dustweave.TerritoryDefense
                     else if (a.PartsType == 3) curStockings = a;
                 }
 
-                double sc = ScoreArtifact(a, charAttackType, preferStaminaSet);
+                double sc = ScoreArtifact(a, charAttackType, preferStaminaSet, preferDpsGear, evaluateAtMaxLevel);
                 if (a.PartsType == 1 && IsBetterPiece(a, sc, bestBra, bestBraScore, charId)) { bestBra = a; bestBraScore = sc; }
                 else if (a.PartsType == 2 && IsBetterPiece(a, sc, bestPanties, bestPantiesScore, charId)) { bestPanties = a; bestPantiesScore = sc; }
                 else if (a.PartsType == 3 && IsBetterPiece(a, sc, bestStockings, bestStockingsScore, charId)) { bestStockings = a; bestStockingsScore = sc; }
@@ -264,18 +302,18 @@ namespace Dustweave.TerritoryDefense
                 }
             }
 
-            plan.CurrentScore = ScoreLoadout(curBra, curPanties, curStockings, charAttackType, setBonuses, preferStaminaSet);
+            plan.CurrentScore = ScoreLoadout(curBra, curPanties, curStockings, charAttackType, setBonuses, preferStaminaSet, preferDpsGear, evaluateAtMaxLevel);
 
             // Candidate 1: Best mixed pieces per slot
             ArtifactSnapshot winBra = bestBra, winPanties = bestPanties, winStockings = bestStockings;
-            double winScore = ScoreLoadout(winBra, winPanties, winStockings, charAttackType, setBonuses, preferStaminaSet);
+            double winScore = ScoreLoadout(winBra, winPanties, winStockings, charAttackType, setBonuses, preferStaminaSet, preferDpsGear, evaluateAtMaxLevel);
 
             // Candidate 2: Every complete 3-piece set in inventory
             foreach (var kv in bySet)
             {
                 var arr = kv.Value;
                 if (arr[1] == null || arr[2] == null || arr[3] == null) continue;
-                double sc = ScoreLoadout(arr[1], arr[2], arr[3], charAttackType, setBonuses, preferStaminaSet);
+                double sc = ScoreLoadout(arr[1], arr[2], arr[3], charAttackType, setBonuses, preferStaminaSet, preferDpsGear, evaluateAtMaxLevel);
                 if (sc > winScore + 1e-6)
                 {
                     winScore = sc;
@@ -295,7 +333,7 @@ namespace Dustweave.TerritoryDefense
                 winBra = stamArr[1];
                 winPanties = stamArr[2];
                 winStockings = stamArr[3];
-                winScore = ScoreLoadout(winBra, winPanties, winStockings, charAttackType, setBonuses, preferStaminaSet: true);
+                winScore = ScoreLoadout(winBra, winPanties, winStockings, charAttackType, setBonuses, preferStaminaSet: true, preferDpsGear: false, evaluateAtMaxLevel: evaluateAtMaxLevel);
                 bool curIsStaminaSet = curBra != null && curPanties != null && curStockings != null
                     && curBra.SetType == LoopRules.StaminaSetType
                     && curPanties.SetType == LoopRules.StaminaSetType
@@ -329,6 +367,29 @@ namespace Dustweave.TerritoryDefense
                 plan.PiecesToEquip.Add(winStockings);
 
             return plan;
+        }
+
+        /// <summary>
+        /// Selects the 3 long-term loadout pieces (evaluated at MaxLevel potential) that Progression should upgrade.
+        /// Ensures an unenhanced higher-grade piece in the bag (e.g. Grade 3 Purple +0) is upgraded directly in the bag
+        /// instead of being ignored while Progression stays stuck on or wastes resources pushing an enhanced Grade 2 Blue.
+        /// Once the Purple's live stats surpass the Blue (+2..+4), ChooseBestLoadout equips it with zero combat downtime.
+        /// </summary>
+        public static List<ArtifactSnapshot> SelectUpgradeCandidates(
+            int charId,
+            int charAttackType,
+            IList<ArtifactSnapshot> inventory,
+            IDictionary<int, SetBonusSnapshot> setBonuses,
+            bool preferStaminaSet,
+            bool preferDpsGear = false)
+        {
+            var candidates = new List<ArtifactSnapshot>(3);
+            if (inventory == null || inventory.Count == 0) return candidates;
+            var potential = ChooseBestLoadout(charId, charAttackType, inventory, setBonuses, preferStaminaSet, preferDpsGear, evaluateAtMaxLevel: true);
+            if (potential.DesiredBra != null) candidates.Add(potential.DesiredBra);
+            if (potential.DesiredPanties != null) candidates.Add(potential.DesiredPanties);
+            if (potential.DesiredStockings != null) candidates.Add(potential.DesiredStockings);
+            return candidates;
         }
 
         static bool IsBetterPiece(ArtifactSnapshot candidate, double candScore, ArtifactSnapshot current, double curScore, int charId)

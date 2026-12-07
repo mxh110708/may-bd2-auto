@@ -17,7 +17,7 @@ public sealed partial class SidecarServerTests
             """{"cmd":"lastnight.stop","id":"stop"}""");
 
         var ready = events[0];
-        Assert.Equal(new[] { "soul", "lastnight", "fishing", "territory" },
+        Assert.Equal(new[] { "soul", "lastnight", "fishing", "territory", "territorydefense" },
             ready.GetProperty("features").Deserialize<string[]>());
         Assert.False(ready.GetProperty("lastnight").GetProperty("running").GetBoolean());
         Assert.True(ready.GetProperty("lastnight").GetProperty("status").TryGetProperty("canSave", out _));
@@ -90,6 +90,39 @@ public sealed partial class SidecarServerTests
         Assert.False(statuses[2].GetProperty("running").GetBoolean());
     }
 
+    [Fact]
+    public async Task TerritoryDefenseDispatchesAllCommandsAndStreamsStatus()
+    {
+        var defense = new FakeTerritoryDefense();
+        var events = await RunModulesAsync(new FakeLastNight(), new FakeFishing(), new FakeTerritory(), defense,
+            """{"cmd":"territorydefense.get_state","id":"initial"}""",
+            """{"cmd":"territorydefense.configure","id":"config","settings":{"mode":"BossRush","maxRounds":4}}""",
+            """{"cmd":"territorydefense.connect","id":"connect"}""",
+            """{"cmd":"territorydefense.start","id":"start"}""",
+            """{"cmd":"territorydefense.stop","id":"stop"}""",
+            """{"cmd":"territorydefense.get_state","id":"stopped"}""");
+
+        Assert.False(events[0].GetProperty("territorydefense").GetProperty("running").GetBoolean());
+        Assert.Equal("Progression", Reply(events, "initial", "territorydefense.state")
+            .GetProperty("settings").GetProperty("mode").GetString());
+        var configured = Reply(events, "config", "territorydefense.state").GetProperty("settings");
+        Assert.Equal("BossRush", configured.GetProperty("mode").GetString());
+        Assert.Equal(4, configured.GetProperty("maxRounds").GetInt32());
+        foreach (string id in new[] { "connect", "start", "stop" })
+            AssertAck(Reply(events, id, "ack"), id, "territorydefense." + id);
+
+        var statuses = Statuses(events, "territorydefense");
+        Assert.Equal(3, statuses.Length);
+        Assert.True(statuses[0].GetProperty("connected").GetBoolean());
+        Assert.True(statuses[0].GetProperty("canStart").GetBoolean());
+        Assert.True(statuses[1].GetProperty("running").GetBoolean());
+        Assert.Equal(2, statuses[1].GetProperty("completedRounds").GetInt32());
+        Assert.Equal("stopped", statuses[2].GetProperty("reason").GetString());
+        Assert.False(statuses[2].GetProperty("connected").GetBoolean());
+        Assert.False(Reply(events, "stopped", "territorydefense.state").GetProperty("running").GetBoolean());
+        Assert.Equal(1, defense.ShutdownCalls);
+    }
+
     [Theory]
     [InlineData("soul", "fishing.start", "魂之盘")]
     [InlineData("lastnight", "territory.connect", "末日配装")]
@@ -97,23 +130,30 @@ public sealed partial class SidecarServerTests
     [InlineData("territory", "lastnight.save", "领地助手")]
     [InlineData("territory", "soul.start", "领地助手")]
     [InlineData("soul", "lastnight.optimize", "魂之盘")]
+    [InlineData("soul", "territorydefense.start", "魂之盘")]
+    [InlineData("fishing", "territorydefense.connect", "自动钓鱼")]
+    [InlineData("territorydefense", "territory.start", "领地保卫战")]
+    [InlineData("territorydefense-running", "soul.start", "领地保卫战")]
     public async Task CrossModuleExclusionIncludesConnectingAndSaving(string active, string command, string label)
     {
         var soul = new FakeSoulController();
         var lastnight = new FakeLastNight();
         var fishing = new FakeFishing();
         var territory = new FakeTerritory();
+        var defense = new FakeTerritoryDefense();
         switch (active)
         {
             case "soul": _ = soul.StartAsync(false); break;
             case "lastnight": lastnight.SetSaving(); break;
             case "fishing": fishing.SetConnecting(); break;
             case "territory": territory.SetConnecting(); break;
+            case "territorydefense": defense.SetConnecting(); break;
+            case "territorydefense-running": await defense.StartAsync(); break;
         }
 
         using var input = new StringReader(JsonSerializer.Serialize(new { cmd = command, id = "blocked" }));
         using var output = new StringWriter();
-        await new SidecarServer(input, output, soul, lastnight, fishing, territory).RunAsync();
+        await new SidecarServer(input, output, soul, lastnight, fishing, territory, defense).RunAsync();
 
         var events = ReadEvents(output);
         var error = Reply(events, "blocked", "error");
@@ -130,7 +170,7 @@ public sealed partial class SidecarServerTests
         using var output = new EventWriter();
         var fishing = new FakeFishing { ConnectCompletion = connected.Task };
         var server = new SidecarServer(input, output, new FakeSoulController(), new FakeLastNight(),
-            fishing, new FakeTerritory()).RunAsync();
+            fishing, new FakeTerritory(), new FakeTerritoryDefense()).RunAsync();
         try
         {
             await output.ReadAsync("ready");
@@ -167,21 +207,23 @@ public sealed partial class SidecarServerTests
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var soul = new FakeSoulController();
-        var lastnight = new FakeLastNight { StopCompletion = completion.Task };
+        var lastnight = new FakeLastNight();
         var fishing = new FakeFishing();
         var territory = new FakeTerritory();
+        var defense = new FakeTerritoryDefense { StopCompletion = completion.Task };
         _ = soul.StartAsync(false);
         lastnight.SetSaving();
         _ = fishing.StartAsync();
         _ = territory.StartAsync();
+        await defense.StartAsync();
 
         using var input = new StringReader(explicitShutdown ? """{"cmd":"shutdown","id":"exit"}""" : "");
         using var output = new StringWriter();
-        var server = new SidecarServer(input, output, soul, lastnight, fishing, territory).RunAsync();
+        var server = new SidecarServer(input, output, soul, lastnight, fishing, territory, defense).RunAsync();
         try
         {
             await Task.WhenAll(lastnight.ShutdownStarted.Task, fishing.ShutdownStarted.Task,
-                territory.ShutdownStarted.Task).WaitAsync(TimeSpan.FromSeconds(5));
+                territory.ShutdownStarted.Task, defense.ShutdownStarted.Task).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(server.IsCompleted);
         }
         finally
@@ -194,8 +236,9 @@ public sealed partial class SidecarServerTests
         Assert.Equal(1, lastnight.ShutdownCalls);
         Assert.Equal(1, fishing.ShutdownCalls);
         Assert.Equal(1, territory.ShutdownCalls);
+        Assert.Equal(1, defense.ShutdownCalls);
         Assert.False(soul.Running);
-        Assert.False(lastnight.Running || fishing.Running || territory.Running);
+        Assert.False(lastnight.Running || fishing.Running || territory.Running || defense.Running);
         var events = ReadEvents(output);
         if (explicitShutdown)
             AssertAck(events[^1], "exit", "shutdown");
@@ -254,19 +297,24 @@ public sealed partial class SidecarServerTests
 
     private static SidecarServer CreateServer(TextReader input, TextWriter output, ISoulController soul,
         TimeSpan? shutdownTimeout = null) =>
-        new(input, output, soul, new FakeLastNight(), new FakeFishing(), new FakeTerritory(), shutdownTimeout);
+        new(input, output, soul, new FakeLastNight(), new FakeFishing(), new FakeTerritory(),
+            new FakeTerritoryDefense(), shutdownTimeout);
+
+    private static Task<JsonElement[]> RunModulesAsync(ILastNightController lastnight, IFishingController fishing,
+        ITerritoryController territory, params string[] commands) =>
+        RunModulesAsync(lastnight, fishing, territory, new FakeTerritoryDefense(), commands);
 
     private static async Task<JsonElement[]> RunModulesAsync(ILastNightController lastnight, IFishingController fishing,
-        ITerritoryController territory, params string[] commands)
+        ITerritoryController territory, ITerritoryDefenseController defense, params string[] commands)
     {
         using var input = new StringReader(string.Join('\n', commands));
         using var output = new StringWriter();
-        await new SidecarServer(input, output, new FakeSoulController(), lastnight, fishing, territory).RunAsync();
+        await new SidecarServer(input, output, new FakeSoulController(), lastnight, fishing, territory, defense).RunAsync();
         return ReadEvents(output);
     }
 
     private static JsonElement Reply(JsonElement[] events, string id, string type) =>
-        Assert.Single(events.Where(e => TypeOf(e) == type && e.TryGetProperty("id", out var value) && value.GetString() == id));
+        Assert.Single(events, e => TypeOf(e) == type && e.TryGetProperty("id", out var value) && value.GetString() == id);
 
     private static JsonElement[] Statuses(JsonElement[] events, string feature) =>
         events.Where(e => TypeOf(e) == feature + ".status").Select(e => e.GetProperty("status")).ToArray();
@@ -354,6 +402,26 @@ public sealed partial class SidecarServerTests
         {
             Running = false;
             _ = Report(Status with { Connected = false, Running = false, Busy = false });
+        }
+    }
+
+    private sealed class FakeTerritoryDefense()
+        : FakeModule<TerritoryDefenseSettingsDto, TerritoryDefenseStatusDto>(new(), new()), ITerritoryDefenseController
+    {
+        public void SetConnecting() => Status = Status with { Busy = true };
+
+        public Task ConnectAsync() => Report(Status with { Connected = true, CanStart = true });
+
+        public Task StartAsync()
+        {
+            Running = true;
+            return Report(Status with { Connected = true, Running = true, Busy = true, CompletedRounds = 2 });
+        }
+
+        public void Stop()
+        {
+            Running = false;
+            _ = Report(Status with { Connected = false, Running = false, Busy = false, CanStart = false, Reason = "stopped" });
         }
     }
 }

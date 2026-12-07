@@ -5,7 +5,8 @@ namespace MayBD2Sidecar;
 
 public sealed class SidecarServer(
     TextReader input, TextWriter output, ISoulController soul, ILastNightController lastnight,
-    IFishingController fishing, ITerritoryController territory, TimeSpan? shutdownTimeout = null)
+    IFishingController fishing, ITerritoryController territory, ITerritoryDefenseController territoryDefense,
+    TimeSpan? shutdownTimeout = null)
 {
     private readonly object outputLock = new();
     private readonly TimeSpan stopTimeout = shutdownTimeout ?? TimeSpan.FromSeconds(10);
@@ -28,12 +29,14 @@ public sealed class SidecarServer(
             running = soul.Running,
             lastnight = FeatureState(lastnight),
             fishing = FeatureState(fishing),
-            territory = FeatureState(territory)
+            territory = FeatureState(territory),
+            territorydefense = FeatureState(territoryDefense)
         });
         soul.Changed += PublishStatus;
         lastnight.Changed += PublishLastNight;
         fishing.Changed += PublishFishing;
         territory.Changed += PublishTerritory;
+        territoryDefense.Changed += PublishTerritoryDefense;
 
         bool shutdown = false;
         string? shutdownId = null;
@@ -85,6 +88,7 @@ public sealed class SidecarServer(
                     Task.Run(() => StopFeatureAsync("末日配装", lastnight.StopAsync)),
                     Task.Run(() => StopFeatureAsync("自动钓鱼", fishing.StopAsync)),
                     Task.Run(() => StopFeatureAsync("领地助手", territory.StopAsync)),
+                    Task.Run(() => StopFeatureAsync("领地保卫战", territoryDefense.StopAsync)),
                     runObserver
                 ];
                 await Task.WhenAll(stops.Concat(featureObservers.Values)).WaitAsync(stopTimeout);
@@ -99,6 +103,7 @@ public sealed class SidecarServer(
                 lastnight.Changed -= PublishLastNight;
                 fishing.Changed -= PublishFishing;
                 territory.Changed -= PublishTerritory;
+                territoryDefense.Changed -= PublishTerritoryDefense;
                 lock (outputLock)
                     eventsOpen = false;
             }
@@ -195,6 +200,20 @@ public sealed class SidecarServer(
                 territory.Stop();
                 Ack(id, cmd);
                 break;
+            case "territorydefense.get_state":
+            case "territorydefense.configure":
+                ReplyWithState(command, cmd, id, "territorydefense", territoryDefense);
+                break;
+            case "territorydefense.connect":
+                BeginFeature("territorydefense", cmd, id, territoryDefense.ConnectAsync);
+                break;
+            case "territorydefense.start":
+                BeginFeature("territorydefense", cmd, id, territoryDefense.StartAsync);
+                break;
+            case "territorydefense.stop":
+                territoryDefense.Stop();
+                Ack(id, cmd);
+                break;
             default:
                 SendError(id, "invalid_command", $"Unknown command '{cmd}'.");
                 break;
@@ -265,6 +284,8 @@ public sealed class SidecarServer(
             return "fishing";
         if (requested != "territory" && (territory.Running || territory.Status.Busy))
             return "territory";
+        if (requested != "territorydefense" && (territoryDefense.Running || territoryDefense.Status.Busy))
+            return "territorydefense";
         return null;
     }
 
@@ -274,6 +295,7 @@ public sealed class SidecarServer(
         "lastnight" => "末日配装",
         "fishing" => "自动钓鱼",
         "territory" => "领地助手",
+        "territorydefense" => "领地保卫战",
         _ => name
     };
 
@@ -293,6 +315,8 @@ public sealed class SidecarServer(
     private void PublishLastNight(LastNightStatusDto status) => PublishFeature("lastnight", status, lastnight.Running);
     private void PublishFishing(FishingStatusDto status) => PublishFeature("fishing", status, fishing.Running);
     private void PublishTerritory(TerritoryStatusDto status) => PublishFeature("territory", status, territory.Running);
+    private void PublishTerritoryDefense(TerritoryDefenseStatusDto status) =>
+        PublishFeature("territorydefense", status, territoryDefense.Running);
 
     private void PublishFeature<TStatus>(string feature, TStatus status, bool running)
     {

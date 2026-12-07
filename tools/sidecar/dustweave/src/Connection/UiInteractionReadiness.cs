@@ -57,6 +57,16 @@ namespace BD2Daily.Live {
    if(!IsDismissPresentation(ui))return true;
    try{return ui.CanCloseUI();}catch(Exception){return false;}
   }
+  // QuickMenuUI.OnClickUI silently returns while IsLockInput is true or the
+  // player's field Animator is still playing a non-GetItem state (such as
+  // Stealth expiry refreshing the Animator right after a steal), and CloseUI()
+  // silently no-ops while CanCloseUI() is false.
+  internal static bool QuickMenuReady(bool canClose,bool inputLocked,bool hasAnimation,bool animationPlaying,bool isGetItem){
+   return canClose&&!inputLocked&&hasAnimation&&(!animationPlaying||isGetItem);
+  }
+  internal static string QuickMenuInputState(bool canClose,bool inputLocked,bool hasAnimation,bool animationPlaying,bool isGetItem){
+   return "canClose="+canClose+";lock="+inputLocked+";animation="+hasAnimation+";playing="+animationPlaying+";getItem="+isGetItem;
+  }
   internal static bool MissionReady(UIBase ui){
    if(!(ui is TarosTacticsMissionPopupUI))return true;
    try{

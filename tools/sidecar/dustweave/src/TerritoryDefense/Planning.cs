@@ -197,6 +197,14 @@ namespace Dustweave.TerritoryDefense
         public bool IsDashing;
         public bool IsCastingLockedSkill;
         public bool IsTornadoActive;
+        /// <summary>Live radius of Char 102's active Tornado (3.0m at Lv1-4, 4.0m at Lv5; 0 when inactive).</summary>
+        public double ActiveTornadoRadius;
+        /// <summary>Safe cast range of Char 102's Skill 1 projectile (4.8m Lv1-4, 5.8m Lv5-9, 6.8m Lv10).</summary>
+        public double RangedSkill1Range = 4.8;
+        /// <summary>Configured radius of Char 102's Tornado Ultimate (3.0m Lv1-4, 4.0m Lv5).</summary>
+        public double RangedTornadoRadius = 3.0;
+        /// <summary>True when Char 102's Skill 2 (Lv5+) applies the +50% Vulnerable debuff (prefer casting before Tornado).</summary>
+        public bool RangedSkill2AppliesVulnerable;
         public bool Skill1Ready;
         public bool Skill2Ready;
         public bool Skill3Ready;
@@ -254,19 +262,38 @@ namespace Dustweave.TerritoryDefense
         }
 
         /// <summary>
-        /// Returns true when a stationary single-hit ActiveRange (RangeHitPeriod &lt;= 0) has already executed its
-        /// sole frame-0 hit check (hitCount &gt; 0) and is now a harmless lingering visual/timer object.
-        /// Moving charges (MoveSpeed &gt; 0 with MoveX/MoveZ) continue sweeping and are never skipped here.
+        /// Returns true when an ActiveRange can no longer execute any future hit checks:
+        /// - Periodic (RangeHitPeriod &gt; 0, stationary OR moving such as 23122/33121/33122/53124):
+        ///   client ActiveRange only hits at t = hitCount * (RangeHitPeriod / speedMult) &lt;= actualDuration;
+        ///   once the next scheduled hit exceeds actualDuration, no further hit check can ever fire.
+        /// - Stationary single-hit (RangeHitPeriod &lt;= 0, not moving): spent once hitCount &gt; 0.
+        /// - Moving single-hit (RangeHitPeriod &lt;= 0, e.g. 23123/52121): continuous sweep while moving -> never spent here.
         /// </summary>
         public static bool IsSpentStationaryActiveRange(int hitCount, double rangeHitPeriod, double moveSpeed, double moveX, double moveZ, double actualDuration, double speedMult)
         {
+            if (rangeHitPeriod > 0.0)
+            {
+                double spd = Math.Max(0.25, speedMult);
+                double nextHitAt = hitCount * (rangeHitPeriod / spd);
+                return nextHitAt > actualDuration + 1e-5;
+            }
             bool isMoving = moveSpeed > 0.1 && (moveX * moveX + moveZ * moveZ) > 0.01;
             if (isMoving) return false;
-            if (rangeHitPeriod <= 0.0)
-                return hitCount > 0;
-            double spd = Math.Max(0.25, speedMult);
-            double nextHitAt = hitCount * (rangeHitPeriod / spd);
-            return nextHitAt > actualDuration + 1e-5;
+            return hitCount > 0;
+        }
+
+        /// <summary>
+        /// Computes exact distance a periodic moving RangeSkill (e.g. Boss 5 53124 / Boss 3 33122) travels
+        /// between elapsedSec and hitTimeSec, clamped to the leg's total displacement.
+        /// </summary>
+        public static double ComputePeriodicHitTravelDist(double legDist, double moveSpeed, double speedMult, double elapsedSec, double hitTimeSec)
+        {
+            if (legDist <= 1e-4 || moveSpeed <= 0.1) return 0.0;
+            double actualSpeed = moveSpeed * Math.Max(0.25, speedMult);
+            double legTravelDur = legDist / actualSpeed;
+            double clampedElapsed = Math.Max(0.0, Math.Min(elapsedSec, legTravelDur));
+            double clampedHit = Math.Max(clampedElapsed, Math.Min(hitTimeSec, legTravelDur));
+            return Math.Min(legDist, actualSpeed * (clampedHit - clampedElapsed));
         }
 
         /// <summary>
@@ -296,6 +323,25 @@ namespace Dustweave.TerritoryDefense
             if (realSecondsSinceStart >= totalDur) return new Point2(0, 0);
             double remFrac = (totalDur - realSecondsSinceStart) / totalDur;
             return delta * remFrac;
+        }
+
+        /// <summary>
+        /// Classifies whether a Boss phase slot's LifeActionRangeSkillTable rows represent either:
+        /// - a chasing full-circle whirlwind aura (IsMoveActive == 0 with >= 2 caster-centered 360-deg pulses, e.g. Boss 5 53123), or
+        /// - a multi-segment moving charge/zigzag special (Skill_Special with >= 2 moving 360-deg segments, e.g. Boss 3 33122 / Boss 5 53124).
+        /// Rejects normal stationary cone/AoE specials such as Boss 4 43122 (single 130-deg cone) so they never trigger phantom AuraEta kiting.
+        /// </summary>
+        public static bool IsChasingAuraOrMultiChargeSlot(
+            bool isMoveActiveZero,
+            bool isSpecialAction,
+            int repeatingSelfCircleCount,
+            int movingFullCircleCount)
+        {
+            if (isMoveActiveZero && repeatingSelfCircleCount >= 2)
+                return true;
+            if (isSpecialAction && movingFullCircleCount >= 2)
+                return true;
+            return false;
         }
 
         /// <summary>
@@ -347,7 +393,7 @@ namespace Dustweave.TerritoryDefense
             if (!insideNow) return exposure;
 
             // Currently inside danger (or in the path of a moving projectile/charge): search along this ray for earliest clear point.
-            for (int i = 1; i <= 32; i++)
+            for (int i = 1; i <= 36; i++)
             {
                 double t = i * 0.045;
                 double dist = speed * t;
@@ -365,6 +411,14 @@ namespace Dustweave.TerritoryDefense
                         // Also confirm the swept circle won't immediately run into p right after t
                         double futureT = Math.Min(t + 0.18, Math.Max(0, hz.ActiveUntil));
                         if (hz.Clearance(p, futureT) < 0.10) { clear = false; break; }
+                        // Confirm an upcoming moving charge (Eta > t + 0.18, e.g. Boss 5 53124 zigzag leg)
+                        // will not sweep straight through p at any future time >= t!
+                        double sweepEta;
+                        if (hz.SweepClearance(p, out sweepEta) < 0.15 && sweepEta >= t - 0.08)
+                        {
+                            clear = false;
+                            break;
+                        }
                     }
                     else
                     {
@@ -381,8 +435,11 @@ namespace Dustweave.TerritoryDefense
                     return t * 12.0 + exposure * 0.10;
                 }
             }
+            // Dead-end wall trap guard: never prefer walking into a wall (< 2.5m room) while still trapped inside a hazard
+            // over open tangent/inward lanes with room to escape or dash around!
+            double wallTrapPenalty = maxClearDist < 2.5 ? (2.5 - maxClearDist) * 250.0 : 0.0;
             exitSeconds = 9.9;
-            return 1000.0 + exposure;
+            return 1000.0 + wallTrapPenalty + exposure;
         }
 
         public static double Exposure(Point2 start, Point2 end, double horizon, IList<Hazard> hazards)
@@ -588,18 +645,40 @@ namespace Dustweave.TerritoryDefense
 
             // 2. Determine desired ideal spacing & direction objective
             bool isRanged = input.CharacterId == 102;
+            bool tornadoActive = isRanged && (input.IsTornadoActive || input.ActiveTornadoRadius > 0.1);
+            double activeTornadoRadius = input.ActiveTornadoRadius > 0.1
+                ? input.ActiveTornadoRadius
+                : (input.RangedTornadoRadius > 0.1 ? input.RangedTornadoRadius : 3.0);
             bool chasingAura = input.TargetChasingAuraRadius > 0.1;
             bool chasingLunge = chasingAura && input.HasChasingAuraLunge;
             bool movingCharge = input.TargetMovingChargeActive && !chasingAura;
-            double prepLead = input.MaxStamina > 0 && input.Stamina < input.MaxStamina * 0.65 ? 2.20 : 1.75;
+            double tornadoCastRange = Math.Max(3.0, activeTornadoRadius - 0.15);
+            const double tornadoAuraHoldLead = 4.5;
+            bool holdTornadoForBossPhase = input.Target != null && input.Target.IsBoss
+                && (chasingAura || movingCharge || input.UpcomingChasingAuraEta <= tornadoAuraHoldLead);
+            bool wantTornadoWindow = isRanged && input.Skill3Ready && !tornadoActive
+                && input.Target != null && input.Target.Hp > 0
+                && !holdTornadoForBossPhase;
+            double prepLead = tornadoActive && !(input.MaxStamina > 0 && input.Stamina < input.MaxStamina * 0.65)
+                ? 1.45
+                : (input.MaxStamina > 0 && input.Stamina < input.MaxStamina * 0.65 ? 2.20 : 1.75);
             bool preppingChasingAura = !chasingAura && !movingCharge && input.UpcomingChasingAuraEta <= prepLead;
             double hpRatio = input.MaxHp > 0 ? (double)input.Hp / input.MaxHp : 1.0;
-            bool aggressiveField = input.FieldClearFast && hpRatio >= 0.55 && !chasingAura && !movingCharge && (input.Target == null || !input.Target.IsBoss);
-            double idealRange = isRanged ? (input.IsTornadoActive ? 2.10 : 3.55) : (aggressiveField ? 1.25 : 1.55);
+            bool aggressiveField = input.FieldClearFast && hpRatio >= (isRanged ? 0.72 : 0.55) && !chasingAura && !movingCharge && (input.Target == null || !input.Target.IsBoss);
+            double tornadoIdealRange = activeTornadoRadius >= 3.8 ? 3.25 : 2.15;
+            double tornadoApproachRange = activeTornadoRadius >= 3.8 ? 3.25 : 2.55;
+            double tornadoAttackRange = activeTornadoRadius >= 3.8 ? 3.75 : 2.65;
+            double idealRange = isRanged
+                ? (tornadoActive
+                    ? tornadoIdealRange
+                    : (wantTornadoWindow && !preppingChasingAura && !insideDanger
+                        ? tornadoApproachRange
+                        : (aggressiveField ? 2.75 : 3.35)))
+                : (aggressiveField ? 1.25 : 1.55);
             if (chasingAura) idealRange = Math.Max(idealRange, input.TargetChasingAuraRadius + 4.2);
             else if (movingCharge) idealRange = Math.Max(idealRange, 8.2);
             else if (preppingChasingAura) idealRange = Math.Max(idealRange, 8.0);
-            double attackRange = isRanged ? (input.IsTornadoActive ? 2.65 : 3.95) : 2.05;
+            double attackRange = isRanged ? (tornadoActive ? tornadoAttackRange : 3.95) : 2.05;
 
             bool hasHeavyInsideHazard = false;
             if (insideDanger && input.Hazards != null)
@@ -642,8 +721,12 @@ namespace Dustweave.TerritoryDefense
                     {
                         var probe1 = input.PlayerPos + dir * 0.65;
                         var probe2 = input.PlayerPos + dir * 1.30;
-                        if (!passable(probe1)) continue;
-                        if (!passable(probe2) && !insideDanger && !input.HasNavHint) continue;
+                        if (!passable(probe1)) { dirClearances[i] = 0.0; continue; }
+                        if (!passable(probe2))
+                        {
+                            dirClearances[i] = 0.85;
+                            if (!insideDanger && !input.HasNavHint) continue;
+                        }
                     }
                 }
                 foundPassable = true;
@@ -675,6 +758,10 @@ namespace Dustweave.TerritoryDefense
                 double exitSec;
                 double warnCost = HazardField.RouteCost(input.PlayerPos, dir, speed, horizon, input.Hazards, rayClearance != null ? null : passable, walkClearDist, out exitSec);
                 var end = input.PlayerPos + dir * Math.Min(speed * horizon, walkClearDist);
+                // Use a local steering step (<= 1.25m) for spacing/flanking/crowding so high MoveSpeed (5+ m/s Set 7)
+                // never chords 3.25m straight past a Boss's flank to land behind it and pull ranged/melee into 0.8m!
+                double steerStep = Math.Min(Math.Min(speed * 0.24, 1.25), walkClearDist);
+                var steerPos = input.PlayerPos + dir * steerStep;
 
                 double score = 0;
                 // Smoothness tie-breaker
@@ -690,12 +777,14 @@ namespace Dustweave.TerritoryDefense
                     {
                         var en = input.NearbyEnemies[e];
                         if (en == null || en.Hp <= 0) continue;
-                        double dEnd = Point2.Distance(end, en.Position);
+                        double dEnd = Point2.Distance(steerPos, en.Position);
+                        if (input.BossRushTransit && !en.IsBoss)
+                            dEnd = Math.Min(dEnd, Point2.Distance(end, en.Position));
                         double minGap = input.BossRushTransit && !en.IsBoss
                             ? 2.65
                             : (aggressiveField && !en.IsBoss
-                                ? (isRanged && !input.IsTornadoActive ? 1.85 : 0.65)
-                                : (isRanged && !input.IsTornadoActive ? 2.3 : 0.95));
+                                ? (isRanged ? 1.45 : 0.65)
+                                : (isRanged && !tornadoActive ? 2.25 : 0.95));
                         double penalty = input.BossRushTransit && !en.IsBoss
                             ? 11.0
                             : (aggressiveField && !en.IsBoss ? 2.5 : (en.IsBoss ? 6.0 : 8.0));
@@ -711,15 +800,15 @@ namespace Dustweave.TerritoryDefense
                 {
                     var target = input.Target;
                     double curDist = Point2.Distance(input.PlayerPos, target.Position);
-                    double endDist = Point2.Distance(end, target.Position);
+                    double endDist = Point2.Distance(steerPos, target.Position);
 
                     if (chasingLunge)
                     {
                         // Boss 5 53123 id=1 (0-damage 5m forward lunge) is imminent/in-flight:
                         // move OPPOSITE to the lunge endpoint (past Boss's flank into open arena behind Boss!)
                         // instead of backing along the lunge vector where Boss would land on top of us!
-                        double endDistFromLunge = Point2.Distance(end, input.TargetChasingAuraLungeEnd);
-                        score += endDistFromLunge * 14.0;
+                        double endDistFromLunge = Point2.Distance(steerPos, input.TargetChasingAuraLungeEnd);
+                        score += endDistFromLunge * 22.0;
                         if (!double.IsPositiveInfinity(clearDist))
                             score += Math.Min(clearDist, 4.5) * 3.5;
                     }
@@ -730,37 +819,60 @@ namespace Dustweave.TerritoryDefense
                     else
                     {
                         double rangeErr = Math.Abs(endDist - idealRange);
-                        score -= rangeErr * 10.0;
-                        // Prefer flanking/back of Boss to dodge frontal cones naturally
-                        var toPlayer = (end - target.Position).Normalized();
+                        score -= rangeErr * 13.5;
+                        // Prefer flanking/back of Boss to dodge frontal cones naturally (stronger for ranged vs wide cones)
+                        var toPlayer = (steerPos - target.Position).Normalized();
                         double facingDot = Point2.Dot(target.Forward.Normalized(), toPlayer);
-                        if (target.IsBoss && !chasingAura && !movingCharge && !preppingChasingAura) score -= facingDot * 4.5;
+                        if (target.IsBoss && !chasingAura && !movingCharge && !preppingChasingAura)
+                            score -= facingDot * (isRanged ? 6.0 : 4.5);
                         // Gentle consistent orbit so melee keeps moving & dodges target windups
                         var tangent = new Point2(-toPlayer.Z, toPlayer.X);
                         score += Point2.Dot(dir, tangent) * ((chasingAura || movingCharge || preppingChasingAura) ? 5.2 : 2.2);
-                        // While kiting or prepping for chasing whirlwind aura / zigzag charge, prefer open NavMesh lanes & arena center so we never back into corners
-                        if ((chasingAura || preppingChasingAura || movingCharge) && !double.IsPositiveInfinity(clearDist))
-                            score += Math.Min(clearDist, 4.5) * (chasingAura ? 3.8 : 4.5);
-                        if ((chasingAura || preppingChasingAura || movingCharge) && input.HasArenaCenter)
+                        // While fighting Bosses (and especially during chasing whirlwind / zigzag charge), prefer open NavMesh lanes
+                        // and pull back toward ArenaCenter when drifting near the rim so we never get pinned at a dead-end wall!
+                        if (!double.IsPositiveInfinity(clearDist))
+                        {
+                            if (chasingAura || preppingChasingAura || movingCharge)
+                                score += Math.Min(clearDist, 4.5) * (chasingAura ? 3.8 : 4.5);
+                            else if (target.IsBoss)
+                            {
+                                score += Math.Min(clearDist, 4.5) * 1.2;
+                                if (clearDist < 2.0) score -= (2.0 - clearDist) * 5.0;
+                            }
+                        }
+                        if (insideDanger && !double.IsPositiveInfinity(clearDist))
+                            score += Math.Min(clearDist, 6.0) * 2.0;
+                        if (input.HasArenaCenter && (chasingAura || preppingChasingAura || movingCharge || target.IsBoss || insideDanger))
                         {
                             double curCenterDist = Point2.Distance(input.PlayerPos, input.ArenaCenter);
-                            if (curCenterDist > 5.0)
+                            // During multi-segment moving zigzags (Boss 5 53124), the 8-leg box covers ArenaCenter:
+                            // stay safely on the outer ring (up to 6.8m) instead of yanking the player into the center box!
+                            double centerThreshold = movingCharge ? 6.8 : 4.5;
+                            if (curCenterDist > centerThreshold)
                             {
-                                double endCenterDist = Point2.Distance(end, input.ArenaCenter);
-                                score += (curCenterDist - endCenterDist) * (curCenterDist > 6.5 ? 5.5 : 3.4);
+                                double endCenterDist = Point2.Distance(steerPos, input.ArenaCenter);
+                                bool highUrgency = chasingAura || preppingChasingAura || insideDanger;
+                                double centerWeight = movingCharge
+                                    ? 3.8
+                                    : (curCenterDist > 6.5
+                                        ? (highUrgency ? 9.5 : 7.5)
+                                        : (highUrgency ? 5.5 : 3.8));
+                                score += (curCenterDist - endCenterDist) * centerWeight;
                             }
                         }
                     }
 
-                    // Anti-leash pull-in: while actively fighting an aggroed field mob (<= 6.0m), never drag it past PatrolRange - 3.5m
-                    if (!target.IsBoss && curDist <= 6.0 && target.PatrolRange > 3.0)
+                    // Anti-leash pull-in: while actively fighting an aggroed field mob, never drag it past PatrolRange - 3.5m
+                    double antiLeashRange = isRanged ? 8.0 : 6.0;
+                    double antiLeashMargin = isRanged ? 4.0 : 3.5;
+                    if (!target.IsBoss && curDist <= antiLeashRange && target.PatrolRange > 3.0)
                     {
                         double mobDrift = Point2.Distance(target.Position, target.SpawnPosition);
-                        if (mobDrift > target.PatrolRange - 3.5)
+                        if (mobDrift > target.PatrolRange - antiLeashMargin)
                         {
                             double playerToSpawnBefore = Point2.Distance(input.PlayerPos, target.SpawnPosition);
-                            double playerToSpawnAfter = Point2.Distance(end, target.SpawnPosition);
-                            score += (playerToSpawnBefore - playerToSpawnAfter) * 18.0;
+                            double playerToSpawnAfter = Point2.Distance(steerPos, target.SpawnPosition);
+                            score += (playerToSpawnBefore - playerToSpawnAfter) * 22.0;
                         }
                     }
                 }
@@ -798,9 +910,13 @@ namespace Dustweave.TerritoryDefense
             result.MoveDir = bestDir;
 
             // 3. Dash decision (0.30s full i-frames + 3.0m burst + phase-through + cancels locked skill!)
+            // IMPORTANT for Char 102: Tornado (1024) has RangeCancel=Remove, so ANY Dash destroys active Tornado!
+            // While Tornado is active (movable + Super Armor), only Dash for unavoidable lethal/Boss threats.
             bool canDash = !input.IsDashing && !input.DashBlocked && input.Stamina >= input.DashCost;
             bool imminentTargetHit = input.IncomingTargetHitEta <= 0.23 && input.IncomingTargetHitEta >= -0.04;
-            bool worthIframeTarget = imminentTargetHit && (input.IncomingTargetHitFromBoss || input.BossRushTransit || (!aggressiveField && input.Stamina >= input.DashCost + 50));
+            bool worthIframeTarget = imminentTargetHit && (tornadoActive
+                ? (input.IncomingTargetHitFromBoss && hpRatio < 0.70)
+                : (input.IncomingTargetHitFromBoss || input.BossRushTransit || (!aggressiveField && input.Stamina >= input.DashCost + 50)));
             if (canDash)
             {
                 bool chasingAuraDash = false;
@@ -923,13 +1039,43 @@ namespace Dustweave.TerritoryDefense
                 {
                     // Dash when walking won't clear in time, OR deep inside an imminent/live hitbox, OR canceling a locked skill!
                     // Do NOT waste 100 stamina if barely grazing the outer safety margin and 1 step clears before impact.
+                    // During Char 102 Tornado (movable + Super Armor, destroyed by Dash), only Dash if walking truly fails
+                    // or a heavy lethal hitbox is unavoidable.
                     bool walkFails = bestExitSeconds > Math.Max(0.02, soonestInsideEta - 0.10);
-                    bool deepImminent = soonestInsideEta <= 0.20 && minClearance < -0.10;
+                    bool deepImminent = movingCharge
+                        ? (soonestInsideEta <= 0.24 && minClearance < 0.05)
+                        : (soonestInsideEta <= 0.20 && minClearance < -0.10);
                     bool lockedCancel = input.IsCastingLockedSkill && soonestInsideEta <= 0.45;
-                    if (!chasingAura && (walkFails || deepImminent || lockedCancel))
+                    bool wantDash;
+                    Point2 escapeDashDir = bestDir;
+                    if (movingCharge)
+                    {
+                        // Against 53124/33122 zigzag charges: NEVER burn Dash > 0.24s early unless the Dash landing spot
+                        // completely exits ALL immediate hazards (within 0.42s); otherwise walk first and trigger Dash inside
+                        // the 0.30s i-frame window (soonestInsideEta <= 0.24s) so i-frames cover the exact impact!
+                        double dashEndClr;
+                        escapeDashDir = ChooseEscapeDashDir(input, dirClearances, bestDir, bestDirClear, out dashEndClr);
+                        bool iframeWindowDash = soonestInsideEta <= 0.24 && (walkFails || deepImminent);
+                        bool cleanEarlyEscape = walkFails && soonestInsideEta <= 0.42
+                            && (double.IsPositiveInfinity(dashEndClr) || dashEndClr >= 0.15);
+                        wantDash = iframeWindowDash || cleanEarlyEscape || lockedCancel;
+                    }
+                    else
+                    {
+                        bool tornadoNeedsDash = walkFails && (hasHeavyInsideHazard || hpRatio < 0.75 || deepImminent);
+                        wantDash = tornadoActive ? tornadoNeedsDash : (walkFails || deepImminent || lockedCancel);
+                    }
+                    if (!chasingAura && wantDash)
                     {
                         result.UseDash = true;
                         result.Reason = "dash-dodge";
+                        if (movingCharge)
+                            result.MoveDir = escapeDashDir;
+                        else
+                        {
+                            double ignoredClr;
+                            result.MoveDir = ChooseEscapeDashDir(input, dirClearances, bestDir, bestDirClear, out ignoredClr);
+                        }
                     }
                 }
                 else if (worthIframeTarget)
@@ -982,7 +1128,7 @@ namespace Dustweave.TerritoryDefense
                         }
                     }
                 }
-                else if (aggressiveField && !input.DisableSprintDash && bestDir.LengthSq() > 0.25 && !hasHeavyInsideHazard)
+                else if (aggressiveField && !tornadoActive && !input.DisableSprintDash && bestDir.LengthSq() > 0.25 && !hasHeavyInsideHazard)
                 {
                     // High-efficiency field clearing: dash-sprint between distant camps/loot or closing 3m+ gaps while healthy!
                     double distToGoal = input.Target != null && input.Target.Hp > 0
@@ -999,7 +1145,7 @@ namespace Dustweave.TerritoryDefense
                         result.Reason = "dash-sprint";
                     }
                 }
-                else if (!aggressiveField && input.NearbyEnemies != null)
+                else if (!aggressiveField && !tornadoActive && input.NearbyEnemies != null)
                 {
                     int closeCount = 0;
                     for (int e = 0; e < input.NearbyEnemies.Count; e++)
@@ -1017,21 +1163,44 @@ namespace Dustweave.TerritoryDefense
             if (!result.UseDash && !input.BossRushTransit && !input.IsDashing && !input.IsCastingLockedSkill && !input.TargetBlockedByObstacle && input.Target != null && input.Target.Hp > 0)
             {
                 double distToTarget = Point2.Distance(input.PlayerPos, input.Target.Position);
+                // Keep ranged auraHoldLead strictly above prepLead so a 1.33s-rooted Skill 1/2 is NEVER started
+                // once disengage prep for Boss 5 53123/53124 has begun (or is within 0.15s of starting)!
+                double auraHoldLead = isRanged ? Math.Max(prepLead + 0.15, 1.95) : Math.Max(prepLead * 0.65, 0.95);
+                double threatHoldEta = isRanged ? 1.10 : 0.65;
+                double targetHitHoldEta = isRanged ? 1.00 : 0.60;
                 bool holdForAura = (chasingAura && distToTarget < input.TargetChasingAuraRadius + 2.2)
                     || movingCharge
-                    || input.UpcomingChasingAuraEta <= 0.85;
-                bool holdForTargetHit = input.IncomingTargetHitEta <= 0.60 && (input.IncomingTargetHitFromBoss || (!aggressiveField && canDash));
+                    || input.UpcomingChasingAuraEta <= auraHoldLead;
+                bool holdForTargetHit = input.IncomingTargetHitEta <= targetHitHoldEta && (input.IncomingTargetHitFromBoss || (!aggressiveField && canDash));
                 bool safeToLockMove = aggressiveField
                     ? !hasHeavyInsideHazard
-                    : (!insideDanger && !holdForAura && soonestThreatEta > 0.65 && !holdForTargetHit);
+                    : (!insideDanger && !holdForAura && soonestThreatEta > threatHoldEta && !holdForTargetHit);
                 if (isRanged)
                 {
-                    // Char 102: Skill3 (Tornado 3.0m) is movable + Super Armor! Cast at <= 3.0m anytime safe.
-                    if (input.Skill3Ready && distToTarget <= 3.0 && (!insideDanger || aggressiveField))
+                    // Char 102 optimal rotation:
+                    // 1) Skill 2 (High Tide, 5.0x2.8m) applies 5-10s +50% Vulnerable at Lv5+ -> cast BEFORE Tornado on Bosses/Elites!
+                    // 2) Skill 3 (Tornado, movable + Super Armor, 3.0m Lv1-4 / 4.0m Lv5, 30s CD, cancelled by Dash) ->
+                    //    always hold when Boss 5 whirlwind/zigzag is active or imminent (<= 4.5s) or inside danger so Tornado
+                    //    never carries into 53124 (1.0s knockdown zigzag)!
+                    // 3) Skill 1 (Aqua Blast, piercing projectile, 1.33s windup, 4.8m / 5.8m / 6.8m by level + %CurrentHP).
+                    double skill1Range = Math.Max(4.7, input.RangedSkill1Range);
+                    bool bossOrElite = input.Target.IsBoss || input.Target.IsElite;
+                    bool safeToCastTornado = aggressiveField
+                        ? !hasHeavyInsideHazard
+                        : (!insideDanger && !holdTornadoForBossPhase);
+                    bool preferSkill2BeforeTornado = bossOrElite
+                        && input.RangedSkill2AppliesVulnerable
+                        && input.Skill2Ready
+                        && safeToLockMove
+                        && distToTarget <= 4.7;
+
+                    if (preferSkill2BeforeTornado)
+                        result.CastSkillSlot = 2;
+                    else if (input.Skill3Ready && distToTarget <= tornadoCastRange && safeToCastTornado)
                         result.CastSkillSlot = 3;
                     else if (safeToLockMove && input.Skill2Ready && distToTarget <= 4.7)
                         result.CastSkillSlot = 2;
-                    else if (safeToLockMove && input.Skill1Ready && distToTarget <= 4.7)
+                    else if (safeToLockMove && input.Skill1Ready && distToTarget <= skill1Range)
                         result.CastSkillSlot = 1;
                 }
                 else
@@ -1055,6 +1224,156 @@ namespace Dustweave.TerritoryDefense
                 else result.Reason = "move";
             }
             return result;
+        }
+
+        /// <summary>
+        /// Selects a safe Dash escape lane across all 24 directions using full Dash clearance (phases through Bosses/mobs
+        /// with 0.30s i-frames). Strongly rejects dead-end arena walls so a cornered player dashes tangentially or through
+        /// the Boss into open ArenaCenter space instead of dashing face-first into the rim.
+        /// </summary>
+        static Point2 ChooseEscapeDashDir(CombatInput input, double[] dirClearances, Point2 fallbackDir, double fallbackClr, out double chosenImmediateClr)
+        {
+            double dashBurst = Math.Max(1.0, input.DashSpeed * input.DashTime);
+            double dashTime = Math.Max(0.15, input.DashTime);
+            double curCenterDist = input.HasArenaCenter ? Point2.Distance(input.PlayerPos, input.ArenaCenter) : 0.0;
+            bool hasBossTarget = input.Target != null && input.Target.Hp > 0 && input.Target.IsBoss;
+            bool movingCharge = input.TargetMovingChargeActive;
+            var bossFwd = hasBossTarget && input.Target.Forward.LengthSq() > 1e-6 ? input.Target.Forward.Normalized() : new Point2(0, 1);
+
+            Action<Point2, double[], double[]> evalLanding = (dashEnd, immOut, futOut) =>
+            {
+                double minImm = double.PositiveInfinity;
+                double minFut = double.PositiveInfinity;
+                if (input.Hazards != null)
+                {
+                    for (int h = 0; h < input.Hazards.Count; h++)
+                    {
+                        var hz = input.Hazards[h];
+                        if (hz.ActiveUntil <= dashTime * 0.90) continue;
+                        double checkT = Math.Min(dashTime, Math.Max(0.0, hz.ActiveUntil));
+                        double c = hz.Clearance(dashEnd, checkT);
+                        if (hz.Kind == HazardKind.SweptCircle)
+                        {
+                            double cMid = hz.Clearance(dashEnd, Math.Min(dashTime + 0.15, Math.Max(0.0, hz.ActiveUntil)));
+                            double cLate = hz.Clearance(dashEnd, Math.Min(dashTime + 0.30, Math.Max(0.0, hz.ActiveUntil)));
+                            if (cMid < c) c = cMid;
+                            if (cLate < c) c = cLate;
+                            double dummyEta;
+                            double cs = hz.SweepClearance(dashEnd, out dummyEta);
+                            if (cs < c && dummyEta >= dashTime * 0.85) c = cs;
+                        }
+                        if (hz.Eta <= dashTime + 0.48)
+                        {
+                            if (c < minImm) minImm = c;
+                        }
+                        else if (hz.Eta <= dashTime + 1.25)
+                        {
+                            if (c < minFut) minFut = c;
+                        }
+                    }
+                }
+                immOut[0] = minImm;
+                futOut[0] = minFut;
+            };
+
+            double[] immBuf = new double[1];
+            double[] futBuf = new double[1];
+
+            // If fallbackDir is NOT wall-blocked (>= 2.25m room) and dashing along it exits BOTH immediate and upcoming
+            // hazards cleanly without slamming into the rim, keep that exact optimal shortest-exit direction!
+            if (fallbackDir.LengthSq() > 0.01 && fallbackClr >= 2.25)
+            {
+                var fbNorm = fallbackDir.Normalized();
+                var fbEnd = input.PlayerPos + fbNorm * Math.Min(dashBurst, fallbackClr);
+                evalLanding(fbEnd, immBuf, futBuf);
+                double rimRejectDist = movingCharge ? 7.1 : 6.5;
+                bool movingIntoRim = input.HasArenaCenter && curCenterDist > rimRejectDist && Point2.Distance(fbEnd, input.ArenaCenter) > curCenterDist + 0.5;
+                bool immClear = double.IsPositiveInfinity(immBuf[0]) || immBuf[0] >= 0.15;
+                bool futClear = double.IsPositiveInfinity(futBuf[0]) || futBuf[0] >= 0.15;
+                if (immClear && (!movingCharge || futClear) && !movingIntoRim)
+                {
+                    chosenImmediateClr = immBuf[0];
+                    return fallbackDir;
+                }
+            }
+
+            double[] minClearThresholds = { 2.10, 1.25, 0.55 };
+            for (int pass = 0; pass < minClearThresholds.Length; pass++)
+            {
+                double minClr = minClearThresholds[pass];
+                double bestScore = double.NegativeInfinity;
+                Point2 bestDashDir = new Point2(0, 0);
+                double bestImmClr = double.NegativeInfinity;
+                for (int i = 0; i < DirCount; i++)
+                {
+                    double clr = dirClearances[i];
+                    if (clr < minClr) continue;
+                    var d = CandidateDirs[i];
+                    double travel = Math.Min(dashBurst, clr);
+                    var dashEnd = input.PlayerPos + d * travel;
+                    evalLanding(dashEnd, immBuf, futBuf);
+                    double endImmClr = immBuf[0];
+                    double endFutClr = futBuf[0];
+
+                    double score = 0.0;
+                    if (double.IsPositiveInfinity(endImmClr) || endImmClr >= 0.15)
+                        score += 220.0;
+                    if (!double.IsPositiveInfinity(endImmClr))
+                        score += Math.Min(endImmClr, 0.75) * 28.0;
+                    if (double.IsPositiveInfinity(endFutClr) || endFutClr >= 0.15)
+                        score += 75.0;
+                    if (!double.IsPositiveInfinity(endFutClr))
+                        score += Math.Min(endFutClr, 0.75) * 18.0;
+                    score += Math.Min(clr, 5.5) * 7.0 + travel * 6.0;
+                    if (input.HasArenaCenter)
+                    {
+                        if (movingCharge)
+                        {
+                            // Do NOT yank player into ArenaCenter (center of 53124 zigzag box!);
+                            // only gently steer off the outer wall past 7.0m.
+                            if (curCenterDist > 7.0)
+                            {
+                                double endCenterDist = Point2.Distance(dashEnd, input.ArenaCenter);
+                                score += (curCenterDist - endCenterDist) * 4.0;
+                            }
+                        }
+                        else if (curCenterDist > 4.2)
+                        {
+                            double endCenterDist = Point2.Distance(dashEnd, input.ArenaCenter);
+                            score += (curCenterDist - endCenterDist) * (curCenterDist > 6.2 ? 14.0 : 7.0);
+                        }
+                    }
+                    if (hasBossTarget)
+                    {
+                        if (movingCharge)
+                        {
+                            score += Math.Min(Point2.Distance(dashEnd, input.Target.Position), 9.0) * 4.5;
+                        }
+                        else
+                        {
+                            var toEnd = (dashEnd - input.Target.Position).Normalized();
+                            if (toEnd.LengthSq() > 0.01)
+                                score -= Point2.Dot(bossFwd, toEnd) * 4.5;
+                        }
+                    }
+                    if (fallbackDir.LengthSq() > 0.01)
+                        score += Point2.Dot(d, fallbackDir.Normalized()) * 8.0;
+
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestDashDir = d;
+                        bestImmClr = endImmClr;
+                    }
+                }
+                if (bestDashDir.LengthSq() > 0.01)
+                {
+                    chosenImmediateClr = bestImmClr;
+                    return bestDashDir;
+                }
+            }
+            chosenImmediateClr = double.NegativeInfinity;
+            return fallbackDir;
         }
     }
 }

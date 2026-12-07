@@ -158,10 +158,14 @@ namespace BD2Daily.Live {
    }
   }
   internal static bool InputReady(UIBase u){
-   // Event result uses its own click gate; EXP presentation deliberately clears
-   // UIBase's general flag and does not restore it. Match the native handler.
-   if(u is BattleResultUI && BattlePlayManager.ὪὫὢὨὯὭὦὪὦὨὣ.GetBattleMode()==Proto.Net.Define_BattleModeType.PackEventBattle || u is BattleResultUI && BattlePlayManager.ὪὫὢὨὯὭὦὪὦὨὣ.GetBattleMode()==Proto.Net.Define_BattleModeType.TacticsBingo){
-    return u.ὪὯὣὥὬὫὬὩὠὮὠ && !(bool)Fields(u.GetType()).Single(x=>x.Name=="ὮὩὪὪὦὤὯὯὧὨὪ").GetValue(u);
+   // Event and field results use their own click gate; EXP presentation
+   // deliberately clears UIBase's general flag and does not restore it.
+   // Match the native handler.
+   if(u is BattleResultUI && BattlePlayManager.ὪὫὢὨὯὭὦὪὦὨὣ!=null){
+    var mode=BattlePlayManager.ὪὫὢὨὯὭὦὪὦὨὣ.GetBattleMode();
+    if(mode==Proto.Net.Define_BattleModeType.PackEventBattle||mode==Proto.Net.Define_BattleModeType.TacticsBingo||mode==Proto.Net.Define_BattleModeType.NormalHunt||mode==Proto.Net.Define_BattleModeType.HuntingGround||mode==Proto.Net.Define_BattleModeType.Quest||mode==Proto.Net.Define_BattleModeType.TodayQuest){
+     return u.ὪὯὣὥὬὫὬὩὠὮὠ && !(bool)Fields(u.GetType()).Single(x=>x.Name=="ὮὩὪὪὦὤὯὯὧὨὪ").GetValue(u);
+    }
    }
 
    if(!u.ὣὤὥὦὯὦὩὤὨὠὪ||!u.ὪὯὣὥὬὫὬὩὠὮὠ||(u.ὫὥὧὬὭὫὡὠὠὪὠ&&u.ὦὡὮὫὧὠὮὡὭὭὬ))return false;
@@ -172,6 +176,8 @@ namespace BD2Daily.Live {
    if(u is HuntDispatchPopupUI){var field=Fields(u.GetType()).First(x=>x.Name=="ὣὭὠὤὧὠὡὮὣὢὦ");if((bool)field.GetValue(u))return false;}
    if(!DailySettlementNative.InputReady(u))return false;
    if(!UiInteractionReadiness.CloseReady(u))return false;
+   string quickState;
+   if(!CollectionProgressNative.QuickMenuInputReady(u,out quickState))return false;
    return true;
   }
   private static Frame Observe(){
@@ -191,6 +197,7 @@ namespace BD2Daily.Live {
     var canvas=u.GetComponent<Canvas>();var popup=metadata.PopupField(uType);
     var sf=new Surface{Id=u.GetInstanceID(),Type=uType.Name,Path=PathOf(u.transform,paths),Popup=popup!=null&&(bool)popup.GetValue(u),Order=canvas==null?0:canvas.sortingOrder,InputReady=InputReady(u)};
     if(u is WayPointUI)sf.InputState=UiInteractionReadiness.InputState(u.ὣὤὥὦὯὦὩὤὨὠὪ,u.ὪὯὣὥὬὫὬὩὠὮὠ,u.ὫὥὧὬὭὫὡὠὠὪὠ,u.ὫὥὧὬὭὫὡὠὠὪὠ&&u.ὦὡὮὫὧὠὮὡὭὭὬ,Time.timeScale,Time.fixedDeltaTime);
+    else if(u is QuickMenuUI){string quickState;CollectionProgressNative.QuickMenuInputReady(u,out quickState);sf.InputState=quickState;}
     var choices=new List<Target>();
     foreach(var link in Links(u)){
      var go=link.Value;if(!go.activeInHierarchy)continue;var button=go.GetComponent<Selectable>();
@@ -342,7 +349,8 @@ namespace BD2Daily.Live {
       (c.TargetId!=0&&(!targets.TryGetValue(c.TargetId,out inputTarget)||!UiInteractionReadiness.TargetReady(inputUi,inputTarget)))){
       r.State="rejected";r.Error="任务列表仍在加载或刷新，本次未操作；请稍后接续。";r.MayHaveDispatched=false;Save(r);return;
      }
-     if(!UiInteractionReadiness.CloseReady(inputUi)){
+     string quickState;
+     if(!UiInteractionReadiness.CloseReady(inputUi)||!CollectionProgressNative.QuickMenuInputReady(inputUi,out quickState)){
       r.State="rejected";r.Error="ui_not_ready";r.MayHaveDispatched=false;Save(r);return;
      }
     }

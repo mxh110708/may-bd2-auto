@@ -9,6 +9,7 @@ using Life.LifeAction;
 using Proto.Design.common;
 using Proto.Net;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Dustweave.TerritoryDefense.Runtime
 {
@@ -38,6 +39,8 @@ namespace Dustweave.TerritoryDefense.Runtime
         public bool StaminaGearMaxed;
         public bool Boss5Ready;
         public int EquippedCount;
+        public string SkillLevels = "";
+        public string EquippedSummary = "";
     }
 
     internal sealed class SpawnDropMeta
@@ -56,6 +59,7 @@ namespace Dustweave.TerritoryDefense.Runtime
         static readonly Dictionary<string, FieldInfo> Fields = new Dictionary<string, FieldInfo>();
         static readonly Dictionary<string, Type> Types = new Dictionary<string, Type>();
         static readonly Dictionary<int, int> ArtifactGradeCache = new Dictionary<int, int>();
+        static readonly Dictionary<int, int> RangeGroupChasingKindCache = new Dictionary<int, int>();
         static readonly object[] EmptyArgs = new object[0];
         static readonly object[][] SkillSlotArgs = new object[4][];
 
@@ -520,6 +524,8 @@ namespace Dustweave.TerritoryDefense.Runtime
                 entry.StaminaGearMaxed = readiness.StaminaGearMaxed;
                 entry.Boss5Ready = readiness.Ready;
                 entry.EquippedCount = equipped.Count;
+                entry.SkillLevels = string.Join("/", skills.OrderBy(s => s.SlotIndex).Select(s => s.Level.ToString()).ToArray());
+                entry.EquippedSummary = string.Join(",", equipped.OrderBy(a => a.PartsType).Select(a => "S" + a.SetType + "G" + a.Grade + "+" + a.Level).ToArray());
             }
             return result.ToArray();
         }
@@ -561,6 +567,40 @@ namespace Dustweave.TerritoryDefense.Runtime
             }
             cachedSetBonuses = map;
             return map;
+        }
+
+        public static string SummarizeBagSets()
+        {
+            try
+            {
+                var inv = GetInventorySnapshots(false);
+                if (inv == null || inv.Count == 0) return "";
+                var parts = new List<string>();
+                for (int setType = 1; setType <= 8; setType++)
+                {
+                    int[] bestGrade = new int[4];
+                    int[] bestLevel = new int[4];
+                    int count = 0;
+                    for (int i = 0; i < inv.Count; i++)
+                    {
+                        var a = inv[i];
+                        if (a == null || !a.IsActive || a.SetType != setType || a.PartsType < 1 || a.PartsType > 3) continue;
+                        count++;
+                        if (a.Grade > bestGrade[a.PartsType] || (a.Grade == bestGrade[a.PartsType] && a.Level > bestLevel[a.PartsType]))
+                        {
+                            bestGrade[a.PartsType] = a.Grade;
+                            bestLevel[a.PartsType] = a.Level;
+                        }
+                    }
+                    if (count == 0) continue;
+                    string p1 = bestGrade[1] > 0 ? "G" + bestGrade[1] + "+" + bestLevel[1] : "-";
+                    string p2 = bestGrade[2] > 0 ? "G" + bestGrade[2] + "+" + bestLevel[2] : "-";
+                    string p3 = bestGrade[3] > 0 ? "G" + bestGrade[3] + "+" + bestLevel[3] : "-";
+                    parts.Add("S" + setType + "(" + p1 + "/" + p2 + "/" + p3 + ")");
+                }
+                return string.Join(" ", parts.ToArray());
+            }
+            catch { return ""; }
         }
 
         public static Dictionary<int, int[]> GetStageGrade3Catalog()
@@ -785,7 +825,7 @@ namespace Dustweave.TerritoryDefense.Runtime
             return snap;
         }
 
-        public static List<ArtifactSnapshot> GetInventorySnapshots(bool checkUpgradeAffordability)
+        public static List<ArtifactSnapshot> GetInventorySnapshots(bool checkUpgradeAffordability, long extraCrystals = 0L)
         {
             var result = new List<ArtifactSnapshot>();
             try
@@ -794,7 +834,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                 if (list == null) return result;
                 for (int i = 0; i < list.Count; i++)
                 {
-                    var snap = ToArtifactSnapshot(list[i], checkUpgradeAffordability);
+                    var snap = ToArtifactSnapshot(list[i], checkUpgradeAffordability, extraCrystals);
                     if (snap != null) result.Add(snap);
                 }
             }
@@ -1257,14 +1297,14 @@ namespace Dustweave.TerritoryDefense.Runtime
             catch { return false; }
         }
 
-        public static bool IsPlayerTornadoActive(FieldEventRunner runner, int playerEntityId)
+        public static double GetPlayerTornadoRadius(FieldEventRunner runner, int playerEntityId)
         {
             if (aRangeCtx == null) { tRangeCtx = BoundType("rangeCtxType"); aRangeCtx = new object[] { tRangeCtx }; }
             var rctx = GetTickContext(runner, aRangeCtx);
-            if (rctx == null) return false;
+            if (rctx == null) return 0.0;
             if (fRangeList == null) fRangeList = BoundFieldInfo(tRangeCtx, "rangeListField");
             var list = fRangeList.GetValue(rctx) as IList;
-            if (list == null) return false;
+            if (list == null) return 0.0;
             if (mRangeCasterId == null) mRangeCasterId = Bound("rangeCasterId");
             if (mRangeTable == null) mRangeTable = Bound("rangeTable");
             for (int i = 0; i < list.Count; i++)
@@ -1276,16 +1316,22 @@ namespace Dustweave.TerritoryDefense.Runtime
                     int caster = (int)Call0(mRangeCasterId, ar);
                     if (caster != playerEntityId) continue;
                     var tbl = Call0(mRangeTable, ar) as LifeActionRangeSkillTable;
-                    if (tbl != null && tbl.RangeDuration >= 4.0 && tbl.RangeRadius >= 2.5) return true;
+                    if (tbl != null && tbl.RangeDuration >= 4.0 && tbl.RangeRadius >= 2.5) return tbl.RangeRadius;
                 }
                 catch { }
             }
-            return false;
+            return 0.0;
+        }
+
+        public static bool IsPlayerTornadoActive(FieldEventRunner runner, int playerEntityId)
+        {
+            return GetPlayerTornadoRadius(runner, playerEntityId) > 0.1;
         }
 
         sealed class RecentIndicator
         {
             public Hazard Hazard;
+            public int GroupId;
             public double HitAt;
             public double ExpireAt;
         }
@@ -1293,12 +1339,93 @@ namespace Dustweave.TerritoryDefense.Runtime
         static readonly Dictionary<int, RecentIndicator> recentIndicators = new Dictionary<int, RecentIndicator>();
         static readonly HashSet<int> seenIndicators = new HashSet<int>();
         static readonly List<int> expiredIndicatorKeys = new List<int>();
+        static readonly HashSet<int> coveredMultiChargeGroups = new HashSet<int>();
 
         public static void ClearHazardMemory()
         {
             recentIndicators.Clear();
             seenIndicators.Clear();
             expiredIndicatorKeys.Clear();
+            coveredMultiChargeGroups.Clear();
+        }
+
+        static Vector3 SimulateClampedMove(Vector3 start, Vector3 disp)
+        {
+            disp.y = 0f;
+            float dist = disp.magnitude;
+            if (dist < 0.05f) return start;
+            Vector3 end = start + disp;
+            NavMeshHit hit;
+            if (!NavMesh.Raycast(start, end, out hit, NavMesh.AllAreas))
+                return end;
+            Vector3 pos = hit.position;
+            Vector3 n = hit.normal;
+            n.y = 0f;
+            if (n.sqrMagnitude > 1e-4f)
+            {
+                n.Normalize();
+                Vector3 rem = end - pos;
+                rem.y = 0f;
+                float intoWall = Vector3.Dot(rem, n);
+                if (intoWall < 0f) rem -= n * intoWall;
+                pos += n * Math.Min(0.25f, hit.distance * 0.5f);
+                if (rem.sqrMagnitude > 0.01f)
+                {
+                    Vector3 slideEnd = pos + rem;
+                    NavMeshHit slideHit;
+                    pos = NavMesh.Raycast(pos, slideEnd, out slideHit, NavMesh.AllAreas) ? slideHit.position : slideEnd;
+                }
+            }
+            return pos;
+        }
+
+        static void EmitPeriodicMovingCircles(
+            List<Hazard> output,
+            LifeActionRangeSkillTable tbl,
+            Vector3 startPos,
+            Vector3 fwd,
+            double playerRadius,
+            double elapsed,
+            double actualDur,
+            int startHitCount,
+            double baseEta,
+            double speedMult,
+            double weight,
+            string tagPrefix)
+        {
+            double spd = Math.Max(0.25, speedMult);
+            double hitPeriod = tbl.RangeHitPeriod / spd;
+            if (hitPeriod <= 0.01) return;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.forward;
+            fwd.Normalize();
+            var right = new Vector3(fwd.z, 0f, -fwd.x);
+            var moveVec = fwd * (float)tbl.MoveZ + right * (float)tbl.MoveX;
+            moveVec.y = 0f;
+            double legDist = moveVec.magnitude;
+            var moveDir = legDist > 1e-4 ? moveVec / (float)legDist : fwd;
+
+            for (int k = startHitCount; k < startHitCount + 6; k++)
+            {
+                double hitTime = k * hitPeriod;
+                if (hitTime > actualDur + 1e-5) break;
+                double hitEta = baseEta + Math.Max(0.0, hitTime - elapsed);
+                double travelDist = HazardRules.ComputePeriodicHitTravelDist(legDist, tbl.MoveSpeed, spd, elapsed, hitTime);
+                Vector3 hitPos = travelDist > 0.05 ? SimulateClampedMove(startPos, moveDir * (float)travelDist) : startPos;
+                output.Add(new Hazard
+                {
+                    Kind = HazardKind.Sector,
+                    Origin = new Point2(hitPos.x, hitPos.z),
+                    Forward = new Point2(fwd.x, fwd.z),
+                    Radius = tbl.RangeRadius,
+                    InflateRadius = playerRadius + 0.52,
+                    HalfAngleRad = Math.PI,
+                    Eta = hitEta,
+                    ActiveUntil = hitEta + 0.14,
+                    Weight = weight,
+                    Tag = tagPrefix + "-mhit-" + tbl.GroupId
+                });
+            }
         }
 
         static void EmitRangeHazard(List<Hazard> output, LifeActionRangeSkillTable tbl, Vector3 pos, Vector3 fwd, double playerRadius, double eta, double activeUntil, double weight, string tagPrefix, double sectorPad = 0.35, double speedMult = 1.0, bool applyOffset = true, bool includeMovement = true)
@@ -1391,15 +1518,60 @@ namespace Dustweave.TerritoryDefense.Runtime
             return idx;
         }
 
+        // Cached classification of a LifeActionRangeSkillTable groupId: bit 1 = >=2 repeating self-circles (53123), bit 2 = >=2 moving full-circles (33122/53124)
+        static int ClassifyRangeSkillGroup(int rangeGroupId)
+        {
+            if (rangeGroupId <= 0) return 0;
+            int cached;
+            if (RangeGroupChasingKindCache.TryGetValue(rangeGroupId, out cached))
+                return cached;
+            int flags = 0;
+            try
+            {
+                var rows = Call("tableRangeSkillList", null, rangeGroupId) as IReadOnlyList<LifeActionRangeSkillTable>;
+                if (rows != null && rows.Count > 0)
+                {
+                    int repeatingSelfCircles = 0;
+                    int movingFullCircles = 0;
+                    for (int i = 0; i < rows.Count; i++)
+                    {
+                        var r = rows[i];
+                        if (r == null || r.RangeRadius <= 0.05) continue;
+                        bool fullCircle = r.RangeType == 0 && (r.RangeAngle <= 0 || r.RangeAngle >= 355);
+                        if (!fullCircle) continue;
+                        bool moves = r.MoveSpeed > 0.1 && (r.MoveX != 0 || r.MoveZ != 0);
+                        if (moves) movingFullCircles++;
+                        else if (r.RangeOffset == 0) repeatingSelfCircles++;
+                    }
+                    if (repeatingSelfCircles >= 2) flags |= 1;
+                    if (movingFullCircles >= 2) flags |= 2;
+                }
+            }
+            catch
+            {
+                // Safe fallback if table lookup ever fails: never classify unknown Skill_Special as multi-charge
+                flags = 1;
+            }
+            RangeGroupChasingKindCache[rangeGroupId] = flags;
+            return flags;
+        }
+
         static bool IsPhaseSlotChasingAura(LifeActionPhaseTable phase, int idx)
         {
             if (phase == null || idx < 0) return false;
             if (phase.RangeSkillGroupId == null || idx >= phase.RangeSkillGroupId.Count || phase.RangeSkillGroupId[idx] <= 0)
                 return false;
-            bool chasingAuraSlot = phase.IsMoveActive != null && idx < phase.IsMoveActive.Count && phase.IsMoveActive[idx] == 0;
-            bool specialMultiChargeSlot = phase.SkillAction != null && idx < phase.SkillAction.Count
+            int rgid = phase.RangeSkillGroupId[idx];
+            bool isMoveActiveZero = phase.IsMoveActive != null && idx < phase.IsMoveActive.Count && phase.IsMoveActive[idx] == 0;
+            bool isSpecialAction = phase.SkillAction != null && idx < phase.SkillAction.Count
                 && string.Equals(phase.SkillAction[idx], "Skill_Special", StringComparison.Ordinal);
-            return chasingAuraSlot || specialMultiChargeSlot;
+            if (!isMoveActiveZero && !isSpecialAction) return false;
+            int flags = ClassifyRangeSkillGroup(rgid);
+            return HazardRules.IsChasingAuraOrMultiChargeSlot(
+                isMoveActiveZero,
+                isSpecialAction,
+                repeatingSelfCircleCount: (flags & 1) != 0 ? 2 : 0,
+                movingFullCircleCount: (flags & 2) != 0 ? 2 : 0);
         }
 
         static LifeActionPhaseTable SelectPhaseForHp(IReadOnlyList<LifeActionPhaseTable> phases, int hpPct)
@@ -1527,6 +1699,7 @@ namespace Dustweave.TerritoryDefense.Runtime
         {
             output.Clear();
             seenIndicators.Clear();
+            coveredMultiChargeGroups.Clear();
             incomingTargetHitEta = double.PositiveInfinity;
             incomingTargetHitFromBoss = false;
             targetChasingAuraRadius = 0.0;
@@ -1622,6 +1795,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                         recentIndicators[iid] = new RecentIndicator
                         {
                             Hazard = hz,
+                            GroupId = gid,
                             HitAt = now + eta,
                             ExpireAt = now + activeUntil
                         };
@@ -1733,8 +1907,21 @@ namespace Dustweave.TerritoryDefense.Runtime
                                 fwd = ctrl.transform.forward;
                                 applyOffset = true;
                             }
-                            bool isCasterAura = tbl.RangeOffset == 0 && !isMoving;
-                            EmitRangeHazard(output, tbl, pos, fwd, playerRadius, eta, rem, 3.8, "range", isCasterAura && tbl.RangeDuration <= 0.35 ? 0.10 : 0.35, speedMult, applyOffset, includeMove);
+                            bool isPeriodicMovingCircle = isMoving
+                                && tbl.RangeHitPeriod > 0.0
+                                && tbl.RangeType == 0
+                                && (tbl.RangeAngle <= 0 || tbl.RangeAngle >= 355)
+                                && tbl.RangeOffset == 0
+                                && tbl.RangeRadius > 0.05;
+                            if (isPeriodicMovingCircle)
+                            {
+                                EmitPeriodicMovingCircles(output, tbl, pos, fwd, playerRadius, elapsed, actualDur, hitCount, 0.0, speedMult, 3.8, "range");
+                            }
+                            else
+                            {
+                                bool isCasterAura = tbl.RangeOffset == 0 && !isMoving;
+                                EmitRangeHazard(output, tbl, pos, fwd, playerRadius, eta, rem, 3.8, "range", isCasterAura && tbl.RangeDuration <= 0.35 ? 0.10 : 0.35, speedMult, applyOffset, includeMove);
+                            }
                         }
                         catch { }
                     }
@@ -1863,7 +2050,8 @@ namespace Dustweave.TerritoryDefense.Runtime
                             Point2 fwd2 = new Point2(fwd.x, fwd.z);
                             Vector3 simPos = mp;
                             bool activePreLunge = false;
-                            // Account for remaining displacement of the currently-executing moving leg (e.g. 53123 id=1 5m lunge or 53124 leg j-1)
+                            // Account for remaining displacement of the currently-executing moving leg (e.g. 53123 id=1 5m lunge or 53124 leg j-1),
+                            // clamped to the Boss Room NavMesh so predicted subsequent legs never drift outside arena walls!
                             if (rIdx > 0 && rIdx <= rList.Count)
                             {
                                 var prevTbl = rList[rIdx - 1];
@@ -1871,30 +2059,35 @@ namespace Dustweave.TerritoryDefense.Runtime
                                 {
                                     double sincePrev = (elapsed - prevTbl.ActionTime) / speedMult;
                                     var remDisp = HazardRules.RemainingSegmentDisplacement(fwd2, prevTbl.MoveX, prevTbl.MoveZ, prevTbl.MoveSpeed, speedMult, sincePrev);
-                                    simPos += new Vector3((float)remDisp.X, 0f, (float)remDisp.Z);
+                                    simPos = SimulateClampedMove(simPos, new Vector3((float)remDisp.X, 0f, (float)remDisp.Z));
                                     if (prevTbl.RangeRadius <= 0.05 && remDisp.Length() > 0.25)
                                         activePreLunge = true;
                                     else if (isBoss && prevTbl.RangeRadius >= 1.5)
+                                    {
                                         targetMovingChargeActive = true;
+                                        if (rList.Count >= 2 && prevTbl.RangeHitPeriod > 0.0 && prevTbl.RangeType == 0)
+                                            coveredMultiChargeGroups.Add(prevTbl.GroupId);
+                                    }
                                 }
                             }
                             int emitted = 0;
-                            for (int j = rIdx; j < rList.Count && emitted < 2; j++)
+                            for (int j = rIdx; j < rList.Count && emitted < 4; j++)
                             {
                                 var rTbl = rList[j];
                                 if (rTbl == null) continue;
                                 double eta = (rTbl.ActionTime - elapsed) / speedMult;
-                                double maxLookahead = emitted == 0 ? 1.45 : 0.90;
+                                bool segMoves = rTbl.MoveSpeed > 0.1 && (rTbl.MoveX != 0 || rTbl.MoveZ != 0);
+                                if (!segMoves && emitted >= 2) break;
+                                double maxLookahead = segMoves ? 1.65 : (emitted == 0 ? 1.45 : 0.90);
                                 if (eta < -0.15) continue;
                                 if (eta > maxLookahead) break;
-                                bool segMoves = rTbl.MoveSpeed > 0.1 && (rTbl.MoveX != 0 || rTbl.MoveZ != 0);
                                 if (rTbl.RangeRadius <= 0.05)
                                 {
                                     // Movement-only pre-lunge (e.g. Boss 5 53123 id=1: 30*speedMult m/s 5m lunge before whirlwind!)
                                     if (segMoves)
                                     {
                                         var lungeDisp = HazardRules.LocalMoveToWorld(fwd2, rTbl.MoveX, rTbl.MoveZ);
-                                        simPos += new Vector3((float)lungeDisp.X, 0f, (float)lungeDisp.Z);
+                                        simPos = SimulateClampedMove(simPos, new Vector3((float)lungeDisp.X, 0f, (float)lungeDisp.Z));
                                         activePreLunge = true;
                                     }
                                     continue;
@@ -1944,13 +2137,27 @@ namespace Dustweave.TerritoryDefense.Runtime
                                         }
                                     }
                                 }
-                                EmitRangeHazard(output, rTbl, simPos, fwd, playerRadius, clampedEta, activeUntil, isBoss ? 3.5 : 2.7, "pred-range", isRepeatingAura ? 0.10 : 0.35, speedMult);
+                                bool isPredPeriodicMovingCircle = segMoves
+                                    && rTbl.RangeHitPeriod > 0.0
+                                    && rTbl.RangeType == 0
+                                    && (rTbl.RangeAngle <= 0 || rTbl.RangeAngle >= 355)
+                                    && rTbl.RangeOffset == 0;
+                                if (isPredPeriodicMovingCircle)
+                                {
+                                    EmitPeriodicMovingCircles(output, rTbl, simPos, fwd, playerRadius, 0.0, scaledDur, 0, clampedEta, speedMult, isBoss ? 3.5 : 2.7, "pred-range");
+                                    if (isBoss && rList.Count >= 2 && rTbl.RangeRadius >= 1.5)
+                                        coveredMultiChargeGroups.Add(rTbl.GroupId);
+                                }
+                                else
+                                {
+                                    EmitRangeHazard(output, rTbl, simPos, fwd, playerRadius, clampedEta, activeUntil, isBoss ? 3.5 : 2.7, "pred-range", isRepeatingAura ? 0.10 : 0.35, speedMult);
+                                }
                                 if (segMoves)
                                 {
                                     if (isBoss && rTbl.RangeRadius >= 1.5 && clampedEta <= 1.20)
                                         targetMovingChargeActive = true;
                                     var stepDisp = HazardRules.LocalMoveToWorld(fwd2, rTbl.MoveX, rTbl.MoveZ);
-                                    simPos += new Vector3((float)stepDisp.X, 0f, (float)stepDisp.Z);
+                                    simPos = SimulateClampedMove(simPos, new Vector3((float)stepDisp.X, 0f, (float)stepDisp.Z));
                                 }
                                 emitted++;
                             }
@@ -2038,6 +2245,35 @@ namespace Dustweave.TerritoryDefense.Runtime
                         }
                     }
                     catch { }
+                }
+            }
+
+            // Purge crude static indicator rectangles (and their lingering afterimages) for active multi-leg
+            // periodic charges (e.g. Boss 5 53124 / Boss 3 33122) whose exact discrete hit circles are already emitted above!
+            if (coveredMultiChargeGroups.Count > 0)
+            {
+                for (int i = output.Count - 1; i >= 0; i--)
+                {
+                    var tag = output[i].Tag;
+                    if (tag == null || !tag.StartsWith("ind-rect-", StringComparison.Ordinal)) continue;
+                    foreach (int gid in coveredMultiChargeGroups)
+                    {
+                        string prefix = "ind-rect-" + gid;
+                        if (tag == prefix || tag.StartsWith(prefix + "-", StringComparison.Ordinal))
+                        {
+                            output.RemoveAt(i);
+                            break;
+                        }
+                    }
+                }
+                if (recentIndicators.Count > 0)
+                {
+                    expiredIndicatorKeys.Clear();
+                    foreach (var kv in recentIndicators)
+                        if (coveredMultiChargeGroups.Contains(kv.Value.GroupId))
+                            expiredIndicatorKeys.Add(kv.Key);
+                    for (int i = 0; i < expiredIndicatorKeys.Count; i++)
+                        recentIndicators.Remove(expiredIndicatorKeys[i]);
                 }
             }
 

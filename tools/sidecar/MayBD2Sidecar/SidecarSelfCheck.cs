@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Security.Cryptography;
+using Dustweave.Compatibility;
 using Dustweave.LastNight;
 
 namespace MayBD2Sidecar;
@@ -7,7 +8,8 @@ namespace MayBD2Sidecar;
 public sealed record SidecarResourceCheck(bool Ok, int ResourcesCount, string[] Errors);
 
 public sealed record SidecarSelfCheckResult(string Type, bool Ok, SoulSelfCheckResult Soul,
-    SidecarResourceCheck LastNight, SidecarResourceCheck Fishing, SidecarResourceCheck Territory);
+    SidecarResourceCheck LastNight, SidecarResourceCheck Fishing, SidecarResourceCheck Territory,
+    SidecarResourceCheck TerritoryDefense);
 
 public static class SidecarSelfCheck
 {
@@ -29,8 +31,20 @@ public static class SidecarSelfCheck
             "RuntimeRouting", "RuntimeSaffron", "RuntimeSales", "RuntimeSurface", "RuntimeTravel", "RuntimeTraversal",
             "SceneProbe", "TerritoryBindings", "TerritoryIl", "TerritoryNetwork"
         ]);
-        return new("self_check", soul.Ok && lastNight.Ok && fishing.Ok && territory.Ok,
-            soul, lastNight, fishing, territory);
+        var defenseAssembly = typeof(TerritoryDefenseCompiler).Assembly;
+        string[] defenseResources =
+        [
+            "BD2Daily.Harmony.dll",
+            "TerritoryDefense.GearPlanner.cs", "TerritoryDefense.Loader.cs", "TerritoryDefense.LoopRules.cs",
+            "TerritoryDefense.Native.cs", "TerritoryDefense.Planning.cs", "TerritoryDefense.Runtime.cs",
+            "Hook.Ipc.Handoff.cs", "Hook.Ipc.LegacyPilots.cs", "Hook.Ipc.LoadingTrace.cs", "Hook.Ipc.MainThread.cs",
+            "Hook.Ipc.NativeNetworkWatch.cs", "Hook.Ipc.PipeBroker.cs", "Hook.Ipc.RequestObservation.cs",
+            "Hook.Ipc.RuntimeFiles.cs", "Hook.Ipc.Wire.cs"
+        ];
+        var territoryDefense = CheckResources(defenseAssembly, defenseResources.Union(defenseAssembly
+            .GetManifestResourceNames().Where(name => name.StartsWith("Hook.Ipc.", StringComparison.Ordinal))));
+        return new("self_check", soul.Ok && lastNight.Ok && fishing.Ok && territory.Ok && territoryDefense.Ok,
+            soul, lastNight, fishing, territory, territoryDefense);
     }
 
     private static SidecarResourceCheck CheckHook(Assembly assembly, string prefix, string[] sourceNames)

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Security.Cryptography;
+using Dustweave.Compatibility;
 using Dustweave.LastNight;
 
 namespace MayBD2Sidecar.Tests;
@@ -12,7 +13,7 @@ public sealed class SidecarSelfCheckTests
         var result = SidecarSelfCheck.Run();
 
         Assert.True(result.Ok, string.Join(" ", result.LastNight.Errors.Concat(result.Fishing.Errors)
-            .Concat(result.Territory.Errors).Append(result.Soul.Message)));
+            .Concat(result.Territory.Errors).Concat(result.TerritoryDefense.Errors).Append(result.Soul.Message)));
         Assert.True(result.Soul.Ok);
         Assert.Equal(19, result.Soul.ResourcesCount);
         Assert.Equal(4, result.LastNight.ResourcesCount);
@@ -26,6 +27,11 @@ public sealed class SidecarSelfCheckTests
 
         AssertHook(typeof(BD2Fishing.Compatibility.HookCompiler).Assembly, "BD2Fishing", result.Fishing);
         AssertHook(typeof(BD2Territory.Compatibility.HookCompiler).Assembly, "BD2Territory", result.Territory);
+
+        Assert.True(result.TerritoryDefense.Ok);
+        var defense = typeof(TerritoryDefenseCompiler).Assembly;
+        Assert.Equal(7 + defense.GetManifestResourceNames().Count(n => n.StartsWith("Hook.Ipc.", StringComparison.Ordinal)),
+            result.TerritoryDefense.ResourcesCount);
     }
 
     private static void AssertHook(Assembly assembly, string name, SidecarResourceCheck result)
