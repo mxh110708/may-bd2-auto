@@ -5593,3 +5593,435 @@ msgstr "Plugin auto-update disabled"
 
 msgid "扩展插件已自动更新至 {tag}"
 msgstr "Plugin automatically updated to {tag}"
+
+msgid "独立自包含 .NET 8 扩展引擎，按需启用魂之盘、末日配装、自动钓鱼与领地助手。"
+msgstr "Standalone self-contained .NET 8 Extension Engine enabling Soul Board, Last Night Loadout, Auto Fishing, and Territory Helper on demand."
+
+msgid "末日配装"
+msgstr "Last Night Loadout"
+
+msgid "读取末日之书角色与装备，离线寻优配装并一键回写"
+msgstr "Read Last Night characters and gear, optimize loadouts offline, and write them back in one click"
+
+msgid "自动钓鱼"
+msgstr "Auto Fishing"
+
+msgid "自动抛竿、收线判弱、用饵、售鱼与到期换图"
+msgstr "Auto-cast, reel with weak-spot timing, use bait, sell fish, and renew maps on expiry"
+
+msgid "领地助手"
+msgstr "Territory Helper"
+
+msgid "自动采矿、砍树、按配方或固定作物种植、料理与余量售卖"
+msgstr "Auto-mine, chop trees, farm by recipe or fixed crop, cook, and sell surplus items"
+
+msgid "扩展引擎异常退出（退出代码 {code}）"
+msgstr "The Extension Engine exited unexpectedly (exit code {code})."
+
+msgid "正在启动任务，请稍后重试"
+msgstr "A task is starting. Please try again shortly."
+
+msgid "「{name}」正在运行，请先停止后再启动其他任务"
+msgstr "Stop {name} before starting another task."
+
+msgid "尚无运行日志"
+msgstr "No run log yet"
+
+msgid "操作失败，请重试"
+msgstr "Operation failed. Please try again."
+
+msgid "未连接"
+msgstr "Disconnected"
+
+msgid "启动中"
+msgstr "Starting"
+
+msgid "操作失败"
+msgstr "Failed"
+
+msgid "正在启动…"
+msgstr "Starting…"
+
+msgid "已连接"
+msgstr "Connected"
+
+msgid "等待连接"
+msgstr "Waiting to connect"
+
+msgid "编号 {id}"
+msgstr "ID {id}"
+
+msgid "{name}（不可用）"
+msgstr "{name} (Unavailable)"
+
+msgid "读取中"
+msgstr "Reading"
+
+msgid "寻优中"
+msgstr "Optimizing"
+
+msgid "写回中"
+msgstr "Saving"
+
+msgid "读取末日之书角色与装备数据，离线寻优阵容与助威配装并一键回写"
+msgstr "Read Last Night characters and gear, optimize frontline and support loadouts offline, and save back in one click"
+
+msgid "读取游戏数据"
+msgstr "Read game data"
+
+msgid "开始寻优"
+msgstr "Start optimizing"
+
+msgid "写回游戏"
+msgstr "Save to game"
+
+msgid "如果游戏在桌面分身中运行，请在分身窗口内的工具中读取和写回配装。"
+msgstr "If the game is running in a desktop clone, read and save loadouts from the tool inside the clone window."
+
+msgid "配装进度"
+msgstr "Loadout progress"
+
+msgid "当前状态"
+msgstr "Status"
+
+msgid "当前伤害"
+msgstr "Current damage"
+
+msgid "寻优最高伤害"
+msgstr "Best damage"
+
+msgid "助威加成"
+msgstr "Support bonus"
+
+msgid "已评估次数"
+msgstr "Evaluations"
+
+msgid "账号/角色"
+msgstr "Account / Player"
+
+msgid "前排人数"
+msgstr "Frontline count"
+
+msgid "寻优设置"
+msgstr "Optimizer settings"
+
+msgid "寻优时长（分钟）"
+msgstr "Search duration (min)"
+
+msgid "线程数"
+msgstr "Threads"
+
+msgid "自动"
+msgstr "Auto"
+
+msgid "算力强度"
+msgstr "CPU intensity"
+
+msgid "轻量"
+msgstr "Light"
+
+msgid "全力"
+msgstr "Full"
+
+msgid "结算助威中"
+msgstr "Settling support"
+
+msgid "停止中"
+msgstr "Stopping"
+
+msgid "已读取"
+msgstr "Loaded"
+
+msgid "请读取当前游戏的末日配装。"
+msgstr "Read the current Last Night loadout from the game."
+
+msgid "等待抛竿"
+msgstr "Ready to cast"
+
+msgid "抛竿中"
+msgstr "Casting"
+
+msgid "等待咬钩"
+msgstr "Waiting for bite"
+
+msgid "鱼已咬钩"
+msgstr "Bite detected"
+
+msgid "等待收线"
+msgstr "Waiting to reel"
+
+msgid "结算钓获"
+msgstr "Catch summary"
+
+msgid "游戏内自动钓鱼"
+msgstr "In-game auto fishing"
+
+msgid "收线中"
+msgstr "Reeling"
+
+msgid "抛竿蓄力"
+msgstr "Cast power"
+
+msgid "放竿"
+msgstr "Release cast"
+
+msgid "提竿"
+msgstr "Hook"
+
+msgid "收线"
+msgstr "Reel"
+
+msgid "长按收线"
+msgstr "Hold reel"
+
+msgid "结束长按"
+msgstr "Release hold"
+
+msgid "关闭弹窗"
+msgstr "Close popup"
+
+msgid "售鱼"
+msgstr "Sell fish"
+
+msgid "使用鱼饵"
+msgstr "Use bait"
+
+msgid "返回大厅"
+msgstr "Return to lobby"
+
+msgid "返回海域"
+msgstr "Return to sea"
+
+msgid "前往目标海域"
+msgstr "Travel to target sea"
+
+msgid "靠近钓区"
+msgstr "Approach water"
+
+msgid "通过游戏原生钓鱼入口自动抛竿、收线判弱、用饵、售鱼与到期换图"
+msgstr "Use the game's native fishing hooks to auto-cast, hit weak spots, apply bait, sell fish, and renew maps"
+
+msgid "连接游戏"
+msgstr "Connect game"
+
+msgid "开始钓鱼"
+msgstr "Start fishing"
+
+msgid "停止钓鱼"
+msgstr "Stop fishing"
+
+msgid "钓鱼进度"
+msgstr "Fishing progress"
+
+msgid "所在场景"
+msgstr "Scene"
+
+msgid "累计钓获"
+msgstr "Catches"
+
+msgid "背包鱼量"
+msgstr "Bag fish"
+
+msgid "已售出"
+msgstr "Sold"
+
+msgid "鱼饵状态"
+msgstr "Bait status"
+
+msgid "到期换图"
+msgstr "Map renewal"
+
+msgid "最近操作"
+msgstr "Last action"
+
+msgid "钓鱼设置"
+msgstr "Fishing settings"
+
+msgid "基础参数"
+msgstr "Basic settings"
+
+msgid "下一竿间隔"
+msgstr "Next cast interval"
+
+msgid "目标海域"
+msgstr "Target sea"
+
+msgid "当前海域"
+msgstr "Current sea"
+
+msgid "行为开关"
+msgstr "Behavior"
+
+msgid "优先命中弱点"
+msgstr "Prefer weak spots"
+
+msgid "自动靠近钓区"
+msgstr "Auto-approach water"
+
+msgid "自动使用鱼饵"
+msgstr "Auto-use bait"
+
+msgid "到期自动往返换图"
+msgstr "Auto-renew map on expiry"
+
+msgid "背包满自动售鱼"
+msgstr "Auto-sell when bag is full"
+
+msgid "保留规则"
+msgstr "Keep rules"
+
+msgid "保留全部传说鱼"
+msgstr "Keep all legendary fish"
+
+msgid "保留全部锁定鱼"
+msgstr "Keep all locked fish"
+
+msgid "保留资料不明的鱼"
+msgstr "Keep unknown fish"
+
+msgid "钓鱼中"
+msgstr "Fishing"
+
+msgid "增益生效中"
+msgstr "Buff active"
+
+msgid "库存 {count}"
+msgstr "Stock {count}"
+
+msgid "收获"
+msgstr "Harvesting"
+
+msgid "播种"
+msgstr "Planting"
+
+msgid "采集"
+msgstr "Gathering"
+
+msgid "加工"
+msgstr "Processing"
+
+msgid "等待确认"
+msgstr "Pending"
+
+msgid "已确认"
+msgstr "Confirmed"
+
+msgid "未成功"
+msgstr "Rejected"
+
+msgid "已核对"
+msgstr "Reconciled"
+
+msgid "自动采矿、砍树、按配方或固定作物种植与收获，支持自动料理与库存余量售卖"
+msgstr "Auto-mine, chop trees, plant and harvest by recipe or fixed crop, with auto-cooking and surplus selling"
+
+msgid "开始自动化"
+msgstr "Start automation"
+
+msgid "领地进度"
+msgstr "Territory progress"
+
+msgid "运行状态"
+msgstr "Status"
+
+msgid "当前阶段/剩余"
+msgstr "Phase / Remaining"
+
+msgid "树木/矿石/成熟"
+msgstr "Trees / Ores / Mature"
+
+msgid "农田/空田"
+msgstr "Fields / Empty"
+
+msgid "累计收获"
+msgstr "Harvested"
+
+msgid "已售出/领地币"
+msgstr "Sold / Coins"
+
+msgid "料理进度"
+msgstr "Cooking"
+
+msgid "当前目标"
+msgstr "Target"
+
+msgid "领地设置"
+msgstr "Territory settings"
+
+msgid "采集与移动"
+msgstr "Gathering & movement"
+
+msgid "自动采矿"
+msgstr "Auto-mining"
+
+msgid "自动砍树"
+msgstr "Auto-logging"
+
+msgid "最低砍伐阶段"
+msgstr "Minimum tree stage"
+
+msgid "仅完全成熟"
+msgstr "Fully mature only"
+
+msgid "1阶段+"
+msgstr "Stage 1+"
+
+msgid "2阶段+"
+msgstr "Stage 2+"
+
+msgid "3阶段+"
+msgstr "Stage 3+"
+
+msgid "允许使用载具"
+msgstr "Allow vehicle"
+
+msgid "允许短距冲刺脱困"
+msgstr "Allow dash recovery"
+
+msgid "操作间隔"
+msgstr "Action interval"
+
+msgid "种植与预算"
+msgstr "Farming & budget"
+
+msgid "自动种植与收获"
+msgstr "Auto-plant & harvest"
+
+msgid "种植模式"
+msgstr "Planting mode"
+
+msgid "按料理配比"
+msgstr "By recipe ratio"
+
+msgid "固定作物"
+msgstr "Fixed crop"
+
+msgid "料理配方"
+msgstr "Cooking recipe"
+
+msgid "未选择"
+msgstr "Not selected"
+
+msgid "播种预算"
+msgstr "Planting budget"
+
+msgid "料理与售卖"
+msgstr "Cooking & selling"
+
+msgid "自动制作料理"
+msgstr "Auto-cooking"
+
+msgid "每批料理数量"
+msgstr "Cooking batch size"
+
+msgid "成品满批自动售卖"
+msgstr "Auto-sell full cooked batches"
+
+msgid "领地币不足时卖料理补种"
+msgstr "Sell dishes for planting coins"
+
+msgid "余量售卖保留阈值"
+msgstr "Surplus sell keep threshold"
+
+msgid "已做 {cooked} / 可做 {cookable}"
+msgstr "Cooked {cooked} / Cookable {cookable}"

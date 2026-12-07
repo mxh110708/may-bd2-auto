@@ -1,12 +1,13 @@
-"""Offline Soul settings and the optional sidecar's JSONL client."""
+"""Offline settings and the optional sidecar's JSONL client."""
 
 from __future__ import annotations
 
 import json
 import logging
+import math
 import subprocess
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future
 from contextlib import suppress
 from copy import deepcopy
@@ -24,6 +25,20 @@ DEFAULT_WORKER_LIMIT = 3
 DEFAULT_CHAPTER_CANDIDATES = (3000, 3000, 3000, 10000, 3000)
 SOUL_START_BLOCKED = "当前已有日常/脚本任务正在运行，请先停止后再启动魂之盘"
 task_start_lock = threading.Lock()
+FEATURE_TITLES = {
+    feature.key: feature.title
+    for feature in plugin_manager.PLUGIN_CATALOG[plugin_manager.DOTNET_SIDECAR_ID].features
+}
+_START_COMMANDS = {
+    "soul.start",
+    "lastnight.read",
+    "lastnight.optimize",
+    "lastnight.save",
+    "fishing.connect",
+    "fishing.start",
+    "territory.connect",
+    "territory.start",
+}
 
 
 def sidecar_data_root(root: Path | None = None) -> Path:
@@ -62,26 +77,221 @@ def save_soul_settings(
     worker_limit: int, chapter_candidates: Sequence[int], root: Path | None = None
 ) -> dict[str, Any]:
     settings = normalize_soul_settings(worker_limit, chapter_candidates)
-    path = soul_settings_path(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}-{uuid4().hex}.tmp")
     stored = {
         "WorkerLimit": settings["workerLimit"],
         "ChapterCandidates": settings["chapterCandidates"],
     }
+    _write_settings(soul_settings_path(root), stored)
+    return settings
+
+
+def _write_settings(path: Path, stored: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}-{uuid4().hex}.tmp")
     try:
         temporary.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
-    return settings
+
+
+def _settings_path(feature: str, root: Path | None) -> Path:
+    return sidecar_data_root(root) / "tools" / feature / "settings.json"
+
+
+def _setting(settings: Mapping[str, Any], key: str, default: Any) -> Any:
+    native_key = key[0].upper() + key[1:]
+    return settings.get(key, settings.get(native_key, default))
+
+
+def _integer(settings: Mapping[str, Any], key: str, default: int, low: int, high: int) -> int:
+    value = _setting(settings, key, default)
+    return min(high, max(low, value)) if type(value) is int else default
+
+
+def _switch(settings: Mapping[str, Any], key: str, default: bool = True) -> bool:
+    value = _setting(settings, key, default)
+    return value if type(value) is bool else default
+
+
+def _native_keys(settings: Mapping[str, Any]) -> dict[str, Any]:
+    return {key[0].upper() + key[1:]: value for key, value in settings.items()}
+
+
+def normalize_lastnight_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
+    intensity = _setting(settings, "intensity", "balanced")
+    return {
+        "minutes": _integer(settings, "minutes", 5, 1, 1440),
+        "threads": _integer(settings, "threads", 0, 0, 32),
+        "intensity": intensity if intensity in ("light", "full") else "balanced",
+    }
+
+
+def load_lastnight_settings(root: Path | None = None) -> dict[str, Any]:
+    return normalize_lastnight_settings(
+        plugin_manager._read_json_object(_settings_path("lastnight", root))
+    )
+
+
+def save_lastnight_settings(
+    settings: Mapping[str, Any], root: Path | None = None
+) -> dict[str, Any]:
+    normalized = normalize_lastnight_settings(settings)
+    _write_settings(_settings_path("lastnight", root), normalized)
+    return normalized
+
+
+def normalize_fishing_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
+    gauge = _setting(settings, "castGauge", 0.9)
+    if type(gauge) is not int and (type(gauge) is not float or not math.isfinite(gauge)):
+        gauge = 0.9
+    retention = _setting(settings, "retention", None)
+    if not isinstance(retention, dict):
+        retention = {"keepLegendary": _setting(settings, "keepLockedOnly", False) is not True}
+    return {
+        "nextCastMilliseconds": _integer(settings, "nextCastMilliseconds", 1000, 0, 60000),
+        "castGauge": min(0.95, max(0.05, gauge)),
+        "preferWeak": _switch(settings, "preferWeak"),
+        "autoApproach": _switch(settings, "autoApproach"),
+        "autoSell": _switch(settings, "autoSell"),
+        "keepLegendary": _switch(settings, "keepLegendary", _switch(retention, "keepLegendary")),
+        "keepLocked": _switch(settings, "keepLocked", _switch(retention, "keepLocked")),
+        "keepUnknown": _switch(settings, "keepUnknown", _switch(retention, "keepUnknown")),
+        "autoBait": _switch(settings, "autoBait"),
+        "autoMapRenewal": _switch(settings, "autoMapRenewal"),
+        "targetMapGroupId": _integer(settings, "targetMapGroupId", 0, 0, 10000),
+    }
+
+
+def load_fishing_settings(root: Path | None = None) -> dict[str, Any]:
+    return normalize_fishing_settings(
+        plugin_manager._read_json_object(_settings_path("fishing", root))
+    )
+
+
+def save_fishing_settings(settings: Mapping[str, Any], root: Path | None = None) -> dict[str, Any]:
+    normalized = normalize_fishing_settings(settings)
+    path = _settings_path("fishing", root)
+    existing = plugin_manager._read_json_object(path).get("Retention")
+    retention = existing if isinstance(existing, dict) else {}
+    stored = _native_keys(normalized)
+    stored["Retention"] = {
+        "KeepLegendary": stored.pop("KeepLegendary"),
+        "KeepLocked": stored.pop("KeepLocked"),
+        "KeepUnknown": stored.pop("KeepUnknown"),
+        "SizeLegendary": _switch(retention, "sizeLegendary"),
+        "SizeLocked": _switch(retention, "sizeLocked"),
+        "SizeRules": retention.get("SizeRules") or [],
+    }
+    _write_settings(path, stored)
+    return normalized
+
+
+def normalize_territory_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
+    int_max = 2**31 - 1
+    recipe = _setting(settings, "recipeId", 3)
+    return {
+        "mining": _switch(settings, "mining"),
+        "logging": _switch(settings, "logging"),
+        "minimumTreeStage": _integer(settings, "minimumTreeStage", 0, 0, int_max),
+        "farming": _switch(settings, "farming"),
+        "fixedCrop": _switch(settings, "fixedCrop", False),
+        "fixedSeedId": _integer(settings, "fixedSeedId", 0, 0, int_max),
+        "recipeId": min(recipe, int_max) if type(recipe) is int and recipe > 0 else 3,
+        "cooking": _switch(settings, "cooking", False),
+        "cookingBatch": _integer(settings, "cookingBatch", 100, 1, 1000),
+        "sellCookingBatches": _switch(settings, "sellCookingBatches"),
+        "sellCookingForPlanting": _switch(settings, "sellCookingForPlanting"),
+        "sellThreshold": _integer(settings, "sellThreshold", 9900, 100, 9900),
+        "intervalMs": _integer(settings, "intervalMs", 500, 100, 60000),
+        "plantingBudget": _integer(settings, "plantingBudget", 0, 0, 10000000),
+        "useVehicle": _switch(settings, "useVehicle"),
+        "dashRecovery": _switch(settings, "dashRecovery"),
+    }
+
+
+def load_territory_settings(root: Path | None = None) -> dict[str, Any]:
+    stored = plugin_manager._read_json_object(_settings_path("territory", root))
+    if (
+        stored.get("PlantingBudget") == 1400
+        and stored.get("PlantingBudgetDefaultsApplied") is not True
+    ):
+        stored["PlantingBudget"] = 0
+    return normalize_territory_settings(stored)
+
+
+def save_territory_settings(
+    settings: Mapping[str, Any], root: Path | None = None
+) -> dict[str, Any]:
+    normalized = normalize_territory_settings(settings)
+    path = _settings_path("territory", root)
+    existing = plugin_manager._read_json_object(path)
+    stored = _native_keys(normalized)
+    stored.update(
+        AutoSell=True,
+        CookingSaleBatch=_integer(existing, "cookingSaleBatch", 100, 1, 9900),
+        PlantingBudgetDefaultsApplied=True,
+    )
+    _write_settings(path, stored)
+    return normalized
+
+
+_LOAD_SETTINGS = {
+    "soul": load_soul_settings,
+    "lastnight": load_lastnight_settings,
+    "fishing": load_fishing_settings,
+    "territory": load_territory_settings,
+}
+
+
+def _check_ok_script_idle(feature_title: str) -> None:
+    from src.ui.shell import clone_flow, data
+    from src.utils import clone_desktop
+
+    controller = getattr(getattr(data.og(), "app", None), "start_controller", None)
+    if (
+        data.busy()
+        or getattr(controller, "starting", False) is True
+        or (not clone_desktop.in_clone() and clone_flow.busy_in_clone())
+    ):
+        if feature_title == FEATURE_TITLES["soul"]:
+            raise RuntimeError(SOUL_START_BLOCKED)
+        raise RuntimeError(f"当前已有日常/脚本任务正在运行，请先停止后再启动{feature_title}")
+
+
+@dataclass
+class _FeatureState:
+    status: dict[str, Any] = field(default_factory=dict)
+    settings: dict[str, Any] | None = None
+    running: bool = False
+    revision: int = 0
+
+    def update(self, event: dict[str, Any]) -> None:
+        if isinstance(event.get("status"), dict):
+            self.status = event["status"]
+        if isinstance(event.get("settings"), dict):
+            self.settings = event["settings"]
+        if isinstance(event.get("running"), bool):
+            self.running = event["running"]
+            self.revision += 1
+
+    def busy(self) -> bool:
+        return self.running or bool(
+            self.status.get("busyOp") or self.status.get("busy") or self.status.get("running")
+        )
+
+
+@dataclass
+class _PendingRequest:
+    response: Future[dict[str, Any]]
+    start_revision: int | None
 
 
 @dataclass
 class _Process:
     child: subprocess.Popen[str]
     ready: Future[dict[str, Any]] = field(default_factory=Future)
-    pending: dict[str, Future[dict[str, Any]]] = field(default_factory=dict)
+    pending: dict[str, _PendingRequest] = field(default_factory=dict)
     stopping: bool = False
 
     def alive(self) -> bool:
@@ -110,9 +320,8 @@ class SidecarClient:
         self._settings_lock = threading.Lock()
         self._shutdown_lock = threading.Lock()
         self._process: _Process | None = None
-        self._status: dict[str, Any] = {"state": "ready"}
-        self._settings = load_soul_settings(self.root)
-        self._running = False
+        self._features = {key: _FeatureState() for key in FEATURE_TITLES}
+        self._starting: str | None = None
         self._listeners: dict[object, dict[str, Callable | None]] = {}
         self.subscribe(on_status=on_status, on_log=on_log, on_exit=on_exit, on_error=on_error)
 
@@ -154,19 +363,46 @@ class SidecarClient:
             return self._process is not None and self._process.alive()
 
     def is_running_task(self) -> bool:
+        return self.active_feature() is not None
+
+    def is_feature_busy(self, feature: str) -> bool:
         with self._lock:
-            return self._running and self._process is not None and self._process.alive()
+            state = self._features.get(feature)
+            return feature == self._starting or (
+                state is not None
+                and self._process is not None
+                and self._process.alive()
+                and state.busy()
+            )
+
+    def active_feature(self) -> str | None:
+        with self._lock:
+            if self._starting is not None:
+                return self._starting
+            if self._process is not None and self._process.alive():
+                return next((key for key, state in self._features.items() if state.busy()), None)
+            return None
 
     def snapshot(self) -> dict[str, Any]:
         """Read cached state without sending a command or starting the sidecar."""
+        return self.feature_snapshot("soul")
+
+    def feature_snapshot(self, feature: str) -> dict[str, Any]:
+        """Read a feature's state and settings without starting the sidecar."""
         with self._lock:
+            state = self._features[feature]
             alive = self._process is not None and self._process.alive()
-            return {
-                "type": "soul.state",
-                "status": deepcopy(self._status) if alive else {"state": "ready"},
-                "settings": deepcopy(self._settings) if alive else load_soul_settings(self.root),
-                "running": alive and self._running,
-            }
+            status = deepcopy(state.status) if alive else {}
+            settings = deepcopy(state.settings) if alive else None
+            running = alive and state.running
+        if not status and feature in ("soul", "lastnight"):
+            status = {"state": "ready"}
+        return {
+            "type": f"{feature}.state",
+            "status": status,
+            "settings": settings if settings is not None else _LOAD_SETTINGS[feature](self.root),
+            "running": running,
+        }
 
     def _launch_command(self, entry: Path) -> list[str]:
         return [str(entry), "--serve", "--root", str(sidecar_data_root(self.root))]
@@ -194,8 +430,7 @@ class SidecarClient:
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
                 process = self._process = _Process(child)
-                self._running = False
-                self._status = {"state": "ready"}
+                self._features = {key: _FeatureState() for key in FEATURE_TITLES}
                 for name, read in (("stdout", self._read_stdout), ("stderr", self._read_stderr)):
                     threading.Thread(
                         target=read, args=(process,), name=f"sidecar-{name}", daemon=True
@@ -234,27 +469,41 @@ class SidecarClient:
 
     def _receive(self, process: _Process, event: dict[str, Any]) -> None:
         kind = event["type"]
-        state_event = kind in ("ready", "soul.status", "soul.state")
+        feature, _, part = kind.partition(".")
+        state_event = feature in self._features and part in ("status", "state")
         with self._lock:
             if self._process is not process:
                 return
             if state_event:
-                self._status = event.get("status", self._status)
-                self._settings = event.get("settings", self._settings)
-                self._running = event.get("running", self._running)
-            if kind == "ready" and not process.ready.done():
-                process.ready.set_result(event)
-            if kind == "ack" and event.get("cmd") == "soul.start":
-                # The server sends its final running=false after the start ack.
-                self._running = True
+                self._features[feature].update(event)
+            if kind == "ready":
+                self._features["soul"].update(event)
+                for key, state in self._features.items():
+                    if key != "soul" and isinstance(event.get(key), dict):
+                        state.update(event[key])
+                if not process.ready.done():
+                    process.ready.set_result(event)
             request_id = event.get("id")
             pending = process.pending.pop(request_id, None) if isinstance(request_id, str) else None
+            cmd = event.get("cmd")
+            if (
+                kind == "ack"
+                and isinstance(cmd, str)
+                and cmd in _START_COMMANDS
+                and event.get("ok") is True
+            ):
+                state = self._features[cmd.split(".")[0]]
+                # A fast connect or read may already have published its final status.
+                if pending is None or state.revision == pending.start_revision:
+                    state.running = True
             if pending is not None:
                 if kind == "error":
-                    pending.set_exception(RuntimeError(event.get("message") or "扩展引擎命令失败"))
+                    pending.response.set_exception(
+                        RuntimeError(event.get("message") or "扩展引擎命令失败")
+                    )
                 else:
-                    pending.set_result(event)
-        if state_event:
+                    pending.response.set_result(event)
+        if state_event or kind == "ready":
             self._emit("status", event)
         elif kind == "log":
             self._emit("log", str(event.get("level", "info")), str(event.get("message", "")))
@@ -266,15 +515,13 @@ class SidecarClient:
             was_current = self._process is process
             if was_current:
                 self._process = None
-                self._running = False
-                self._status = {"state": "ready"}
             with suppress(OSError):
                 process.child.stdin.close()
             error = RuntimeError("扩展引擎已退出")
             if not process.ready.done():
                 process.ready.set_exception(error)
             for request in process.pending.values():
-                request.set_exception(error)
+                request.response.set_exception(error)
             process.pending.clear()
         if was_current:
             if code != 0 and not process.stopping:
@@ -293,7 +540,10 @@ class SidecarClient:
                 raise RuntimeError("扩展引擎未运行")
             if process.stopping and cmd != "shutdown":
                 raise RuntimeError("扩展引擎正在关闭，请稍后重试")
-            process.pending[request_id] = pending
+            revision = (
+                self._features[cmd.split(".")[0]].revision if cmd in _START_COMMANDS else None
+            )
+            process.pending[request_id] = _PendingRequest(pending, revision)
             try:
                 process.child.stdin.write(line)
                 process.child.stdin.flush()
@@ -333,33 +583,124 @@ class SidecarClient:
             settings = save_soul_settings(worker_limit, chapter_candidates, self.root)
             if self.is_process_alive():
                 return self.send_command("soul.configure", settings, timeout)
-            with self._lock:
-                self._settings = settings
             return self.snapshot()
 
     def start_soul(self, resume: bool = True, timeout: float = 15.0) -> dict[str, Any]:
-        from src.ui.shell import clone_flow, data
-        from src.utils import clone_desktop
-
-        with task_start_lock:
-            controller = getattr(getattr(data.og(), "app", None), "start_controller", None)
-            if (
-                data.busy()
-                or getattr(controller, "starting", False) is True
-                or (not clone_desktop.in_clone() and clone_flow.busy_in_clone())
-            ):
-                raise RuntimeError(SOUL_START_BLOCKED)
-            self.ensure_started(timeout)
-            try:
-                return self.send_command("soul.start", {"resume": bool(resume)}, timeout)
-            except TimeoutError:
-                self.shutdown()
-                raise
+        return self._start_feature("soul.start", timeout, {"resume": bool(resume)})
 
     def pause_soul(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._stop_feature("soul.pause", timeout)
+
+    def _start_feature(
+        self, cmd: str, timeout: float, payload: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        feature = cmd.split(".")[0]
+        with task_start_lock:
+            _check_ok_script_idle(FEATURE_TITLES[feature])
+            active = self.active_feature() or active_feature()
+            if active is not None:
+                if active == feature == "soul":
+                    raise RuntimeError("魂之盘已在运行中")
+                raise RuntimeError(f"「{FEATURE_TITLES[active]}」正在运行，请先停止当前功能")
+            with self._lock:
+                self._starting = feature
+            try:
+                with self._settings_lock:
+                    self.ensure_started(timeout)
+                    try:
+                        return self.send_command(cmd, payload, timeout)
+                    except TimeoutError:
+                        self.shutdown()
+                        raise
+            finally:
+                with self._lock:
+                    self._starting = None
+
+    def _stop_feature(self, cmd: str, timeout: float) -> dict[str, Any]:
         if self.is_process_alive():
-            return self.send_command("soul.pause", timeout=timeout)
-        return {"type": "ack", "cmd": "soul.pause", "ok": True}
+            return self.send_command(cmd, timeout=timeout)
+        return {"type": "ack", "cmd": cmd, "ok": True}
+
+    def _get_feature_state(self, feature: str, timeout: float) -> dict[str, Any]:
+        if self.is_process_alive():
+            return self.send_command(f"{feature}.get_state", timeout=timeout)
+        return self.feature_snapshot(feature)
+
+    def _configure_feature(
+        self,
+        feature: str,
+        settings: Mapping[str, Any],
+        timeout: float,
+        normalize: Callable,
+        save: Callable,
+    ) -> dict[str, Any]:
+        with self._settings_lock:
+            if self.is_process_alive():
+                return self.send_command(
+                    f"{feature}.configure", {"settings": normalize(settings)}, timeout
+                )
+            save(settings, self.root)
+            return self.feature_snapshot(feature)
+
+    def get_lastnight_state(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._get_feature_state("lastnight", timeout)
+
+    def configure_lastnight(
+        self, settings: Mapping[str, Any], timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._configure_feature(
+            "lastnight", settings, timeout, normalize_lastnight_settings, save_lastnight_settings
+        )
+
+    def read_lastnight(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("lastnight.read", timeout)
+
+    def optimize_lastnight(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("lastnight.optimize", timeout)
+
+    def stop_lastnight(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._stop_feature("lastnight.stop", timeout)
+
+    def save_lastnight(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("lastnight.save", timeout)
+
+    def get_fishing_state(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._get_feature_state("fishing", timeout)
+
+    def configure_fishing(
+        self, settings: Mapping[str, Any], timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._configure_feature(
+            "fishing", settings, timeout, normalize_fishing_settings, save_fishing_settings
+        )
+
+    def connect_fishing(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("fishing.connect", timeout)
+
+    def start_fishing(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("fishing.start", timeout)
+
+    def stop_fishing(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._stop_feature("fishing.stop", timeout)
+
+    def get_territory_state(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._get_feature_state("territory", timeout)
+
+    def configure_territory(
+        self, settings: Mapping[str, Any], timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._configure_feature(
+            "territory", settings, timeout, normalize_territory_settings, save_territory_settings
+        )
+
+    def connect_territory(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("territory.connect", timeout)
+
+    def start_territory(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("territory.start", timeout)
+
+    def stop_territory(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._stop_feature("territory.stop", timeout)
 
     def shutdown(self, timeout: float = 5.0) -> None:
         with self._lock:
@@ -408,6 +749,20 @@ def get_sidecar_client(root: Path | None = None) -> SidecarClient:
 def is_busy() -> bool:
     with _clients_lock:
         return any(client.is_running_task() for client in _clients.values())
+
+
+def is_feature_busy(feature: str) -> bool:
+    with _clients_lock:
+        return any(client.is_feature_busy(feature) for client in _clients.values())
+
+
+def active_feature() -> str | None:
+    with _clients_lock:
+        for client in _clients.values():
+            feature = client.active_feature()
+            if feature is not None:
+                return feature
+        return None
 
 
 def stop_all_if_loaded(timeout: float = 5.0) -> None:

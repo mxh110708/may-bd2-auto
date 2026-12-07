@@ -4,7 +4,8 @@ using Dustweave.Soul;
 namespace MayBD2Sidecar;
 
 public sealed class SidecarServer(
-    TextReader input, TextWriter output, ISoulController soul, TimeSpan? shutdownTimeout = null)
+    TextReader input, TextWriter output, ISoulController soul, ILastNightController lastnight,
+    IFishingController fishing, ITerritoryController territory, TimeSpan? shutdownTimeout = null)
 {
     private readonly object outputLock = new();
     private readonly TimeSpan stopTimeout = shutdownTimeout ?? TimeSpan.FromSeconds(10);
@@ -12,6 +13,7 @@ public sealed class SidecarServer(
     private SoulStatus? lastStatus;
     private Task? activeRun;
     private Task runObserver = Task.CompletedTask;
+    private readonly Dictionary<string, Task> featureObservers = new(StringComparer.Ordinal);
 
     public async Task RunAsync()
     {
@@ -23,9 +25,15 @@ public sealed class SidecarServer(
             features = Program.Features,
             settings = soul.Settings,
             status = lastStatus,
-            running = soul.Running
+            running = soul.Running,
+            lastnight = FeatureState(lastnight),
+            fishing = FeatureState(fishing),
+            territory = FeatureState(territory)
         });
         soul.Changed += PublishStatus;
+        lastnight.Changed += PublishLastNight;
+        fishing.Changed += PublishFishing;
+        territory.Changed += PublishTerritory;
 
         bool shutdown = false;
         string? shutdownId = null;
@@ -71,15 +79,26 @@ public sealed class SidecarServer(
             try
             {
                 // StopAsync can do synchronous work before it returns a task.
-                await Task.WhenAll(Task.Run(StopControllerAsync), runObserver).WaitAsync(stopTimeout);
+                Task[] stops =
+                [
+                    Task.Run(StopControllerAsync),
+                    Task.Run(() => StopFeatureAsync("末日配装", lastnight.StopAsync)),
+                    Task.Run(() => StopFeatureAsync("自动钓鱼", fishing.StopAsync)),
+                    Task.Run(() => StopFeatureAsync("领地助手", territory.StopAsync)),
+                    runObserver
+                ];
+                await Task.WhenAll(stops.Concat(featureObservers.Values)).WaitAsync(stopTimeout);
             }
             catch (TimeoutException)
             {
-                Log("warn", "Timed out waiting for Soul to stop.");
+                Log("warn", "等待工具停止超时。");
             }
             finally
             {
                 soul.Changed -= PublishStatus;
+                lastnight.Changed -= PublishLastNight;
+                fishing.Changed -= PublishFishing;
+                territory.Changed -= PublishTerritory;
                 lock (outputLock)
                     eventsOpen = false;
             }
@@ -120,6 +139,8 @@ public sealed class SidecarServer(
                     SendError(id, "already_running", "魂之盘已在运行中");
                     break;
                 }
+                if (RejectIfAnotherFeatureIsActive("soul", id))
+                    break;
                 await runObserver;
                 activeRun = soul.StartAsync(resume);
                 Ack(id, cmd);
@@ -129,9 +150,156 @@ public sealed class SidecarServer(
                 soul.Pause();
                 Ack(id, cmd);
                 break;
+            case "lastnight.get_state":
+            case "lastnight.configure":
+                ReplyWithState(command, cmd, id, "lastnight", lastnight);
+                break;
+            case "lastnight.read":
+                BeginFeature("lastnight", cmd, id, lastnight.ReadAsync);
+                break;
+            case "lastnight.optimize":
+                BeginFeature("lastnight", cmd, id, lastnight.OptimizeAsync);
+                break;
+            case "lastnight.save":
+                BeginFeature("lastnight", cmd, id, lastnight.SaveAsync);
+                break;
+            case "lastnight.stop":
+                lastnight.Stop();
+                Ack(id, cmd);
+                break;
+            case "fishing.get_state":
+            case "fishing.configure":
+                ReplyWithState(command, cmd, id, "fishing", fishing);
+                break;
+            case "fishing.connect":
+                BeginFeature("fishing", cmd, id, fishing.ConnectAsync);
+                break;
+            case "fishing.start":
+                BeginFeature("fishing", cmd, id, fishing.StartAsync);
+                break;
+            case "fishing.stop":
+                fishing.Stop();
+                Ack(id, cmd);
+                break;
+            case "territory.get_state":
+            case "territory.configure":
+                ReplyWithState(command, cmd, id, "territory", territory);
+                break;
+            case "territory.connect":
+                BeginFeature("territory", cmd, id, territory.ConnectAsync);
+                break;
+            case "territory.start":
+                BeginFeature("territory", cmd, id, territory.StartAsync);
+                break;
+            case "territory.stop":
+                territory.Stop();
+                Ack(id, cmd);
+                break;
             default:
                 SendError(id, "invalid_command", $"Unknown command '{cmd}'.");
                 break;
+        }
+    }
+
+    private void ReplyWithState<TSettings, TStatus>(JsonElement command, string cmd, string? id, string feature,
+        ISidecarController<TSettings, TStatus> controller) where TSettings : class
+    {
+        if (cmd.EndsWith(".configure", StringComparison.Ordinal))
+        {
+            var values = command.TryGetProperty("settings", out var settings) ? settings : command;
+            if (values.ValueKind != JsonValueKind.Object)
+                throw new JsonException("settings 必须是 JSON 对象。");
+            controller.Configure(values.Deserialize<TSettings>(Program.JsonOptions)!);
+        }
+        Send(new { type = feature + ".state", id, settings = controller.Settings, status = controller.Status, running = controller.Running });
+    }
+
+    private static object FeatureState<TSettings, TStatus>(ISidecarController<TSettings, TStatus> controller) =>
+        new { settings = controller.Settings, status = controller.Status, running = controller.Running };
+
+    private void BeginFeature(string feature, string cmd, string? id, Func<Task> start)
+    {
+        if (RejectIfAnotherFeatureIsActive(feature, id))
+            return;
+        if (featureObservers.TryGetValue(feature, out var previous) && !previous.IsCompleted)
+        {
+            SendError(id, "already_running", $"「{FeatureLabel(feature)}」正在处理，请等待当前操作结束。");
+            return;
+        }
+
+        var task = start();
+        Ack(id, cmd);
+        featureObservers[feature] = ObserveFeatureAsync(task, id);
+    }
+
+    private async Task ObserveFeatureAsync(Task task, string? id)
+    {
+        try { await task; }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            lock (outputLock)
+            {
+                if (eventsOpen)
+                    SendError(id, "command_failed", error.Message);
+            }
+        }
+    }
+
+    private bool RejectIfAnotherFeatureIsActive(string requested, string? id)
+    {
+        if (ActiveFeatureName(requested) is not { } active)
+            return false;
+        SendError(id, "another_feature_running",
+            $"「{FeatureLabel(active)}」正在运行中，请先停止后再启动「{FeatureLabel(requested)}」");
+        return true;
+    }
+
+    private string? ActiveFeatureName(string requested)
+    {
+        if (requested != "soul" && soul.Running)
+            return "soul";
+        if (requested != "lastnight" && (lastnight.Running || lastnight.Status.BusyOp.Length > 0))
+            return "lastnight";
+        if (requested != "fishing" && (fishing.Running || fishing.Status.Busy))
+            return "fishing";
+        if (requested != "territory" && (territory.Running || territory.Status.Busy))
+            return "territory";
+        return null;
+    }
+
+    private static string FeatureLabel(string name) => name switch
+    {
+        "soul" => "魂之盘",
+        "lastnight" => "末日配装",
+        "fishing" => "自动钓鱼",
+        "territory" => "领地助手",
+        _ => name
+    };
+
+    private async Task StopFeatureAsync(string name, Func<Task> stop)
+    {
+        try { await stop(); }
+        catch (Exception error)
+        {
+            lock (outputLock)
+            {
+                if (eventsOpen)
+                    Log("warn", $"「{name}」停止失败。{error.Message}");
+            }
+        }
+    }
+
+    private void PublishLastNight(LastNightStatusDto status) => PublishFeature("lastnight", status, lastnight.Running);
+    private void PublishFishing(FishingStatusDto status) => PublishFeature("fishing", status, fishing.Running);
+    private void PublishTerritory(TerritoryStatusDto status) => PublishFeature("territory", status, territory.Running);
+
+    private void PublishFeature<TStatus>(string feature, TStatus status, bool running)
+    {
+        lock (outputLock)
+        {
+            if (eventsOpen)
+                Send(new { type = feature + ".status", status, running });
         }
     }
 

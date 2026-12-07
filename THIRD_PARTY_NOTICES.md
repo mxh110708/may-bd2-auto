@@ -18,7 +18,8 @@ and its notices.
 | LXGW WenKai Screen (霞鹜文楷) | `assets/fonts/` | SIL Open Font License 1.1, see `assets/fonts/OFL.txt` | https://github.com/lxgw/LxgwWenKai-Screen |
 | Lucide icons | `assets/ui/icons/` | ISC, see `assets/ui/icons/LICENSE` | https://github.com/lucide-icons/lucide |
 | ChildStream (clone-desktop viewer, adapted) | `tools/clone_desktop/` | MIT, see `tools/clone_desktop/LICENSE-childstream.txt` | https://github.com/mattxslv/childstream |
-| Dustweave | `tools/sidecar/` | MIT License, Copyright (c) 2026 MadestSamurai, see `tools/sidecar/LICENSE-dustweave-MIT.txt` | https://cnb.cool/dustweave/Dustweave |
+| Dustweave (Soul, LastNight, Fishing, Territory) | `tools/sidecar/` | MIT License, Copyright (c) 2026 MadestSamurai, see `tools/sidecar/LICENSE-dustweave-MIT.txt` | https://cnb.cool/dustweave/Dustweave |
+| HiGHS linear/MIP solver (bundled for LastNight) | `tools/sidecar/dustweave/third-party/highs/` | MIT License, Copyright (c) 2026 HiGHS, see `tools/sidecar/dustweave/third-party/highs/LICENSE.txt` | https://github.com/ERGO-Code/HiGHS |
 | Lucian UX/UI Prompt #438 ("Loading to done button", ported to Qt) | `src/ui/shell/progress_button.py` | MIT License (c) 2026 Seokwoooo | https://lucianlabs.dev/uxui-prompt/#438 |
 | Item icons | `assets/ui/items/` | Game art hosted by BD2DB; rights stay with the game's publisher, see `assets/ui/items/SOURCE.md` | https://browndust2-db.souseha.com/ |
 
@@ -51,8 +52,9 @@ and its notices.
 ## Optional .NET 8 Sidecar Dependencies
 
 The Dustweave sidecar uses SharpMonoInjector (vendored with its license in
-`tools/sidecar/dustweave/third-party/SharpMonoInjector/`), Lib.Harmony,
-Mono.Cecil, and Microsoft.CodeAnalysis.CSharp.
+`tools/sidecar/dustweave/third-party/SharpMonoInjector/`), HiGHS (MIT, vendored
+with its license in `tools/sidecar/dustweave/third-party/highs/`), Lib.Harmony
+(MIT), Mono.Cecil (MIT), and Microsoft.CodeAnalysis.CSharp (MIT).
 
 ## Game And Platform Materials
 

@@ -5,7 +5,7 @@ using Dustweave.Soul;
 
 namespace MayBD2Sidecar.Tests;
 
-public sealed class SidecarServerTests
+public sealed partial class SidecarServerTests
 {
     [Fact]
     public async Task PingRepliesAndEofStopsController()
@@ -65,7 +65,7 @@ public sealed class SidecarServerTests
         var controller = new FakeSoulController();
         var input = new CommandReader();
         var output = new EventWriter();
-        Task server = new SidecarServer(input, output, controller).RunAsync();
+        Task server = CreateServer(input, output, controller).RunAsync();
         try
         {
             await output.ReadAsync("ready");
@@ -151,7 +151,7 @@ public sealed class SidecarServerTests
         using var output = new StringWriter();
         try
         {
-            var server = new SidecarServer(input, output, controller, TimeSpan.FromMilliseconds(100));
+            var server = CreateServer(input, output, controller, TimeSpan.FromMilliseconds(100));
             await server.RunAsync().WaitAsync(TimeSpan.FromSeconds(5));
             var events = ReadEvents(output);
 
@@ -171,7 +171,7 @@ public sealed class SidecarServerTests
     {
         using var input = new StringReader(string.Join('\n', commands));
         using var output = new StringWriter();
-        await new SidecarServer(input, output, controller).RunAsync().WaitAsync(TimeSpan.FromSeconds(12));
+        await CreateServer(input, output, controller).RunAsync().WaitAsync(TimeSpan.FromSeconds(12));
         return ReadEvents(output);
     }
 

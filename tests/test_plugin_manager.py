@@ -67,6 +67,17 @@ class PluginManagerTest(unittest.TestCase):
         if parent.is_dir():
             self.assertFalse([path for path in parent.iterdir() if path.name.startswith(".")])
 
+    def test_dotnet_catalog_contains_the_four_native_tools(self):
+        self.assertEqual(
+            [
+                ("soul", "魂之盘", "sparkles"),
+                ("lastnight", "末日配装", "book-open"),
+                ("fishing", "自动钓鱼", "droplet"),
+                ("territory", "领地助手", "castle"),
+            ],
+            [(feature.key, feature.title, feature.icon) for feature in SPEC.features],
+        )
+
     def test_fresh_root(self):
         status = plugin_manager.inspect_plugin(PLUGIN_ID, self.root)
         self.assertEqual(SPEC, status.spec)
@@ -312,7 +323,9 @@ class PluginManagerTest(unittest.TestCase):
 
         # Uninstalled / disabled plugin makes zero HTTP requests.
         client = mock.Mock()
-        self.assertEqual([], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client))
+        self.assertEqual(
+            [], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client)
+        )
         client.get.assert_not_called()
 
         # Installed + disabled still makes zero HTTP requests.
@@ -326,7 +339,9 @@ class PluginManagerTest(unittest.TestCase):
         self.assertTrue(updated_status.auto_update)
         self.assertTrue(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
         plugin_manager.set_plugin_enabled(PLUGIN_ID, False, root=self.root)
-        self.assertEqual([], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client))
+        self.assertEqual(
+            [], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client)
+        )
         client.get.assert_not_called()
 
         # Enabled + older local version -> has_update=True.
@@ -345,7 +360,9 @@ class PluginManagerTest(unittest.TestCase):
 
         # Network error is swallowed cleanly.
         client.get.side_effect = RuntimeError("offline")
-        self.assertEqual([], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client))
+        self.assertEqual(
+            [], plugin_manager.check_enabled_plugin_updates(root=self.root, session=client)
+        )
 
         # Uninstall resets auto_update too.
         plugin_manager.uninstall_plugin(PLUGIN_ID, root=self.root)
@@ -405,9 +422,14 @@ class PluginNavigationTest(unittest.TestCase):
         from PySide6.QtCore import QObject
         from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
+        from src.ui.shell.fishing_page import FishingPage
         from src.ui.shell.install import LaterPages, Shell
+        from src.ui.shell.lastnight_page import LastNightPage
         from src.ui.shell.nav_history import History
         from src.ui.shell.sidebar import Sidebar
+        from src.ui.shell.soul_page import SoulPage
+        from src.ui.shell.territory_page import TerritoryPage
+        from src.utils import sidecar_client
 
         window = QMainWindow()
         self.addCleanup(window.deleteLater)
@@ -426,10 +448,22 @@ class PluginNavigationTest(unittest.TestCase):
         stack.currentChanged.connect(shell._on_page_changed)
         shell._on_page_changed(stack.currentIndex())
 
-        with mock.patch.object(plugin_manager, "active_features", return_value=list(SPEC.features)):
+        test_root = self.enterContext(tempfile.TemporaryDirectory())
+        with (
+            mock.patch.object(plugin_manager, "active_features", return_value=list(SPEC.features)),
+            mock.patch.dict(sidecar_client._clients, clear=True),
+            mock.patch.object(portable_updater, "app_root", return_value=Path(test_root)),
+        ):
             shell.sync_plugins()
             page = shell.pages["soul"]
             shell.sync_plugins()
+        for feature, page_type in zip(
+            SPEC.features, (SoulPage, LastNightPage, FishingPage, TerritoryPage), strict=True
+        ):
+            with self.subTest(feature=feature.key):
+                self.assertIsInstance(shell.pages[feature.key], page_type)
+                shell.navigate(feature.key)
+                self.assertIs(stack.currentWidget(), shell.pages[feature.key])
         self.assertIs(shell.pages["soul"], page)
         shell.navigate("soul")
         self.assertIs(stack.currentWidget(), page)
@@ -439,7 +473,7 @@ class PluginNavigationTest(unittest.TestCase):
         self.assertIs(stack.currentWidget(), shell.pages["plugins"])
         self.assertEqual("plugins", shell.sidebar._selected)
         self.assertEqual(["home"], shell.history.back)
-        self.assertNotIn("soul", shell.pages)
+        self.assertTrue(all(feature.key not in shell.pages for feature in SPEC.features))
         self.assertEqual(-1, stack.indexOf(page))
 
 

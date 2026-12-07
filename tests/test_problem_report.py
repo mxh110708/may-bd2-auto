@@ -205,10 +205,10 @@ class RecordTest(unittest.TestCase):
         [record] = self.saved()
         problem = record["problem"]
         self.assertEqual("一键购买全部收藏", problem["stage"])
-        self.assertIn("秒没有变化", problem["note"])
+        self.assertIn("秒无变化", problem["note"])
         self.assertEqual(["卖"], ran)
         self.assertIsNot(fired, task._frozen_watch)  # started over
-        self.assertTrue(any("买：" in w and "秒没有变化" in w for w in warnings))
+        self.assertTrue(any("买：" in w and "秒无变化" in w for w in warnings))
 
     def test_a_map_phase_failure_is_kept_before_going_home(self):
         from src.tasks.map_trade.models import NavigationResult, ScreenState

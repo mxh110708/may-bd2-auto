@@ -1,4 +1,4 @@
-"""Offscreen tests for the native plugin and Soul pages."""
+"""Offscreen tests for the native plugin pages."""
 
 from __future__ import annotations
 
@@ -17,7 +17,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget, QWidget
 
-from src.ui.shell import clone_flow, plugins_page, soul_page
+from src.ui.shell import (
+    clone_flow,
+    fishing_page,
+    lastnight_page,
+    plugins_page,
+    soul_page,
+    territory_page,
+)
 from src.ui.shell.sidebar import Sidebar
 from src.utils import plugin_manager, portable_updater, sidecar_client
 
@@ -73,9 +80,14 @@ class PluginPageTest(unittest.TestCase):
             mock.patch.object(sidecar_client.subprocess, "Popen") as popen,
         ):
             plugins = plugins_page.PluginsPage(root=self.root)
-            soul = soul_page.SoulPage(client)
             self.stack.addWidget(plugins)
-            self.stack.addWidget(soul)
+            for page_type in (
+                soul_page.SoulPage,
+                lastnight_page.LastNightPage,
+                fishing_page.FishingPage,
+                territory_page.TerritoryPage,
+            ):
+                self.stack.addWidget(page_type(client))
             self.app.processEvents()
         self.assertEqual([], flashes)
         popen.assert_not_called()
@@ -99,7 +111,10 @@ class PluginPageTest(unittest.TestCase):
         page.auto_update_toggle.click()
         self.assertTrue(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
         self.assertEqual("检查更新", page.online_button.text())
-        self.assertEqual(["soul"], [f.key for f in plugin_manager.active_features(self.root)])
+        self.assertEqual(
+            ["soul", "lastnight", "fishing", "territory"],
+            [f.key for f in plugin_manager.active_features(self.root)],
+        )
         self.assertEqual(2, changed.call_count)
 
         page.enabled_toggle.click()
@@ -241,19 +256,216 @@ class PluginPageTest(unittest.TestCase):
                 self.wait_for(lambda: not page._pending)
             self.assertEqual([mock.call(), mock.call(resume=False)], start.call_args_list)
 
-    def test_sidebar_soul_badge_tracks_busy_state(self):
+    def test_lastnight_page_edits_offline_and_renders_progress(self):
+        sidecar_client.save_lastnight_settings({"minutes": 37, "threads": 2}, self.root)
+        client = sidecar_client.SidecarClient(self.root)
+        with mock.patch.object(sidecar_client.subprocess, "Popen") as popen:
+            page = lastnight_page.LastNightPage(client, parent=self.stack)
+            self.stack.addWidget(page)
+            self.assertEqual("37", page.minutes.value())
+            self.assertEqual("尚无运行日志", page.log.placeholderText())
+            self.assertTrue(page.read_button.isEnabled())
+            self.assertFalse(page.optimize_button.isEnabled())
+            self.assertFalse(page.write_button.isEnabled())
+            page.minutes.button("15").click()
+            page.intensity.button("light").click()
+            page.save_button.click()
+            self.wait_for(lambda: page.settings_feedback.text() == "设置已保存")
+            self.assertEqual(
+                {"minutes": 15, "threads": 2, "intensity": "light"},
+                sidecar_client.load_lastnight_settings(self.root),
+            )
+            self.emit_status(
+                client,
+                "lastnight",
+                True,
+                {
+                    "state": "optimizing",
+                    "busyOp": "optimize",
+                    "message": "正在搜索前排配装…",
+                    "player": "旅人",
+                    "account": "账号一",
+                    "baselineDamage": 9200,
+                    "bestDamage": 12345,
+                    "supportBonusHundredths": 315,
+                    "evaluations": 156,
+                    "elapsedSeconds": 13,
+                    "frontlineCount": 4,
+                    "hasCapture": True,
+                },
+            )
+            self.wait_for(lambda: page.state.text() == "寻优中")
+            self.assertEqual("12,345", page.metrics["bestDamage"].text())
+            self.assertEqual("3.15%", page.metrics["supportBonusHundredths"].text())
+            self.assertEqual("账号一 / 旅人", page.metrics["player"].text())
+            self.assertIn("正在搜索前排配装", page.log.toPlainText())
+            self.assertTrue(page.stop_button.isEnabled())
+            self.emit_status(
+                client,
+                "lastnight",
+                False,
+                {
+                    "state": "done",
+                    "hasCapture": True,
+                    "hasResult": True,
+                    "canSave": True,
+                },
+            )
+            self.wait_for(page.write_button.isEnabled)
+            self.assertTrue(page.optimize_button.isEnabled())
+            self.assertFalse(page.stop_button.isEnabled())
+            page.close()
+            self.emit_status(client, "lastnight", True, {"state": "reading"})
+            self.app.processEvents()
+            self.assertEqual("已完成", page.state.text())
+            popen.assert_not_called()
+
+    def test_fishing_page_edits_offline_and_uses_map_options_from_status(self):
+        client = sidecar_client.SidecarClient(self.root)
+        with mock.patch.object(sidecar_client.subprocess, "Popen") as popen:
+            page = fishing_page.FishingPage(client, parent=self.stack)
+            self.stack.addWidget(page)
+            self.assertEqual("当前海域", page.target_map.currentText())
+            self.assertTrue(page.connect_button.isEnabled())
+            self.assertTrue(page.start_button.isEnabled())
+            self.emit_status(
+                client,
+                "fishing",
+                True,
+                {
+                    "connected": True,
+                    "running": True,
+                    "state": "Fighting",
+                    "scene": "测试海域",
+                    "catches": 10,
+                    "bagCount": 12,
+                    "bagCapacity": 40,
+                    "soldCount": 3,
+                    "reason": "瞄准弱点",
+                    "baitStatus": "增益生效中",
+                    "lastAction": "FightClick",
+                    "maps": [
+                        {"id": 7, "name": "近海", "unlocked": True},
+                        {"id": 8, "name": "外海", "unlocked": False},
+                    ],
+                },
+            )
+            self.wait_for(lambda: page.state.text() == "收线中")
+            self.assertEqual("12 / 40", page.metrics["bagCount"].text())
+            self.assertEqual("收线", page.metrics["lastAction"].text())
+            self.assertEqual(2, page.target_map.count())
+            self.assertTrue(page.stop_button.isEnabled())
+            self.assertFalse(page.start_button.isEnabled())
+            page.target_map.setCurrentIndex(1)
+            page.next_cast.button("500").click()
+            page.toggles["autoBait"].click()
+            page.save_button.click()
+            self.wait_for(lambda: page.settings_feedback.text() == "设置已保存")
+            stats = sidecar_client.load_fishing_settings(self.root)
+            self.assertEqual(7, stats["targetMapGroupId"])
+            self.assertEqual(500, stats["nextCastMilliseconds"])
+            self.assertFalse(stats["autoBait"])
+            self.emit_status(client, "fishing", False, {"error": "游戏连接已断开"})
+            self.wait_for(lambda: page.control_feedback.text() == "游戏连接已断开")
+            self.assertIn("[出错] 游戏连接已断开", page.log.toPlainText())
+            popen.assert_not_called()
+
+    def test_territory_page_edits_offline_and_uses_crop_options_from_status(self):
+        sidecar_client.save_territory_settings({"recipeId": 33}, self.root)
+        client = sidecar_client.SidecarClient(self.root)
+        with mock.patch.object(sidecar_client.subprocess, "Popen") as popen:
+            page = territory_page.TerritoryPage(client, parent=self.stack)
+            self.stack.addWidget(page)
+            self.assertEqual("编号 33", page.recipe.currentText())
+            self.assertTrue(page.seed.isHidden())
+            self.emit_status(
+                client,
+                "territory",
+                True,
+                {
+                    "connected": True,
+                    "running": True,
+                    "ready": True,
+                    "workPhase": "Harvesting",
+                    "workRemaining": 4,
+                    "trees": 3,
+                    "ores": 1,
+                    "mature": 8,
+                    "receivedItems": 80,
+                    "soldItems": 7,
+                    "saleCurrency": 250,
+                    "reason": "收获本批作物",
+                    "target": "小麦",
+                    "recipes": [{"id": 33, "name": "面包", "unlocked": True}],
+                    "seeds": [{"id": 715, "name": "小麦", "unlocked": True}],
+                },
+            )
+            self.wait_for(lambda: page.state.text() == "运行中")
+            self.assertEqual("面包", page.recipe.currentText())
+            self.assertEqual("收获 / 4", page.metrics["workPhase"].text())
+            self.assertEqual("3 / 1 / 8", page.metrics["resources"].text())
+            self.assertEqual("7 / 250", page.metrics["sales"].text())
+            self.assertTrue(page.stop_button.isEnabled())
+            page.crop_mode.button("fixed").click()
+            self.assertTrue(page.recipe.isHidden())
+            page.seed.setCurrentIndex(1)
+            page.planting_budget.button("5000").click()
+            page.toggles["cooking"].click()
+            self.assertFalse(page.recipe.isHidden())
+            page.save_button.click()
+            self.wait_for(lambda: page.settings_feedback.text() == "设置已保存")
+            stats = sidecar_client.load_territory_settings(self.root)
+            self.assertTrue(stats["fixedCrop"])
+            self.assertTrue(stats["cooking"])
+            self.assertEqual(715, stats["fixedSeedId"])
+            self.assertEqual(5000, stats["plantingBudget"])
+            popen.assert_not_called()
+        before = len(client._listeners)
+        page.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        self.assertEqual(before - 1, len(client._listeners))
+
+    def emit_status(self, client, feature, running, status):
+        event = {"type": f"{feature}.status", "running": running, "status": status}
+        sender = threading.Thread(target=client._emit, args=("status", event))
+        sender.start()
+        sender.join()
+
+    def test_live_buttons_run_commands_on_daemon_workers(self):
+        client = sidecar_client.SidecarClient(self.root)
+
+        def fail():
+            worker = threading.current_thread()
+            self.assertIsNot(worker, threading.main_thread())
+            self.assertTrue(worker.daemon)
+            raise RuntimeError("测试操作失败")
+
+        for page_type, method, button in (
+            (lastnight_page.LastNightPage, "read_lastnight", "read_button"),
+            (fishing_page.FishingPage, "start_fishing", "start_button"),
+            (territory_page.TerritoryPage, "connect_territory", "connect_button"),
+        ):
+            with self.subTest(method=method), mock.patch.object(client, method, side_effect=fail):
+                page = page_type(client, parent=self.stack)
+                self.stack.addWidget(page)
+                getattr(page, button).click()
+                self.wait_for(lambda: page.control_feedback.text() == "测试操作失败")
+
+    def test_sidebar_plugin_badges_track_each_feature(self):
         sidebar = Sidebar(self.window)
-        sidebar.sync_plugin_items([("soul", "魂之盘", "sparkles")])
-        item = sidebar.items["soul"]
+        features = plugin_manager.PLUGIN_CATALOG[PLUGIN_ID].features
+        sidebar.sync_plugin_items([(f.key, f.title, f.icon) for f in features])
         with (
-            mock.patch.object(sidecar_client, "is_busy", return_value=True) as busy,
+            mock.patch.object(sidecar_client, "is_feature_busy") as busy,
             mock.patch.object(clone_flow, "active_run", return_value=(None, None)),
         ):
-            sidebar._refresh_badges()
-            self.assertEqual(("", "run"), (item._badge, item._badge_kind))
-            busy.return_value = False
-            sidebar._refresh_badges()
-            self.assertEqual(("", ""), (item._badge, item._badge_kind))
+            for running in ("soul", "lastnight", "fishing", "territory", None):
+                busy.side_effect = lambda feature: feature == running
+                sidebar._refresh_badges()
+                self.assertEqual(
+                    {f.key: "run" if f.key == running else "" for f in features},
+                    {f.key: sidebar.items[f.key]._badge_kind for f in features},
+                )
 
 
 if __name__ == "__main__":

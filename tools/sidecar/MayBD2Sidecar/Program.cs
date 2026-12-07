@@ -13,7 +13,7 @@ internal static class Program
 {
     internal static string Version { get; } = typeof(Program).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
-    internal static IReadOnlyList<string> Features { get; } = Array.AsReadOnly(new[] { "soul" });
+    internal static IReadOnlyList<string> Features { get; } = Array.AsReadOnly(new[] { "soul", "lastnight", "fishing", "territory" });
     internal static JsonSerializerOptions JsonOptions { get; } = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -43,7 +43,7 @@ internal static class Program
                     !args[i + 1].StartsWith("--", StringComparison.Ordinal):
                     root = args[++i];
                     break;
-                case "--version" or "--soul-self-check" or "--serve" when mode is null:
+                case "--version" or "--soul-self-check" or "--self-check" or "--serve" when mode is null:
                     mode = args[i];
                     break;
                 default:
@@ -61,6 +61,19 @@ internal static class Program
                 var check = SoulSelfCheck.Run();
                 Console.WriteLine(JsonSerializer.Serialize(check, JsonOptions));
                 return check.Ok ? 0 : 1;
+            case "--self-check":
+                try
+                {
+                    var all = SidecarSelfCheck.Run();
+                    Console.WriteLine(JsonSerializer.Serialize(all, JsonOptions));
+                    return all.Ok ? 0 : 1;
+                }
+                catch (Exception error)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(
+                        new { type = "self_check", ok = false, message = error.Message }, JsonOptions));
+                    return 1;
+                }
             case "--serve":
                 var protocolOutput = Console.Out;
                 // The vendored session writes plain-text diagnostics via Console.WriteLine.
@@ -68,10 +81,11 @@ internal static class Program
                 try
                 {
                     root = Path.GetFullPath(root);
+                    AppDomain.CurrentDomain.SetData("BD2.LocalIpc.SuiteDataRoot.v1", root);
                     Environment.SetEnvironmentVariable("BD2_DAILY_DATA_ROOT", root);
                     SidecarSuiteComposition.Configure(DailySuiteOwner.Inherits(args));
-                    var controller = new SoulSessionController(root);
-                    await new SidecarServer(Console.In, protocolOutput, controller).RunAsync();
+                    await new SidecarServer(Console.In, protocolOutput, new SoulSessionController(root),
+                        new LastNightController(root), new FishingController(), new TerritoryController()).RunAsync();
                     return 0;
                 }
                 catch (Exception error)
@@ -137,7 +151,7 @@ internal static class Program
 
     private static int Usage()
     {
-        Console.Error.WriteLine("Usage: MayBD2Sidecar [--root <dir>] (--version | --soul-self-check | --serve)");
+        Console.Error.WriteLine("Usage: MayBD2Sidecar [--root <dir>] (--version | --soul-self-check | --self-check | --serve)");
         return 2;
     }
 }

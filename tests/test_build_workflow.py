@@ -317,7 +317,10 @@ class BuildWorkflowTest(unittest.TestCase):
             self.assertTrue(status.healthy)
             self.assertTrue(status.enabled)
             self.assertEqual("0.1.0", status.version)
-            self.assertEqual(["soul"], [f.key for f in plugin_manager.active_features(root=out)])
+            self.assertEqual(
+            ["soul", "lastnight", "fishing", "territory"],
+            [f.key for f in plugin_manager.active_features(root=out)],
+        )
 
     def test_release_notes_list_the_changes_since_the_previous_tag(self):
         notes = self._release_notes(

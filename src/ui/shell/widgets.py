@@ -56,8 +56,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src.ui.shell import icons, motion, theme
 from src.ui.i18n import ui_text
+from src.ui.shell import icons, motion, theme
 
 
 def t(text: str) -> str:
@@ -1525,6 +1525,17 @@ class Select(Button):
     def addItems(self, texts) -> None:
         for text in texts:
             self.addItem(text)
+
+    def set_options(self, items: Iterable[tuple[str, object]], current: object) -> None:
+        """Refresh the menu and its displayed value without emitting a user edit."""
+        options = list(items)
+        index = next((i for i, (_, value) in enumerate(options) if value == current), -1)
+        if options == self._items and index == self._index:
+            return
+        self._items = options
+        self._index = index
+        self.setText(self.currentText())
+        self.updateGeometry()
 
     def count(self) -> int:
         return len(self._items)

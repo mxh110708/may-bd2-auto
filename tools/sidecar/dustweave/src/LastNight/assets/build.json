@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "artifact": "dustweave-lastnight.dll",
+  "abi": 3,
+  "sharedAbi": 32,
+  "sha256": "6ee97842d4e202fc6e32b411f4356df4f38034dbddb0347bc1b0ed0599332dac",
+  "compiler": "g++.exe (Rev8, Built by MSYS2 project) 15.2.0",
+  "flags": [
+    "-std=c++17",
+    "-shared",
+    "-O3",
+    "-DNDEBUG",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-ffp-contract=off",
+    "-static"
+  ],
+  "sources": [
+    {
+      "path": "include/bd2arena_core.h",
+      "sha256": "fd50fa45081257414c818f09ba832f7dc2048a5c66fa63d83544fa59073618b8"
+    },
+    {
+      "path": "include/last_night.h",
+      "sha256": "a55ca141516748f491df525028afe75ae33f4ca04bb7b08a735f99567b099a05"
+    },
+    {
+      "path": "src/arena_effects.h",
+      "sha256": "f597073213911bc3e86f2eb89eace9c083e38751e3a0af9549837aace7677798"
+    },
+    {
+      "path": "src/arena_knockback.h",
+      "sha256": "0cb797f0b6436f5e70475a58c6e1ad66b104f444adf5af38dc1a4cc056115e85"
+    },
+    {
+      "path": "src/arena_random.h",
+      "sha256": "bfb093cfcf8d7fce59df4b501eda20da157bb318295f2246ee9f56c34b06c867"
+    },
+    {
+      "path": "src/arena_runtime.h",
+      "sha256": "1d5a9efc847ce1e46615815465072e2ef837797cf2a2470015546709b305f28b"
+    },
+    {
+      "path": "src/arena_scheduler.h",
+      "sha256": "9da3ccbd6a537e9de1e338e7b44653f608fa27433732ddc17818190deecf11c9"
+    },
+    {
+      "path": "src/bd2arena_core.cpp",
+      "sha256": "d016c7add385509d465ffe3ea3c9421e88cf893b5877c035059a8395c8e83b0a"
+    },
+    {
+      "path": "src/golden_decision_cache.h",
+      "sha256": "a293b6c774ea8961003be68c3ac63dc1ace57362440809269910166c8c1a1a67"
+    },
+    {
+      "path": "src/golden_scenario.cpp",
+      "sha256": "1965981177553047878b71a7643e71668a1b4e87a396628784d50f64fb27f703"
+    },
+    {
+      "path": "src/mirror_effect_buffer.h",
+      "sha256": "a971751c8ca75ffcd6f71a131303c99f191047fedc70e1ce8d459152deb20a1d"
+    },
+    {
+      "path": "src/mirror_scenario.cpp",
+      "sha256": "6b03002f6fdd95fa49cf059e2c5f6e6b4b022010ca0c14dde814cb9cb5fab001"
+    }
+  ],
+  "validation": "Required before exposure: mode numeric integration and scenario coverage. This receipt is build identity, not live-game acceptance."
+}

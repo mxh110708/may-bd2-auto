@@ -100,7 +100,7 @@ try {
         version  = $Version
         built_at = [DateTimeOffset]::UtcNow.ToString("o")
         entry    = "MayBD2Sidecar.exe"
-        features = @("soul")
+        features = @("soul", "lastnight", "fishing", "territory")
     }
     $manifestJson = ($manifest | ConvertTo-Json) + "`n"
     [IO.File]::WriteAllText((Join-Path $absOut "plugin_manifest.json"), $manifestJson, $utf8NoBom)
@@ -110,6 +110,7 @@ try {
     $executable = Join-Path $absOut $manifest.entry
     Invoke-Checked $executable @("--version")
     Invoke-Checked $executable @("--soul-self-check")
+    Invoke-Checked $executable @("--self-check")
     if (-not (Test-Path -LiteralPath $utilityHostPath -PathType Leaf)) {
         throw "Missing utility-host.json in the publish directory."
     }

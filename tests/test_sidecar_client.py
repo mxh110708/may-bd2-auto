@@ -28,14 +28,21 @@ stored = json.loads(settings_file.read_text(encoding='utf-8'))
 settings = dict(workerLimit=stored['WorkerLimit'], chapterCandidates=stored['ChapterCandidates'])
 status = dict(state='ready')
 running = False
+features = {
+    'lastnight': dict(status=dict(state='ready'), settings=dict(minutes=5), running=False),
+    'fishing': dict(status=dict(connected=False), settings=dict(castGauge=0.9), running=False),
+    'territory': dict(status=dict(connected=False), settings=dict(recipeId=3), running=False),
+}
 
 def send(kind, **fields):
     print(json.dumps(dict(type=kind, **fields), ensure_ascii=False), flush=True)
 
-send('ready', version='1.0.0', features=['soul'], status=status, settings=settings, running=running)
+send('ready', version='1.0.0', features=['soul', *features], status=status, settings=settings,
+     running=running, **features)
 for line in sys.stdin:
     request = json.loads(line)
     cmd, request_id = request['cmd'], request['id']
+    feature, _, action = cmd.partition('.')
     if cmd == 'ping':
         send('pong', id=request_id)
     elif cmd in ('soul.get_state', 'soul.configure'):
@@ -54,6 +61,26 @@ for line in sys.stdin:
         running = False
         send('ack', id=request_id, cmd=cmd, ok=True)
         send('soul.status', status=status, running=False)
+    elif feature in features:
+        state = features[feature]
+        if action in ('get_state', 'configure'):
+            if action == 'configure':
+                state['settings'] = request['settings']
+            send(feature + '.state', id=request_id, **state)
+        elif action in ('read', 'connect'):
+            busy_status = dict(busyOp='read') if action == 'read' else dict(busy=True)
+            send(feature + '.status', status=busy_status, running=False)
+            state['status'] = dict(hasCapture=True, state='ready') if action == 'read' else dict(
+                connected=True, busy=False)
+            send(feature + '.status', status=state['status'], running=False)
+            send('ack', id=request_id, cmd=cmd, ok=True)
+        elif action in ('start', 'optimize', 'save'):
+            state['running'] = True
+            send('ack', id=request_id, cmd=cmd, ok=True)
+        elif action == 'stop':
+            state.update(running=False, status=dict(state='stopped'))
+            send(feature + '.status', status=state['status'], running=False)
+            send('ack', id=request_id, cmd=cmd, ok=True)
     elif cmd == 'shutdown':
         send('ack', id=request_id, cmd=cmd, ok=True)
         break
@@ -116,6 +143,77 @@ class SidecarClientTest(unittest.TestCase):
                 [1000] * 5, sidecar_client.load_soul_settings(self.root)["chapterCandidates"]
             )
             sidecar_client.stop_all_if_loaded()
+            popen.assert_not_called()
+
+    def feature_path(self, feature):
+        return self.root / "configs" / "sidecar_data" / "tools" / feature / "settings.json"
+
+    def test_lastnight_settings_offline_use_the_dto_schema(self):
+        client = sidecar_client.SidecarClient(self.root)
+        settings = {"minutes": -5, "threads": 99, "intensity": "full"}
+        expected = {"minutes": 1, "threads": 32, "intensity": "full"}
+        with mock.patch.object(sidecar_client.subprocess, "Popen") as popen:
+            self.assertEqual(
+                {"minutes": 5, "threads": 0, "intensity": "balanced"},
+                sidecar_client.load_lastnight_settings(self.root),
+            )
+            self.assertEqual(expected, sidecar_client.normalize_lastnight_settings(settings))
+            self.assertEqual(expected, sidecar_client.save_lastnight_settings(settings, self.root))
+            self.assertEqual(expected, client.get_lastnight_state()["settings"])
+            self.assertEqual(expected, json.loads(self.feature_path("lastnight").read_text()))
+            self.assertTrue(client.stop_lastnight()["ok"])
+            popen.assert_not_called()
+
+    def test_fishing_settings_offline_preserve_native_retention_rules(self):
+        path = self.feature_path("fishing")
+        path.parent.mkdir(parents=True)
+        path.write_text('{"KeepLockedOnly": true}', encoding="utf-8")
+        self.assertFalse(sidecar_client.load_fishing_settings(self.root)["keepLegendary"])
+        retention = {
+            "KeepLocked": False,
+            "SizeLocked": False,
+            "SizeRules": [{"FishId": 1, "Mode": 2}],
+        }
+        path.write_text(json.dumps({"Retention": retention}), encoding="utf-8")
+        client = sidecar_client.SidecarClient(self.root)
+        settings = sidecar_client.load_fishing_settings(self.root)
+        self.assertFalse(settings["keepLocked"])
+        settings.update(nextCastMilliseconds=70000, castGauge=float("nan"), targetMapGroupId=-5)
+        with mock.patch.object(sidecar_client.subprocess, "Popen") as popen:
+            normalized = sidecar_client.normalize_fishing_settings(settings)
+            self.assertEqual(60000, normalized["nextCastMilliseconds"])
+            self.assertEqual(0.9, normalized["castGauge"])
+            self.assertEqual(0, normalized["targetMapGroupId"])
+            self.assertEqual(normalized, client.configure_fishing(settings)["settings"])
+            self.assertEqual(normalized, client.get_fishing_state()["settings"])
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(60000, stored["NextCastMilliseconds"])
+            self.assertNotIn("KeepLocked", stored)
+            for key, value in retention.items():
+                self.assertEqual(value, stored["Retention"][key])
+            self.assertTrue(client.stop_fishing()["ok"])
+            popen.assert_not_called()
+
+    def test_territory_settings_offline_preserve_native_batch_and_budget(self):
+        path = self.feature_path("territory")
+        path.parent.mkdir(parents=True)
+        path.write_text('{"PlantingBudget": 1400, "CookingSaleBatch": 250}', encoding="utf-8")
+        client = sidecar_client.SidecarClient(self.root)
+        settings = sidecar_client.load_territory_settings(self.root)
+        self.assertEqual(0, settings["plantingBudget"])
+        settings.update(plantingBudget=1400, sellThreshold=9999, intervalMs=55, recipeId=-5)
+        with mock.patch.object(sidecar_client.subprocess, "Popen") as popen:
+            normalized = sidecar_client.normalize_territory_settings(settings)
+            self.assertEqual(100, normalized["intervalMs"])
+            self.assertEqual(9900, normalized["sellThreshold"])
+            self.assertEqual(3, normalized["recipeId"])
+            self.assertEqual(normalized, client.configure_territory(settings)["settings"])
+            self.assertEqual(normalized, client.get_territory_state()["settings"])
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(1400, stored["PlantingBudget"])
+            self.assertEqual(250, stored["CookingSaleBatch"])
+            self.assertTrue(stored["PlantingBudgetDefaultsApplied"])
+            self.assertTrue(client.stop_territory()["ok"])
             popen.assert_not_called()
 
     def install_mock(self):
@@ -222,24 +320,135 @@ class SidecarClientTest(unittest.TestCase):
                     client.start_soul()
             ensure.assert_not_called()
 
-    def test_actions_refuse_start_and_resume_while_soul_runs(self):
+    def test_feature_states_acknowledgements_and_mutual_exclusion(self):
+        client = self.install_mock()
+        client.configure_soul(2, [1000] * 5)
+        observed_busy = []
+
+        def observe(event):
+            if event["type"].endswith(".status"):
+                feature = event["type"].split(".")[0]
+                observed_busy.append((feature, client.is_feature_busy(feature)))
+
+        client.subscribe(on_status=observe)
+        with (
+            mock.patch("src.ui.shell.data.busy", return_value=False),
+            mock.patch("src.ui.shell.data.og", return_value=None),
+            mock.patch("src.utils.clone_desktop.in_clone", return_value=False),
+            mock.patch("src.ui.shell.clone_flow.busy_in_clone", return_value=False),
+        ):
+            client.ensure_started()
+            self.assertEqual(5, client.feature_snapshot("lastnight")["settings"]["minutes"])
+            self.assertEqual(0.9, client.feature_snapshot("fishing")["settings"]["castGauge"])
+            self.assertEqual(3, client.feature_snapshot("territory")["settings"]["recipeId"])
+            for feature, settings, connect, start in (
+                ("lastnight", {"minutes": 15}, "read", "optimize"),
+                ("fishing", {"targetMapGroupId": 7}, "connect", "start"),
+                ("territory", {"recipeId": 9}, "connect", "start"),
+            ):
+                with self.subTest(feature=feature):
+                    configure = getattr(client, f"configure_{feature}")
+                    get_state = getattr(client, f"get_{feature}_state")
+                    self.assertEqual(f"{feature}.state", configure(settings)["type"])
+                    for key, value in settings.items():
+                        self.assertEqual(value, get_state()["settings"][key])
+                    self.assertEqual(
+                        f"{feature}.{connect}", getattr(client, f"{connect}_{feature}")()["cmd"]
+                    )
+                    self.assertTrue(client.feature_snapshot(feature)["status"])
+                    self.assertIsNone(sidecar_client.active_feature())
+                    self.assertEqual(
+                        f"{feature}.{start}", getattr(client, f"{start}_{feature}")()["cmd"]
+                    )
+                    self.assertTrue(sidecar_client.is_busy())
+                    self.assertTrue(client.is_running_task())
+                    self.assertTrue(sidecar_client.is_feature_busy(feature))
+                    self.assertEqual(feature, client.active_feature())
+                    self.assertEqual(feature, sidecar_client.active_feature())
+                    self.assertFalse(sidecar_client.is_feature_busy("soul"))
+                    with self.assertRaisesRegex(
+                        RuntimeError, sidecar_client.FEATURE_TITLES[feature]
+                    ):
+                        client.start_soul()
+                    getattr(client, f"stop_{feature}")()
+                    self.assertFalse(sidecar_client.is_busy())
+                    self.assertEqual("stopped", client.feature_snapshot(feature)["status"]["state"])
+            self.assertEqual("lastnight.save", client.save_lastnight()["cmd"])
+            self.assertEqual("lastnight", client.active_feature())
+            self.assertEqual("soul.state", client.snapshot()["type"])
+            client.shutdown()
+            self.assertIsNone(client.active_feature())
+        self.assertTrue(
+            all(
+                (feature, True) in observed_busy
+                for feature in (
+                    "lastnight",
+                    "fishing",
+                    "territory",
+                )
+            )
+        )
+
+    def test_all_live_commands_refuse_ok_script_work_before_startup(self):
+        client = sidecar_client.get_sidecar_client(self.root)
+        controller = SimpleNamespace(starting=False)
+        context = SimpleNamespace(app=SimpleNamespace(start_controller=controller))
+        with (
+            mock.patch.object(client, "ensure_started") as ensure,
+            mock.patch.object(client, "send_command") as send,
+            mock.patch("src.ui.shell.data.busy") as busy,
+            mock.patch("src.ui.shell.data.og", return_value=context),
+            mock.patch("src.utils.clone_desktop.in_clone", return_value=False) as in_clone,
+            mock.patch("src.ui.shell.clone_flow.busy_in_clone") as clone_busy,
+        ):
+            commands = (
+                client.start_soul,
+                client.read_lastnight,
+                client.optimize_lastnight,
+                client.save_lastnight,
+                client.connect_fishing,
+                client.start_fishing,
+                client.connect_territory,
+                client.start_territory,
+            )
+            for operation in commands:
+                for blocker in ("busy", "starting", "clone"):
+                    with self.subTest(operation=operation.__name__, blocker=blocker):
+                        busy.return_value = blocker == "busy"
+                        controller.starting = blocker == "starting"
+                        clone_busy.return_value = blocker == "clone"
+                        with self.assertRaisesRegex(RuntimeError, "日常/脚本任务正在运行"):
+                            operation()
+            ensure.assert_not_called()
+            send.assert_not_called()
+            in_clone.return_value = True
+            client.connect_territory()
+            send.assert_called_once_with("territory.connect", None, 15.0)
+
+    def test_actions_refuse_start_and_resume_for_each_active_feature(self):
         from src.ui.shell import actions
 
         with (
             mock.patch.object(actions.data, "busy", return_value=False),
             mock.patch.object(sidecar_client, "is_busy", return_value=True),
+            mock.patch.object(sidecar_client, "active_feature") as active,
             mock.patch.object(actions, "_warn") as warn,
             mock.patch.object(actions, "show_minimized_game") as show,
         ):
             window = object()
             self.assertFalse(actions.can_start())
-            for enabled in (False, True):
-                task = SimpleNamespace(
-                    name="每日跑商", enabled=enabled, paused=enabled, unpause=mock.Mock()
-                )
-                self.assertFalse(actions.start(task, window))
-                warn.assert_called_with(window, "「魂之盘」正在运行，请先暂停后再启动其他任务")
-                task.unpause.assert_not_called()
+            for feature, title in sidecar_client.FEATURE_TITLES.items():
+                active.return_value = feature
+                for enabled in (False, True):
+                    with self.subTest(feature=feature, enabled=enabled):
+                        task = SimpleNamespace(
+                            name="每日跑商", enabled=enabled, paused=enabled, unpause=mock.Mock()
+                        )
+                        self.assertFalse(actions.start(task, window))
+                        warn.assert_called_with(
+                            window, f"「{title}」正在运行，请先停止后再启动其他任务"
+                        )
+                        task.unpause.assert_not_called()
             show.assert_not_called()
 
 

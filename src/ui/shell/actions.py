@@ -31,13 +31,18 @@ def _sidecar_busy() -> bool:
     try:
         return sidecar_client.is_busy()
     except Exception as exc:
-        logger.error("could not check Soul status", exc)
+        logger.error("could not check sidecar status", exc)
         return False
 
 
-def _refuse_while_soul_runs(window) -> bool:
-    logger.info("start refused: Soul is running or starting")
-    _warn(window, "「魂之盘」正在运行，请先暂停后再启动其他任务")
+def _refuse_while_sidecar_runs(window) -> bool:
+    feature = sidecar_client.active_feature()
+    logger.info(f"start refused: task start is busy ({feature})")
+    if feature is None:
+        _warn(window, "正在启动任务，请稍后重试")
+    else:
+        name = data.tr(sidecar_client.FEATURE_TITLES[feature])
+        _warn(window, data.tr("「{name}」正在运行，请先停止后再启动其他任务").format(name=name))
     return False
 
 
@@ -46,7 +51,11 @@ def can_start() -> bool:
 
 
 def start(
-    task, window=None, run_mode: str | None = None, by_player: bool | None = None, here: bool = False
+    task,
+    window=None,
+    run_mode: str | None = None,
+    by_player: bool | None = None,
+    here: bool = False,
 ) -> bool:
     """Start ``task``; a batch can be asked to run only what is left.
 
@@ -60,14 +69,14 @@ def start(
         return False
     logger.info(f"start pressed: {getattr(task, 'name', task)} (mode {run_mode or '-'})")
     if sidecar_client.task_start_lock.locked() or _sidecar_busy():
-        return _refuse_while_soul_runs(window)
+        return _refuse_while_sidecar_runs(window)
     if task.enabled and task.paused:
         show_minimized_game(_shows_game(window, by_player))
         if not sidecar_client.task_start_lock.acquire(blocking=False):
-            return _refuse_while_soul_runs(window)
+            return _refuse_while_sidecar_runs(window)
         try:
             if _sidecar_busy():
-                return _refuse_while_soul_runs(window)
+                return _refuse_while_sidecar_runs(window)
             task.unpause()
         finally:
             sidecar_client.task_start_lock.release()
@@ -135,10 +144,10 @@ def start(
     # until the start times out (推剧情 2026-12-06).
     show_minimized_game(_shows_game(window, by_player))
     if not sidecar_client.task_start_lock.acquire(blocking=False):
-        return _refuse_while_soul_runs(window)
+        return _refuse_while_sidecar_runs(window)
     try:
         if _sidecar_busy():
-            return _refuse_while_soul_runs(window)
+            return _refuse_while_sidecar_runs(window)
         data.og().app.start_controller.start(task)
     except Exception as exc:
         logger.error(f"start {task.name} failed", exc)
@@ -200,7 +209,9 @@ def show_minimized_game(pressed: bool = False, sleep=None) -> str:
             _set_foreground_attached(hwnd)
             logger.info("start: the game minimized itself again (full screen), brought to front")
             return "front"
-        logger.warning("start: the game is minimized and stays so (full screen?); the start may time out")
+        logger.warning(
+            "start: the game is minimized and stays so (full screen?); the start may time out"
+        )
         return "still"
     except Exception as exc:  # never let this block a start
         logger.error(f"show minimized game failed: {exc}")

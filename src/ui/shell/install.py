@@ -222,13 +222,21 @@ class Shell(QObject):
         return PluginsPage(on_plugins_changed=self.sync_plugins, parent=self.window.stackedWidget)
 
     def _make_plugin_page(self, feature: plugin_manager.PluginFeature) -> QWidget:
+        from src.ui.shell.fishing_page import FishingPage
+        from src.ui.shell.lastnight_page import LastNightPage
         from src.ui.shell.page import Page
+        from src.ui.shell.soul_page import SoulPage
+        from src.ui.shell.territory_page import TerritoryPage
 
         stack = self.window.stackedWidget
-        if feature.key == "soul":
-            from src.ui.shell.soul_page import SoulPage
-
-            return SoulPage(parent=stack)
+        page_type = {
+            "soul": SoulPage,
+            "lastnight": LastNightPage,
+            "fishing": FishingPage,
+            "territory": TerritoryPage,
+        }.get(feature.key)
+        if page_type is not None:
+            return page_type(parent=stack)
         return Page(f"shellPlugin_{feature.key}", feature.title, parent=stack)
 
     def sync_plugins(self) -> None:
@@ -296,8 +304,14 @@ class Shell(QObject):
     def _on_hotkey(self, action: str) -> None:
         from src.ui.shell import clone_flow, hotkeys
 
-        if not data.busy() and clone_flow.remote_task() is not None and not clone_flow.front_is_ours():
-            logger.info(f"hotkey {action}: the run is in the 桌面分身 and another app is in front, ignored")
+        if (
+            not data.busy()
+            and clone_flow.remote_task() is not None
+            and not clone_flow.front_is_ours()
+        ):
+            logger.info(
+                f"hotkey {action}: the run is in the 桌面分身 and another app is in front, ignored"
+            )
             return
         home = self.pages["home"]
         if action == hotkeys.PAUSE:

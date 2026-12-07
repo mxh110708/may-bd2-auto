@@ -565,17 +565,11 @@ class Sidebar(QWidget):
         self.footer.refresh()
 
     def _refresh_badges(self) -> None:
-        if "soul" in self.items:
-            try:
-                from src.utils import sidecar_client
+        from src.utils import sidecar_client
 
-                running = sidecar_client.is_busy()
-            except Exception:
-                running = False
-            if running:
-                self.items["soul"].set_badge("", "run")
-            else:
-                self.items["soul"].set_badge("")
+        for key in ("soul", "lastnight", "fishing", "territory"):
+            if key in self.items:
+                self.items[key].set_badge("", "run" if sidecar_client.is_feature_busy(key) else "")
         report, current = clone_flow.active_run()
         for key, batch_name in (("daily", data.DAILY_BATCH),):
             batch = data.task_by_name(batch_name)

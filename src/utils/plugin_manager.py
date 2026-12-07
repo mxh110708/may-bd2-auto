@@ -81,12 +81,29 @@ PLUGIN_CATALOG: dict[str, PluginSpec] = {
     DOTNET_SIDECAR_ID: PluginSpec(
         id=DOTNET_SIDECAR_ID,
         name="增强扩展引擎 (.NET 8 Sidecar)",
-        summary="独立自包含 .NET 8 扩展引擎，按需启用魂之盘等高级扩展功能。",
+        summary="独立自包含 .NET 8 扩展引擎，按需启用魂之盘、末日配装、自动钓鱼与领地助手。",
         asset_name="may-bd2-auto-sidecar-win64.zip",
         sha256_asset_name="may-bd2-auto-sidecar-win64.zip.sha256",
         entry_rel="MayBD2Sidecar.exe",
         manifest_rel="plugin_manifest.json",
-        features=(PluginFeature("soul", "魂之盘", "sparkles", "魂之盘 5 关自动决策与战斗辅助"),),
+        features=(
+            PluginFeature("soul", "魂之盘", "sparkles", "魂之盘 5 关自动决策与战斗辅助"),
+            PluginFeature(
+                "lastnight",
+                "末日配装",
+                "book-open",
+                "读取末日之书角色与装备，离线寻优配装并一键回写",
+            ),
+            PluginFeature(
+                "fishing", "自动钓鱼", "droplet", "自动抛竿、收线判弱、用饵、售鱼与到期换图"
+            ),
+            PluginFeature(
+                "territory",
+                "领地助手",
+                "castle",
+                "自动采矿、砍树、按配方或固定作物种植、料理与余量售卖",
+            ),
+        ),
         risk_notice=(
             "仅当你手动启动插件功能时，此可选插件才会向游戏进程注入本地 .NET 8 助手。"
             "插件闲置期间，日常任务保持 100% 纯视觉、零注入。"
@@ -421,7 +438,10 @@ def check_enabled_plugin_updates(
         return []
 
     settings = cfg if cfg is not None else portable_updater.load_updater_config(root)
-    repo = str(settings.get("repo") or portable_updater.DEFAULT_REPO).strip() or portable_updater.DEFAULT_REPO
+    repo = (
+        str(settings.get("repo") or portable_updater.DEFAULT_REPO).strip()
+        or portable_updater.DEFAULT_REPO
+    )
     proxy_url, _ = portable_updater.resolve_proxy(settings)
     state = load_plugin_state(root)
     results: list[PluginUpdateInfo] = []
