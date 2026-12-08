@@ -24,14 +24,16 @@ import shutil
 import threading
 import time
 from collections import deque
+from collections.abc import Sequence
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
+from uuid import uuid4
 
 from ok import Logger
 from ok.util.file import get_relative_path
 
-from src.utils import image_io
+from src.utils import image_io, unified_log
 from src.utils.game_day import GAME_TZ
 from src.utils.plain_text import DIAGNOSTIC_PREFIX, plain
 
@@ -122,6 +124,8 @@ class _Ring(logging.Handler):
         self._seq = 0
 
     def emit(self, record):
+        if record.levelno < logging.INFO:
+            return
         try:
             message = record.getMessage()
         except Exception:
@@ -138,6 +142,21 @@ class _Ring(logging.Handler):
             return
         self._seq += 1
         self.lines.append((self._seq, record.created, record.levelno, record.thread, message))
+        executor = _live_executor()
+        task = getattr(executor, "current_task", None)
+        label = _task_name(task) or (_current or {}).get("label", "")
+        vision = task is not None or bool(label) or record.name == "src.tasks" or record.name.startswith("src.tasks.")
+        unified_log.emit(
+            plain(scrub(cleaned)), level=record.levelno, at=record.created,
+            source=label or (record.name.rsplit(".", 1)[-1] if vision else "系统"),
+            category="vision" if vision else "system",
+        )
+
+
+def _live_executor():
+    from ok import og
+
+    return getattr(og, "executor", None)
 
 
 def _whole_add(at: float, level: int, message: str, thread: int | None = None) -> None:
@@ -164,19 +183,24 @@ def install_log_ring() -> None:
 
 
 def _attach() -> None:
-    """Put the ring back on the "ok" logger: ok-script's config_logger replaces
-    the logger's handlers when the app starts, which dropped it (Leo's 4K
-    test, 10-09: the summary had no 最后 line)."""
+    """Keep the ring attached after ok-script reconfigures its logger."""
     if _ring is None:
         return
-    log = logging.getLogger("ok")
-    if _ring not in log.handlers:
-        log.addHandler(_ring)
+    for logger_name in ("ok", "src"):
+        log = logging.getLogger(logger_name)
+        if logger_name == "src" and log.level == logging.NOTSET:
+            log.setLevel(logging.INFO)
+        for handler in log.handlers[:]:
+            if isinstance(handler, _Ring) and handler is not _ring:
+                log.removeHandler(handler)
+        if _ring not in log.handlers:
+            log.addHandler(_ring)
 
 
 def _clean(message: str) -> str:
     """'BaseBD2Task:每周跑图：开始' -> '每周跑图：开始'; the first line only."""
-    text = str(message or "").strip().splitlines()[0] if message else ""
+    lines = str(message or "").strip().splitlines()
+    text = lines[0] if lines else ""
     head, sep, rest = text.partition(":")
     if sep and head and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", head):
         text = rest
@@ -758,22 +782,73 @@ def _prune() -> None:
         shutil.rmtree(old, ignore_errors=True)
 
 
-def _write(record: dict, whole=()) -> str | None:
+def _write(record: dict, whole=(), *, external: bool = False) -> str | None:
     try:
         folder = root() / _day_key(record["finished"])
         folder.mkdir(parents=True, exist_ok=True)
-        path = folder / f"{_stamp(record['finished'])}.json"
+        stamp = _stamp(record["finished"])
+        if external:
+            stamp = f"{stamp}-{uuid4().hex}"
+        path = folder / f"{stamp}.json"
         text = full_log_text(whole) if whole else ""
-        if text:
-            log = path.with_name(f"{path.stem}-log.txt")
+        if text or external:
+            log = path.with_suffix(".log") if external else path.with_name(f"{path.stem}-log.txt")
             log.write_text(text + "\n", encoding="utf-8")
             record["log_file"] = log.name
+            if external:
+                record["full_log"] = log.name
         path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
         _prune()
         return str(path)
     except Exception as exc:
         logger.error(f"save problem report failed: {exc}")
         return None
+
+
+def record_external_run(
+    label: str,
+    ended: str,
+    *,
+    reason: str = "",
+    logs: Sequence[tuple[float, int, str]] = (),
+    steps: Sequence[tuple[float, str]] = (),
+    reads: Sequence[tuple[float, str, str]] = (),
+    started: float | None = None,
+    finished: float | None = None,
+) -> Path | None:
+    """Save the same feedback record for a plugin operation as for a visual run."""
+    finished = time.time() if finished is None else finished
+    started = finished if started is None else started
+    label = plain(scrub(label))
+    reason = plain(scrub(reason))[:NOTE_CHARS]
+    env = environment(_live_executor())
+    whole = [(at, level, scrub(text)) for at, level, text in logs[-FULL_LOG_LINES:]]
+    step_rows = [
+        {"at": at, "task": label, "text": plain(scrub(text))[:READ_CHARS]}
+        for at, text in steps[-STEP_LINES:]
+    ]
+    read_rows = [
+        {"at": at, "key": plain(scrub(key)), "text": plain(scrub(text))[:READ_CHARS]}
+        for at, key, text in reads[-READ_LINES:]
+    ]
+    clean_logs = [(at, level, plain(_clean(text))) for at, level, text in whole]
+    log_rows = [
+        {"at": item["at"], "level": item["level"], "text": item["text"][:NOTE_CHARS], "count": item["count"]}
+        for item in fold([line for line in clean_logs if line[2]])[-PROBLEM_LOG_LINES:]
+    ]
+    problem = None
+    if ended in (*PROBLEM_ENDS, SETUP):
+        problem = {
+            "at": finished, "how": {STOPPED: "stop", ERROR: "error"}.get(ended, "fail"),
+            "task": label, "stage": step_rows[-1]["text"] if step_rows else "",
+            "note": reason, "env": env, "steps": step_rows, "reads": read_rows, "logs": log_rows,
+        }
+    record = {
+        "version": 1, "label": label, "ended": ended, "started": started, "finished": finished,
+        "env": env, "problem": problem, "steps": step_rows, "reads": read_rows, "logs": log_rows,
+    }
+    saved = _write(record, whole, external=True)
+    return Path(saved) if saved else None
 
 
 # The same problem again within this many seconds updates the last record
@@ -1268,12 +1343,12 @@ def env_of(record: dict) -> dict:
 
 def reads_of(record: dict) -> list[dict]:
     """What each check read just before the problem (none for a run that went fine)."""
-    return list((record.get("problem") or {}).get("reads") or [])
+    return list((record.get("problem") or {}).get("reads") or record.get("reads") or [])
 
 
 def steps_of(record: dict) -> list[dict]:
     """The steps the run went through before the problem, oldest first."""
-    return list((record.get("problem") or {}).get("steps") or [])
+    return list((record.get("problem") or {}).get("steps") or record.get("steps") or [])
 
 
 def logs_of(record: dict) -> list[dict]:

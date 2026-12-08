@@ -68,6 +68,9 @@ jobs:
             tests.test_territory_defense `
             tests.test_skill_practice `
             tests.test_stage2_refactor `
+            tests.test_redemption_tower_count `
+            tests.test_minimized_guard `
+            tests.test_unified_log_and_feedback `
             tests.test_app_font `
             tests.test_ui_design_language `
             tests.test_translations `

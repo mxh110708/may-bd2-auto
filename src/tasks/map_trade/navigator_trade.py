@@ -119,6 +119,9 @@ BARGAIN_UPGRADE_MESSAGE = "砍价技能可以升星了，请先在游戏里手�
 # resources); today's popup only shows the field currency icon and its cost.
 BARGAIN_PAID_WORDS = ("钻石", "付费", "鸡尾酒")
 BARGAIN_PAID_MESSAGE = "砍价弹窗提到付费货币，为了不花钱没有按砍价"
+BARGAIN_PILLS_MESSAGE = "砍价所需天赋特效药不足，已停止练习"
+BARGAIN_PURCHASE_HINTS = ("是否购买", "购买天赋")
+BARGAIN_SHORTAGE_HINTS = ("特效药不足", "道具不足", "材料不足")
 # 循环砍价 trains the skill up to 传说 (Leo 2026-10-11: the best buying
 # discount comes at 传说); once the 砍价 card reads 传说 it stops pressing.
 BARGAIN_LEGEND_RANK = "传说"
@@ -212,7 +215,13 @@ class TradeNavigationMixin:
         self.task.operate_click(*BARGAIN_POINT, after_sleep=0.0)
 
         bargain_tip = "使用砍价技能后可享受商店折扣价"
-        tip = self._wait_for_bargain_tip(bargain_tip)
+        guard_practice = refuse_paid and stop_at_legend
+        tip = (
+            self._wait_for_bargain_tip(bargain_tip, guard_practice=True)
+            if guard_practice else self._wait_for_bargain_tip(bargain_tip)
+        )
+        if tip in (BARGAIN_PAID_MESSAGE, BARGAIN_PILLS_MESSAGE):
+            return NavigationResult(False, ScreenState.MERCHANT_DIALOG, tip)
         if tip == "upgrade":
             return NavigationResult(False, self.classify(), BARGAIN_UPGRADE_MESSAGE)
         if tip != "tip":
@@ -221,7 +230,14 @@ class TradeNavigationMixin:
             return NavigationResult(False, self.classify(), BARGAIN_PAID_MESSAGE)
         self.task.operate_click(*BARGAIN_CONFIRM_POINT, after_sleep=0.0)
         self.bargain_popup_stayed = False
-        if not self._wait_for_bargain_shop_confirmation():
+        self.bargain_practice_block = ""
+        confirmed = (
+            self._wait_for_bargain_shop_confirmation(guard_practice=True)
+            if guard_practice else self._wait_for_bargain_shop_confirmation()
+        )
+        if not confirmed:
+            if self.bargain_practice_block:
+                return NavigationResult(False, ScreenState.MERCHANT_DIALOG, self.bargain_practice_block)
             if getattr(self, "bargain_popup_stayed", False):
                 return NavigationResult(False, self.classify(), BARGAIN_POPUP_STAYED_MESSAGE)
             return NavigationResult(
@@ -276,6 +292,14 @@ class TradeNavigationMixin:
         popup = normalize_text(self.vision.simplify(popup))
         return any(word in popup for word in BARGAIN_PAID_WORDS)
 
+    def _bargain_practice_block_reason(self, text: str) -> str:
+        text = normalize_text(self.vision.simplify(text))
+        if any(word in text for word in (*BARGAIN_PAID_WORDS, *BARGAIN_PURCHASE_HINTS)):
+            return BARGAIN_PAID_MESSAGE
+        if any(word in text for word in BARGAIN_SHORTAGE_HINTS):
+            return BARGAIN_PILLS_MESSAGE
+        return ""
+
     def _enter_q_sp6_shop(
         self,
         timeout: float,
@@ -300,7 +324,9 @@ class TradeNavigationMixin:
         self._status("商店进入", "成功，已点击商人互动按钮")
         return True
 
-    def _wait_for_bargain_tip(self, bargain_tip: str, timeout: float = 10.0) -> str:
+    def _wait_for_bargain_tip(
+        self, bargain_tip: str, timeout: float = 10.0, *, guard_practice: bool = False,
+    ) -> str:
         """tip / upgrade / none after pressing the 砍价 card.
 
         Once the skill has enough experience the game refuses to bargain, the
@@ -318,6 +344,10 @@ class TradeNavigationMixin:
             )
             self.bargain_popup_text = text or ""
             normalized = normalize_text(text)
+            if guard_practice:
+                blocked = self._bargain_practice_block_reason(text)
+                if blocked:
+                    return blocked
             # Two cues, either one: the long tip sentence, or the popup's own
             # 「砍价成功率」 (循环砍价 player 2026-12-05: one misread character
             # in the 14-character sentence ended the whole loop).
@@ -956,6 +986,7 @@ class TradeNavigationMixin:
         timeout: float | None = None,
         *,
         reclick_plain_option: bool = False,
+        guard_practice: bool = False,
     ) -> bool:
         """Wait until the discounted shop page is confirmed by stable OCR.
 
@@ -987,6 +1018,10 @@ class TradeNavigationMixin:
             last_text = text or last_text
             normalized = normalize_text(self.vision.simplify(text))
             popup_present = popup_marker in normalized
+            if guard_practice and (not matched or popup_present):
+                self.bargain_practice_block = self._bargain_practice_block_reason(text)
+                if self.bargain_practice_block:
+                    return False
             if matched and not popup_present:
                 consecutive_hits += 1
                 self._note_progress()

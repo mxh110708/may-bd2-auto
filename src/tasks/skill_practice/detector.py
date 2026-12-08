@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import cv2
@@ -18,15 +19,16 @@ from src.tasks.map_trade.action_icons import (
     SKILL_REFERENCE_WIDTH,
 )
 from src.tasks.map_trade.collector_constants import ACTION_FEEDBACK_RELATIVE_ROI
+from src.tasks.skill_practice.models import LEGACY_SKILL_KEYS
 from src.tasks.steal.panel import PANEL_RECT, POPUP_RECT, TOAST_RECT
 from src.utils.image_utils import template_match_response
 
 # Map other_skills.OTHER_SKILLS labels -> our Mainland Simplified Chinese skill keys.
 _OTHER_LABEL_TO_KEY = {
-    "飞奔": "dash",
+    "飞奔": "sprint",
     "迅速": "swift",
     "侦测危险": "danger",
-    "藏身": "hide",
+    "藏身": "stealth",
 }
 _FIELD_MATCH_MIN_SCORE = 0.85
 _FIELD_MATCH_MIN_MARGIN = 0.08
@@ -57,8 +59,9 @@ UNUSABLE_WORDS = (
     "已经",
     "已經",
 )
-UPGRADE_WORDS = ("升星", "强化", "強化")
-TALENT_BOOK_WORDS = ("天赋技能书", "天賦技能書", "技能书", "技能書", "天赋书", "天賦書", "升星")
+UPGRADE_WORDS = ("升星", "强化", "強化", "经验已满", "經驗已滿", "经验值已满", "經驗值已滿")
+MAX_RANK_LEVEL = re.compile(r"(?<![A-Za-z0-9])LV\s*\.?\s*5(?!\d)", re.I)
+TALENT_BOOK_WORDS = ("天赋技能书", "天賦技能書", "技能书", "技能書", "天赋书", "天賦書")
 UPGRADE_CONFIRM_WORDS = ("升星", "确定", "確定", "确认", "確認", "强化", "強化")
 BOOK_BLOCK_WORDS = (
     "不足",
@@ -125,7 +128,7 @@ class FieldSlotHit:
 
 @dataclass(frozen=True)
 class PracticeFeedback:
-    kind: str  # "", "out_of_pills", "paid_blocked", "unusable", "upgrade_prompt", "activated"
+    kind: str  # "", "out_of_pills", "paid_blocked", "unusable", "upgrade_prompt", "activated", "max_rank"
     text: str
 
 
@@ -216,13 +219,15 @@ def detect_field_skill_slots(
         brightness = measure_slot_brightness(frame, slot)
         center = slot_center_relative(slot)
 
-        # Evaluate other_skills templates (dash, swift, danger, hide) + rival icons.
+        # Evaluate the field skill templates and rival icons.
         other_scores = other_skills.scores(frame, slot)
         ranked = sorted(other_scores.items(), key=lambda item: item[1], reverse=True)
         if ranked:
             top_label, top_score = ranked[0]
             second_score = ranked[1][1] if len(ranked) > 1 else -1.0
             mapped = _OTHER_LABEL_TO_KEY.get(top_label)
+            if mapped not in wanted:
+                mapped = LEGACY_SKILL_KEYS.get(mapped)
             if (
                 mapped in wanted
                 and top_score >= _FIELD_MATCH_MIN_SCORE
@@ -256,6 +261,8 @@ def classify_feedback_text(text: str) -> PracticeFeedback:
         return PracticeFeedback("paid_blocked", cleaned)
     if any(word in cleaned for word in OUT_OF_PILLS_WORDS):
         return PracticeFeedback("out_of_pills", cleaned)
+    if "传说" in cleaned or "傳說" in cleaned or MAX_RANK_LEVEL.search(cleaned):
+        return PracticeFeedback("max_rank", cleaned)
     if any(word in cleaned for word in UPGRADE_WORDS):
         return PracticeFeedback("upgrade_prompt", cleaned)
     if any(word in cleaned for word in UNUSABLE_WORDS):
@@ -265,7 +272,9 @@ def classify_feedback_text(text: str) -> PracticeFeedback:
     return PracticeFeedback("", cleaned)
 
 
-def read_practice_feedback(task, frame: np.ndarray | None = None) -> PracticeFeedback:
+def read_practice_feedback(
+    task, frame: np.ndarray | None = None, *, include_dialog: bool = False,
+) -> PracticeFeedback:
     """Read toast & action feedback ROIs via OCR and classify safety/status messages."""
     if frame is None:
         frame = getattr(task, "frame", None)
@@ -279,7 +288,10 @@ def read_practice_feedback(task, frame: np.ndarray | None = None) -> PracticeFee
         (TOAST_RECT[1] + TOAST_RECT[3]) / SKILL_REFERENCE_HEIGHT,
     )
     texts: list[str] = []
-    for roi in (ACTION_FEEDBACK_RELATIVE_ROI, toast_rel):
+    regions = (ACTION_FEEDBACK_RELATIVE_ROI, toast_rel)
+    if include_dialog:
+        regions += (POPUP_RELATIVE_ROI,)
+    for roi in regions:
         try:
             boxes = task.ocr(
                 box=task.box_of_screen(roi[0], roi[1], roi[2], roi[3]),
@@ -327,7 +339,7 @@ def find_upgrade_button(
         return None
     for box in boxes or ():
         text = str(getattr(box, "name", "") or "").strip()
-        if "升星" in text:
+        if text in ("升星", "强化", "強化"):
             point = _box_center_relative(box, frame.shape)
             if point is not None:
                 return point

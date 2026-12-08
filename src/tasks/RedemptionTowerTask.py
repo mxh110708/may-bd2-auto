@@ -3,12 +3,13 @@
 Flow from Leo's 2K screenshots, 2026-10-21: 主页 → 游戏卡珍藏集 → Evil Castle
 card → field → walk straight up (W) to the altar → the red crossed-swords
 marker on top opens the 恶魔城 page → 救赎之塔 → 快速战斗 (no level picked) →
-MAX → 战斗 → back home.
+MAX → verify any count adjustments → 战斗 → back home.
 
 Leo 2026-10-21: 「不用选关 点快速战斗 不用仅免费」, then 「就直接max 不管那么多
 不用对数字」: the 「仅使用免费救赎之钥匙」 switch is left as the player has it,
-and MAX is whatever the game allows.  The keys at the top right only stop a
-run at 0/10.
+and MAX selects the available count. The default, 「最大免费次数」, uses
+that count. A sweep below the highest difficulty leaves one key. The keys
+at the top right only stop a run at 0/10.
 
 The field: 「刚切到卡带大概是图5的位置 键盘移动直直往上按住w就会走到」, the
 mouse cannot reach the marker until it is on screen, and the map has nothing
@@ -168,10 +169,23 @@ AFTER_BATTLE_MAX_SECONDS = 60.0
 TOWER_PAGE_SETTLE_SECONDS = 3.0
 
 DRY_RUN_KEY = "_试跑不按战斗"
+QUICK_BATTLE_COUNT_KEY = "快速战斗场数"
+QUICK_BATTLE_COUNT_MAX = "最大免费次数"
+QUICK_BATTLE_COUNT_OPTIONS = (QUICK_BATTLE_COUNT_MAX, *(str(count) for count in range(1, 11)))
 # Test runs only: skip each first way so the fallback runs instead (P key,
 # the row's second card, a spawn reset, the tower's fixed point, keys unread).
 # Leo 2026-10-21 「注意都要有备用方案 包含进卡带这些」.
 FALLBACK_TEST_KEY = "_试跑走备用方案"
+
+
+def quick_battle_count(value) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        return None
+    try:
+        count = int(value)
+    except ValueError:
+        return None
+    return min(10, count) if count > 0 else None
 
 
 def keys_empty(names) -> bool:
@@ -374,11 +388,24 @@ class RedemptionTowerTask(CartridgeFieldTask):
         super().__init__(*args, **kwargs)
         self.name = "救赎之塔"
         self.description = (
-            "主页卡带 → 恶魔城 → 往上走到祭坛 → 救赎之塔 → 快速战斗（不选关）→ MAX"
-            " → 战斗 → 回主页。走法跟镜中之战的「舞台移动方式」一样。"
+            "主页卡带 → 恶魔城 → 往上走到祭坛 → 救赎之塔 → 快速战斗 → 回主页。"
+            "快速战斗次数默认使用当日最大免费次数（一般为 10 次，不足 10 次按剩余免费次数执行），"
+            "未通关最高难度时保留 1 把钥匙。"
         )
         self.icon = FluentIcon.FLAG
-        self.default_config.update({DRY_RUN_KEY: False, FALLBACK_TEST_KEY: False})
+        self.default_config.update({
+            DRY_RUN_KEY: False,
+            FALLBACK_TEST_KEY: False,
+            QUICK_BATTLE_COUNT_KEY: QUICK_BATTLE_COUNT_MAX,
+        })
+        self.config_type[QUICK_BATTLE_COUNT_KEY] = {
+            "type": "drop_down",
+            "options": list(QUICK_BATTLE_COUNT_OPTIONS),
+        }
+        self.config_description[QUICK_BATTLE_COUNT_KEY] = (
+            "默认使用当日最大免费次数（一般为 10 次，当日剩余不足 10 次时自动按最大免费次数执行）；"
+            "也可手动指定 1~10 次，若剩余免费钥匙不足仍按可用次数执行，未通关最高难度时自动保留 1 把钥匙。"
+        )
 
     # -- entry --------------------------------------------------------------------
 
@@ -700,22 +727,31 @@ class RedemptionTowerTask(CartridgeFieldTask):
             if not self._open_dialog():  # 有备案：这已是重新选关后的第二次
                 return False
 
-        # Leo 2026-10-21 「就直接max」; 2026-11-13: on the top level MAX, on a
-        # lower (already cleared) level MAX-1 (「快速打(MAX-1)场」).
         self.info_set("当前阶段", "场数 MAX")
         self._click_reference(*MAX_POINT, after_sleep=0.8)  # 不用确认：下面读场数
-        count = self._dialog_count()
-        if not top:
-            count = self._one_less(count)
-            if count is None:
+        max_count = self._dialog_count()
+        configured = quick_battle_count(self.config.get(QUICK_BATTLE_COUNT_KEY, QUICK_BATTLE_COUNT_MAX))
+        cap = max_count - 1 if not top and max_count is not None else max_count
+        if max_count is None and (not top or configured is not None):
+            self._save_flow_diagnostic("redemption_tower_count_unread")
+            self._note_why(
+                "场数窗口里读不到场数，无法设为设定次数，没按战斗" if top
+                else "场数窗口里读不到场数，没按战斗"
+            )
+            self._cancel_dialog()
+            return False
+        if not top and cap is not None and cap <= 0:
+            note = f"救赎之塔只剩 1 把钥匙，留着打 LV{level} 以上，今天没扫荡"
+            self.log_info(f"{LABEL}：{note}。")
+            self._cancel_dialog()
+            self.done_already(note)
+            return True
+        count = None
+        if cap is not None and max_count is not None:
+            count = cap if configured is None else min(configured, cap)
+            if count < max_count and not self._reduce_count_to(max_count, count):
                 self._cancel_dialog()
                 return False
-            if count == 0:
-                note = f"救赎之塔只剩 1 把钥匙，留着打 LV{level} 以上，今天没扫荡"
-                self.log_info(f"{LABEL}：{note}。")
-                self._cancel_dialog()
-                self.done_already(note)
-                return True
         if bool(self.config.get(DRY_RUN_KEY, False)):
             self.save_frame("redemption_tower_dry_run_count", self.capture_frame())
             self.log_info(f"{LABEL}：试跑，LV{level} 场数已设为 {count}，不按战斗，取消。")
@@ -763,7 +799,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
 
     def _pick_level(self, always_click: bool = False) -> tuple[int, bool] | None:
         """(level, top): the highest level with a ✓ is picked, and ``top``
-        says it is the last level of the list (MAX there, MAX-1 below it).
+        says it is the last level of the list (sweeps below it reserve one key).
 
         Leo 2026-11-13 「快速战斗有亮(代表LV10通关)，就直接扫荡10场；没亮的
         话，就选择已通关的最高难度，然后快速打(MAX-1)场」.  The page opens on
@@ -783,11 +819,11 @@ class RedemptionTowerTask(CartridgeFieldTask):
         opened_on = self._opened_level(frame)
         lit = quick_battle_lit(frame)
         if top:
-            self.log_info(f"{LABEL}：最高难度 LV{level} 已通关，扫荡 MAX 场。")
+            self.log_info(f"{LABEL}：最高难度 LV{level} 已通关，按设定次数和可用钥匙扫荡。")
         else:
             self.log_info(
                 f"{LABEL}：最高难度还没通关，已通关的最高难度是 LV{level}"
-                f"（页面开在 LV{opened_on or '?'}，快速战斗{'亮' if lit else '灰'}），打 MAX-1 场。"
+                f"（页面开在 LV{opened_on or '?'}，快速战斗{'亮' if lit else '灰'}），保留 1 把钥匙。"
             )
         if opened_on == level and lit and not always_click:
             return level, top
@@ -862,27 +898,19 @@ class RedemptionTowerTask(CartridgeFieldTask):
                 return first
         return None
 
-    def _one_less(self, count: int | None) -> int | None:
-        """MAX-1: one 「-」 after MAX, the count read back.  None: the count
-        could not be set or read (why noted, 战斗 not pressed: it spends keys)."""
-        if count is None:
-            self._save_flow_diagnostic("redemption_tower_count_unread")
-            self._note_why("场数窗口里读不到场数，没按战斗")
-            return None
-        if count <= 1:
-            return 0
-        wanted = count - 1
-        self.info_set("当前阶段", f"场数 {wanted}")
-        for _attempt in range(2):
-            self._click_reference(*MINUS_POINT, after_sleep=0.6)  # 不用确认：「-」只改场数，下面读回来
-            now = self._dialog_count()
-            if now == wanted:
-                return wanted
-            if now is not None and now < wanted:
-                break
-        self._save_flow_diagnostic("redemption_tower_minus_failed")
-        self._note_why(f"场数没能从 {count} 改成 {wanted}，没按战斗")
-        return None
+    def _reduce_count_to(self, count: int, target: int) -> bool:
+        self.info_set("当前阶段", f"场数 {target}")
+        for current in range(count, target, -1):
+            for _attempt in range(2):
+                self._click_reference(*MINUS_POINT, after_sleep=0.6)
+                now = self._dialog_count()
+                if now != current:
+                    break
+            if now != current - 1:
+                self._save_flow_diagnostic("redemption_tower_minus_failed")
+                self._note_why(f"场数没能从 {current} 改成 {current - 1}，没按战斗")
+                return False
+        return True
 
     def _after_battle(self) -> bool:
         """Tap the 「攻略完毕」 screen away until the 救赎之塔 page is back.

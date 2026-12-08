@@ -14,13 +14,18 @@ from src.tasks.MapTradeTask import (
 )
 from src.tasks.skill_practice.models import (
     AUTO_USE_BOOK_KEY,
+    CUSTOM_COUNT_MODE,
+    MAX_LEVEL_MODE,
     MAX_SKILL_ROUNDS,
+    PRACTICE_MODE_KEY,
     PRACTICE_SKILLS,
     SKILL_INTERVAL_DEFAULT,
     SKILL_INTERVAL_KEY,
     SKILL_INTERVAL_RANGE,
     build_plan,
+    build_selected_skills,
     clamp_interval,
+    practice_mode,
 )
 from src.tasks.skill_practice.runner import SkillPracticeRunner
 from src.utils.frozen_screen import FrozenScreen
@@ -67,11 +72,13 @@ class SkillPracticeTask(MapAutomationTaskBase):
             "加载页面等待秒数": LOADING_MAX_SECONDS,
             SKILL_INTERVAL_KEY: SKILL_INTERVAL_DEFAULT,
             AUTO_USE_BOOK_KEY: False,
+            PRACTICE_MODE_KEY: MAX_LEVEL_MODE,
         }
         descriptions: dict[str, str] = {
             SKILL_INTERVAL_KEY: "连续施放不同野外天赋技能之间的等待间隔（0.5–2.0 秒）。",
             "加载页面等待秒数": "切图或进入安全区时画面停滞超过该时长即判定失败。",
             AUTO_USE_BOOK_KEY: "天赋经验满时自动消耗背包内已有天赋书升星继续练习；书不足或出现购买/钻石提示立即取消，绝不自动购买。",
+            PRACTICE_MODE_KEY: "满级目标仅需勾选技能；自定义次数按各技能的设定次数练习。",
         }
         types: dict[str, dict] = {
             SKILL_INTERVAL_KEY: {
@@ -83,7 +90,9 @@ class SkillPracticeTask(MapAutomationTaskBase):
         }
         for spec in PRACTICE_SKILLS:
             defaults[spec.config_key] = 0
+            defaults[spec.enable_key] = False
             descriptions[spec.config_key] = spec.description
+            descriptions[spec.enable_key] = spec.description
             types[spec.config_key] = {"min": 0, "max": MAX_SKILL_ROUNDS, "step": 1}
 
         self.default_config.update(defaults)
@@ -91,9 +100,14 @@ class SkillPracticeTask(MapAutomationTaskBase):
         self.config_type.update(types)
 
     def run(self):
-        plan = build_plan(self.config)
-        if not plan:
-            message = "未设置任何练习次数，请先在技能练习页为至少一项技能设定次数。"
+        mode = practice_mode(self.config)
+        plan = build_plan(self.config) if mode == CUSTOM_COUNT_MODE else {}
+        selected_skills = build_selected_skills(self.config) if mode == MAX_LEVEL_MODE else []
+        if not (plan or selected_skills):
+            message = (
+                "请先在技能练习页勾选至少一项技能。" if mode == MAX_LEVEL_MODE
+                else "未设置任何练习次数，请先在技能练习页为至少一项技能设定次数。"
+            )
             self.info_set("状态", message)
             self.log_warning(f"技能练习：{message}", notify=True)
             return False
@@ -103,7 +117,8 @@ class SkillPracticeTask(MapAutomationTaskBase):
         vision = Vision(self)
         navigator = Navigator(self, vision)
         runner = SkillPracticeRunner(
-            self, vision, navigator, plan, interval=interval, auto_use_book=auto_use_book
+            self, vision, navigator, plan, mode=mode, selected_skills=selected_skills,
+            interval=interval, auto_use_book=auto_use_book,
         )
         self.info_set("状态", "技能练习启动")
         self.info_set("切图次数", "0")

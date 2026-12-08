@@ -18,7 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget
 
 from src.tasks.map_trade.models import NavigationResult, ScreenState
-from src.tasks.map_trade.navigator_trade import BARGAIN_UPGRADE_MESSAGE
+from src.tasks.map_trade.navigator_trade import BARGAIN_LEGEND_MESSAGE, BARGAIN_UPGRADE_MESSAGE
 from src.tasks.skill_practice import detector
 from src.tasks.skill_practice.runner import SkillPracticeRunner
 from src.ui.shell import (
@@ -322,7 +322,9 @@ class Stage2RefactorTest(unittest.TestCase):
                 [_Box("消耗天赋技能书", 800, 420), _Box("升星", 1060, 680)],
             ]
         )
-        runner_ok = SkillPracticeRunner(task_ok, None, nav, {"bargain": 1}, auto_use_book=True)
+        runner_ok = SkillPracticeRunner(
+            task_ok, None, nav, {"bargain": 1}, mode="custom_count", auto_use_book=True,
+        )
         ok, summary = runner_ok.run()
         self.assertTrue(ok)
         self.assertEqual(1, runner_ok.progress.books_used)
@@ -348,6 +350,87 @@ class Stage2RefactorTest(unittest.TestCase):
         self.assertEqual(0, runner_blk.progress.books_used)
         self.assertIn("esc", keys)
         self.assertIn("绝不自动购买", msg)
+
+    def test_max_level_auto_upgrade_uses_backpack_books_across_tiers(self):
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        skill = SimpleNamespace(skill_key="search", group=1, slot="a")
+        upgrade = [_Box("升星", 260, 995)]
+        confirm = [_Box("消耗天赋技能书", 800, 420), _Box("升星", 1060, 680)]
+        blocked = [_Box("天赋技能书不足，消耗钻石购买", 800, 420), _Box("购买", 1060, 680)]
+        for has_books in (True, False):
+            with self.subTest(has_books=has_books):
+                task = SimpleNamespace(
+                    next_frame=lambda: frame, box_of_screen=lambda *a: a,
+                    ocr=mock.Mock(side_effect=[upgrade, confirm, upgrade, confirm if has_books else blocked]),
+                    click_relative=mock.Mock(), tap_escape=mock.Mock(), sleep=mock.Mock(),
+                    info_set=mock.Mock(), log_info=mock.Mock(), log_warning=mock.Mock(),
+                )
+                nav = mock.Mock()
+                nav.select_card.return_value = NavigationResult(True, ScreenState.SANDBOX, "ok")
+                runner = SkillPracticeRunner(
+                    task, None, nav, mode="max_level", selected_skills=["search", "bargain"], auto_use_book=True,
+                )
+                runner._locate_field_skills = mock.Mock(return_value={"search": skill})
+                runner._ensure_skill_group = mock.Mock(return_value=True)
+                runner._cast_field_skill = mock.Mock(side_effect=[
+                    ("cast", ""), ("upgrade_prompt", "升星"), ("cast", ""), ("upgrade_prompt", "升星"),
+                ])
+                nav.enter_q_sp6_buy_flow.return_value = NavigationResult(
+                    False, ScreenState.MERCHANT_DIALOG, BARGAIN_LEGEND_MESSAGE,
+                )
+                with (
+                    mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1),
+                    mock.patch("src.tasks.skill_practice.runner.read_practice_feedback", side_effect=[
+                        detector.PracticeFeedback("", "升星成功"),
+                        detector.classify_feedback_text("探查达到 Lv5 传说"),
+                    ]),
+                ):
+                    ok, message = runner.run()
+                self.assertEqual(ok, has_books)
+                self.assertEqual(runner.progress.books_used, 2 if has_books else 1)
+                self.assertEqual(runner.progress.done["search"], 2)
+                self.assertEqual(nav.select_card.call_args_list, [
+                    mock.call("Q_sp1"), mock.call("Q_sp2"), mock.call("Q_sp1"), mock.call("Q_sp2"),
+                ])
+                self.assertEqual(task.tap_escape.call_args_list, [mock.call(after_sleep=0.0)] * 2)
+                self.assertEqual(task.click_relative.call_count, 4 if has_books else 3)
+                if has_books:
+                    self.assertEqual(runner.progress.completed, {"search", "bargain"})
+                    self.assertIn("探查 已施放 2 次（已满级）", message)
+                else:
+                    self.assertEqual(runner.progress.completed, set())
+                    self.assertIn("背包内天赋书不足", message)
+                    nav.enter_q_sp6_buy_flow.assert_not_called()
+
+    def test_max_level_bargain_stays_at_merchant_across_multiple_upgrades(self):
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        upgrade = NavigationResult(False, ScreenState.MERCHANT_DIALOG, BARGAIN_UPGRADE_MESSAGE)
+        legend = NavigationResult(False, ScreenState.MERCHANT_DIALOG, BARGAIN_LEGEND_MESSAGE)
+        nav = mock.Mock()
+        nav.enter_q_sp6_buy_flow.return_value = upgrade
+        nav.bargain_in_menu.side_effect = [upgrade, legend]
+        nav.back_to_bargain_menu.return_value = True
+        task = SimpleNamespace(
+            next_frame=lambda: frame, box_of_screen=lambda *a: a,
+            ocr=mock.Mock(side_effect=[
+                [_Box("升星", 260, 995)],
+                [_Box("消耗天赋技能书", 800, 420), _Box("升星", 1060, 680)],
+            ] * 2),
+            click_relative=mock.Mock(), tap_escape=mock.Mock(), sleep=mock.Mock(),
+            info_set=mock.Mock(), log_info=mock.Mock(),
+        )
+        runner = SkillPracticeRunner(task, None, nav, selected_skills=["bargain"], auto_use_book=True)
+        with mock.patch("src.tasks.skill_practice.runner.read_practice_feedback", return_value=detector.PracticeFeedback("", "升星成功")):
+            ok, summary = runner.run()
+        self.assertTrue(ok)
+        self.assertEqual(runner.progress.completed, {"bargain"})
+        self.assertEqual(runner.progress.books_used, 2)
+        self.assertIn("已满级", summary)
+        nav.enter_q_sp6_buy_flow.assert_called_once_with(bargain=True, refuse_paid=True, stop_at_legend=True)
+        self.assertEqual(nav.bargain_in_menu.call_args_list, [
+            mock.call(refuse_paid=True, stop_at_legend=True),
+            mock.call(refuse_paid=True, stop_at_legend=True),
+        ])
 
 
 if __name__ == "__main__":

@@ -15,7 +15,14 @@ import numpy as np
 from PySide6.QtWidgets import QApplication
 
 from src.tasks.map_trade.models import NavigationResult, ScreenState
-from src.tasks.map_trade.navigator_trade import BARGAIN_PAID_MESSAGE
+from src.tasks.map_trade.navigator_trade import (
+    BARGAIN_CONFIRM_POINT,
+    BARGAIN_LEGEND_MESSAGE,
+    BARGAIN_PAID_MESSAGE,
+    BARGAIN_PILLS_MESSAGE,
+    BARGAIN_POINT,
+    TradeNavigationMixin,
+)
 from src.tasks.skill_practice import detector, models
 from src.tasks.skill_practice.runner import SkillPracticeRunner
 from src.ui.shell.skill_practice_page import SkillPracticePage
@@ -83,6 +90,17 @@ class _FakeNavigator:
 
 
 class SkillPracticeModelAndDetectorTests(unittest.TestCase):
+    def test_max_level_default_requires_only_skill_selection(self):
+        config = {spec.enable_key: True for spec in models.PRACTICE_SKILLS}
+        self.assertEqual(models.practice_mode(config), "max_level")
+        self.assertEqual(models.build_plan(config), {})
+        self.assertEqual(
+            models.build_selected_skills(config),
+            ["search", "sprint", "swift", "danger", "stealth", "bargain"],
+        )
+        config[models.PRACTICE_MODE_KEY] = "custom_count"
+        self.assertEqual(models.practice_mode(config), "custom_count")
+
     def test_build_plan_and_clamping(self):
         plan = models.build_plan(
             {
@@ -110,9 +128,60 @@ class SkillPracticeModelAndDetectorTests(unittest.TestCase):
         self.assertEqual(
             detector.classify_feedback_text("在30秒内确认隐藏物品的位置").kind, "activated"
         )
+        for text in ("探查达到传说", "等級提升為傳說", "天赋 Lv. 5", "探查Lv5"):
+            with self.subTest(text=text):
+                self.assertEqual(detector.classify_feedback_text(text).kind, "max_rank")
+        self.assertEqual(detector.classify_feedback_text("Lv50").kind, "")
 
 
 class SkillPracticeRunnerTests(unittest.TestCase):
+    def test_max_level_without_books_finishes_each_skill_at_full_experience_or_legend(self):
+        task, nav = _FakeTask(), _FakeNavigator()
+        runner = SkillPracticeRunner(task, None, nav, selected_skills=["search", "sprint", "bargain"])
+        runner._locate_field_skills = mock.Mock(return_value={
+            key: SimpleNamespace(skill_key=key, group=1, slot=slot)
+            for key, slot in (("search", "a"), ("sprint", "b"))
+        })
+        runner._ensure_skill_group = mock.Mock(return_value=True)
+        runner._cast_field_skill = mock.Mock(side_effect=[
+            ("cast", ""), ("max_rank", "传说"), ("upgrade_prompt", "升星"),
+        ])
+        runner._try_auto_upgrade_field_skill = mock.Mock()
+        nav.bargain_in_menu = mock.Mock(return_value=NavigationResult(
+            False, ScreenState.MERCHANT_DIALOG, BARGAIN_LEGEND_MESSAGE,
+        ))
+        nav.enter_q_sp6_buy_flow = mock.Mock(wraps=nav.enter_q_sp6_buy_flow)
+
+        ok, summary = runner.run()
+
+        self.assertTrue(ok)
+        self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
+        self.assertEqual(runner.progress.completed, {"search", "sprint", "bargain"})
+        self.assertEqual(runner.progress.skipped, {})
+        self.assertEqual(runner.progress.done, {"search": 1, "sprint": 0, "bargain": 1})
+        self.assertIn("探查 已施放 1 次（经验已满）", summary)
+        self.assertIn("飞奔 已施放 0 次（已满级）", summary)
+        self.assertEqual(task.keys, [])
+        runner._try_auto_upgrade_field_skill.assert_not_called()
+        nav.enter_q_sp6_buy_flow.assert_called_once_with(bargain=True, refuse_paid=True, stop_at_legend=True)
+        nav.bargain_in_menu.assert_called_once_with(refuse_paid=True, stop_at_legend=True)
+
+    def test_safety_cap_counts_upgrade_prompts_even_if_no_cast_is_confirmed(self):
+        task, nav = _FakeTask(), _FakeNavigator()
+        runner = SkillPracticeRunner(task, None, nav, selected_skills=["search"], auto_use_book=True)
+        runner._locate_field_skills = mock.Mock(return_value={
+            "search": SimpleNamespace(skill_key="search", group=1, slot="a"),
+        })
+        runner._ensure_skill_group = mock.Mock(return_value=True)
+        runner._cast_field_skill = mock.Mock(return_value=("upgrade_prompt", "升星"))
+        runner._try_auto_upgrade_field_skill = mock.Mock(return_value=(True, ""))
+        with mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1):
+            ok, summary = runner.run()
+        self.assertFalse(ok)
+        self.assertIn("500 次安全上限", summary)
+        self.assertEqual(runner._cast_field_skill.call_count, 500)
+        self.assertEqual(runner.progress.completed, set())
+
     def test_same_map_batching_and_chapter_switching(self):
         task = _FakeTask()
         nav = _FakeNavigator()
@@ -148,7 +217,7 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             ok, summary = runner.run()
 
         self.assertTrue(ok)
-        self.assertEqual(nav.cards, ["chapter1", "chapter2"])
+        self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
         self.assertEqual(runner.progress.chapter_switches, 1)
         self.assertEqual(runner.progress.done, {"search": 2, "dash": 1, "bargain": 2})
         self.assertEqual(nav.bargains, ["enter", "menu"])
@@ -200,6 +269,45 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         self.assertIn("付费", message)
         self.assertEqual(task.keys, ["esc"])
 
+    def test_field_purchase_dialog_is_read_outside_toast_region(self):
+        task = _FakeTask()
+        task.ocr = lambda box, frame: (
+            [SimpleNamespace(name="是否购买天赋特效药")] if box == detector.POPUP_RELATIVE_ROI else []
+        )
+        runner = SkillPracticeRunner(task, None, _FakeNavigator(), selected_skills=["search"])
+        item = SimpleNamespace(slot="search", center_relative=(0.82, 0.92))
+        self.assertEqual(runner._cast_field_skill(item)[0], "paid_blocked")
+        self.assertEqual(task.clicks, [(0.82, 0.92)])
+
+    def test_bargain_stops_on_purchase_or_shortage_before_retry(self):
+        for phrase, reason, after_confirm in (
+            ("是否购买天赋特效药", BARGAIN_PAID_MESSAGE, False),
+            ("天赋特效药不足", BARGAIN_PILLS_MESSAGE, False),
+            ("是否使用钻石补足", BARGAIN_PAID_MESSAGE, True),
+        ):
+            with self.subTest(phrase=phrase):
+                task = _FakeTask()
+                task.operate_click = mock.Mock()
+                nav = TradeNavigationMixin()
+                nav.task = task
+                nav.vision = SimpleNamespace(capture=task.next_frame, simplify=lambda text: text)
+                nav._bargain_card_is_legend = lambda: False
+                nav._loading_timeout = lambda: 10
+                nav.enter_q_sp6_buy_flow = lambda *, bargain, **opts: nav.bargain_in_menu(**opts)
+                nav._ocr_keywords_in_frame = mock.Mock(side_effect=[
+                    *([(True, "使用砍价技能后可享受商店折扣价")] if after_confirm else []),
+                    (False, phrase),
+                ])
+                runner = SkillPracticeRunner(task, None, nav, selected_skills=["bargain"])
+                ok, message = runner.run()
+                self.assertFalse(ok)
+                self.assertIn(reason, message)
+                self.assertEqual(task.keys, ["esc"])
+                self.assertEqual(task.operate_click.call_args_list, [
+                    mock.call(*BARGAIN_POINT, after_sleep=0.0),
+                    *([mock.call(*BARGAIN_CONFIRM_POINT, after_sleep=0.0)] if after_confirm else []),
+                ])
+
 
 class SkillPracticePageTests(unittest.TestCase):
     @classmethod
@@ -224,6 +332,7 @@ class SkillPracticePageTests(unittest.TestCase):
             self.addCleanup(page.close)
 
             self.assertFalse(page.start_button.isEnabled())
+            page.mode_switch._buttons[models.CUSTOM_COUNT_MODE].click()
             page._set_count("search", 30)
             page._set_count("bargain", 10)
             page.refresh()
@@ -236,6 +345,26 @@ class SkillPracticePageTests(unittest.TestCase):
             page._clear_all()
             page.refresh()
             self.assertEqual(fake_task.config["练习_探查次数"], 0)
+            self.assertFalse(page.start_button.isEnabled())
+
+    def test_page_starts_max_level_with_no_counts(self):
+        task = SimpleNamespace(name="技能练习", enabled=False, paused=False, config={}, info={})
+        with (
+            mock.patch("src.ui.shell.skill_practice_page.data.task_by_name", return_value=task),
+            mock.patch("src.ui.shell.skill_practice_page.clone_flow.active_run", return_value=(None, None)),
+            mock.patch("src.ui.shell.skill_practice_page.actions.can_start", return_value=True),
+            mock.patch("src.ui.shell.skill_practice_page.actions.start") as start,
+        ):
+            page = SkillPracticePage()
+            self.addCleanup(page.close)
+            self.assertFalse(page.start_button.isEnabled())
+            page._skill_toggles["sprint"].click()
+            self.assertTrue(page.start_button.isEnabled())
+            self.assertEqual(task.config, {"练习飞奔": True})
+            self.assertIn("飞奔", page.summary_text.text())
+            page.start_button.click()
+            start.assert_called_once_with(task, page.window(), here=True)
+            page._clear_all()
             self.assertFalse(page.start_button.isEnabled())
 
     def test_no_hex_color_literals_in_skill_practice_page(self):
