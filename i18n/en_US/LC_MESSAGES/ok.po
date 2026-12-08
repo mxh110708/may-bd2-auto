@@ -6793,3 +6793,213 @@ msgstr "Update checks and auto-updates are now unified on the Version & Updates 
 
 msgid "可随时单独开启或关闭任意插件，关闭后将立即从首页与左侧树隐藏。"
 msgstr "Toggle any plugin on or off anytime; disabled plugins are hidden from Home and the sidebar."
+
+msgid "总览"
+msgstr "Overview"
+
+msgid "统一查看运行状态与实时日志（涵盖日常任务、专项玩法与全部扩展插件）"
+msgstr "Unified view of active runs and live logs across daily tasks, special modes, and all plugins"
+
+msgid "调度器"
+msgstr "Scheduler"
+
+msgid "当前无运行中任务"
+msgstr "No active task"
+
+msgid "可在左侧任务树或首页启动日常与插件功能"
+msgstr "Start daily tasks or plugins from the sidebar or Home"
+
+msgid "前往首页"
+msgstr "Go to Home"
+
+msgid "扩展插件状态"
+msgstr "Plugin Status"
+
+msgid "尚未安装或启用扩展插件"
+msgstr "No plugins installed or enabled"
+
+msgid "统一运行日志"
+msgstr "Unified Run Log"
+
+msgid "视觉任务"
+msgstr "Vision Tasks"
+
+msgid "警告与错误"
+msgstr "Warnings & Errors"
+
+msgid "插件运行中"
+msgstr "Plugin Running"
+
+msgid "尚无运行日志；启动任意日常任务、专项玩法或扩展插件后，日志会实时汇总在此处。"
+msgstr "No logs yet. Start any daily task, special mode, or plugin to see live logs here."
+
+msgid "前往「总览」查看统一实时运行日志"
+msgstr "Open Overview to view unified live logs"
+
+msgid "布局工具"
+msgstr "Layout Tool"
+
+msgid "领地布局"
+msgstr "Territory Layout"
+
+msgid "选择实用预设或载入布局文件，全图预览并预检占地与总费用后导入；优先复用并移动同类设施。"
+msgstr "Pick a preset or load a layout file, preview footprints and costs, then apply. Reuses existing facilities first."
+
+msgid "载入布局文件"
+msgstr "Load Layout"
+
+msgid "导出当前领地"
+msgstr "Export Territory"
+
+msgid "尚未选择布局"
+msgstr "No layout selected"
+
+msgid "尚未预检 · 仅按锚点预览"
+msgstr "Not preflighted · Anchor preview"
+
+msgid "全领地总览"
+msgstr "Full Territory"
+
+msgid "单区域放大"
+msgstr "Single Chunk"
+
+msgid "全部图层"
+msgstr "All Layers"
+
+msgid "建筑"
+msgstr "Buildings"
+
+msgid "农田"
+msgstr "Farms"
+
+msgid "家具"
+msgstr "Furniture"
+
+msgid "装饰 / 地面"
+msgstr "Decor / Ground"
+
+msgid "旋转视角"
+msgstr "Rotate View"
+
+msgid "悬停格子查看占地与冲突详情；全图下双击区域可放大查看。"
+msgstr "Hover cells for details; double-click a chunk to zoom in."
+
+msgid "极简资源预设"
+msgstr "Minimal Resource Preset"
+
+msgid "生成布局"
+msgstr "Generate Layout"
+
+msgid "布局分享码"
+msgstr "Layout Share Code"
+
+msgid "粘贴 BD2L1. 分享码…"
+msgstr "Paste BD2L1. share code…"
+
+msgid "导入分享码"
+msgstr "Import Code"
+
+msgid "复制分享码"
+msgstr "Copy Code"
+
+msgid "多余设施处理"
+msgstr "Extra Facilities"
+
+msgid "保留其他设施（推荐，不拆除）"
+msgstr "Keep others (recommended)"
+
+msgid "仅收纳阻挡设施"
+msgstr "Store blocking only"
+
+msgid "收纳全部多余设施"
+msgstr "Store all extra"
+
+msgid "一键补齐库存家具"
+msgstr "Craft Missing Furniture"
+
+msgid "购买与建造费用"
+msgstr "Purchase & Build Costs"
+
+msgid "货币/材料"
+msgstr "Currency / Material"
+
+msgid "所需"
+msgstr "Needed"
+
+msgid "持有"
+msgstr "Owned"
+
+msgid "缺口"
+msgstr "Missing"
+
+msgid "预检布局与费用"
+msgstr "Preflight Layout & Costs"
+
+msgid "购买并导入"
+msgstr "Buy & Apply"
+
+msgid "智能精准模式（扩展插件）"
+msgstr "Smart Precision (Plugin)"
+
+msgid "纯视觉模式（支持自动吃书）"
+msgstr "Pure Vision (Auto Book)"
+
+msgid "满级目标（推荐）"
+msgstr "Max Level Goal (Recommended)"
+
+msgid "自定义次数"
+msgstr "Custom Count"
+
+msgid "天赋经验"
+msgstr "Talent XP"
+
+msgid "成就次数"
+msgstr "Achievement Count"
+
+msgid "刷新进度"
+msgstr "Refresh Progress"
+
+msgid "运行列表"
+msgstr "Run Queue"
+
+msgid "停止训练"
+msgstr "Stop Training"
+
+msgid "添加训练项"
+msgstr "Add Training Item"
+
+msgid "练习技能"
+msgstr "Skill"
+
+msgid "训练角色"
+msgstr "Character"
+
+msgid "加入列表"
+msgstr "Add to Queue"
+
+msgid "练习列表"
+msgstr "Training Queue"
+
+msgid "上移"
+msgstr "Move Up"
+
+msgid "下移"
+msgstr "Move Down"
+
+msgid "移除"
+msgstr "Remove"
+
+msgid "清空列表"
+msgstr "Clear Queue"
+
+msgid "快速战斗场数"
+msgstr "Quick Battle Count"
+
+msgid "最大免费次数"
+msgstr "Max Free Count"
+
+msgid "默认使用当日最大免费次数（一般为 10 次，当日剩余不足 10 次时自动按最大免费次数执行）；也可手动指定 1~10 次，若剩余免费钥匙不足仍按可用次数执行，未通关最高难度时自动保留 1 把钥匙。"
+msgstr "Defaults to today's max free count (normally 10, or all remaining free keys if fewer). You can also set 1–10; caps at available keys and preserves 1 key below top difficulty."
+
+msgid "主页卡带 → 恶魔城 → 往上走到祭坛 → 救赎之塔 → 快速战斗 → 回主页。快速战斗次数默认使用当日最大免费次数（一般为 10 次，不足 10 次按剩余免费次数执行），未通关最高难度时保留 1 把钥匙。"
+msgstr "Home cartridge → Evil Castle → walk up to altar → Tower of Salvation → Quick Battle → Home. Defaults to today's max free count (normally 10, or remaining free keys if fewer) and reserves 1 key below top difficulty."

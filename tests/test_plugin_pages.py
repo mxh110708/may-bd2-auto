@@ -221,8 +221,15 @@ class PluginPageTest(unittest.TestCase):
             sender = threading.Thread(target=stream)
             sender.start()
             sender.join()
-            self.wait_for(lambda: page.log.toPlainText().endswith("日志 500"))
-            self.assertEqual(500, page.log.blockCount())
+            self.wait_for(
+                lambda: any(
+                    item.text == "日志 500"
+                    for item in __import__("src.utils.unified_log", fromlist=["entries"]).entries(
+                        category="plugin", limit=10
+                    )
+                )
+            )
+            self.assertFalse(hasattr(page, "log"))
             self.assertEqual("规划中", page.state.text())
             self.assertEqual("玩家：旅人 · 测试规划", page.summary.text())
             self.assertEqual(
@@ -262,7 +269,7 @@ class PluginPageTest(unittest.TestCase):
             page = lastnight_page.LastNightPage(client, parent=self.stack)
             self.stack.addWidget(page)
             self.assertEqual("37", page.minutes.value())
-            self.assertEqual("尚无运行日志", page.log.placeholderText())
+            self.assertFalse(hasattr(page, "log"))
             self.assertTrue(page.read_button.isEnabled())
             self.assertFalse(page.optimize_button.isEnabled())
             self.assertFalse(page.write_button.isEnabled())
@@ -297,7 +304,14 @@ class PluginPageTest(unittest.TestCase):
             self.assertEqual("12,345", page.metrics["bestDamage"].text())
             self.assertEqual("3.15%", page.metrics["supportBonusHundredths"].text())
             self.assertEqual("账号一 / 旅人", page.metrics["player"].text())
-            self.assertIn("正在搜索前排配装", page.log.toPlainText())
+            self.assertTrue(
+                any(
+                    "正在搜索前排配装" in item.text
+                    for item in __import__("src.utils.unified_log", fromlist=["entries"]).entries(
+                        category="plugin", limit=20
+                    )
+                )
+            )
             self.assertTrue(page.stop_button.isEnabled())
             self.emit_status(
                 client,
@@ -366,7 +380,14 @@ class PluginPageTest(unittest.TestCase):
             self.assertFalse(stats["autoBait"])
             self.emit_status(client, "fishing", False, {"error": "游戏连接已断开"})
             self.wait_for(lambda: page.control_feedback.text() == "游戏连接已断开")
-            self.assertIn("[出错] 游戏连接已断开", page.log.toPlainText())
+            self.assertTrue(
+                any(
+                    "游戏连接已断开" in item.text
+                    for item in __import__("src.utils.unified_log", fromlist=["entries"]).entries(
+                        category="plugin", limit=20
+                    )
+                )
+            )
             popen.assert_not_called()
 
     def test_territory_page_edits_offline_and_uses_crop_options_from_status(self):

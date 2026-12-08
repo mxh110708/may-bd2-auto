@@ -471,6 +471,7 @@ class Sidebar(QWidget):
 
     # Canonical metadata tuples for callers & tests (guide stays above settings in BOTTOM).
     PAGES = (
+        ("overview", "总览", "file-text"),
         ("home", "首页", "house"),
         ("daily", "日常编排", "list-checks"),
         ("trade", "每日跑商", "coins"),
@@ -590,6 +591,7 @@ class Sidebar(QWidget):
         container.setStyleSheet("background: transparent;")
         layout = vbox(container, (0, 0, 2, 0), 2)
 
+        layout.addWidget(self._register_item("overview", "总览", "file-text", "tasks", None, container))
         layout.addWidget(self._register_item("home", "首页", "house", "tasks", None, container))
 
         daily_group = _NavGroup("每日任务", expanded=False, parent=container)

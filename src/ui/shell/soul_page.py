@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
-from PySide6.QtWidgets import QApplication, QFrame, QGridLayout, QPlainTextEdit
+from PySide6.QtWidgets import QApplication, QFrame, QGridLayout
 from qfluentwidgets import MessageBox
 
 from src.ui.shell import clone_flow
@@ -25,6 +26,7 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
+from src.utils import unified_log
 from src.utils.sidecar_client import (
     SOLVER_CANDIDATE_OPTIONS,
     SidecarClient,
@@ -86,10 +88,10 @@ class SoulPage(Page):
         self._state = "ready"
         self._running = False
         self._remote_active = False
+        self._navigate: Callable[[str], None] | None = None
         self._build_controls()
         self._build_metrics()
         self._build_settings(load_soul_settings(root if root is not None else self.client.root))
-        self._build_log()
         self.body.addStretch(1)
 
         bridge = self._bridge = _Bridge(self)
@@ -144,6 +146,17 @@ class SoulPage(Page):
         layout = vbox(card, (18, 16, 18, 16), 10)
         heading = hbox(spacing=8)
         heading.addWidget(Text("运行控制", "h2", card), 1)
+        self.overview_log_button = Button(
+            "运行日志",
+            "flat",
+            "file-text",
+            size="sm",
+            parent=card,
+            on_click=self._open_overview_log,
+        )
+        self.overview_log_button.setToolTip(t("前往「总览」查看统一实时运行日志"))
+        self.overview_log_button.hide()
+        heading.addWidget(self.overview_log_button)
         self.state = Text("待机", "pill", card)
         heading.addWidget(self.state)
         layout.addLayout(heading)
@@ -238,24 +251,13 @@ class SoulPage(Page):
         layout.addLayout(actions)
         self.body.addWidget(card)
 
-    def _build_log(self) -> None:
-        card = Card(self.view)
-        layout = vbox(card, (18, 16, 18, 16), 10)
-        heading = hbox(spacing=8)
-        heading.addWidget(Text("运行日志", "h2", card), 1)
-        self.log = QPlainTextEdit(card)
-        self.log.setObjectName("runLogView")
-        self.log.setAccessibleName(t("运行日志"))
-        self.log.setReadOnly(True)
-        self.log.setMaximumBlockCount(500)
-        self.log.setFixedHeight(168)
-        self.log.setPlaceholderText(
-            t("暂无运行日志，点击上方「继续当前进度」或「重新开始五关」启动。")
-        )
-        heading.addWidget(Button("清空日志", size="sm", parent=card, on_click=self.log.clear))
-        layout.addLayout(heading)
-        layout.addWidget(self.log)
-        self.body.addWidget(card)
+    def set_navigate(self, navigate: Callable[[str], None] | None) -> None:
+        self._navigate = navigate
+        self.overview_log_button.setVisible(callable(navigate))
+
+    def _open_overview_log(self) -> None:
+        if callable(self._navigate):
+            self._navigate("overview")
 
     @Slot(dict)
     def _render_status(self, event: dict) -> None:
@@ -397,13 +399,12 @@ class SoulPage(Page):
 
     @Slot(str, str)
     def _append_log(self, level: str, message: str) -> None:
-        labels = {"info": "信息", "warn": "警告", "error": "出错"}
         state = _STATES.get(message)
-        self.log.appendPlainText(
-            f"[{t(labels.get(level, level))}] {t(state[0] if state else message)}"
-        )
-        scrollbar = self.log.verticalScrollBar()
-        scrollbar.setValue(scrollbar.maximum())
+        text = t(state[0] if state else message)
+        lvl = {"warn": logging.WARNING, "error": logging.ERROR}.get(level, logging.INFO)
+        recent = unified_log.entries(category="plugin", limit=4)
+        if not any(item.source == "魂之盘" and item.text == text for item in recent):
+            unified_log.emit(text, level=lvl, source="魂之盘", category="plugin")
 
     @Slot(str)
     def _report_error(self, message: str) -> None:

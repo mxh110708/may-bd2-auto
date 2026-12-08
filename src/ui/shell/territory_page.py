@@ -7,7 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 
 from src.ui.shell.sidecar_page import SidecarPage, update_choices
-from src.ui.shell.widgets import Select, Separator, Text, t, tf
+from src.ui.shell.widgets import Button, Select, Separator, Text, t, tf
 from src.utils.sidecar_client import SidecarClient
 
 _PHASES = {
@@ -47,6 +47,17 @@ class TerritoryPage(SidecarPage):
         )
         self._add_clone_control("start")
         self.stop_button = self._control("暂停", "stop", self.client.stop_territory, "pause")
+        self.layout_button = Button(
+            "布局工具",
+            "secondary",
+            "map",
+            parent=self.controls_card,
+            on_click=self._open_layout_tool,
+        )
+        self.layout_button.setToolTip(
+            t("打开领地布局工具：支持极简资源预设、BD2L1 分享码、占地与费用预检及一键导入（需先暂停自动化）")
+        )
+        self.buttons.insertWidget(self.buttons.count() - 1, self.layout_button)
         self._build_metrics(
             "领地进度",
             {
@@ -154,8 +165,15 @@ class TerritoryPage(SidecarPage):
             **{key: toggle.isChecked() for key, toggle in self.toggles.items()},
         }
 
+    def _open_layout_tool(self) -> None:
+        from src.ui.shell.territory_layout_dialog import TerritoryLayoutDialog
+
+        dialog = TerritoryLayoutDialog(self.client, self.window())
+        dialog.exec()
+
     def _render_feature(self, status: dict, busy: bool) -> None:
         label = self._present_live(status, busy, "运行中", "暂停中", "已暂停")
+        self.layout_button.setEnabled(not busy and not self._pending)
         phase = _PHASES.get(status.get("workPhase"))
         cooking = _COOKING_STATES.get(status.get("cookingState"))
         cooked = status.get("cooked")

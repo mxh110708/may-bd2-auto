@@ -10,10 +10,11 @@ before the window is first shown.
 from __future__ import annotations
 
 from ok import Logger
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QWidget
 
+from src.compat.minimized_guard import install_minimized_guard
 from src.ui.shell import actions, data, theme
 from src.ui.shell.motion import PageCover
 from src.utils import plugin_manager
@@ -91,6 +92,7 @@ class Shell(QObject):
         from src.ui.shell.gacha_page import GachaPage
         from src.ui.shell.home import HomePage
         from src.ui.shell.map_page import MapPage
+        from src.ui.shell.overview_page import OverviewPage
         from src.ui.shell.settings import SettingsPage
         from src.ui.shell.sidebar import Sidebar
         from src.ui.shell.skill_practice_page import SkillPracticePage
@@ -103,6 +105,7 @@ class Shell(QObject):
         self.pages = LaterPages(self._add_later_page)
         self._plugin_page_keys: set[str] = set()
         self._active_page_key: str | None = None
+        self.pages["overview"] = OverviewPage(navigate=self.navigate)
         self.pages["home"] = HomePage(self.open_task, self.navigate)
         self.pages.later(
             "daily",
@@ -115,7 +118,7 @@ class Shell(QObject):
         self.pages.later("story", StoryPage)
         self.pages.later("talos", TalosPage)
         self.pages.later("gacha", GachaPage)
-        self.pages.later("skill_practice", SkillPracticePage)
+        self.pages.later("skill_practice", lambda: SkillPracticePage(navigate=self.navigate))
         self.pages.later("plugins", self._make_plugins_page)
         self.pages.later("settings", lambda: SettingsPage(window))
         self.sidebar = Sidebar(window)
@@ -242,7 +245,10 @@ class Shell(QObject):
             "territorydefense": TerritoryDefensePage,
         }.get(feature.key)
         if page_type is not None:
-            return page_type(parent=stack)
+            page = page_type(parent=stack)
+            if hasattr(page, "set_navigate"):
+                page.set_navigate(self.navigate)
+            return page
         return Page(f"shellPlugin_{feature.key}", feature.title, parent=stack)
 
     def sync_plugins(self) -> None:
@@ -642,7 +648,21 @@ def _silence_legacy_background(window) -> None:
             except Exception:
                 pass
 
+    _install_notification_guards(window, getattr(communicate, "notification", None))
+
+
+def _install_notification_guards(window, notification_signal) -> None:
+    original = getattr(window, "show_notification", None)
     _guard_idle_notifications(window)
+    install_minimized_guard(window)
+    guarded = getattr(window, "show_notification", None)
+    if notification_signal is not None and guarded is not original:
+        # Qt retains the callable it connected during MainWindow construction.
+        notification_signal.disconnect(original)
+        try:
+            notification_signal.connect(guarded, Qt.ConnectionType.QueuedConnection)
+        except TypeError:
+            notification_signal.connect(guarded)
 
 
 def _guard_idle_notifications(window) -> None:

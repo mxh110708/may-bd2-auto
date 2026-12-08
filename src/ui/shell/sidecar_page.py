@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
-from PySide6.QtWidgets import QFrame, QGridLayout, QPlainTextEdit
+from PySide6.QtWidgets import QFrame, QGridLayout
 
 from src.ui.shell import clone_flow
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.widgets import Button, Card, Segmented, Select, Text, Toggle, hbox, t, tf, vbox
-from src.utils.sidecar_client import SidecarClient, get_sidecar_client
+from src.utils import unified_log
+from src.utils.sidecar_client import FEATURE_TITLES, SidecarClient, get_sidecar_client
 
 
 class _Bridge(QObject):
@@ -46,12 +48,24 @@ class SidecarPage(Page):
         self._remote_active = False
         self.clone_button: Button | None = None
         self._clone_timer: QTimer | None = None
+        self._navigate: Callable[[str], None] | None = None
         self.metrics: dict[str, Text] = {}
 
         self.controls_card = Card(self.view)
         self.controls_layout = vbox(self.controls_card, (18, 16, 18, 16), 10)
         heading = hbox(spacing=8)
         heading.addWidget(Text("运行控制", "h2", self.controls_card), 1)
+        self.overview_log_button = Button(
+            "运行日志",
+            "flat",
+            "file-text",
+            size="sm",
+            parent=self.controls_card,
+            on_click=self._open_overview_log,
+        )
+        self.overview_log_button.setToolTip(t("前往「总览」查看统一实时运行日志"))
+        self.overview_log_button.hide()
+        heading.addWidget(self.overview_log_button)
         self.state = pill("待机")
         heading.addWidget(self.state)
         self.controls_layout.addLayout(heading)
@@ -155,22 +169,15 @@ class SidecarPage(Page):
         self.settings_layout.addSpacing(4)
         self.settings_layout.addLayout(row)
 
+    def set_navigate(self, navigate: Callable[[str], None] | None) -> None:
+        self._navigate = navigate
+        self.overview_log_button.setVisible(callable(navigate))
+
+    def _open_overview_log(self) -> None:
+        if callable(self._navigate):
+            self._navigate("overview")
+
     def _finish_setup(self) -> None:
-        card = Card(self.view)
-        layout = vbox(card, (18, 16, 18, 16), 10)
-        heading = hbox(spacing=8)
-        heading.addWidget(Text("运行日志", "h2", card), 1)
-        self.log = QPlainTextEdit(card)
-        self.log.setObjectName("runLogView")
-        self.log.setAccessibleName(t("运行日志"))
-        self.log.setReadOnly(True)
-        self.log.setMaximumBlockCount(500)
-        self.log.setFixedHeight(168)
-        self.log.setPlaceholderText(t("尚无运行日志"))
-        heading.addWidget(Button("清空日志", size="sm", parent=card, on_click=self.log.clear))
-        layout.addLayout(heading)
-        layout.addWidget(self.log)
-        self.body.addWidget(card)
         self.body.addStretch(1)
 
         self._bridge = _Bridge(self)
@@ -312,9 +319,11 @@ class SidecarPage(Page):
         activity = " · ".join(dict.fromkeys(t(part) for part in (detail, action) if part))
         level, message = ("出错", t(error)) if error else ("信息", activity)
         if message and (level, message) != self._last_log:
-            self.log.appendPlainText(f"[{t(level)}] {message}")
-            scrollbar = self.log.verticalScrollBar()
-            scrollbar.setValue(scrollbar.maximum())
+            source = FEATURE_TITLES.get(self.feature, self.feature)
+            lvl = logging.ERROR if level == "出错" else logging.INFO
+            recent = unified_log.entries(category="plugin", limit=4)
+            if not any(item.source == source and item.text == message for item in recent):
+                unified_log.emit(message, level=lvl, source=source, category="plugin")
         self._last_log = level, message
 
     def _present_live(

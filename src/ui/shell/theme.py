@@ -282,6 +282,30 @@ SIZES = {
     "text_lg": 14,
 }
 
+# Unified semantic typography scale (base px at "small"; font_px adds +2 at
+# default "medium" and +4 at "large"). Every shell page must use these roles
+# rather than ad-hoc font-size overrides.
+TYPOGRAPHY = {
+    "h1": 23,
+    "card_title": 16,
+    "h2": 14,
+    "h3": 13,
+    "body": 12,
+    "guide": 12,
+    "sub": 11,
+    "card_desc": 11,
+    "guide_note": 11,
+    "status": 11,
+    "muted": 10,
+    "meta": 10,
+    "eyebrow": 10,
+    "pill": 10,
+    "tag": 9,
+    "log": 11,
+    "big": 24,
+    "huge": 28,
+}
+
 
 FONT_SCALES = ("small", "medium", "large")
 FONT_SCALE_LABELS = {"small": "小号", "medium": "标准", "large": "大号"}
@@ -570,30 +594,32 @@ def style_sheet() -> str:
 QWidget#shellPage, QWidget#shellView {{ background: {t["bg"]}; }}
 QAbstractScrollArea[shell="true"] {{ background: {t["bg"]}; border: none; }}
 QWidget#shellSide {{ background: {side_bg}; border-right: 1px solid {t["side_line"]}; }}
-QLabel {{ color: {t["ink"]}; background: transparent;{body_weight} }}
-QLabel[role="h1"] {{ font-size: {fp(23)}px; font-weight: 700; }}
-QLabel[role="h2"] {{ font-size: {fp(15)}px; }}
-QLabel[role="h3"] {{ font-size: {fp(14)}px; }}
-QLabel[role="sub"] {{ color: {t["ink2"]}; font-size: {fp(13)}px; }}
-QLabel[role="muted"] {{ color: {t["ink3"]}; font-size: {fp(12)}px; }}
+QLabel {{ color: {t["ink"]}; background: transparent; font-size: {fp(TYPOGRAPHY["body"])}px;{body_weight} }}
+QLabel[role="h1"] {{ font-size: {fp(TYPOGRAPHY["h1"])}px; font-weight: 700; }}
+QLabel[role="h2"] {{ font-size: {fp(TYPOGRAPHY["h2"])}px; }}
+QLabel[role="h3"] {{ font-size: {fp(TYPOGRAPHY["h3"])}px; }}
+QLabel[role="body"] {{ color: {t["ink"]}; font-size: {fp(TYPOGRAPHY["body"])}px; }}
+QLabel[role="sub"] {{ color: {t["ink2"]}; font-size: {fp(TYPOGRAPHY["sub"])}px; }}
+QLabel[role="muted"] {{ color: {t["ink3"]}; font-size: {fp(TYPOGRAPHY["muted"])}px; }}
+QLabel[role="meta"] {{ color: {t["ink3"]}; font-size: {fp(TYPOGRAPHY["meta"])}px; }}
 QLabel[role="muted"][tone="bad"] {{ color: {t["badge_must_ink"]}; }}
-QLabel[role="eyebrow"] {{ color: {t["ink3"]}; font-size: {fp(12)}px; }}
-QLabel[role="guide"] {{ font-size: {fp(16)}px; }}
-QLabel[role="guide_note"] {{ color: {t["ink2"]}; font-size: {fp(15)}px; }}
-QLabel[role="card_title"] {{ font-size: {fp(17)}px; }}
-QLabel[role="card_desc"] {{ color: {t["ink2"]}; font-size: {fp(13)}px; }}
+QLabel[role="eyebrow"] {{ color: {t["ink3"]}; font-size: {fp(TYPOGRAPHY["eyebrow"])}px; }}
+QLabel[role="guide"] {{ color: {t["ink"]}; font-size: {fp(TYPOGRAPHY["guide"])}px; }}
+QLabel[role="guide_note"] {{ color: {t["ink2"]}; font-size: {fp(TYPOGRAPHY["guide_note"])}px; }}
+QLabel[role="card_title"] {{ font-size: {fp(TYPOGRAPHY["card_title"])}px; }}
+QLabel[role="card_desc"] {{ color: {t["ink2"]}; font-size: {fp(TYPOGRAPHY["card_desc"])}px; }}
 QLabel[role="pill"][tone="must"] {{ color: {t["badge_must_ink"]}; background: {t["badge_must"]}; border-color: {t["badge_must"]}; }}
-QLabel[role="big"] {{ font-size: {fp(26)}px; font-weight: 700; }}
-QLabel[role="huge"] {{ font-size: {fp(30)}px; font-weight: 700; }}
+QLabel[role="big"] {{ font-size: {fp(TYPOGRAPHY["big"])}px; font-weight: 700; }}
+QLabel[role="huge"] {{ font-size: {fp(TYPOGRAPHY["huge"])}px; font-weight: 700; }}
 QLabel[role="big"][tone="ok"] {{ color: {t["ok"]}; }}
 QLabel[role="big"][tone="bad"] {{ color: {t["bad"]}; }}
 QLabel[role="big"][tone="warn"] {{ color: {t["warn"]}; }}
 QLabel[role="big"][tone="run"] {{ color: {t["run"]}; }}
-QLabel[role="ok"] {{ color: {t["ok"]}; }}
-QLabel[role="bad"] {{ color: {t["bad"]}; }}
-QLabel[role="warn"] {{ color: {t["warn"]}; }}
+QLabel[role="ok"] {{ color: {t["ok"]}; font-size: {fp(TYPOGRAPHY["status"])}px; }}
+QLabel[role="bad"] {{ color: {t["bad"]}; font-size: {fp(TYPOGRAPHY["status"])}px; }}
+QLabel[role="warn"] {{ color: {t["warn"]}; font-size: {fp(TYPOGRAPHY["status"])}px; }}
 QLabel[role="pill"] {{ color: {t["ink2"]}; background: {t["pill"]}; border: 1px solid {t["pill_line"]};
-    border-radius: 11px; padding: 2px 10px; font-size: {fp(12)}px; }}
+    border-radius: 11px; padding: 2px 10px; font-size: {fp(TYPOGRAPHY["pill"])}px; }}
 QLabel[role="pill"][tone="ok"] {{ color: {t["ok"]}; background: {t["ok_soft"]}; border-color: {t["ok_soft"]}; }}
 QLabel[role="pill"][tone="run"] {{ color: {t["pill_run_ink"]}; background: {t["pill_run"]}; border-color: {t["pill_run"]}; }}
 QLabel[role="pill"][tone="warn"] {{ color: {t["warn"]}; background: {t["warn_soft"]}; border-color: {t["warn_soft"]}; }}
@@ -605,7 +631,7 @@ QFrame[alert="bad"] {{ background: {t["bad_soft"]}; border: none; border-radius:
 QFrame[alert="ok"] {{ background: {t["ok_soft"]}; border: none; border-radius: {inset}px; }}
 QFrame[alert="info"] {{ background: {t["accent_soft"]}; border: none; border-radius: {inset}px; }}
 QLabel[role="tag"] {{ color: {t["tag_ink"]}; background: {t["tag"]}; border-radius: 3px;
-    padding: 0px 5px; font-size: {fp(11)}px; }}
+    padding: 0px 5px; font-size: {fp(TYPOGRAPHY["tag"])}px; }}
 
 QFrame[card="true"] {{ background: transparent; border: none; }}
 QFrame[box="true"] {{ background: {t["box"]}; border: 1px solid {t["box_line"]}; border-radius: {inset}px; }}
@@ -663,7 +689,7 @@ QPushButton[kind="select"]:hover {{ background: {t["fill_hover"]}; }}
 QToolTip {{ color: {t["on_inverse"]}; background: {t["inverse"]}; border: none; border-radius: 8px;
     padding: 5px 9px; }}
 QTextEdit#runLogView, QPlainTextEdit#runLogView {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
-    border-radius: 10px; padding: 6px 8px; font-size: {fp(12)}px;
+    border-radius: 10px; padding: 6px 8px; font-size: {fp(TYPOGRAPHY["log"])}px;
     selection-background-color: {t["accent_soft"]}; selection-color: {t["ink"]}; }}
 QLineEdit#updaterProxyInput {{ background: {t["well"]}; color: {t["ink"]}; border: 1px solid {t["line2"]};
     border-radius: 10px; padding: 0px 10px; min-height: {z["control_md"]}px; max-height: {z["control_md"]}px;
