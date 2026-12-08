@@ -295,7 +295,7 @@ class SkillPracticeRunner:
             return True
         rx, ry = SKILL_GROUP_RELATIVE_POINTS[group]
         for _ in range(2):
-            self.task.click_relative(rx, ry)
+            self.task.click_relative(rx, ry)  # 不用确认：下方核对天赋组是否切换成功
             self.task.sleep(SKILL_GROUP_SWITCH_SETTLE_SECONDS)
             if selected_skill_group(self._frame()) == group:
                 return True
@@ -306,7 +306,7 @@ class SkillPracticeRunner:
         for attempt in range(1 if self.max_level else 2):
             before = self._frame()
             before_brightness = measure_slot_brightness(before, item.slot)
-            self.task.click_relative(rx, ry)
+            self.task.click_relative(rx, ry)  # 不用确认：下方检查反馈和技能栏变化
             self.task.sleep(self.interval)
             after = self._frame()
             feedback = read_practice_feedback(self.task, after, include_dialog=self.max_level)
@@ -417,7 +417,7 @@ class SkillPracticeRunner:
         if status != "safe_confirm" or point is None:
             self._press_escape()
             return False, f"未识别到「{label}」的安全升星确认弹窗"
-        self.task.click_relative(point[0], point[1])
+        self.task.click_relative(point[0], point[1])  # 不用确认：提交背包天赋书只点击一次，避免重复消耗
         self.task.sleep(1.0)
         if self.max_level:
             feedback = read_practice_feedback(self.task, self._frame(), include_dialog=True)
@@ -441,7 +441,7 @@ class SkillPracticeRunner:
             button = find_upgrade_button(self.task, self._frame(), PANEL_RELATIVE_ROI)
         if button is None:
             return False, "未在商人天赋栏识别到「升星」按钮"
-        self.task.click_relative(button[0], button[1])
+        self.task.click_relative(button[0], button[1])  # 不用确认：下一步检查升星确认弹窗
         return self._confirm_upgrade_dialog("砍价")
 
     def _try_auto_upgrade_field_skill(self, label: str) -> tuple[bool, str]:
@@ -449,7 +449,7 @@ class SkillPracticeRunner:
         button = find_upgrade_button(self.task, self._frame(), PANEL_RELATIVE_ROI)
         opened_panel = False
         if button is None:
-            self.task.click_relative(*TALENT_PANEL_BUTTON_RELATIVE)
+            self.task.click_relative(*TALENT_PANEL_BUTTON_RELATIVE)  # 不用确认：下方在面板内识别升星按钮
             self.task.sleep(0.8)
             opened_panel = True
             button = find_upgrade_button(self.task, self._frame(), (0.05, 0.15, 0.95, 0.95))
@@ -457,7 +457,7 @@ class SkillPracticeRunner:
             if opened_panel:
                 self._press_escape()
             return False, f"未在天赋界面识别到「{label}」的升星按钮"
-        self.task.click_relative(button[0], button[1])
+        self.task.click_relative(button[0], button[1])  # 不用确认：下一步检查升星确认弹窗
         ok, reason = self._confirm_upgrade_dialog(label)
         if opened_panel:
             self._press_escape()

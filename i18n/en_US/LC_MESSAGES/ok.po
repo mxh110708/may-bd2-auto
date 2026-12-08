@@ -7003,3 +7003,9 @@ msgstr "Defaults to today's max free count (normally 10, or all remaining free k
 
 msgid "主页卡带 → 恶魔城 → 往上走到祭坛 → 救赎之塔 → 快速战斗 → 回主页。快速战斗次数默认使用当日最大免费次数（一般为 10 次，不足 10 次按剩余免费次数执行），未通关最高难度时保留 1 把钥匙。"
 msgstr "Home cartridge → Evil Castle → walk up to altar → Tower of Salvation → Quick Battle → Home. Defaults to today's max free count (normally 10, or remaining free keys if fewer) and reserves 1 key below top difficulty."
+
+msgid "桌面分身画面无法完整容纳带标题栏的游戏窗口，运行期间将临时铺满分身画面，结束后自动恢复原窗口（不更改游戏画面模式）。"
+msgstr "The clone desktop cannot fit the bordered game window; temporarily filling the clone screen during the run and restoring the original window afterward (game display mode unchanged)."
+
+msgid "未能识别游戏画面尺寸"
+msgstr "Could not read game window size"

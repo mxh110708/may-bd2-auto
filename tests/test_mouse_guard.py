@@ -16,10 +16,6 @@ BAR = 900
 PAUSE_RECT = (300, 60, 340, 80)
 
 
-class _Suppressed(Exception):
-    pass
-
-
 def _reset():
     mouse_guard.set_hooked(False)
     while mouse_guard.active():
@@ -107,11 +103,6 @@ class HookTest(unittest.TestCase):
         )
         self.monitor = takeover.TakeoverMonitor(self.executor)
         self.monitor.in_clone = False
-        self.monitor._listeners = [SimpleNamespace(suppress_event=self._suppress)]
-
-    @staticmethod
-    def _suppress():
-        raise _Suppressed()
 
     def send(self, msg, point, flags=0):
         """True when the event was kept off the game."""
@@ -121,11 +112,7 @@ class HookTest(unittest.TestCase):
             mock.patch("win32gui.GetForegroundWindow", return_value=100),
             mock.patch("win32gui.GetAncestor", side_effect=lambda h, _flag: h),
         ):
-            try:
-                self.monitor.on_mouse(msg, data)
-            except _Suppressed:
-                return True
-        return False
+            return self.monitor.on_mouse(msg, data)
 
     def test_pause_pressed_while_the_tool_drags_is_pressed(self):
         mouse_guard.start((320, 70))  # the player's cursor on 暂停

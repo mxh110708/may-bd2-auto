@@ -597,6 +597,16 @@ MERCHANT_PROMPT_FAILURE_MESSAGE = "未识别到商人（洛兹／无聊收集狂
 # Navigation toast when the destination is the area the character is in,
 # e.g. choosing 商店 while already inside the shop room.
 MERCHANT_NAV_UNREACHABLE_KEYWORD = "无法移动"
+MERCHANT_NAV_UNREACHABLE_KEYWORDS = (MERCHANT_NAV_UNREACHABLE_KEYWORD,)
+# The toast comes 1-4 s after the 立即前往 dialog's 确认 (4K clone 2026-12-07).
+MERCHANT_NAV_TOAST_AFTER_CONFIRM_SECONDS = 4.0
+# 梦幻广场: a step of 0.6 s or more out of 洛兹's shop area, then 立即前往,
+# walked to him every time (4K clone 2026-12-07); 0.3 s stayed inside.  S
+# first (his stall is the square's north-west corner), then D.
+SQUARE_STEP_OUT_KEYS = ("s", "d")
+SQUARE_STEP_OUT_SECONDS = 1.0
+# His menu (砍价) after the talk key F: up within ~1-2 s when in reach.
+SQUARE_TALK_MENU_SECONDS = 4.0
 MERCHANT_NAV_TOAST_OCR_ROI = (430, 115, 420, 100)
 # Titles of the optional travel confirmation ("不再显示" can hide it).
 MERCHANT_TRAVEL_DIALOG_KEYWORDS = ("立即前往", "自动移动")
@@ -965,6 +975,28 @@ SANDBOX_CONFIRM_ACTION_TEMPLATES = (
 SANDBOX_MAP_TELEPORT_MIN_PIXEL = 0.90
 SANDBOX_MAP_TELEPORT_GLYPH_RADIUS = 12.5 / 40  # of the icon width
 SANDBOX_MAP_TELEPORT_MIN_GLYPH = 0.70
+# The character one step beside the circle, outside its ring (no hand on the
+# field): the own marker on the area map covers part of the icon and the whole
+# glyph falls to 0.52-0.54 (2K clone 繁中 2026-12-08, diag/circle-menu-1208
+# x1x2), so no circle was found and the run went to 狩猎场 (+30 s).  The half
+# of the glyph the marker leaves still matches 0.83-0.90 (S top 0.90, W bottom
+# 0.83, D left 0.83; other round icons 0.52 at most, and no icon on the 287
+# 16:9 fixture frames reaches 0.60 on a half).  A press on that uncovered edge
+# opened the 魔法阵 menu each time (S (513,596), W (513,630), D (497,613), icon
+# centre (513,613)); a press on the marker opens nothing.  Covered past one
+# half (right only 0.66, all 0.54) is still no circle.  The marker takes
+# presses a little past its drawing: live 7bb2c80, 17 px off centre (0.34)
+# opened the menu 1 time in 10 at S and never on the diagonal; 2 px further
+# 2/2, the icon's rim (22 px, (513,591)) 3/3.  So the press goes to the rim.
+SANDBOX_MAP_TELEPORT_MIN_HALF_GLYPH = 0.78
+SANDBOX_MAP_TELEPORT_HALF_PRESS_SHIFT = 0.44  # of the icon width, off centre (its rim)
+# A marker over a smaller part (live e5ae77b, one step S / diagonal SE): the
+# whole glyph still passes (0.78, 0.73) and the centre press, 6 px from the
+# marker, opened nothing twice → 狩猎场.  Its halves differ: S top 0.91 vs
+# bottom 0.63, SE top/left 0.90 vs bottom/right 0.58.  An uncovered circle's
+# halves differ by 0.03 at most (11 frames: fixtures + 2K clone), covered ones
+# by 0.15 or more.  That axis then moves the press to the far rim.
+SANDBOX_MAP_TELEPORT_MARKER_ASYMMETRY = 0.12
 # The circle seen on the field itself (field_circle).  One click walks
 # there when the player moves by clicking.  The screen not moving for this
 # long after the click means keyboard movement (or, after it moved, that the

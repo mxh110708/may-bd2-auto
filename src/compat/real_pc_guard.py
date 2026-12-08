@@ -53,6 +53,7 @@ INPUT_CALLS = frozenset(
         "MessageBoxA",
     }
 )
+HOOK_CALLS = frozenset({"SetWindowsHookExW", "UnhookWindowsHookEx", "CallNextHookEx"})
 # Window calls whose first argument is the window: blocked for another program's window.
 WINDOW_CALLS = frozenset(
     {
@@ -101,7 +102,7 @@ REGISTRY_CALLS = frozenset(
         "RegDeleteKey",
     }
 )
-GUARDED_CALLS = INPUT_CALLS | WINDOW_CALLS | PROCESS_CALLS | REGISTRY_CALLS
+GUARDED_CALLS = INPUT_CALLS | HOOK_CALLS | WINDOW_CALLS | PROCESS_CALLS | REGISTRY_CALLS
 
 # Words in a command line that close, start or change something on the PC.
 COMMAND_WORDS = (
@@ -265,6 +266,9 @@ class _Guarded:
             what = f"{self._owner}.{name}"
             if name in INPUT_CALLS:
                 _block(f"{what}：按真的键盘/鼠标")
+                return 0
+            if name in HOOK_CALLS:
+                _block(f"{what}：操作真实桌面的输入钩子")
                 return 0
             if name in REGISTRY_CALLS:
                 _block(f"{what}：写真的注册表 {args[1:2]}")

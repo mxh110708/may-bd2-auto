@@ -76,6 +76,22 @@ class RecordFileTest(unittest.TestCase):
         self.assertEqual("旧", self._text())
         self.assertFalse(os.path.exists(self.path + ".tmp"))
 
+    def test_an_overlapping_write_has_its_own_temporary_file(self):
+        original_replace = os.replace
+        sources = []
+
+        def replace(source, destination):
+            sources.append(source)
+            if len(sources) == 1:
+                safe_json.write_text_atomic(destination, "第二次写入")
+            original_replace(source, destination)
+
+        with mock.patch.object(safe_json.os, "replace", side_effect=replace):
+            safe_json.write_text_atomic(self.path, "第一次写入")
+        self.assertEqual(2, len(set(sources)))
+        self.assertEqual("第一次写入", self._text())
+        self.assertFalse(any(os.path.exists(source) for source in sources))
+
     def test_read_held_open_a_moment_is_tried_again(self):
         with held_open.read_refused(self.path, 2), held_open.no_wait():
             self.assertEqual("旧", safe_json.read_text_retrying(self.path))

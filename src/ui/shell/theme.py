@@ -20,6 +20,8 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QApplication
 from qfluentwidgets import Theme, isDarkTheme, qconfig
 
+from src.compat.safe_json import write_text_atomic
+
 
 def _mix(colour: str, base: str, amount: float) -> str:
     """``colour`` laid over ``base`` at ``amount`` opacity, as an opaque #RRGGBB."""
@@ -339,7 +341,7 @@ def _write_ui_prefs(data: dict, app_dir: Path | None = None) -> None:
     path = _ui_prefs_file(app_dir)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        write_text_atomic(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     except OSError:
         pass
 

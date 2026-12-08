@@ -13,6 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from src.compat.safe_json import write_text_atomic
 from src.utils import portable_updater
 
 SKIP_FLAG = portable_updater.SKIP_STARTUP_UPDATE_FLAG
@@ -92,7 +93,7 @@ def run_update_dialog_subprocess(
             "behind_count": int(check_result.get("behind_count") or 0),
             "proxy_label": str(check_result.get("proxy_label") or ""),
         }
-        req_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        write_text_atomic(req_path, json.dumps(payload, ensure_ascii=False))
         res_path.unlink(missing_ok=True)
 
         kwargs: dict[str, Any] = {"cwd": str(app_dir), "check": False}

@@ -28,10 +28,6 @@ LBUTTONDOWN, KEYDOWN = 0x0201, 0x0100
 GAME, BROWSER = 100, 555
 
 
-class _Suppressed(Exception):
-    pass
-
-
 def _reset():
     mouse_guard.set_hooked(False)
     while mouse_guard.borrowing():
@@ -274,11 +270,8 @@ class TakeoverOutsideTheGameTest(unittest.TestCase):
 
     def test_typing_while_the_front_is_borrowed_is_kept_off_and_stops_nothing(self):
         monitor, executor = self._monitor()
-        listener = SimpleNamespace(suppress_event=mock.Mock(side_effect=_Suppressed))
-        monitor._listeners = [SimpleNamespace(), listener]
         mouse_guard.borrow_start()
-        with self.assertRaises(_Suppressed):
-            self._key(monitor)
+        self.assertIs(True, self._key(monitor))
         executor.stop_current_task.assert_not_called()
 
     def test_a_key_on_the_game_still_stops_the_run(self):
@@ -356,7 +349,7 @@ class CoveredWheelTest(unittest.TestCase):
         task._executor = SimpleNamespace(interaction=interaction)
         task.capture_frame = lambda: np.zeros((1080, 1920, 3), dtype=np.uint8)
         task._game_in_foreground = lambda: front
-        task.operate = lambda func, block=True, restore_cursor=True: func()
+        task.operate = lambda func, **_kwargs: func()
         return task, interaction
 
     def test_covered_game_gets_the_wheel_without_coming_forward(self):

@@ -17,6 +17,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any
 from uuid import uuid4
 
+from src.compat.safe_json import write_text_atomic
 from src.utils import portable_updater
 
 _CHUNK_SIZE = 64 * 1024
@@ -160,14 +161,7 @@ def load_plugin_state(root: Path | None = None) -> dict[str, dict[str, Any]]:
 def save_plugin_state(state: dict[str, dict[str, Any]], root: Path | None = None) -> None:
     path = state_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}-{uuid4().hex}.tmp")
-    try:
-        temporary.write_text(
-            json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    write_text_atomic(path, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
 
 
 def inspect_plugin(plugin_id: str, root: Path | None = None) -> PluginStatus:

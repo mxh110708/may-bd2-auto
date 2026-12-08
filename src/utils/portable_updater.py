@@ -18,6 +18,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from src.compat.safe_json import write_text_atomic
+
 DEFAULT_REPO = "mxh110708/may-bd2-auto"
 DEFAULT_BRANCH = "main"
 VERSION_META_FILE = ".portable_version.json"
@@ -245,7 +247,7 @@ def save_updater_config(cfg: dict[str, Any], app_dir: Path | None = None) -> dic
     merged["auto_update_on_start"] = bool(merged.get("auto_update_on_start", False))
     path = base / CONFIG_REL_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_text_atomic(path, json.dumps(merged, ensure_ascii=False, indent=2) + "\n")
     return merged
 
 
@@ -624,18 +626,16 @@ def _download_incremental_stage(
         "upsert": upsert,
         "delete": delete,
     }
-    (staging_root / UPDATE_MANIFEST_FILE).write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+    write_text_atomic(
+        staging_root / UPDATE_MANIFEST_FILE, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
     )
     meta = {
         "repo": repo,
         "branch": branch,
         **asdict(target),
     }
-    (staging_root / VERSION_META_FILE).write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+    write_text_atomic(
+        staging_root / VERSION_META_FILE, json.dumps(meta, ensure_ascii=False, indent=2) + "\n"
     )
     return staging_root
 
@@ -691,18 +691,16 @@ def _download_full_zip_stage(
         "mode": "full",
         "target_sha": target.sha,
     }
-    (staging_root / UPDATE_MANIFEST_FILE).write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+    write_text_atomic(
+        staging_root / UPDATE_MANIFEST_FILE, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
     )
     meta = {
         "repo": repo,
         "branch": branch,
         **asdict(target),
     }
-    (staging_root / VERSION_META_FILE).write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+    write_text_atomic(
+        staging_root / VERSION_META_FILE, json.dumps(meta, ensure_ascii=False, indent=2) + "\n"
     )
     return staging_root
 

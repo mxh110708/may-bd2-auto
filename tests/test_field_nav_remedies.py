@@ -304,7 +304,7 @@ class NavMenuPressTest(unittest.TestCase):
 
         self.assertIsNone(self._travel(navigator, clock))
         self.assertEqual(["≡", "≡"], presses)
-        self.assertIn("什么字都没读到", navigator._nav_failure)
+        self.assertIn("什么字都未识别到", navigator._nav_failure)
 
     def test_an_open_menu_without_the_trip_is_not_pressed_again(self):
         # A second press would only close it.
@@ -367,7 +367,7 @@ class CircleWalkTest(unittest.TestCase):
         navigator = Navigator(task, vision)
         navigator._open_field_map = lambda: "战斗Ⅱ剑之神殿左侧回廊"
         navigator._sandbox_navigation_page_has_keyword = lambda _frame: True
-        navigator._sandbox_navigation_teleport = lambda _frame: self.TELEPORT
+        navigator._sandbox_navigation_teleport = lambda _frame, **_k: self.TELEPORT
         navigator._walk_text = walk_text
         navigator._close_map_left_open_by_walk = lambda: False
         navigator._close_confirmed_map_page = lambda *_a, **_k: None
@@ -403,7 +403,7 @@ class CircleWalkTest(unittest.TestCase):
 
         self.assertTrue(result.success, result.message)
         self.assertEqual(["circle", "circle"], presses)
-        self.assertTrue(any("再点一次" in line for line in logs))
+        self.assertTrue(any("改点图标边缘重试" in line for line in logs))
 
     def test_a_circle_press_that_never_takes_is_made_twice_at_most(self):
         navigator, presses, clock, _logs = self._navigator(walks_after=None)
@@ -416,16 +416,29 @@ class CircleWalkTest(unittest.TestCase):
 
     def test_no_second_circle_press_once_the_press_opened_something(self):
         # A press on the map could land on what is up now.
-        for opened in ("menu", "question"):
-            with self.subTest(opened):
-                navigator, presses, clock, _logs = self._navigator(
-                    walks_after=None, opened=opened
-                )
+        navigator, presses, clock, _logs = self._navigator(walks_after=None, opened="question")
 
-                result = self._walk(navigator, clock)
+        result = self._walk(navigator, clock)
 
-                self.assertFalse(result.success)
-                self.assertEqual(1, presses.count("circle"))
+        self.assertFalse(result.success)
+        self.assertEqual(1, presses.count("circle"))
+
+    def test_an_ignored_menu_is_pressed_again_only_on_a_reopened_map(self):
+        # 2026-12-08 (diag/circle-menu-1208): the first 魔法阵 menu after a
+        # cartridge switch takes the press and never walks.  The circle is
+        # pressed again only after the map was closed and opened (no menu
+        # up then), once; each menu's row is pressed once.
+        navigator, presses, clock, logs = self._navigator(walks_after=None, opened="menu")
+        opened_maps = []
+        navigator._open_field_map = lambda: opened_maps.append(True) or "战斗Ⅱ剑之神殿左侧回廊"
+        navigator._cancel_auto_move_dialog = lambda: False
+
+        result = self._walk(navigator, clock)
+
+        self.assertFalse(result.success)
+        self.assertEqual(["circle", "menu row", "circle", "menu row"], presses)
+        self.assertEqual(2, len(opened_maps))  # the first open + the reopen
+        self.assertTrue(any("关闭并重新打开地图后重试" in line for line in logs))
 
     def test_an_unread_hand_at_the_end_of_the_walk_is_pressed_with_f(self):
         # Before: 「徒步回退后仍未识别到传送阵交互按钮」.

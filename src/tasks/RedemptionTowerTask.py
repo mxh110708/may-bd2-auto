@@ -902,7 +902,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
         self.info_set("当前阶段", f"场数 {target}")
         for current in range(count, target, -1):
             for _attempt in range(2):
-                self._click_reference(*MINUS_POINT, after_sleep=0.6)
+                self._click_reference(*MINUS_POINT, after_sleep=0.6)  # 不用确认：下一行核对场数，未变化则重试
                 now = self._dialog_count()
                 if now != current:
                     break

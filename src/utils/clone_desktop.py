@@ -858,7 +858,11 @@ def request_job(
         job["scheduled"] = scheduled
     if sidecar is not None:
         job["sidecar"] = dict(sidecar)
-    JOB_FILE.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+    # The tool in the clone may be reading the job at that moment: the safe
+    # writer tries the swap again a few times instead of failing the press.
+    from src.compat.safe_json import write_text_atomic
+
+    write_text_atomic(JOB_FILE, json.dumps(job, ensure_ascii=False))
 
 
 def write_atomic(path: Path, payload: bytes) -> None:

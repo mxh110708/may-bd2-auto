@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from src.compat.safe_json import write_text_atomic
 from src.tasks import problem_report
 from src.utils import plugin_manager, portable_updater, unified_log
 
@@ -119,12 +120,7 @@ def save_soul_settings(
 
 def _write_settings(path: Path, stored: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}-{uuid4().hex}.tmp")
-    try:
-        temporary.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    write_text_atomic(path, json.dumps(stored, indent=2) + "\n")
 
 
 def _settings_path(feature: str, root: Path | None) -> Path:

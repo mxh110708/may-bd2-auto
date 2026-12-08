@@ -140,10 +140,12 @@ def _read_file() -> dict | None:
 def _write_file(record: dict) -> None:
     import json
 
+    from src.compat.safe_json import write_text_atomic
+
     try:
         path = _record_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_text_atomic(path, json.dumps(record, ensure_ascii=False, indent=1))
     except Exception:
         pass  # a record that cannot be saved never stops a run
 
@@ -334,7 +336,7 @@ def dismiss_field_followers(
     settle_seconds: float = 1.5,
     max_clicks: int = 2,
     gather_seconds: float = 0.0,
-    press_key: Callable[[], None] | None = None,
+    tap_interact: Callable[[], None] | None = None,
     clock: Callable[[], float] = monotonic,
     crowd: Callable[[], bool] | None = None,
     crowd_wait_seconds: float = CROWD_WAIT_SECONDS,
@@ -346,7 +348,7 @@ def dismiss_field_followers(
     after the field loads).  Once it shows, ``gather_seconds`` are waited in
     place so the whole crowd has come over before the press (Leo 2026-10-20
     「有辨识到的话就在原地等5秒，点掉才行动」).  When a click leaves the icon up,
-    ``press_key`` (the F key) gets the next turn (「点不到就按F」).  Returns
+    ``tap_interact`` (the F key) gets the next turn (「点不到就按F」).  Returns
     ``FOLLOWERS_ABSENT`` when the icon never showed on two frames in a row,
     ``FOLLOWERS_DISMISSED`` when a press made it go away, or
     ``FOLLOWERS_STILL_VISIBLE`` after every press was used.
@@ -359,9 +361,9 @@ def dismiss_field_followers(
     """
     started = clock()
     presses = 0
-    max_presses = max_clicks + (1 if press_key is not None else 0)
+    max_presses = max_clicks + (1 if tap_interact is not None else 0)
     gathered = gather_seconds <= 0
-    key_used = press_key is None
+    key_used = tap_interact is None
     deadline = clock() + max(0.0, appear_seconds)
     previous = None
     while True:
@@ -375,16 +377,16 @@ def dismiss_field_followers(
                 continue
             if presses and not key_used:
                 key_used = True
-                press_key()
+                tap_interact()
             else:
                 click(*sighting.center)
             presses += 1
             sleep(settle_seconds)
             if _gone_on_two_frames(observe, sleep, interval):
                 if crowd is not None and not _crowd_leaves(crowd, sleep, clock, crowd_leave_seconds, interval):
-                    if press_key is not None and not key_used:
+                    if tap_interact is not None and not key_used:
                         key_used = True
-                        press_key()
+                        tap_interact()
                         sleep(settle_seconds)
                 return FOLLOWERS_DISMISSED
             if presses >= max_presses:

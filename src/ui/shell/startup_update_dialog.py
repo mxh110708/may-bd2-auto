@@ -20,6 +20,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QDialog, QProgressBar, QWidget
 
+from src.compat.safe_json import write_text_atomic
 from src.ui.quest_theme import APP_FONT_FAMILIES
 from src.ui.shell import icons, theme
 from src.ui.shell.widgets import Button, Separator, Text, hbox, mix, vbox
@@ -434,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
 
     out = {"action": dialog.action, "staging_dir": dialog.staging_dir}
     try:
-        res_path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        write_text_atomic(res_path, json.dumps(out, ensure_ascii=False))
     except OSError:
         pass
     return 0 if dialog.action == "apply" else 10

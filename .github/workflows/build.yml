@@ -71,6 +71,12 @@ jobs:
             tests.test_redemption_tower_count `
             tests.test_minimized_guard `
             tests.test_unified_log_and_feedback `
+            tests.test_atomic_json_writes `
+            tests.test_stop_exception_guard `
+            tests.test_clone_keeps_window_mode `
+            tests.test_manual_resolution_ui `
+            tests.test_game_size `
+            tests.test_trade_calendar_vs_game_day `
             tests.test_app_font `
             tests.test_ui_design_language `
             tests.test_translations `

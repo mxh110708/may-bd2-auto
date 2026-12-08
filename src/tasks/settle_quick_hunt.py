@@ -42,6 +42,7 @@ from src.tasks.quick_hunt import (
 from src.tasks.daily_settle import one_click_lit
 from src.utils.list_end import ListEnd
 from src.utils.ocr_utils import normalize_ocr_text
+from src.utils.stop_exc import reraise_if_stopping
 
 REFERENCE_SIZE = (1920, 1080)
 
@@ -562,6 +563,7 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
         try:
             anchored = anchored_titles(self.capture_frame(), titles)
         except Exception as exc:  # a read problem only keeps the OCR rows
+            reraise_if_stopping()
             self.log_info(f"快速狩猎：找☰图标出错（{exc}），用标题位置。")
             return titles
         moved = {
@@ -666,6 +668,7 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
         try:
             frame = self.capture_frame()
         except Exception:  # no frame: the words alone decide
+            reraise_if_stopping()
             frame = None
         return hunt_rows_done(frame, getattr(self, "_hunt_boxes", None) or [], titles)
 

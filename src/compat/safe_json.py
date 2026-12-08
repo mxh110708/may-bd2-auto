@@ -19,7 +19,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import tempfile
 import time
+from contextlib import suppress
 
 # The tool in the 桌面分身 may be reading the same file at that moment.
 REPLACE_TRIES = 5
@@ -60,23 +62,29 @@ def write_text_atomic(file_path, text: str) -> None:
     """Write ``text`` next to the file and swap it in at once.  A file held
     open elsewhere is tried again a few times, then the PermissionError is
     raised and the old file is left as it was."""
-    temp = f"{file_path}.tmp"
-    with open(temp, "w", encoding="utf-8") as file:
-        file.write(text)
-        file.flush()
-        os.fsync(file.fileno())
-    for attempt in range(REPLACE_TRIES):
-        try:
-            os.replace(temp, file_path)
-            return
-        except PermissionError:
-            if attempt + 1 == REPLACE_TRIES:
-                try:
-                    os.remove(temp)
-                except OSError:
-                    pass
-                raise
-            time.sleep(REPLACE_WAIT_SECONDS)
+    path = os.fspath(file_path)
+    # The normal desktop and the clone can write the same destination.
+    # Each writer must have its own temporary file until the replace succeeds.
+    temp = tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=os.path.dirname(path) or ".",
+        prefix=f".{os.path.basename(path)}-", suffix=".tmp", delete=False,
+    )
+    try:
+        with temp:
+            temp.write(text)
+            temp.flush()
+            os.fsync(temp.fileno())
+        for attempt in range(REPLACE_TRIES):
+            try:
+                os.replace(temp.name, file_path)
+                return
+            except PermissionError:
+                if attempt + 1 == REPLACE_TRIES:
+                    raise
+                time.sleep(REPLACE_WAIT_SECONDS)
+    finally:
+        with suppress(OSError):
+            os.remove(temp.name)
 
 
 def write_json_file(file_path, data):

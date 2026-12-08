@@ -66,6 +66,7 @@ from src.utils.press_confirm import press_and_confirm as _press_and_confirm
 from src.utils.template_resolution import offline_template_scale
 from src.utils.wait_limits import STUCK_SECONDS, scene, set_loading_reader, set_popup_closer
 from src.utils import ocr_size
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 PROBE_OUTPUT_DIR = Path("probe_outputs")
@@ -109,6 +110,10 @@ LOCKED_WAIT_SECONDS = 30 * 60
 LOCKED_LOOK_SECONDS = 2.0
 # A key whose press lost the front half way is pressed once more.
 KEY_FRONT_ROUNDS = 2
+# How a key press (WASD walk, shortcut tap) runs: it never moves the cursor,
+# so the player's mouse is not held (BlockInput / mouse_guard) and the cursor
+# not put back.  This matters for repeated walk steps during 每周偷窃.
+KEY_PRESS_OPERATE = {"block": False, "restore_cursor": False, "cursor": False}
 # How often a press looks whether the player's mouse stood still (Leo 2026-12-04).
 MOUSE_LOOK_SECONDS = 0.1
 # A wait this long goes to the log (shorter ones only show on the task card).
@@ -821,6 +826,7 @@ def _click_caption(target: int) -> bool:
             win32api.SetCursorPos(before)
         return True
     except Exception:
+        reraise_if_stopping()
         return False
 
 
@@ -1119,6 +1125,13 @@ class BaseBD2Task(BaseTask):
         frame = self.next_frame()
         if frame is None:
             raise RuntimeError("未能从 BD2 截取画面。")
+        # A run's window that the game set back to another size is set to
+        # 1920x1080 again, and looked at anew (player 2026-12-07: 塔洛斯 ran
+        # at 1980x1113 and read no turn).
+        if game_size.keep_fixed(self):
+            frame = self.next_frame()
+            if frame is None:
+                raise RuntimeError("未能从 BD2 截取画面。")
 
         # Every wait asks the task looking at the game whether a still screen
         # shows the loading ring or a loading word before calling it stuck.
@@ -1354,7 +1367,10 @@ class BaseBD2Task(BaseTask):
             raise WaitFailedException()
         return result
 
-    def operate(self, func: Callable, block: bool = True, restore_cursor: bool = True):
+    def operate(self, func: Callable, block: bool = True, restore_cursor: bool = True, cursor: bool = True):
+        """``cursor``: the press moves the real cursor (a click, drag, wheel).
+        A key press does not (cursor=False): the player's mouse moves on
+        meanwhile and counts as theirs (mouse_guard.note_player_mouse)."""
         self._wait_player_mouse()
         # What the screen was before this press: a load wait tells a press
         # that changed it (loading) from one that did nothing (wait_limits).
@@ -1384,13 +1400,15 @@ class BaseBD2Task(BaseTask):
         from src.utils import mouse_guard
 
         interaction = getattr(self.executor, "interaction", None)
-        mouse_guard.tool_pressing(True)
+        if cursor:
+            mouse_guard.tool_pressing(True)
         try:
             if interaction is not None and hasattr(interaction, "operate"):
                 return interaction.operate(func, block=block, restore_cursor=restore_cursor)
             return func()
         finally:
-            mouse_guard.tool_pressing(False)
+            if cursor:
+                mouse_guard.tool_pressing(False)
 
     def operate_click(
         self,
@@ -2249,6 +2267,8 @@ class BaseBD2Task(BaseTask):
             import win32con
 
             for _round in range(KEY_FRONT_ROUNDS):  # 不是重试点击：按键途中游戏被换下去才再按一次
+                if _round:
+                    self._wait_player_mouse()  # the player clicked their window meanwhile: never snatch it back
                 if not self._bring_game_to_foreground():
                     return
                 scans = {code: win32api.MapVirtualKey(code, 0) for code, _seconds in presses}
@@ -2273,7 +2293,10 @@ class BaseBD2Task(BaseTask):
                 self.log_info("按键途中游戏窗口被换到后面，这一下可能没收到，重新按一次。")
             sent.append(True)
 
-        self.operate(_front_given_back(self, action, pin=True), block=True, restore_cursor=True)
+        # Keys only: the player's mouse is never held and the cursor never
+        # put back (player 2026-12-08 v0.5.31 每周偷窃: 「人物在移动的时候
+        # 我的鼠标会卡住」, each 0.3 s walk step held it; 推剧情 keys never did).
+        self.operate(_front_given_back(self, action, pin=True), **KEY_PRESS_OPERATE)
         return bool(sent)
 
     def tap_key(self, key: str, after_sleep: float = 0.0) -> bool:
@@ -2386,6 +2409,8 @@ class BaseBD2Task(BaseTask):
             import win32con
 
             for _round in range(KEY_FRONT_ROUNDS):  # 不是重试点击：按键途中游戏被换下去才再按一次
+                if _round:
+                    self._wait_player_mouse()  # the player clicked their window meanwhile: never snatch it back
                 if not self._bring_game_to_foreground():
                     return
                 scan = win32api.MapVirtualKey(code, 0)
@@ -2402,7 +2427,10 @@ class BaseBD2Task(BaseTask):
                 self.log_info("按键途中游戏窗口被换到后面，这一下可能没收到，重新按一次。")
             sent.append(True)  # pressed twice with the game in front at key-down
 
-        self.operate(_front_given_back(self, action, pin=True), block=True, restore_cursor=True)
+        # Keys only: the player's mouse is never held and the cursor never
+        # put back (player 2026-12-08 v0.5.31 每周偷窃: 「人物在移动的时候
+        # 我的鼠标会卡住」, each 0.3 s walk step held it; 推剧情 keys never did).
+        self.operate(_front_given_back(self, action, pin=True), **KEY_PRESS_OPERATE)
         if not sent:
             why = getattr(self, "_foreground_why", "")
             if why and why != getattr(self, "_foreground_why_logged", ""):
@@ -2803,7 +2831,7 @@ class BaseBD2Task(BaseTask):
             self.info_set("当前阶段", "点击 F 键感叹号以领取派遣")
             self.operate_click(x, y, after_sleep=0.0, name="跟随角色按钮")
 
-        def press_key() -> None:
+        def tap_interact() -> None:
             self.info_set("当前阶段", "点击未生效，改按 F 键")
             self.log_info("箱庭：点击感叹号未生效，改按快捷键 F。")
             self.tap_key(FIELD_FOLLOWERS_KEY)
@@ -2827,7 +2855,7 @@ class BaseBD2Task(BaseTask):
             self.sleep,
             appear_seconds=appear_seconds,
             gather_seconds=gather_seconds,
-            press_key=press_key if use_key else None,
+            tap_interact=tap_interact if use_key else None,
             crowd=crowd,
             crowd_wait_seconds=0.0,
         )
@@ -2907,7 +2935,12 @@ class BaseBD2Task(BaseTask):
     def close_npc_panel_after_f(self) -> bool:
         """After an F meant for 派遣: when it opened the 天赋技能 panel of an
         NPC standing next to the character, close it with Esc.  True when no
-        panel is left open.
+        panel is left open."""
+        return self.close_open_npc_panel("派遣：按 F 后打开了旁边 NPC 的天赋技能面板")
+
+    def close_open_npc_panel(self, why: str = "NPC 天赋技能面板尚未关闭") -> bool:
+        """An NPC's 天赋技能 panel left open on the field: close it with Esc.
+        True when no panel is left open.
 
         4K live 2026-12-06 (偷窃 then 跑图 ch5): the F went to 坠入爱河的青年;
         his panel hid C/H/M/Q, so the minimap, ≡ and the way home all failed
@@ -2927,21 +2960,19 @@ class BaseBD2Task(BaseTask):
             if not shown():
                 return True
             for press in range(npc_panel.CLOSE_PRESSES):
-                self.log_info(
-                    f"派遣：按 F 后打开了旁边 NPC 的天赋技能面板，按 Esc 关掉（第 {press + 1} 次）。"
-                )
-                self.info_set("当前阶段", "按 F 打开了 NPC 天赋技能，按 Esc 关掉")
+                self.log_info(f"{why}，按 Esc 关闭（第 {press + 1} 次）。")
+                self.info_set("当前阶段", "正在按 Esc 关闭 NPC 天赋技能面板")
                 if not self.tap_escape(after_sleep=npc_panel.CLOSE_SETTLE_SECONDS):
                     return False
                 if not shown():  # 每按一次 Esc 都先看一眼，不连按
                     return True
-            self.log_warning("派遣：NPC 的天赋技能面板按了 Esc 还开着。")
+            self.log_warning(f"{why}，按 Esc 后面板仍未关闭。")
             self._save_flow_diagnostic("npc_panel_still_open")
             return False
         except PlayerSteppedIn:
             raise
         except Exception as exc:  # 只是备案：读不到就照原流程走
-            self.log_info(f"派遣：看 NPC 天赋技能面板时出错（{exc}），照原流程继续。")
+            self.log_info(f"识别 NPC 天赋技能面板时出错（{exc}），继续原流程。")
             return False
 
     def _retry_recent_cartridge_entry(

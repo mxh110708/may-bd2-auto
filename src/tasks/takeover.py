@@ -22,7 +22,7 @@ Ignored:
 - any input while the running task says the player plays along
   (``player_plays_along``, e.g. recording a 魔兽追踪者 fight);
 - a press on the game window's title bar or border: moving or sizing the
-  window is not playing (Leo 2026-12-04 「拖动视窗应该没关系吧」);
+  window is not playing;
 - the player's keys while a press borrows the front from their window for a
   moment (Leo 2026-12-04 「只改游戏外」): kept off the game, they were typing
   into their own window (src/utils/mouse_guard ``borrowing``).
@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import sys
 import threading
+from ctypes import Structure, c_size_t, wintypes
 
 from ok import Logger
 
@@ -62,7 +63,7 @@ LLMHF_INJECTED = 0x01
 LLKHF_INJECTED = 0x10
 # tools/sim_player.py marks its SendInput events with this dwExtraInfo: they
 # count as the player's own, so a live test can stand in for a person using
-# another window (Leo 2026-12-04 「模拟一下假设有别的视窗一直点滑鼠 点键盘」).
+# another window.
 SIMULATED_PLAYER = 0x42443250  # "BD2P"
 
 
@@ -78,6 +79,30 @@ def _flags(data, injected: int) -> int:
 LLKHF_ALTDOWN = 0x20
 FUNCTION_KEYS = range(0x70, 0x88)  # VK_F1 .. VK_F24
 VK_F4 = 0x73
+WH_KEYBOARD_LL = 13
+WH_MOUSE_LL = 14
+
+
+class _MouseEvent(Structure):
+    _fields_ = [
+        ("pt", wintypes.POINT),
+        ("mouseData", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", c_size_t),
+    ]
+
+
+class _KeyEvent(Structure):
+    _fields_ = [
+        ("vkCode", wintypes.DWORD),
+        ("scanCode", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", c_size_t),
+    ]
+
+
 # Lock and modifier keys alone never operate the game.  On the 桌面分身,
 # Remote Desktop re-sends their state as real key presses whenever its window
 # gains or loses focus (live 2026-10-03: 公会、小屋、酒馆 stopped as 「键盘」
@@ -123,7 +148,7 @@ def key_takeover(msg: int, flags: int, vk: int, game_in_front: bool, win_down: b
     )
 
 
-def _win_key_down() -> bool:
+def _windows_modifier_held() -> bool:
     try:
         import win32api
 
@@ -146,7 +171,6 @@ class TakeoverMonitor:
     def __init__(self, executor):
         self.executor = executor
         self._stopped_task = None
-        self._listeners = []
         self._hook_errors = set()
         self._swallow_up: set[int] = set()  # ups of downs kept off the game
         try:
@@ -208,8 +232,7 @@ class TakeoverMonitor:
             self._note_hook_error("鼠标", exc)
             keep_off = False
         if keep_off:
-            self._suppress_mouse()  # raises: the event goes nowhere
-            return False
+            return True
         if self.in_clone:
             # Input reaches the 桌面分身 only through its viewer window, mostly
             # by accident: a click to focus the viewer (the game is always in
@@ -248,7 +271,7 @@ class TakeoverMonitor:
                         self._take_over(task, "鼠标")
         except Exception as exc:
             self._note_hook_error("鼠标", exc)
-        return False  # never hand the event to pynput callbacks (none are set)
+        return False
 
     def _keep_off_game(self, msg, data) -> bool:
         """The player's mouse event never reaches the game: while the tool
@@ -284,18 +307,6 @@ class TakeoverMonitor:
                 return True
         return False
 
-    def _suppress_mouse(self) -> None:
-        listener = self._listeners[0] if self._listeners else None
-        suppress = getattr(listener, "suppress_event", None)
-        if callable(suppress):
-            suppress()
-
-    def _suppress_key(self) -> None:
-        listener = self._listeners[1] if len(self._listeners) > 1 else None
-        suppress = getattr(listener, "suppress_event", None)
-        if callable(suppress):
-            suppress()
-
     def on_key(self, msg, data) -> bool:
         if self.in_clone:
             return False
@@ -309,7 +320,7 @@ class TakeoverMonitor:
                     from src.utils import mouse_guard
 
                     front = self._root_is_game(win32gui.GetForegroundWindow())
-                    if key_takeover(msg, _flags(data, LLKHF_INJECTED), data.vkCode, front, _win_key_down()):
+                    if key_takeover(msg, _flags(data, LLKHF_INJECTED), data.vkCode, front, _windows_modifier_held()):
                         if mouse_guard.borrowing() and not getattr(task, "paused", False):
                             # The game is in front only for the tool's press:
                             # the player was typing into their own window.
@@ -321,9 +332,7 @@ class TakeoverMonitor:
                             self._take_over(task, "键盘")
         except Exception as exc:
             self._note_hook_error("键盘", exc)
-        if keep_off:
-            self._suppress_key()  # raises: the key goes nowhere
-        return False
+        return keep_off
 
     def _note_hook_error(self, source: str, exc: Exception) -> None:
         # Once per kind of error and run: the hook sees every mouse move.
@@ -370,25 +379,80 @@ class TakeoverMonitor:
     # -- lifecycle ---------------------------------------------------------------
 
     def start(self) -> bool:
+        ready = threading.Event()
+        installed = threading.Event()
+        threading.Thread(
+            target=self._run_hooks, args=(ready, installed), name="bd2-input-monitor", daemon=True
+        ).start()
+        ready.wait()
+        return installed.is_set()
+
+    def _run_hooks(self, ready: threading.Event, installed: threading.Event) -> None:
+        import ctypes
+
+        hooks = []
         try:
-            from pynput import keyboard, mouse
-        except Exception as exc:  # pragma: no cover - missing optional backend
-            logger.warning(f"takeover monitor unavailable: {exc}")
-            return False
-        self._listeners = [
-            mouse.Listener(win32_event_filter=self.on_mouse),
-            keyboard.Listener(win32_event_filter=self.on_key),
-        ]
-        for listener in self._listeners:
-            listener.daemon = True
-            listener.start()
-        if not self.in_clone:
-            # The tool's taps and drags hold only the mouse from now on.
             from src.utils import mouse_guard
 
-            mouse_guard.set_hooked(True)
-        logger.info("takeover monitor started")
-        return True
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            callback_type = ctypes.WINFUNCTYPE(
+                ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM,
+            )
+            user32.SetWindowsHookExW.argtypes = (
+                ctypes.c_int, callback_type, wintypes.HINSTANCE, wintypes.DWORD,
+            )
+            user32.SetWindowsHookExW.restype = wintypes.HHOOK
+            user32.CallNextHookEx.argtypes = (
+                wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM,
+            )
+            user32.CallNextHookEx.restype = ctypes.c_ssize_t
+            user32.UnhookWindowsHookEx.argtypes = (wintypes.HHOOK,)
+            user32.GetMessageW.argtypes = (
+                ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT,
+            )
+
+            def hook_callback(event_type, handler, source):
+                @callback_type
+                def callback(code, message, address):
+                    if code == 0:
+                        try:
+                            if handler(message, event_type.from_address(address)):
+                                return 1
+                        except Exception as exc:
+                            self._note_hook_error(source, exc)
+                    return user32.CallNextHookEx(None, code, message, address)
+
+                return callback
+
+            for kind, event_type, handler, source in (
+                (WH_MOUSE_LL, _MouseEvent, self.on_mouse, "鼠标"),
+                (WH_KEYBOARD_LL, _KeyEvent, self.on_key, "键盘"),
+            ):
+                callback = hook_callback(event_type, handler, source)
+                handle = user32.SetWindowsHookExW(kind, callback, None, 0)
+                if not handle:
+                    raise ctypes.WinError(ctypes.get_last_error())
+                hooks.append((handle, callback))  # Keep callbacks alive while installed.
+
+            if not self.in_clone:
+                mouse_guard.set_hooked(True)
+            installed.set()
+            ready.set()
+            logger.info("takeover monitor started")
+            # Low-level hooks are delivered to the installing thread's message queue.
+            message = wintypes.MSG()
+            while (result := user32.GetMessageW(ctypes.byref(message), None, 0, 0)) > 0:
+                pass
+            if result < 0:
+                raise ctypes.WinError(ctypes.get_last_error())
+        except Exception as exc:
+            logger.warning(f"takeover monitor unavailable: {exc}")
+        finally:
+            for handle, _callback in reversed(hooks):
+                user32.UnhookWindowsHookEx(handle)
+            if installed.is_set() and not self.in_clone:
+                mouse_guard.set_hooked(False)
+            ready.set()
 
 
 def install_takeover_monitor() -> bool:

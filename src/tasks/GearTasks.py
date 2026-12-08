@@ -595,7 +595,7 @@ class DailyRefineTask(_ClaimTaskBase):
     def _still_bag_frame(self, timeout: float = 3.0):
         """A frame once the grid stopped moving (the wheel scroll eases out)."""
         previous = None
-        end_at = monotonic() + timeout
+        end_at = monotonic() + timeout  # 自己等：比较连续帧，超时也要返回最后一帧供后续识别
         while True:
             frame = self.capture_frame()
             small = cv2.resize(_grid_gray(frame), (100, 83), interpolation=cv2.INTER_AREA)

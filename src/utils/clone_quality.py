@@ -8,6 +8,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from src.compat.safe_json import write_text_atomic
 from src.utils import clone_desktop
 
 
@@ -197,7 +198,7 @@ def set_tier(tier: str, app_dir: Path | None = None, sync: bool = True, fps: int
         "fps": eff_fps,
         "fps_by_tier": fps_by_tier,
     }
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_text_atomic(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     if sync:
         sync_viewer(key)
     return key

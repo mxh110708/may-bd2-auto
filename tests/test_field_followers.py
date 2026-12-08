@@ -166,7 +166,7 @@ class DismissFlowTest(unittest.TestCase):
         seen = self.seen()
         frames = [seen] * 7  # 2 + gather, 2 + click, 1 still up, 2 + F key
         outcome, clicks = self._run(
-            frames, gather_seconds=5.0, press_key=lambda: keys.append("F")
+            frames, gather_seconds=5.0, tap_interact=lambda: keys.append("F")
         )
         self.assertEqual(FOLLOWERS_DISMISSED, outcome)
         self.assertEqual([self.CENTER], clicks)
@@ -227,7 +227,7 @@ class CrowdBalloonTest(unittest.TestCase):
             sleep,
             clock=lambda: now[0],
             crowd=lambda: next(crowds, False),
-            press_key=lambda: keys.append("F"),
+            tap_interact=lambda: keys.append("F"),
             **kwargs,
         )
         return outcome, clicks, keys, now[0]

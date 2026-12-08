@@ -44,6 +44,7 @@ from src.utils.image_utils import template_match_response
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, wait_for
 from src.utils.wait_limits import LOADING_MAX_SECONDS, ProgressWait, StillTimer, is_loading_dark
+from src.utils.stop_exc import reraise_if_stopping
 
 # 1920x1080 reference coordinates / ROIs.
 HOME_BANNER_ROI = (1400, 480, 520, 420)
@@ -413,9 +414,9 @@ class EventBattleTask(_ClaimTaskBase):
         # No picture to the still timer: only the loading screen resets it.
         return wait.over(None, monotonic(), loading=is_loading_dark(frame))
 
-    def operate(self, func, block: bool = True, restore_cursor: bool = True):
+    def operate(self, func, block: bool = True, restore_cursor: bool = True, cursor: bool = True):
         self._progressed()  # a press is a step too
-        return super().operate(func, block=block, restore_cursor=restore_cursor)
+        return super().operate(func, block=block, restore_cursor=restore_cursor, cursor=cursor)
 
     def _progressed(self) -> None:
         """A page, stage or battle was reached: the guard starts over."""
@@ -529,7 +530,24 @@ class EventBattleTask(_ClaimTaskBase):
         if farm and self._battle_budget() > 0:
             mode, stage = farm
             label = f"{mode}{stage}快速战斗"
+            before_quick = self._battles_done
             result = self._run_quick_battle(mode, stage)
+            while (
+                result == "done"
+                and getattr(self, "_quick_short", False)
+                and self._battles_done > before_quick
+                and self._battle_budget() > 0
+            ):
+                # Each short round must make progress. The next round checks AP
+                # again before opening the dialog.
+                self.log_info(
+                    f"活动每日战斗：快速战斗后，本次还可打 {self._battle_budget()} 场，将重新确认活动 AP。"
+                )
+                before_quick = self._battles_done
+                again = self._run_quick_battle(mode, stage)
+                if again in ("no_ap", "skipped"):
+                    break
+                result = again
             if result == "no_event":
                 return self._no_event()
             if result == "failed":
@@ -1223,8 +1241,9 @@ class EventBattleTask(_ClaimTaskBase):
                 return self._failed(f"打完后 {AFTER_BATTLE_PAGE_SECONDS:g} 秒没回到{mode}的关卡页")
             after = self._stable_stage_state(mode)
             # Counted from the dialog (fought >= its 战斗 N), never from the top
-            # bar: Windows read Leo's 5/5 as "8,400 25/5" (the AP icon as a 2,
-            # 4K PC 2026-10-10), and 25 - 0 counted 25 battles.
+            # bar alone: Windows read Leo's 5/5 as "8,400 25/5" (the AP icon as
+            # a 2, 4K PC 2026-10-10), and 25 - 0 counted 25 battles.
+            fought = self._battles_really_fought(fought, state, after)
             self._battles_done += fought
             lost = getattr(self, "_defeated", False) or (
                 after["auto"] and after["stage"] is not None and after["stage"] == state["stage"]
@@ -1240,6 +1259,30 @@ class EventBattleTask(_ClaimTaskBase):
             if self._battle_budget() <= 0:
                 return "progressed"
         return "progressed"
+
+    def _battles_really_fought(self, counted: int, before: dict, after: dict) -> int:
+        """Fewer battles than counted when the chain stopped early.
+
+        The watch counts at least the planned battles (see
+        _watch_auto_battle), so a chain the game ended after 1 battle was
+        booked as 5 and the run stopped with 4 AP left (player 2026-12-07
+        「每次只打一次」).  Each battle costs 1 活动AP (Leo's 4K 2026-12-06:
+        5/5 → 0/5 after 5).  The AP spent counts instead only when it agrees
+        with what was seen: at least every battle read on screen and below
+        the count.  A misread top bar (25/5, 20/5) never gives more battles
+        to fight than the old count, because MAX decides the next round.
+        """
+        if before.get("free_ap") is None or after.get("free_ap") is None:
+            return counted
+        spent = self._usable_ap(before) - self._usable_ap(after)
+        seen = int(getattr(self, "_chain_seen", 0) or 0)
+        if spent >= counted or spent < max(seen, 1):
+            return counted
+        self.log_info(
+            f"活动每日战斗：连战提前结束，活动 AP 从 {self._usable_ap(before)}"
+            f" 降至 {self._usable_ap(after)}，本轮计 {spent} 场。有剩余 AP 时继续战斗。"
+        )
+        return spent
 
     def _auto_battle(self, mode: str, wanted: int, state: dict) -> int | None:
         """Open the auto dialog, start ``wanted`` battles, return how many ran."""
@@ -1433,10 +1476,14 @@ class EventBattleTask(_ClaimTaskBase):
             self._failed("没能确认「仅使用免费活动AP」开着，所以没开打")
             return None
         cost = self._max_count(DIALOG_MAX_POINT, self._dialog_cost)
-        if cost == 0:
-            return 0
         if cost is not None and cost > wanted:
             cost = self._count_from_min(DIALOG_MIN_POINT, DIALOG_PLUS_POINT, wanted, self._dialog_cost)
+        cost = self._fill_short_count(
+            cost, wanted, free is not None,
+            DIALOG_MAX_POINT, DIALOG_MIN_POINT, DIALOG_PLUS_POINT, self._dialog_cost,
+        )
+        if cost == 0:
+            return 0
         if free_only:
             cost = self._count_by_presses(
                 cost, wanted, free, DIALOG_MIN_POINT, DIALOG_PLUS_POINT, self._dialog_cost
@@ -1452,6 +1499,39 @@ class EventBattleTask(_ClaimTaskBase):
             return None
         if free is None:
             self.log_info(f"活动每日战斗：免费AP开关开着，窗口场数 {cost}，按当前场数执行。")
+        return cost
+
+    def _fill_short_count(
+        self, cost, wanted: int, ap_read: bool, max_point, min_point, plus_point, read
+    ) -> int | None:
+        """MAX left fewer battles than today's AP allows: the press was not taken.
+
+        Player 2026-12-07 (v0.5.29, 每次最多战斗场数 5): 「每次只打一次，另外四次要
+        自己手动打」.  The window starts at 1 battle; a MAX press the game did
+        not take (window still opening, slow PC) left it at 1, and 1 was
+        accepted because it is within the budget.  Quick battle starts once,
+        so the run ended after 1 battle with 4 AP left.  Pressing MAX again
+        and +1 only change the window's count (no AP is spent); the game caps
+        the count itself, so the count read afterwards is what is played.
+        With the top bar's AP not read, MAX is the only limit known: it is
+        pressed once more and its read believed.
+        """
+        if cost is None or cost <= 0 or cost >= wanted:
+            return cost
+        self.log_info(
+            f"活动每日战斗：点击 MAX 后，战斗场数为 {cost} 场，"
+            f"{'低于本次计划的 ' + str(wanted) + ' 场' if ap_read else 'MAX 可能未生效'}，重新点击 MAX。"
+        )
+        self.sleep(0.5)
+        cost = self._max_count(max_point, read)
+        if cost is None or cost == 0:
+            return cost
+        if cost > wanted or (ap_read and cost < wanted):
+            cost = self._count_from_min(min_point, plus_point, wanted, read)
+        if cost is not None and 0 < cost < wanted:
+            self.log_info(
+                f"活动每日战斗：计划战斗 {wanted} 场，游戏当前允许 {cost} 场，将按 {cost} 场执行。"
+            )
         return cost
 
     def _count_from_min(self, min_point, plus_point, wanted: int, read) -> int | None:
@@ -1532,6 +1612,7 @@ class EventBattleTask(_ClaimTaskBase):
         per_battle = float(self.config.get("单场战斗超时秒数", 240.0))
         end_at = monotonic() + per_battle * planned + 60.0
         seen = 0
+        self._chain_seen = 0  # battles of the chain read on screen (n of 「第n次」)
         calm = 0
         defeat_calm = 0
         busy_at = monotonic()  # last frame in battle or on a known screen
@@ -1552,6 +1633,7 @@ class EventBattleTask(_ClaimTaskBase):
             progress = parse_progress(progress_text)
             if progress:
                 seen = max(seen, progress[0])
+                self._chain_seen = seen
                 self.info_set("自动战斗进度", f"{progress[0]}/{progress[1]}")
             in_battle = (
                 progress is not None
@@ -1758,6 +1840,7 @@ class EventBattleTask(_ClaimTaskBase):
         exceed the free AP read from the top bar.  Other stages and 普通战斗
         are assumed to use the same dialog (not seen live yet).
         """
+        self._quick_short = False
         # Both modes were just read cleared on their stage page: quick battle
         # starts from there when it is that mode's page (no trip out and in).
         self.info_set("当前阶段", f"{mode}{stage}：准备快速战斗")
@@ -1824,6 +1907,7 @@ class EventBattleTask(_ClaimTaskBase):
         if result != "done":
             return self._failed("快速战斗后没看到奖励画面")
         self._battles_done += cost
+        self._quick_short = cost < wanted
         return "done"
 
     def _quick_ready(self, state: dict, stage: int) -> bool:
@@ -1864,6 +1948,7 @@ class EventBattleTask(_ClaimTaskBase):
                     after_sleep=0.8,
                 )
             except Exception as exc:  # no wheel on this input: nothing more to try
+                reraise_if_stopping()
                 self.log_info(f"活动每日战斗：滚动关卡列表失败（{exc}）。")
                 return False
             self._progressed()
@@ -1923,12 +2008,16 @@ class EventBattleTask(_ClaimTaskBase):
             self._failed("没能确认「仅使用免费活动AP」开着，所以没开打")
             return None
         cost = self._max_count(QUICK_DIALOG_MAX_POINT, self._quick_cost)
-        if cost == 0:
-            return 0
         if cost is not None and cost > wanted:
             cost = self._count_from_min(
                 QUICK_DIALOG_MIN_POINT, QUICK_DIALOG_PLUS_POINT, wanted, self._quick_cost
             )
+        cost = self._fill_short_count(
+            cost, wanted, free is not None,
+            QUICK_DIALOG_MAX_POINT, QUICK_DIALOG_MIN_POINT, QUICK_DIALOG_PLUS_POINT, self._quick_cost,
+        )
+        if cost == 0:
+            return 0
         if free_only:
             cost = self._count_by_presses(
                 cost, wanted, free, QUICK_DIALOG_MIN_POINT, QUICK_DIALOG_PLUS_POINT, self._quick_cost

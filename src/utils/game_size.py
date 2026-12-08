@@ -22,6 +22,15 @@ tool kept no choice (the list started at 1080p each time) and a game opened
 again comes up at its own size.  So a size set with 「调整」 is saved here
 (``remember_size``) and the 首页 card sets each newly opened game window to
 it once (``SavedSizeWatch``).
+
+A player on 2026-12-05: 「我现在用那个系统镜像，怎么会把我游戏搞全屏，怎么设置都换不回来
+窗口化」.  In 桌面分身 the tool pressed Alt+Enter on a windowed game (a framed
+1920x1080 window does not fit the 1920x1080 clone screen), and again after
+the player put 画面模式 back to 窗口模式.  Alt+Enter changes the game's own
+setting, most likely kept on the normal desktop too (same Windows user).
+Now nothing presses Alt+Enter: in the clone a run lays such a window over
+the clone's screen without a title bar and gives it back when the run ends
+(``cover_clone_screen``), the same way as the 1080p case above.
 """
 
 from __future__ import annotations
@@ -31,6 +40,8 @@ import itertools
 import json
 import time
 from pathlib import Path
+
+from src.compat.safe_json import write_text_atomic
 
 SUPPORTED_SIZES = ((1920, 1080), (2560, 1440), (3840, 2160))
 # The smallest supported size: the one most screens fit, and it takes the
@@ -74,7 +85,7 @@ def remember_size(size: tuple[int, int]) -> None:
         return
     try:
         SAVED_SIZE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        SAVED_SIZE_FILE.write_text(json.dumps({"size": [width, height]}), encoding="utf-8")
+        write_text_atomic(SAVED_SIZE_FILE, json.dumps({"size": [width, height]}))
     except OSError:
         pass
 
@@ -226,8 +237,8 @@ def restored_message() -> str:
     return "任务已完成，游戏窗口已恢复原尺寸。"
 
 
-def resize_to_fix(executor) -> str:
-    """Set the game window to ``FIX_SIZE``; "" when done, else why not."""
+def resize_to_fix(executor, target: tuple[int, int] = FIX_SIZE, fit_screen: bool = False) -> str:
+    """Set the game window to ``target``; "" when done, else why not."""
     try:
         from src.ui.manual_resolution import resize_game_window
     except Exception as exc:  # pragma: no cover - Windows-only imports
@@ -238,7 +249,8 @@ def resize_to_fix(executor) -> str:
     try:
         # executor=None: this runs at the start of the run itself, before it
         # clicks anything, so the 「任务正在运行」 check does not apply.
-        result = resize_game_window(manager, FIX_SIZE, executor=None)
+        extra = {"fit_screen": True} if fit_screen else {}
+        result = resize_game_window(manager, target, executor=None, **extra)
     except Exception as exc:
         return str(exc) or type(exc).__name__
     if getattr(result, "changed", False):
@@ -250,6 +262,48 @@ def resize_to_fix(executor) -> str:
             borderless=bool(getattr(result, "borderless", False)),
         )
     return ""
+
+
+def clone_window_off_screen(executor) -> bool:
+    """In 桌面分身: the game is a framed window that does not fit the clone's
+    screen (title bar off the top, the clone's taskbar over the bottom)."""
+    try:
+        from src.utils.clone_desktop import in_clone
+
+        if not in_clone():
+            return False
+        from src.ui.manual_resolution import window_off_screen
+    except Exception:  # pragma: no cover - Windows-only imports
+        return False
+    manager = getattr(executor, "device_manager", None)
+    if manager is None:
+        return False
+    try:
+        return bool(window_off_screen(manager))
+    except Exception:
+        return False
+
+
+def cover_clone_screen(executor) -> str:
+    """Lay the game window over the clone's screen for the run; "" when done.
+
+    Never Alt+Enter: that changes the game's own 画面模式, which stays after
+    the run (player 2026-12-05)."""
+    size = current_size(executor)
+    if size is None or not supported(*size):
+        return "未能识别游戏画面尺寸"
+    target = next(
+        ((w, h) for w, h in SUPPORTED_SIZES if abs(size[0] - w) <= TOLERANCE and abs(size[1] - h) <= TOLERANCE),
+        FIX_SIZE,
+    )
+    return resize_to_fix(executor, target, fit_screen=True)
+
+
+def clone_cover_message() -> str:
+    return (
+        "桌面分身画面无法完整容纳带标题栏的游戏窗口，运行期间将临时铺满分身画面，"
+        "结束后自动恢复原窗口（不更改游戏画面模式）。"
+    )
 
 
 def put_back(entry: dict) -> str:
@@ -300,7 +354,15 @@ def should_notify(now: float | None = None) -> bool:
 NOTICE_KEY = "画面大小提醒"
 
 
-def fix_or_warn(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic) -> bool:
+def fix_or_warn(
+    task,
+    *,
+    resize=None,
+    off_screen=None,
+    cover=None,
+    sleep=time.sleep,
+    monotonic=time.monotonic,
+) -> bool:
     """Before a run: set an untested game size to 1920x1080, else tell the user.
 
     True when the game is still at an untested size; the run goes on either way.
@@ -308,6 +370,13 @@ def fix_or_warn(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic
     executor = getattr(task, "executor", None)
     size = unsupported_size(executor)
     if size is None:
+        if (off_screen or clone_window_off_screen)(executor):
+            why = (cover or cover_clone_screen)(executor)
+            if not why:
+                task.info_set(NOTICE_KEY, clone_cover_message())
+                task.log_info(clone_cover_message())
+            else:
+                task.log_info(f"桌面分身中的游戏窗口未能铺满分身画面：{why}")
         return False
     now = monotonic()
     if _last_failed_fix["at"] and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS:
@@ -330,6 +399,69 @@ def fix_or_warn(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic
     return True
 
 
+# Runs going on inside ``fixed_for_run``: while one does, a size the window
+# drifts to is set back (``keep_fixed``).
+_in_run = {"depth": 0}
+# A drift is set back at most this often: a game that keeps jumping back is
+# not resized on every frame.
+REFIX_GAP_SECONDS = 20.0
+_last_refix = {"at": float("-inf")}
+
+
+def drifted_message(size: tuple[int, int]) -> str:
+    return (
+        f"任务运行期间，游戏窗口分辨率变为 {size[0]}×{size[1]}，"
+        "已重新调成 1920×1080。"
+    )
+
+
+def keep_fixed(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic) -> bool:
+    """During a run: the game window is at an untested size again → 1920x1080 again.
+
+    A player on 2026-12-07 (v0.5.20, 塔洛斯战术教材, 150%): every capture of
+    the run was 1980x1113 though the run starts by setting 1920x1080, and
+    「读不到回合数」 followed.  On Leo's 4K PC the same start resize took and
+    held; there the game itself was seen setting its window back to the
+    resolution in its own settings (a maximised or 16:10 window jumped back
+    to it within seconds).  So the size is not trusted to stay: each frame
+    of a run is checked. True when the window was resized (take a new frame).
+    """
+    if _in_run["depth"] <= 0:
+        return False
+    executor = getattr(task, "executor", None)
+    size = unsupported_size(executor)
+    if size is None:
+        return False
+    now = monotonic()
+    if now - _last_refix["at"] < REFIX_GAP_SECONDS:
+        return False
+    if _last_failed_fix["at"] and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS:
+        return False
+    _last_refix["at"] = now
+    before_run = dict(_to_restore)
+    reason = (resize or resize_to_fix)(executor)
+    # What the run's end gives back stays the window from before the run, not
+    # the size the game jumped to; a run that started at a good size keeps it.
+    _to_restore.clear()
+    _to_restore.update(before_run)
+    if not reason and _wait_for_supported(executor, sleep, monotonic):
+        text = drifted_message(size)
+        task.info_set(NOTICE_KEY, text)
+        task.log_info(text)
+        return True
+    if not reason:
+        after = current_size(executor)
+        reason = f"调整后画面是 {after[0]}×{after[1]}" if after else "调整后读不到画面大小"
+    _last_failed_fix.update(at=now, reason=reason)
+    text = (
+        f"任务运行期间，游戏窗口分辨率变为 {size[0]}×{size[1]}，未能恢复到 1920×1080（{reason}）。"
+        "任务将继续，画面识别可能受影响。"
+    )
+    task.info_set(NOTICE_KEY, text)
+    task.log_warning(text, notify=should_notify())
+    return False
+
+
 @contextlib.contextmanager
 def fixed_for_run(task, *, restore=None, **fix_kwargs):
     """``fix_or_warn`` before the run; the window put back when the run ends.
@@ -342,9 +474,11 @@ def fixed_for_run(task, *, restore=None, **fix_kwargs):
     fix_or_warn(task, **fix_kwargs)
     mine = _to_restore.get("id")
     owner = mine is not None and mine != before
+    _in_run["depth"] += 1
     try:
         yield
     finally:
+        _in_run["depth"] -= 1
         if owner and _to_restore.get("id") == mine:
             give_back_now(task, restore=restore)
 

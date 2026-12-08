@@ -58,6 +58,24 @@ class AutoMoveQuestionTest(unittest.TestCase):
         self.assertFalse(navigator._cancel_auto_move_dialog("frame"))
         self.assertEqual([], clicks)
 
+    def test_circle_press_distinguishes_confirmation_from_a_walk_in_progress(self):
+        for text, expected_presses in (
+            ("自动移动是否自动移动前往所选目的地取消确认", ["确认"]),
+            ("自动移动中魔法阵", []),
+        ):
+            with self.subTest(text=text):
+                presses = []
+                navigator = Navigator(SimpleNamespace(), SimpleNamespace(capture=lambda: "frame"))
+                navigator._status = lambda *_a: None
+                navigator._walk_text = lambda _frame: text
+                navigator._click_sandbox_navigation_menu_teleport = lambda _frame: None
+                navigator._click_sandbox_navigation_destination_confirmation = (
+                    lambda _frame: presses.append("确认") or True
+                )
+
+                self.assertEqual((True, False), navigator._follow_teleport_icon_press())
+                self.assertEqual(expected_presses, presses)
+
 
 class MapLeftOpenAfterWalkTest(unittest.TestCase):
     """A player 2026-10-13 (v0.1.31, card 7): after 确认 on the 自动移动

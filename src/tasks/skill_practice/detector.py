@@ -22,6 +22,7 @@ from src.tasks.map_trade.collector_constants import ACTION_FEEDBACK_RELATIVE_ROI
 from src.tasks.skill_practice.models import LEGACY_SKILL_KEYS
 from src.tasks.steal.panel import PANEL_RECT, POPUP_RECT, TOAST_RECT
 from src.utils.image_utils import template_match_response
+from src.utils.stop_exc import reraise_if_stopping
 
 # Map other_skills.OTHER_SKILLS labels -> our Mainland Simplified Chinese skill keys.
 _OTHER_LABEL_TO_KEY = {
@@ -298,6 +299,7 @@ def read_practice_feedback(
                 frame=frame,
             )
         except Exception:
+            reraise_if_stopping()
             boxes = []
         for box in boxes or ():
             value = getattr(box, "name", "") or ""
@@ -336,6 +338,7 @@ def find_upgrade_button(
             frame=frame,
         )
     except Exception:
+        reraise_if_stopping()
         return None
     for box in boxes or ():
         text = str(getattr(box, "name", "") or "").strip()
@@ -367,6 +370,7 @@ def inspect_upgrade_dialog(
             frame=frame,
         )
     except Exception:
+        reraise_if_stopping()
         return "none", None, ""
     items: list[tuple[str, tuple[float, float] | None]] = []
     for box in boxes or ():
