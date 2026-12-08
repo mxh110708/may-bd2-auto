@@ -27,6 +27,11 @@ def _notify_started() -> None:
             logger.error("start callback failed", exc)
 
 
+def notify_started() -> None:
+    """Notify the shell that an operation has been accepted."""
+    _notify_started()
+
+
 def _sidecar_busy() -> bool:
     try:
         return sidecar_client.is_busy()
@@ -112,12 +117,13 @@ def start(
         clone_flow.message(window, "当前正在桌面分身中运行，如需在主桌面运行请先停止", error=True)
         return False
     if not here and clone_flow.restart_outdated_clone(window, task, run_mode):
-        _notify_started()
         return True
     if not here and clone_flow.hand_to_clone(window, task, run_mode):
-        _notify_started()
+        notify_started()
         return True
-    if not clone_flow.end_idle_clone(window):
+    if not here and clone_flow.clone_viewer_open():
+        return clone_flow.open_clone(window, task, run_mode)
+    if here and not clone_flow.end_idle_clone(window):
         return False
     if window is not None and task.name in (data.DAILY_BATCH, data.WEEKLY_BATCH):
         if not game_running() and not _ask_to_open_game(window):

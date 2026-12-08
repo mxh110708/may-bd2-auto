@@ -106,6 +106,7 @@ from src.utils.press_next import Next, per_frame, press_next
 from src.utils.frozen_screen import FrozenScreen
 from src.utils.screen_unchanged import screen_changed, small_screen
 from src.utils.wait_limits import STUCK_SECONDS, HeldFor, is_loading_dark, ProgressWait, StillTimer, scene_at_press
+from src.utils.stop_exc import reraise_if_stopping
 
 # After closing a shop with no discount-close dialog, how long the merchant
 # menu (or the field) is looked for.
@@ -1364,6 +1365,7 @@ class TradeNavigationMixin:
         except (TaskDisabledException, FinishedException, FrozenScreen):
             raise
         except Exception:
+            reraise_if_stopping()
             return None
 
     def _discount_close_dialog_shown(self) -> bool:

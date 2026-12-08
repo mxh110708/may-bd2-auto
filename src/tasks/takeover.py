@@ -42,6 +42,7 @@ import threading
 from ctypes import Structure, c_size_t, wintypes
 
 from ok import Logger
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 
@@ -154,6 +155,7 @@ def _windows_modifier_held() -> bool:
 
         return any(int(win32api.GetAsyncKeyState(vk)) & 0x8000 for vk in (0x5B, 0x5C))
     except Exception:
+        reraise_if_stopping()
         return False
 
 
@@ -178,6 +180,7 @@ class TakeoverMonitor:
 
             self.in_clone = in_clone()
         except Exception:
+            reraise_if_stopping()
             self.in_clone = False
 
     # -- decisions (run inside the hook: keep them fast) -----------------------
@@ -201,6 +204,7 @@ class TakeoverMonitor:
         try:
             root = win32gui.GetAncestor(hwnd, 2)  # GA_ROOT
         except Exception:
+            reraise_if_stopping()
             return False
         return hwnd in handles or root in handles
 
@@ -215,6 +219,7 @@ class TakeoverMonitor:
             x0, y0 = win32gui.ClientToScreen(root, (left, top))
             x1, y1 = win32gui.ClientToScreen(root, (right, bottom))
         except Exception:
+            reraise_if_stopping()
             return True
         return x0 <= point[0] < x1 and y0 <= point[1] < y1
 
@@ -225,10 +230,12 @@ class TakeoverMonitor:
 
                 mouse_guard.note_player_mouse()
         except Exception as exc:
+            reraise_if_stopping()
             self._note_hook_error("鼠标", exc)
         try:
             keep_off = self._keep_off_game(msg, data)
         except Exception as exc:
+            reraise_if_stopping()
             self._note_hook_error("鼠标", exc)
             keep_off = False
         if keep_off:
@@ -270,6 +277,7 @@ class TakeoverMonitor:
                     if mouse_takeover(msg, _flags(data, LLMHF_INJECTED), on_game, front):
                         self._take_over(task, "鼠标")
         except Exception as exc:
+            reraise_if_stopping()
             self._note_hook_error("鼠标", exc)
         return False
 
@@ -331,6 +339,7 @@ class TakeoverMonitor:
                                 logger.info(f"takeover: real key vk=0x{data.vkCode:02X} on the game")
                             self._take_over(task, "键盘")
         except Exception as exc:
+            reraise_if_stopping()
             self._note_hook_error("键盘", exc)
         return keep_off
 
@@ -343,7 +352,7 @@ class TakeoverMonitor:
                 self._hook_errors.add(key)
                 logger.warning(f"takeover: {source}检测出错，玩家接手可能认不出：{exc!r}")
         except Exception:
-            pass
+            reraise_if_stopping()
 
     def _take_over(self, task, source: str) -> None:
         if getattr(task, "paused", False):
@@ -367,6 +376,7 @@ class TakeoverMonitor:
                 notify=True,
             )
         except Exception:
+            reraise_if_stopping()
             logger.warning(f"takeover: stopped {task.name} ({source})")
 
     def on_task(self, task) -> None:
@@ -419,6 +429,7 @@ class TakeoverMonitor:
                             if handler(message, event_type.from_address(address)):
                                 return 1
                         except Exception as exc:
+                            reraise_if_stopping()
                             self._note_hook_error(source, exc)
                     return user32.CallNextHookEx(None, code, message, address)
 
@@ -446,6 +457,7 @@ class TakeoverMonitor:
             if result < 0:
                 raise ctypes.WinError(ctypes.get_last_error())
         except Exception as exc:
+            reraise_if_stopping()
             logger.warning(f"takeover monitor unavailable: {exc}")
         finally:
             for handle, _callback in reversed(hooks):

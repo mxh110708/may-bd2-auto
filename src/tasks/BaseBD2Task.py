@@ -327,6 +327,7 @@ def stuck_step(task) -> str:
     try:
         stage = problem_report._stage(task)
     except Exception:
+        reraise_if_stopping()
         stage = ""
     if stage and not _only_started(stage, name):
         return stage
@@ -353,6 +354,7 @@ def stuck_reason(task, exc) -> str:
     try:
         problem_report.note_stuck(task, where)
     except Exception:
+        reraise_if_stopping()
         pass  # the record must never break the run
     if where and where not in why:
         why = f"卡在「{where}」：{why}"
@@ -373,6 +375,7 @@ def _last_check(task):
     try:
         return problem_report.last_check(task, within=STUCK_CHECK_SECONDS)
     except Exception:
+        reraise_if_stopping()
         return None
 
 
@@ -406,6 +409,7 @@ def _escape_when_stuck(task) -> bool:
     except (TaskDisabledException, FinishedException):
         raise
     except Exception:
+        reraise_if_stopping()
         return False  # the way home after it still runs
 
 
@@ -421,6 +425,7 @@ def _home_after_step_in(task) -> bool:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as error:
+            reraise_if_stopping()
             task.log_info(f"{name}：退出原来的画面时出错（{error}），直接回主页。")
     home_task = getattr(cls, "start_from_home", False) or getattr(
         cls, "recover_home_on_failure", False
@@ -482,10 +487,11 @@ def _what_is_in_front() -> str:
 
             program = psutil.Process(pid).name()
         except Exception:
-            pass
+            reraise_if_stopping()
         kind = win32gui.GetClassName(foreground) or "?"
         return f"最前面是 {program or '另一个程序'}（{kind}），Windows 拒绝把游戏换到前面"
     except Exception as exc:
+        reraise_if_stopping()
         return f"看不出最前面是什么：{exc!r}"
 
 
@@ -509,10 +515,11 @@ def _window_at_words(point) -> str:
 
             program = psutil.Process(pid).name()
         except Exception:
-            pass
+            reraise_if_stopping()
         kind = win32gui.GetClassName(root) or "?"
         return f" {program or '另一个程序'}（{kind}）的窗口"
     except Exception as exc:
+        reraise_if_stopping()
         return f"别的窗口（看不出是什么：{exc!r}）"
 
 
@@ -525,6 +532,7 @@ def _game_hung(handles) -> bool | None:
         is_hung = ctypes.windll.user32.IsHungAppWindow
         return any(bool(is_hung(int(handle))) for handle in handles)
     except Exception:
+        reraise_if_stopping()
         return None
 
 
@@ -558,6 +566,7 @@ def _held_inputs(state=None) -> list[tuple[int, str, int]]:
 
             state = ctypes.windll.user32.GetAsyncKeyState
         except Exception:
+            reraise_if_stopping()
             return []
     held = []
     for code, word, mouse_up in STUCK_INPUTS:
@@ -565,7 +574,7 @@ def _held_inputs(state=None) -> list[tuple[int, str, int]]:
             if int(state(code)) & 0x8000:
                 held.append((code, word, mouse_up))
         except Exception:
-            pass
+            reraise_if_stopping()
     return held
 
 
@@ -602,11 +611,13 @@ def _game_input_facts(task, relative_point=None) -> list[str]:
     try:
         import win32gui  # noqa: F401  (Windows only)
     except Exception:
+        reraise_if_stopping()
         return []
     facts: list[str] = []
     try:
         handles = task._game_window_handles()
     except Exception:
+        reraise_if_stopping()
         handles = set()
     if not handles:
         return ["找不到游戏窗口"]
@@ -621,6 +632,7 @@ def _game_input_facts(task, relative_point=None) -> list[str]:
     try:
         in_front = task._game_in_foreground()
     except Exception:
+        reraise_if_stopping()
         in_front = None
     if in_front is True:
         facts.append("游戏在最前面")
@@ -634,11 +646,13 @@ def _game_input_facts(task, relative_point=None) -> list[str]:
             y = round(float(relative_point[1]) * int(task.height))
             point = capture.get_abs_cords(x, y)
         except Exception:
+            reraise_if_stopping()
             point = None
         if point is not None:
             try:
                 on_game = task._point_on_game(point)
             except Exception:
+                reraise_if_stopping()
                 on_game = None
             if on_game is True:
                 facts.append(f"按的位置（屏幕 {point[0]},{point[1]}）上面就是游戏")
@@ -688,6 +702,7 @@ def _front_given_back(task, action: Callable, pin: bool) -> Callable:
             before = win32gui.GetForegroundWindow()
             handles = task._game_window_handles()
         except Exception:
+            reraise_if_stopping()
             before, handles = 0, set()
         if not before or not handles or before in handles:
             return action()
@@ -704,6 +719,7 @@ def _front_given_back(task, action: Callable, pin: bool) -> Callable:
                 ):
                     logger.info("按完没能把原来的窗口换回前面")
             except Exception as exc:
+                reraise_if_stopping()
                 logger.warning(f"按完把原来的窗口换回前面出错：{exc!r}")
             finally:
                 mouse_guard.borrow_stop()
@@ -746,7 +762,7 @@ def _set_foreground_attached(target: int) -> str:
         if win32gui.IsIconic(target):
             win32gui.ShowWindow(target, win32con.SW_RESTORE)
     except Exception:
-        pass
+        reraise_if_stopping()
     foreground = win32gui.GetForegroundWindow()
     their_thread, _pid = win32process.GetWindowThreadProcessId(foreground)
     our_thread = win32api.GetCurrentThreadId()
@@ -760,7 +776,7 @@ def _set_foreground_attached(target: int) -> str:
             win32gui.BringWindowToTop(target)
             win32gui.SetForegroundWindow(target)
         except Exception:
-            pass
+            reraise_if_stopping()
         if _front_is(target):
             return "attach"
         alt_scan = win32api.MapVirtualKey(win32con.VK_MENU, 0)
@@ -769,7 +785,7 @@ def _set_foreground_attached(target: int) -> str:
             try:
                 win32gui.SetForegroundWindow(target)
             except Exception:
-                pass
+                reraise_if_stopping()
         finally:
             win32api.keybd_event(win32con.VK_MENU, alt_scan, win32con.KEYEVENTF_KEYUP, 0)
         if _front_is(target):
@@ -777,7 +793,7 @@ def _set_foreground_attached(target: int) -> str:
         try:
             ctypes.windll.user32.SwitchToThisWindow(target, True)
         except Exception:
-            pass
+            reraise_if_stopping()
         if _front_is(target):
             return "switch"
     finally:
@@ -912,6 +928,7 @@ class BaseBD2Task(BaseTask):
                 except FinishedException:
                     raise
                 except Exception as exc:
+                    reraise_if_stopping()
                     problem_report.note_problem(self, "error", str(exc))
                     # A task that throws (a bug, a full disk) is a failure too:
                     # go home first, then let the error reach the log as before.
@@ -921,6 +938,7 @@ class BaseBD2Task(BaseTask):
                         except (TaskDisabledException, FinishedException):
                             raise
                         except Exception as home_exc:
+                            reraise_if_stopping()
                             logger.warning(f"{self.name}：失败后回主页也出错：{home_exc!r}")
                     raise
                 if result is False:
@@ -974,6 +992,7 @@ class BaseBD2Task(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             pass  # the task's own home check still decides
         # The screen the player started on is not a step of this run.
         problem_report.forget_give_up()
@@ -988,6 +1007,7 @@ class BaseBD2Task(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             message = f"失败后返回主页出错：{exc}"
         warn = getattr(self, "log_warning", None)
         if message and callable(warn):
@@ -1029,6 +1049,7 @@ class BaseBD2Task(BaseTask):
             path = Path(get_relative_path(Config.config_folder, f"{self.__class__.__name__}.json"))
             saved = json.loads(path.read_text(encoding="utf-8"))
         except Exception:
+            reraise_if_stopping()
             saved = {}
         carried = recognition_settle_from_old(saved)
         super().load_config()
@@ -1310,6 +1331,7 @@ class BaseBD2Task(BaseTask):
 
             return any(int(win32api.GetAsyncKeyState(button)) & 0x8000 for button in (0x01, 0x02, 0x04))
         except Exception:
+            reraise_if_stopping()
             return False
 
     def _wait_player_mouse(self) -> float:
@@ -1337,7 +1359,7 @@ class BaseBD2Task(BaseTask):
                 try:
                     self.log_info(f"等待鼠标静止共 {waited:.1f} 秒（此段时间不计入卡死超时）。")
                 except Exception:
-                    pass
+                    reraise_if_stopping()
         return waited
 
     def wait_until(
@@ -1441,6 +1463,7 @@ class BaseBD2Task(BaseTask):
                 str(name or action_name),
             )
         except Exception:
+            reraise_if_stopping()
             click_log = f"{name or action_name}: target={x!r},{y!r}"
         interaction = getattr(self.executor, "interaction", None)
         background_click = bool(
@@ -1555,6 +1578,7 @@ class BaseBD2Task(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return ""
         height, width = frame.shape[:2]
         sign = loading_sign(boxes, width, height)
@@ -1567,6 +1591,7 @@ class BaseBD2Task(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return ""
         return ring_percent(ring)
 
@@ -1601,6 +1626,7 @@ class BaseBD2Task(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:  # a popup look must never break the step
+            reraise_if_stopping()
             self.log_info(f"{label}：查看弹窗失败：{exc}")
             return False
         press = known_popups.pick(boxes)
@@ -1966,7 +1992,7 @@ class BaseBD2Task(BaseTask):
             if any(win32gui.IsIconic(handle) for handle in handles):
                 return False  # nothing to drag on a minimized game
         except Exception:
-            pass
+            reraise_if_stopping()
         try:
             swipe(
                 int(start[0]),
@@ -1976,6 +2002,7 @@ class BaseBD2Task(BaseTask):
                 duration=max(0.2, float(duration)),
             )
         except Exception as exc:
+            reraise_if_stopping()
             self.log_info(f"后台拖动没做成：{exc!r}")
             return False
         return True
@@ -2058,6 +2085,7 @@ class BaseBD2Task(BaseTask):
             hwnd = game_status_bar.window_at(tuple(int(value) for value in point))
             root = win32gui.GetAncestor(hwnd, 2)  # GA_ROOT
         except Exception:
+            reraise_if_stopping()
             return False
         if hwnd in handles or root in handles:
             return True
@@ -2070,6 +2098,7 @@ class BaseBD2Task(BaseTask):
             ours = {win32process.GetWindowThreadProcessId(handle)[1] for handle in handles}
             return bool(root) and win32process.GetWindowThreadProcessId(root)[1] in ours
         except Exception:
+            reraise_if_stopping()
             return False
 
     def _game_window_handles(self) -> set[int]:
@@ -2211,7 +2240,7 @@ class BaseBD2Task(BaseTask):
                             f"游戏窗口被 Windows 挡着不让换到前面，{FOREGROUND_WAY_WORDS[way]}才换到前面。"
                         )
             except Exception:
-                pass
+                reraise_if_stopping()
             time.sleep(0.4)
             if self._game_in_foreground():
                 return True
@@ -2571,6 +2600,7 @@ class BaseBD2Task(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:  # no title read: the notice check stands as before
+            reraise_if_stopping()
             self.info_set("主页上的页面标题 OCR 错误", str(exc))
             return ""
         if not page_title_shown(text):
@@ -2899,7 +2929,7 @@ class BaseBD2Task(BaseTask):
 
             run_report.add_current_note(note)
         except Exception:
-            pass
+            reraise_if_stopping()
 
     def clear_followers_in_way(self) -> bool:
         """Send away a 派遣 crowd that is in the way now, without the entry's
@@ -2975,6 +3005,7 @@ class BaseBD2Task(BaseTask):
         except PlayerSteppedIn:
             raise
         except Exception as exc:  # 只是备案：读不到就照原流程走
+            reraise_if_stopping()
             self.log_info(f"识别 NPC 天赋技能面板时出错（{exc}），继续原流程。")
             return False
 
@@ -3021,6 +3052,7 @@ class BaseBD2Task(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.log_warning(f"诊断截图保存失败：{exc}")
 
     def _recent_cartridge_is_pvp(self) -> bool:
@@ -3322,6 +3354,7 @@ class BaseBD2Task(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.info_set(f"{name} OCR 错误", str(exc))
             return []
         return list(boxes)

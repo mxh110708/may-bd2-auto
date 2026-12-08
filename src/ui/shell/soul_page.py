@@ -324,13 +324,6 @@ class SoulPage(Page):
         candidates = [int(switch.value()) for switch in self.chapter_candidates]
         return workers, candidates
 
-    def _sync_settings_before_start(self) -> None:
-        if not self._settings_dirty:
-            return
-        workers, candidates = self._current_solver_settings()
-        self.client.configure_soul(workers, candidates)
-        self._settings_dirty = False
-
     def _clear_metrics_for_restart(self) -> None:
         for key, value in {
             "dungeon": "-",
@@ -344,23 +337,33 @@ class SoulPage(Page):
         }.items():
             self.metrics[key].set_text(value)
 
-    def _resume(self) -> None:
-        dirty = self._settings_dirty
-        settings = self._current_solver_settings() if dirty else None
+    def _start_payload(self, resume: bool) -> dict:
+        workers, candidates = self._current_solver_settings()
+        return {"resume": resume, "settings": {"workers": workers, "candidates": candidates}}
+
+    def _start(self, resume: bool) -> None:
+        if self._pending or clone_flow.route_sidecar_operation(
+            self.window(), "soul", "start", self._start_payload(resume)
+        ):
+            return
+        settings = self._current_solver_settings() if self._settings_dirty else None
 
         def op():
             if settings is not None:
                 self.client.configure_soul(*settings)
                 self._settings_dirty = False
-            return self.client.start_soul()
+            if resume:
+                return self.client.start_soul()
+            return self.client.start_soul(resume=False)
 
         self._run("start", op)
 
+    def _resume(self) -> None:
+        self._start(resume=True)
+
     def _start_in_clone(self) -> None:
-        self._sync_settings_before_start()
-        clone_flow.start_sidecar_in_clone(self.window(), "soul", "start", {"resume": True})
+        clone_flow.start_sidecar_in_clone(self.window(), "soul", "start", self._start_payload(True))
         self._poll_remote_clone()
-        self._open_overview_log()
 
     def _restart(self) -> None:
         box = MessageBox(
@@ -370,24 +373,12 @@ class SoulPage(Page):
         box.cancelButton.setText(t("取消"))
         shell_buttons(box)
         if box.exec():
-            dirty = self._settings_dirty
-            settings = self._current_solver_settings() if dirty else None
             self._clear_metrics_for_restart()
-
-            def op():
-                if settings is not None:
-                    self.client.configure_soul(*settings)
-                    self._settings_dirty = False
-                return self.client.start_soul(resume=False)
-
-            self._run("start", op)
+            self._start(resume=False)
 
     def _pause(self) -> None:
-        if self._remote_active:
-            clone_flow.send_sidecar_in_clone("soul", "pause")
-            self._poll_remote_clone()
-            return
-        self._run("pause", self.client.pause_soul)
+        if not clone_flow.route_sidecar_operation(self.window(), "soul", "pause"):
+            self._run("pause", self.client.pause_soul)
 
     def _save_settings(self) -> None:
         workers, candidates = self._current_solver_settings()
@@ -423,6 +414,8 @@ class SoulPage(Page):
 
         self._worker = threading.Thread(target=run, name=f"soul-{name}", daemon=True)
         self._worker.start()
+        if name == "start":
+            self._open_overview_log()
 
     @Slot(str, str)
     def _operation_finished(self, name: str, error: str) -> None:
@@ -435,8 +428,6 @@ class SoulPage(Page):
         elif error:
             self.control_feedback.set_text(error)
             self.control_feedback.show()
-        elif name == "start":
-            self._open_overview_log()
 
     @Slot()
     def _finish_before_quit(self) -> None:

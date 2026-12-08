@@ -88,6 +88,7 @@ class SkillPracticePage(Page):
         self._smart_error = ""
         self._smart_status: dict[str, Any] = {}
         self._smart_queue: list[dict[str, Any]] = []
+        self._remote_smart_snapshot: dict | None = None
         self._smart_unsubscribe: Callable[[], None] | None = None
 
         # ---- Top Engine Switcher ----
@@ -355,8 +356,12 @@ class SkillPracticePage(Page):
             f"QProgressBar::chunk {{ background: {tok['ok']}; border-radius: 4px; }}"
         )
 
-    def _run_smart_rpc(self, name: str, fn: Callable[[], object]) -> None:
+    def _run_smart_rpc(
+        self, name: str, fn: Callable[[], object], payload: dict | None = None
+    ) -> None:
         if self._smart_pending:
+            return
+        if clone_flow.route_sidecar_operation(self.window(), "practice", name, payload):
             return
         self._smart_pending = name
         self._smart_error = ""
@@ -375,6 +380,8 @@ class SkillPracticePage(Page):
                 pass
 
         threading.Thread(target=worker, name=f"practice-{name}", daemon=True).start()
+        if name in clone_flow.SIDECAR_RUN_ACTIONS:
+            self._go("overview")
 
     @Slot(str, str)
     def _on_smart_rpc_finished(self, name: str, error: str) -> None:
@@ -382,11 +389,13 @@ class SkillPracticePage(Page):
         if error:
             self._smart_error = error
         self._on_smart_status(self.client.practice_snapshot())
-        if not error and name == "start":
-            self._go("overview")
 
     @Slot(dict)
     def _on_smart_status(self, event: dict) -> None:
+        if self._remote_smart_snapshot is None:
+            self._apply_smart_status(event)
+
+    def _apply_smart_status(self, event: dict) -> None:
         kind = event.get("type")
         if kind == "ready":
             event = event.get("practice", {})
@@ -594,11 +603,12 @@ class SkillPracticePage(Page):
         self._run_smart_rpc("refresh", self.client.refresh_practice)
 
     def _smart_start(self) -> None:
-        self._run_smart_rpc("start", self.client.start_practice)
+        self._run_smart_rpc("start", self.client.start_practice, {"jobs": self._smart_queue})
 
     def _smart_start_clone(self) -> None:
-        clone_flow.start_sidecar_in_clone(self.window(), "practice", "start")
-        self._go("overview")
+        clone_flow.start_sidecar_in_clone(
+            self.window(), "practice", "start", {"jobs": self._smart_queue}
+        )
 
     def _smart_stop(self) -> None:
         self._run_smart_rpc("stop", self.client.stop_practice)
@@ -630,7 +640,7 @@ class SkillPracticePage(Page):
                 "continuePastCap": (not is_ach) and self.smart_overflow_toggle.isChecked(),
             }
         )
-        self._run_smart_rpc("queue", lambda: self.client.set_practice_queue(next_queue))
+        self._set_smart_queue(next_queue)
 
     def _smart_move_job(self, delta: int) -> None:
         row = self.smart_queue_list.currentRow()
@@ -650,7 +660,7 @@ class SkillPracticePage(Page):
             for j in reordered
         ]
         self.smart_queue_list.setCurrentRow(target)
-        self._run_smart_rpc("queue", lambda: self.client.set_practice_queue(payload))
+        self._set_smart_queue(payload)
 
     def _smart_remove_job(self) -> None:
         row = self.smart_queue_list.currentRow()
@@ -667,12 +677,15 @@ class SkillPracticePage(Page):
             }
             for j in remaining
         ]
-        self._run_smart_rpc("queue", lambda: self.client.set_practice_queue(payload))
+        self._set_smart_queue(payload)
 
     def _smart_clear_queue(self) -> None:
         if not self._smart_queue:
             return
-        self._run_smart_rpc("queue", lambda: self.client.set_practice_queue([]))
+        self._set_smart_queue([])
+
+    def _set_smart_queue(self, jobs: list[dict]) -> None:
+        self._run_smart_rpc("queue", lambda: self.client.set_practice_queue(jobs), {"jobs": jobs})
 
     # ========================================================================
     # Panel B: Pure-Vision Mode (No Plugin Required + Auto Backpack Book)
@@ -975,7 +988,7 @@ class SkillPracticePage(Page):
         if not self._has_selection():
             self._update_summary()
             return
-        actions.start(task, self.window(), here=True)
+        actions.start(task, self.window())
         self.refresh()
 
     def _start_in_clone(self) -> None:
@@ -1001,6 +1014,10 @@ class SkillPracticePage(Page):
 
     def refresh(self) -> None:
         self._apply_engine_visibility()
+        remote_smart = clone_flow.remote_sidecar_snapshot("practice")
+        if remote_smart != self._remote_smart_snapshot:
+            self._remote_smart_snapshot = remote_smart
+            self._apply_smart_status(remote_smart or self.client.practice_snapshot())
         task = self._task()
         remote = self._remote()
         report, current = clone_flow.active_run()

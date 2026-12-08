@@ -18,6 +18,7 @@ import re
 import threading
 
 from src.tasks import problem_report
+from src.utils.stop_exc import reraise_if_stopping
 
 # Nothing written at all: the frame in the summary is all there is.
 NO_REASON = "未记录到具体原因，请查看摘要中的游戏画面"
@@ -104,6 +105,7 @@ def ensure(task, since: float, status_before: str | None = None) -> str:
     try:
         return _ensure(task, since, status_before)
     except Exception:
+        reraise_if_stopping()
         logging.getLogger("ok").exception("失败原因整理出错")
         return ""
 

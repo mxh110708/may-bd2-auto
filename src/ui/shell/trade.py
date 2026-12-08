@@ -753,7 +753,7 @@ class TradePage(Page):
     # ---------------------------------------------------------------- bargain
     # 循环砍价 (Leo 2026-10-11): a small icon in the 买 card opens the loop
     # count; while it runs the card says so with a 停止 that works like
-    # 首页's, and the page stays here.
+    # 首页's.
 
     def _bargain_task(self):
         return data.task_by_name(BARGAIN_TASK)
@@ -769,11 +769,7 @@ class TradePage(Page):
         if not box.exec():
             return
         task.config[LOOP_COUNT_KEY] = loop_count(spin.value())
-        self._stay_on_start = True
-        try:
-            actions.start(task, self.window())
-        finally:
-            self._stay_on_start = False
+        actions.start(task, self.window())
         self.refresh()
 
     def _bargain_dialog(self, task):
@@ -838,10 +834,6 @@ class TradePage(Page):
         if stop == hotkeys.NONE:  # Leo 2026-10-20: the stop key can be off
             return t("停止键已关闭，可在首页按「停止」")
         return tf("按 {stop} 可随时停止（可在设置中修改快捷键）", stop=stop)
-
-    def keep_page_on_start(self) -> bool:
-        """A start from here that stays on this page (循环砍价)."""
-        return bool(getattr(self, "_stay_on_start", False))
 
     def _stop_bargain(self) -> None:
         from src.ui.shell import clone_flow
@@ -1089,7 +1081,7 @@ class TradePage(Page):
         self.more.setVisible(not self.more.isVisible())
 
     def _start(self) -> None:
-        actions.start(self.task(), self.window(), here=True)
+        actions.start(self.task(), self.window())
         self.refresh()
 
     def _start_in_clone(self) -> None:

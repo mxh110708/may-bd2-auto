@@ -5,7 +5,7 @@ A player on 2026-12-05 (简中, via Leo): 「我现在用那个系统镜像，�
 windowed game (twice per game window, and again for every new game window),
 so 窗口模式 chosen in the game's 设置 was switched back to fullscreen.  Now
 nothing sends Alt+Enter; a framed window that does not fit the clone's screen
-is laid over it only for the run and given back when the run ends.
+stays borderless while the clone is open.
 """
 
 import re
@@ -78,20 +78,12 @@ class CloneCoverForRunTest(unittest.TestCase):
 
         def cover(target):
             calls.append(target)
-            if not why:
-                game_size._to_restore.clear()
-                game_size._to_restore.update(
-                    id=next(game_size._restore_ids),
-                    manager=target.device_manager,
-                    result="the framed window",
-                    borderless=True,
-                )
             return why
 
         cover.calls = calls
         return cover
 
-    def test_framed_window_off_the_clone_screen_is_covered_then_given_back(self):
+    def test_framed_window_off_the_clone_screen_stays_covered_after_run(self):
         found = _executor()
         task = _Task(found)
         cover = self._cover(found)
@@ -103,8 +95,8 @@ class CloneCoverForRunTest(unittest.TestCase):
             self.assertEqual([found], cover.calls)
             self.assertEqual([], given_back)
             self.assertEqual(game_size.clone_cover_message(), task.info[game_size.NOTICE_KEY])
-        self.assertEqual(1, len(given_back))
-        self.assertEqual("the framed window", given_back[0]["result"])
+        self.assertEqual([], given_back)
+        self.assertEqual({}, game_size._to_restore)
         self.assertEqual([], task.warnings)
 
     def test_window_that_fits_or_outside_the_clone_is_left_alone(self):
@@ -129,28 +121,54 @@ class CloneCoverForRunTest(unittest.TestCase):
         with mock.patch("src.utils.clone_desktop.in_clone", return_value=False):
             self.assertFalse(game_size.clone_window_off_screen(_executor()))
 
-    def test_cover_keeps_the_games_own_size(self):
-        seen = []
-        original = game_size.resize_to_fix
-        try:
-            game_size.resize_to_fix = lambda e, target=None, fit_screen=False: (
-                seen.append((target, fit_screen)) or ""
-            )
-            self.assertEqual("", game_size.cover_clone_screen(_executor(1920, 1080)))
-            self.assertEqual("", game_size.cover_clone_screen(_executor(1919, 1080)))
-            self.assertNotEqual("", game_size.cover_clone_screen(_executor(1467, 824)))
-        finally:
-            game_size.resize_to_fix = original
-        self.assertEqual([((1920, 1080), True), ((1920, 1080), True)], seen)
+    def test_cover_does_not_register_a_window_to_restore(self):
+        from src.ui import manual_resolution
 
+        found = _executor()
+        found.device_manager.hwnd_window.hwnd = 77
+        found.device_manager.hwnd_window.do_update_window_size = mock.Mock()
+        with mock.patch.object(manual_resolution, "cover_monitor", return_value=True) as cover:
+            self.assertEqual("", game_size.cover_clone_screen(found))
+        cover.assert_called_once_with(77)
+        self.assertEqual({}, game_size._to_restore)
+        restore = mock.Mock()
+        game_size.give_back_now(_Task(found), restore=restore)
+        restore.assert_not_called()
 
-class CoverMessageTest(unittest.TestCase):
-    def test_simplified_notice(self):
-        self.assertEqual(
-            "桌面分身画面无法完整容纳带标题栏的游戏窗口，运行期间将临时铺满分身画面，"
-            "结束后自动恢复原窗口（不更改游戏画面模式）。",
-            game_size.clone_cover_message(),
-        )
+    def test_idle_cover_uses_game_handle_and_does_not_repeat_the_resize(self):
+        import win32con
+
+        from src.ui import manual_resolution
+        from src.ui.shell import clone_flow
+        from src.utils import clone_desktop
+
+        hwnd, bounds = 77, (-1920, 0, 0, 1080)
+        backend = mock.Mock()
+        backend.is_window.return_value = True
+        backend.is_minimized.return_value = False
+        backend.is_maximized.return_value = False
+        backend.get_monitor_bounds.return_value = bounds
+        # The rect alone can already match the monitor while the frame is present.
+        backend.get_window_rect.return_value = bounds
+        backend.get_style.return_value = win32con.WS_CAPTION | win32con.WS_THICKFRAME
+
+        def set_style(_hwnd, style):
+            backend.get_style.return_value = style
+
+        backend.set_style.side_effect = set_style
+        with (
+            mock.patch.object(clone_desktop, "in_clone", return_value=True),
+            mock.patch.object(clone_flow, "_game_window", return_value=hwnd),
+            mock.patch.object(manual_resolution, "Win32WindowBackend", return_value=backend),
+        ):
+            self.assertTrue(game_size.ensure_clone_screen_covered())
+            self.assertFalse(game_size.ensure_clone_screen_covered(SimpleNamespace(hwnd=hwnd)))
+            backend.is_minimized.return_value = True
+            self.assertFalse(game_size.ensure_clone_screen_covered())
+        backend.set_window_pos.assert_called_once_with(hwnd, bounds, frame_changed=True)
+        self.assertFalse(backend.get_style.return_value & (win32con.WS_CAPTION | win32con.WS_THICKFRAME))
+        self.assertEqual({}, game_size._to_restore)
+
 
 
 if __name__ == "__main__":

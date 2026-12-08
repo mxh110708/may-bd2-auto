@@ -1771,9 +1771,11 @@ class HomePage(Page):
         added = False
         if getattr(task, "remote", False):
             for entry in getattr(task, "remote_logs", None) or ():
-                if len(entry) != 4:
+                if len(entry) < 4:
                     continue
-                seq, at, level, text = entry
+                seq, at, level, text = entry[:4]
+                if run_started and at < float(run_started) - 1.0:
+                    continue
                 if seq <= self._log_seq:
                     continue
                 self._log_seq = seq

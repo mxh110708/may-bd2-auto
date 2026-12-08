@@ -763,6 +763,7 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
 
             run_report.save_picture(frame, "gacha")
         except Exception as exc:
+            reraise_if_stopping()
             self.log_info(f"{LABEL}：结果截图保存失败（{exc}）。")
 
     def _stop_met(self, frame, page, verdict, goal) -> bool:

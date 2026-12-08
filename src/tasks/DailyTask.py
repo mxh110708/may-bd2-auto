@@ -17,6 +17,7 @@ from src.utils.home_confirmation import (
 )
 from src.utils.press_confirm import wait_for
 from src.utils.wait_limits import LOADING_MAX_SECONDS, is_loading_dark, load_wait, scene_at_press
+from src.utils.stop_exc import reraise_if_stopping
 
 GUILD_TEMPLATE = TemplateSpec(
     name="guild",
@@ -319,6 +320,7 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.log_error(f"日常子任务失败：{name}", exc)
             return self._step_failed(f"程序出错（{exc}）")
 

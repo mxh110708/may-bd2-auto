@@ -19,6 +19,7 @@ from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH
 from src.utils.colour_rules import switch_yellow_ratio
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.pvp_dialog import adjust_step
+from src.utils.stop_exc import reraise_if_stopping
 
 # 1920x1080 reference coordinates / ROIs.
 ENHANCE_DIALOG_ROI = (570, 220, 780, 460)
@@ -157,6 +158,7 @@ class EnhanceDialogMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.info_set(f"{name} OCR 错误", str(exc))
             boxes = []
         return normalize_ocr_text(self._boxes_text(boxes))

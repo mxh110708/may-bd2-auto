@@ -709,6 +709,7 @@ class AutoLoginTask(BaseBD2Task):
         try:
             closed = game_process.close_game()
         except Exception as exc:  # pragma: no cover - never let closing hide the notice
+            reraise_if_stopping()
             self.log_error("自动登录：维护中关闭游戏失败。", exc)
             closed = False
         note = maintenance_notice.message(notice, closed)
@@ -1327,6 +1328,7 @@ class AutoLoginTask(BaseBD2Task):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:  # a diagnostic must never stop the login flow
+            reraise_if_stopping()
             self.info_set("画面颜色", f"检查失败：{exc}")
             return
         remember(check)
@@ -1441,6 +1443,7 @@ class AutoLoginTask(BaseBD2Task):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return False
 
     def _finish_by_recovery(self) -> bool:
@@ -1461,6 +1464,7 @@ class AutoLoginTask(BaseBD2Task):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.log_warning(f"自动登录：回主页失败：{exc}")
             return False
         self.mark_logged_in()

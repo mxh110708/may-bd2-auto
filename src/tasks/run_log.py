@@ -19,6 +19,7 @@ from ok.util.file import get_relative_path, read_json_file, write_json_file
 from src.utils import accounts
 from src.utils.game_day import DAILY_REFRESH_HOUR, GAME_TZ
 from src.utils.plain_text import plain
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 
@@ -63,6 +64,7 @@ def _read(folder: str | None) -> dict:
     try:
         data = read_json_file(_log_path(folder))
     except Exception:
+        reraise_if_stopping()
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("days"), dict):
         return {"days": {}}
@@ -76,6 +78,7 @@ def _write(data: dict, folder: str | None) -> None:
     try:
         write_json_file(_log_path(folder), data)
     except Exception as exc:  # never let the log break a run
+        reraise_if_stopping()
         logger.error(f"save run log failed: {exc}")
 
 
@@ -125,6 +128,7 @@ def _fps_tools() -> list[str]:
 
         return fps_tools.running()
     except Exception:
+        reraise_if_stopping()
         return []
 
 
@@ -173,6 +177,7 @@ def _backfill(key: str, folder: str | None) -> list[dict]:
     try:
         reports = read_json_file(_report_path(folder))
     except Exception:
+        reraise_if_stopping()
         return []
     if not isinstance(reports, dict):
         return []

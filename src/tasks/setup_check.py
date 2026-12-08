@@ -25,6 +25,7 @@ from src.utils.home_confirmation import (
     HOME_DIMMED_P95_THRESHOLD_DEFAULT,
     home_left_column_brightness,
 )
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 
@@ -67,7 +68,7 @@ def _remind(task, text: str, notify: bool = True) -> None:
     try:
         task.info_set("开跑前检查", text)
     except Exception:
-        pass
+        reraise_if_stopping()
     warn = getattr(task, "log_warning", None)
     if callable(warn):
         warn(text, notify=notify)
@@ -101,7 +102,7 @@ def _check_colours(task, frame, now: float, popup_closed: bool = False) -> None:
     try:
         task.info_set(COLOUR_KEY, check.detail)
     except Exception:
-        pass
+        reraise_if_stopping()
     if check.distorted:
         _remind(task, COLOUR_MESSAGE, notify=_colour_notify(now))
 
@@ -121,7 +122,7 @@ def accounts_stop(task) -> str:
     try:
         task.info_set(NOT_STARTED_KEY, notice)
     except Exception:
-        pass
+        reraise_if_stopping()
     return notice
 
 
@@ -137,6 +138,7 @@ def look(task, now: float | None = None) -> str:
     except (TaskDisabledException, FinishedException):
         raise
     except Exception as exc:  # a check must never break the run itself
+        reraise_if_stopping()
         logger.warning(f"setup check failed: {exc}")
     return ""
 

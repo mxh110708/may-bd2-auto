@@ -43,6 +43,7 @@ from src.tasks.map_trade.trader_cooking import MAIN_COOKING_RECIPES
 from src.tasks.map_trade.vision import Vision
 from src.utils.frozen_screen import FrozenScreen, FrozenWatch
 from src.utils.wait_limits import LOADING_MAX_SECONDS
+from src.utils.stop_exc import reraise_if_stopping
 
 TRADE_VISION_THRESHOLD_KEY = "跑商识图阈值"
 TRADE_OCR_THRESHOLD_KEY = "跑商 OCR 阈值"
@@ -177,6 +178,7 @@ class MapAutomationTaskBase(BaseBD2Task):
                         self.log_warning(f"{name}：{why}。")
                         self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_frozen")
                     except Exception as exc:
+                        reraise_if_stopping()
                         failed.append(name)
                         # No code text on the 状态 line; the 问题摘要 keeps it.
                         first_why = first_why or f"{name}出了程序错误（详情见问题摘要）"
@@ -256,6 +258,7 @@ class MapAutomationTaskBase(BaseBD2Task):
                 self._frozen_watch = FrozenWatch()
             return self._recover_home_after_trade()
         except Exception as exc:
+            reraise_if_stopping()
             self.log_error(f"{self.task_log_name}：返回章节主页异常。", exc)
             self._save_diagnostic(f"{self.diagnostic_prefix}_return_home_error")
             return self._recover_home_after_trade()
@@ -297,6 +300,7 @@ class MapAutomationTaskBase(BaseBD2Task):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.log_warning(f"诊断截图保存失败：{exc}")
 
 class MapTradeTask(MapAutomationTaskBase):

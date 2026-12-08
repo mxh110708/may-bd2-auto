@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from src.tasks.map_trade.action_icons import selected_skill_group
+from src.tasks.map_trade.action_icons import ACTION_SLOT_CENTERS_REFERENCE, selected_skill_group
 from src.tasks.map_trade.collector_constants import (
     SKILL_GROUP_RELATIVE_POINTS,
     SKILL_GROUP_SWITCH_SETTLE_SECONDS,
@@ -98,6 +98,13 @@ class SkillPracticeRunner:
             message = "未选择练习技能" if self.max_level else "未设置任何练习次数，请先选择技能并设定目标次数"
             return False, message
 
+        mode = "满级目标" if self.max_level else "自定义次数"
+        selected = "、".join(
+            PRACTICE_SKILLS_BY_KEY[key].label if self.max_level
+            else f"{PRACTICE_SKILLS_BY_KEY[key].label} × {count}"
+            for key, count in self.progress.targets.items()
+        )
+        self.task.log_info(f"技能练习开始 · {mode} · {selected}")
         self._publish_progress()
         field_keys = [key for key in self.progress.targets if key != BARGAIN_SKILL_KEY]
 
@@ -106,6 +113,7 @@ class SkillPracticeRunner:
         if field_keys:
             field_ok, field_message = self._run_field_skills(field_keys)
             if self.progress.stop_reason and "付费" in self.progress.stop_reason:
+                self.task.log_info(f"技能练习结束：{self.progress.stop_reason}")
                 return False, self.progress.stop_reason
 
         bargain_ok = True
@@ -114,9 +122,12 @@ class SkillPracticeRunner:
             word in self.progress.stop_reason for word in ("不足", "购买")
         ):
             bargain_ok, bargain_message = self._run_bargain()
+            result = bargain_message or "已达目标"
+            self.task.log_info(f"砍价结束 · 成功 {self.progress.done[BARGAIN_SKILL_KEY]} 次 · {result}")
 
         self._publish_progress()
         summary = self.progress.summary_text()
+        self.task.log_info(f"技能练习结束：{summary}")
         if field_ok and bargain_ok:
             return True, summary
         reasons = [msg for msg in (field_message, bargain_message) if msg]
@@ -127,6 +138,7 @@ class SkillPracticeRunner:
         chapter_index = 0
         current_chapter = SAFE_CHAPTERS[chapter_index]
         self.task.info_set("当前阶段", "进入第 1 章安全区")
+        self.task.log_info("技能练习：进入第 1 章安全区。")
         entered = self._enter_safe_chapter(current_chapter)
         if not entered.success:
             reason = f"进入第 1 章失败：{entered.message}"
@@ -190,6 +202,9 @@ class SkillPracticeRunner:
                     reason = "天赋特效药不足，已自动停止（不会自动购买）"
                     self.progress.stop_reason = reason
                     return False, reason
+                if outcome in ("max_rank", "upgrade_prompt"):
+                    rank = "已达满级" if outcome == "max_rank" else "天赋经验已满"
+                    self.task.log_info(f"技能练习：「{label}」{rank}。")
                 reached_goal = outcome == "max_rank" or (outcome == "upgrade_prompt" and not self.auto_use_book)
                 if self.max_level and reached_goal:
                     self._complete(key, max_rank=outcome == "max_rank")
@@ -210,7 +225,9 @@ class SkillPracticeRunner:
                         self.progress.skipped[key] = "天赋经验已满，需先升星（未开启自动吃天赋书）"
                         self.task.log_warning(f"技能练习：「{label}」经验已满，未开启自动吃天赋书，已跳过。")
                 elif outcome == "cast":
+                    round_text = self.progress.round_text(key)
                     self.progress.record_cast(key)
+                    self.task.log_info(f"技能练习：「{label}」施放成功（{round_text}，{detail or '已确认生效'}）。")
                     consecutive_misses[key] = 0
                 else:
                     consecutive_misses[item.skill_key] += 1
@@ -228,6 +245,7 @@ class SkillPracticeRunner:
             current_chapter = SAFE_CHAPTERS[chapter_index]
             next_label = "第 1 章" if current_chapter == "Q_sp1" else "第 2 章"
             self.task.info_set("当前阶段", f"切图至{next_label}安全区以重置技能状态")
+            self.task.log_info(f"技能练习：切换至{next_label}安全区，刷新技能冷却。")
             switched = self._enter_safe_chapter(current_chapter)
             if not switched.success:
                 reason = f"切换至{next_label}失败：{switched.message}"
@@ -290,12 +308,18 @@ class SkillPracticeRunner:
                 break
             if group != current_group:
                 if not self._ensure_skill_group(group):
+                    self.task.log_info(f"技能练习：快捷技能栏第 {group} 组切换未确认。")
                     continue
                 current_group = group
                 frame = self._frame()
             hits = detect_field_skill_slots(frame, remaining, vision=self.vision)
             for key, hit in hits.items():
                 located[key] = LocatedFieldSkill(key, group, hit.slot, hit.center_relative)
+            labels = "、".join(
+                f"「{PRACTICE_SKILLS_BY_KEY[key].label}」槽位 {tuple(ACTION_SLOT_CENTERS_REFERENCE).index(hit.slot) + 1}"
+                for key, hit in hits.items()
+            )
+            self.task.log_info(f"技能练习：快捷技能栏第 {group} 组 · {labels or '未找到待练技能'}。")
         return located
 
     def _ensure_skill_group(self, group: int) -> bool:
@@ -337,8 +361,10 @@ class SkillPracticeRunner:
             dimmed = before_brightness > 0.78 >= after_brightness or (
                 before_brightness - after_brightness >= BRIGHTNESS_DROP_CONFIRM
             )
-            if feedback.kind == "activated" or dimmed:
-                return "cast", feedback.text
+            if dimmed:
+                return "cast", "图标变暗，已确认冷却"
+            if feedback.kind == "activated":
+                return "cast", "已识别施放反馈，未读到冷却倒计时"
             if feedback.kind == "unusable":
                 return "miss", feedback.text
             if not feedback.kind:
@@ -366,6 +392,7 @@ class SkillPracticeRunner:
                 entered = self.navigator.bargain_in_menu(refuse_paid=True, stop_at_legend=self.max_level, **guard)
             else:
                 self.task.info_set("当前阶段", f"砍价 ({round_text})：前往第 1 章商人并砍价")
+                self.task.log_info(f"砍价（{round_text}）：前往第 1 章商人。")
                 entered = self.navigator.enter_q_sp6_buy_flow(
                     bargain=True, refuse_paid=True, stop_at_legend=self.max_level, **guard,
                 )
@@ -380,9 +407,11 @@ class SkillPracticeRunner:
                 return False, entered.message
             failed = ""
             if self.max_level and not entered.success and entered.message == BARGAIN_LEGEND_MESSAGE:
+                self.task.log_info("砍价已达传说等级。")
                 self._complete(key, max_rank=True)
                 return True, ""
             if not entered.success and entered.message == BARGAIN_UPGRADE_MESSAGE:
+                self.task.log_info("砍价天赋经验已满。")
                 if self.auto_use_book:
                     up_ok, up_reason = self._try_auto_upgrade_bargain()
                     if up_ok:
@@ -393,6 +422,7 @@ class SkillPracticeRunner:
                         tries = 0
                         continue
                     reason = up_reason or "砍价升星未成功，已停止（绝不自动购买）"
+                    self.task.log_info(f"砍价升星已跳过：{reason}")
                     self.progress.stop_reason = reason
                     return False, reason
                 if self.max_level:
@@ -414,6 +444,7 @@ class SkillPracticeRunner:
             self.task.info_set("当前阶段", f"砍价 ({round_text})：关闭商店")
             closed = self.navigator.close_discount_shop_to_menu()
             self.progress.record_cast(key)
+            self.task.log_info(f"砍价（{round_text}）成功，已进入折扣商店。")
             self._publish_progress()
             tries = 0
             if closed.success:
@@ -437,6 +468,7 @@ class SkillPracticeRunner:
             self._press_escape()
             return False, f"「{label}」背包内天赋书不足或出现购买提示（{text}），已取消升星（绝不自动购买）"
         if status != "safe_confirm" or point is None:
+            self.task.log_info(f"技能练习：「{label}」未找到可安全使用的背包天赋书，跳过升星。")
             self._press_escape()
             return False, f"未识别到「{label}」的安全升星确认弹窗"
         self.task.click_relative(point[0], point[1])  # 不用确认：提交背包天赋书只点击一次，避免重复消耗
@@ -470,6 +502,7 @@ class SkillPracticeRunner:
         button = find_upgrade_button(self.task, self._frame(), PANEL_RELATIVE_ROI)
         opened_panel = False
         if button is None:
+            self.task.log_info(f"技能练习：打开天赋页查找「{label}」的升星入口。")
             self.task.click_relative(*TALENT_PANEL_BUTTON_RELATIVE)  # 不用确认：下方在面板内识别升星按钮
             self.task.sleep(0.8)
             opened_panel = True

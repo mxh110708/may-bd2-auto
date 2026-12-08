@@ -28,6 +28,7 @@ from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.press_next import Next, press_next
 from src.utils.wait_limits import LOADING_MAX_SECONDS, STUCK_SECONDS, is_loading_dark, load_wait, scene_at_press
 from src.utils import ocr_size
+from src.utils.stop_exc import reraise_if_stopping
 
 REFERENCE_WIDTH = FHD_1080.width
 
@@ -521,6 +522,7 @@ class TaskVisionMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.info_set(f"{name} OCR 错误", str(exc))
             # Audit #64: an OCR error read as "no text" silently; written to
             # the log once per name, so a problem summary shows the cause.

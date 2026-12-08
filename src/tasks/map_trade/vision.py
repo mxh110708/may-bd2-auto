@@ -43,6 +43,7 @@ from src.utils.template_resolution import (
 )
 from src.utils.vision_models import FrameGeometry, MatchCandidateEvidence
 from src.utils import ocr_size
+from src.utils.stop_exc import reraise_if_stopping
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
@@ -1267,6 +1268,7 @@ class Vision:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self._status(f"{name} OCR错误", str(exc))
             return []
         if not offset_x and not offset_y and ocr_scale == 1.0 and not border:

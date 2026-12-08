@@ -23,6 +23,7 @@ from src.tasks.steal import week_record
 from src.tasks.steal.runner import LOG, StealResult, StealRunner
 from src.tasks.steal.targets import known_targets
 from src.utils.frozen_screen import FrozenScreen, FrozenWatch
+from src.utils.stop_exc import reraise_if_stopping
 
 STEAL_IN_MAP_RUN_KEY = "跑图时顺便偷窃"
 STEAL_IN_MAP_RUN_DESCRIPTION = (
@@ -72,6 +73,7 @@ class StealAlongMapRun:
                 self.task._frozen_watch = FrozenWatch()
             self.task.log_warning(f"{LOG}：{card_id} 顺便偷窃失败，已跳过并继续跑图：{exc!r}")
         except Exception as exc:  # noqa: BLE001 - the map run goes on
+            reraise_if_stopping()
             self.task.log_warning(f"{LOG}：{card_id} 顺便偷窃失败，已跳过并继续跑图：{exc!r}")
 
     def catch_up(self) -> StealResult:

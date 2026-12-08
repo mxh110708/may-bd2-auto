@@ -29,6 +29,7 @@ from ok.util.file import get_relative_path, read_json_file, write_json_file
 
 from src.tasks.run_history import BEIJING_TZ, DAILY_REFRESH_HOUR
 from src.utils import accounts
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 
@@ -166,6 +167,7 @@ class TaskScheduleStore:
                 {"version": STORE_VERSION, "tasks": self._records},
             )
         except Exception as exc:  # never let scheduling metadata break tasks
+            reraise_if_stopping()
             logger.error(f"save schedule failed: {exc}")
 
     def next_run(self, task_name: str) -> float | None:

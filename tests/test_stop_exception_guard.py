@@ -125,6 +125,17 @@ class StopExceptionGuardTest(unittest.TestCase):
         self.allowed = json.loads(BASELINE.read_text(encoding="utf-8"))["stops"]
         self.found = current_counts()
 
+    def test_task_exception_handlers_check_stop_first(self):
+        unguarded = []
+        for folder in SCANNED:
+            for path in folder.rglob("*.py"):
+                tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+                for handler in ast.walk(tree):
+                    if isinstance(handler, ast.ExceptHandler) and _handler_type_names(handler) == {"Exception"}:
+                        if ast.unparse(handler.body[0]) != "reraise_if_stopping()":
+                            unguarded.append(f"{path.relative_to(ROOT)}:{handler.lineno}")
+        self.assertEqual([], unguarded)
+
     def test_no_file_swallows_stop_more_than_before(self):
         over = {
             name: f"{len(lines)} > {self.allowed.get(name, 0)} (lines {lines})"

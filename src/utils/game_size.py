@@ -275,8 +275,17 @@ def restored_message() -> str:
     return "任务已完成，游戏窗口已恢复原尺寸。"
 
 
-def resize_to_fix(executor, target: tuple[int, int] = FIX_SIZE, fit_screen: bool = False) -> str:
+def resize_to_fix(
+    executor, target: tuple[int, int] = FIX_SIZE, fit_screen: bool = False,
+    remember_restore: bool = True,
+) -> str:
     """Set the game window to ``target``; "" when done, else why not."""
+    if fit_screen and not remember_restore:
+        try:
+            _cover_clone_window(executor)
+        except Exception as exc:
+            return str(exc) or type(exc).__name__
+        return ""
     try:
         from src.ui.manual_resolution import resize_game_window
     except Exception as exc:  # pragma: no cover - Windows-only imports
@@ -291,7 +300,7 @@ def resize_to_fix(executor, target: tuple[int, int] = FIX_SIZE, fit_screen: bool
         result = resize_game_window(manager, target, executor=None, **extra)
     except Exception as exc:
         return str(exc) or type(exc).__name__
-    if getattr(result, "changed", False):
+    if remember_restore and getattr(result, "changed", False):
         _to_restore.clear()
         _to_restore.update(
             id=next(_restore_ids),
@@ -323,10 +332,7 @@ def clone_window_off_screen(executor) -> bool:
 
 
 def cover_clone_screen(executor) -> str:
-    """Lay the game window over the clone's screen for the run; "" when done.
-
-    Never Alt+Enter: that changes the game's own 画面模式, which stays after
-    the run (player 2026-12-05)."""
+    """Lay the game window over the clone's screen; "" when done."""
     size = current_size(executor)
     if size is None or not supported(*size):
         return "未能识别游戏画面尺寸"
@@ -334,14 +340,42 @@ def cover_clone_screen(executor) -> str:
         ((w, h) for w, h in SUPPORTED_SIZES if abs(size[0] - w) <= TOLERANCE and abs(size[1] - h) <= TOLERANCE),
         FIX_SIZE,
     )
-    return resize_to_fix(executor, target, fit_screen=True)
+    return resize_to_fix(executor, target, fit_screen=True, remember_restore=False)
+
+
+_clone_cover_lock = threading.Lock()
+
+
+def _cover_clone_window(executor=None) -> bool:
+    from src.ui.manual_resolution import cover_monitor
+    from src.ui.shell.clone_flow import _game_window
+
+    window = getattr(getattr(executor, "device_manager", None), "hwnd_window", None)
+    hwnd = getattr(window, "hwnd", 0) or getattr(executor, "hwnd", 0) or _game_window()
+    if not hwnd:
+        return False
+    with _clone_cover_lock:
+        changed = cover_monitor(hwnd)
+        if changed and getattr(window, "hwnd", None) == hwnd:
+            window.do_update_window_size()
+        return changed
+
+
+def ensure_clone_screen_covered(executor=None) -> bool:
+    """Keep the clone's game window over its monitor, including between runs."""
+    from src.utils.clone_desktop import in_clone
+
+    if not in_clone():
+        return False
+    try:
+        return _cover_clone_window(executor)
+    except Exception:
+        # The game may close while the idle timer is inspecting the window.
+        return False
 
 
 def clone_cover_message() -> str:
-    return (
-        "桌面分身画面无法完整容纳带标题栏的游戏窗口，运行期间将临时铺满分身画面，"
-        "结束后自动恢复原窗口（不更改游戏画面模式）。"
-    )
+    return "已将桌面分身中的游戏窗口铺满分身画面，待机时也会保持。"
 
 
 def put_back(entry: dict) -> str:
@@ -407,6 +441,19 @@ def fix_or_warn(
     True when the game is still at an untested size; the run goes on either way.
     """
     executor = getattr(task, "executor", None)
+    from src.utils.clone_desktop import in_clone
+
+    if resize is None and off_screen is None and cover is None and in_clone():
+        if ensure_clone_screen_covered(executor):
+            task.info_set(NOTICE_KEY, clone_cover_message())
+            task.log_info(clone_cover_message())
+        size = unsupported_size(executor)
+        if size is None:
+            return False
+        text = message(size, "游戏窗口跟随桌面分身当前显示器尺寸")
+        task.info_set(NOTICE_KEY, text)
+        task.log_warning(text, notify=should_notify())
+        return True
     size = unsupported_size(executor)
     if size is None:
         if (off_screen or clone_window_off_screen)(executor):
@@ -485,8 +532,12 @@ def keep_fixed(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic)
     to it within seconds).  So the size is not trusted to stay: each frame
     of a run is checked. True when the window was resized (take a new frame).
     """
+    from src.utils.clone_desktop import in_clone
+
     if _in_run["depth"] <= 0:
         return False
+    if resize is None and in_clone():
+        return ensure_clone_screen_covered(getattr(task, "executor", None))
     executor = getattr(task, "executor", None)
     size = unsupported_size(executor)
     if size is None:

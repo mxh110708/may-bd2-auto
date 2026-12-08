@@ -58,6 +58,7 @@ from src.utils.wait_limits import (
     load_wait,
     scene_at_press,
 )
+from src.utils.stop_exc import reraise_if_stopping
 
 # Click-to-move: clicks on the marker, each followed by a wait for the
 # character to walk onto it and the 末日之书 page to open.
@@ -411,6 +412,7 @@ class CartridgeFieldTask(_ClaimTaskBase):
             pvp = self.executor.get_task_by_class(PVPTask)
             mode = str(pvp.config.get("舞台移动方式", STAGE_MOVE_CLICK))
         except Exception:
+            reraise_if_stopping()
             mode = STAGE_MOVE_CLICK
         return mode if mode in STAGE_MOVE_OPTIONS else STAGE_MOVE_CLICK
 

@@ -26,6 +26,7 @@ from ok.util.file import get_relative_path, read_json_file, write_json_file
 from src.tasks.BaseBD2Task import task_info_snapshot
 from src.utils import accounts
 from src.utils.game_day import DAILY_REFRESH_HOUR, GAME_TZ
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 
@@ -176,6 +177,7 @@ class RunHistoryStore:
             )
             self._mtime = self._file_mtime()
         except Exception as exc:  # never let UI metadata break task execution
+            reraise_if_stopping()
             logger.error(f"save run history failed: {exc}")
 
     def last_run(self, task_name: str) -> dict | None:
@@ -306,6 +308,7 @@ class RunHistoryStore:
                 try:
                     child_task = executor.get_task_by_class(child.task_class)
                 except Exception:
+                    reraise_if_stopping()
                     child_task = None
             names[child.config_key] = str(getattr(child_task, "name", None) or child.config_key)
         return names
@@ -328,6 +331,7 @@ def _log_single_run(task, info: dict, ok: bool, started, finished: float, folder
             folder=folder,
         )
     except Exception as exc:  # never let the log break a run
+        reraise_if_stopping()
         logger.error(f"run log failed: {exc}")
 
 
@@ -368,11 +372,12 @@ def install_run_history_recorder() -> bool:
                 if task_info_snapshot(task).get(NOT_STARTED_KEY):
                     return
             except Exception:
-                pass
+                reraise_if_stopping()
             try:
                 default_store().record_task_done(task)
                 record = default_store().last_run(name)
             except Exception as exc:
+                reraise_if_stopping()
                 logger.error(f"record run history failed: {exc}")
                 record = None
             try:
@@ -385,6 +390,7 @@ def install_run_history_recorder() -> bool:
                     ok = is_successful_run(task_info_snapshot(task))
                 task_scheduler.default_store().delay_after_run(name, ok=ok)
             except Exception as exc:
+                reraise_if_stopping()
                 logger.error(f"record schedule failed: {exc}")
 
     recorder = _Recorder()

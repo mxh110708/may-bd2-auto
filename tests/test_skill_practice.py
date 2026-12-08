@@ -45,10 +45,14 @@ class _FakeTask:
         self.clicks: list[tuple[float, float]] = []
         self.sleeps: list[float] = []
         self.keys: list[str] = []
+        self.logs: list[str] = []
         self.warnings: list[str] = []
 
     def info_set(self, key: str, value) -> None:
         self.info[key] = str(value)
+
+    def log_info(self, message: str, notify: bool = False) -> None:
+        self.logs.append(message)
 
     def log_warning(self, message: str, notify: bool = False) -> None:
         self.warnings.append(message)
@@ -248,6 +252,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
 
         ok, summary = runner.run()
 
+        log_text = "\n".join(task.logs)
+        for text in ("满级目标", "进入第 1 章", "切换至第 2 章", "施放成功", "经验已满", "砍价结束"):
+            self.assertIn(text, log_text)
         self.assertTrue(ok)
         self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
         self.assertEqual(runner.progress.completed, {"search", "sprint", "bargain"})
@@ -556,7 +563,7 @@ class SkillPracticePageTests(unittest.TestCase):
             self.assertEqual(task.config, {"练习飞奔": True})
             self.assertIn("飞奔", page.summary_text.text())
             page.start_button.click()
-            start.assert_called_once_with(task, page.window(), here=True)
+            start.assert_called_once_with(task, page.window())
             page._clear_all()
             self.assertFalse(page.start_button.isEnabled())
 

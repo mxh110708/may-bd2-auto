@@ -35,6 +35,7 @@ from src.utils.calibration import FHD_1080
 from src.utils.image_utils import to_gray
 from src.utils.wait_limits import STUCK_SECONDS, StillTimer
 from src.utils import ocr_size
+from src.utils.stop_exc import reraise_if_stopping
 
 # The supplied 1920x1080 PC recording shows the complete recipe grid on one
 # page.  Every fixed control below is stored as a ratio; recipe and action
@@ -731,6 +732,7 @@ class CookingFlowMixin:
         try:
             evidence = self.task.save_frame(f"cooking_{recipe}_failed", frame)
         except Exception as exc:
+            reraise_if_stopping()
             self.task.log_warning(f"料理：{recipe} 识别证据帧保存失败：{exc}")
             return
         zncc = getattr(recipe_match, "zncc_score", -1.0)

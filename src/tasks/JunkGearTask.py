@@ -83,6 +83,7 @@ from src.utils.list_end import ListEnd
 from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, wait_for
 from src.utils.wait_limits import STUCK_SECONDS
+from src.utils.stop_exc import reraise_if_stopping
 
 # 1920x1080 reference coordinates / ROIs.
 SORT_BUTTON_POINT = (1777, 100)
@@ -724,6 +725,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:  # the bag step captures again and reports a real failure
+            reraise_if_stopping()
             frame = None
         check = check_settled(frame, self._frame_or_none, self.sleep)
         if check.distance is None:
@@ -741,6 +743,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return None
 
     # -- carried-over junk (the "!" version) ----------------------------------------
@@ -1195,6 +1198,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.info_set("格子稀有度 OCR 错误", str(exc))
             return ""
         text = self._boxes_text(boxes)
@@ -1354,6 +1358,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.info_set("格子强化标记 OCR 错误", str(exc))
             return None
         if not boxes:

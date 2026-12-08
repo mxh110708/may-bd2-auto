@@ -622,7 +622,7 @@ class TaskPage(Page):
         self.refresh()
 
     def _start_one(self, task) -> None:
-        actions.start(task, self.window(), here=True)
+        actions.start(task, self.window())
         self.refresh()
 
     def _start_one_in_clone(self, task) -> None:
@@ -652,7 +652,7 @@ class TaskPage(Page):
     def _start_batch(self) -> None:
         from src.tasks.DailyBatchTask import RUN_MODE_ALL
 
-        actions.start(self.batch(), self.window(), RUN_MODE_ALL, here=True)
+        actions.start(self.batch(), self.window(), RUN_MODE_ALL)
         self.refresh()
 
     def _start_batch_in_clone(self) -> None:

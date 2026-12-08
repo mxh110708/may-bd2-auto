@@ -58,6 +58,7 @@ from src.tasks.RewardClaimTasks import _ClaimTaskBase
 from src.utils import player_call
 from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.wait_limits import HeldFor, is_loading_dark
+from src.utils.stop_exc import reraise_if_stopping
 
 LABEL = "推剧情"
 LOOK_GAP = 0.6  # between looks (one whole-screen OCR each)
@@ -706,6 +707,7 @@ class MainStoryTask(_ClaimTaskBase):
             stamp = time.strftime("%H%M%S") + f"-{int(time.time() * 1000) % 1000:03d}"
             image_io.write(Path(folder) / f"{stamp}-{reading.kind.name}.jpg", small, (cv2.IMWRITE_JPEG_QUALITY, 85))
         except Exception as exc:  # a test aid: never stops the state
+            reraise_if_stopping()
             self.log_info(f"{LABEL}：测试截图没存下（{exc!r}）。")
 
     def _pause_stuck(self, kind: Kind) -> None:
@@ -756,6 +758,7 @@ class MainStoryTask(_ClaimTaskBase):
 
             return clone_desktop.in_clone()
         except Exception:
+            reraise_if_stopping()
             return False
 
     def _pause_on_spend(self, word: str) -> None:

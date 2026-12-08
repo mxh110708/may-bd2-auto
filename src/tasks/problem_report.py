@@ -37,6 +37,7 @@ from src.compat.safe_json import write_text_atomic
 from src.utils import image_io, unified_log
 from src.utils.game_day import GAME_TZ
 from src.utils.plain_text import DIAGNOSTIC_PREFIX, plain
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 
@@ -130,6 +131,7 @@ class _Ring(logging.Handler):
         try:
             message = record.getMessage()
         except Exception:
+            reraise_if_stopping()
             return
         cleaned = _clean(message)
         # The whole run keeps every line, the diagnostics too (they are the
@@ -332,6 +334,7 @@ def note_read(task, key, value, now: float | None = None) -> None:
     try:
         text = plain(scrub(str(value)))
     except Exception:
+        reraise_if_stopping()
         return
     text = " ".join(text.split())[:READ_CHARS]
     if not text or text == "-":
@@ -418,12 +421,14 @@ def environment(executor) -> dict:
 
         info["version"] = str(config.get("version") or "")
     except Exception:
+        reraise_if_stopping()
         info["version"] = ""
     try:
         from src.utils.game_size import current_size
 
         size = current_size(executor)
     except Exception:
+        reraise_if_stopping()
         size = None
     if size:
         info["game_size"] = [int(size[0]), int(size[1])]
@@ -442,7 +447,7 @@ def environment(executor) -> dict:
             if "failed" not in detail and "no display" not in detail:
                 info["hdr"] = bool(hdr)
         except Exception:
-            pass
+            reraise_if_stopping()
     try:
         from src.utils import fps_tools
 
@@ -450,13 +455,13 @@ def environment(executor) -> dict:
         if tools:
             info["fps_tools"] = tools
     except Exception:
-        pass
+        reraise_if_stopping()
     try:
         from src.utils import clone_desktop
 
         info["clone"] = bool(clone_desktop.in_clone())
     except Exception:
-        pass
+        reraise_if_stopping()
     try:
         from src.ui.shell.settings import LANGUAGE_LABELS, language_mode
 
@@ -464,7 +469,7 @@ def environment(executor) -> dict:
         if mode and mode != "auto":
             info["ui_language"] = LANGUAGE_LABELS.get(mode, mode)
     except Exception:
-        pass
+        reraise_if_stopping()
     return info
 
 
@@ -475,6 +480,7 @@ def _window_facts(hwnd: int) -> dict:
         import win32con
         import win32gui
     except Exception:
+        reraise_if_stopping()
         return {}
     facts: dict = {}
     try:
@@ -491,7 +497,7 @@ def _window_facts(hwnd: int) -> dict:
         else:
             facts["window_mode"] = "无边框"
     except Exception:
-        pass
+        reraise_if_stopping()
     return facts
 
 
@@ -504,6 +510,7 @@ def _last_frame(executor):
         method = getattr(getattr(executor, "device_manager", None), "capture_method", None)
         return method.get_frame() if method is not None else None
     except Exception:
+        reraise_if_stopping()
         return None
 
 
@@ -515,6 +522,7 @@ def _watch_frames() -> None:
     try:
         from ok.task.TaskExecutor import TaskExecutor
     except Exception:
+        reraise_if_stopping()
         return
     original = TaskExecutor.next_frame
     if getattr(original, _WATCH_MARKER, False):
@@ -554,6 +562,7 @@ def note_frame(frame, now: float | None = None) -> None:
         if small.ndim == 3 and small.shape[2] == 4:
             small = cv2.cvtColor(small, cv2.COLOR_BGRA2BGR)
     except Exception:
+        reraise_if_stopping()
         return  # a copy that fails must never break the run
     with _lock:
         if _current is not None:
@@ -582,6 +591,7 @@ def note_give_up(task, frame, now: float | None = None) -> None:
         else:
             kept = frame.copy()
     except Exception:
+        reraise_if_stopping()
         return  # a copy that fails must never break the run
     with _lock:
         current = _current
@@ -637,6 +647,7 @@ def note_skip(task, frame, now: float | None = None) -> None:
         else:
             kept = frame.copy()
     except Exception:
+        reraise_if_stopping()
         return  # a copy that fails must never break the run
     with _lock:
         current = _current
@@ -773,6 +784,7 @@ def _save_frame(frame, ts: float, suffix: str = "", quality: int = 88) -> str:
         if image_io.write(path, frame, [cv2.IMWRITE_JPEG_QUALITY, quality]):
             return path.name
     except Exception as exc:
+        reraise_if_stopping()
         logger.error(f"problem report frame failed: {exc}")
     return ""
 
@@ -805,6 +817,7 @@ def _write(record: dict, whole=(), *, external: bool = False) -> str | None:
         _prune()
         return str(path)
     except Exception as exc:
+        reraise_if_stopping()
         logger.error(f"save problem report failed: {exc}")
         return None
 
@@ -1160,6 +1173,7 @@ def note_problem(task, how: str, note: str = "") -> None:
         try:
             current["problem"] = _capture(task, how, note, current)
         except Exception as exc:  # never let the record break a run
+            reraise_if_stopping()
             logger.error(f"problem report note failed: {exc}")
 
 
@@ -1169,6 +1183,7 @@ def _stage(task) -> str:
 
         info = task_info_snapshot(task)
     except Exception:
+        reraise_if_stopping()
         return ""
     name = _task_name(task)
     for key in ("当前阶段", "状态"):
@@ -1256,6 +1271,7 @@ def end(task, ended: str | None, error: str = "", ok: bool = True) -> dict | Non
     try:
         return _end(task, current, ended, error, ok)
     except Exception as exc:  # never let the record break a run
+        reraise_if_stopping()
         logger.error(f"problem report failed: {exc}")
         return None
     finally:
@@ -1280,6 +1296,7 @@ def _end(task, current: dict, ended: str | None, error: str, ok: bool) -> dict:
 
             report = run_report.load(current["label"])
         except Exception:
+            reraise_if_stopping()
             report = None
         if report and abs(float(report.get("finished") or 0) - now) > 30:
             report = None  # an older run's report

@@ -571,7 +571,10 @@ class SidecarClient:
             from ok import og
 
             from src.ui.manual_resolution import resize_game_window
+            from src.utils.clone_desktop import in_clone
 
+            if in_clone():
+                return
             hwnd, pid, size = run.window
             current = _read_game_window()
             if current is None:
@@ -1259,6 +1262,13 @@ def get_sidecar_client(root: Path | None = None) -> SidecarClient:
         if key not in _clients:
             _clients[key] = SidecarClient(key)
         return _clients[key]
+
+
+def loaded_sidecar_client() -> SidecarClient | None:
+    """Return the default client if the shell already created it."""
+    key = portable_updater.app_root().resolve()
+    with _clients_lock:
+        return _clients.get(key)
 
 
 def is_busy() -> bool:

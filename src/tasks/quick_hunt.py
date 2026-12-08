@@ -565,6 +565,7 @@ class QuickHuntFeatureMixin:
             self.log_completion(f"快速狩猎测试结束：{label}，{result}，{detail}")
             return success
         except Exception as exc:
+            reraise_if_stopping()
             self._status_set("快速狩猎测试状态", f"{label}：异常")
             self.log_error(f"快速狩猎测试异常：{label}", exc, notify=True)
             return False

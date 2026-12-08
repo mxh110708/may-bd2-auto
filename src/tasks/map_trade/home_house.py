@@ -16,6 +16,7 @@ from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.tasks.map_trade.navigator_constants import CHAPTER_HOME_POINT, CHAPTER_HOME_TEMPLATES
 from src.utils.vision_models import TemplateSpec
+from src.utils.stop_exc import reraise_if_stopping
 
 HOUSE_KEY_RELATIVE_ROI = (0.86, 0.0, 1.0, 0.2)
 HOUSE_KEY_TEMPLATE = TemplateSpec(
@@ -47,6 +48,7 @@ def _passes(vision, frame, spec):
     except (TaskDisabledException, FinishedException):
         raise
     except Exception:
+        reraise_if_stopping()
         return None
 
 

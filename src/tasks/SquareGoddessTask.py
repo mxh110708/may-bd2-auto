@@ -73,6 +73,7 @@ from src.utils.wait_limits import (
     scene_at_press,
 )
 from src.utils import ocr_size
+from src.utils.stop_exc import reraise_if_stopping
 
 REFERENCE_WIDTH = FHD_1080.width
 REFERENCE_HEIGHT = FHD_1080.height
@@ -1182,6 +1183,7 @@ class SquareGoddessTask(BaseBD2Task):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             observation = NavigationObservation("unknown", f"识别异常：{exc}")
         self.info_set("广场每日导航", observation.state)
         self.info_set("广场导航文本 OCR", observation.text or "-")
@@ -1348,6 +1350,7 @@ class SquareGoddessTask(BaseBD2Task):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.info_set(f"{name} OCR 错误", str(exc))
             return []
 

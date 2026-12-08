@@ -25,6 +25,7 @@ from ok.util.file import get_relative_path, read_json_file, write_json_file
 
 from src.utils import accounts, image_io
 from src.utils.game_day import DAILY_REFRESH_HOUR, GAME_TZ
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 
@@ -110,6 +111,7 @@ def _fps_tools() -> list[str]:
 
         return fps_tools.running()
     except Exception:
+        reraise_if_stopping()
         return []
 
 
@@ -170,6 +172,7 @@ def _log_row(row: dict, label: str | None) -> None:
             folder=os.path.dirname(_report_path()),
         )
     except Exception as exc:  # never let the log break a run
+        reraise_if_stopping()
         logger.error(f"run log failed: {exc}")
 
 
@@ -306,6 +309,7 @@ def _save(report: dict) -> None:
         data[str(report.get("label") or "")] = report
         write_json_file(_report_path(), data)
     except Exception as exc:  # never let the report break a run
+        reraise_if_stopping()
         logger.error(f"save run report failed: {exc}")
 
 
@@ -313,6 +317,7 @@ def load(label: str) -> dict | None:
     try:
         data = read_json_file(_report_path())
     except Exception:
+        reraise_if_stopping()
         return None
     if not isinstance(data, dict):
         return None
@@ -339,6 +344,7 @@ def saved() -> list[dict]:
     try:
         data = read_json_file(_report_path())
     except Exception:
+        reraise_if_stopping()
         return []
     if not isinstance(data, dict):
         return []
@@ -351,6 +357,7 @@ def latest() -> dict | None:
     try:
         data = read_json_file(_report_path())
     except Exception:
+        reraise_if_stopping()
         return None
     if not isinstance(data, dict):
         return None
@@ -415,6 +422,7 @@ def save_picture(frame, kind: str) -> str | None:
             return None
         _prune_old_days(root)
     except Exception as exc:
+        reraise_if_stopping()
         logger.error(f"save report picture failed: {exc}")
         return None
     with _lock:

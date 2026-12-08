@@ -26,6 +26,7 @@ from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH
 from src.utils import field_battle, home_confirmation, known_popups, terms_dialog, title_screen
 from src.utils.home_confirmation import HOME_LEFT_COLUMN_REQUIRED_HITS
 from src.utils.wait_limits import LOADING_MAX_SECONDS
+from src.utils.stop_exc import reraise_if_stopping
 
 # Room for the Esc steps after the back arrow and H, plus the top-right
 # house presses (TOP_RIGHT_HOME_PRESSES_MAX, #518).
@@ -179,6 +180,7 @@ def _rearm_auto_login(task) -> bool:
 
         login = task.executor.get_task_by_class(AutoLoginTask)
     except Exception:
+        reraise_if_stopping()
         return False
     if login is None or not bool(getattr(login, "_enabled", False)):
         return False
@@ -356,6 +358,7 @@ def channel_button_at_back(vision, frame) -> bool:
     except (TaskDisabledException, FinishedException):
         raise
     except Exception:
+        reraise_if_stopping()
         return False
     return any(
         CHANNEL_BUTTON_TEXT.match(re.sub(r"\s+", "", str(getattr(box, "name", ""))))
@@ -400,6 +403,7 @@ def note_navigator_changed_nothing(task, navigator) -> bool:
     except (TaskDisabledException, FinishedException):
         raise
     except Exception:
+        reraise_if_stopping()
         return False
     return task._navigator_dead_screen is not None
 
@@ -436,6 +440,7 @@ def _leave_task_fight(task) -> str:
     except (TaskDisabledException, FinishedException):
         raise
     except Exception as exc:
+        reraise_if_stopping()
         task.log_info(f"恢复主页：看是不是还在战斗里时出错：{exc!r}")
         return "none"
 
@@ -491,6 +496,7 @@ def _recover_to_home(task, attempts: int) -> bool:
             except (TaskDisabledException, FinishedException):
                 raise
             except Exception as exc:  # navigator paths assume trade context
+                reraise_if_stopping()
                 task.log_warning(f"恢复主页：导航返回失败：{exc}")
             if note_navigator_changed_nothing(task, navigator):
                 # Its presses (back, 补按, Esc) all left this screen as it
@@ -718,6 +724,7 @@ def _with_windows_facts(task, why: str) -> str:
     except (TaskDisabledException, FinishedException):
         raise
     except Exception:
+        reraise_if_stopping()
         facts = ""
     return f"{why}（Windows 那边看到：{facts}）" if facts else why
 
@@ -731,6 +738,7 @@ def _note_leaving_step(task, navigator) -> None:
     except (TaskDisabledException, FinishedException):
         raise
     except Exception:
+        reraise_if_stopping()
         pass  # the record must never break the way home
 
 
@@ -745,6 +753,7 @@ def _keep_failure_picture(task, navigator) -> None:
     except (TaskDisabledException, FinishedException):
         raise
     except Exception as exc:
+        reraise_if_stopping()
         path, why = None, repr(exc)
     else:
         why = "保存失败"

@@ -1506,6 +1506,7 @@ class SandboxNavigationMixin:
         try:
             template, _mask = self.vision._load(SANDBOX_MAP_TELEPORT_TEMPLATE)
         except Exception:
+            reraise_if_stopping()
             return -1.0
         size = template.shape[0]
         yy, xx = np.mgrid[:size, :size]
@@ -1544,6 +1545,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return ""
         return normalize_text(self.vision.simplify(str(text)))
 
@@ -1597,6 +1599,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return False
         texts = [
             (normalize_text(self.vision.simplify(str(getattr(box, "name", "")))), box)
@@ -1739,6 +1742,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return None
         if not field_battle.bottom_strip_cue(strip):
             return None
@@ -1826,6 +1830,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return False
         for box in boxes:
             text = normalize_text(self.vision.simplify(str(getattr(box, "name", ""))))
@@ -1904,6 +1909,7 @@ class SandboxNavigationMixin:
         try:
             button = self._sandbox_navigation_destination_button(frame)
         except Exception as exc:
+            reraise_if_stopping()
             self._status("箱庭徒步导航传送阵确认 OCR错误", str(exc))
             return False
         if button is None:
@@ -1921,6 +1927,7 @@ class SandboxNavigationMixin:
             except (TaskDisabledException, FinishedException):
                 raise
             except Exception:
+                reraise_if_stopping()
                 return "unknown"
             if again is None:
                 return "gone"
@@ -2370,6 +2377,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return ""
         return normalize_text(self.vision.simplify(str(text)))
 
@@ -2389,6 +2397,7 @@ class SandboxNavigationMixin:
             except (TaskDisabledException, FinishedException):
                 raise
             except Exception:
+                reraise_if_stopping()
                 return None
             centre = next(
                 (
@@ -2635,6 +2644,7 @@ class SandboxNavigationMixin:
                     frame
                 )
             except Exception as exc:
+                reraise_if_stopping()
                 self._status("传送阵生成弹窗 OCR错误", str(exc))
                 return False
             self._status(
@@ -2740,6 +2750,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return False
 
     def _after_destination_press(self, page_seen: bool, seconds: float) -> str:
@@ -2760,6 +2771,7 @@ class SandboxNavigationMixin:
             except (TaskDisabledException, FinishedException):
                 raise
             except Exception:
+                reraise_if_stopping()
                 return "still"
             if self._loading_black(frame):
                 return "loading"
@@ -2803,6 +2815,7 @@ class SandboxNavigationMixin:
             except (TaskDisabledException, FinishedException):
                 raise
             except Exception:
+                reraise_if_stopping()
                 continue  # an unreadable mark is no mark
         return False
 
@@ -2828,6 +2841,7 @@ class SandboxNavigationMixin:
             except (TaskDisabledException, FinishedException):
                 raise
             except Exception:
+                reraise_if_stopping()
                 return False
             if self._loading_black(frame):
                 return True
@@ -3193,6 +3207,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:  # the joined read still stands
+            reraise_if_stopping()
             self._status("区域地图", f"传送阵地图名分框读取失败：{exc}")
             return keys
         width = frame.shape[1]
@@ -3715,6 +3730,7 @@ class SandboxNavigationMixin:
             except (TaskDisabledException, FinishedException):
                 raise
             except Exception:
+                reraise_if_stopping()
                 frame = None
             if frame is None:
                 continue
@@ -3738,6 +3754,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             frame = None
         self.no_circle_frame = (card.card_id, frame) if frame is not None else None
 
@@ -3807,6 +3824,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             return False
         if not self._map_page_marks(frame):
             return False
@@ -4730,6 +4748,7 @@ class SandboxNavigationMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self._status("区域地图出口列表 OCR错误", str(exc))
             return False
         for box in boxes:

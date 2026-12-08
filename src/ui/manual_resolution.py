@@ -56,6 +56,35 @@ def physical_window_coordinates():
             set_context(previous)
 
 
+_WINDOW_FRAME = win32con.WS_CAPTION | win32con.WS_THICKFRAME
+
+
+@physical_window_coordinates()
+def cover_monitor(hwnd: int, backend: "Win32WindowBackend | None" = None) -> bool:
+    """Cover the window's monitor without taking focus. True if it changed."""
+    backend = backend or Win32WindowBackend()
+    if not hwnd or not backend.is_window(hwnd) or backend.is_minimized(hwnd):
+        return False
+    if covers_monitor(hwnd, backend):
+        return False
+    bounds = backend.get_monitor_bounds(hwnd)
+    style = backend.get_style(hwnd)
+    rect = backend.get_window_rect(hwnd)
+    maximized = backend.is_maximized(hwnd)
+    placement = backend.get_window_placement(hwnd) if maximized else None
+    try:
+        if maximized:
+            backend.restore(hwnd)
+        target = (style | win32con.WS_POPUP) & ~(_WINDOW_FRAME | win32con.WS_MAXIMIZE)
+        if target != backend.get_style(hwnd):
+            backend.set_style(hwnd, target)
+        backend.set_window_pos(hwnd, bounds, frame_changed=True)
+    except Exception:
+        _restore_window(backend, hwnd, style, rect, placement)
+        raise
+    return True
+
+
 @physical_window_coordinates()
 def covers_monitor(hwnd: int, backend: "Win32WindowBackend | None" = None) -> bool:
     """The game window lies over its whole monitor with no title bar: the
@@ -70,7 +99,7 @@ def covers_monitor(hwnd: int, backend: "Win32WindowBackend | None" = None) -> bo
     try:
         if not hwnd or not backend.is_window(hwnd):
             return False
-        if backend.get_style(hwnd) & win32con.WS_CAPTION:
+        if backend.get_style(hwnd) & _WINDOW_FRAME:
             return False
         rect = tuple(int(value) for value in backend.get_window_rect(hwnd))
         bounds = tuple(int(value) for value in backend.get_monitor_bounds(hwnd))

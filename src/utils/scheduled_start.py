@@ -116,6 +116,11 @@ def take_run_settings() -> dict[str, dict]:
     return settings
 
 
+def pending_run_tasks() -> list[str] | None:
+    """Preview the current selection for a handoff to the clone."""
+    return list(_run_tasks) if _run_tasks is not None else None
+
+
 def take_run_tasks() -> list[str] | None:
     """Once: the items the scheduled run does (None = the ticks as they are)."""
     global _run_tasks

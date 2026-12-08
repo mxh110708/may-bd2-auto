@@ -21,6 +21,7 @@ GetLastInputInfo: on Leo's PC some program resets that every second.
 from __future__ import annotations
 
 from typing import Callable
+from src.utils.stop_exc import reraise_if_stopping
 
 MOUSE_QUIET = 0.6  # the mouse stood still this long
 MOUSE_LOOK = 0.1
@@ -117,12 +118,13 @@ def pin_on_top(window: int) -> Callable[[], None]:
             return lambda: None
         win32gui.SetWindowPos(window, win32con.HWND_TOPMOST, 0, 0, 0, 0, flags)
     except Exception:  # a window that refuses (run as admin): the game just shows for a moment
+        reraise_if_stopping()
         return lambda: None
 
     def unpin() -> None:
         try:
             win32gui.SetWindowPos(window, win32con.HWND_NOTOPMOST, 0, 0, 0, 0, flags)
         except Exception:  # it was closed meanwhile
-            pass
+            reraise_if_stopping()
 
     return unpin

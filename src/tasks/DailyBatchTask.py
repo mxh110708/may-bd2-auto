@@ -423,6 +423,7 @@ class ChildBatchTask(BaseTask):
             else:
                 schedule_store.delay_after_run(child_name, ok=ok, now=now)
         except Exception as exc:  # 调度账本失败不影响子任务结果
+            reraise_if_stopping()
             self.log_error(f"{self.batch_label}：记录 {child_name} 的调度时间失败。", exc)
 
     def _auto_login_pending(self) -> bool:
@@ -485,6 +486,7 @@ class ChildBatchTask(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.log_error(f"{self.batch_label}：检查是否已在游戏内失败。", exc)
             return False
         return login_task.finish_in_game()
@@ -550,6 +552,7 @@ class ChildBatchTask(BaseTask):
             except Exception:
                 # The tool itself broke off (Leo 2026-11-02 「跑程式失败」):
                 # 跑失败也关 still closes the game before the error goes on.
+                reraise_if_stopping()
                 self._maybe_close_game_after_failures()
                 self._maybe_shutdown_after_failures()
                 self._plan_close_clone(clean=False)
@@ -600,6 +603,7 @@ class ChildBatchTask(BaseTask):
                     task = self._child_task(child.task_class)
                     return bool(task is not None and task.event_over())
                 except Exception:
+                    reraise_if_stopping()
                     return False
         return False
 
@@ -631,6 +635,7 @@ class ChildBatchTask(BaseTask):
         try:
             default_store().record_stopped_batch(self)
         except Exception as exc:  # never let the record hide the Stop
+            reraise_if_stopping()
             self.log_error(f"{self.batch_label}：记录停止前已完成的子任务失败。", exc)
 
     def _begin_report(self, run_mode: str) -> None:
@@ -895,6 +900,7 @@ class ChildBatchTask(BaseTask):
                 # child failure, or 失败后继续 would recover and carry on.
                 raise
             except Exception as exc:
+                reraise_if_stopping()
                 self._raise_if_stopped()
                 self._child_finished[child.config_key] = time.time()
                 failed.append(child.config_key)
@@ -1004,6 +1010,7 @@ class ChildBatchTask(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self._raise_if_stopped()
             self.log_error(f"{self.batch_label}：收镜中之战后台结果出错。", exc)
 
@@ -1183,6 +1190,7 @@ class ChildBatchTask(BaseTask):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             task.log_info(f"恢复主页：出错，回不到主页：{exc!r}")
             return False
 
@@ -1292,6 +1300,7 @@ class ChildBatchTask(BaseTask):
         try:
             closed = game_process.close_game()
         except Exception as exc:
+            reraise_if_stopping()
             self.log_error(f"{self.batch_label}：关闭游戏失败。", exc)
             closed = False
         if not closed:
@@ -1352,6 +1361,7 @@ class ChildBatchTask(BaseTask):
                 clone_desktop.END_MOVE_TO_DESKTOP if move else clone_desktop.END_JUST_CLOSE
             )
         except Exception as exc:
+            reraise_if_stopping()
             self.log_error(f"{self.batch_label}：关闭桌面分身失败。", exc)
             return
         if not ended:

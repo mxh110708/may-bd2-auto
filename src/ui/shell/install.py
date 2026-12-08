@@ -378,6 +378,11 @@ class Shell(QObject):
         if page is not None:
             self._active_page_key = key
             self.window.switchTo(page)
+        else:
+            from src.utils.sidecar_client import FEATURE_TITLES
+
+            if key in FEATURE_TITLES:
+                self.navigate("plugins")
 
     def go_back(self) -> None:
         self._go(self.history.go_back())
@@ -398,12 +403,6 @@ class Shell(QObject):
         self.navigate(key)
 
     def _after_start(self) -> None:
-        """A start goes to 总览 (unified run log), unless the page asks to stay."""
-        current = self.window.stackedWidget.currentWidget()
-        # 循环砍价 is watched on the 跑商 page (Leo 2026-10-11).
-        keep = getattr(current, "keep_page_on_start", None)
-        if callable(keep) and keep():
-            return
         self.navigate("overview")
 
     def open_task(self, page_key: str, task_key: str) -> None:

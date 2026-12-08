@@ -18,16 +18,20 @@ from __future__ import annotations
 
 import functools
 import json
+import logging
+import math
+import os
 import threading
 import time
 
 from ok import Logger
 from PySide6.QtCore import QObject, QTimer
 
+from src.compat.safe_json import write_text_atomic
 from src.ui.shell import data
 from src.ui.shell.safe import guarded
 from src.ui.shell.widgets import shell_buttons, t, tf
-from src.utils import clone_desktop, player_call
+from src.utils import clone_desktop, player_call, unified_log
 
 logger = Logger.get_logger(__name__)
 
@@ -39,6 +43,8 @@ WAIT_SECONDS = 600
 TOOL_OPEN_SECONDS = 120
 # The tool in the clone writes its status every second (_publish).
 STATUS_FRESH_SECONDS = 10
+_SESSION = (os.getpid(), time.time_ns())
+SIDECAR_RUN_ACTIONS = frozenset({"start", "read", "connect", "optimize", "write", "refresh", "preview"})
 
 
 class _Launch(QObject):
@@ -185,6 +191,14 @@ def launching() -> bool:
 def available() -> bool:
     """首页 shows 「在桌面分身跑」 only outside the clone on Windows Pro and up."""
     return clone_desktop.supported() and not clone_desktop.in_clone()
+
+
+def clone_viewer_open() -> bool:
+    return available() and clone_desktop.viewer_running()
+
+
+def clone_tool_active() -> bool:
+    return clone_viewer_open() and clone_desktop.tool_running_in_clone()
 
 
 def ready_to_go() -> bool:
@@ -448,7 +462,16 @@ def _request_job(
     """No window is 打开就自动跑 on the desktop: the clone must not take it
     for a press, which skips the wait after a failure (#153).  ``auto``:
     打开就自动跑 / 定时启动 sent it (see :func:`auto_start`)."""
+    if stages is None:
+        stages = getattr(task, "chosen_stages", None)
     extra = {} if stages is None else {"stages": list(stages)}
+    selected_tasks = None
+    if window is not None and auto is None and task.name in (data.DAILY_BATCH, data.WEEKLY_BATCH):
+        from src.utils import scheduled_start
+
+        selected_tasks = scheduled_start.pending_run_tasks()
+        if selected_tasks is not None:
+            extra["tasks"] = selected_tasks
     if window is None or auto is not None:
         scheduled = (auto or {}).get("scheduled")
         if scheduled is not None:
@@ -456,6 +479,8 @@ def _request_job(
         clone_desktop.request_job(str(task.name), run_mode, by_player=False, **extra)
     else:
         clone_desktop.request_job(str(task.name), run_mode, **extra)
+        if selected_tasks is not None:
+            scheduled_start.set_run_tasks(None)
 
 
 def restart_outdated_clone(window, task, run_mode: str | None = None) -> bool:
@@ -480,6 +505,8 @@ def open_clone(
 
     ``auto``: 打开就自动跑 / 定时启动 sent it, nobody pressed (:func:`auto_start`).
     ``stages``: 塔洛斯's ticked stages, for the run in the clone."""
+    from src.ui.shell import actions
+
     global _launch
     if not clone_desktop.ready():
         message(window, "桌面分身尚未配置，请先前往「桌面分身」页点击「首次配置」", error=True)
@@ -493,6 +520,7 @@ def open_clone(
     ):
         # Already open with the tool in it: opening the viewer again only
         # showed 「桌面分身已经开著了」 (Leo 2026-10-07).
+        actions.notify_started()
         return True
     if task is not None:
         _request_job(window, task, run_mode, auto, stages)
@@ -521,6 +549,8 @@ def open_clone(
     if _launch is None:
         _launch = _Launch()
     _launch.start(window, scheduled=(auto or {}).get("scheduled") is not None)
+    if task is not None:
+        actions.notify_started()
     return True
 
 
@@ -549,11 +579,12 @@ def _restore_paused_startup() -> None:
 
 
 _job_timer: QTimer | None = None
+_cover_timer: QTimer | None = None
 
 
 def run_pending_job_soon() -> None:
     """In the clone, watch for a task a start button outside hands over."""
-    global _job_timer, _startup_timer, _publish_timer
+    global _job_timer, _startup_timer, _publish_timer, _cover_timer
     if not clone_desktop.in_clone() or _job_timer is not None:
         return
     logger.info(
@@ -564,6 +595,11 @@ def run_pending_job_soon() -> None:
     _job_timer = QTimer()
     _job_timer.timeout.connect(guarded("clone job check", _run_pending_job))
     _job_timer.start(5000)
+    keep_covered = guarded("clone game cover", _keep_clone_game_covered)
+    _cover_timer = QTimer()
+    _cover_timer.timeout.connect(keep_covered)
+    _cover_timer.start(2500)
+    keep_covered()
     # Nothing is ever looked at or operated here: the tool outside shows and
     # controls the run (Leo, 2026-10-03 14:29: the window showed in the clone
     # when it was opened without a job).  Twice, for a slow first paint.
@@ -584,6 +620,12 @@ def run_pending_job_soon() -> None:
     _startup_timer.timeout.connect(guarded("clone startup sweep", _close_startup_programs))
     _startup_timer.start(5000)
     guarded("clone startup sweep", _close_startup_programs)()
+
+
+def _keep_clone_game_covered() -> None:
+    from src.utils.game_size import ensure_clone_screen_covered
+
+    ensure_clone_screen_covered()
 
 
 _startup_timer: QTimer | None = None
@@ -736,22 +778,7 @@ def _run_pending_job() -> None:
             return
         sidecar_cmd = job.get("sidecar")
         if isinstance(sidecar_cmd, dict):
-            _reload_settings()
-            log_in_this_run()
-            actions.rearm_login_for_closed_game()
-            actions.wake_login()
-            opening = not actions.game_running()
-            if opening:
-                logger.info(f"clone job: opening the game before sidecar {sidecar_cmd.get('feature')}")
-                _open_game_only()
-            if opening or _login_pending():
-                _waiting_sidecar_job.update(
-                    sidecar=sidecar_cmd,
-                    until=time.time() + LOGIN_WAIT_SECONDS,
-                )
-                return
-            _get_out_of_the_way()
-            _dispatch_sidecar_command(sidecar_cmd)
+            _prepare_sidecar_job(sidecar_cmd)
             return
         task = data.task_by_name(job.get("task", ""))
         if task is None:
@@ -762,6 +789,10 @@ def _run_pending_job() -> None:
         by_player = job.get("by_player", True) is not False
         _take_stages(task, job.get("stages"))
         _take_scheduled(job.get("scheduled"))
+        if isinstance(job.get("tasks"), list):
+            from src.utils import scheduled_start
+
+            scheduled_start.set_run_tasks(job["tasks"])
         _reload_settings()
         log_in_this_run()
         actions.rearm_login_for_closed_game()
@@ -1005,9 +1036,8 @@ def _publish() -> None:
         _apply_sidecar_command()
         _publish_sidecar_status()
         status = run_status()
-        clone_desktop.write_atomic(
-            clone_desktop.STATUS_FILE, json.dumps(status, ensure_ascii=False).encode("utf-8")
-        )
+        clone_desktop.STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        write_text_atomic(clone_desktop.STATUS_FILE, json.dumps(status, ensure_ascii=False))
         _clone_running["running"] = status["running"]
     except Exception as exc:
         logger.debug(f"clone publish failed: {exc}")
@@ -1124,6 +1154,8 @@ def run_status() -> dict:
 
     report = run_report.active()
     current = data.current_task()
+    if any(current is trigger for trigger in data.trigger_tasks()):
+        current = None
     running_current = current
     onetime = data.onetime_tasks()
     shown = current
@@ -1168,19 +1200,7 @@ def run_status() -> dict:
             stage = f"已暂停（{stage}）"
         else:
             stage = "已暂停，点击「继续」后开始"
-    started_at = (report or {}).get("started") or getattr(current, "start_time", 0) or None
-    try:
-        from src.tasks import problem_report
-
-        recent = [
-            [seq, at, level, text]
-            for seq, at, level, text in problem_report.recent_log_entries(
-                since=float(started_at) - 1.0 if started_at else None,
-                limit=200,
-            )
-        ]
-    except Exception:
-        recent = []
+    recent = _published_logs("vision")
     sidecar_busy = False
     sidecar_feature = None
     try:
@@ -1193,6 +1213,14 @@ def run_status() -> dict:
     return {
         "at": time.time(),
         "version": own_version(),
+        "pid": _SESSION[0],
+        "session": _SESSION[1],
+        "visual": current is not None or report is not None,
+        "visual_pending": running_current is None and report is None and current is not None,
+        "queued": [
+            task.name for task in onetime if task is not running_current
+            and (task.enabled or getattr(task, "_start_after_login", False))
+        ],
         "running": current is not None or report is not None or sidecar_busy,
         "report": report,
         "task": str(getattr(current, "name", "") or (sidecar_feature or "")),
@@ -1230,6 +1258,7 @@ def _apply_control() -> None:
     if command is not None:
         logger.info(f"clone: {command} from the tool outside")
     if command == "stop":
+        _waiting_sidecar_job.clear()
         _pending_pause["on"] = False
     elif command == "resume" and _pending_pause.get("on"):
         _pending_pause["on"] = False
@@ -1250,24 +1279,23 @@ def _apply_control() -> None:
         return
     from src.ui.shell import actions
 
+    if command == "stop":
+        starting = _started_job.get("task")
+        actions.stop(current if current in onetime else next((task for task in onetime if task.enabled), None))
+        for task in onetime:
+            if task is not current and task.enabled:
+                actions.stop(task)
+        if starting is not None and starting is not current and not starting.enabled:
+            _cancelled_start.update(task=starting, until=time.time() + START_CHECK_SECONDS)
+        return
     if current not in onetime:
-        # Nothing runs yet (the login wait), or only the auto-login check:
-        # a stop cancels the waiting or queued run, never the saved 自动登录游戏,
-        # and a trigger's pause would pause the whole executor.
-        if command == "stop":
-            starting = _started_job.get("task")
-            actions.stop(next((task for task in onetime if task.enabled), None))
-            if starting is not None and not starting.enabled:
-                _cancelled_start.update(task=starting, until=time.time() + START_CHECK_SECONDS)
-        elif command == "pause" and _has_pending_start():
+        if command == "pause" and _has_pending_start():
             _pending_pause["on"] = True
             logger.info("clone: pause queued while task is starting")
         else:
             logger.info(f"clone: {command} ignored, nothing is running yet")
         return
-    if command == "stop":
-        actions.stop(current)
-    elif command == "pause" and not current.paused:
+    if command == "pause" and not current.paused:
         current.pause()
     elif command == "resume" and current.paused:
         current.unpause()
@@ -1299,7 +1327,7 @@ def remote_task() -> RemoteTask | None:
     if clone_desktop.in_clone():
         return None
     status = clone_desktop.read_status(FRESH_SECONDS)
-    if status is None or not status.get("running"):
+    if status is None or not status.get("running") or status.get("visual") is False:
         return None
     return RemoteTask(status)
 
@@ -1360,6 +1388,60 @@ def relay_notices(window) -> int:
     return shown
 
 
+_log_cursors: dict[str, tuple[tuple, int]] = {}
+
+
+def _published_logs(category: str) -> list[list]:
+    return [
+        [entry.seq, entry.at, entry.level, entry.text, entry.source]
+        for entry in unified_log.entries(category=category, limit=500)
+    ]
+
+
+def _relay_logs(status: dict | None, category: str) -> int:
+    if not status:
+        return 0
+    entries = []
+    for entry in status.get("logs") or ():
+        try:
+            seq, at, level, text, *source = entry
+            at = float(at)
+            seq = int(seq)
+            if seq > 0 and math.isfinite(at) and at >= 0:
+                entries.append((seq, at, int(level), str(text or "").strip(), source))
+        except (TypeError, ValueError):
+            continue
+    if not entries:
+        return 0
+    entries.sort(key=lambda entry: entry[0])
+    identity = status.get("pid"), status.get("session")
+    previous, last = _log_cursors.get(category, (identity, 0))
+    if identity != previous or entries[-1][0] < last:
+        last = 0
+    count = 0
+    for seq, at, level, text, source in entries:
+        if seq <= last:
+            continue
+        last = seq
+        if not text or text.startswith(("info_set:", "DEBUG:")):
+            continue
+        label = (source and source[0]) or status.get("task") or "桌面分身"
+        unified_log.emit(text, source=f"{label} (分身)", level=level, category=category, at=at)
+        count += 1
+    _log_cursors[category] = identity, last
+    return count
+
+
+def relay_clone_logs() -> int:
+    """Replay the clone's visual and plugin logs once per process and sequence."""
+    if clone_desktop.in_clone():
+        return 0
+    return (
+        _relay_logs(clone_desktop.read_status(FRESH_SECONDS), "vision")
+        + _relay_logs(remote_sidecar_status(), "plugin")
+    )
+
+
 def watch_clone_notices(window) -> None:
     """Outside: every second, show what the run in the clone notified."""
     if clone_desktop.in_clone() or _notice_watch["timer"] is not None:
@@ -1367,6 +1449,7 @@ def watch_clone_notices(window) -> None:
     _notice_watch["since"] = time.time()
     timer = QTimer(window)
     timer.timeout.connect(guarded("clone notices", lambda: relay_notices(window)))
+    timer.timeout.connect(guarded("clone logs", relay_clone_logs))
     timer.start(NOTICE_CHECK_MS)
     _notice_watch["timer"] = timer
 
@@ -1390,13 +1473,32 @@ def _dispatch_sidecar_command(cmd: dict) -> None:
     payload = cmd.get("payload") if isinstance(cmd.get("payload"), dict) else {}
     if not feature or not action:
         return
+    if action in ("stop", "pause") and (_waiting_sidecar_job.get("sidecar") or {}).get("feature") == feature:
+        _waiting_sidecar_job.clear()
+        return
 
     def run():
         try:
             from src.utils import sidecar_client
 
             client = sidecar_client.get_sidecar_client()
-            if feature == "soul":
+            settings = payload.get("settings")
+            if isinstance(settings, dict) and action in SIDECAR_RUN_ACTIONS:
+                if feature == "soul":
+                    client.configure_soul(settings["workers"], settings["candidates"])
+                elif feature in ("lastnight", "fishing", "territory", "territorydefense"):
+                    getattr(client, f"configure_{feature}")(settings)
+            if feature == "practice":
+                jobs = payload.get("jobs")
+                if action in ("queue", "start") and isinstance(jobs, list):
+                    client.set_practice_queue(jobs)
+                if action == "refresh":
+                    client.refresh_practice()
+                elif action == "start":
+                    client.start_practice()
+                elif action == "stop":
+                    client.stop_practice()
+            elif feature == "soul":
                 if action == "start":
                     client.start_soul(resume=bool(payload.get("resume", True)))
                 elif action in ("pause", "stop"):
@@ -1420,6 +1522,8 @@ def _dispatch_sidecar_command(cmd: dict) -> None:
             elif feature == "territory":
                 if action == "connect":
                     client.connect_territory()
+                elif action == "preview":
+                    client.territory_layout_preview(int(payload.get("clear_mode", 0)))
                 elif action == "start":
                     client.start_territory()
                 elif action == "stop":
@@ -1432,15 +1536,43 @@ def _dispatch_sidecar_command(cmd: dict) -> None:
                 elif action == "stop":
                     client.stop_territorydefense()
         except Exception as exc:
-            logger.warning(f"clone sidecar {feature}.{action} failed: {exc}")
+            from src.utils.sidecar_client import FEATURE_TITLES
+
+            unified_log.emit(
+                str(exc) or "扩展插件操作失败",
+                source=FEATURE_TITLES.get(feature, feature), level=logging.ERROR, category="plugin",
+            )
 
     threading.Thread(target=run, name=f"clone-sidecar-{feature}-{action}", daemon=True).start()
 
 
+def _prepare_sidecar_job(cmd: dict) -> None:
+    from src.ui.shell import actions
+
+    _reload_settings()
+    log_in_this_run()
+    actions.rearm_login_for_closed_game()
+    actions.wake_login()
+    opening = not actions.game_running()
+    if opening:
+        logger.info(f"clone job: opening the game before sidecar {cmd.get('feature')}")
+        _open_game_only()
+    if opening or _login_pending():
+        _waiting_sidecar_job.update(sidecar=cmd, until=time.time() + LOGIN_WAIT_SECONDS)
+        return
+    _get_out_of_the_way()
+    _dispatch_sidecar_command(cmd)
+
+
 def _apply_sidecar_command() -> None:
     cmd = clone_desktop.take_sidecar_command()
-    if cmd is not None:
-        logger.info(f"clone: sidecar command {cmd.get('feature')}.{cmd.get('action')} from outside")
+    if cmd is None:
+        return
+    action = cmd.get("action")
+    logger.info(f"clone: sidecar command {cmd.get('feature')}.{action} from outside")
+    if action in ("connect", "read", "refresh", "start"):
+        _prepare_sidecar_job(cmd)
+    else:
         _dispatch_sidecar_command(cmd)
 
 
@@ -1449,15 +1581,20 @@ def _publish_sidecar_status() -> None:
     try:
         from src.utils import sidecar_client
 
-        client = getattr(sidecar_client, "_client", None)
-        if client is None:
+        client = sidecar_client.loaded_sidecar_client()
+        if client is None and not _waiting_sidecar_job:
             return
         features = {}
-        for key in ("soul", "lastnight", "fishing", "territory", "territorydefense"):
-            features[key] = client.snapshot() if key == "soul" else client.feature_snapshot(key)
+        for key in sidecar_client.FEATURE_TITLES:
+            if client is not None:
+                features[key] = client.feature_snapshot(key)
         clone_desktop.write_sidecar_status(
             {
-                "busy": sidecar_client.is_busy(),
+                "pid": _SESSION[0],
+                "session": _SESSION[1],
+                "logs": _published_logs("plugin"),
+                "pending": _waiting_sidecar_job.get("sidecar", {}).get("feature"),
+                "busy": sidecar_client.is_busy() or bool(_waiting_sidecar_job),
                 "active_feature": sidecar_client.active_feature(),
                 "features": features,
             }
@@ -1495,7 +1632,8 @@ def remote_sidecar_busy(feature: str | None = None) -> bool:
     if not isinstance(snap, dict):
         return False
     status = snap.get("status") if isinstance(snap.get("status"), dict) else {}
-    return bool(snap.get("running") or status.get("busy") or status.get("running"))
+    return bool(snap.get("running") or snap.get("busy") or status.get("busy")
+                or status.get("busyOp") or status.get("running"))
 
 
 def send_sidecar_in_clone(feature: str, action: str, payload: dict | None = None) -> bool:
@@ -1503,6 +1641,10 @@ def send_sidecar_in_clone(feature: str, action: str, payload: dict | None = None
         return False
     clone_desktop.send_sidecar_command(feature, action, payload)
     logger.info(f"clone: sent sidecar command {feature}.{action} to 桌面分身")
+    if action in SIDECAR_RUN_ACTIONS:
+        from src.ui.shell import actions
+
+        actions.notify_started()
     return True
 
 
@@ -1516,9 +1658,10 @@ def start_sidecar_in_clone(
         message(window, "桌面分身尚未配置，请先前往「桌面分身」页点击「首次配置」", error=True)
         return False
     if clone_desktop.viewer_running() and clone_desktop.tool_running_in_clone():
-        send_sidecar_in_clone(feature, action, payload)
-        message(window, "已交由桌面分身执行，状态将实时同步至此")
-        return True
+        sent = send_sidecar_in_clone(feature, action, payload)
+        if sent:
+            message(window, "已交由桌面分身执行，状态将实时同步至此")
+        return sent
     sidecar_job = {"feature": feature, "action": action, "payload": dict(payload or {})}
     clone_desktop.request_job("", None, sidecar=sidecar_job)
     opened = clone_desktop.open_viewer()
@@ -1530,7 +1673,21 @@ def start_sidecar_in_clone(
     if _launch is None:
         _launch = _Launch()
     _launch.start(window, scheduled=False)
+    from src.ui.shell import actions
+
+    actions.notify_started()
     return True
+
+
+def route_sidecar_operation(window, feature: str, action: str, payload: dict | None = None) -> bool:
+    """Route a main plugin button to the open clone, when present."""
+    if clone_tool_active():
+        send_sidecar_in_clone(feature, action, payload)
+        return True
+    if clone_viewer_open() and action in SIDECAR_RUN_ACTIONS:
+        start_sidecar_in_clone(window, feature, action, payload)
+        return True
+    return False
 
 
 def front_is_ours() -> bool:

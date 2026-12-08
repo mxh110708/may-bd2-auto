@@ -144,15 +144,13 @@ class PageTest(unittest.TestCase):
             page.toggle()
             stop.assert_called_once_with(self.task)
 
-    def test_start_here_is_never_handed_to_the_clone(self):
-        # Leo 2026-12-04 「点下去他直接说是用桌面分身跑 应该要让人选」.
+    def test_main_button_uses_default_clone_routing(self):
         page = gacha_page.GachaPage()
         with mock.patch.object(gacha_page.actions, "start") as start, mock.patch.object(
             gacha_page.clone_flow, "remote_task", return_value=None
         ):
             page.toggle()
-        start.assert_called_once()
-        self.assertTrue(start.call_args.kwargs.get("here"))
+        start.assert_called_once_with(self.task, page.window())
 
     def test_clone_button_hands_to_a_free_clone(self):
         page = gacha_page.GachaPage()

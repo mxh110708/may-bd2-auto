@@ -335,7 +335,7 @@ class MapPage(Page):
     # ---------------------------------------------------------------- actions
 
     def _start(self) -> None:
-        actions.start(self.task(), self.window(), here=True)
+        actions.start(self.task(), self.window())
         self.refresh()
 
     def _start_in_clone(self) -> None:

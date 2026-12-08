@@ -46,6 +46,7 @@ from src.utils.image_utils import template_match_response
 from src.utils.ocr_utils import keyword_match_count
 from src.utils.press_confirm import wait_for
 from src.utils.wait_limits import STUCK_SECONDS
+from src.utils.stop_exc import reraise_if_stopping
 
 LABEL = "塔洛斯战术教材"
 TITLE_KEYWORDS = ("塔洛斯战术教材", "战术教材")
@@ -526,6 +527,7 @@ class TalosTask(_ClaimTaskBase):
 
             path = run_report.save_picture(frame[:, :, :3], kind)
         except Exception:
+            reraise_if_stopping()
             path = None
         if path:
             self.log_info(f"{LABEL}：已保存当时画面：{path}")

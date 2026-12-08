@@ -65,6 +65,7 @@ from src.utils.plain_text import DIAGNOSTIC_PREFIX
 from src.utils import ocr_size
 from src.utils.press_confirm import wait_for
 from src.utils.wait_limits import STUCK_SECONDS
+from src.utils.stop_exc import reraise_if_stopping
 
 # Used to split a count read without its slash ("7180" -> 7/80) until the
 # HUD has shown today's limit (see ``_known_limit``).
@@ -871,6 +872,7 @@ class SkillExecutionMixin:
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:  # the run-away itself already worked
+            reraise_if_stopping()
             self.task.log_info(f"{label}：逃跑后想马上按压制，但没按成（{exc}）。")
             return ""
 
@@ -2904,6 +2906,7 @@ class SkillExecutionMixin:
         try:
             return self.progress.limit_of(action_name)
         except Exception:
+            reraise_if_stopping()
             return SKILL_DAILY_LIMITS.get(action_name)
 
     def _note_missed_press(self, action: SkillAction, missed: bool) -> bool:

@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import threading
 from pathlib import Path
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = logging.getLogger(__name__)
 
@@ -185,6 +186,7 @@ def refresh_in_background(done=None) -> threading.Thread:
             if result.startswith("newer list") or result == "up to date":
                 forget_loaded()
         except Exception as error:  # never let the list stop the tool
+            reraise_if_stopping()
             result = f"error: {error}"
         logger.info("角色名单更新：%s", result)
         if done is not None:

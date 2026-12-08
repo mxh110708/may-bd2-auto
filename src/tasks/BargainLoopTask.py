@@ -26,6 +26,7 @@ from src.tasks.map_trade.navigator_trade import (
 from src.tasks.map_trade.vision import Vision
 from src.utils.frozen_screen import FrozenScreen, FrozenWatch
 from src.utils.wait_limits import LOADING_MAX_SECONDS
+from src.utils.stop_exc import reraise_if_stopping
 
 LOOP_COUNT_KEY = "循环次数"
 DEFAULT_LOOPS = 10
@@ -117,6 +118,7 @@ class BargainLoopTask(MapAutomationTaskBase):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
+            reraise_if_stopping()
             pass  # not read: the usual route from 主页
         return ""
 

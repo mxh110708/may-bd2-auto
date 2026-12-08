@@ -369,14 +369,14 @@ class GachaPage(Page):
         elif self._busy():
             actions.stop(task)
         elif self._ready():
-            actions.start(task, self.window(), here=True)
+            actions.start(task, self.window())
         self.refresh()
 
     def start(self) -> None:
         task = self.task()
         if task is None or self._busy() or not self._ready():
             return
-        actions.start(task, self.window(), here=True)
+        actions.start(task, self.window())
 
     def start_in_clone(self) -> None:
         """The game in the clone must already sit on the result page: a tool
@@ -387,11 +387,13 @@ class GachaPage(Page):
         if task is None or not self._ready() or data.busy() or clone_flow.busy_in_clone():
             return
         if clone_flow.hand_to_clone(window, task):
+            actions.notify_started()
             self.refresh()
             return
         if not clone_flow.ready_to_go():
             clone_flow.ask_and_start(window, task)  # first-time setup / sign-in notes
         elif clone_flow.open_clone(window):
+            actions.notify_started()
             clone_flow.message(window, "分身打开后，请在分身窗口进入特别无限抽抽乐并抽一次停留在结果页，再点击一次「桌面分身运行」")
         self.refresh()
 

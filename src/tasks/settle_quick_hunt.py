@@ -315,6 +315,7 @@ def settings_window(frame, title_centre_y: float | None = None) -> SettingsWindo
     try:
         edges = window_edges(frame) if frame is not None else None
     except Exception:  # a pixel problem keeps the title's estimate
+        reraise_if_stopping()
         edges = None
     if title_centre_y is None:
         return SettingsWindow(*edges) if edges else TALL
@@ -357,6 +358,7 @@ def settings_window_by_tabs(frame, boxes: list) -> SettingsWindow | None:
     try:
         edges = window_edges(frame)
     except Exception:  # a pixel problem: not seen this way
+        reraise_if_stopping()
         return None
     if edges is None or abs(sum(edges) / 2 - WINDOW_CENTRE_Y) > 30:
         return None
@@ -448,7 +450,7 @@ def hunt_rows_done(frame, boxes: list, titles: dict[str, float]) -> set[str]:
             if row_greyed(frame, title_y):
                 done.add(label)
         except Exception:  # a pixel problem: the word alone decides
-            pass
+            reraise_if_stopping()
     return done
 
 

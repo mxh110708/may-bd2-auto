@@ -841,6 +841,7 @@ def request_job(
     scheduled: dict | None = None,
     stages: list[int] | None = None,
     sidecar: dict | None = None,
+    tasks: list[str] | None = None,
 ) -> None:
     """``by_player`` False: 打开就自动跑 handed it over, not a press (a job
     file without the key is a press, as before).  ``scheduled``: 定时启动
@@ -852,6 +853,8 @@ def request_job(
     job = {"task": task, "run_mode": run_mode, "at": time.time()}
     if stages is not None:
         job["stages"] = [int(stage) for stage in stages]
+    if tasks is not None:
+        job["tasks"] = list(tasks)
     if not by_player:
         job["by_player"] = False
     if scheduled is not None:
@@ -914,29 +917,38 @@ def send_sidecar_command(feature: str, action: str, payload: dict | None = None)
         "payload": dict(payload) if isinstance(payload, dict) else {},
         "at": time.time(),
     }
-    write_atomic(SIDECAR_CMD_FILE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+    from src.compat.safe_json import write_text_atomic
+
+    directory = SIDECAR_CMD_FILE.parent
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{SIDECAR_CMD_FILE.stem}-{time.time_ns():020d}-{os.getpid()}.json"
+    write_text_atomic(path, json.dumps(data, ensure_ascii=False))
 
 
 def take_sidecar_command(max_age: float = 30.0) -> dict | None:
-    try:
-        raw = json.loads(SIDECAR_CMD_FILE.read_text(encoding="utf-8"))
-        SIDECAR_CMD_FILE.unlink()
-    except (OSError, ValueError):
-        return None
-    if not isinstance(raw, dict):
-        return None
-    try:
-        if time.time() - float(raw.get("at", 0)) > max_age:
-            return None
-    except (TypeError, ValueError):
-        return None
-    return raw
+    directory = SIDECAR_CMD_FILE.parent
+    paths = sorted(directory.glob(f"{SIDECAR_CMD_FILE.stem}-*.json"))
+    for path in (SIDECAR_CMD_FILE, *paths):
+        try:
+            payload = path.read_text(encoding="utf-8")
+            path.unlink()
+        except OSError:
+            continue
+        try:
+            raw = json.loads(payload)
+            if isinstance(raw, dict) and time.time() - float(raw.get("at", 0)) <= max_age:
+                return raw
+        except (TypeError, ValueError):
+            continue
+    return None
 
 
 def write_sidecar_status(status: dict) -> None:
-    payload = dict(status)
-    payload["at"] = time.time()
-    write_atomic(SIDECAR_STATUS_FILE, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+    from src.compat.safe_json import write_text_atomic
+
+    payload = {**status, "at": time.time()}
+    SIDECAR_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    write_text_atomic(SIDECAR_STATUS_FILE, json.dumps(payload, ensure_ascii=False))
 
 
 def read_sidecar_status(max_age: float = 10.0) -> dict | None:
@@ -955,13 +967,19 @@ def read_sidecar_status(max_age: float = 10.0) -> dict | None:
     return status
 
 
-def job_waiting(max_age: float) -> bool:
-    """A start button outside handed a task the tool in the clone has not taken yet."""
+def read_job(max_age: float = 600.0) -> dict | None:
+    """Read a fresh pending job without consuming it."""
     try:
         job = json.loads(JOB_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(job, dict) and time.time() - float(job.get("at", 0)) <= max_age
+        if isinstance(job, dict) and time.time() - float(job.get("at", 0)) <= max_age:
+            return job
+    except (OSError, TypeError, ValueError):
+        pass
+    return None
+
+
+def job_waiting(max_age: float) -> bool:
+    return read_job(max_age) is not None
 
 
 def clear_job() -> None:
@@ -973,14 +991,22 @@ def clear_job() -> None:
 
 def take_job(max_age: float) -> dict | None:
     """The handed-over task, removed before it is returned; None when stale."""
+    # Claim the file before reading so a concurrent clear can cancel it,
+    # and a new handoff cannot be removed by a reader of the previous job.
+    claimed = JOB_FILE.with_suffix(".claimed")
     try:
-        job = json.loads(JOB_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        JOB_FILE.replace(claimed)
+    except OSError:
         return None
-    clear_job()
-    if not isinstance(job, dict) or time.time() - float(job.get("at", 0)) > max_age:
-        return None
-    return job
+    try:
+        job = json.loads(claimed.read_text(encoding="utf-8"))
+        if isinstance(job, dict) and time.time() - float(job.get("at", 0)) <= max_age:
+            return job
+    except (OSError, TypeError, ValueError):
+        pass
+    finally:
+        claimed.unlink(missing_ok=True)
+    return None
 
 
 def reload_config(config) -> bool:
@@ -1335,7 +1361,9 @@ def _save_pause(data: dict) -> None:
             pass
         return
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    write_atomic(STARTUP_PAUSE_FILE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+    from src.compat.safe_json import write_text_atomic
+
+    write_text_atomic(STARTUP_PAUSE_FILE, json.dumps(data, ensure_ascii=False))
 
 
 def pause_startup_programs() -> list[str]:

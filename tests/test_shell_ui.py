@@ -729,7 +729,7 @@ class CloneStartTest(unittest.TestCase):
             ),
             mock.patch.object(clone_desktop, "request_job"),
             mock.patch.object(clone_desktop, "open_viewer", return_value=True),
-            mock.patch.object(clone_desktop, "viewer_running", return_value=True),
+            mock.patch.object(clone_desktop, "viewer_running", side_effect=lambda: self.open),
             mock.patch.object(clone_desktop, "ready", return_value=True),
             mock.patch.object(
                 clone_desktop, "end_clone", side_effect=lambda: self.ended.append(1) or True
@@ -747,8 +747,8 @@ class CloneStartTest(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.task = SimpleNamespace(enabled=False, paused=False, name="一键完成日常")
 
-    def _start(self):
-        return actions.start(self.task, window=object())
+    def _start(self, *, here=False):
+        return actions.start(self.task, window=object(), here=here)
 
     def test_a_stopped_clone_run_does_not_block(self):
         self.status = {"at": 0, "running": False}
@@ -793,17 +793,27 @@ class CloneStartTest(unittest.TestCase):
             self.assertTrue(self.clone_flow.busy_in_clone())
             clear_job.assert_not_called()
 
-    def test_an_idle_clone_is_closed_after_asking(self):
-        self.assertTrue(self._start())
+    def test_explicit_local_start_asks_to_close_idle_clone(self):
+        self.assertTrue(self._start(here=True))
         self.box.assert_called_once()
         self.assertEqual(self.ended, [1])
         self.controller.start.assert_called_once_with(self.task)
 
     def test_saying_no_keeps_the_clone(self):
         self.answer = False
-        self.assertFalse(self._start())
+        self.assertFalse(self._start(here=True))
         self.assertEqual(self.ended, [])
         self.controller.start.assert_not_called()
+
+    def test_default_start_opens_the_tool_in_the_existing_viewer(self):
+        from src.utils import clone_desktop
+
+        self.assertTrue(self._start())
+        clone_desktop.open_viewer.assert_called_once_with()
+        clone_desktop.request_job.assert_called_once_with("一键完成日常", None)
+        self.box.assert_not_called()
+        self.controller.start.assert_not_called()
+        self.clone_flow._launch.timer.stop()
 
     def test_continue_goes_to_the_free_tool_in_the_clone(self):
         # Leo 2026-10-07: 继续 after a clone run stopped goes on there, no question.

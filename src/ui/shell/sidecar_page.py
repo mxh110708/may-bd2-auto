@@ -93,14 +93,10 @@ class SidecarPage(Page):
 
     def _add_clone_control(self, action: str = "start", payload: dict | None = None) -> Button:
         def start_in_clone():
-            if self._configure_cb is not None and self._values_cb is not None:
-                try:
-                    self._configure_cb(self._values_cb())
-                except Exception:
-                    pass
-            clone_flow.start_sidecar_in_clone(self.window(), self.feature, action, payload)
+            clone_flow.start_sidecar_in_clone(
+                self.window(), self.feature, action, self._operation_payload(action, payload)
+            )
             self._poll_remote_clone()
-            self._open_overview_log()
 
         button = Button(
             "桌面分身运行",
@@ -252,11 +248,18 @@ class SidecarPage(Page):
             self._clone_timer.stop()
         super().hideEvent(event)
 
+    def _operation_payload(self, action: str, payload: dict | None = None) -> dict:
+        values = dict(payload or {})
+        if action in clone_flow.SIDECAR_RUN_ACTIONS and self._values_cb is not None:
+            values["settings"] = self._values_cb()
+        return values
+
     def _run(self, name: str, operation: Callable[[], object]) -> None:
         if self._pending:
             return
-        if self._remote_active and name != "settings":
-            clone_flow.send_sidecar_in_clone(self.feature, name)
+        if name != "settings" and clone_flow.route_sidecar_operation(
+            self.window(), self.feature, name, self._operation_payload(name)
+        ):
             self._poll_remote_clone()
             return
         self._pending = name
@@ -285,6 +288,8 @@ class SidecarPage(Page):
                 pass  # The page can be removed while the command is in flight.
 
         threading.Thread(target=run, name=f"{self.feature}-{name}", daemon=True).start()
+        if name in clone_flow.SIDECAR_RUN_ACTIONS:
+            self._open_overview_log()
 
     @Slot(str, str)
     def _operation_finished(self, name: str, error: str) -> None:
@@ -296,8 +301,6 @@ class SidecarPage(Page):
         else:
             self._rpc_error = error
         self._render_status(self.client.feature_snapshot(self.feature))
-        if not error and name in ("start", "optimize", "write"):
-            self._open_overview_log()
 
     @Slot(int)
     def _on_exit(self, code: int) -> None:

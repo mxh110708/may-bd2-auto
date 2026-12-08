@@ -121,6 +121,7 @@ from src.tasks.map_trade.vision import normalize_text
 from src.utils.calibration import FHD_1080
 from src.utils.image_utils import relative_roi_frame, template_match_response, to_gray
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, press_and_confirm, wait_for
+from src.utils.stop_exc import reraise_if_stopping
 
 # 等待单个日历条目全部可售卡片 OCR 确认的总时长与轮询间隔。
 SALE_ITEM_CANDIDATES_WAIT_TIMEOUT = 8.0
@@ -335,6 +336,7 @@ class SellFlowMixin:
         try:
             table = bundled_sale_days(day)
         except Exception:  # never let a report line stop the sale
+            reraise_if_stopping()
             return
         calendar_days: dict[str, set[int]] = {}
         shown: dict[str, str] = {}
@@ -526,6 +528,7 @@ class SellFlowMixin:
             self._sale_title_entries = tuple(entries)
             self._sale_title_catalog_cache = None
         except Exception as exc:
+            reraise_if_stopping()
             self.task.log_warning(f"价表加载失败，为避免误卖已停止出售：{exc}")
             return None
 

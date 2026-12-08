@@ -319,7 +319,7 @@ def move_mode_note(task, used: str, first_still: bool) -> None:
     try:
         run_report.add_current_note(note)
     except Exception:
-        pass
+        reraise_if_stopping()
 
 
 STAGE_WALK_MAX_STEPS = 24
@@ -2643,7 +2643,7 @@ class PVPTask(BaseBD2Task):
             if not run_report.replace_note(PVP_REPORT_ROW, PVP_REPORT_PREFIX, note):
                 run_report.add_current_note(note)
         except Exception:
-            pass
+            reraise_if_stopping()
 
     def _repeat_before_start(self) -> bool:
         """At 主页 before going in: a 重复战斗 still running means today's
@@ -2736,6 +2736,7 @@ class PVPTask(BaseBD2Task):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.log_info(f"镜中之战：回主页出错：{exc!r}")
         repeat = None
         for look in range(PVP_REPEAT_LOOKS):
@@ -3317,6 +3318,7 @@ class PVPTask(BaseBD2Task):
         try:
             last = self._stage_frame()
         except Exception:
+            reraise_if_stopping()
             self.sleep(6.0)  # no frame to compare: the old fixed wait
             return STAGE_RESET_MOVED
         started = monotonic()
@@ -3678,6 +3680,7 @@ class PVPTask(BaseBD2Task):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.info_set(f"{name} OCR 错误", str(exc))
             return []
 

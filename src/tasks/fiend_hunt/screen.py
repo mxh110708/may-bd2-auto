@@ -43,6 +43,7 @@ from src.tasks.fiend_hunt.names import settle_name, snap_name
 from src.tasks.fiend_hunt.planner import Cell, Drag
 from src.tasks.fiend_hunt.record import FightRecord, TurnState, TurnStateError
 from src.utils.wait_limits import STUCK_SECONDS, HeldFor
+from src.utils.stop_exc import reraise_if_stopping
 
 # Timings measured on the 4K PC (2026-09-30, speed probe): a 0.15 s hold
 # selected 20/20 and the brackets were on the first capture after release
@@ -263,6 +264,7 @@ def _press_settle() -> float:
 
         clone = _in_clone()
     except Exception:
+        reraise_if_stopping()
         clone = False
     return PRESS_SETTLE_CLONE if clone else PRESS_SETTLE_DESKTOP
 
@@ -1023,6 +1025,7 @@ class GameFightScreen:
 
             path = run_report.save_picture(vision._bgr(frame), kind)
         except Exception:
+            reraise_if_stopping()
             path = None
         if path:
             self.log(f"已保存当时画面：{path}")

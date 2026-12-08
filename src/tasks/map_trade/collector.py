@@ -46,6 +46,7 @@ from src.tasks.map_trade.skill_layout import SkillLayoutWrong
 from src.tasks.map_trade.vision import Vision
 from src.utils.plain_text import DIAGNOSTIC_PREFIX
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, wait_for
+from src.utils.stop_exc import reraise_if_stopping
 
 # "卡带单步重试次数"未配置时的默认值。
 CARD_RETRY_DEFAULT = 2
@@ -820,6 +821,7 @@ class Collector(SkillExecutionMixin):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.task.log_warning(f"地图采集：回地图切回技能组失败：{exc}")
 
     def _restore_skill_group(self, **kwargs) -> None:
@@ -985,6 +987,7 @@ class Collector(SkillExecutionMixin):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:  # a lost picture must never stop the run
+            reraise_if_stopping()
             self.task.log_info(f"地图采集：跳过时的画面没留下（{exc}）。")
 
     def _recover_home_after_skip(self, card, why: str) -> bool:
@@ -1004,6 +1007,7 @@ class Collector(SkillExecutionMixin):
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
+            reraise_if_stopping()
             self.task.log_warning(f"地图采集：通用退出失败：{exc}")
             return False
 
