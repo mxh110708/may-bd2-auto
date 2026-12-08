@@ -125,7 +125,7 @@ BARGAIN_PAID_WORDS = ("钻石", "付费", "鸡尾酒")
 BARGAIN_PAID_MESSAGE = "砍价弹窗提到付费货币，为了不花钱没有按砍价"
 BARGAIN_PILLS_MESSAGE = "砍价所需天赋特效药不足，已停止练习"
 BARGAIN_PURCHASE_HINTS = ("是否购买", "购买天赋")
-BARGAIN_SHORTAGE_HINTS = ("特效药不足", "道具不足", "材料不足")
+BARGAIN_SHORTAGE_HINTS = ("不足", "特效药不够", "道具不够", "材料不够")
 # 循环砍价 trains the skill up to 传说 (Leo 2026-10-11: the best buying
 # discount comes at 传说); once the 砍价 card reads 传说 it stops pressing.
 BARGAIN_LEGEND_RANK = "传说"
@@ -162,7 +162,8 @@ class TradeNavigationMixin:
     """
 
     def enter_q_sp6_buy_flow(
-        self, *, bargain: bool = True, refuse_paid: bool = False, stop_at_legend: bool = False
+        self, *, bargain: bool = True, refuse_paid: bool = False, stop_at_legend: bool = False,
+        guard_practice: bool = False,
     ) -> NavigationResult:
         """Reach the merchant and open his shop, bargaining only to buy.
 
@@ -205,10 +206,12 @@ class TradeNavigationMixin:
             if not self._wait_for_bargain_shop_confirmation(reclick_plain_option=True):
                 return NavigationResult(False, self.classify(), "进入商店后未通过OCR确认商店页面")
             return NavigationResult(True, ScreenState.SHOP, "已进入商店（未砍价）")
-        return self.bargain_in_menu(refuse_paid=refuse_paid, stop_at_legend=stop_at_legend)
+        return self.bargain_in_menu(
+            refuse_paid=refuse_paid, stop_at_legend=stop_at_legend, guard_practice=guard_practice,
+        )
 
     def bargain_in_menu(
-        self, *, refuse_paid: bool = False, stop_at_legend: bool = False
+        self, *, refuse_paid: bool = False, stop_at_legend: bool = False, guard_practice: bool = False,
     ) -> NavigationResult:
         """From the open merchant menu: press 砍价, confirm, reach the discount shop."""
 
@@ -219,7 +222,7 @@ class TradeNavigationMixin:
         self.task.operate_click(*BARGAIN_POINT, after_sleep=0.0)
 
         bargain_tip = "使用砍价技能后可享受商店折扣价"
-        guard_practice = refuse_paid and stop_at_legend
+        guard_practice = refuse_paid and (guard_practice or stop_at_legend)
         tip = (
             self._wait_for_bargain_tip(bargain_tip, guard_practice=True)
             if guard_practice else self._wait_for_bargain_tip(bargain_tip)

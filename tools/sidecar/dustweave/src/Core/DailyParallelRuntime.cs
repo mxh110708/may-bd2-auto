@@ -56,7 +56,11 @@ public sealed class DailyParallelRuntime(string executable) : IDailyParallelRunt
         if (game.MainWindowHandle == 0) throw new InvalidOperationException("parallel.game_missing");
         ShowWindow(game.MainWindowHandle);
     }
-    internal static void ShowWindow(nint window) { ShowWindowAsync(window, 9); SetForegroundWindow(window); }
-    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint window, int command);
+    private const int Restore = 9;
+    internal static void ShowWindow(nint window)
+    {
+        DailyGameVisibility.ShowIfNeeded(window, Restore);
+        SetForegroundWindow(window);
+    }
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
 }

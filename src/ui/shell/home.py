@@ -957,23 +957,55 @@ class GameSizeCard(Card):
             return True
 
     def _watch_tick(self) -> None:
-        if self.controller.busy:
-            return
+        import win32gui
+
+        from src.ui.manual_resolution import Win32WindowBackend, physical_window_coordinates
+        from src.utils import game_size
+
         hwnd = self._live_hwnd()
+        live_size = self._live_size()
+        fullscreen = self._fullscreen(hwnd)
+        busy = self.controller.busy
+        idle = not busy and self._idle()
+        target = game_size.pending_drift_restore(hwnd)
+        minimized = hwnd and win32gui.IsIconic(hwnd)
+        if target is not None and minimized:
+            return
+        if hwnd and not fullscreen and not minimized:
+            if target is not None:
+                # A restored window can change before the capture monitor refreshes.
+                try:
+                    with physical_window_coordinates():
+                        live_size = Win32WindowBackend.get_client_size(hwnd)
+                except win32gui.error:
+                    return
+            game_size.note_window_size(hwnd, live_size, fullscreen=fullscreen)
+            if target is not None and live_size is not None:
+                if game_size.supported(*live_size):
+                    self._watch.done(hwnd)
+                elif idle and min(live_size) > 0:
+                    game_size.clear_drift_restore(hwnd)
+                    if self.controller.apply_saved_resolution(target):
+                        self._watch.done(hwnd)
+                    else:
+                        game_size.request_drift_restore(hwnd, target)
+                return
+        if busy:
+            return
         due = self._watch.due(
             hwnd,
-            self._live_size(),
+            live_size,
             self._saved,
-            self._idle(),
+            idle,
             time.monotonic(),
-            fullscreen=self._fullscreen(hwnd),
+            fullscreen=fullscreen,
         )
         if due:
             self._watch.done(hwnd)
             self.controller.apply_saved_resolution(self._saved)
 
     def _fullscreen(self, hwnd: int) -> bool:
-        if not hwnd or self._saved is None:
+        if not hwnd:
             return False
         from src.ui.manual_resolution import covers_monitor
 

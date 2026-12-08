@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -21,7 +23,8 @@ from src.tasks.map_trade.action_icons import (
 from src.tasks.map_trade.collector_constants import ACTION_FEEDBACK_RELATIVE_ROI
 from src.tasks.skill_practice.models import LEGACY_SKILL_KEYS
 from src.tasks.steal.panel import PANEL_RECT, POPUP_RECT, TOAST_RECT
-from src.utils.image_utils import template_match_response
+from src.utils import image_io
+from src.utils.image_utils import green_mask_from_template, template_match_response, to_gray
 from src.utils.stop_exc import reraise_if_stopping
 
 # Map other_skills.OTHER_SKILLS labels -> our Mainland Simplified Chinese skill keys.
@@ -63,6 +66,7 @@ UNUSABLE_WORDS = (
 UPGRADE_WORDS = ("升星", "强化", "強化", "经验已满", "經驗已滿", "经验值已满", "經驗值已滿")
 MAX_RANK_LEVEL = re.compile(r"(?<![A-Za-z0-9])LV\s*\.?\s*5(?!\d)", re.I)
 TALENT_BOOK_WORDS = ("天赋技能书", "天賦技能書", "技能书", "技能書", "天赋书", "天賦書")
+BOOK_CONSUMPTION_WORDS = ("消耗", "使用")
 UPGRADE_CONFIRM_WORDS = ("升星", "确定", "確定", "确认", "確認", "强化", "強化")
 BOOK_BLOCK_WORDS = (
     "不足",
@@ -157,39 +161,30 @@ def measure_slot_brightness(frame: np.ndarray | None, slot: str) -> float:
     return min(1.0, max(0.0, p90 / float(ACTION_ICON_BRIGHT_CORE_GRAY)))
 
 
+@lru_cache(maxsize=1)
+def _search_template() -> tuple[np.ndarray, np.ndarray] | None:
+    path = (
+        Path(__file__).resolve().parents[3]
+        / "recognition-assets" / "template-assets" / SEARCH_ICON.template.file_name
+    )
+    image = image_io.read(path, cv2.IMREAD_UNCHANGED)
+    if image is None:
+        return None
+    return to_gray(image), green_mask_from_template(image)
+
+
 def _search_score_at(frame: np.ndarray, slot: str, vision=None) -> float:
     """Match the 探查 icon template inside ``slot``."""
     patch = other_skills._slot_patch(frame, slot)
     if patch is None:
         return -1.0
-    template_image = None
-    if vision is not None:
-        try:
-            loaded = vision.load_template(SEARCH_ICON.template)
-            if loaded is not None:
-                template_image = loaded.image
-        except Exception:
-            template_image = None
-    if template_image is None:
-        from pathlib import Path
-        from src.utils import image_io
-
-        path = (
-            Path(__file__).resolve().parents[3]
-            / "recognition-assets"
-            / "template-assets"
-            / SEARCH_ICON.template.relative_path
-        )
-        template_image = image_io.read(path)
-    if template_image is None:
+    load = getattr(vision, "_load", None)
+    loaded = load(SEARCH_ICON.template) if callable(load) else _search_template()
+    if loaded is None:
         return -1.0
-    green = (
-        (template_image[..., 1] == 255)
-        & (template_image[..., 0] == 0)
-        & (template_image[..., 2] == 0)
-    )
-    gray = cv2.cvtColor(template_image[..., :3], cv2.COLOR_BGR2GRAY)
-    mask = (~green).astype(np.uint8) * 255
+    gray, mask = loaded
+    if mask is None:
+        mask = np.full(gray.shape, 255, dtype=np.uint8)
     best = -1.0
     for scale in other_skills.SCALES:
         size = (max(4, round(gray.shape[1] * scale)), max(4, round(gray.shape[0] * scale)))
@@ -383,6 +378,8 @@ def inspect_upgrade_dialog(
     if any(word in combined for word in BOOK_BLOCK_WORDS):
         return "blocked", None, combined
     if not any(word in combined for word in TALENT_BOOK_WORDS):
+        return "none", None, combined
+    if not any(word in combined for word in BOOK_CONSUMPTION_WORDS):
         return "none", None, combined
     # Pick the lowest/rightmost confirm button (avoids clicking the dialog title).
     candidates: list[tuple[float, float]] = []

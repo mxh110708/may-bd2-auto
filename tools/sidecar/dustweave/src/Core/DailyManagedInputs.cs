@@ -397,6 +397,7 @@ public sealed partial class DailyCommandDriver
 /// <summary>Restore Unity rendering without foreground focus, pointer or keyboard input.</summary>
 public static class DailyGameVisibility
 {
+    private const int ShowNoActivate = 4;
     private delegate bool EnumerateWindow(nint hwnd, nint value);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumerateWindow inspect, nint value);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
@@ -404,6 +405,14 @@ public static class DailyGameVisibility
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd, int command);
+
+    internal static bool ShowIfNeeded(nint hwnd, int command) =>
+        ShowIfNeeded(hwnd, command, IsWindowVisible, IsIconic, ShowWindowAsync);
+
+    internal static bool ShowIfNeeded(nint hwnd, int command, Func<nint, bool> isVisible,
+        Func<nint, bool> isMinimized, Func<nint, int, bool> show) =>
+        hwnd != 0 && (!isVisible(hwnd) || isMinimized(hwnd)) && show(hwnd, command);
+
     public static bool EnsureVisible(int pid)
     {
         bool restored = false;
@@ -414,11 +423,8 @@ public static class DailyGameVisibility
                 return true;
             var name = new StringBuilder(256);
             GetClassName(hwnd, name, name.Capacity);
-            if (name.ToString() == "UnityWndClass" && (!IsWindowVisible(hwnd) || IsIconic(hwnd)))
-            {
-                ShowWindowAsync(hwnd, 4);
-                restored = true;
-            }
+            if (name.ToString() == "UnityWndClass")
+                restored |= ShowIfNeeded(hwnd, ShowNoActivate);
             return true;
         }, 0);
         return restored;

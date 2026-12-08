@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import unittest
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -17,6 +18,8 @@ from PySide6.QtWidgets import QApplication
 
 from src.tasks.BaseBD2Task import BaseBD2Task
 from src.tasks.SkillPracticeTask import SkillPracticeTask
+from src.tasks.map_trade import other_skills
+from src.tasks.map_trade.action_icons import ACTION_SLOT_CENTERS_REFERENCE, SEARCH_ICON
 from src.tasks.map_trade.models import NavigationResult, ScreenState
 from src.tasks.map_trade.navigator_trade import (
     BARGAIN_CONFIRM_POINT,
@@ -26,10 +29,12 @@ from src.tasks.map_trade.navigator_trade import (
     BARGAIN_POINT,
     TradeNavigationMixin,
 )
+from src.tasks.map_trade.vision import TEMPLATE_DIR, Vision
 from src.tasks.skill_practice import detector, models
 from src.tasks.skill_practice.runner import SkillPracticeRunner
 from src.ui.shell.skill_practice_page import SkillPracticePage
-from src.utils import mouse_guard
+from src.utils import image_io, mouse_guard
+from src.utils.image_utils import green_mask_from_template
 
 
 class _FakeTask:
@@ -77,13 +82,13 @@ class _FakeNavigator:
         self.cards.append(card_id)
         return NavigationResult(True, ScreenState.SANDBOX, "ok")
 
-    def enter_q_sp6_buy_flow(self, *, bargain=True, refuse_paid=True, stop_at_legend=False):
+    def enter_q_sp6_buy_flow(self, *, bargain=True, refuse_paid=True, stop_at_legend=False, guard_practice=False):
         self.bargains.append("enter")
         if self.fail_paid:
             return NavigationResult(False, ScreenState.UNKNOWN, BARGAIN_PAID_MESSAGE)
         return NavigationResult(True, ScreenState.SHOP, "ok")
 
-    def bargain_in_menu(self, *, refuse_paid=True, stop_at_legend=False):
+    def bargain_in_menu(self, *, refuse_paid=True, stop_at_legend=False, guard_practice=False):
         self.bargains.append("menu")
         if self.fail_paid:
             return NavigationResult(False, ScreenState.UNKNOWN, BARGAIN_PAID_MESSAGE)
@@ -136,6 +141,32 @@ class SkillPracticeModelAndDetectorTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(detector.classify_feedback_text(text).kind, "max_rank")
         self.assertEqual(detector.classify_feedback_text("Lv50").kind, "")
+
+
+class FieldSkillTemplateTests(unittest.TestCase):
+    def test_real_vision_matches_all_five_field_skill_templates(self):
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        vision = Vision(None)
+        templates = {"search": TEMPLATE_DIR / SEARCH_ICON.template.file_name}
+        for skill, asset in (("sprint", "dash"), ("swift", "swift"), ("danger", "danger"), ("stealth", "hide")):
+            templates[skill] = other_skills.TEMPLATE_DIR / f"{asset}.png"
+        self.assertEqual(detector.detect_field_skill_slots(frame, set(templates), vision=vision), {})
+
+        slots = ("search", *(slot for slot in ACTION_SLOT_CENTERS_REFERENCE if slot != "search"))
+        expected = dict(zip(templates, slots, strict=True))
+        for skill, slot in expected.items():
+            image = image_io.read(templates[skill])
+            self.assertIsNotNone(image)
+            height, width = image.shape[:2]
+            x, y = ACTION_SLOT_CENTERS_REFERENCE[slot]
+            left, top = x - width // 2, y - height // 2
+            mask = green_mask_from_template(image) != 0
+            frame[top:top + height, left:left + width][mask] = image[mask]
+
+        hits = detector.detect_field_skill_slots(frame, set(templates), vision=vision)
+        self.assertEqual({key: hit.slot for key, hit in hits.items()}, expected)
+        self.assertEqual(detector.detect_field_skill_slots(frame, {"search"})["search"].slot, "search")
+        self.assertEqual(detector.detect_field_skill_slots(frame, {"dash"}, vision=vision)["dash"].slot, expected["sprint"])
 
 
 class SkillPracticeRunnerTests(unittest.TestCase):
@@ -329,13 +360,25 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         self.assertEqual(task.keys, ["esc"])
         self.assertEqual(task.clicks, [])
 
+    def test_book_name_and_confirm_alone_are_not_enough_to_spend_a_book(self):
+        task = _FakeTask()
+        task.ocr = lambda **_: [
+            SimpleNamespace(name="天赋技能书", x=800, y=350, width=160, height=40),
+            SimpleNamespace(name="确认", x=1100, y=550, width=60, height=40),
+        ]
+        runner = SkillPracticeRunner(task, None, _FakeNavigator(), selected_skills=["search"], auto_use_book=True)
+        self.assertFalse(runner._confirm_upgrade_dialog("探查")[0])
+        self.assertEqual(task.clicks, [])
+        self.assertEqual(task.keys, ["esc"])
+
     def test_bargain_stops_on_purchase_or_shortage_before_retry(self):
-        for phrase, reason, after_confirm in (
+        cases = (
             ("是否购买天赋特效药", BARGAIN_PAID_MESSAGE, False),
             ("天赋特效药不足", BARGAIN_PILLS_MESSAGE, False),
             ("是否使用钻石补足", BARGAIN_PAID_MESSAGE, True),
-        ):
-            with self.subTest(phrase=phrase):
+        )
+        for (phrase, reason, after_confirm), mode in product(cases, (models.MAX_LEVEL_MODE, models.CUSTOM_COUNT_MODE)):
+            with self.subTest(phrase=phrase, mode=mode):
                 task = _FakeTask()
                 task.operate_click = mock.Mock()
                 nav = TradeNavigationMixin()
@@ -348,7 +391,7 @@ class SkillPracticeRunnerTests(unittest.TestCase):
                     *([(True, "使用砍价技能后可享受商店折扣价")] if after_confirm else []),
                     (False, phrase),
                 ])
-                runner = SkillPracticeRunner(task, None, nav, selected_skills=["bargain"])
+                runner = SkillPracticeRunner(task, None, nav, {"bargain": 2}, mode=mode, selected_skills=["bargain"])
                 ok, message = runner.run()
                 self.assertFalse(ok)
                 self.assertIn(reason, message)
@@ -357,6 +400,20 @@ class SkillPracticeRunnerTests(unittest.TestCase):
                     mock.call(*BARGAIN_POINT, after_sleep=0.0),
                     *([mock.call(*BARGAIN_CONFIRM_POINT, after_sleep=0.0)] if after_confirm else []),
                 ])
+
+    def test_custom_count_cancels_purchase_prompt_after_book_confirmation(self):
+        task = _FakeTask()
+        runner = SkillPracticeRunner(task, None, _FakeNavigator(), {"search": 2}, auto_use_book=True)
+        with (
+            mock.patch("src.tasks.skill_practice.runner.inspect_upgrade_dialog", return_value=("safe_confirm", (0.6, 0.5), "")),
+            mock.patch("src.tasks.skill_practice.runner.read_practice_feedback", return_value=detector.PracticeFeedback("paid_blocked", "钻石购买")),
+        ):
+            ok, reason = runner._confirm_upgrade_dialog("探查")
+        self.assertFalse(ok)
+        self.assertIn("已停止", reason)
+        self.assertEqual(task.clicks, [(0.6, 0.5)])
+        self.assertEqual(task.keys, ["esc"])
+        self.assertEqual(runner.progress.books_used, 0)
 
 
 class SkillPracticePageTests(unittest.TestCase):
@@ -429,6 +486,30 @@ class SkillPracticePageTests(unittest.TestCase):
 
 
 class SkillPracticeTaskStartupTests(unittest.TestCase):
+    def test_waits_briefly_for_foreground(self):
+        window = SimpleNamespace(is_foreground=mock.Mock(side_effect=[False, False, True]))
+        task = _FakeTask()
+        task.executor = SimpleNamespace(device_manager=SimpleNamespace(hwnd_window=window))
+        with mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=True) as front:
+            self.assertTrue(SkillPracticeTask.ensure_practice_window(task))
+        front.assert_called_once_with()
+        self.assertEqual(task.sleeps, [0.05])
+
+    def test_window_can_continue_in_background_only_when_valid_and_restored(self):
+        for valid, minimized in ((True, False), (True, True), (False, False)):
+            with self.subTest(valid=valid, minimized=minimized):
+                window = SimpleNamespace(hwnd=42, is_foreground=lambda: False)
+                task = _FakeTask()
+                task.executor = SimpleNamespace(device_manager=SimpleNamespace(hwnd_window=window))
+                with (
+                    mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=False),
+                    mock.patch("src.tasks.SkillPracticeTask.time.monotonic", side_effect=[0.0, 0.01, 0.06, 0.25]),
+                    mock.patch("win32gui.IsWindow", return_value=valid),
+                    mock.patch("win32gui.IsIconic", return_value=minimized),
+                ):
+                    self.assertEqual(SkillPracticeTask.ensure_practice_window(task), valid and not minimized)
+                self.assertEqual(task.sleeps, [0.05, 0.05])
+
     def test_background_window_is_brought_forward_before_home_navigation(self):
         window = SimpleNamespace(is_foreground=mock.Mock(side_effect=[False, True]))
         executor = SimpleNamespace(scene=None, device_manager=SimpleNamespace(hwnd_window=window))

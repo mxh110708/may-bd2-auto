@@ -185,7 +185,19 @@ def report_startup_error() -> str | None:
     return path
 
 
+def enable_per_monitor_dpi() -> None:
+    import ctypes
+    import sys
+
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        except (AttributeError, OSError):
+            pass
+
+
 if __name__ == "__main__":
+    enable_per_monitor_dpi()
     # 打开失败（更新只装了一半、文件被锁住……）时留下记录和提示，不再什么都
     # 没出现（2026-10-09 检查）。窗口出来以后的错误由 ok-script 自己记。
     _opening = True

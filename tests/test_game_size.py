@@ -74,6 +74,8 @@ def reset():
     game_size._last_failed_fix.clear()
     game_size._last_failed_fix["at"] = 0.0
     game_size._to_restore.clear()
+    game_size._last_supported.clear()
+    game_size._pending_drift.clear()
 
 
 class Clock:
@@ -285,6 +287,44 @@ class PutBackAfterRunTest(unittest.TestCase):
         self.assertEqual("the window before", put_back.entries[0]["result"])
         self.assertEqual({}, game_size._to_restore)
         self.assertIn("已恢复原尺寸", task.info[game_size.NOTICE_KEY])
+
+    def test_drifted_window_keeps_supported_target_after_the_run(self):
+        for pending, target in ((None, (1920, 1080)), ((2560, 1440), (2560, 1440))):
+            with self.subTest(pending=pending):
+                found = executor(1536, 864)
+                found.device_manager.hwnd_window.hwnd = 42
+                game_size.note_window_size(42, (1919, 1080))
+                if pending is not None:
+                    game_size.request_drift_restore(42, pending)
+                put_back = PutBack()
+                resized = remembering(found, size=target)
+                resize = mock.Mock(side_effect=lambda device, _target: resized(device))
+                task = self._run(found, resize, put_back)
+                resize.assert_called_once_with(found, target)
+                self.assertEqual(game_size.current_size(found), target)
+                self.assertEqual(game_size.known_supported_size(42), target)
+                self.assertIsNone(game_size.pending_drift_restore(42))
+                self.assertEqual(put_back.entries, [])
+                text = task.info[game_size.NOTICE_KEY]
+                self.assertIn(f"1536×864 恢复为 {target[0]}×{target[1]}", text)
+                self.assertNotIn("任务完成后将恢复原窗口尺寸", text)
+
+    def test_observing_a_temporary_fix_does_not_reclassify_an_ordinary_small_window(self):
+        hwnd = 43
+        for _ in range(2):
+            found = executor(1600, 900)
+            found.device_manager.hwnd_window.hwnd = hwnd
+            temporary_resize = remembering(found)
+
+            def resize(device):
+                reason = temporary_resize(device)
+                game_size._to_restore["result"] = SimpleNamespace(hwnd=hwnd)
+                return reason
+
+            put_back = PutBack()
+            self._run(found, resize, put_back, body=lambda: game_size.note_window_size(hwnd, (1920, 1080)))
+            self.assertEqual(len(put_back.entries), 1)
+            self.assertIsNone(game_size.known_supported_size(hwnd))
 
     def test_notice_says_it_covers_the_screen_for_now_and_is_put_back(self):
         found = executor(1600, 900)

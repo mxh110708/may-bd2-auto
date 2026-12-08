@@ -21,7 +21,7 @@ from uuid import uuid4
 
 from src.compat.safe_json import write_text_atomic
 from src.tasks import problem_report
-from src.utils import plugin_manager, portable_updater, unified_log
+from src.utils import game_size, plugin_manager, portable_updater, unified_log
 
 logger = logging.getLogger(__name__)
 
@@ -88,22 +88,40 @@ def _status_text(value: str, fallback: str) -> str:
     return _STATUS_TEXT.get(value.lower(), fallback) if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.-]*", value) else value
 
 
-def _read_game_window() -> tuple[int, int, tuple[int, int]] | None:
-    """Read the live client rectangle directly, independent of visual capture."""
+def _game_window_identity() -> tuple[int, int, bool] | None:
+    """Identify the game even when its client size cannot be read while minimized."""
     try:
         import win32process
 
-        from src.ui.manual_resolution import Win32WindowBackend, covers_monitor, physical_window_coordinates
+        from src.ui.manual_resolution import Win32WindowBackend
         from src.ui.shell.clone_flow import _game_window
 
         hwnd = _game_window()
+        backend = Win32WindowBackend()
+        if hwnd and backend.is_window(hwnd):
+            _, pid = win32process.GetWindowThreadProcessId(hwnd)
+            return hwnd, pid, backend.is_minimized(hwnd)
+    except Exception:
+        logger.debug("Could not identify the game window", exc_info=True)
+    return None
+
+
+def _read_game_window() -> tuple[int, int, tuple[int, int]] | None:
+    """Read the live client rectangle directly, independent of visual capture."""
+    try:
+        from src.ui.manual_resolution import Win32WindowBackend, covers_monitor, physical_window_coordinates
+
+        identity = _game_window_identity()
+        if identity is None or identity[2]:
+            return None
+        hwnd, pid, _ = identity
         with physical_window_coordinates():
             backend = Win32WindowBackend()
-            if not hwnd or not backend.is_window(hwnd) or backend.is_minimized(hwnd) or covers_monitor(hwnd, backend):
+            if covers_monitor(hwnd, backend):
                 return None
-            _, pid = win32process.GetWindowThreadProcessId(hwnd)
             size = backend.get_client_size(hwnd)
             if min(size) > 0:
+                game_size.note_window_size(hwnd, size)
                 return hwnd, pid, size
     except Exception:
         logger.debug("Could not inspect the game window", exc_info=True)
@@ -454,6 +472,7 @@ class SidecarClient:
         self._layout = _FeatureState()
         self._starting: str | None = None
         self._runs: dict[str, _FeatureRun] = {}
+        self._last_supported_window: tuple[int, int, tuple[int, int]] | None = None
         self._last_log: dict[str, tuple[int, str]] = {}
         self._last_status_log: dict[str, tuple[int, str]] = {}
         self._latest_feature = ""
@@ -552,21 +571,29 @@ class SidecarClient:
             from ok import og
 
             from src.ui.manual_resolution import resize_game_window
-            from src.utils import game_size
 
             hwnd, pid, size = run.window
             current = _read_game_window()
-            if current is None or current[:2] != (hwnd, pid) or game_size.supported(*current[2]):
+            if current is None:
+                if _game_window_identity() == (hwnd, pid, True):
+                    game_size.request_drift_restore(hwnd, size)
+                return
+            if current[:2] != (hwnd, pid) or game_size.supported(*current[2]):
+                return
+            if getattr(getattr(og, "executor", None), "current_task", None) is not None:
+                game_size.request_drift_restore(hwnd, size)
                 return
             result = resize_game_window(getattr(og, "device_manager", None), size, hwnd=hwnd,
-                                        executor=getattr(og, "executor", None))
+                                        executor=None)
+            game_size.clear_drift_restore(hwnd)
+            game_size.note_window_size(hwnd, size, fullscreen=getattr(result, "borderless", False))
             if result.changed:
                 text = f"已将游戏窗口恢复为 {size[0]}×{size[1]}。"
                 at = time.time()
                 run.logs.append((at, logging.INFO, text))
                 unified_log.emit(text, source=_LOG_TITLES[feature], category="plugin", at=at)
         except Exception:
-            logger.debug("Could not restore the game window after a sidecar run", exc_info=True)
+            logger.warning("Could not restore the game window after a sidecar run", exc_info=True)
 
     @staticmethod
     def _save_run(title: str, run: _FeatureRun, ended: str, reason: str, at: float) -> None:
@@ -930,13 +957,22 @@ class SidecarClient:
         action = cmd[len(feature) + 1:]
         run = self._begin_run(feature, action, payload) if action not in _STATE_COMMANDS else None
         if cmd in _START_COMMANDS and run is not None:
-            from src.utils import game_size
-
             window = _read_game_window()
-            if window is not None and (target := game_size.matching_supported_size(*window[2])) is not None:
+            identity = window[:2] if window is not None else _game_window_identity()
+            if identity is not None:
+                hwnd, pid = identity[:2]
+                live = game_size.matching_supported_size(*window[2]) if window is not None else None
                 with self._lock:
-                    if self._runs.get(feature) is run:
-                        run.window = (*window[:2], target)
+                    last = self._last_supported_window
+                    target = live or game_size.known_supported_size(hwnd)
+                    if target is not None:
+                        self._last_supported_window = (hwnd, pid, target)
+                    if target is None and last is not None and last[:2] == (hwnd, pid):
+                        target = last[2]
+                    if target is None and (saved := game_size.saved_size()) is not None:
+                        target = game_size.matching_supported_size(*saved)
+                    if target is not None and self._runs.get(feature) is run:
+                        run.window = (hwnd, pid, target)
         try:
             self.ensure_started(timeout)
         except (RuntimeError, OSError, ValueError) as exc:

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><PlatformTarget>x64</PlatformTarget><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>Dustweave.Core</AssemblyName></PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="MayBD2Sidecar.Tests" />
     <EmbeddedResource Include="Localization/Messages.zh-CN.txt" LogicalName="Dustweave.Messages.zh-CN.txt" WithCulture="false" />
     <EmbeddedResource Include="../../assets/flows/room-flow.json" LogicalName="Dustweave.room-flow.json" />
     <EmbeddedResource Include="../../assets/flows/friendship-characters.json" LogicalName="Dustweave.friendship-characters.json" />

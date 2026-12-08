@@ -38,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -62,6 +63,9 @@ _last_failed_fix = {"at": 0.0}
 # The last resize a run made: what to put back when that run ends.
 _to_restore: dict = {}
 _restore_ids = itertools.count(1)
+_window_sizes_lock = threading.Lock()
+_last_supported: dict[int, tuple[int, int]] = {}
+_pending_drift: dict[int, tuple[int, int]] = {}
 
 # The size the player last set with 首页「游戏视窗大小」「调整」; a PC setting,
 # shared by every game account.
@@ -161,6 +165,34 @@ def matching_supported_size(width: int, height: int) -> tuple[int, int] | None:
     )
 
 
+def note_window_size(hwnd: int, size: tuple[int, int] | None, *, fullscreen: bool = False) -> None:
+    if hwnd > 0 and not fullscreen and size and (target := matching_supported_size(*size)):
+        with _window_sizes_lock:
+            _last_supported[hwnd] = target
+            _pending_drift.pop(hwnd, None)
+
+
+def known_supported_size(hwnd: int) -> tuple[int, int] | None:
+    with _window_sizes_lock:
+        return _last_supported.get(hwnd)
+
+
+def request_drift_restore(hwnd: int, target: tuple[int, int]) -> None:
+    if hwnd > 0 and (size := matching_supported_size(*target)):
+        with _window_sizes_lock:
+            _pending_drift[hwnd] = size
+
+
+def pending_drift_restore(hwnd: int) -> tuple[int, int] | None:
+    with _window_sizes_lock:
+        return _pending_drift.get(hwnd)
+
+
+def clear_drift_restore(hwnd: int) -> None:
+    with _window_sizes_lock:
+        _pending_drift.pop(hwnd, None)
+
+
 def current_size(executor) -> tuple[int, int] | None:
     """The game's client size, None while no game window is known."""
     manager = getattr(executor, "device_manager", None)
@@ -211,17 +243,18 @@ def stream_hint(size: tuple[int, int]) -> str:
     )
 
 
-def message(size: tuple[int, int], reason: str = "") -> str:
+def message(size: tuple[int, int], reason: str = "", *, target: tuple[int, int] = FIX_SIZE) -> str:
     head = (
         f"游戏画面是 {size[0]}×{size[1]}，不是 1920×1080、2560×1440、3840×2160，"
         "很容易认不准、卡住，任务很可能失败。"
     ) + stream_hint(size)
+    resolution = f"{target[0]}×{target[1]}"
     if "窗口模式" in reason:
         # The game's own 全屏 keeps it at the screen's size (a 16:10 screen,
         # 2026-10-12): the reason already says what to change in the game,
         # and 「改成全屏」 would be the wrong advice.
-        return f"{head}没能自动调成 1920×1080：{reason}这次照常执行。"
-    why = f"没能自动调成 1920×1080（{reason}）。" if reason else ""
+        return f"{head}没能自动调成 {resolution}：{reason}这次照常执行。"
+    why = f"没能自动调成 {resolution}（{reason}）。" if reason else ""
     return (
         f"{head}{why}建议将游戏调整为全屏，或在首页「游戏窗口大小」"
         "按「调整」。这次照常执行。"
@@ -336,12 +369,13 @@ def _refresh_capture(executor) -> None:
             pass
 
 
-def _wait_for_supported(executor, sleep, monotonic) -> bool:
+def _wait_for_supported(executor, sleep, monotonic, target=None) -> bool:
     deadline = monotonic() + FIX_SETTLE_SECONDS
     while True:
         _refresh_capture(executor)
         size = current_size(executor)
-        if size is not None and supported(*size):
+        matched = matching_supported_size(*size) if size is not None else None
+        if matched is not None and (target is None or matched == target):
             return True
         if monotonic() >= deadline:
             return False
@@ -384,21 +418,41 @@ def fix_or_warn(
                 task.log_info(f"桌面分身中的游戏窗口未能铺满分身画面：{why}")
         return False
     now = monotonic()
-    if _last_failed_fix["at"] and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS:
+    window = getattr(getattr(executor, "device_manager", None), "hwnd_window", None)
+    hwnd = int(getattr(window, "hwnd", 0) or 0) if getattr(window, "exists", False) else 0
+    target = pending_drift_restore(hwnd) or known_supported_size(hwnd)
+    drift = (hwnd, target) if target is not None else None
+    recently_failed = (
+        _last_failed_fix["at"] and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS
+        and _last_failed_fix.get("drift") == drift
+    )
+    if recently_failed:
         reason = _last_failed_fix.get("reason", "")
+    elif target is not None:
+        before_run = dict(_to_restore)
+        reason = (resize or resize_to_fix)(executor, target)
+        _to_restore.clear()
+        _to_restore.update(before_run)
     else:
+        before = _to_restore.get("id")
         reason = (resize or resize_to_fix)(executor)
+        if _to_restore.get("id") != before and hwnd and getattr(_to_restore.get("result"), "hwnd", 0) == hwnd:
+            _to_restore["temporary_small_window"] = hwnd
     if not reason:
-        if _wait_for_supported(executor, sleep, monotonic):
-            text = fixed_message(size, bool(_to_restore.get("borderless")))
+        if _wait_for_supported(executor, sleep, monotonic, target):
+            if target is None:
+                text = fixed_message(size, bool(_to_restore.get("borderless")))
+            else:
+                note_window_size(hwnd, target)
+                text = f"游戏窗口已从漂移尺寸 {size[0]}×{size[1]} 恢复为 {target[0]}×{target[1]}。"
             task.info_set(NOTICE_KEY, text)
             task.log_info(text, notify=True)
             return False
         after = current_size(executor)
         reason = f"调整后画面是 {after[0]}×{after[1]}" if after else "调整后读不到画面大小"
-    if not _last_failed_fix["at"] or now - _last_failed_fix["at"] >= NOTIFY_GAP_SECONDS:
-        _last_failed_fix.update(at=now, reason=reason)
-    text = message(size, reason)
+    if not recently_failed:
+        _last_failed_fix.update(at=now, reason=reason, drift=drift)
+    text = message(size, reason, target=target or FIX_SIZE)
     task.info_set(NOTICE_KEY, text)
     task.log_warning(text, notify=should_notify())
     return True
@@ -457,7 +511,7 @@ def keep_fixed(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic)
     if not reason:
         after = current_size(executor)
         reason = f"调整后画面是 {after[0]}×{after[1]}" if after else "调整后读不到画面大小"
-    _last_failed_fix.update(at=now, reason=reason)
+    _last_failed_fix.update(at=now, reason=reason, drift=None)
     text = (
         f"任务运行期间，游戏窗口分辨率变为 {size[0]}×{size[1]}，未能恢复到 1920×1080（{reason}）。"
         "任务将继续，画面识别可能受影响。"
@@ -498,6 +552,10 @@ def give_back_now(task, *, restore=None) -> None:
     why = (restore or put_back)(entry)
     try:
         if not why:
+            if hwnd := entry.get("temporary_small_window"):
+                # The watcher may have seen the temporary run size.
+                with _window_sizes_lock:
+                    _last_supported.pop(hwnd, None)
             task.info_set(NOTICE_KEY, restored_message())
             task.log_info(restored_message())
         else:

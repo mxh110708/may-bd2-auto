@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from qfluentwidgets import FluentIcon
 
 from src.tasks.BaseBD2Task import stuck_reason
@@ -103,12 +105,26 @@ class SkillPracticeTask(MapAutomationTaskBase):
         """Make the game ready for visual navigation after a non-activating resize."""
         window = getattr(getattr(self.executor, "device_manager", None), "hwnd_window", None)
         is_foreground = getattr(window, "is_foreground", None)
-        if not callable(is_foreground) or is_foreground():
+        if callable(is_foreground) and is_foreground():
             return True
+        import win32gui
+
         from src.ui.shell.actions import bring_game_to_front
 
         self.info_set("当前阶段", "切换到游戏窗口")
-        return bring_game_to_front() and is_foreground()
+        bring_game_to_front()
+        if callable(is_foreground):
+            deadline = time.monotonic() + 0.25
+            while not is_foreground():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self.sleep(min(0.05, remaining))
+            else:
+                return True
+        window = getattr(getattr(self.executor, "device_manager", None), "hwnd_window", None)
+        hwnd = getattr(window, "hwnd", 0) or 0
+        return bool(hwnd and win32gui.IsWindow(hwnd) and not win32gui.IsIconic(hwnd))
 
     def _go_home_before_run(self) -> None:
         if self.ensure_practice_window():

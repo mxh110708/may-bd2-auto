@@ -199,12 +199,15 @@ def _attach() -> None:
 
 
 def _clean(message: str) -> str:
-    """'BaseBD2Task:每周跑图：开始' -> '每周跑图：开始'; the first line only."""
+    """Keep the first log line and replace a traceback header with its summary."""
     lines = str(message or "").strip().splitlines()
     text = lines[0] if lines else ""
     head, sep, rest = text.partition(":")
     if sep and head and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", head):
         text = rest
+    prefix, traceback, _ = text.partition("Traceback (most recent call last)")
+    if traceback and len(lines) > 1:
+        text = prefix + lines[-1].strip()
     return text.strip()
 
 

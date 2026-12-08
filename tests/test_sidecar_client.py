@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from src.utils import plugin_manager, sidecar_client
+from src.utils import game_size, plugin_manager, sidecar_client
 
 MOCK_SIDECAR = """\
 import argparse
@@ -127,6 +127,9 @@ class SidecarClientTest(unittest.TestCase):
         self.root = Path(folder.name)
         self.enterContext(mock.patch.dict(sidecar_client._clients, clear=True))
         self.enterContext(mock.patch.object(sidecar_client, "_read_game_window", return_value=None))
+        self.enterContext(mock.patch.object(sidecar_client, "_game_window_identity", return_value=None))
+        self.enterContext(mock.patch.dict(game_size._last_supported, clear=True))
+        self.enterContext(mock.patch.dict(game_size._pending_drift, clear=True))
         self.addCleanup(sidecar_client.stop_all_if_loaded)
 
     def test_settings_defaults_validation_and_schema(self):
@@ -472,9 +475,54 @@ class SidecarClientTest(unittest.TestCase):
                         client._receive(process, terminal)
                         client._receive(process, terminal)
                     if outcome in ("status", "exit"):
-                        resize.assert_called_once_with(mock.ANY, (1920, 1080), hwnd=10, executor=mock.ANY)
+                        resize.assert_called_once_with(mock.ANY, (1920, 1080), hwnd=10, executor=None)
                     else:
                         resize.assert_not_called()
+
+    def test_fishing_connect_start_stop_keeps_the_baseline_across_drift(self):
+        client = self.install_mock()
+        client.configure_soul(1, [1000] * 5)
+        target = (1920, 1080)
+        window = mock.Mock(return_value=(10, 20, target))
+        with (
+            mock.patch.object(sidecar_client, "_read_game_window", window),
+            mock.patch("src.ui.manual_resolution.resize_game_window", return_value=SimpleNamespace(changed=True)) as resize,
+        ):
+            client.connect_fishing()
+            resize.assert_not_called()
+            window.return_value = (10, 20, (1536, 864))
+            client.start_fishing()
+            client.stop_fishing()
+            resize.assert_called_once_with(mock.ANY, target, hwnd=10, executor=None)
+
+    def test_minimized_start_uses_known_or_saved_size_and_restores_or_queues_at_stop(self):
+        client = self.install_mock()
+        client.configure_soul(1, [1000] * 5)
+        for finish_minimized in (False, True):
+            with self.subTest(finish_minimized=finish_minimized):
+                hwnd, pid = 11 + int(finish_minimized), 20
+                target = (1920, 1080)
+                if finish_minimized:
+                    game_size.note_window_size(hwnd, target)
+                with (
+                    mock.patch.object(game_size, "saved_size", return_value=None if finish_minimized else target),
+                    mock.patch.object(sidecar_client, "_game_window_identity", return_value=(hwnd, pid, True)),
+                    mock.patch.object(sidecar_client, "_read_game_window", return_value=None) as window,
+                    mock.patch("src.ui.manual_resolution.resize_game_window", return_value=SimpleNamespace(changed=True)) as resize,
+                    mock.patch.object(sidecar_client.unified_log, "emit") as emit,
+                ):
+                    client.start_fishing()
+                    if not finish_minimized:
+                        window.return_value = (hwnd, pid, (1536, 864))
+                    client.stop_fishing()
+                    if finish_minimized:
+                        resize.assert_not_called()
+                        self.assertEqual(game_size.pending_drift_restore(hwnd), target)
+                    else:
+                        resize.assert_called_once_with(mock.ANY, target, hwnd=hwnd, executor=None)
+                        emit.assert_any_call("已将游戏窗口恢复为 1920×1080。", source="自动钓鱼", category="plugin", at=mock.ANY)
+                        self.assertIsNone(game_size.pending_drift_restore(hwnd))
+                client.shutdown()
 
     def test_soul_refuses_local_or_clone_run_before_startup(self):
         client = sidecar_client.SidecarClient(self.root)

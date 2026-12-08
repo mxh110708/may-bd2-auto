@@ -42,6 +42,19 @@ class UnifiedLogTests(unittest.TestCase):
         self.assertEqual(unified_log.entries(after_seq=third.seq), [newer])
         self.assertEqual(received, [first, second, third])
 
+    def test_traceback_preserves_final_exception_summary_in_unified_log(self):
+        raw = (
+            "BaseBD2Task:技能练习 exception stopped: Traceback (most recent call last):\n"
+            "  File \"detector.py\", line 42, in scan\n"
+            "    detect_icons()\n\n"
+            "AttributeError: template is missing\n\n"
+        )
+        expected = "技能练习 exception stopped: AttributeError: template is missing"
+        self.assertEqual(problem_report._clean(raw), expected)
+        ring = problem_report._Ring()
+        ring.emit(logging.LogRecord("src.tasks.SkillPracticeTask", logging.ERROR, __file__, 1, raw, (), None))
+        self.assertEqual(unified_log.entries()[-1].text, expected)
+
     def test_threaded_emit_keeps_a_bounded_ordered_ring(self):
         with ThreadPoolExecutor(max_workers=4) as pool:
             items = list(pool.map(lambda index: unified_log.emit(str(index)), range(1600)))

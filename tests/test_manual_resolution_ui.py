@@ -138,6 +138,55 @@ class _FakeBackend:
 
 
 class ManualResolutionTest(unittest.TestCase):
+    def test_startup_requests_per_monitor_v2(self):
+        import main
+
+        with patch("ctypes.windll.user32.SetProcessDpiAwarenessContext") as set_context:
+            main.enable_per_monitor_dpi()
+        set_context.assert_called_once()
+        self.assertEqual(set_context.call_args.args[0].value, (1 << 64) - 4)
+
+    def test_watch_restores_pending_drift_after_the_window_is_restored_and_idle(self):
+        from src.ui.shell.home import GameSizeCard
+        from src.utils import game_size
+
+        hwnd, target = 314, (1920, 1080)
+        with (
+            patch.dict(game_size._last_supported, clear=True),
+            patch.dict(game_size._pending_drift, clear=True),
+            patch.object(game_size, "saved_size", return_value=None),
+        ):
+            card = GameSizeCard()
+            card._watch_timer.stop()
+            self.addCleanup(card.deleteLater)
+            game_size.request_drift_restore(hwnd, target)
+            with (
+                patch.object(card, "_live_hwnd", return_value=hwnd),
+                patch.object(card, "_live_size", return_value=(1920, 1080)),
+                patch.object(Win32WindowBackend, "get_client_size", return_value=(1536, 864)) as size,
+                patch.object(card, "_fullscreen", return_value=False),
+                patch.object(card, "_idle", return_value=True) as idle,
+                patch("win32gui.IsIconic", return_value=True) as minimized,
+                patch.object(card.controller, "apply_saved_resolution") as apply,
+            ):
+                card._watch_tick()
+                minimized.return_value = False
+                idle.return_value = False
+                card._watch_tick()
+                apply.assert_not_called()
+                self.assertEqual(game_size.pending_drift_restore(hwnd), target)
+                idle.return_value = True
+                card._watch_tick()
+                apply.assert_called_once_with(target)
+                self.assertIsNone(game_size.pending_drift_restore(hwnd))
+
+                game_size.request_drift_restore(hwnd, target)
+                size.return_value = (2560, 1440)
+                card._watch_tick()
+                self.assertEqual(game_size.known_supported_size(hwnd), (2560, 1440))
+                self.assertIsNone(game_size.pending_drift_restore(hwnd))
+                apply.assert_called_once_with(target)
+
     def test_resize_uses_physical_pixels_and_restores_thread_dpi_context(self):
         backend = _FakeBackend(rect=(100, 100, 1636, 964), monitor_area=(0, 0, 2560, 1600))
         set_context = Mock(side_effect=[1234, 1])

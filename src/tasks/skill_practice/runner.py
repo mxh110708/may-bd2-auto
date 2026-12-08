@@ -348,6 +348,8 @@ class SkillPracticeRunner:
         key = BARGAIN_SKILL_KEY
         in_menu = False
         tries = 0
+        # The navigator already applies the practice guard when stopping at 传说.
+        guard = {} if self.max_level else {"guard_practice": True}
         while self.progress.remaining(key) > 0:
             round_no = self.progress.done[key] + 1
             round_text = self.progress.round_text(key)
@@ -355,11 +357,11 @@ class SkillPracticeRunner:
             self._note_attempt(key)
             if in_menu:
                 self.task.info_set("当前阶段", f"砍价 ({round_text})：在商人菜单砍价")
-                entered = self.navigator.bargain_in_menu(refuse_paid=True, stop_at_legend=self.max_level)
+                entered = self.navigator.bargain_in_menu(refuse_paid=True, stop_at_legend=self.max_level, **guard)
             else:
                 self.task.info_set("当前阶段", f"砍价 ({round_text})：前往第 1 章商人并砍价")
                 entered = self.navigator.enter_q_sp6_buy_flow(
-                    bargain=True, refuse_paid=True, stop_at_legend=self.max_level
+                    bargain=True, refuse_paid=True, stop_at_legend=self.max_level, **guard,
                 )
             if not entered.success and entered.message == BARGAIN_PAID_MESSAGE:
                 self._press_escape()
@@ -433,12 +435,11 @@ class SkillPracticeRunner:
             return False, f"未识别到「{label}」的安全升星确认弹窗"
         self.task.click_relative(point[0], point[1])  # 不用确认：提交背包天赋书只点击一次，避免重复消耗
         self.task.sleep(1.0)
-        if self.max_level:
-            feedback = read_practice_feedback(self.task, self._frame(), include_dialog=True)
-            self._last_upgrade_feedback = feedback.kind
-            if feedback.kind in ("paid_blocked", "out_of_pills"):
-                self._press_escape()
-                return False, f"「{label}」升星后出现购买或道具不足提示（{feedback.text}），已停止"
+        feedback = read_practice_feedback(self.task, self._frame(), include_dialog=True)
+        self._last_upgrade_feedback = feedback.kind
+        if feedback.kind in ("paid_blocked", "out_of_pills"):
+            self._press_escape()
+            return False, f"「{label}」升星后出现购买或道具不足提示（{feedback.text}），已停止"
         # Dismiss any completion/rank-up banner safely.
         self._press_escape()
         self.task.sleep(0.4)
