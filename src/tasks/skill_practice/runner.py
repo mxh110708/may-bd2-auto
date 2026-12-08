@@ -25,6 +25,7 @@ from src.tasks.skill_practice.detector import (
     inspect_upgrade_dialog,
     measure_slot_brightness,
     read_practice_feedback,
+    read_slot_countdown,
 )
 from src.tasks.skill_practice.models import (
     BARGAIN_SKILL_KEY,
@@ -340,6 +341,11 @@ class SkillPracticeRunner:
                 return "cast", feedback.text
             if feedback.kind == "unusable":
                 return "miss", feedback.text
+            if not feedback.kind:
+                before_cd = read_slot_countdown(self.task, before, item.slot)
+                after_cd = read_slot_countdown(self.task, after, item.slot)
+                if after_cd is not None and after_cd > (before_cd or 0):
+                    return "cast", f"倒计时 {after_cd}s"
             if not self.max_level and attempt == 0:
                 self.task.sleep(RETRY_PAUSE_SECONDS)
         return "miss", ""

@@ -20,7 +20,11 @@ from src.tasks.map_trade.action_icons import (
     SKILL_REFERENCE_HEIGHT,
     SKILL_REFERENCE_WIDTH,
 )
-from src.tasks.map_trade.collector_constants import ACTION_FEEDBACK_RELATIVE_ROI
+from src.tasks.map_trade.collector_constants import (
+    ACTION_FEEDBACK_RELATIVE_ROI,
+    SEARCH_COUNTDOWN_PATTERN,
+    SEARCH_COUNTDOWN_REFERENCE_ROI,
+)
 from src.tasks.skill_practice.models import LEGACY_SKILL_KEYS
 from src.tasks.steal.panel import PANEL_RECT, POPUP_RECT, TOAST_RECT
 from src.utils import image_io
@@ -37,6 +41,9 @@ _OTHER_LABEL_TO_KEY = {
 _FIELD_MATCH_MIN_SCORE = 0.85
 _FIELD_MATCH_MIN_MARGIN = 0.08
 _SEARCH_MATCH_MIN_SCORE = 0.80
+# SearchIcoGE.png is a 720p template (about 33×34 px). Match around 1.5×
+# in the 1080p-normalized slot patch, where the live icon is about 51×50 px.
+_SEARCH_TEMPLATE_SCALES = (1.30, 1.35, 1.40, 1.45, 1.50, 1.55, 1.60, 1.65)
 _SLOT_PATCH_HALF = 44
 
 # Feedback OCR classifications (Simplified + Traditional spellings).
@@ -142,6 +149,33 @@ def slot_center_relative(slot: str) -> tuple[float, float]:
     return cx / SKILL_REFERENCE_WIDTH, cy / SKILL_REFERENCE_HEIGHT
 
 
+def read_slot_countdown(task, frame: np.ndarray | None, slot: str) -> int | None:
+    """Read the countdown overlay at the center of a skill slot."""
+    if frame is None or slot not in ACTION_SLOT_CENTERS_REFERENCE:
+        return None
+    cx, cy = ACTION_SLOT_CENTERS_REFERENCE[slot]
+    _, _, width, height = SEARCH_COUNTDOWN_REFERENCE_ROI
+    half_width, half_height = width // 2, height // 2
+    try:
+        boxes = task.ocr(
+            box=task.box_of_screen(
+                (cx - half_width) / SKILL_REFERENCE_WIDTH,
+                (cy - half_height) / SKILL_REFERENCE_HEIGHT,
+                (cx + half_width) / SKILL_REFERENCE_WIDTH,
+                (cy + half_height) / SKILL_REFERENCE_HEIGHT,
+            ),
+            frame=frame,
+        )
+    except Exception:
+        reraise_if_stopping()
+        return None
+    for box in boxes or ():
+        text = str(getattr(box, "name", "") or "").strip()
+        if SEARCH_COUNTDOWN_PATTERN.fullmatch(text):
+            return int(text)
+    return None
+
+
 def measure_slot_brightness(frame: np.ndarray | None, slot: str) -> float:
     """Estimate icon brightness in [0, 1] relative to the bright-core white floor."""
     if frame is None or slot not in ACTION_SLOT_CENTERS_REFERENCE:
@@ -186,11 +220,12 @@ def _search_score_at(frame: np.ndarray, slot: str, vision=None) -> float:
     if mask is None:
         mask = np.full(gray.shape, 255, dtype=np.uint8)
     best = -1.0
-    for scale in other_skills.SCALES:
+    for scale in _SEARCH_TEMPLATE_SCALES:
         size = (max(4, round(gray.shape[1] * scale)), max(4, round(gray.shape[0] * scale)))
         if size[0] >= patch.shape[1] or size[1] >= patch.shape[0]:
             continue
-        tpl = cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
+        interpolation = cv2.INTER_LINEAR if scale > 1.0 else cv2.INTER_AREA
+        tpl = cv2.resize(gray, size, interpolation=interpolation)
         msk = cv2.resize(mask, size, interpolation=cv2.INTER_NEAREST)
         result = template_match_response(patch, tpl, msk, zero_mean=True)
         best = max(best, float(result.max()))

@@ -12,6 +12,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import cv2
 import numpy as np
 from ok.task.exceptions import TaskDisabledException
 from PySide6.QtWidgets import QApplication
@@ -134,17 +135,54 @@ class SkillPracticeModelAndDetectorTests(unittest.TestCase):
         self.assertEqual(
             detector.classify_feedback_text("该技能目前无法使用").kind, "unusable"
         )
-        self.assertEqual(
-            detector.classify_feedback_text("在30秒内确认隐藏物品的位置").kind, "activated"
-        )
+        for text in (
+            "在30秒内确认隐藏物品的位置", "在30秒內確認隱藏物品的位置",
+            "移动速度提升", "移動速度提升", "侦测危险", "偵測危險",
+            "隐身", "隱身", "飞奔发动", "飛奔發動", "藏身", "迅速生效",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(detector.classify_feedback_text(text).kind, "activated")
         for text in ("探查达到传说", "等級提升為傳說", "天赋 Lv. 5", "探查Lv5"):
             with self.subTest(text=text):
                 self.assertEqual(detector.classify_feedback_text(text).kind, "max_rank")
         self.assertEqual(detector.classify_feedback_text("Lv50").kind, "")
 
+    def test_read_slot_countdown_accepts_only_one_to_three_digits(self):
+        task = _FakeTask()
+        for text, expected in ((" 29 ", 29), ("0", 0), ("240", 240), ("29秒", None), ("1000", None)):
+            with self.subTest(text=text):
+                task.ocr = mock.Mock(return_value=[SimpleNamespace(name=text)])
+                self.assertEqual(detector.read_slot_countdown(task, task.frame, "teleport"), expected)
+                task.ocr.assert_called_once_with(
+                    box=(1754 / 1920, 758 / 1080, 1836 / 1920, 818 / 1080), frame=task.frame,
+                )
+
+    def test_read_slot_countdown_handles_ocr_failure_and_propagates_stop(self):
+        task = _FakeTask()
+        task.ocr = mock.Mock(side_effect=RuntimeError)
+        self.assertIsNone(detector.read_slot_countdown(task, task.frame, "search"))
+        task.ocr.side_effect = TaskDisabledException
+        with self.assertRaises(TaskDisabledException):
+            detector.read_slot_countdown(task, task.frame, "search")
+
 
 class FieldSkillTemplateTests(unittest.TestCase):
-    def test_real_vision_matches_all_five_field_skill_templates(self):
+    def _place_template(self, frame, slot, path, reference_scale=1.0):
+        image = image_io.read(path)
+        self.assertIsNotNone(image, f"Missing template {path}")
+        frame_height, frame_width = frame.shape[:2]
+        sx, sy = frame_width / 1920, frame_height / 1080
+        height, width = image.shape[:2]
+        size = (round(width * sx * reference_scale), round(height * sy * reference_scale))
+        mask = cv2.resize(green_mask_from_template(image), size, interpolation=cv2.INTER_NEAREST) != 0
+        interpolation = cv2.INTER_LINEAR if size[0] > width else cv2.INTER_AREA
+        image = cv2.resize(image, size, interpolation=interpolation)
+        x, y = ACTION_SLOT_CENTERS_REFERENCE[slot]
+        width, height = size
+        left, top = round(x * sx) - width // 2, round(y * sy) - height // 2
+        frame[top:top + height, left:left + width][mask] = image[mask]
+
+    def test_real_vision_detects_all_five_field_skills_with_real_templates(self):
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
         vision = Vision(None)
         templates = {"search": TEMPLATE_DIR / SEARCH_ICON.template.file_name}
@@ -155,18 +193,39 @@ class FieldSkillTemplateTests(unittest.TestCase):
         slots = ("search", *(slot for slot in ACTION_SLOT_CENTERS_REFERENCE if slot != "search"))
         expected = dict(zip(templates, slots, strict=True))
         for skill, slot in expected.items():
-            image = image_io.read(templates[skill])
-            self.assertIsNotNone(image)
-            height, width = image.shape[:2]
-            x, y = ACTION_SLOT_CENTERS_REFERENCE[slot]
-            left, top = x - width // 2, y - height // 2
-            mask = green_mask_from_template(image) != 0
-            frame[top:top + height, left:left + width][mask] = image[mask]
+            self._place_template(frame, slot, templates[skill], 1.5 if skill == "search" else 1.0)
 
         hits = detector.detect_field_skill_slots(frame, set(templates), vision=vision)
         self.assertEqual({key: hit.slot for key, hit in hits.items()}, expected)
         self.assertEqual(detector.detect_field_skill_slots(frame, {"search"})["search"].slot, "search")
         self.assertEqual(detector.detect_field_skill_slots(frame, {"dash"}, vision=vision)["dash"].slot, expected["sprint"])
+
+    def test_search_detection_in_every_slot_at_supported_resolutions(self):
+        vision = Vision(None)
+        path = TEMPLATE_DIR / SEARCH_ICON.template.file_name
+        wanted = {"search", "sprint", "swift", "danger", "stealth"}
+        for width, height in ((1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)):
+            frame = np.zeros((height, width, 3), dtype=np.uint8)
+            for slot in ACTION_SLOT_CENTERS_REFERENCE:
+                with self.subTest(width=width, height=height, slot=slot):
+                    frame.fill(0)
+                    self._place_template(frame, slot, path, reference_scale=1.5)
+                    hits = detector.detect_field_skill_slots(frame, wanted, vision=vision)
+                    self.assertEqual({key: hit.slot for key, hit in hits.items()}, {"search": slot})
+
+    def test_other_skill_templates_do_not_match_search(self):
+        vision = Vision(None)
+        slots = tuple(ACTION_SLOT_CENTERS_REFERENCE)
+        assets = tuple(other_skills.OTHER_SKILLS)
+        for start in range(0, len(assets), len(slots)):
+            frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+            for slot, asset in zip(slots, assets[start:start + len(slots)]):
+                with self.subTest(slot=slot, asset=asset):
+                    self._place_template(frame, slot, other_skills.TEMPLATE_DIR / f"{asset}.png")
+                    self.assertLess(
+                        detector._search_score_at(frame, slot, vision=vision), detector._SEARCH_MATCH_MIN_SCORE,
+                    )
+            self.assertEqual(detector.detect_field_skill_slots(frame, {"search"}, vision=vision), {})
 
 
 class SkillPracticeRunnerTests(unittest.TestCase):
@@ -315,7 +374,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
                 )
                 runner = SkillPracticeRunner(task, None, _FakeNavigator(), {"search": 1}, mode=mode, selected_skills=["search"])
                 item = SimpleNamespace(slot="search", center_relative=(0.82, 0.92))
-                self.assertEqual(runner._cast_field_skill(item)[0], "paid_blocked")
+                with mock.patch("src.tasks.skill_practice.runner.read_slot_countdown") as countdown:
+                    self.assertEqual(runner._cast_field_skill(item)[0], "paid_blocked")
+                countdown.assert_not_called()
                 self.assertEqual(task.clicks, [(0.82, 0.92)])
 
     def test_chapter_entry_requires_foreground_and_never_selects_on_failure(self):
@@ -339,6 +400,31 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         with mock.patch("src.tasks.skill_practice.runner.measure_slot_brightness", return_value=0.6):
             self.assertEqual(runner._cast_field_skill(item)[0], "miss")
         self.assertEqual(task.clicks, [(0.82, 0.92)])
+
+    def test_field_cast_uses_a_new_or_refreshed_countdown_when_icon_stays_bright(self):
+        task = _FakeTask()
+        runner = SkillPracticeRunner(task, None, _FakeNavigator(), selected_skills=["search"])
+        item = SimpleNamespace(skill_key="search", slot="absorb", center_relative=(0.80, 0.81))
+        before, after = task.frame, task.frame.copy()
+        countdown_roi = (1489 / 1920, 850 / 1080, 1571 / 1920, 910 / 1080)
+
+        for old, new, expected in (
+            ("", "29", ("cast", "倒计时 29s")),
+            ("12", "29", ("cast", "倒计时 29s")),
+            ("30", "29", ("miss", "")),
+            ("29", "29", ("miss", "")),
+            ("", "0", ("miss", "")),
+            ("", "", ("miss", "")),
+        ):
+            with self.subTest(old=old, new=new):
+                runner._frame = mock.Mock(side_effect=[before, after])
+
+                def ocr(box, frame):
+                    text = old if frame is before else new
+                    return [SimpleNamespace(name=text)] if box == countdown_roi and text else []
+
+                task.ocr = ocr
+                self.assertEqual(runner._cast_field_skill(item), expected)
 
     def test_escape_does_not_swallow_stop(self):
         task = _FakeTask()
