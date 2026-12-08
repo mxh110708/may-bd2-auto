@@ -13,6 +13,12 @@ public readonly record struct LastNightPanel(double Health, double Attack, doubl
         _ => throw new ArgumentOutOfRangeException(nameof(stat))
     };
     internal static LastNightPanel From(ReadOnlySpan<double> v) => new(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+    internal void CopyTo(Span<double> dest)
+    {
+        dest[0] = Health; dest[1] = Attack; dest[2] = Magic; dest[3] = Defense;
+        dest[4] = MagicDefense; dest[5] = CriticalChance; dest[6] = CriticalDamage;
+        dest[7] = ElementDamage; dest[8] = ElementResistance;
+    }
 }
 
 public readonly record struct LastNightStatContribution(double Flat, double Percent);
@@ -27,13 +33,22 @@ public sealed record LastNightPanelDetail(int Stat, double Base, LastNightStatCo
 /// the game, use combat power or invent a default collection bonus.</summary>
 public sealed class LastNightPanels
 {
-    sealed record Character(int Element, int Potential, double[] Base,
-        LastNightStatContribution[] PotentialStats, LastNightStatContribution[] Awake, LastNightStatContribution[] World);
+    readonly record struct StatEntry(byte Slot, decimal Value);
+    sealed record Character(long Id, int Element, int Potential, double[] Base,
+        LastNightStatContribution[] PotentialStats, LastNightStatContribution[] Awake, LastNightStatContribution[] World,
+        decimal[] FixedFlat, decimal[] FixedPercent, decimal[] BaseDec, double[] EmptyPanel);
     readonly Dictionary<long, Character> characters = [];
+    readonly Dictionary<long, int> characterIndexById = [];
+    readonly Character[] charactersByIndex;
     readonly Dictionary<long, LastNightEquipment> equipment;
+    readonly Dictionary<long, int> equipmentIndexById = [];
+    readonly LastNightEquipment[] equipmentByIndex;
     readonly Dictionary<(long Item, int Element), decimal[]> itemStats = [];
+    readonly StatEntry[][][] sparseByElement = new StatEntry[5][][];
     readonly LastNightStatContribution[] account;
     readonly double attackMax;
+    internal int CharacterCount => charactersByIndex.Length;
+    internal int CharacterIndex(long id) => characterIndexById.TryGetValue(id, out int idx) ? idx : -1;
 
     static readonly string[] BaseFields = ["healthValue", "physicalPowerValue", "magicPowerValue", "physicalDefenseValue",
         "magicDefenseValue", "criticalChanceValue", "criticalDamageRateValue", "elementPowerValue", "elementDefenseValue"];
@@ -116,11 +131,37 @@ public sealed class LastNightPanels
                 if (Applies(option,element))
                     Add(world,option,IsPercent(option) ? Truncate(D(worldRule["buffValue"]),4) : D(worldRule["buffValue"]));
             }
-            characters.Add(profile.Id, new(element, profile.ConnectPotentialCostume, basis, potential, awake, world));
+            var fixedFlat = new decimal[9];
+            var fixedPercent = new decimal[9];
+            var baseDec = new decimal[9];
+            var emptyPanel = new double[9];
+            for (int s = 0; s < 9; s++)
+            {
+                baseDec[s] = (decimal)basis[s];
+                fixedFlat[s] = baseDec[s] + (decimal)world[s].Flat + (decimal)account[s].Flat + (decimal)potential[s].Flat + (decimal)awake[s].Flat;
+                fixedPercent[s] = 1m + (decimal)world[s].Percent + (decimal)account[s].Percent + (decimal)potential[s].Percent + (decimal)awake[s].Percent;
+                emptyPanel[s] = Finish(s, basis[s], default, account[s], potential[s], awake[s], attackMax, world[s]);
+            }
+            var ch = new Character(profile.Id, element, profile.ConnectPotentialCostume, basis, potential, awake, world,
+                fixedFlat, fixedPercent, baseDec, emptyPanel);
+            characterIndexById.Add(profile.Id, characters.Count);
+            characters.Add(profile.Id, ch);
         }
-        var rawGear = components["equipment"].ToDictionary(r => N(r["invenIndex"]));
+        charactersByIndex = new Character[characters.Count];
+        foreach (var kv in characterIndexById) charactersByIndex[kv.Value] = characters[kv.Key];
+        equipmentByIndex = new LastNightEquipment[equipment.Count];
+        int eqCursor = 0;
         foreach (var item in equipment.Values)
         {
+            equipmentIndexById.Add(item.Id, eqCursor);
+            equipmentByIndex[eqCursor++] = item;
+        }
+        var activeElements = characters.Values.Select(c => c.Element).Distinct().ToArray();
+        foreach (int element in activeElements) sparseByElement[element] = new StatEntry[equipmentByIndex.Length][];
+        var rawGear = components["equipment"].ToDictionary(r => N(r["invenIndex"]));
+        for (int eqIdx = 0; eqIdx < equipmentByIndex.Length; eqIdx++)
+        {
+            var item = equipmentByIndex[eqIdx];
             var basis = rawGear[item.Id]["baseInfo"] ?? throw Missing("equipment.baseInfo");
             var values = new List<(int Option, double Value)>();
             void Option(JsonNode? option, bool scalable)
@@ -132,7 +173,7 @@ public sealed class LastNightPanels
             Option(basis["privateOption"], true);
             foreach (var option in Rows(basis["mainOption"])) Option(option, true);
             foreach (var option in Rows(basis["subOption"])) Option(option, false);
-            foreach (int element in characters.Values.Select(c => c.Element).Distinct())
+            foreach (int element in activeElements)
             {
                 var stats = new decimal[18];
                 foreach (var (option, value) in values)
@@ -141,16 +182,65 @@ public sealed class LastNightPanels
                     if (stat >= 0 && Applies(option, element)) stats[stat * 2 + (IsPercent(option) ? 1 : 0)] += (decimal)value;
                 }
                 itemStats.Add((item.Id, element), stats);
+                int nonZero = 0;
+                for (int i = 0; i < 18; i++) if (stats[i] != 0m) nonZero++;
+                var sparse = nonZero == 0 ? Array.Empty<StatEntry>() : new StatEntry[nonZero];
+                int k = 0;
+                for (int i = 0; i < 18; i++) if (stats[i] != 0m) sparse[k++] = new((byte)i, stats[i]);
+                sparseByElement[element][eqIdx] = sparse;
             }
         }
     }
 
     public LastNightPanel Calculate(LastNightLoadout loadout)
     {
-        Span<double> result = stackalloc double[9];
+        if (!characterIndexById.TryGetValue(loadout.Character, out int charIdx))
+            throw new InvalidDataException("lastnight.loadout_profile_changed");
+        return CalculateByIndex(charIdx, loadout.ConnectPotentialCostume, loadout.Equipment);
+    }
+
+    internal LastNightPanel CalculateByIndex(int charIdx, int potential, ReadOnlySpan<long> equip)
+    {
+        var c = charactersByIndex[charIdx];
+        if (potential != c.Potential || equip.Length != 5)
+            throw new InvalidDataException("lastnight.loadout_profile_changed");
         Span<decimal> gear = stackalloc decimal[18];
-        var c = Accumulate(loadout, gear);
-        for (int s = 0; s < 9; s++) result[s] = Finish(s, c.Base[s], new((double)gear[s * 2], (double)gear[s * 2 + 1]), account[s], c.PotentialStats[s], c.Awake[s], attackMax, c.World[s]);
+        gear.Clear();
+        uint touched = 0;
+        var elementSparse = sparseByElement[c.Element];
+        for (int slot = 0; slot < 5; slot++)
+        {
+            long id = equip[slot];
+            if (id == 0) continue;
+            if (!equipmentIndexById.TryGetValue(id, out int eqIdx))
+                throw new InvalidDataException("lastnight.equipment_conflict");
+            var item = equipmentByIndex[eqIdx];
+            if (item.Slot != slot || !item.Allows(c.Id))
+                throw new InvalidDataException("lastnight.equipment_conflict");
+            var entries = elementSparse[eqIdx];
+            for (int i = 0; i < entries.Length; i++)
+            {
+                int idx = entries[i].Slot;
+                gear[idx] += entries[i].Value;
+                touched |= 1u << (idx >> 1);
+            }
+        }
+        Span<double> result = stackalloc double[9];
+        for (int s = 0; s < 9; s++)
+        {
+            if (((touched >> s) & 1u) == 0)
+            {
+                result[s] = c.EmptyPanel[s];
+                continue;
+            }
+            decimal gFlat = (decimal)(double)gear[s * 2];
+            decimal gPct = (decimal)(double)gear[s * 2 + 1];
+            double bonus = (double)((c.FixedFlat[s] + gFlat) * (c.FixedPercent[s] + gPct) - c.BaseDec[s]);
+            if (s is 1 or 2) bonus = Math.Min(bonus, attackMax);
+            bonus = Truncate(bonus, s < 3 ? 0 : 4);
+            double value = c.Base[s] + (s < 3 ? Truncate(bonus, 0) : Truncate(bonus, 4) * 100);
+            result[s] = s < 3 ? value : Math.Round(value * (double)0.01f, 4);
+        }
         return LastNightPanel.From(result);
     }
 

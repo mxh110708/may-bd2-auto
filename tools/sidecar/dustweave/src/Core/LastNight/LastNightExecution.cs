@@ -41,3 +41,24 @@ internal sealed class LastNightMemo<TKey,TValue>(int capacity) where TKey:notnul
     }
     internal void Clear(){lock(gate){values.Clear();values.TrimExcess();order.Clear();order.TrimExcess();}}
 }
+
+/// <summary>64-stripe bounded exact-state memo eliminating cross-worker lock
+/// contention during parallel batch evaluation.</summary>
+internal sealed class LastNightShardedMemo<TKey, TValue> where TKey : notnull
+{
+    const int ShardCount = 64;
+    const int ShardMask = ShardCount - 1;
+    readonly LastNightMemo<TKey, TValue>[] shards;
+
+    internal LastNightShardedMemo(int totalCapacity)
+    {
+        int perShard = Math.Max(1, (totalCapacity + ShardCount - 1) / ShardCount);
+        shards = new LastNightMemo<TKey, TValue>[ShardCount];
+        for (int i = 0; i < ShardCount; i++) shards[i] = new(perShard);
+    }
+
+    static int ShardIndex(TKey key) => (int)((uint)key.GetHashCode() & ShardMask);
+    internal bool TryGet(TKey key, out TValue value) => shards[ShardIndex(key)].TryGet(key, out value);
+    internal TValue Add(TKey key, TValue value) => shards[ShardIndex(key)].Add(key, value);
+    internal void Clear() { foreach (var shard in shards) shard.Clear(); }
+}

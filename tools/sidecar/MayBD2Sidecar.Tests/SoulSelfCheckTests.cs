@@ -1,3 +1,8 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Dustweave.Soul;
 
 namespace MayBD2Sidecar.Tests;
@@ -32,5 +37,52 @@ public sealed class SoulSelfCheckTests
             using var stream = assembly.GetManifestResourceStream(name);
             Assert.True(stream is { Length: > 0 }, name);
         });
+    }
+
+    [Fact]
+    public void NativePlannerUsesEmbeddedTablesAcrossWorkerLimits()
+    {
+        const string expectedKernel = "5096B824444F06113717082B2F1872628515283F92DCDE382EF024AB934E24A4";
+        var assembly = typeof(SoulSession).Assembly;
+        using var kernel = assembly.GetManifestResourceStream("Soul.assets.bd2_inventory_battle.dll")!;
+        Assert.Equal(expectedKernel, Convert.ToHexString(SHA256.HashData(kernel)));
+
+        const string tablePrefix = "Soul.tables.";
+        using var tableHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (string name in assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith(tablePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+        {
+            tableHash.AppendData(Encoding.UTF8.GetBytes(name[tablePrefix.Length..]));
+            using var table = assembly.GetManifestResourceStream(name)!;
+            using var bytes = new MemoryStream();
+            table.CopyTo(bytes);
+            tableHash.AppendData(bytes.ToArray());
+        }
+        string expectedTables = Convert.ToHexString(tableHash.GetHashAndReset()).ToLowerInvariant();
+        using var compressed = assembly.GetManifestResourceStream("Soul.assets.campaign-library.json.gz")!;
+        Assert.Equal("D31B2DECE8A78D6BE490BD363885BBF160C16480BC309F1F7B2A234856D7A705",
+            Convert.ToHexString(SHA256.HashData(compressed)));
+        compressed.Position = 0;
+        using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
+        using var library = JsonDocument.Parse(gzip);
+        Assert.Equal(5, library.RootElement.GetProperty("dungeons").GetArrayLength());
+
+        var root = Directory.CreateTempSubdirectory("MayBD2SidecarTests-");
+        try
+        {
+            SoulChecks.VerifySearchSettings(root.FullName);
+            foreach (int workers in new[] { 1, 2, 3 })
+            {
+                var plan = JsonNode.Parse(File.ReadAllText(Path.Combine(root.FullName, $"workers-{workers}.json")))!;
+                Assert.Equal(expectedKernel, plan["kernelSha256"]!.GetValue<string>());
+                Assert.Equal(expectedTables, plan["tableSha256"]!.GetValue<string>());
+                Assert.NotEmpty(plan["recommendation"]!["layout"]!.AsArray());
+                Assert.Equal(512, plan["recommendation"]!["battle"]!["trials"]!.GetValue<int>());
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 }

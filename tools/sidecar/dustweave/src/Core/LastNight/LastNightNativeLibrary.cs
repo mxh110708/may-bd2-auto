@@ -7,7 +7,7 @@ namespace Dustweave.LastNight;
 /// load an arbitrary DLL from a user's calculation directory or an old version.</summary>
 public static class LastNightNativeLibrary
 {
-    public const string ExpectedSha256="6ee97842d4e202fc6e32b411f4356df4f38034dbddb0347bc1b0ed0599332dac";
+    public const string ExpectedSha256="368272e5d08dae2a9aa50a82c8e273e45eed695ebba1a8d285b36224c6e85d27";
     static readonly object Gate=new();
     public static string Ensure(string dataRoot)
     {

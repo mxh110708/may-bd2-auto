@@ -133,6 +133,22 @@ namespace Dustweave.TerritoryDefense.Runtime
             return Convert.ToInt32(Call0(mRewardState, r));
         }
 
+        static FieldInfo fMapBossRoom, fBossRoomEnterCollider;
+        public static LifeActionBossRoom GetMapBossRoom(LifeActionMapAddOn map)
+        {
+            if (map == null) return null;
+            if (fMapBossRoom == null) fMapBossRoom = typeof(LifeActionMapAddOn).GetField("_bossRoom", All);
+            var br = fMapBossRoom != null ? fMapBossRoom.GetValue(map) as LifeActionBossRoom : null;
+            return br != null ? br : map.GetComponentInChildren<LifeActionBossRoom>(true);
+        }
+
+        public static GameObject GetBossRoomEnterWall(LifeActionBossRoom bossRoom)
+        {
+            if (bossRoom == null) return null;
+            if (fBossRoomEnterCollider == null) fBossRoomEnterCollider = typeof(LifeActionBossRoom).GetField("_onEnterCollider", All);
+            return fBossRoomEnterCollider != null ? fBossRoomEnterCollider.GetValue(bossRoom) as GameObject : null;
+        }
+
         // Cached static LifeActionDefaultTable constants
         static bool defaultsLoaded;
         static int cachedSlotCap = 500;

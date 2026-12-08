@@ -29,10 +29,13 @@ public static class LastNightDamage
     // cheering percentage to an already summed integer score is not equivalent.
     public static LastNightHitDamage Resolve(LastNightResolvedHit hit, double cheeringRatio)
     {
-        var values = new[] { hit.BaseDamage, hit.MinimumDamage, hit.CriticalDamageRate, hit.Defense,
-            hit.TakenMultiplier, hit.AmplificationMultiplier, hit.ChainMultiplier, hit.AdditionalChainRate,
-            hit.SpecialTargetBonusRate, hit.FinalTargetMultiplier, cheeringRatio };
-        if (!Enum.IsDefined(hit.Kind) || values.Any(v => !double.IsFinite(v)) ||
+        if (!Enum.IsDefined(hit.Kind) ||
+            !double.IsFinite(hit.BaseDamage) || !double.IsFinite(hit.MinimumDamage) ||
+            !double.IsFinite(hit.CriticalDamageRate) || !double.IsFinite(hit.Defense) ||
+            !double.IsFinite(hit.TakenMultiplier) || !double.IsFinite(hit.AmplificationMultiplier) ||
+            !double.IsFinite(hit.ChainMultiplier) || !double.IsFinite(hit.AdditionalChainRate) ||
+            !double.IsFinite(hit.SpecialTargetBonusRate) || !double.IsFinite(hit.FinalTargetMultiplier) ||
+            !double.IsFinite(cheeringRatio) ||
             hit.BaseDamage < 0 || hit.MinimumDamage < 0 || hit.CriticalDamageRate < 0 ||
             hit.TakenMultiplier < 0 || hit.AmplificationMultiplier < 0 || hit.ChainMultiplier < 0 ||
             hit.FinalTargetMultiplier < 0 || cheeringRatio < 0)

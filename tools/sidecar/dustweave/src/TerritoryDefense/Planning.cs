@@ -151,6 +151,8 @@ namespace Dustweave.TerritoryDefense
         public int MaxHp;
         public bool IsBoss;
         public bool IsElite;
+        /// <summary>True when a non-Boss mob spawns or stands inside/touching the Boss Room trigger (e.g., Stage 3-2 Boss Room adds).</summary>
+        public bool InBossRoom;
         public double AttackRange = 2.0;
         public double DetectRange = 6.0;
         public double PatrolRange = 12.0;
@@ -167,6 +169,8 @@ namespace Dustweave.TerritoryDefense
         public int Grade;
         public bool AutoCollect;
         public bool InFlight;
+        /// <summary>True when a ground drop landed inside/touching the Boss Room trigger.</summary>
+        public bool InBossRoom;
     }
 
     public sealed class CampCluster
@@ -476,6 +480,178 @@ namespace Dustweave.TerritoryDefense
         }
     }
 
+    /// <summary>
+    /// Pure C# boundary guard preventing field-clearing modes (FieldFarm, FullClear pre-Boss,
+    /// Progression field clear) from targeting mobs/loot inside the Boss Room or stepping/dashing/lunging
+    /// across the Boss Room trigger boundary (e.g., Stage 3-2 where field mobs spawn inside the Boss Room).
+    /// </summary>
+    public static class BossRoomGuard
+    {
+        public const double EntityExclusionMargin = 1.05;
+        public const double MoveBoundaryMargin = 0.90;
+        public const double PathBoundaryMargin = 0.75;
+
+        public static bool IsEntityInBossRoom(double posDistToTrigger, double spawnDistToTrigger, double margin = EntityExclusionMargin)
+        {
+            return posDistToTrigger <= margin || spawnDistToTrigger <= margin;
+        }
+
+        public static bool IsLootInBossRoom(double posDistToTrigger, double margin = EntityExclusionMargin)
+        {
+            return posDistToTrigger <= margin;
+        }
+
+        /// <summary>
+        /// Computes safe forward travel clearance along unitDir before entering within margin of the Boss Room trigger.
+        /// If start is already grazing inside the soft margin (&lt;= margin), rays actively moving away remain open.
+        /// </summary>
+        public static double RayClearance(
+            Point2 start,
+            Point2 unitDir,
+            double maxDist,
+            Func<Point2, double> distToTrigger,
+            double margin = MoveBoundaryMargin)
+        {
+            if (maxDist <= 0.05 || distToTrigger == null || unitDir.LengthSq() < 1e-6)
+                return maxDist;
+            var dir = unitDir.Normalized();
+            double startDist = distToTrigger(start);
+            if (double.IsPositiveInfinity(startDist)) return maxDist;
+            if (startDist > margin + maxDist + 0.25) return maxDist;
+
+            const double step = 0.25;
+            double prevT = 0.0;
+            for (double t = step; t <= maxDist + 0.001; t += step)
+            {
+                double clampedT = Math.Min(t, maxDist);
+                var p = start + dir * clampedT;
+                double d = distToTrigger(p);
+                if (startDist > margin)
+                {
+                    if (d <= margin) return prevT;
+                }
+                else
+                {
+                    if (d <= startDist + 0.03) return 0.0;
+                    if (d <= margin && d < startDist + clampedT * 0.25) return prevT;
+                }
+                prevT = clampedT;
+                if (clampedT >= maxDist) break;
+            }
+            return maxDist;
+        }
+
+        /// <summary>
+        /// Returns true if any waypoint or sampled point along a polyline path enters within margin of the Boss Room trigger.
+        /// </summary>
+        public static bool PathEntersBossRoom(
+            IList<Point2> corners,
+            Func<Point2, double> distToTrigger,
+            double margin = PathBoundaryMargin)
+        {
+            if (corners == null || corners.Count == 0 || distToTrigger == null) return false;
+            double startDist = distToTrigger(corners[0]);
+            for (int i = 0; i < corners.Count; i++)
+            {
+                if (i == 0 && startDist <= margin)
+                {
+                    // Allow starting inside the soft buffer only if the first segment immediately exits outward
+                }
+                else if (distToTrigger(corners[i]) <= margin)
+                {
+                    return true;
+                }
+                if (i + 1 < corners.Count)
+                {
+                    var a = corners[i];
+                    var b = corners[i + 1];
+                    double segLen = Point2.Distance(a, b);
+                    int steps = Math.Max(1, (int)Math.Ceiling(segLen / 0.5));
+                    for (int s = 1; s < steps; s++)
+                    {
+                        double f = (double)s / steps;
+                        var p = new Point2(a.X + (b.X - a.X) * f, a.Z + (b.Z - a.Z) * f);
+                        double d = distToTrigger(p);
+                        if (i == 0 && startDist <= margin && d > startDist + 0.05) continue;
+                        if (d <= margin) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Final execution guard right before applying movement/dash/lunge-skill input while avoiding the Boss Room.
+        /// Suppresses Char 101 Skill 2 lunges and Dash bursts that would cross the trigger buffer, and slides or stops walking.
+        /// </summary>
+        public static void GuardExecution(
+            Point2 playerPos,
+            ref Point2 moveDir,
+            ref bool useDash,
+            ref int castSkillSlot,
+            int characterId,
+            Point2? targetPos,
+            double dashBurst,
+            Func<Point2, double> distToTrigger,
+            double margin = MoveBoundaryMargin)
+        {
+            if (distToTrigger == null) return;
+            double curDist = distToTrigger(playerPos);
+            if (double.IsPositiveInfinity(curDist)) return;
+
+            if (castSkillSlot == 2 && characterId == 101 && targetPos.HasValue)
+            {
+                var toTarget = (targetPos.Value - playerPos).Normalized();
+                if (toTarget.LengthSq() > 0.01)
+                {
+                    double lungeClr = RayClearance(playerPos, toTarget, 3.4, distToTrigger, margin);
+                    if (lungeClr < 3.1)
+                        castSkillSlot = 0;
+                }
+            }
+
+            if (moveDir.LengthSq() <= 0.0025)
+            {
+                if (useDash && curDist <= margin + 0.5) useDash = false;
+                return;
+            }
+
+            var unit = moveDir.Normalized();
+            if (useDash)
+            {
+                double burst = Math.Max(1.0, dashBurst);
+                double dashClr = RayClearance(playerPos, unit, burst + 0.2, distToTrigger, margin);
+                if (dashClr < burst)
+                    useDash = false;
+            }
+
+            double walkClr = RayClearance(playerPos, unit, 0.75, distToTrigger, margin);
+            if (walkClr < 0.30)
+            {
+                double bestScore = double.NegativeInfinity;
+                Point2 bestDir = new Point2(0, 0);
+                for (int i = 0; i < 16; i++)
+                {
+                    double a = i * (2.0 * Math.PI / 16.0);
+                    var cand = new Point2(Math.Cos(a), Math.Sin(a));
+                    double cClr = RayClearance(playerPos, cand, 1.0, distToTrigger, margin);
+                    if (cClr < 0.95) continue;
+                    double align = Point2.Dot(cand, unit);
+                    double nextD = distToTrigger(playerPos + cand * 0.5);
+                    if (curDist <= margin ? (nextD <= curDist + 0.08) : (nextD < curDist - 0.05)) continue;
+                    double sc = align * 2.0 + Math.Min(nextD - curDist, 0.6) * 3.0;
+                    if (sc > bestScore)
+                    {
+                        bestScore = sc;
+                        bestDir = cand;
+                    }
+                }
+                moveDir = bestDir;
+                if (moveDir.LengthSq() <= 0.0025) useDash = false;
+            }
+        }
+    }
+
     public static class CampPlanner
     {
         public static List<CampCluster> GroupFieldCamps(IList<EnemySnapshot> enemies)
@@ -485,7 +661,7 @@ namespace Dustweave.TerritoryDefense
             for (int i = 0; i < enemies.Count; i++)
             {
                 var e = enemies[i];
-                if (e == null || e.IsBoss || e.Hp <= 0) continue;
+                if (e == null || e.IsBoss || e.InBossRoom || e.Hp <= 0) continue;
                 int cid = e.SpawnIndex >= 100 ? e.SpawnIndex / 100 : -1;
                 if (cid < 0) cid = 900 + i;
                 CampCluster camp;
@@ -572,7 +748,7 @@ namespace Dustweave.TerritoryDefense
             for (int i = 0; i < drops.Count; i++)
             {
                 var l = drops[i];
-                if (l == null || l.AutoCollect || l.InFlight) continue;
+                if (l == null || l.AutoCollect || l.InFlight || l.InBossRoom) continue;
                 double d = Point2.Distance(playerPos, l.Position);
                 if (d < bestDist) { bestDist = d; best = l; }
             }

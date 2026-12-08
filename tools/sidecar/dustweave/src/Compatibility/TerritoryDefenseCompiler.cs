@@ -10,7 +10,7 @@ namespace Dustweave.Compatibility;
 /// <summary>Resolve the installed client's Life.LifeAction contracts semantically without shipping client symbol maps.</summary>
 public static class TerritoryDefenseCompiler
 {
-    public static string Fingerprint => MetadataIndex.Hash("territory-defense-public-v28|" + typeof(TerritoryDefenseCompiler).Module.ModuleVersionId);
+    public static string Fingerprint => MetadataIndex.Hash("territory-defense-public-v29|" + typeof(TerritoryDefenseCompiler).Module.ModuleVersionId);
 
     public static byte[] Prepare(string managed)
     {
@@ -297,7 +297,9 @@ public static class TerritoryDefenseCompiler
             ["Life.LifeAction.AvatarActionDismantlePanel"] = "_equipListPanel,_optionBtn,_optionRoot,_grade1All,_grade2All,_grade3All,_eforceInclude,_okBtn,_cancelBtn",
             ["Life.LifeAction.AvatarActionDecompositionPopupUI"] = "_okBtn,_cancelBtn",
             ["Life.LifeAction.AvatarActionStageUI"] = "_enterBattle",
-            ["Life.LifeAction.LifeActionRightResultUI"] = "_nextBtn,_retryBtn,_exitBtn"
+            ["Life.LifeAction.LifeActionRightResultUI"] = "_nextBtn,_retryBtn,_exitBtn",
+            ["Life.LifeAction.LifeActionMapAddOn"] = "_bossRoom",
+            ["Life.LifeAction.LifeActionBossRoom"] = "_onEnterCollider"
         })
             foreach (string field in contract.Value.Split(','))
                 _ = T(contract.Key).Fields.Single(f => f.Name == field);
@@ -313,7 +315,8 @@ public static class TerritoryDefenseCompiler
             ["Life.LifeAction.LifeActionRightResultUI"] = "ClickExitButtonByGamePad,ClickRetryButtonByGamePad,ClickNextButtonByGamePad",
             ["Life.LifeAction.AvatarActionResultPopupUI"] = "ClickExitButtonByGamePad,ClickRetryButtonByGamePad",
             ["Life.LifeAction.AvatarActionPausePopupUI"] = "ClickGiveUpButtonByGamePad,ClickContinueButtonByGamePad",
-            ["Life.LifeAction.AvatarActionBattleGiveUpPopupUI"] = "ClickOkButtonByGamePad,ClickCancelButtonByGamePad"
+            ["Life.LifeAction.AvatarActionBattleGiveUpPopupUI"] = "ClickOkButtonByGamePad,ClickCancelButtonByGamePad",
+            ["Life.LifeAction.LifeActionBossRoom"] = "IsOverlapping"
         })
             foreach (string methodName in contract.Value.Split(','))
                 if (!T(contract.Key).Methods.Any(m => m.Name == methodName))

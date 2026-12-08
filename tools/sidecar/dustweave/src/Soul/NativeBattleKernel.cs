@@ -40,189 +40,703 @@ internal sealed unsafe class NativeBattleKernel : IDisposable
     [StructLayout(LayoutKind.Sequential)] internal struct Result {
         public int Status, Winner; public float Seconds; public int Reserved; public ulong RngDraws; public SideResult Blue, Red;
     }
+    internal readonly record struct CombatHashKey(ulong A, ulong B, ulong C, ulong D, int SeedTag);
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Abi();
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate nint Create(TablesInput* tables);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void Destroy(nint context);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int Simulate(nint context, Battle* battle, int* seeds, int count, Result* output);
-    readonly nint library, context;
-    readonly Destroy destroy;
-    readonly Simulate simulate;
-    readonly Dictionary<int,JsonNode> items, ground, decks;
-    readonly Dictionary<(int,int),JsonNode> units, equipment, stages;
-    readonly JsonNode defaults;
-    internal readonly string KernelSha256;
-    internal readonly string TableSha256;
-    bool disposed;
-    static int N(JsonNode? row,string key,int fallback=0)=>row?[key] is {} n?int.Parse(n.ToString()):fallback;
-    static int[] A(JsonNode row,string key)=>(row[key]?.AsArray()??new JsonArray()).Select(n=>int.Parse(n!.ToString())).ToArray();
-    static JsonNode[] Load(string root,string name)=>JsonNode.Parse(File.ReadAllText(Path.Combine(root,name+".json")))!.AsArray().Select(n=>n!).ToArray();
-    static Dictionary<int,JsonNode> Index(JsonNode[] rows)=>rows.ToDictionary(r=>N(r,"id"));
-    static Dictionary<(int,int),JsonNode> Group(JsonNode[] rows)=>rows.ToDictionary(r=>(N(r,"groupId"),N(r,"id")));
-    static int Copy(Span<int> target,IEnumerable<int> values) {
-        var array=values.ToArray(); if(array.Length>target.Length)throw new InvalidDataException("Native board capacity exceeded"); array.CopyTo(target);return array.Length;
-    }
-    internal NativeBattleKernel(string root,string dll) {
-        items=Index(Load(root,"IBItemTable"));ground=Index(Load(root,"IBGroundItemTable"));decks=Index(Load(root,"IBDeckTable"));
-        units=Group(Load(root,"IBUnitItemTable"));equipment=Group(Load(root,"IBEquipItemTable"));stages=Group(Load(root,"IBStageTable"));defaults=Load(root,"IBDefaultTable")[0];
-        library=NativeLibrary.Load(Path.GetFullPath(dll));
-        T Get<T>(string name) where T:Delegate=>Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library,name));
-        try {
-            destroy=Get<Destroy>("bd2_ib_context_destroy");simulate=Get<Simulate>("bd2_ib_simulate_batch");
-            if(Get<Abi>("bd2_ib_native_abi_version")()!=1)throw new InvalidDataException("Unexpected native ABI");
-            var cs=Load(root,"IBEffectConfigTable").OrderBy(r=>N(r,"id")).Select(r=>new Config {Id=N(r,"id"),Type=N(r,"effectType"),Group=N(r,"effectGroupId"),Count=N(r,"resultCount",999),Ratio=N(r,"resultRatio",10000),ResultType=N(r,"resultType"),Trigger=N(r,"triggerId")}).ToArray();
-            var es=Load(root,"IBEffectTable").OrderBy(r=>N(r,"groupId")).ThenBy(r=>N(r,"id")).Select(r=>new Effect {Group=N(r,"groupId"),Id=N(r,"id"),Count=N(r,"effectCount"),SubType=N(r,"effectSubType"),Tag=N(r,"effectTargetTagId"),Target=N(r,"effectTargetType",1),Type=N(r,"effectType"),Value=N(r,"effectValue"),Value2=N(r,"effectValue2")}).ToArray();
-            var ts=Load(root,"IBTriggerTable").OrderBy(r=>N(r,"id")).Select(r=>{
-                var t=new Trigger{Id=N(r,"id"),Timing=N(r,"triggerTimingType"),Logic=N(r,"triggerLogicalType",2)};
-                t.Count=Copy(t.Types,A(r,"triggerType"));Copy(t.Values1,A(r,"triggerValue1"));Copy(t.Values2,A(r,"triggerValue2"));return t;
-            }).ToArray();
-            fixed(Config* cp=cs)fixed(Effect* ep=es)fixed(Trigger* tp=ts){
-                var input=new TablesInput {Stamina=(float)(N(defaults,"defaultStamina")*.001),Recovery=(float)(N(defaults,"defaultStaminaRecovery")*.001),FatigueStart=(float)(N(defaults,"fatigueStartTime")*.01),FatigueInterval=(float)(N(defaults,"fatigueIntervalTime")*.01),FatigueDamage=N(defaults,"fatigueStartDamage"),FatigueGrowth=(float)(1+N(defaults,"fatigueIntervalAddDamage")*.01),ConfigCount=cs.Length,EffectCount=es.Length,TriggerCount=ts.Length,Configs=cp,Effects=ep,Triggers=tp};
-                context=Get<Create>("bd2_ib_context_create")(&input);
-                if(context==0)throw new InvalidDataException("Native table context rejected");
+
+    sealed class SharedNativeHandle
+    {
+        internal readonly nint Library;
+        internal readonly nint Context;
+        internal readonly Destroy Destroy;
+        internal readonly Simulate Simulate;
+        internal readonly SoulTableCatalog Catalog;
+        internal readonly string KernelSha256;
+        internal readonly string TableSha256;
+        int refCount = 1;
+
+        internal SharedNativeHandle(string root, string dll)
+        {
+            Catalog = SoulTableCatalog.Get(root);
+            TableSha256 = Catalog.TableSha256;
+            string fullDll = Path.GetFullPath(dll);
+            Library = NativeLibrary.Load(fullDll);
+            T Get<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(Library, name));
+            try
+            {
+                Destroy = Get<Destroy>("bd2_ib_context_destroy");
+                Simulate = Get<Simulate>("bd2_ib_simulate_batch");
+                if (Get<Abi>("bd2_ib_native_abi_version")() != 1) throw new InvalidDataException("Unexpected native ABI");
+                fixed (Config* cp = Catalog.Configs)
+                fixed (Effect* ep = Catalog.Effects)
+                fixed (Trigger* tp = Catalog.Triggers)
+                {
+                    var input = new TablesInput
+                    {
+                        Stamina = Catalog.DefaultStamina,
+                        Recovery = Catalog.DefaultStaminaRecovery,
+                        FatigueStart = Catalog.FatigueStart,
+                        FatigueInterval = Catalog.FatigueInterval,
+                        FatigueDamage = Catalog.FatigueDamage,
+                        FatigueGrowth = Catalog.FatigueGrowth,
+                        ConfigCount = Catalog.Configs.Length,
+                        EffectCount = Catalog.Effects.Length,
+                        TriggerCount = Catalog.Triggers.Length,
+                        Configs = cp,
+                        Effects = ep,
+                        Triggers = tp
+                    };
+                    Context = Get<Create>("bd2_ib_context_create")(&input);
+                    if (Context == 0) throw new InvalidDataException("Native table context rejected");
+                }
+                KernelSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fullDll)));
             }
-            KernelSha256=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(dll)));
-            TableSha256=SoulAssets.TableFingerprint(root);
-        }catch {NativeLibrary.Free(library);throw;}
+            catch
+            {
+                NativeLibrary.Free(Library);
+                throw;
+            }
+        }
+
+        internal SharedNativeHandle Retain()
+        {
+            if (Interlocked.Increment(ref refCount) <= 1)
+                throw new ObjectDisposedException(nameof(NativeBattleKernel));
+            return this;
+        }
+
+        internal void Release()
+        {
+            if (Interlocked.Decrement(ref refCount) == 0)
+            {
+                Destroy(Context);
+                NativeLibrary.Free(Library);
+            }
+        }
     }
-    internal byte[] Compile(JsonNode input) {
-        var stage=stages[(N(input["stage"],"groupId",N(input,"stageGroupId",1)),N(input["stage"],"id",N(input,"stageId",1)))];
-        var bytes=new byte[sizeof(Battle)];
-        fixed(byte* p=bytes){var b=(Battle*)p;b->BlueHp=N(input["blue"],"hp",N(stage,"healthPoint"));b->RedHp=N(input["red"],"hp",N(stage,"enemyHP"));b->MaxSeconds=input["maxSeconds"]?.GetValue<float>()??600;
-            CompileTeam(input["blue"],N(defaults,"startDeckId"),ref b->Blue);CompileTeam(input["red"],N(stage,"enemyDeckId"),ref b->Red);}
+
+    sealed class CompileScratch
+    {
+        internal const int MaxSocketsPerUnit = 8;
+        internal readonly int[] NodeType = new int[128];
+        internal readonly int[] SortPos = new int[128];
+        internal readonly SoulTableCatalog.ItemMeta[] ItemMetas = new SoulTableCatalog.ItemMeta[128];
+        internal readonly SoulTableCatalog.GroundMeta?[] GroundMetas = new SoulTableCatalog.GroundMeta?[128];
+        internal readonly SoulTableCatalog.UnitLevelMeta?[] UnitMetas = new SoulTableCatalog.UnitLevelMeta?[128];
+        internal readonly SoulTableCatalog.EquipLevelMeta?[] EquipMetas = new SoulTableCatalog.EquipLevelMeta?[128];
+        internal readonly int[]?[] ConfigIds = new int[]?[128];
+
+        internal readonly int[] FloorGrid = new int[49];
+        internal readonly int[] UnitGrid = new int[49];
+        internal readonly ulong[] CellMask = new ulong[128];
+        internal readonly byte[] CellCount = new byte[128];
+        internal readonly int[] Cells = new int[128 * 9];
+
+        internal readonly byte[] FloorCount = new byte[128];
+        internal readonly int[] Floors = new int[128 * 9];
+        internal readonly byte[] FloorUnitCount = new byte[128];
+        internal readonly int[] FloorUnits = new int[128 * 9];
+
+        internal readonly byte[] EquipCount = new byte[128];
+        internal readonly int[] Equipment = new int[128 * 4];
+        internal readonly int[] EquipTarget = new int[128];
+
+        internal readonly byte[] UnitSocketCount = new byte[128];
+        internal readonly int[] UnitSocketPos = new int[128 * MaxSocketsPerUnit];
+        internal readonly byte[] UnitSocketUsedMask = new byte[128];
+
+        internal readonly int[] Order = new int[128];
+        internal readonly int[] SortedIndexOfOrig = new int[128];
+
+        internal readonly int[] ChosenSlot = new int[128];
+        internal readonly int[] ChosenOrder = new int[20];
+        internal readonly int[] ChosenType = new int[20];
+        internal readonly int[] ChosenDx = new int[20];
+        internal readonly int[] ChosenDy = new int[20];
+
+        internal readonly byte[] ReverseCount = new byte[128];
+        internal readonly Reverse[] Reverses = new Reverse[128 * 20];
+
+        internal readonly byte[] HashBuffer = new byte[sizeof(int) + 128 * sizeof(Item)];
+    }
+
+    readonly SharedNativeHandle handle;
+    readonly CompileScratch scratch = new();
+    internal SoulTableCatalog Catalog => handle.Catalog;
+    internal string KernelSha256 => handle.KernelSha256;
+    internal string TableSha256 => handle.TableSha256;
+    bool disposed;
+
+    static int N(JsonNode? row, string key, int fallback = 0) => row?[key] is { } n ? int.Parse(n.ToString()) : fallback;
+
+    static int Copy(Span<int> target, int[] values)
+    {
+        if (values.Length > target.Length) throw new InvalidDataException("Native board capacity exceeded");
+        values.CopyTo(target);
+        return values.Length;
+    }
+
+    internal NativeBattleKernel(string root, string dll)
+    {
+        handle = new SharedNativeHandle(root, dll);
+    }
+
+    NativeBattleKernel(SharedNativeHandle shared)
+    {
+        handle = shared.Retain();
+    }
+
+    internal NativeBattleKernel CreateSharedView()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        return new NativeBattleKernel(handle);
+    }
+
+    internal byte[] Compile(JsonNode input)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        var stage = handle.Catalog.Stages[(N(input["stage"], "groupId", N(input, "stageGroupId", 1)), N(input["stage"], "id", N(input, "stageId", 1)))];
+        var bytes = new byte[sizeof(Battle)];
+        fixed (byte* p = bytes)
+        {
+            var b = (Battle*)p;
+            b->BlueHp = N(input["blue"], "hp", stage.HealthPoint);
+            b->RedHp = N(input["red"], "hp", stage.EnemyHp);
+            b->MaxSeconds = input["maxSeconds"]?.GetValue<float>() ?? 600;
+            CompileTeam(Placements(input["blue"], handle.Catalog.StartDeckId), ref b->Blue);
+            CompileTeam(Placements(input["red"], stage.EnemyDeckId), ref b->Red);
+        }
         return bytes;
     }
+
+    internal byte[] CompileStageTemplate(int groupId, int stageId)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        var stage = handle.Catalog.Stages[(groupId, stageId)];
+        var bytes = new byte[sizeof(Battle)];
+        fixed (byte* p = bytes)
+        {
+            var b = (Battle*)p;
+            b->BlueHp = stage.HealthPoint;
+            b->RedHp = stage.EnemyHp;
+            b->MaxSeconds = 600;
+            CompileTeam(DeckPlacements(stage.EnemyDeckId), ref b->Red);
+        }
+        return bytes;
+    }
+
     internal CancellationToken Cancellation { get; set; }
     internal int BatchLimit { get; set; }
-    internal Result[] Run(byte[] battle,int[] seeds) {
-        ObjectDisposedException.ThrowIf(disposed,this);
-        if(battle.Length!=sizeof(Battle)||seeds.Length==0)throw new InvalidDataException("Invalid batch");
-        var result=new Result[seeds.Length];
-        fixed(byte* b=battle)fixed(int* s=seeds)fixed(Result* r=result){
-            int batch=BatchLimit>0?BatchLimit:seeds.Length;
-            for(int offset=0;offset<seeds.Length;offset+=batch){
+
+    internal Result[] Run(byte[] battle, int[] seeds)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (battle.Length != sizeof(Battle) || seeds.Length == 0) throw new InvalidDataException("Invalid batch");
+        var result = new Result[seeds.Length];
+        fixed (byte* b = battle)
+        fixed (int* s = seeds)
+        fixed (Result* r = result)
+        {
+            int batch = BatchLimit > 0 ? BatchLimit : seeds.Length;
+            for (int offset = 0; offset < seeds.Length; offset += batch)
+            {
                 Cancellation.ThrowIfCancellationRequested();
-                int code=simulate(context,(Battle*)b,s+offset,Math.Min(batch,seeds.Length-offset),r+offset);
-                if(code!=0)throw new InvalidOperationException("Native batch failed: "+code);
+                int code = handle.Simulate(handle.Context, (Battle*)b, s + offset, Math.Min(batch, seeds.Length - offset), r + offset);
+                if (code != 0) throw new InvalidOperationException("Native batch failed: " + code);
             }
         }
         Cancellation.ThrowIfCancellationRequested();
-        if(result.Any(x=>x.Status!=0))throw new InvalidOperationException("Native batch failed");return result;
+        for (int i = 0; i < result.Length; i++)
+            if (result[i].Status != 0) throw new InvalidOperationException("Native batch failed");
+        return result;
     }
+
     // For one fixed opponent and seed set only. Keep resolved actor order,
     // effects, sockets and graph edges; erase diagnostic IDs/coordinates.
-    internal string CombatKey(byte[] battle) {
-        if(battle.Length!=sizeof(Battle))throw new InvalidDataException("Invalid battle template");
-        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        fixed(byte* p=battle){var blue=&((Battle*)p)->Blue;int count=blue->Count;
-            hash.AppendData(new ReadOnlySpan<byte>(&count,sizeof(int)));
-            for(int n=0;n<count;n++){
-                var item=blue->Items[n];item.Inventory=item.Id=item.Position=item.CellCount=0;item.Cells=default;
-                hash.AppendData(new ReadOnlySpan<byte>(&item,sizeof(Item)));
-            }
-        }
-        return Convert.ToHexString(hash.GetHashAndReset());
+    internal CombatHashKey ComputeCombatHashKey(byte[] battle, int seedTag)
+    {
+        if (battle.Length != sizeof(Battle)) throw new InvalidDataException("Invalid battle template");
+        int byteLen = FillCombatHashBuffer(battle);
+        Span<byte> digest = stackalloc byte[32];
+        SHA256.HashData(scratch.HashBuffer.AsSpan(0, byteLen), digest);
+        return new CombatHashKey(
+            MemoryMarshal.Read<ulong>(digest),
+            MemoryMarshal.Read<ulong>(digest[8..]),
+            MemoryMarshal.Read<ulong>(digest[16..]),
+            MemoryMarshal.Read<ulong>(digest[24..]),
+            seedTag);
     }
-    internal byte[] CompileBlue(byte[] template,IReadOnlyList<Placement> placements) {
-        ObjectDisposedException.ThrowIf(disposed,this);
-        if(template.Length!=sizeof(Battle))throw new InvalidDataException("Invalid battle template");
-        var bytes=(byte[])template.Clone();
-        RebuildBlue(bytes,placements);
+
+    internal string CombatKey(byte[] battle)
+    {
+        if (battle.Length != sizeof(Battle)) throw new InvalidDataException("Invalid battle template");
+        int byteLen = FillCombatHashBuffer(battle);
+        Span<byte> digest = stackalloc byte[32];
+        SHA256.HashData(scratch.HashBuffer.AsSpan(0, byteLen), digest);
+        return Convert.ToHexString(digest);
+    }
+
+    int FillCombatHashBuffer(byte[] battle)
+    {
+        fixed (byte* p = battle)
+        fixed (byte* dst = scratch.HashBuffer)
+        {
+            var blue = &((Battle*)p)->Blue;
+            int count = blue->Count;
+            *(int*)dst = count;
+            var outItems = (Item*)(dst + sizeof(int));
+            for (int n = 0; n < count; n++)
+            {
+                Item item = blue->Items[n];
+                item.Inventory = item.Id = item.Position = item.CellCount = 0;
+                item.Cells = default;
+                outItems[n] = item;
+            }
+            return sizeof(int) + count * sizeof(Item);
+        }
+    }
+
+    internal byte[] CompileBlue(byte[] template, IReadOnlyList<Placement> placements)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (template.Length != sizeof(Battle)) throw new InvalidDataException("Invalid battle template");
+        var bytes = (byte[])template.Clone();
+        RebuildBlue(bytes, placements);
         return bytes;
     }
-    // A planner owns this workspace exclusively. Native simulation reads it
-    // without retaining or changing it; every rebuild clears the entire side.
-    internal void RebuildBlue(byte[] workspace,IReadOnlyList<Placement> placements) {
-        ObjectDisposedException.ThrowIf(disposed,this);
-        if(workspace.Length!=sizeof(Battle))throw new InvalidDataException("Invalid battle workspace");
-        fixed(byte* p=workspace){var b=(Battle*)p;b->Blue=default;CompileTeam(placements,ref b->Blue);}
-    }
-    internal static JsonObject Describe(Result result,int seed) {
-        JsonObject Side(SideResult s)=>new(){["hp"]=s.Hp,["maxHp"]=s.MaxHp,["energyGuard"]=s.Guard,["stamina"]=s.Stamina,["attacks"]=s.Attacks,["hits"]=s.Hits,["damage"]=s.Damage,["staminaMisses"]=s.StaminaMisses};
-        return new(){["seed"]=seed,["winner"]=result.Winner==1?"BLUE":result.Winner==2?"RED":"TIMEOUT",["seconds"]=result.Seconds,["rngDrawCount"]=result.RngDraws,["blue"]=Side(result.Blue),["red"]=Side(result.Red)};
-    }
-    public void Dispose(){if(disposed)return;disposed=true;destroy(context);NativeLibrary.Free(library);}
 
-    internal record Placement(int Inventory,int Id,int Position,int Rotation,int Level,int Target=-1,int Socket=-1);
-    sealed class Node(Placement p,JsonNode item,JsonNode data) {
-        internal readonly Placement P=p;internal readonly JsonNode Root=item,Data=data;
-        internal int Type=N(item,"itemType"),SortPosition=p.Position;internal int[] Tags=A(item,"itemTag").Distinct().Order().ToArray(),Configs=[];
-        internal readonly List<(int,int)> Cells=[];
-        internal readonly List<Node> Floors=[],FloorUnits=[],Equipment=[];
-        internal readonly List<(int Type,Node Target,bool Notify,int X,int Y)> Synergies=[];
-        internal readonly List<(Node Source,int Type)> Reverses=[];internal Node? Target;
-    }
-    static (int,int) Rotate(int x,int y,int rotation)=>(rotation%4) switch{1=>(-y,x),2=>(-x,-y),3=>(y,-x),_=>(x,y)};
-    List<Placement> Placements(JsonNode? spec,int fallback) {
-        if(spec?["items"] is JsonArray array)return array.Select((r,n)=>{
-            int target=N(r,"targetUnitInventoryIndex",-1),socket=N(r,"targetSlotIndex",-1);
-            if((target>=0)!=(socket>=0))throw new InvalidDataException("Incomplete equipment binding");
-            int pos=target>=0?-1:N(r,"position",-1);if(target<0&&(pos<0||pos>=49))throw new InvalidDataException("Board position out of range");
-            return new Placement(N(r,"inventoryIndex",n+1),N(r,"itemId"),pos,((N(r,"rotation")%4)+4)%4,N(r,"level"),target,socket);
-        }).ToList();
-        var deck=decks[N(spec,"deckId",fallback)];var ids=A(deck,"useItemId");var positions=A(deck,"invenPosition");var rotations=A(deck,"itemRotate");
-        if(ids.Length!=positions.Length)throw new InvalidDataException("Invalid table deck");
-        return ids.Select((id,n)=>new Placement(n+1,id,positions[n],n<rotations.Length?rotations[n]:0,0)).ToList();
-    }
-    void CompileTeam(JsonNode? spec,int fallback,ref Team target) {
-        CompileTeam(Placements(spec,fallback),ref target);
-    }
-    void CompileTeam(IReadOnlyList<Placement> placements,ref Team target) {
-        var nodes=placements.Select(p=>{
-            var item=items[p.Id];int type=N(item,"itemType");var row=type switch{0=>ground[p.Id],1=>units[(p.Id,p.Level+1)],2=>equipment[(p.Id,p.Level+1)],_=>throw new InvalidDataException("Unknown item type")};
-            return new Node(p,item,row);
-        }).ToList();
-        if(nodes.Select(n=>n.P.Inventory).Distinct().Count()!=nodes.Count)throw new InvalidDataException("Duplicate inventory identity");
-        var floorGrid=new Dictionary<(int,int),Node>();var unitGrid=new Dictionary<(int,int),Node>();
-        foreach(var node in nodes.Where(n=>n.Type!=2).OrderBy(n=>n.Type)){
-            var xs=A(node.Root,"slotPositionX");var ys=A(node.Root,"slotPositionY");if(xs.Length!=ys.Length)throw new InvalidDataException("Invalid item shape");
-            var grid=node.Type==0?floorGrid:unitGrid;
-            for(int n=0;n<xs.Length;n++){
-                var (dx,dy)=Rotate(xs[n],ys[n],node.P.Rotation);var cell=(node.P.Position%7+dx,node.P.Position/7+dy);
-                if(cell.Item1<0||cell.Item1>=7||cell.Item2<0||cell.Item2>=7||!grid.TryAdd(cell,node))throw new InvalidDataException("Overlapping or out-of-board item");node.Cells.Add(cell);
-                if(node.Type==1){if(!floorGrid.TryGetValue(cell,out var floor))throw new InvalidDataException("Unsupported unit");if(!node.Floors.Contains(floor))node.Floors.Add(floor);if(!floor.FloorUnits.Contains(node))floor.FloorUnits.Add(node);}
+    // A planner owns this workspace exclusively. Native simulation reads it
+    // without retaining or changing it; every rebuild clears the entire active side.
+    internal void RebuildBlue(byte[] workspace, IReadOnlyList<Placement> placements)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (workspace.Length != sizeof(Battle)) throw new InvalidDataException("Invalid battle workspace");
+        fixed (byte* p = workspace)
+        {
+            var b = (Battle*)p;
+            int prev = b->Blue.Count;
+            if (prev > 0)
+            {
+                int clearCount = Math.Min(prev, 128);
+                Unsafe.InitBlockUnaligned(ref Unsafe.As<Item, byte>(ref b->Blue.Items[0]), 0, (uint)(clearCount * sizeof(Item)));
             }
-            node.Configs=A(node.Data,"itemEffectId");
+            b->Blue.Count = 0;
+            b->Blue.Reserved1 = b->Blue.Reserved2 = b->Blue.Reserved3 = 0;
+            CompileTeam(placements, ref b->Blue);
         }
-        var owned=nodes.Where(n=>n.Type==1).ToDictionary(n=>n.P.Inventory);
-        var socketPositions=new Dictionary<(int,int),int>();var socketTargets=new Dictionary<int,List<(Node,int)>>();
-        foreach(var u in owned.Values){var xs=A(u.Data,"socketSlotPositionX");var ys=A(u.Data,"socketSlotPositionY");if(xs.Length!=ys.Length)throw new InvalidDataException("Invalid sockets");int slot=0;
-            for(int n=0;n<xs.Length;n++){if(xs[n]==0&&ys[n]==0)continue;var (dx,dy)=Rotate(xs[n],ys[n],u.P.Rotation);int pos=(u.P.Position/7+dy)*7+u.P.Position%7+dx;socketPositions[(u.P.Inventory,slot)]=pos;if(!socketTargets.ContainsKey(pos))socketTargets[pos]=[];socketTargets[pos].Add((u,slot++));}}
-        var usedSockets=new HashSet<(int,int)>();
-        foreach(var e in nodes.Where(n=>n.Type==2)){
-            Node unit;int slot;
-            if(e.P.Target>=0){if(!owned.TryGetValue(e.P.Target,out unit!)||!socketPositions.ContainsKey((e.P.Target,e.P.Socket)))throw new InvalidDataException("Unknown equipment owner or socket");slot=e.P.Socket;}
-            else {if(!socketTargets.TryGetValue(e.P.Position,out var matches)||matches.Count!=1)throw new InvalidDataException("Ambiguous native equipment position");(unit,slot)=matches[0];}
-            if(!usedSockets.Add((unit.P.Inventory,slot)))throw new InvalidDataException("Equipment socket occupied");
-            e.Target=unit;unit.Equipment.Add(e);e.SortPosition=socketPositions[(unit.P.Inventory,slot)];e.Configs=A(e.Data,unit.Tags.Contains(N(e.Data,"targetTagId"))?"matchEffectId":"defaultEffectId");
-        }
-        nodes=nodes.OrderBy(n=>n.Type).ThenBy(n=>n.SortPosition).ToList();var indices=nodes.Select((n,i)=>(n,i)).ToDictionary(p=>p.n,p=>p.i);
-        foreach(var u in nodes.Where(n=>n.Type==1)){
-            var xs=A(u.Data,"slotPositionX");var ys=A(u.Data,"slotPositionY");var types=A(u.Data,"slotType");
-            var chosen=new Dictionary<Node,(int Type,Node Target,bool Notify,int X,int Y)>();
-            for(int n=0;n<Math.Min(types.Length,Math.Min(xs.Length,ys.Length));n++){
-                int type=types[n];if(type<1||type>3)continue;var (dx,dy)=Rotate(xs[n],ys[n],u.P.Rotation);var cell=(u.P.Position%7+dx,u.P.Position/7+dy);
-                if(u.Cells.Contains(cell))continue;var other=unitGrid.GetValueOrDefault(cell)??floorGrid.GetValueOrDefault(cell);if(other is null)continue;
-                var tags=A(u.Data,$"slotType{type}ActiveTag");int mode=N(u.Data,$"slotType{type}ActiveTagType");bool empty=tags.Contains(999);
-                bool matches=empty?floorGrid.ContainsKey(cell)&&!unitGrid.ContainsKey(cell):tags.Length>0&&(mode==1?tags.All(other.Tags.Contains):mode==2&&tags.Any(other.Tags.Contains));if(!matches)continue;
-                var link=(type,other,!empty,dx,dy);
-                if(empty)u.Synergies.Add(link);else if(!chosen.TryGetValue(other,out var old)||(dy,dx).CompareTo((old.Y,old.X))<0)chosen[other]=link;
+    }
+
+    internal static JsonObject Describe(Result result, int seed)
+    {
+        JsonObject Side(SideResult s) => new() { ["hp"] = s.Hp, ["maxHp"] = s.MaxHp, ["energyGuard"] = s.Guard, ["stamina"] = s.Stamina, ["attacks"] = s.Attacks, ["hits"] = s.Hits, ["damage"] = s.Damage, ["staminaMisses"] = s.StaminaMisses };
+        return new() { ["seed"] = seed, ["winner"] = result.Winner == 1 ? "BLUE" : result.Winner == 2 ? "RED" : "TIMEOUT", ["seconds"] = result.Seconds, ["rngDrawCount"] = result.RngDraws, ["blue"] = Side(result.Blue), ["red"] = Side(result.Red) };
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        handle.Release();
+    }
+
+    internal record Placement(int Inventory, int Id, int Position, int Rotation, int Level, int Target = -1, int Socket = -1);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static (int, int) Rotate(int x, int y, int rotation) => (rotation % 4) switch { 1 => (-y, x), 2 => (-x, -y), 3 => (y, -x), _ => (x, y) };
+
+    List<Placement> DeckPlacements(int deckId)
+    {
+        var deck = handle.Catalog.Decks[deckId];
+        var ids = deck.UseItemId;
+        var positions = deck.InvenPosition;
+        var rotations = deck.ItemRotate;
+        if (ids.Length != positions.Length) throw new InvalidDataException("Invalid table deck");
+        var list = new List<Placement>(ids.Length);
+        for (int n = 0; n < ids.Length; n++)
+            list.Add(new Placement(n + 1, ids[n], positions[n], n < rotations.Length ? rotations[n] : 0, 0));
+        return list;
+    }
+
+    List<Placement> Placements(JsonNode? spec, int fallback)
+    {
+        if (spec?["items"] is JsonArray array)
+        {
+            var list = new List<Placement>(array.Count);
+            for (int n = 0; n < array.Count; n++)
+            {
+                var r = array[n];
+                int target = N(r, "targetUnitInventoryIndex", -1), socket = N(r, "targetSlotIndex", -1);
+                if ((target >= 0) != (socket >= 0)) throw new InvalidDataException("Incomplete equipment binding");
+                int pos = target >= 0 ? -1 : N(r, "position", -1);
+                if (target < 0 && (pos < 0 || pos >= 49)) throw new InvalidDataException("Board position out of range");
+                list.Add(new Placement(N(r, "inventoryIndex", n + 1), N(r, "itemId"), pos, ((N(r, "rotation") % 4) + 4) % 4, N(r, "level"), target, socket));
             }
-            u.Synergies.AddRange(chosen.Values);
-            foreach(var s in u.Synergies)if(s.Target.Type==1)s.Target.Reverses.Add((u,s.Type));
+            return list;
         }
-        if(nodes.Count>128)throw new InvalidDataException("Team exceeds native capacity");target.Count=nodes.Count;
-        for(int n=0;n<nodes.Count;n++){
-            var src=nodes[n];ref var row=ref target.Items[n];row.Type=src.Type;row.Inventory=src.P.Inventory;row.Id=src.P.Id;row.Position=src.P.Position;row.Target=-1;
-            row.ConfigCount=Copy(row.Configs,src.Configs);row.TagCount=Copy(row.Tags,src.Tags);row.CellCount=Copy(row.Cells,src.Cells.Select(c=>c.Item2*7+c.Item1));
-            if(src.Type==0)row.FloorUnitCount=Copy(row.FloorUnits,src.FloorUnits.Select(u=>indices[u]));
-            else if(src.Type==2)row.Target=indices[src.Target!];
-            else {
-                row.Minimum=N(src.Data,"minDamage");row.Maximum=N(src.Data,"maxDamage");row.DamageType=N(src.Data,"damageType");row.HitRate=(float)(N(src.Data,"hitRate")/100.0);row.CritMultiplier=1.5f;row.Cooldown=N(src.Data,"coolTime")/1000f;row.Stamina=N(src.Data,"useStamina")*.001f;
-                row.FloorCount=Copy(row.Floors,src.Floors.Select(u=>indices[u]));row.EquipmentCount=Copy(row.Equipment,src.Equipment.Select(u=>indices[u]));
-                if(src.Synergies.Count>20||src.Reverses.Count>20)throw new InvalidDataException("Synergy capacity exceeded");
-                row.SynergyCount=src.Synergies.Count;for(int j=0;j<src.Synergies.Count;j++){var s=src.Synergies[j];row.Synergies[j]=new Synergy{Type=s.Type,Target=indices[s.Target],Notify=s.Notify?1:0};}
-                row.ReverseCount=src.Reverses.Count;for(int j=0;j<src.Reverses.Count;j++){var s=src.Reverses[j];row.Reverses[j]=new Reverse{Source=indices[s.Source],Type=s.Type};}
+        return DeckPlacements(N(spec, "deckId", fallback));
+    }
+
+    void CompileTeam(IReadOnlyList<Placement> placements, ref Team target)
+    {
+        int count = placements.Count;
+        if (count > 128) throw new InvalidDataException("Team exceeds native capacity");
+        if (count == 0) { target.Count = 0; return; }
+
+        var cat = handle.Catalog;
+        var sc = scratch;
+
+        // 1. Validate unique inventory indices and resolve static metadata.
+        for (int i = 0; i < count; i++)
+        {
+            var p = placements[i];
+            int inv = p.Inventory;
+            for (int j = 0; j < i; j++)
+                if (placements[j].Inventory == inv) throw new InvalidDataException("Duplicate inventory identity");
+
+            var meta = cat.Items[p.Id];
+            int type = meta.Type;
+            sc.ItemMetas[i] = meta;
+            sc.NodeType[i] = type;
+            sc.SortPos[i] = p.Position;
+            sc.CellMask[i] = 0;
+            sc.CellCount[i] = 0;
+            sc.FloorCount[i] = 0;
+            sc.FloorUnitCount[i] = 0;
+            sc.EquipCount[i] = 0;
+            sc.EquipTarget[i] = -1;
+            sc.UnitSocketCount[i] = 0;
+            sc.UnitSocketUsedMask[i] = 0;
+            sc.ReverseCount[i] = 0;
+
+            if (type == 0)
+            {
+                var g = cat.Grounds[p.Id];
+                sc.GroundMetas[i] = g;
+                sc.UnitMetas[i] = null;
+                sc.EquipMetas[i] = null;
+                sc.ConfigIds[i] = g.Effects;
             }
+            else if (type == 1)
+            {
+                var u = cat.Units[(p.Id, p.Level + 1)];
+                sc.GroundMetas[i] = null;
+                sc.UnitMetas[i] = u;
+                sc.EquipMetas[i] = null;
+                sc.ConfigIds[i] = u.Effects;
+            }
+            else if (type == 2)
+            {
+                var e = cat.Equips[(p.Id, p.Level + 1)];
+                sc.GroundMetas[i] = null;
+                sc.UnitMetas[i] = null;
+                sc.EquipMetas[i] = e;
+                sc.ConfigIds[i] = null;
+            }
+            else
+            {
+                throw new InvalidDataException("Unknown item type");
+            }
+        }
+
+        // 2. Place floors first, then units, preserving exact input order within each type.
+        Array.Fill(sc.FloorGrid, -1);
+        Array.Fill(sc.UnitGrid, -1);
+
+        for (int passType = 0; passType <= 1; passType++)
+        {
+            var grid = passType == 0 ? sc.FloorGrid : sc.UnitGrid;
+            for (int i = 0; i < count; i++)
+            {
+                if (sc.NodeType[i] != passType) continue;
+                var p = placements[i];
+                var meta = sc.ItemMetas[i];
+                var xs = meta.SlotX;
+                var ys = meta.SlotY;
+                if (xs.Length != ys.Length) throw new InvalidDataException("Invalid item shape");
+                if (xs.Length > 9) throw new InvalidDataException("Native board capacity exceeded");
+
+                int px = p.Position % 7, py = p.Position / 7;
+                int cellBase = i * 9;
+                ulong mask = 0;
+                for (int n = 0; n < xs.Length; n++)
+                {
+                    var (dx, dy) = Rotate(xs[n], ys[n], p.Rotation);
+                    int cx = px + dx, cy = py + dy;
+                    if ((uint)cx >= 7u || (uint)cy >= 7u) throw new InvalidDataException("Overlapping or out-of-board item");
+                    int cellIdx = cy * 7 + cx;
+                    if (grid[cellIdx] >= 0) throw new InvalidDataException("Overlapping or out-of-board item");
+                    grid[cellIdx] = i;
+                    sc.Cells[cellBase + n] = cellIdx;
+                    mask |= 1UL << cellIdx;
+
+                    if (passType == 1)
+                    {
+                        int floorOrig = sc.FloorGrid[cellIdx];
+                        if (floorOrig < 0) throw new InvalidDataException("Unsupported unit");
+                        int fBase = i * 9;
+                        byte fCnt = sc.FloorCount[i];
+                        bool seenF = false;
+                        for (int k = 0; k < fCnt; k++) if (sc.Floors[fBase + k] == floorOrig) { seenF = true; break; }
+                        if (!seenF)
+                        {
+                            if (fCnt >= 9) throw new InvalidDataException("Native board capacity exceeded");
+                            sc.Floors[fBase + fCnt] = floorOrig;
+                            sc.FloorCount[i] = (byte)(fCnt + 1);
+                        }
+
+                        int fuBase = floorOrig * 9;
+                        byte fuCnt = sc.FloorUnitCount[floorOrig];
+                        bool seenU = false;
+                        for (int k = 0; k < fuCnt; k++) if (sc.FloorUnits[fuBase + k] == i) { seenU = true; break; }
+                        if (!seenU)
+                        {
+                            if (fuCnt >= 9) throw new InvalidDataException("Native board capacity exceeded");
+                            sc.FloorUnits[fuBase + fuCnt] = i;
+                            sc.FloorUnitCount[floorOrig] = (byte)(fuCnt + 1);
+                        }
+                    }
+                }
+                sc.CellCount[i] = (byte)xs.Length;
+                sc.CellMask[i] = mask;
+            }
+        }
+
+        // 3. Compute unit socket coordinates.
+        for (int i = 0; i < count; i++)
+        {
+            if (sc.NodeType[i] != 1) continue;
+            var p = placements[i];
+            var u = sc.UnitMetas[i]!;
+            var sxs = u.SocketX;
+            var sys = u.SocketY;
+            if (sxs.Length > CompileScratch.MaxSocketsPerUnit) throw new InvalidDataException("Socket capacity exceeded");
+            int sBase = i * CompileScratch.MaxSocketsPerUnit;
+            int px = p.Position % 7, py = p.Position / 7;
+            for (int n = 0; n < sxs.Length; n++)
+            {
+                var (dx, dy) = Rotate(sxs[n], sys[n], p.Rotation);
+                sc.UnitSocketPos[sBase + n] = (py + dy) * 7 + px + dx;
+            }
+            sc.UnitSocketCount[i] = (byte)sxs.Length;
+        }
+
+        // 4. Bind equipment items to unit sockets.
+        for (int i = 0; i < count; i++)
+        {
+            if (sc.NodeType[i] != 2) continue;
+            var p = placements[i];
+            int unitOrig = -1, slot = -1;
+            if (p.Target >= 0)
+            {
+                for (int u = 0; u < count; u++)
+                {
+                    if (sc.NodeType[u] == 1 && placements[u].Inventory == p.Target) { unitOrig = u; break; }
+                }
+                if (unitOrig < 0 || (uint)p.Socket >= (uint)sc.UnitSocketCount[unitOrig])
+                    throw new InvalidDataException("Unknown equipment owner or socket");
+                slot = p.Socket;
+            }
+            else
+            {
+                int matches = 0;
+                for (int u = 0; u < count; u++)
+                {
+                    if (sc.NodeType[u] != 1) continue;
+                    int sBase = u * CompileScratch.MaxSocketsPerUnit;
+                    byte sCnt = sc.UnitSocketCount[u];
+                    for (int s = 0; s < sCnt; s++)
+                    {
+                        if (sc.UnitSocketPos[sBase + s] == p.Position)
+                        {
+                            unitOrig = u;
+                            slot = s;
+                            matches++;
+                        }
+                    }
+                }
+                if (matches != 1) throw new InvalidDataException("Ambiguous native equipment position");
+            }
+
+            byte bit = (byte)(1 << slot);
+            if ((sc.UnitSocketUsedMask[unitOrig] & bit) != 0)
+                throw new InvalidDataException("Equipment socket occupied");
+            sc.UnitSocketUsedMask[unitOrig] |= bit;
+
+            byte eCnt = sc.EquipCount[unitOrig];
+            if (eCnt >= 4) throw new InvalidDataException("Native board capacity exceeded");
+            sc.Equipment[unitOrig * 4 + eCnt] = i;
+            sc.EquipCount[unitOrig] = (byte)(eCnt + 1);
+
+            sc.EquipTarget[i] = unitOrig;
+            sc.SortPos[i] = sc.UnitSocketPos[unitOrig * CompileScratch.MaxSocketsPerUnit + slot];
+            var em = sc.EquipMetas[i]!;
+            bool tagMatch = SoulTableCatalog.ItemHasTag(sc.ItemMetas[unitOrig], em.TargetTagId, em.TargetTagBit, em.TargetTagKnown);
+            sc.ConfigIds[i] = tagMatch ? em.MatchEffects : em.DefaultEffects;
+        }
+
+        // 5. Stable sort nodes by (Type, SortPos) matching LINQ OrderBy(Type).ThenBy(SortPosition).
+        for (int i = 0; i < count; i++) sc.Order[i] = i;
+        for (int i = 1; i < count; i++)
+        {
+            int cur = sc.Order[i];
+            int curType = sc.NodeType[cur];
+            int curPos = sc.SortPos[cur];
+            int j = i - 1;
+            while (j >= 0)
+            {
+                int prev = sc.Order[j];
+                int prevType = sc.NodeType[prev];
+                if (prevType < curType || (prevType == curType && sc.SortPos[prev] <= curPos)) break;
+                sc.Order[j + 1] = prev;
+                j--;
+            }
+            sc.Order[j + 1] = cur;
+        }
+        for (int s = 0; s < count; s++) sc.SortedIndexOfOrig[sc.Order[s]] = s;
+
+        // 6. Populate static fields and compute synergies in sorted order.
+        target.Count = count;
+        for (int s = 0; s < count; s++)
+        {
+            int orig = sc.Order[s];
+            var p = placements[orig];
+            var meta = sc.ItemMetas[orig];
+            int type = sc.NodeType[orig];
+
+            ref var row = ref target.Items[s];
+            row = default;
+            row.Type = type;
+            row.Inventory = p.Inventory;
+            row.Id = p.Id;
+            row.Position = p.Position;
+            row.Target = -1;
+            row.ConfigCount = Copy(row.Configs, sc.ConfigIds[orig]!);
+            row.TagCount = Copy(row.Tags, meta.Tags);
+
+            byte cCnt = sc.CellCount[orig];
+            row.CellCount = cCnt;
+            int cBase = orig * 9;
+            for (int k = 0; k < cCnt; k++) row.Cells[k] = sc.Cells[cBase + k];
+
+            if (type == 0)
+            {
+                byte fuCnt = sc.FloorUnitCount[orig];
+                row.FloorUnitCount = fuCnt;
+                int fuBase = orig * 9;
+                for (int k = 0; k < fuCnt; k++) row.FloorUnits[k] = sc.SortedIndexOfOrig[sc.FloorUnits[fuBase + k]];
+            }
+            else if (type == 2)
+            {
+                row.Target = sc.SortedIndexOfOrig[sc.EquipTarget[orig]];
+            }
+            else
+            {
+                var u = sc.UnitMetas[orig]!;
+                row.Minimum = u.MinDamage;
+                row.Maximum = u.MaxDamage;
+                row.DamageType = u.DamageType;
+                row.HitRate = u.HitRate;
+                row.CritMultiplier = 1.5f;
+                row.Cooldown = u.Cooldown;
+                row.Stamina = u.Stamina;
+
+                byte fCnt = sc.FloorCount[orig];
+                row.FloorCount = fCnt;
+                int fBase = orig * 9;
+                for (int k = 0; k < fCnt; k++) row.Floors[k] = sc.SortedIndexOfOrig[sc.Floors[fBase + k]];
+
+                byte eCnt = sc.EquipCount[orig];
+                row.EquipmentCount = eCnt;
+                int eBase = orig * 4;
+                for (int k = 0; k < eCnt; k++) row.Equipment[k] = sc.SortedIndexOfOrig[sc.Equipment[eBase + k]];
+
+                // Compute unit synergies in exact original order: empty links first, then chosen non-empty links in first-insertion order.
+                var syns = u.Synergies;
+                int synOut = 0;
+                int chosenCount = 0;
+                int px = p.Position % 7, py = p.Position / 7;
+                ulong selfMask = sc.CellMask[orig];
+                for (int n = 0; n < syns.Length; n++)
+                {
+                    ref readonly var spec = ref syns[n];
+                    var (dx, dy) = Rotate(spec.Dx, spec.Dy, p.Rotation);
+                    int cx = px + dx, cy = py + dy;
+                    if ((uint)cx >= 7u || (uint)cy >= 7u) continue;
+                    int cellIdx = cy * 7 + cx;
+                    if ((selfMask & (1UL << cellIdx)) != 0) continue;
+
+                    int uAt = sc.UnitGrid[cellIdx];
+                    int fAt = sc.FloorGrid[cellIdx];
+                    int otherOrig = uAt >= 0 ? uAt : fAt;
+                    if (otherOrig < 0) continue;
+
+                    bool matches = spec.IsEmpty
+                        ? fAt >= 0 && uAt < 0
+                        : SoulTableCatalog.MatchSynergy(spec.Mode, spec.Tags, spec.ReqMask, spec.TagOverflow, sc.ItemMetas[otherOrig]);
+                    if (!matches) continue;
+
+                    int otherSorted = sc.SortedIndexOfOrig[otherOrig];
+                    if (spec.IsEmpty)
+                    {
+                        if (synOut >= 20) throw new InvalidDataException("Synergy capacity exceeded");
+                        row.Synergies[synOut++] = new Synergy { Type = spec.SlotType, Target = otherSorted, Notify = 0 };
+                    }
+                    else
+                    {
+                        int existing = -1;
+                        for (int k = 0; k < chosenCount; k++)
+                        {
+                            if (sc.ChosenOrder[k] == otherSorted) { existing = k; break; }
+                        }
+                        if (existing < 0)
+                        {
+                            if (chosenCount >= 20) throw new InvalidDataException("Synergy capacity exceeded");
+                            sc.ChosenOrder[chosenCount] = otherSorted;
+                            sc.ChosenType[chosenCount] = spec.SlotType;
+                            sc.ChosenDx[chosenCount] = dx;
+                            sc.ChosenDy[chosenCount] = dy;
+                            chosenCount++;
+                        }
+                        else if (dy < sc.ChosenDy[existing] || (dy == sc.ChosenDy[existing] && dx < sc.ChosenDx[existing]))
+                        {
+                            sc.ChosenType[existing] = spec.SlotType;
+                            sc.ChosenDx[existing] = dx;
+                            sc.ChosenDy[existing] = dy;
+                        }
+                    }
+                }
+
+                if (synOut + chosenCount > 20) throw new InvalidDataException("Synergy capacity exceeded");
+                for (int k = 0; k < chosenCount; k++)
+                    row.Synergies[synOut++] = new Synergy { Type = sc.ChosenType[k], Target = sc.ChosenOrder[k], Notify = 1 };
+                row.SynergyCount = synOut;
+
+                for (int k = 0; k < synOut; k++)
+                {
+                    int targetSorted = row.Synergies[k].Target;
+                    if (sc.NodeType[sc.Order[targetSorted]] == 1)
+                    {
+                        byte rCnt = sc.ReverseCount[targetSorted];
+                        if (rCnt >= 20) throw new InvalidDataException("Synergy capacity exceeded");
+                        sc.Reverses[targetSorted * 20 + rCnt] = new Reverse { Source = s, Type = row.Synergies[k].Type };
+                        sc.ReverseCount[targetSorted] = (byte)(rCnt + 1);
+                    }
+                }
+            }
+        }
+
+        // 7. Copy accumulated reverse synergies to each target unit.
+        for (int s = 0; s < count; s++)
+        {
+            byte rCnt = sc.ReverseCount[s];
+            if (rCnt == 0) continue;
+            ref var row = ref target.Items[s];
+            row.ReverseCount = rCnt;
+            int rBase = s * 20;
+            for (int k = 0; k < rCnt; k++) row.Reverses[k] = sc.Reverses[rBase + k];
         }
     }
 }

@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Security.Cryptography;
@@ -17,11 +19,11 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
     readonly LastNightPanels panels;
     readonly LastNightScenario compiler;
     readonly LastNightCombatEnemy enemy;
-    readonly ThreadLocal<LastNightNativeKernel> kernels;
-    readonly LastNightMemo<PanelKey,LastNightPanel> panelCache = new(16384);
+    readonly LastNightNativeCatalog? catalog;
+    readonly ThreadLocal<WorkerState> workers;
     readonly LastNightScenarioCache scenarios = new(256);
-    readonly LastNightMemo<StateKey,LastNightBattleEvaluation> scores = new(8192);
-    readonly Dictionary<long, (long Owner, int Character, int Unique, int Type, int Element, int Immune, LastNightCompiledSkill Skill)> actors;
+    readonly LastNightShardedMemo<StateKey,CachedBattle> scores = new(8192);
+    readonly Dictionary<long, ActorMeta> actors;
     readonly string libraryPath;
     readonly double minimumDamage;
     readonly ulong[] seeds;
@@ -29,25 +31,143 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
     public string Identity { get; }
     public int Samples => seeds.Length;
     public LastNightExecutionOptions Execution { get; set; } = new();
-    long panelHits, scoreHits, scenarioBuilds, kernelRunsTotal;
-    long panelTicks,sceneTicks,runTicks,batchTicks;
-    public object Diagnostics => new { PanelHits=Interlocked.Read(ref panelHits), ScoreHits=Interlocked.Read(ref scoreHits),
-        ScenarioBuilds=Interlocked.Read(ref scenarioBuilds), KernelRuns=Interlocked.Read(ref kernelRunsTotal),
-        PanelSeconds=Interlocked.Read(ref panelTicks)/(double)System.Diagnostics.Stopwatch.Frequency,
-        SceneSeconds=Interlocked.Read(ref sceneTicks)/(double)System.Diagnostics.Stopwatch.Frequency,
-        RunSeconds=Interlocked.Read(ref runTicks)/(double)System.Diagnostics.Stopwatch.Frequency,
-        CallbackSeconds=kernels.Values.Sum(k=>k.CallbackSeconds),
-        PrefixActionsSkipped=kernels.Values.Aggregate(0UL,(n,k)=>n+k.SkippedActions),
-        BatchSeconds=Interlocked.Read(ref batchTicks)/(double)System.Diagnostics.Stopwatch.Frequency };
-    readonly record struct PanelKey(long Character,int Potential,long A,long B,long C,long D,long E);
-    sealed class StateKey(long[] values) : IEquatable<StateKey>
+    long scenarioBuilds, batchTicks;
+    public object Diagnostics
     {
-        readonly int hash = Hash(values);
-        static int Hash(long[] items) { var h=new HashCode();foreach(long x in items)h.Add(x);return h.ToHashCode(); }
-        public bool Equals(StateKey? other)=>other!=null&&values.AsSpan().SequenceEqual(other.values);
-        public override bool Equals(object? other)=>other is StateKey key&&Equals(key);
-        public override int GetHashCode()=>hash;
-        readonly long[] values=values;
+        get
+        {
+            long pHits = 0, sHits = 0, kRuns = 0, pTicks = 0, sTicks = 0, rTicks = 0, fastReplays = 0, boundaryCalls = 0;
+            double cbSec = 0;
+            ulong skipped = 0;
+            foreach (var w in workers.Values)
+            {
+                pHits += Volatile.Read(ref w.PanelHits);
+                sHits += Volatile.Read(ref w.ScoreHits);
+                kRuns += Volatile.Read(ref w.KernelRuns);
+                pTicks += Volatile.Read(ref w.PanelTicks);
+                sTicks += Volatile.Read(ref w.SceneTicks);
+                rTicks += Volatile.Read(ref w.RunTicks);
+                cbSec += w.Kernel.CallbackSeconds;
+                skipped += w.Kernel.SkippedActions;
+                fastReplays += w.Kernel.FastReplays;
+                boundaryCalls += w.Kernel.InlineBoundaryCallbacks;
+            }
+            return new
+            {
+                PanelHits = pHits,
+                ScoreHits = sHits,
+                ScenarioBuilds = Interlocked.Read(ref scenarioBuilds),
+                KernelRuns = kRuns,
+                PanelSeconds = pTicks / (double)System.Diagnostics.Stopwatch.Frequency,
+                SceneSeconds = sTicks / (double)System.Diagnostics.Stopwatch.Frequency,
+                RunSeconds = rTicks / (double)System.Diagnostics.Stopwatch.Frequency,
+                CallbackSeconds = cbSec,
+                PrefixActionsSkipped = skipped,
+                BatchSeconds = Interlocked.Read(ref batchTicks) / (double)System.Diagnostics.Stopwatch.Frequency,
+                FastReplays = fastReplays,
+                InlineBoundaryCallbacks = boundaryCalls
+            };
+        }
+    }
+    readonly record struct ActorMeta(long Owner, int OwnerCharIndex, int CatalogUnit,
+        int Character, int Unique, int Type, int Element, int Immune, LastNightCompiledSkill Skill);
+    readonly record struct PanelKey(long Character,int Potential,long A,long B,long C,long D,long E);
+    readonly struct CachedBattle(int samples, long minDamage, long maxDamage, decimal totalDamage, long[]? actionLongs, decimal[]? actionDecimals)
+    {
+        internal readonly int Samples = samples;
+        internal readonly long MinDamage = minDamage;
+        internal readonly long MaxDamage = maxDamage;
+        internal readonly decimal TotalDamage = totalDamage;
+        internal readonly long[]? ActionLongs = actionLongs;
+        internal readonly decimal[]? ActionDecimals = actionDecimals;
+        internal decimal MeanDamage => TotalDamage / Samples;
+        internal LastNightBattleEvaluation Materialize(long[] fighters, int kernelRuns)
+        {
+            int n = fighters.Length;
+            var actors = new LastNightActorDamage[n];
+            if (ActionLongs != null)
+                for (int i = 0; i < n; i++) actors[i] = new(fighters[i], ActionLongs[i]);
+            else
+                for (int i = 0; i < n; i++) actors[i] = new(fighters[i], ActionDecimals![i]);
+            return new LastNightBattleEvaluation(Samples, MinDamage, MaxDamage, actors) { KernelRuns = kernelRuns };
+        }
+    }
+
+    sealed class StateKey : IEquatable<StateKey>
+    {
+        readonly long[] values;
+        int length;
+        int hash;
+        internal StateKey(long[] values, int length, int hash) { this.values = values; this.length = length; this.hash = hash; }
+        internal StateKey(long[] values) : this(values, values.Length, ComputeHash(values.AsSpan())) { }
+        internal void Reset(int newLength)
+        {
+            length = newLength;
+            hash = ComputeHash(values.AsSpan(0, newLength));
+        }
+        internal StateKey Clone()
+        {
+            var copy = new long[length];
+            values.AsSpan(0, length).CopyTo(copy);
+            return new StateKey(copy, length, hash);
+        }
+        static int ComputeHash(ReadOnlySpan<long> items)
+        {
+            var h = new HashCode();
+            for (int i = 0; i < items.Length; i++) h.Add(items[i]);
+            return h.ToHashCode();
+        }
+        public bool Equals(StateKey? other) => other != null && hash == other.hash &&
+            values.AsSpan(0, length).SequenceEqual(other.values.AsSpan(0, other.length));
+        public override bool Equals(object? other) => other is StateKey key && Equals(key);
+        public override int GetHashCode() => hash;
+    }
+
+    sealed class WorkerState : IDisposable
+    {
+        const int PanelCacheCapacity = 4096;
+        internal readonly LastNightNativeKernel Kernel;
+        readonly Dictionary<PanelKey, LastNightPanel> panelCache = new(256);
+        readonly Queue<PanelKey> panelOrder = new(256);
+        internal readonly int[] LoadoutHint;
+        internal readonly LastNightPanel[] ResolvedPanels;
+        internal readonly int[] ResolvedStamp;
+        internal int Stamp;
+        internal readonly long[] KeyBuffer = new long[20 * 10 + 1];
+        internal readonly StateKey ProbeKey;
+        internal long PanelHits, ScoreHits, KernelRuns, PanelTicks, SceneTicks, RunTicks;
+
+        internal WorkerState(LastNightNativeKernel kernel, int characterCount)
+        {
+            Kernel = kernel;
+            LoadoutHint = new int[characterCount];
+            ResolvedPanels = new LastNightPanel[characterCount];
+            ResolvedStamp = new int[characterCount];
+            ProbeKey = new StateKey(KeyBuffer, 0, 0);
+        }
+
+        internal bool TryGetPanel(PanelKey key, out LastNightPanel panel) => panelCache.TryGetValue(key, out panel);
+        internal void AddPanel(PanelKey key, LastNightPanel panel)
+        {
+            if (panelCache.ContainsKey(key)) return;
+            while (panelCache.Count >= PanelCacheCapacity) panelCache.Remove(panelOrder.Dequeue());
+            panelCache.Add(key, panel);
+            panelOrder.Enqueue(key);
+        }
+        internal void ClearCaches()
+        {
+            panelCache.Clear();
+            panelCache.TrimExcess();
+            panelOrder.Clear();
+            panelOrder.TrimExcess();
+            Kernel.ClearCaches();
+        }
+        public void Dispose()
+        {
+            panelCache.Clear();
+            panelOrder.Clear();
+            Kernel.Dispose();
+        }
     }
 
     public LastNightSettlementEvaluator(LastNightCapturedAccount capture, string libraryPath, int samples = 128)
@@ -66,23 +186,41 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
         var costumes = LastNightEnemy.Rows(capture.Tables, "CostumeTable").ToDictionary(r => I(r["id"]));
         var ownedCharacters = capture.Inventory["components"]!.AsArray().Single(r => r!["name"]!.ToString() == "characters")!["rows"]!
             .AsArray().ToDictionary(r => N(r!["invenIndex"]), r => r!);
-        actors = inputs.Costumes.ToDictionary(c => c.Id, c =>
+        actors = new Dictionary<long, ActorMeta>(inputs.Costumes.Length);
+        var catalogActors = new List<LastNightCombatActor>(inputs.Costumes.Length);
+        var dummyPanel = new LastNightPanel(1, 0, 0, 0, 0, 0, 0, 0, 0);
+        for (int idx = 0; idx < inputs.Costumes.Length; idx++)
         {
+            var c = inputs.Costumes[idx];
             var character = characters[I(ownedCharacters[c.Character]["id"])];
             var skill = skills.Compile(c.Id); var costume = costumes[skill.CostumeId];
-            return (c.Character, I(character["id"]), I(character["uniqueCharId"]), I(character["type"]),
-                I(character["element"]), I(costume["buffImmuneGroupID"]), skill);
-        });
+            int charId = I(character["id"]), unique = I(character["uniqueCharId"]),
+                type = I(character["type"]), element = I(character["element"]),
+                immune = I(costume["buffImmuneGroupID"]);
+            int ownerCharIndex = panels.CharacterIndex(c.Character);
+            actors.Add(c.Id, new(c.Character, ownerCharIndex, idx, charId, unique, type, element, immune, skill));
+            catalogActors.Add(new LastNightCombatActor(charId, unique, type, element, immune, dummyPanel, skill));
+        }
         var battle = LastNightEnemy.Rows(capture.Tables, "BattleDefaultTable").Single(r => I(r["id"]) == 0);
         var limits = LastNightStatLimits.Read(battle);
         minimumDamage = LastNightSkills.D(battle["minAttackDamage"] ?? battle["MinAttackDamage"]
             ?? throw new InvalidDataException("lastnight.battle_rule_missing:minAttackDamage"));
         if (minimumDamage < 0) throw new InvalidDataException("lastnight.battle_rule_invalid");
         seeds = Enumerable.Range(0, samples).Select(i => Seed((ulong)i)).ToArray();
-        kernels = new(()=>new LastNightNativeKernel(this.libraryPath,limits),trackAllValues:true);
+        if (catalogActors.Count is >= 1 and < 2048)
+        {
+            try
+            {
+                var catalogData = compiler.BuildCatalog(catalogActors, enemy);
+                catalog = LastNightNativeCatalog.TryCreate(this.libraryPath, catalogData, limits, minimumDamage, seeds);
+            }
+            catch (InvalidDataException) { catalog = null; }
+        }
+        int charCount = panels.CharacterCount;
+        workers = new(() => new WorkerState(new LastNightNativeKernel(this.libraryPath, limits), charCount), trackAllValues: true);
         Identity = "lastnight-settlement-v1/" + samples.ToString(CultureInfo.InvariantCulture) + "/" +
             Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
-            { Kernel = kernels.Value!.Identity, inputs.InventoryFingerprint, inputs.RulesFingerprint, Limits = limits }))).ToLowerInvariant();
+            { Kernel = workers.Value!.Kernel.Identity, inputs.InventoryFingerprint, inputs.RulesFingerprint, Limits = limits }))).ToLowerInvariant();
     }
 
     public decimal Evaluate(LastNightInputs inputs, LastNightPlan plan, CancellationToken token) =>
@@ -94,88 +232,179 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
         try
         {
             ObjectDisposedException.ThrowIf(disposed,this);
-            scores.Clear();panelCache.Clear();scenarios.Clear();compiler.ClearPrepared();
-            foreach(var kernel in kernels.Values)kernel.ClearCaches();
+            scores.Clear();scenarios.Clear();compiler.ClearPrepared();
+            foreach(var worker in workers.Values)worker.ClearCaches();
         }
         finally {lifetime.ExitWriteLock();}
     }
 
     public LastNightBattleEvaluation Settle(LastNightInputs current, LastNightPlan plan, double cheeringRatio, CancellationToken token)
-        =>SettleCore(current,plan,cheeringRatio,token,false);
-
-    LastNightBattleEvaluation SettleCore(LastNightInputs current, LastNightPlan plan, double cheeringRatio, CancellationToken token,bool prepared)
     {
         if (!inputs.SameResources(current)) throw new InvalidDataException("lastnight.evaluation_inputs_changed");
         if (!double.IsFinite(cheeringRatio) || cheeringRatio < 0) throw new ArgumentOutOfRangeException(nameof(cheeringRatio));
-        if(!prepared){plan=plan.Copy();validator.Validate(plan);}
+        plan = plan.Copy(); validator.Validate(plan);
         lifetime.EnterReadLock();
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             token.ThrowIfCancellationRequested();
-            long started=System.Diagnostics.Stopwatch.GetTimestamp();
-            var loads = plan.Loadouts.ToDictionary(l => l.Character);
-            var resolved = new Dictionary<long, LastNightPanel>();
-            var ordered = plan.Fighters.Select(id =>
-            {
-                token.ThrowIfCancellationRequested();
-                var a = actors[id];
-                if (!resolved.TryGetValue(a.Owner, out var panel))
-                {
-                    var load=loads[a.Owner];var e=load.Equipment;
-                    var key=new PanelKey(load.Character,load.ConnectPotentialCostume,e[0],e[1],e[2],e[3],e[4]);
-                    if(panelCache.TryGet(key,out panel))Interlocked.Increment(ref panelHits);
-                    else panel=panelCache.Add(key,panels.Calculate(load));
-                    resolved.Add(a.Owner,panel);
-                }
-                return new LastNightCombatActor(a.Character, a.Unique, a.Type, a.Element, a.Immune, panel, a.Skill);
-            }).ToArray();
-            // Exact ordered costume/panel state, including all nine stats and
-            // the in-hit cheering ratio. Equivalent physical items may reuse
-            // battle work while the search still retains their real item IDs.
-            var state=new long[ordered.Length*10+1];state[0]=BitConverter.DoubleToInt64Bits(cheeringRatio);
-            for(int i=0;i<ordered.Length;i++)
-            {state[1+i*10]=plan.Fighters[i];for(int s=0;s<9;s++)state[2+i*10+s]=BitConverter.DoubleToInt64Bits(ordered[i].Panel[s]);}
-            var stateKey=new StateKey(state);
-            Interlocked.Add(ref panelTicks,System.Diagnostics.Stopwatch.GetTimestamp()-started);
-            if(scores.TryGet(stateKey,out var cached))
-            {Interlocked.Increment(ref scoreHits);token.ThrowIfCancellationRequested();return cached with{Actors=cached.Actors.ToArray(),KernelRuns=0};}
-            string templateKey=string.Join(',',plan.Fighters);
-            started=System.Diagnostics.Stopwatch.GetTimestamp();
-            using var scene=scenarios.Acquire(templateKey,()=>
-            {Interlocked.Increment(ref scenarioBuilds);return new LastNightCompiledScenario(libraryPath,compiler.BuildPrepared(ordered,enemy),kernels.Value!);});
-            Interlocked.Add(ref sceneTicks,System.Diagnostics.Stopwatch.GetTimestamp()-started);
-            started=System.Diagnostics.Stopwatch.GetTimestamp();
-            var candidatePanels=new double[ordered.Length*9];
-            for(int i=0;i<ordered.Length;i++)
-            {
-                for(int s=0;s<9;s++)candidatePanels[i*9+s]=ordered[i].Panel[s];
-            }
-            var totals = new decimal[ordered.Length]; long minimum = long.MaxValue, maximum = 0;
-            int kernelRuns = 0;
-            foreach (ulong seed in seeds)
-            {
-                var sample = scene.Scene.RunLeased(kernels.Value!,candidatePanels,seed,cheeringRatio,minimumDamage,token,kernelRuns);
-                ++kernelRuns;
-                Interlocked.Increment(ref kernelRunsTotal);
-                minimum = Math.Min(minimum, sample.Damage); maximum = Math.Max(maximum, sample.Damage);
-                for (int i = 0; i < totals.Length; i++) totals[i] += sample.ActionDamage[i];
-                // Only an execution with no potentially variable random branch
-                // proves all seeds equal. Equal observed scores are insufficient.
-                if (kernelRuns == 1 && !sample.Stochastic)
-                {
-                    for (int i = 0; i < totals.Length; i++) totals[i] *= Samples;
-                    break;
-                }
-            }
-            token.ThrowIfCancellationRequested();
-            Interlocked.Add(ref runTicks,System.Diagnostics.Stopwatch.GetTimestamp()-started);
-            var result = new LastNightBattleEvaluation(Samples, minimum, maximum,
-                plan.Fighters.Select((id, i) => new LastNightActorDamage(id, totals[i])).ToArray())
-                { KernelRuns = kernelRuns };
-            result.Validate(plan);scores.Add(stateKey,result);return result with{Actors=result.Actors.ToArray()};
+            var cached = EvaluateWithWorker(workers.Value!, plan, cheeringRatio, 0, token, out int runs);
+            return cached.Materialize(plan.Fighters, runs);
         }
         finally { lifetime.ExitReadLock(); }
+    }
+
+    static LastNightLoadout FindLoadout(LastNightLoadout[] loadouts, long characterId, ref int hint)
+    {
+        int idx = hint;
+        if ((uint)idx < (uint)loadouts.Length && loadouts[idx].Character == characterId) return loadouts[idx];
+        for (int i = 0; i < loadouts.Length; i++)
+        {
+            if (loadouts[i].Character == characterId) { hint = i; return loadouts[i]; }
+        }
+        throw new InvalidDataException("lastnight.loadouts_incomplete");
+    }
+
+    CachedBattle EvaluateWithWorker(WorkerState worker, LastNightPlan plan, double cheeringRatio,
+        nint batchCancelFlag, CancellationToken token, out int kernelRuns)
+    {
+        token.ThrowIfCancellationRequested();
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        long[] fighters = plan.Fighters;
+        int n = fighters.Length;
+        int stamp = ++worker.Stamp;
+        if (stamp == 0) { Array.Clear(worker.ResolvedStamp); stamp = ++worker.Stamp; }
+
+        Span<double> candidatePanels = stackalloc double[n * 9];
+        Span<int> catalogUnits = stackalloc int[n];
+        long[] keyBuf = worker.KeyBuffer;
+        keyBuf[0] = BitConverter.DoubleToInt64Bits(cheeringRatio);
+
+        for (int i = 0; i < n; i++)
+        {
+            long fighterId = fighters[i];
+            var a = actors[fighterId];
+            catalogUnits[i] = a.CatalogUnit;
+            int ownerIdx = a.OwnerCharIndex;
+            LastNightPanel panel;
+            if (worker.ResolvedStamp[ownerIdx] == stamp)
+            {
+                panel = worker.ResolvedPanels[ownerIdx];
+            }
+            else
+            {
+                var load = FindLoadout(plan.Loadouts, a.Owner, ref worker.LoadoutHint[ownerIdx]);
+                var e = load.Equipment;
+                var pKey = new PanelKey(load.Character, load.ConnectPotentialCostume, e[0], e[1], e[2], e[3], e[4]);
+                if (worker.TryGetPanel(pKey, out panel))
+                {
+                    worker.PanelHits++;
+                }
+                else
+                {
+                    panel = panels.CalculateByIndex(ownerIdx, load.ConnectPotentialCostume, e);
+                    worker.AddPanel(pKey, panel);
+                }
+                worker.ResolvedPanels[ownerIdx] = panel;
+                worker.ResolvedStamp[ownerIdx] = stamp;
+            }
+            var panelSlice = candidatePanels.Slice(i * 9, 9);
+            panel.CopyTo(panelSlice);
+            int keyOffset = 1 + i * 10;
+            keyBuf[keyOffset] = fighterId;
+            for (int s = 0; s < 9; s++) keyBuf[keyOffset + 1 + s] = BitConverter.DoubleToInt64Bits(panelSlice[s]);
+        }
+
+        worker.ProbeKey.Reset(n * 10 + 1);
+        worker.PanelTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+
+        if (scores.TryGet(worker.ProbeKey, out var cached))
+        {
+            worker.ScoreHits++;
+            token.ThrowIfCancellationRequested();
+            kernelRuns = 0;
+            return cached;
+        }
+
+        // Fast native catalog path: 0 scenario builds, 1 blittable P/Invoke,
+        // exact inline math + self-verifying exact 128-seed replay in C++.
+        if (catalog != null && worker.Kernel.SupportsCatalog)
+        {
+            started = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (worker.Kernel.TryEvalCatalog(catalog.Handle, catalogUnits, candidatePanels, 0, cheeringRatio,
+                minimumDamage, batchCancelFlag, token, out var catRes))
+            {
+                worker.KernelRuns += catRes.SamplesExecuted;
+                worker.RunTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+                var totalsSpan = catRes.ActionTotals.AsSpan();
+                long minD = catRes.MinDamage, maxD = catRes.MaxDamage;
+                if (minD < 0 || maxD < minD) throw new InvalidDataException("lastnight.evaluation_invalid");
+                var actionLongs = new long[n];
+                decimal totalD = 0m;
+                for (int i = 0; i < n; i++)
+                {
+                    long v = totalsSpan[i];
+                    if (v < 0) throw new InvalidDataException("lastnight.evaluation_invalid");
+                    actionLongs[i] = v;
+                    totalD = checked(totalD + v);
+                }
+                if (totalD < (decimal)minD * Samples || totalD > (decimal)maxD * Samples)
+                    throw new InvalidDataException("lastnight.evaluation_invalid");
+                var entry = new CachedBattle(Samples, minD, maxD, totalD, actionLongs, null);
+                scores.Add(worker.ProbeKey.Clone(), entry);
+                kernelRuns = catRes.SamplesExecuted;
+                return entry;
+            }
+        }
+
+        // Legacy fallback path (older native DLL, >2047 costumes, or synthetic int64 total overflow).
+        var ordered = new LastNightCombatActor[n];
+        for (int i = 0; i < n; i++)
+        {
+            var a = actors[fighters[i]];
+            ordered[i] = new LastNightCombatActor(a.Character, a.Unique, a.Type, a.Element, a.Immune,
+                worker.ResolvedPanels[a.OwnerCharIndex], a.Skill);
+        }
+        string templateKey = string.Join(',', fighters);
+        started = System.Diagnostics.Stopwatch.GetTimestamp();
+        using var scene = scenarios.Acquire(templateKey, () =>
+        {
+            Interlocked.Increment(ref scenarioBuilds);
+            return new LastNightCompiledScenario(libraryPath, compiler.BuildPrepared(ordered, enemy), worker.Kernel);
+        });
+        worker.SceneTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+        started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var panelArray = candidatePanels.ToArray();
+        var totals = new decimal[n]; long minimum = long.MaxValue, maximum = 0;
+        int runsCount = 0;
+        foreach (ulong seed in seeds)
+        {
+            var sample = scene.Scene.RunLeased(worker.Kernel, panelArray, seed, cheeringRatio, minimumDamage, token, runsCount);
+            ++runsCount;
+            worker.KernelRuns++;
+            minimum = Math.Min(minimum, sample.Damage); maximum = Math.Max(maximum, sample.Damage);
+            for (int i = 0; i < totals.Length; i++) totals[i] += sample.ActionDamage[i];
+            if (runsCount == 1 && !sample.Stochastic)
+            {
+                for (int i = 0; i < totals.Length; i++) totals[i] *= Samples;
+                break;
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        worker.RunTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+        decimal fallbackTotal = 0m;
+        if (minimum < 0 || maximum < minimum) throw new InvalidDataException("lastnight.evaluation_invalid");
+        for (int i = 0; i < n; i++)
+        {
+            if (totals[i] < 0 || totals[i] != decimal.Truncate(totals[i])) throw new InvalidDataException("lastnight.evaluation_invalid");
+            fallbackTotal = checked(fallbackTotal + totals[i]);
+        }
+        if (fallbackTotal < (decimal)minimum * Samples || fallbackTotal > (decimal)maximum * Samples)
+            throw new InvalidDataException("lastnight.evaluation_invalid");
+        var fallbackEntry = new CachedBattle(Samples, minimum, maximum, fallbackTotal, null, totals);
+        scores.Add(worker.ProbeKey.Clone(), fallbackEntry);
+        kernelRuns = runsCount;
+        return fallbackEntry;
     }
 
     public LastNightBatchEvaluation EvaluateBatch(LastNightInputs current,IReadOnlyList<LastNightPlan> plans,CancellationToken token)
@@ -192,16 +421,63 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
         var result=new LastNightBatchEvaluation(new decimal?[plans.Count],new Exception?[plans.Count]);
         var options=Execution;
         if(!options.IsValid)throw new ArgumentException("lastnight.execution_invalid");
+        if(plans.Count==0){Interlocked.Add(ref batchTicks,System.Diagnostics.Stopwatch.GetTimestamp()-started);return result;}
+        if(!inputs.SameResources(current))
+        {
+            var mismatch=new InvalidDataException("lastnight.evaluation_inputs_changed");
+            for(int i=0;i<plans.Count;i++)result.Errors[i]=mismatch;
+            Interlocked.Add(ref batchTicks,System.Diagnostics.Stopwatch.GetTimestamp()-started);
+            return result;
+        }
+        nint batchCancelFlag = 0;
+        CancellationTokenRegistration registration = default;
+        if (token.CanBeCanceled)
+        {
+            batchCancelFlag = Marshal.AllocHGlobal(sizeof(int));
+            Marshal.WriteInt32(batchCancelFlag, 0);
+            nint captured = batchCancelFlag;
+            registration = token.Register(() => Marshal.WriteInt32(captured, 1));
+            if (token.IsCancellationRequested) Marshal.WriteInt32(batchCancelFlag, 1);
+        }
         try
         {
-            Parallel.For(0,plans.Count,new ParallelOptions{MaxDegreeOfParallelism=options.EffectiveThreads,CancellationToken=token},i=>
+            var partitioner = Partitioner.Create(0, plans.Count);
+            var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = options.EffectiveThreads, CancellationToken = token };
+            Parallel.ForEach(partitioner, parallelOptions, range =>
             {
-                try {result.Scores[i]=SettleCore(current,plans[i],0,token,prepared).MeanDamage;}
-                catch(OperationCanceledException) when(token.IsCancellationRequested) { }
-                catch(Exception error) {result.Errors[i]=error;}
+                lifetime.EnterReadLock();
+                try
+                {
+                    ObjectDisposedException.ThrowIf(disposed, this);
+                    var worker = workers.Value!;
+                    for (int i = range.Item1; i < range.Item2; i++)
+                    {
+                        if (token.IsCancellationRequested) break;
+                        try
+                        {
+                            var plan = plans[i];
+                            if (!prepared) { plan = plan.Copy(); validator.Validate(plan); }
+                            result.Scores[i] = EvaluateWithWorker(worker, plan, 0, batchCancelFlag, token, out _).MeanDamage;
+                        }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                        catch (Exception error) { result.Errors[i] = error; }
+                    }
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+                catch (Exception error)
+                {
+                    for (int i = range.Item1; i < range.Item2; i++)
+                        if (result.Scores[i] == null && result.Errors[i] == null) result.Errors[i] = error;
+                }
+                finally { lifetime.ExitReadLock(); }
             });
         }
         catch(OperationCanceledException) when(token.IsCancellationRequested) { }
+        finally
+        {
+            registration.Dispose();
+            if (batchCancelFlag != 0) Marshal.FreeHGlobal(batchCancelFlag);
+        }
         Interlocked.Add(ref batchTicks,System.Diagnostics.Stopwatch.GetTimestamp()-started);
         return result;
     }
@@ -221,7 +497,14 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
     public void Dispose()
     {
         lifetime.EnterWriteLock();
-        try { if(disposed)return;disposed=true;scenarios.Dispose();panelCache.Clear();scores.Clear();compiler.ClearPrepared();foreach(var kernel in kernels.Values)kernel.Dispose();kernels.Dispose(); }
+        try
+        {
+            if(disposed)return;disposed=true;
+            scenarios.Dispose();scores.Clear();compiler.ClearPrepared();
+            foreach(var worker in workers.Values)worker.Dispose();
+            workers.Dispose();
+            catalog?.Dispose();
+        }
         finally { lifetime.ExitWriteLock(); }
     }
 }

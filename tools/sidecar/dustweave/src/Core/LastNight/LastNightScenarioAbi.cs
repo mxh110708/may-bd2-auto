@@ -170,6 +170,106 @@ internal sealed class LastNightCompiledScenario : IDisposable
     }
 }
 
+/// <summary>One compiled account-wide Last Night catalog owning every costume's
+/// skill graph, battle stat limits and precomputed RNG sample roll table.</summary>
+internal sealed class LastNightNativeCatalog : IDisposable
+{
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate nint CompileCatalog(ref LastNightScenarioAbi.Input input, ref LastNightNativeKernel.Rules rules,
+        [In] ulong[] seeds, int sampleCount, ref LastNightScenarioAbi.Info info);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate void DestroyCatalog(nint catalog);
+
+    readonly object gate = new();
+    readonly nint library;
+    readonly DestroyCatalog destroy;
+    nint handle;
+    internal nint Handle => handle;
+
+    internal static LastNightNativeCatalog? TryCreate(string path, LastNightScenarioData data,
+        LastNightStatLimits limits, double minimumDamage, ulong[] seeds)
+    {
+        nint lib = NativeLibrary.Load(Path.GetFullPath(path));
+        nint cat = 0;
+        DestroyCatalog? destroyFn = null;
+        try
+        {
+            if (!NativeLibrary.TryGetExport(lib, "bd2_last_night_catalog_compile", out nint compilePtr) ||
+                !NativeLibrary.TryGetExport(lib, "bd2_last_night_catalog_destroy", out nint destroyPtr))
+            {
+                NativeLibrary.Free(lib);
+                return null;
+            }
+            var compile = Marshal.GetDelegateForFunctionPointer<CompileCatalog>(compilePtr);
+            destroyFn = Marshal.GetDelegateForFunctionPointer<DestroyCatalog>(destroyPtr);
+            var allocated = new List<nint>();
+            nint Put<T>(T[] rows) where T : struct
+            {
+                if (rows.Length == 0) return 0;
+                int size = Marshal.SizeOf<T>();
+                nint ptr = Marshal.AllocHGlobal(checked(size * rows.Length)); allocated.Add(ptr);
+                for (int i = 0; i < rows.Length; i++) Marshal.StructureToPtr(rows[i], ptr + checked(i * size), false);
+                return ptr;
+            }
+            try
+            {
+                var input = new LastNightScenarioAbi.Input
+                {
+                    Size = (uint)Marshal.SizeOf<LastNightScenarioAbi.Input>(), Abi = LastNightScenarioAbi.Version,
+                    Width = 5, Height = 5, FirstSide = 0, InitialTurn = 1, EndTurn = 2,
+                    ChainMaximum = int.MaxValue, ChainDamage = data.ChainDamage, SpMaximum = 20,
+                    Sp = [0, 0], PendingSp = [0, 0], TurnSp = [0, 0],
+                    Units = Put(data.Units), UnitCount = data.Units.Length,
+                    Costumes = Put(data.Costumes), CostumeCount = data.Costumes.Length,
+                    Effects = Put(data.Effects), EffectCount = data.Effects.Length,
+                    Conditions = Put(data.Conditions), ConditionCount = data.Conditions.Length,
+                    Immunities = Put(data.Immunities), ImmunityCount = data.Immunities.Length
+                };
+                var rules = new LastNightNativeKernel.Rules
+                {
+                    Size = (uint)Marshal.SizeOf<LastNightNativeKernel.Rules>(),
+                    AtkMin = limits.AttackMin, AtkMax = limits.AttackMax,
+                    DefMin = limits.DefenseMin, DefMax = limits.DefenseMax,
+                    CriMin = limits.CriticalMin, CriMax = limits.CriticalMax,
+                    CriDMin = limits.CriticalDamageMin, CriDMax = limits.CriticalDamageMax,
+                    CriOverflow = limits.CriticalOverflow, MinDamage = minimumDamage
+                };
+                var info = new LastNightScenarioAbi.Info { Size = (uint)Marshal.SizeOf<LastNightScenarioAbi.Info>() };
+                cat = compile(ref input, ref rules, seeds, seeds.Length, ref info);
+                if (cat == 0 || info.Status != 0 || info.Abi != LastNightScenarioAbi.Version ||
+                    info.Units != data.Units.Length || info.Effects != data.Effects.Length)
+                    throw new InvalidDataException("lastnight.catalog_compile_failed:" + info.Status);
+                return new LastNightNativeCatalog(lib, destroyFn, cat);
+            }
+            finally { foreach (nint ptr in allocated) Marshal.FreeHGlobal(ptr); }
+        }
+        catch
+        {
+            if (cat != 0 && destroyFn != null) destroyFn(cat);
+            NativeLibrary.Free(lib);
+            throw;
+        }
+    }
+
+    LastNightNativeCatalog(nint library, DestroyCatalog destroy, nint handle)
+    {
+        this.library = library;
+        this.destroy = destroy;
+        this.handle = handle;
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            if (handle == 0) return;
+            destroy(handle);
+            handle = 0;
+            NativeLibrary.Free(library);
+        }
+    }
+}
+
 internal sealed record LastNightScenarioData(LastNightScenarioAbi.Unit[] Units, LastNightScenarioAbi.Costume[] Costumes,
     LastNightScenarioAbi.Effect[] Effects, LastNightScenarioAbi.Condition[] Conditions, LastNightScenarioAbi.Immunity[] Immunities,
     LastNightNativeKernel.ActionRow[] Actions, double ChainDamage);

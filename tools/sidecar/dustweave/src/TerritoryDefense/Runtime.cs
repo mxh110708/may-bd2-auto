@@ -67,7 +67,11 @@ namespace Dustweave.TerritoryDefense.Runtime
         float focusedCampProgressAt, lastFieldKillAt;
         double focusedCampBestDist = double.PositiveInfinity;
 
-        Collider bossTriggerCol, bossWallCol;
+        LifeActionBossRoom bossRoomObj;
+        GameObject bossOnEnterWallGo;
+        readonly List<Collider> bossTriggerCols = new List<Collider>();
+        readonly List<Point2> navCorners2D = new List<Point2>();
+        Collider bossWallCol, cachedPlayerCollider;
         Vector3 bossRoomCenter;
         bool bossRoomResolved, bossRoomEntered, skippedBossCutscene;
         bool fieldFarmGiveUpPending, bossStalemateGiveUpPending, fieldStallRestartPending;
@@ -276,8 +280,11 @@ namespace Dustweave.TerritoryDefense.Runtime
             skippedBossCutscene = false;
             bossStalemateBestHp = 0;
             bossStalemateBestAt = 0f;
-            bossTriggerCol = null;
+            bossRoomObj = null;
+            bossOnEnterWallGo = null;
+            bossTriggerCols.Clear();
             bossWallCol = null;
+            cachedPlayerCollider = null;
             bossRoomCenter = Vector3.zero;
             blacklistedLootIds.Clear();
             tempSkippedMobUntil.Clear();
@@ -469,21 +476,95 @@ namespace Dustweave.TerritoryDefense.Runtime
 
         void ResolveBossRoomGeometry()
         {
-            if (bossRoomResolved && bossTriggerCol != null) return;
+            if (bossRoomResolved && bossRoomObj != null && bossTriggerCols.Count > 0) return;
             var map = Native.FindActive<LifeActionMapAddOn>();
-            if (map == null) return;
-            var bossRoom = map.GetComponentInChildren<LifeActionBossRoom>(true);
+            var bossRoom = Native.GetMapBossRoom(map);
+            if (bossRoom == null) bossRoom = Native.FindActive<LifeActionBossRoom>();
             if (bossRoom == null) return;
+            bossRoomObj = bossRoom;
+            bossOnEnterWallGo = Native.GetBossRoomEnterWall(bossRoom);
+            bossTriggerCols.Clear();
+            bossWallCol = null;
             var cols = bossRoom.GetComponentsInChildren<Collider>(true);
             for (int i = 0; i < cols.Length; i++)
             {
                 var c = cols[i];
                 if (c == null) continue;
-                if (c.isTrigger && bossTriggerCol == null) bossTriggerCol = c;
-                else if (!c.isTrigger && bossWallCol == null) bossWallCol = c;
+                bool inEnterWall = bossOnEnterWallGo != null && c.transform.IsChildOf(bossOnEnterWallGo.transform);
+                if (c.isTrigger && !inEnterWall)
+                {
+                    bossTriggerCols.Add(c);
+                }
+                else if (!c.isTrigger && (inEnterWall || bossWallCol == null))
+                {
+                    if (inEnterWall || bossWallCol == null) bossWallCol = c;
+                }
             }
-            bossRoomCenter = bossTriggerCol != null ? bossTriggerCol.bounds.center : bossRoom.transform.position;
+            if (bossTriggerCols.Count == 0)
+            {
+                var ownCols = bossRoom.GetComponents<Collider>();
+                for (int i = 0; i < ownCols.Length; i++)
+                    if (ownCols[i] != null) bossTriggerCols.Add(ownCols[i]);
+            }
+            if (bossTriggerCols.Count > 0)
+            {
+                Bounds combined = bossTriggerCols[0].bounds;
+                for (int i = 1; i < bossTriggerCols.Count; i++)
+                    combined.Encapsulate(bossTriggerCols[i].bounds);
+                bossRoomCenter = combined.center;
+            }
+            else
+            {
+                bossRoomCenter = bossRoom.transform.position;
+            }
             bossRoomResolved = true;
+        }
+
+        double DistanceToBossRoomTriggerXZ(Vector3 pos)
+        {
+            if (!bossRoomResolved || bossTriggerCols.Count == 0)
+                return double.PositiveInfinity;
+            double best = double.PositiveInfinity;
+            for (int i = 0; i < bossTriggerCols.Count; i++)
+            {
+                var c = bossTriggerCols[i];
+                if (c == null || !c.enabled || !c.gameObject.activeInHierarchy) continue;
+                double d = HorizontalDistanceToCollider(c, pos);
+                if (d < best) best = d;
+                if (best <= 0.0001) return 0.0;
+            }
+            return best;
+        }
+
+        static double HorizontalDistanceToCollider(Collider c, Vector3 pos)
+        {
+            var b = c.bounds;
+            var q = new Vector3(pos.x, b.center.y, pos.z);
+            Vector3 cp;
+            if (c is BoxCollider || c is SphereCollider || c is CapsuleCollider || (c is MeshCollider mc && mc.convex))
+            {
+                cp = c.ClosestPoint(q);
+            }
+            else
+            {
+                if (b.Contains(q)) return 0.0;
+                cp = b.ClosestPoint(q);
+            }
+            double dx = q.x - cp.x;
+            double dz = q.z - cp.z;
+            return Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        bool PathEntersBossRoom(Vector3[] corners, float y)
+        {
+            if (corners == null || corners.Length < 2 || !bossRoomResolved || bossTriggerCols.Count == 0)
+                return false;
+            navCorners2D.Clear();
+            for (int i = 0; i < corners.Length; i++)
+                navCorners2D.Add(new Point2(corners[i].x, corners[i].z));
+            return BossRoomGuard.PathEntersBossRoom(
+                navCorners2D,
+                p => DistanceToBossRoomTriggerXZ(new Vector3((float)p.X, y, (float)p.Z)));
         }
 
         void ReadPlayerAndBossVitals(FieldEventRunner runner)
@@ -2222,9 +2303,11 @@ namespace Dustweave.TerritoryDefense.Runtime
             var controllers = Native.GetCombatControllers(runner);
             if (entities == null || controllers == null) { Release(); return; }
 
-            // Cache ViewControllers once per battle (eliminates 100% of FindObjectsOfType during combat!)
+            // Cache ViewControllers & Boss Room geometry once per battle (eliminates 100% of FindObjectsOfType during combat!)
             if (cachedEntityView == null || !cachedEntityView.gameObject.activeInHierarchy)
                 cachedEntityView = Native.FindActive<LifeActionEntityViewController>();
+            if (!bossRoomResolved || bossRoomObj == null || bossTriggerCols.Count == 0)
+                ResolveBossRoomGeometry();
 
             // Skip Boss intro cutscene cleanly
             if (Native.IsBossAlertPlaying(hud))
@@ -2268,6 +2351,19 @@ namespace Dustweave.TerritoryDefense.Runtime
                 Vector3 mp = mc.transform.position;
                 Vector3 sp = Native.MonsterSpawnPos(mc);
                 Vector3 mf = Native.MonsterForward(mc);
+                bool inBossRoom = false;
+                if (!isBoss && bossRoomResolved && !bossRoomEntered)
+                {
+                    inBossRoom = BossRoomGuard.IsEntityInBossRoom(
+                        DistanceToBossRoomTriggerXZ(mp),
+                        DistanceToBossRoomTriggerXZ(sp));
+                    if (!inBossRoom && bossRoomObj != null)
+                    {
+                        var mcCol = mc.GetComponent<Collider>();
+                        if (mcCol != null && (bossRoomObj.IsOverlapping(mcCol, mp) || bossRoomObj.IsOverlapping(mcCol, sp)))
+                            inBossRoom = true;
+                    }
+                }
 
                 SpawnDropMeta meta;
                 spawnDropMeta.TryGetValue(spawnIdx, out meta);
@@ -2283,6 +2379,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                     MaxHp = maxHp,
                     IsBoss = isBoss,
                     IsElite = isElite,
+                    InBossRoom = inBossRoom,
                     PatrolRange = 12.0,
                     HasLegendaryDrop = meta != null && meta.HasLegendary,
                     HasUniqueDrop = meta != null && meta.HasUnique,
@@ -2307,8 +2404,14 @@ namespace Dustweave.TerritoryDefense.Runtime
             Point2 playerFwd = new Point2(pf3.x, pf3.z).Normalized();
 
             // Detect Boss Room entry & Boss DPS stalemate watchdog (catches high-DEF regen stalls like Boss 3-4!)
-            bool wallActive = bossWallCol != null && bossWallCol.gameObject.activeInHierarchy && bossWallCol.enabled;
-            bool inBossBounds = bossTriggerCol != null && bossTriggerCol.bounds.Contains(playerPos3);
+            if (cachedPlayerCollider == null || cachedPlayerCollider.gameObject != playerCtrl.gameObject)
+                cachedPlayerCollider = playerCtrl.GetComponent<Collider>();
+            bool wallActive = bossOnEnterWallGo != null
+                ? bossOnEnterWallGo.activeInHierarchy
+                : (bossWallCol != null && bossWallCol.gameObject.activeInHierarchy && bossWallCol.enabled);
+            bool inBossBounds = bossRoomResolved
+                && (DistanceToBossRoomTriggerXZ(playerPos3) <= 0.01
+                    || (bossRoomObj != null && cachedPlayerCollider != null && bossRoomObj.IsOverlapping(cachedPlayerCollider, playerPos3)));
             if (wallActive || inBossBounds) bossRoomEntered = true;
 
             // Field-clearing oscillation & zero-damage auto-restart watchdog (>30s back-and-forth without dealing damage).
@@ -2386,6 +2489,18 @@ namespace Dustweave.TerritoryDefense.Runtime
 
                         Vector3 gp = Native.RewardGroundPos(ri);
                         if (gp.sqrMagnitude <= 0.01f) gp = ri.transform.position;
+                        bool lootInBossRoom = false;
+                        if (bossRoomResolved)
+                        {
+                            lootInBossRoom = BossRoomGuard.IsLootInBossRoom(DistanceToBossRoomTriggerXZ(gp));
+                            if (!lootInBossRoom && bossRoomObj != null)
+                            {
+                                var riCol = ri.GetComponent<Collider>();
+                                if (riCol != null && bossRoomObj.IsOverlapping(riCol, gp))
+                                    lootInBossRoom = true;
+                            }
+                        }
+                        if (lootInBossRoom) continue;
                         lootSnapshots.Add(new LootSnapshot
                         {
                             Id = id,
@@ -2393,7 +2508,8 @@ namespace Dustweave.TerritoryDefense.Runtime
                             ItemType = itemType,
                             Grade = grade,
                             AutoCollect = autoCollect,
-                            InFlight = state >= 2
+                            InFlight = state >= 2,
+                            InBossRoom = false
                         });
                     }
                 }
@@ -2426,13 +2542,13 @@ namespace Dustweave.TerritoryDefense.Runtime
             Vector3? navDestination = null;
             bool targetBlockedByObstacle = false;
 
-            // Filter out permanently-unreachable field mobs (2+ consecutive 10s zero-damage stalls) and temporarily skipped mobs
+            // Filter out Boss, Boss-Room wild mobs (e.g. Stage 3-2 adds), permanently-unreachable mobs, and temporarily skipped mobs
             var eligibleFieldEnemies = new List<EnemySnapshot>(enemySnapshots.Count);
             var fallbackFieldEnemies = new List<EnemySnapshot>(enemySnapshots.Count);
             for (int i = 0; i < enemySnapshots.Count; i++)
             {
                 var e = enemySnapshots[i];
-                if (e.IsBoss) continue;
+                if (e.IsBoss || e.InBossRoom) continue;
                 int failCnt;
                 if (mobStallFailCounts.TryGetValue(e.Id, out failCnt) && failCnt >= 2) continue;
                 fallbackFieldEnemies.Add(e);
@@ -2620,6 +2736,23 @@ namespace Dustweave.TerritoryDefense.Runtime
                 }
             }
 
+            bool avoidBossRoom = isFieldMode && !bossRoomEntered && !bossRushTransit && bossRoomResolved && bossTriggerCols.Count > 0;
+            float y = playerPos3.y;
+            Func<Point2, double> distToBossRoom2D = avoidBossRoom
+                ? (Func<Point2, double>)(p => DistanceToBossRoomTriggerXZ(new Vector3((float)p.X, y, (float)p.Z)))
+                : null;
+
+            // If a close field target's direct line crosses the Boss Room trigger, force NavMesh routing so we either go around or skip it!
+            if (avoidBossRoom && target != null && !target.IsBoss && !navDestination.HasValue)
+            {
+                var directLine = new Vector3[] { playerPos3, new Vector3((float)target.Position.X, y, (float)target.Position.Z) };
+                if (PathEntersBossRoom(directLine, y))
+                {
+                    targetBlockedByObstacle = true;
+                    navDestination = directLine[1];
+                }
+            }
+
             // Compute NavMesh waypoint hint with corner edge push-off (0.65m arc around walls/pillars)
             Point2 navHint = new Point2(0, 0);
             bool hasNavHint = false;
@@ -2637,7 +2770,27 @@ namespace Dustweave.TerritoryDefense.Runtime
                 bool pathInvalid = navPath.status == NavMeshPathStatus.PathInvalid
                     || navPath.corners == null
                     || navPath.corners.Length < 2;
-                if (pathInvalid && Vector3.Distance(playerPos3, dest) > 2.8f)
+                bool pathCrossesBoss = avoidBossRoom && !pathInvalid && PathEntersBossRoom(navPath.corners, y);
+                if (pathCrossesBoss)
+                {
+                    // Reaching this field mob/loot requires crossing the Boss Room trigger: skip it permanently without entering!
+                    if (target != null && !target.IsBoss)
+                    {
+                        SkipStalledMobOrCamp(target, Point2.Distance(playerPos, target.Position), now, forcePermanent: true);
+                        target = null;
+                        focusedMobId = 0;
+                        focusedCampId = 0;
+                        nextPath = 0;
+                    }
+                    else if (focusedLootId != 0)
+                    {
+                        blacklistedLootIds.Add(focusedLootId);
+                        focusedLootId = 0;
+                        nextPath = 0;
+                    }
+                    navDestination = null;
+                }
+                else if (pathInvalid && Vector3.Distance(playerPos3, dest) > 2.8f)
                 {
                     // Destination is not reachable via NavMesh: skip unreachable field mob/camp or loot immediately instead of headbutting a wall
                     if (target != null && !target.IsBoss)
@@ -2652,33 +2805,36 @@ namespace Dustweave.TerritoryDefense.Runtime
                         focusedLootId = 0;
                     }
                 }
-                Vector3 wp = dest;
-                if (navPath.corners != null && navPath.corners.Length >= 2)
+                if (navDestination.HasValue)
                 {
-                    int chosenCorner = navPath.corners.Length - 1;
-                    for (int k = 1; k < navPath.corners.Length; k++)
+                    Vector3 wp = dest;
+                    if (navPath.corners != null && navPath.corners.Length >= 2)
                     {
-                        wp = navPath.corners[k];
-                        chosenCorner = k;
-                        Vector3 delta = wp - playerPos3; delta.y = 0f;
-                        // Keep tight corner vertices (>= 0.45m) so we step cleanly around pillars/fences instead of cutting back into walls
-                        if (delta.magnitude > 0.45f) break;
-                    }
-                    // Push intermediate corner waypoints 0.65m inward from NavMesh walls so CharacterController clears corner posts cleanly
-                    if (chosenCorner < navPath.corners.Length - 1)
-                    {
-                        NavMeshHit edgeHit;
-                        if (NavMesh.FindClosestEdge(wp, out edgeHit, NavMesh.AllAreas) && edgeHit.distance < 0.65f && edgeHit.normal.sqrMagnitude > 0.01f)
+                        int chosenCorner = navPath.corners.Length - 1;
+                        for (int k = 1; k < navPath.corners.Length; k++)
                         {
-                            Vector3 pushed = wp + edgeHit.normal * (0.65f - edgeHit.distance);
-                            NavMeshHit sampleHit;
-                            if (NavMesh.SamplePosition(pushed, out sampleHit, 0.8f, NavMesh.AllAreas))
-                                wp = sampleHit.position;
+                            wp = navPath.corners[k];
+                            chosenCorner = k;
+                            Vector3 delta = wp - playerPos3; delta.y = 0f;
+                            // Keep tight corner vertices (>= 0.45m) so we step cleanly around pillars/fences instead of cutting back into walls
+                            if (delta.magnitude > 0.45f) break;
+                        }
+                        // Push intermediate corner waypoints 0.65m inward from NavMesh walls so CharacterController clears corner posts cleanly
+                        if (chosenCorner < navPath.corners.Length - 1)
+                        {
+                            NavMeshHit edgeHit;
+                            if (NavMesh.FindClosestEdge(wp, out edgeHit, NavMesh.AllAreas) && edgeHit.distance < 0.65f && edgeHit.normal.sqrMagnitude > 0.01f)
+                            {
+                                Vector3 pushed = wp + edgeHit.normal * (0.65f - edgeHit.distance);
+                                NavMeshHit sampleHit;
+                                if (NavMesh.SamplePosition(pushed, out sampleHit, 0.8f, NavMesh.AllAreas))
+                                    wp = sampleHit.position;
+                            }
                         }
                     }
+                    navHint = new Point2(wp.x - playerPos3.x, wp.z - playerPos3.z);
+                    if (navHint.LengthSq() > 0.0025) hasNavHint = true;
                 }
-                navHint = new Point2(wp.x - playerPos3.x, wp.z - playerPos3.z);
-                if (navHint.LengthSq() > 0.0025) hasNavHint = true;
             }
 
             bool isDashing = Native.CtrlIsDashing(playerCtrl);
@@ -2695,7 +2851,6 @@ namespace Dustweave.TerritoryDefense.Runtime
             double liveMoveSpeed = Native.EntityMoveSpeed(playerEntity, playerHasStaminaSet ? 5.0 : 4.0);
             bool dashBlocked = !Native.CanPlayerDash(runner);
 
-            float y = playerPos3.y;
             const float maxRayDist = 6.5f;
             Func<Point2, double> rayClearance = dir =>
             {
@@ -2703,7 +2858,13 @@ namespace Dustweave.TerritoryDefense.Runtime
                 var end = new Vector3(playerPos3.x + (float)dir.X * maxRayDist, y, playerPos3.z + (float)dir.Z * maxRayDist);
                 double navClr = NavMesh.Raycast(playerPos3, end, out hit, NavMesh.AllAreas) ? hit.distance : maxRayDist;
                 double physClr = StaticPhysicsClearance(playerPos3, new Vector3((float)dir.X, 0f, (float)dir.Z), maxRayDist, 0.20f);
-                return navClr < physClr ? navClr : physClr;
+                double clr = navClr < physClr ? navClr : physClr;
+                if (distToBossRoom2D != null)
+                {
+                    double bossClr = BossRoomGuard.RayClearance(playerPos, dir, clr, distToBossRoom2D);
+                    if (bossClr < clr) clr = bossClr;
+                }
+                return clr;
             };
 
             // Persistent continuous stuck watchdog (works BOTH during NavMesh transit AND close-range obstacle combat!)
@@ -2735,7 +2896,9 @@ namespace Dustweave.TerritoryDefense.Runtime
                     unstickUntil = now + (unstickRetries >= 2 ? 1.15f : 0.85f);
                     unstickCooldownUntil = now + 2.5f;
                     nextPath = 0;
-                    if (!dashBlocked && !isTornado && bestUnstickClr >= 2.3 && playerStamina >= Native.GetDashCost() && now - lastDashClick > 1.0f && now - lastMobUnstickAt > 1.5f)
+                    bool unstickDashSafe = distToBossRoom2D == null
+                        || BossRoomGuard.RayClearance(playerPos, unstickDir, Math.Max(3.2, Native.GetDashSpeed() * Native.GetDashTime() + 0.2), distToBossRoom2D) >= 3.1;
+                    if (!dashBlocked && !isTornado && unstickDashSafe && bestUnstickClr >= 2.3 && playerStamina >= Native.GetDashCost() && now - lastDashClick > 1.0f && now - lastMobUnstickAt > 1.5f)
                     {
                         var esc3 = new Vector3((float)unstickDir.X, 0f, (float)unstickDir.Z).normalized;
                         playerCtrl.SetInputDirection(esc3);
@@ -2807,6 +2970,24 @@ namespace Dustweave.TerritoryDefense.Runtime
             combatInput.ArenaCenter = new Point2(bossRoomCenter.x, bossRoomCenter.z);
 
             var decision = CombatPlanner.Decide(combatInput, rayClearance);
+            if (distToBossRoom2D != null)
+            {
+                Point2 guardedMove = decision.MoveDir;
+                bool guardedDash = decision.UseDash;
+                int guardedSkill = decision.CastSkillSlot;
+                BossRoomGuard.GuardExecution(
+                    playerPos,
+                    ref guardedMove,
+                    ref guardedDash,
+                    ref guardedSkill,
+                    selectedCharacterId,
+                    target != null ? (Point2?)target.Position : null,
+                    combatInput.DashSpeed * combatInput.DashTime,
+                    distToBossRoom2D);
+                decision.MoveDir = guardedMove;
+                decision.UseDash = guardedDash;
+                decision.CastSkillSlot = guardedSkill;
+            }
             combatAction = inUnstick && !decision.UseDash && decision.Reason != "dodge" ? "unstick" : decision.Reason;
             prevMove = decision.MoveDir;
 

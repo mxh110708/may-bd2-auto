@@ -3,7 +3,7 @@
   "artifact": "dustweave-lastnight.dll",
   "abi": 3,
   "sharedAbi": 32,
-  "sha256": "6ee97842d4e202fc6e32b411f4356df4f38034dbddb0347bc1b0ed0599332dac",
+  "sha256": "368272e5d08dae2a9aa50a82c8e273e45eed695ebba1a8d285b36224c6e85d27",
   "compiler": "g++.exe (Rev8, Built by MSYS2 project) 15.2.0",
   "flags": [
     "-std=c++17",
@@ -23,7 +23,7 @@
     },
     {
       "path": "include/last_night.h",
-      "sha256": "a55ca141516748f491df525028afe75ae33f4ca04bb7b08a735f99567b099a05"
+      "sha256": "6f56c852a1a0f9bc081fd115d92db79944baa0c617121c059b028572b6a09928"
     },
     {
       "path": "src/arena_effects.h",
@@ -63,7 +63,7 @@
     },
     {
       "path": "src/mirror_scenario.cpp",
-      "sha256": "6b03002f6fdd95fa49cf059e2c5f6e6b4b022010ca0c14dde814cb9cb5fab001"
+      "sha256": "ff60f9de0ee405e7af65af48be59974d7182555f15d7f9f5c1da1ea7f4b7ea5d"
     }
   ],
   "validation": "Required before exposure: mode numeric integration and scenario coverage. This receipt is build identity, not live-game acceptance."

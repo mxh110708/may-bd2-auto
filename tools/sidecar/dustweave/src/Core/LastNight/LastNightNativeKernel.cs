@@ -13,7 +13,40 @@ internal sealed record LastNightNativeResult(long Damage, long[] ActionDamage, i
 internal sealed class LastNightNativeKernel : IDisposable
 {
     internal const int AbiVersion = 3;
+    internal const int StatusCancelled = -90;
+    internal const int StatusCapacity = -23;
     [StructLayout(LayoutKind.Sequential)] internal struct ActionRow { public int Unit, Costume; }
+    [StructLayout(LayoutKind.Sequential)] internal struct Int20
+    {
+        public int V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19;
+        public Span<int> AsSpan() => MemoryMarshal.CreateSpan(ref V0, 20);
+    }
+    [StructLayout(LayoutKind.Sequential)] internal struct Long20
+    {
+        public long V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19;
+        public Span<long> AsSpan() => MemoryMarshal.CreateSpan(ref V0, 20);
+    }
+    [StructLayout(LayoutKind.Sequential)] internal struct Rules
+    {
+        public uint Size, Reserved;
+        public double AtkMin, AtkMax, DefMin, DefMax, CriMin, CriMax, CriDMin, CriDMax, CriOverflow, MinDamage;
+    }
+    [StructLayout(LayoutKind.Sequential)] internal struct CatalogEvalRequest
+    {
+        public uint Size, Abi;
+        public int ActionCount, PressureEffect;
+        public double Cheering;
+        public Int20 CatalogUnits;
+        public nint State, Damage, Stat, CancelFlag;
+    }
+    [StructLayout(LayoutKind.Sequential)] internal struct CatalogEvalResult
+    {
+        public uint Size, Abi;
+        public int Status, SamplesExecuted, Stochastic, FastReplayed;
+        public long TotalDamage, MinDamage, MaxDamage;
+        public Long20 ActionTotals;
+        public ulong CallbackCount;
+    }
     [StructLayout(LayoutKind.Sequential)] record struct Hit
     {
         public int Kind, Critical;
@@ -51,6 +84,9 @@ internal sealed class LastNightNativeKernel : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void DestroyPrefix(nint prefix);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate ulong PrefixSkipped(nint prefix);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int SimulatePrepared(nint scene, ref Request request, [In] double[] panels, int count, nint prefix, int reset, ref Result result);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate nint CreateWorkspace();
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void DestroyWorkspace(nint workspace);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int EvalCatalogFn(nint catalog, nint workspace, ref CatalogEvalRequest request, ref double panels, int count, ref CatalogEvalResult result);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int DamageCallback(nint state, in Hit input, out long damage);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int StatCallback(nint state, in Stat input, out double value);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int CancelCallback(nint state);
@@ -62,7 +98,12 @@ internal sealed class LastNightNativeKernel : IDisposable
     readonly DestroyPrefix destroyPrefix;
     readonly PrefixSkipped prefixSkipped;
     readonly SimulatePrepared simulatePrepared;
+    readonly CreateWorkspace? createWorkspace;
+    readonly DestroyWorkspace? destroyWorkspace;
+    readonly EvalCatalogFn? evalCatalog;
     nint prefix;
+    nint workspace;
+    nint localCancelFlag;
     readonly LastNightStatLimits limits;
     readonly Dictionary<Stat,double> statMemo = new();
     readonly Dictionary<(Hit,double),long> damageMemo = new();
@@ -74,8 +115,13 @@ internal sealed class LastNightNativeKernel : IDisposable
     double activeMinimum;
     ExceptionDispatchInfo? fault;
     long callbackTicks;
+    long fastReplays;
+    long inlineBoundaryCallbacks;
     internal double CallbackSeconds=>callbackTicks/(double)System.Diagnostics.Stopwatch.Frequency;
     internal ulong SkippedActions { get { lock(gate)return prefix==0?0:prefixSkipped(prefix); } }
+    internal long FastReplays => Volatile.Read(ref fastReplays);
+    internal long InlineBoundaryCallbacks => Volatile.Read(ref inlineBoundaryCallbacks);
+    internal bool SupportsCatalog => evalCatalog != null;
     bool disposed;
     internal string Identity { get; }
     internal nint LibraryHandle => library;
@@ -96,6 +142,16 @@ internal sealed class LastNightNativeKernel : IDisposable
             destroyPrefix = Get<DestroyPrefix>("bd2_last_night_prefix_destroy");
             prefixSkipped = Get<PrefixSkipped>("bd2_last_night_prefix_skipped_actions");
             simulatePrepared = Get<SimulatePrepared>("bd2_last_night_simulate_prepared");
+            if (NativeLibrary.TryGetExport(library, "bd2_last_night_workspace_create", out nint wsCreate) &&
+                NativeLibrary.TryGetExport(library, "bd2_last_night_workspace_destroy", out nint wsDestroy) &&
+                NativeLibrary.TryGetExport(library, "bd2_last_night_eval_catalog", out nint evalCat))
+            {
+                createWorkspace = Marshal.GetDelegateForFunctionPointer<CreateWorkspace>(wsCreate);
+                destroyWorkspace = Marshal.GetDelegateForFunctionPointer<DestroyWorkspace>(wsDestroy);
+                evalCatalog = Marshal.GetDelegateForFunctionPointer<EvalCatalogFn>(evalCat);
+                localCancelFlag = Marshal.AllocHGlobal(sizeof(int));
+                Marshal.WriteInt32(localCancelFlag, 0);
+            }
             Identity = "totalwar-experimental-v3/" + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
             damage=ResolveDamage; stat=ResolveStat; cancel=_=>activeToken.IsCancellationRequested?1:0;
             damagePointer=Marshal.GetFunctionPointerForDelegate(damage);
@@ -153,6 +209,75 @@ internal sealed class LastNightNativeKernel : IDisposable
         }
     }
 
+    internal bool TryEvalCatalog(nint catalogHandle, ReadOnlySpan<int> catalogUnits, ReadOnlySpan<double> panels,
+        int pressureEffect, double cheering, double minimumDamage, nint externalCancelFlag, CancellationToken token,
+        out CatalogEvalResult result)
+    {
+        result = default;
+        if (evalCatalog == null || catalogHandle == 0) return false;
+        int count = catalogUnits.Length;
+        if (count is < 1 or > 20 || panels.Length != count * 9 || pressureEffect < 0 ||
+            !double.IsFinite(cheering) || cheering < 0 || !double.IsFinite(minimumDamage) || minimumDamage < 0)
+            throw new InvalidDataException("lastnight.kernel_request_invalid");
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            token.ThrowIfCancellationRequested();
+            if (workspace == 0)
+            {
+                workspace = createWorkspace!();
+                if (workspace == 0) throw new OutOfMemoryException();
+            }
+            nint cancelPtr = externalCancelFlag;
+            CancellationTokenRegistration registration = default;
+            if (cancelPtr == 0 && token.CanBeCanceled)
+            {
+                cancelPtr = localCancelFlag;
+                Marshal.WriteInt32(cancelPtr, 0);
+                nint captured = cancelPtr;
+                registration = token.Register(() => Marshal.WriteInt32(captured, 1));
+                if (token.IsCancellationRequested) Marshal.WriteInt32(cancelPtr, 1);
+            }
+            activeToken = token;
+            activeMinimum = minimumDamage;
+            fault = null;
+            var request = new CatalogEvalRequest
+            {
+                Size = (uint)Marshal.SizeOf<CatalogEvalRequest>(),
+                Abi = AbiVersion,
+                ActionCount = count,
+                PressureEffect = pressureEffect,
+                Cheering = cheering,
+                Damage = damagePointer,
+                Stat = statPointer,
+                CancelFlag = cancelPtr
+            };
+            catalogUnits.CopyTo(request.CatalogUnits.AsSpan());
+            result.Size = (uint)Marshal.SizeOf<CatalogEvalResult>();
+            int status;
+            try
+            {
+                status = evalCatalog(catalogHandle, workspace, ref request, ref MemoryMarshal.GetReference(panels), count, ref result);
+            }
+            finally
+            {
+                registration.Dispose();
+                activeToken = default;
+                GC.KeepAlive(this);
+            }
+            fault?.Throw();
+            if (status == StatusCancelled) token.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
+            if (status == StatusCapacity) return false;
+            if (status != 0 || result.Status != 0 || result.Abi != AbiVersion || result.SamplesExecuted < 1)
+                throw new InvalidDataException("lastnight.kernel_evaluation_incomplete",
+                    new InvalidDataException($"catalog status={status}; result={result.Status}; count={count}"));
+            if (result.FastReplayed != 0) Interlocked.Increment(ref fastReplays);
+            if (result.CallbackCount != 0) Interlocked.Add(ref inlineBoundaryCallbacks, (long)result.CallbackCount);
+            return true;
+        }
+    }
+
     int ResolveDamage(nint _,in Hit hit,out long value)
     {
         long started=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -186,10 +311,18 @@ internal sealed class LastNightNativeKernel : IDisposable
         finally{callbackTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-started;}
     }
 
-    internal void ClearCaches(){lock(gate){statMemo.Clear();statMemo.TrimExcess();damageMemo.Clear();damageMemo.TrimExcess();fault=null;if(prefix!=0){destroyPrefix(prefix);prefix=0;}}}
+    internal void ClearCaches(){lock(gate){statMemo.Clear();statMemo.TrimExcess();damageMemo.Clear();damageMemo.TrimExcess();fault=null;if(prefix!=0){destroyPrefix(prefix);prefix=0;}if(workspace!=0){destroyWorkspace!(workspace);workspace=0;}}}
 
     public void Dispose()
     {
-        lock (gate) { if (disposed) return; disposed = true;statMemo.Clear();damageMemo.Clear();if(prefix!=0){destroyPrefix(prefix);prefix=0;}NativeLibrary.Free(library); }
+        lock (gate)
+        {
+            if (disposed) return; disposed = true;
+            statMemo.Clear(); damageMemo.Clear();
+            if (prefix != 0) { destroyPrefix(prefix); prefix = 0; }
+            if (workspace != 0) { destroyWorkspace!(workspace); workspace = 0; }
+            if (localCancelFlag != 0) { Marshal.FreeHGlobal(localCancelFlag); localCancelFlag = 0; }
+            NativeLibrary.Free(library);
+        }
     }
 }

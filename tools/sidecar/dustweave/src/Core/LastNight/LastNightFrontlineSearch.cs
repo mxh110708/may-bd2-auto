@@ -254,86 +254,330 @@ public sealed partial class LastNightFrontlineSearch(string path)
         })));
     }
 
+    // Pre-indexed read-only account lookup shared across all parents in one
+    // search slice. Eliminates repeated LINQ filtering/sorting of thousands of
+    // items and deep loadout cloning while preserving exact neighbor order.
+    internal sealed class NeighborContext
+    {
+        internal readonly LastNightCostume[] SortedCostumes;
+        internal readonly Dictionary<long, LastNightEquipment> GearById;
+        internal readonly Dictionary<long, long> OwnerByCostume;
+        internal readonly Dictionary<long, int> CharRank;
+        internal readonly long[] SortedChars;
+        readonly LastNightEquipment[][] sortedEquipBySlot = new LastNightEquipment[LastNightInputs.EquipmentSlots][];
+        readonly long[][][] allowedByCharSlot;
+
+        internal NeighborContext(LastNightInputs inputs)
+        {
+            SortedCostumes = inputs.Costumes.OrderBy(c => c.Id).ToArray();
+            GearById = new Dictionary<long, LastNightEquipment>(inputs.Equipment.Length);
+            var bySlot = new List<LastNightEquipment>[LastNightInputs.EquipmentSlots];
+            for (int s = 0; s < LastNightInputs.EquipmentSlots; s++) bySlot[s] = [];
+            foreach (var eq in inputs.Equipment)
+            {
+                GearById.Add(eq.Id, eq);
+                bySlot[eq.Slot].Add(eq);
+            }
+            for (int s = 0; s < LastNightInputs.EquipmentSlots; s++)
+            {
+                bySlot[s].Sort((a, b) => a.Id.CompareTo(b.Id));
+                sortedEquipBySlot[s] = bySlot[s].ToArray();
+            }
+            OwnerByCostume = new Dictionary<long, long>(inputs.Costumes.Length);
+            foreach (var c in inputs.Costumes) OwnerByCostume.Add(c.Id, c.Character);
+            SortedChars = inputs.Characters.Select(c => c.Id).Order().ToArray();
+            CharRank = new Dictionary<long, int>(SortedChars.Length);
+            for (int i = 0; i < SortedChars.Length; i++) CharRank.Add(SortedChars[i], i);
+            allowedByCharSlot = new long[SortedChars.Length][][];
+        }
+
+        internal long[] GetAllowed(long character, int slot)
+        {
+            int rank = CharRank[character];
+            var perChar = allowedByCharSlot[rank];
+            if (perChar == null)
+            {
+                perChar = new long[LastNightInputs.EquipmentSlots][];
+                allowedByCharSlot[rank] = perChar;
+            }
+            var cached = perChar[slot];
+            if (cached != null) return cached;
+            var slotItems = sortedEquipBySlot[slot];
+            var list = new List<long>(slotItems.Length + 1) { 0L };
+            for (int i = 0; i < slotItems.Length; i++)
+            {
+                if (slotItems[i].Allows(character)) list.Add(slotItems[i].Id);
+            }
+            cached = list.ToArray();
+            perChar[slot] = cached;
+            return cached;
+        }
+    }
+
+    static LastNightPlan CloneWithFighters(LastNightPlan parent, long[] fighters, bool copyOnWrite) =>
+        copyOnWrite ? new LastNightPlan(fighters, parent.Loadouts) : parent.Copy() with { Fighters = fighters };
+
+    static LastNightPlan MoveEquipment(LastNightPlan parent, int charIdx, int donorIdx, int slot, long item, long donorItem, bool copyOnWrite)
+    {
+        if (copyOnWrite)
+        {
+            var loads = (LastNightLoadout[])parent.Loadouts.Clone();
+            if (donorIdx >= 0)
+            {
+                var deq = (long[])loads[donorIdx].Equipment.Clone();
+                deq[slot] = donorItem;
+                loads[donorIdx] = loads[donorIdx] with { Equipment = deq };
+            }
+            var eq = (long[])loads[charIdx].Equipment.Clone();
+            eq[slot] = item;
+            loads[charIdx] = loads[charIdx] with { Equipment = eq };
+            return new LastNightPlan(parent.Fighters, loads);
+        }
+        var plan = parent.Copy();
+        if (donorIdx >= 0) plan.Loadouts[donorIdx].Equipment[slot] = donorItem;
+        plan.Loadouts[charIdx].Equipment[slot] = item;
+        return plan;
+    }
+
+    static long[] MoveElement(long[] source, int from, int to)
+    {
+        int n = source.Length;
+        var dest = new long[n];
+        long moved = source[from];
+        if (from < to)
+        {
+            if (from > 0) Array.Copy(source, 0, dest, 0, from);
+            Array.Copy(source, from + 1, dest, from, to - from);
+            dest[to] = moved;
+            if (to + 1 < n) Array.Copy(source, to + 1, dest, to + 1, n - to - 1);
+        }
+        else
+        {
+            if (to > 0) Array.Copy(source, 0, dest, 0, to);
+            dest[to] = moved;
+            Array.Copy(source, to, dest, to + 1, from - to);
+            if (from + 1 < n) Array.Copy(source, from + 1, dest, from + 1, n - from - 1);
+        }
+        return dest;
+    }
+
+    static long[] InsertElement(long[] source, int slot, long value)
+    {
+        var dest = new long[source.Length + 1];
+        if (slot > 0) Array.Copy(source, 0, dest, 0, slot);
+        dest[slot] = value;
+        if (slot < source.Length) Array.Copy(source, slot, dest, slot + 1, source.Length - slot);
+        return dest;
+    }
+
+    static long[] RemoveElement(long[] source, int slot)
+    {
+        var dest = new long[source.Length - 1];
+        if (slot > 0) Array.Copy(source, 0, dest, 0, slot);
+        if (slot + 1 < source.Length) Array.Copy(source, slot + 1, dest, slot, source.Length - slot - 1);
+        return dest;
+    }
+
+    static (Dictionary<long, int> LoadoutByChar, Dictionary<long, int>[] DonorBySlot, long[] FrontChars) IndexParent(NeighborContext ctx, LastNightPlan parent)
+    {
+        var loadoutByChar = new Dictionary<long, int>(parent.Loadouts.Length);
+        var donorBySlot = new Dictionary<long, int>[LastNightInputs.EquipmentSlots];
+        for (int s = 0; s < LastNightInputs.EquipmentSlots; s++) donorBySlot[s] = new Dictionary<long, int>();
+        for (int i = 0; i < parent.Loadouts.Length; i++)
+        {
+            var load = parent.Loadouts[i];
+            loadoutByChar.Add(load.Character, i);
+            var eq = load.Equipment;
+            for (int s = 0; s < LastNightInputs.EquipmentSlots; s++)
+                if (eq[s] != 0) donorBySlot[s][eq[s]] = i;
+        }
+        var frontSet = new HashSet<long>();
+        foreach (long cid in parent.Fighters)
+            if (ctx.OwnerByCostume.TryGetValue(cid, out long ch)) frontSet.Add(ch);
+        var frontChars = frontSet.ToArray();
+        Array.Sort(frontChars);
+        return (loadoutByChar, donorBySlot, frontChars);
+    }
+
     // New runs give order, composition and EVERY frontline equipment slot an
     // opportunity within one short slice. Previously thousands of costume
     // replacements delayed the first equipment candidate for many minutes.
     // The schedule version preserves older checkpoint cursor interpretation.
-    static IEnumerable<LastNightPlan> BalancedNeighbors(LastNightInputs inputs, LastNightPlan parent, int skip, CancellationToken token)
+    static IEnumerable<LastNightPlan> BalancedNeighbors(LastNightInputs inputs, LastNightPlan parent, int skip, CancellationToken token) =>
+        BalancedNeighborsFast(inputs, new NeighborContext(inputs), parent, skip, copyOnWrite: false, token);
+
+    struct EquipStream
     {
-        int index=0;
-        var order = parent.Fighters; var used = order.ToHashSet();
-        var gear = inputs.Equipment.ToDictionary(e => e.Id);
-        IEnumerable<LastNightPlan> Orders()
-        {
-            for(int from=0;from<order.Length;from++)for(int to=0;to<order.Length;to++)
-            {
-                if(from==to)continue; token.ThrowIfCancellationRequested();
-                if(index<skip){yield return null!;continue;}
-                var moved=order.ToList();long id=moved[from];moved.RemoveAt(from);moved.Insert(to,id);
-                yield return parent.Copy() with { Fighters=moved.ToArray() };
-            }
-        }
-        IEnumerable<LastNightPlan> Costumes()
-        {
-            foreach(var costume in inputs.Costumes.OrderBy(c=>c.Id).Where(c=>!used.Contains(c.Id)))
-            {
-                for(int slot=0;slot<order.Length;slot++)
-                {
-                    token.ThrowIfCancellationRequested();if(index<skip){yield return null!;continue;}var changed=order.ToArray();changed[slot]=costume.Id;
-                    yield return parent.Copy() with { Fighters=changed };
-                }
-                if(order.Length<inputs.MaxFighters)for(int slot=0;slot<=order.Length;slot++)
-                {
-                    token.ThrowIfCancellationRequested();if(index<skip){yield return null!;continue;}var changed=order.ToList();changed.Insert(slot,costume.Id);
-                    yield return parent.Copy() with { Fighters=changed.ToArray() };
-                }
-            }
-        }
-        IEnumerable<LastNightPlan> Removals()
-        {
-            if(order.Length>1)for(int slot=0;slot<order.Length;slot++)
-                yield return index<skip?null!:parent.Copy() with { Fighters=order.Where((_,i)=>i!=slot).ToArray() };
-        }
-        IEnumerable<LastNightPlan> Equipment(long character,int slot)
-        {
-            long old=parent.Loadouts.Single(l=>l.Character==character).Equipment[slot];
-            foreach(long item in inputs.Equipment.Where(e=>e.Slot==slot&&e.Allows(character)).Select(e=>e.Id).Order().Prepend(0))
-            {
-                token.ThrowIfCancellationRequested();if(item==old)continue;
-                var donor=item==0?null:parent.Loadouts.SingleOrDefault(l=>l.Equipment[slot]==item);
-                long replacement=donor!=null&&old!=0&&gear[old].Allows(donor.Character)?old:0;
-                LastNightPlan Move(long donorItem)
-                {
-                    var plan=parent.Copy();if(donor!=null)plan.Loadouts.Single(l=>l.Character==donor.Character).Equipment[slot]=donorItem;
-                    plan.Loadouts.Single(l=>l.Character==character).Equipment[slot]=item;return plan;
-                }
-                yield return index<skip?null!:Move(replacement);
-                if(donor!=null&&replacement!=0)yield return index<skip?null!:Move(0);
-            }
-        }
-        var sources=new List<IEnumerator<LastNightPlan>>{Orders().GetEnumerator(),Costumes().GetEnumerator(),Removals().GetEnumerator()};
-        foreach(long character in inputs.Costumes.Where(c=>used.Contains(c.Id)).Select(c=>c.Character).Distinct().Order())
-            for(int slot=0;slot<5;slot++)sources.Add(Equipment(character,slot).GetEnumerator());
-        var active=sources.ToList();
-        try
-        {
-            while(active.Count>0)
-                for(int i=0;i<active.Count;)
-                {
-                    token.ThrowIfCancellationRequested();var source=active[i];
-                    if(!source.MoveNext()){active.RemoveAt(i);continue;}
-                    i++;if(index++>=skip)yield return source.Current;
-                }
-        }
-        finally{foreach(var source in sources)source.Dispose();}
+        public int CharIdx, Slot, ItemCursor;
+        public long OldItem;
+        public long[] Allowed;
+        public Dictionary<long, int> Donors;
+        public bool PendingZero;
+        public int PendingDonorIdx;
+        public long PendingItem;
     }
 
-    static IEnumerable<LastNightPlan> Neighbors(LastNightInputs inputs, LastNightPlan parent, int skip, CancellationToken token)
+    internal static IEnumerable<LastNightPlan> BalancedNeighborsFast(LastNightInputs inputs, NeighborContext ctx, LastNightPlan parent, int skip, bool copyOnWrite, CancellationToken token)
+    {
+        int index = 0;
+        var order = parent.Fighters;
+        int n = order.Length;
+        var used = new HashSet<long>(order);
+        var (loadoutByChar, donorBySlot, frontChars) = IndexParent(ctx, parent);
+        var unusedCostumes = new List<long>(ctx.SortedCostumes.Length);
+        for (int i = 0; i < ctx.SortedCostumes.Length; i++)
+            if (!used.Contains(ctx.SortedCostumes[i].Id)) unusedCostumes.Add(ctx.SortedCostumes[i].Id);
+
+        // Source IDs: 0 = Orders, 1 = Costumes, 2 = Removals, 3+ = Equipment(c, slot).
+        int equipCount = frontChars.Length * LastNightInputs.EquipmentSlots;
+        var equips = new EquipStream[equipCount];
+        int eIdx = 0;
+        for (int c = 0; c < frontChars.Length; c++)
+        {
+            long ch = frontChars[c];
+            int charIdx = loadoutByChar[ch];
+            var eq = parent.Loadouts[charIdx].Equipment;
+            for (int slot = 0; slot < LastNightInputs.EquipmentSlots; slot++)
+            {
+                equips[eIdx++] = new EquipStream
+                {
+                    CharIdx = charIdx,
+                    Slot = slot,
+                    OldItem = eq[slot],
+                    Allowed = ctx.GetAllowed(ch, slot),
+                    Donors = donorBySlot[slot]
+                };
+            }
+        }
+
+        int totalSources = 3 + equipCount;
+        var active = new int[totalSources];
+        for (int i = 0; i < totalSources; i++) active[i] = i;
+        int activeCount = totalSources;
+
+        // Orders cursor state
+        int ordFrom = 0, ordTo = 0;
+        // Costumes cursor state (phase 0 = replace 0..n-1, phase 1 = insert 0..n)
+        int cosIdx = 0, cosPhase = 0, cosSlot = 0;
+        bool canInsert = n < inputs.MaxFighters;
+        // Removals cursor state
+        int remSlot = n > 1 ? 0 : n;
+
+        while (activeCount > 0)
+        {
+            for (int a = 0; a < activeCount;)
+            {
+                token.ThrowIfCancellationRequested();
+                int src = active[a];
+                bool produced = false;
+                LastNightPlan? plan = null;
+                bool emit = index >= skip;
+
+                if (src == 0)
+                {
+                    while (ordFrom < n)
+                    {
+                        if (ordFrom != ordTo)
+                        {
+                            if (emit) plan = CloneWithFighters(parent, MoveElement(order, ordFrom, ordTo), copyOnWrite);
+                            produced = true;
+                            if (++ordTo >= n) { ordTo = 0; ordFrom++; }
+                            break;
+                        }
+                        if (++ordTo >= n) { ordTo = 0; ordFrom++; }
+                    }
+                }
+                else if (src == 1)
+                {
+                    if (cosIdx < unusedCostumes.Count)
+                    {
+                        long cid = unusedCostumes[cosIdx];
+                        if (cosPhase == 0)
+                        {
+                            if (emit)
+                            {
+                                var changed = (long[])order.Clone();
+                                changed[cosSlot] = cid;
+                                plan = CloneWithFighters(parent, changed, copyOnWrite);
+                            }
+                            produced = true;
+                            if (++cosSlot >= n)
+                            {
+                                cosSlot = 0;
+                                if (canInsert) cosPhase = 1; else cosIdx++;
+                            }
+                        }
+                        else
+                        {
+                            if (emit) plan = CloneWithFighters(parent, InsertElement(order, cosSlot, cid), copyOnWrite);
+                            produced = true;
+                            if (++cosSlot > n) { cosSlot = 0; cosPhase = 0; cosIdx++; }
+                        }
+                    }
+                }
+                else if (src == 2)
+                {
+                    if (remSlot < n)
+                    {
+                        if (emit) plan = CloneWithFighters(parent, RemoveElement(order, remSlot), copyOnWrite);
+                        produced = true;
+                        remSlot++;
+                    }
+                }
+                else
+                {
+                    int esIdx = src - 3;
+                    var es = equips[esIdx];
+                    if (es.PendingZero)
+                    {
+                        es.PendingZero = false;
+                        if (emit) plan = MoveEquipment(parent, es.CharIdx, es.PendingDonorIdx, es.Slot, es.PendingItem, 0, copyOnWrite);
+                        produced = true;
+                    }
+                    else
+                    {
+                        var allowed = es.Allowed;
+                        while (es.ItemCursor < allowed.Length)
+                        {
+                            long item = allowed[es.ItemCursor++];
+                            if (item == es.OldItem) continue;
+                            int donorIdx = item == 0 ? -1 : (es.Donors.TryGetValue(item, out int di) ? di : -1);
+                            long replacement = donorIdx >= 0 && es.OldItem != 0 && ctx.GearById[es.OldItem].Allows(parent.Loadouts[donorIdx].Character) ? es.OldItem : 0;
+                            if (donorIdx >= 0 && replacement != 0)
+                            {
+                                es.PendingZero = true;
+                                es.PendingDonorIdx = donorIdx;
+                                es.PendingItem = item;
+                            }
+                            if (emit) plan = MoveEquipment(parent, es.CharIdx, donorIdx, es.Slot, item, replacement, copyOnWrite);
+                            produced = true;
+                            break;
+                        }
+                    }
+                    equips[esIdx] = es;
+                }
+
+                if (!produced)
+                {
+                    activeCount--;
+                    if (a < activeCount) Array.Copy(active, a + 1, active, a, activeCount - a);
+                    continue;
+                }
+                a++;
+                if (index++ >= skip) yield return plan!;
+            }
+        }
+    }
+
+    static IEnumerable<LastNightPlan> Neighbors(LastNightInputs inputs, LastNightPlan parent, int skip, CancellationToken token) =>
+        NeighborsFast(inputs, new NeighborContext(inputs), parent, skip, copyOnWrite: false, token);
+
+    internal static IEnumerable<LastNightPlan> NeighborsFast(LastNightInputs inputs, NeighborContext ctx, LastNightPlan parent, int skip, bool copyOnWrite, CancellationToken token)
     {
         int cursor = 0;
         bool Next() { token.ThrowIfCancellationRequested(); return cursor++ >= skip; }
         long[] order = parent.Fighters;
-        var used = order.ToHashSet();
+        var used = new HashSet<long>(order);
         // Insertion moves can move a buffer before several attackers in one
         // step. Adjacent swaps alone make that ordinary improvement too costly.
         for (int from = 0; from < order.Length; from++)
@@ -341,61 +585,58 @@ public sealed partial class LastNightFrontlineSearch(string path)
         {
             if (from == to) continue;
             if (!Next()) continue;
-            var moved = order.ToList(); long id = moved[from]; moved.RemoveAt(from); moved.Insert(to, id);
-            yield return parent.Copy() with { Fighters = moved.ToArray() };
+            yield return CloneWithFighters(parent, MoveElement(order, from, to), copyOnWrite);
         }
-        foreach (var costume in inputs.Costumes.OrderBy(c => c.Id))
+        foreach (var costume in ctx.SortedCostumes)
         {
             token.ThrowIfCancellationRequested();
             if (used.Contains(costume.Id)) continue;
             for (int slot = 0; slot < order.Length; slot++)
             {
                 if (!Next()) continue;
-                var changed = order.ToArray(); changed[slot] = costume.Id;
-                yield return parent.Copy() with { Fighters = changed };
+                var changed = (long[])order.Clone(); changed[slot] = costume.Id;
+                yield return CloneWithFighters(parent, changed, copyOnWrite);
             }
             if (order.Length < inputs.MaxFighters)
                 for (int slot = 0; slot <= order.Length; slot++)
                 {
                     if (!Next()) continue;
-                    var changed = order.ToList(); changed.Insert(slot, costume.Id);
-                    yield return parent.Copy() with { Fighters = changed.ToArray() };
+                    yield return CloneWithFighters(parent, InsertElement(order, slot, costume.Id), copyOnWrite);
                 }
         }
         if (order.Length > 1)
             for (int slot = 0; slot < order.Length; slot++)
             {
                 if (!Next()) continue;
-                yield return parent.Copy() with { Fighters = order.Where((_, index) => index != slot).ToArray() };
+                yield return CloneWithFighters(parent, RemoveElement(order, slot), copyOnWrite);
             }
-        var front = inputs.Costumes.Where(c => used.Contains(c.Id)).Select(c => c.Character).Distinct().Order();
-        var items = inputs.Equipment.ToDictionary(e => e.Id);
-        foreach (long character in front)
-        for (int slot = 0; slot < LastNightInputs.EquipmentSlots; slot++)
+        var (loadoutByChar, donorBySlot, frontChars) = IndexParent(ctx, parent);
+        for (int c = 0; c < frontChars.Length; c++)
         {
-            long old = parent.Loadouts.Single(l => l.Character == character).Equipment[slot];
-            foreach (long item in inputs.Equipment.Where(e => e.Slot == slot && e.Allows(character)).Select(e => e.Id).Order().Prepend(0))
+            long character = frontChars[c];
+            int charIdx = loadoutByChar[character];
+            for (int slot = 0; slot < LastNightInputs.EquipmentSlots; slot++)
             {
-                token.ThrowIfCancellationRequested();
-                if (item == old) continue;
-                // The whole character changes loadout, never an individual
-                // costume. Transfer equipment physically, with a legal swap
-                // when possible, rather than duplicating a donor's item.
-                var donor = item == 0 ? null : parent.Loadouts.SingleOrDefault(l => l.Equipment[slot] == item);
-                long replacement = donor != null && old != 0 && items[old].Allows(donor.Character) ? old : 0;
-                LastNightPlan Move(long donorItem)
+                long old = parent.Loadouts[charIdx].Equipment[slot];
+                var donors = donorBySlot[slot];
+                var allowed = ctx.GetAllowed(character, slot);
+                for (int k = 0; k < allowed.Length; k++)
                 {
-                    var plan = parent.Copy();
-                    if (donor != null) plan.Loadouts.Single(l => l.Character == donor.Character).Equipment[slot] = donorItem;
-                    plan.Loadouts.Single(l => l.Character == character).Equipment[slot] = item;
-                    return plan;
-                }
-                if (Next()) yield return Move(replacement);
-                // Sometimes leaving the donor empty is better than swapping
-                // (HP thresholds, buff conditions). Include that legal choice.
-                if (donor != null && replacement != 0)
-                {
-                    if (Next()) yield return Move(0);
+                    long item = allowed[k];
+                    token.ThrowIfCancellationRequested();
+                    if (item == old) continue;
+                    // The whole character changes loadout, never an individual
+                    // costume. Transfer equipment physically, with a legal swap
+                    // when possible, rather than duplicating a donor's item.
+                    int donorIdx = item == 0 ? -1 : (donors.TryGetValue(item, out int di) ? di : -1);
+                    long replacement = donorIdx >= 0 && old != 0 && ctx.GearById[old].Allows(parent.Loadouts[donorIdx].Character) ? old : 0;
+                    if (Next()) yield return MoveEquipment(parent, charIdx, donorIdx, slot, item, replacement, copyOnWrite);
+                    // Sometimes leaving the donor empty is better than swapping
+                    // (HP thresholds, buff conditions). Include that legal choice.
+                    if (donorIdx >= 0 && replacement != 0)
+                    {
+                        if (Next()) yield return MoveEquipment(parent, charIdx, donorIdx, slot, item, 0, copyOnWrite);
+                    }
                 }
             }
         }

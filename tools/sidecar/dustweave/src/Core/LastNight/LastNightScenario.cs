@@ -85,9 +85,15 @@ internal sealed class LastNightScenario
         if (chain < 0) throw Missing("chain_damage");
     }
 
-    internal LastNightScenarioData Build(IReadOnlyList<LastNightCombatActor> actors, LastNightCombatEnemy enemy)
+    internal LastNightScenarioData Build(IReadOnlyList<LastNightCombatActor> actors, LastNightCombatEnemy enemy) =>
+        BuildCore(actors, enemy, 20, catalogMode: false);
+
+    internal LastNightScenarioData BuildCatalog(IReadOnlyList<LastNightCombatActor> actors, LastNightCombatEnemy enemy) =>
+        BuildCore(actors, enemy, 2047, catalogMode: true);
+
+    LastNightScenarioData BuildCore(IReadOnlyList<LastNightCombatActor> actors, LastNightCombatEnemy enemy, int maxActors, bool catalogMode)
     {
-        if (actors.Count is < 1 or > 20 || actors.Select(a => a.Skill.InventoryId).Distinct().Count() != actors.Count)
+        if (actors.Count < 1 || actors.Count > maxActors || actors.Select(a => a.Skill.InventoryId).Distinct().Count() != actors.Count)
             throw Missing("frontline");
         var effects = new List<Effect>(); var predicates = new List<Condition>(); var predicateIds = new Dictionary<int, int>();
         var costumes = new List<Costume>(); var units = new List<Unit>(); var immuneRows = new List<Immunity>();
@@ -124,7 +130,7 @@ internal sealed class LastNightScenario
                 MainTargetValue = skill.MainTargetValue, Range = skill.Range, RangeCount = skill.RangeCount,
                 Repeat = skill.Repeat, Sp = skill.Sp, Cooldown = skill.Cooldown, EffectOffset = offset, EffectCount = roots.Count });
             var unit = MakeUnit(actor.Character, actor.Unique, actor.Type, actor.Element, actor.ImmuneGroup, actor.Panel);
-            unit.Grid = actorIndex; unit.Sequence = actorIndex + 1; unit.CostumeOffset = actorIndex; unit.CostumeCount = 1;
+            unit.Grid = catalogMode ? -1 : actorIndex; unit.Sequence = actorIndex + 1; unit.CostumeOffset = actorIndex; unit.CostumeCount = 1;
             unit.CurrentCostume = skill.CostumeId; unit.AttackType = skill.AttackType;
             units.Add(unit);
 

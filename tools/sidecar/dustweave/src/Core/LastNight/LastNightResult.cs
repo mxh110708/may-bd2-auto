@@ -10,15 +10,31 @@ public sealed record LastNightBattleEvaluation(int Samples, long MinimumDamage, 
 {
     // Diagnostic only. Old persisted results legitimately have zero here.
     public int KernelRuns { get; init; }
-    public decimal TotalDamage => Actors.Aggregate(0m, (sum, row) => checked(sum + row.TotalDamage));
+    public decimal TotalDamage
+    {
+        get
+        {
+            decimal sum = 0m;
+            for (int i = 0; i < Actors.Length; i++) sum = checked(sum + Actors[i].TotalDamage);
+            return sum;
+        }
+    }
     public decimal MeanDamage => TotalDamage / Samples;
 
     public void Validate(LastNightPlan plan)
     {
         if (Samples is < 1 or > 65536 || MinimumDamage < 0 || MaximumDamage < MinimumDamage ||
-            !Actors.Select(a => a.Costume).SequenceEqual(plan.Fighters) ||
-            Actors.Any(a => a.TotalDamage < 0 || a.TotalDamage != decimal.Truncate(a.TotalDamage)) ||
-            TotalDamage < (decimal)MinimumDamage * Samples || TotalDamage > (decimal)MaximumDamage * Samples)
+            Actors.Length != plan.Fighters.Length)
+            throw new InvalidDataException("lastnight.evaluation_invalid");
+        decimal total = 0m;
+        for (int i = 0; i < Actors.Length; i++)
+        {
+            var a = Actors[i];
+            if (a.Costume != plan.Fighters[i] || a.TotalDamage < 0 || a.TotalDamage != decimal.Truncate(a.TotalDamage))
+                throw new InvalidDataException("lastnight.evaluation_invalid");
+            total = checked(total + a.TotalDamage);
+        }
+        if (total < (decimal)MinimumDamage * Samples || total > (decimal)MaximumDamage * Samples)
             throw new InvalidDataException("lastnight.evaluation_invalid");
     }
 }

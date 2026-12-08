@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Dustweave.Compatibility;
 using Dustweave.LastNight;
 
@@ -20,9 +21,14 @@ public sealed class SidecarSelfCheckTests
 
         var core = typeof(LastNightNativeLibrary).Assembly;
         using var lastNight = Required(core, "Dustweave.lastnight.dll");
-        Assert.Equal(LastNightNativeLibrary.ExpectedSha256, Convert.ToHexString(SHA256.HashData(lastNight)).ToLowerInvariant());
+        const string kernelSha256 = "368272e5d08dae2a9aa50a82c8e273e45eed695ebba1a8d285b36224c6e85d27";
+        Assert.Equal(kernelSha256, LastNightNativeLibrary.ExpectedSha256);
+        Assert.Equal(kernelSha256, Convert.ToHexString(SHA256.HashData(lastNight)).ToLowerInvariant());
         using var highs = Required(core, "Dustweave.highs.dll");
         using var build = Required(core, "Dustweave.lastnight.build.json");
+        using var receipt = JsonDocument.Parse(build);
+        Assert.Equal(kernelSha256, receipt.RootElement.GetProperty("sha256").GetString());
+        Assert.Equal(3, receipt.RootElement.GetProperty("abi").GetInt32());
         using var license = Required(core, "Dustweave.Highs.LICENSE.txt");
 
         AssertHook(typeof(BD2Fishing.Compatibility.HookCompiler).Assembly, "BD2Fishing", result.Fishing);
