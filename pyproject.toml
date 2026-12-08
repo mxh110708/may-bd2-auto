@@ -1,6 +1,6 @@
 [project]
 name = "may-bd2-auto"
-version = "0.6.10"
+version = "0.6.11"
 description = "May BD2 Auto - Brown Dust 2 PC automation tool"
 readme = "README.md"
 requires-python = ">=3.12"
