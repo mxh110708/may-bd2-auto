@@ -51,11 +51,29 @@ public sealed class SoulSession
     }
     public Task StartAsync(bool resume=false,string? expectedPlayer=null,string? evidenceFolder=null)
     {
-        lock(sync){if(Running)throw new InvalidOperationException("Challenge is already running.");pause=false;planning=new();running=Task.Run(()=>Run(resume,expectedPlayer,evidenceFolder));return running;}
+        lock(sync){
+            if(Running)throw new InvalidOperationException("魂之盘已在运行中。");
+            if(!resume){
+                campaign=new();latest=null;decision=null;folder="";player="";
+                decisionPhase="";evaluatedPlans=0;decisionSeconds=0;
+                proposedCandidates=0;candidateTarget=0;searchWorkers=0;
+            }
+            pause=false;planning=new();running=Task.Run(()=>Run(resume,expectedPlayer,evidenceFolder));return running;
+        }
     }
     public void Pause(){lock(sync){pause=true;planning?.Cancel();}if(Running)Report("pausing");}
     public async Task StopAsync(){Pause();var task=running;if(task is not null)await task;}
     public static void PrepareOffline(string root,string client,string output,string? package=null){SoulAssets.Prepare(root,client);SoulAssets.PrepareCurrentTablesAsync(package??AppContext.BaseDirectory,CancellationToken.None).GetAwaiter().GetResult();SoulHookCompiler.Prepare(output).GetAwaiter().GetResult();}
+    internal static (string Folder,SoulCampaign Campaign) ReadRun(string accountRoot,string pointer,bool resume,string? evidenceFolder)
+    {
+        string runFolder=resume&&File.Exists(pointer)
+            ?JsonNode.Parse(File.ReadAllText(pointer))!["folder"]!.GetValue<string>()
+            :evidenceFolder is null?Path.Combine(accountRoot,DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")):Path.GetFullPath(evidenceFolder);
+        if(resume&&evidenceFolder is not null&&!Path.GetFullPath(runFolder).Equals(Path.GetFullPath(evidenceFolder),StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("续跑记录所在的目录与保存的挑战目录不一致。");
+        string path=Path.Combine(runFolder,"campaign.json");
+        return (runFolder,resume&&File.Exists(path)?JsonSerializer.Deserialize<SoulCampaign>(File.ReadAllText(path))!:new());
+    }
     async Task Run(bool resume,string? expectedPlayer,string? evidenceFolder)
     {
         IDisposable? lease=null;
@@ -64,7 +82,8 @@ public sealed class SoulSession
         {
             lease=DailyToolControl.Acquire(root);
             timer.Restart();Report("connecting");
-            await host.PrepareAccessAsync(m=>Report("connecting",m),planning!.Token);
+            planning!.Token.ThrowIfCancellationRequested();
+            await host.PrepareAccessAsync(m=>Report("connecting",m),planning.Token);
             game=host.Find()??throw new InvalidOperationException("请先打开游戏。 / Open the game first.");
             await host.ConnectAsync(game,m=>Report("connecting",m),planning.Token);
             identity=await DailyGamePreparation.WaitForIdentityAsync(host,game,null,m=>Report("connecting",m),planning.Token,root);
@@ -74,12 +93,8 @@ public sealed class SoulSession
             string accountRoot=Path.Combine(root,"tools","soul","runs",account);
             Directory.CreateDirectory(accountRoot);
             string pointer=Path.Combine(root,"tools","soul",account+".json");Directory.CreateDirectory(Path.GetDirectoryName(pointer)!);
-            if(resume&&File.Exists(pointer))folder=JsonNode.Parse(File.ReadAllText(pointer))!["folder"]!.GetValue<string>();
-            else folder=evidenceFolder is null?Path.Combine(accountRoot,DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")):Path.GetFullPath(evidenceFolder);
-            if(resume&&evidenceFolder is not null&&!Path.GetFullPath(folder).Equals(Path.GetFullPath(evidenceFolder),StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Resume evidence folder differs from the saved challenge.");
+            (folder,campaign)=ReadRun(accountRoot,pointer,resume,evidenceFolder);
             Directory.CreateDirectory(folder);
-            if(resume&&File.Exists(Path.Combine(folder,"campaign.json")))campaign=JsonSerializer.Deserialize<SoulCampaign>(File.ReadAllText(Path.Combine(folder,"campaign.json")))!;
-            else campaign=new();
             if(campaign.Dungeons.Length>0&&(campaign.AccountKey!=account||campaign.PlayerKey!=identity.PlayerKey))throw new InvalidDataException("Saved challenge belongs to another account.");
             File.WriteAllText(pointer,JsonSerializer.Serialize(new{folder}));
             if(campaign.Status=="defeated"){campaign.RetryDefeatedDungeon();campaign.Save(folder);}

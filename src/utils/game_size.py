@@ -150,9 +150,14 @@ class SavedSizeWatch:
 
 
 def supported(width: int, height: int) -> bool:
-    return any(
-        abs(int(width) - w) <= TOLERANCE and abs(int(height) - h) <= TOLERANCE
-        for w, h in SUPPORTED_SIZES
+    return matching_supported_size(width, height) is not None
+
+
+def matching_supported_size(width: int, height: int) -> tuple[int, int] | None:
+    return next(
+        ((w, h) for w, h in SUPPORTED_SIZES
+         if abs(int(width) - w) <= TOLERANCE and abs(int(height) - h) <= TOLERANCE),
+        None,
     )
 
 

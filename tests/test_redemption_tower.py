@@ -15,6 +15,7 @@ import numpy as np
 from src.tasks.DoomBookTask import card_cover_match, playing_mark_slot
 from src.tasks.RedemptionTowerTask import (
     BATTLE_BUTTON_POINT,
+    CLICK_UP_POINT,
     LEVEL_BADGE_ROI,
     LEVEL_FIRST_TICK_Y,
     LEVEL_ROW_LABEL_DY,
@@ -119,6 +120,16 @@ class MarkerTest(unittest.TestCase):
         self.assertIsNone(find_castle_marker(load("field_spawn_2k.jpg")))
         self.assertIsNone(find_castle_marker(load("castle_page_2k.jpg")))
 
+    def test_currency_hud_masks_the_same_swords_that_match_below_it(self):
+        altar = load("field_altar_marker_2k.jpg")
+        field = np.zeros_like(altar)
+        swords = altar[139:199, 940:1000]
+        field[220:280, 965:1025] = swords
+        self.assertIsNotNone(find_castle_marker(field))
+        field[:] = 0
+        field[48:108, 965:1025] = swords
+        self.assertIsNone(find_castle_marker(field))
+
 
 class LevelTickTest(unittest.TestCase):
     """Leo 2026-10-21: no ✓ on the left = not played this season: leave."""
@@ -206,6 +217,23 @@ class WalkTest(unittest.TestCase):
         self.assertTrue(task._walk_up())
         task = self.task(["field", "field", "fade", "page"])
         self.assertTrue(task._click_up())
+
+    def test_marker_close_to_currency_hud_uses_walk_point_until_it_is_safe(self):
+        task = self.task(["field"])
+        task._wait_for = mock.Mock(side_effect=[False, True])
+        with mock.patch(f"{MODULE}.find_castle_marker", side_effect=[(995, 149), (995, 160)]):
+            self.assertTrue(task._click_up())
+        self.assertEqual([call.args for call in task._click_reference.call_args_list], [CLICK_UP_POINT, (995, 160)])
+
+    def test_walk_dismisses_popup_once_and_resumes_when_field_returns(self):
+        task = self.task(["popup"])
+        task._wait_for = mock.Mock(side_effect=[False, True, True])
+        task.tap_escape = mock.Mock()
+        task.capture_frame = mock.Mock(side_effect=["popup", "popup", "field"])
+        with mock.patch(f"{MODULE}.find_castle_marker", return_value=(995, 160)):
+            self.assertTrue(task._click_up())
+        task.tap_escape.assert_called_once()
+        task._click_reference.assert_called_once_with(995, 160, after_sleep=0.3)
 
     def test_on_the_circle_steps_down_and_walks_up_again(self):
         task = self.task(["field"])

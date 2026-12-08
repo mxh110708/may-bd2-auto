@@ -6,12 +6,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>MayBD2Sidecar</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
     <Version>0.1.0</Version>
     <Version Condition="'$(MayBD2SidecarVersion)' != ''">$(MayBD2SidecarVersion)</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="../dustweave/assets/flows/*.json" Link="flows/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../dustweave/src/Core/Dustweave.Core.csproj" Aliases="global,dailyCore" />
     <ProjectReference Include="../dustweave/src/Soul/Dustweave.Soul.csproj" />
     <ProjectReference Include="../dustweave/src/Fishing/core/Dustweave.Fishing.Core.csproj" />

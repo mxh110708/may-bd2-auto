@@ -90,12 +90,12 @@ public sealed class SidecarServer(
                 Task[] stops =
                 [
                     Task.Run(StopControllerAsync),
-                    Task.Run(() => StopFeatureAsync("末日配装", lastnight.StopAsync)),
-                    Task.Run(() => StopFeatureAsync("自动钓鱼", fishing.StopAsync)),
-                    Task.Run(() => StopFeatureAsync("领地助手", territory.StopAsync)),
-                    Task.Run(() => StopFeatureAsync("领地保卫战", territoryDefense.StopAsync)),
-                    Task.Run(() => StopFeatureAsync("技能练习", () => practice?.StopAsync() ?? Task.CompletedTask)),
-                    Task.Run(() => StopFeatureAsync("领地布局", () => layout?.StopAsync() ?? Task.CompletedTask)),
+                    Task.Run(() => StopFeatureAsync("lastnight", lastnight.StopAsync)),
+                    Task.Run(() => StopFeatureAsync("fishing", fishing.StopAsync)),
+                    Task.Run(() => StopFeatureAsync("territory", territory.StopAsync)),
+                    Task.Run(() => StopFeatureAsync("territorydefense", territoryDefense.StopAsync)),
+                    Task.Run(() => StopFeatureAsync("practice", () => practice?.StopAsync() ?? Task.CompletedTask)),
+                    Task.Run(() => StopFeatureAsync("territory.layout", () => layout?.StopAsync() ?? Task.CompletedTask)),
                     runObserver
                 ];
                 await Task.WhenAll(stops.Concat(featureObservers.Values)).WaitAsync(stopTimeout);
@@ -405,7 +405,7 @@ public sealed class SidecarServer(
         _ => name
     };
 
-    private async Task StopFeatureAsync(string name, Func<Task> stop)
+    private async Task StopFeatureAsync(string feature, Func<Task> stop)
     {
         try { await stop(); }
         catch (Exception error)
@@ -413,7 +413,7 @@ public sealed class SidecarServer(
             lock (outputLock)
             {
                 if (eventsOpen)
-                    Log("warn", $"「{name}」停止失败。{error.Message}");
+                    Log("warn", $"「{FeatureLabel(feature)}」停止失败。{error.Message}", feature);
             }
         }
     }
@@ -447,8 +447,8 @@ public sealed class SidecarServer(
             {
                 if (eventsOpen)
                 {
-                    Send(new { type = "error", code = "soul_run_failed", message = error.Message });
-                    Log("error", error.Message);
+                    Send(new { type = "error", code = "soul_run_failed", message = error.Message, feature = "soul" });
+                    Log("error", error.Message, feature: "soul");
                 }
             }
         }
@@ -473,7 +473,7 @@ public sealed class SidecarServer(
             lock (outputLock)
             {
                 if (eventsOpen)
-                    Log("warn", $"Soul shutdown failed. {error.Message}");
+                    Log("warn", $"魂之盘停止失败。{error.Message}", feature: "soul");
             }
         }
     }
@@ -486,8 +486,8 @@ public sealed class SidecarServer(
                 return;
 
             Send(new { type = "soul.status", status, running = soul.Running });
-            if (status.State != lastStatus?.State ||
-                (status.Message != lastStatus?.Message && !string.IsNullOrWhiteSpace(status.Message)))
+            if (!string.IsNullOrWhiteSpace(status.Message) &&
+                (status.State != lastStatus?.State || status.Message != lastStatus?.Message))
             {
                 string level = status.State switch
                 {
@@ -495,7 +495,7 @@ public sealed class SidecarServer(
                     "defeated" or "lost" or "reconnecting" or "retrying" => "warn",
                     _ => "info"
                 };
-                Log(level, string.IsNullOrWhiteSpace(status.Message) ? status.State : status.Message);
+                Log(level, status.Message, feature: "soul");
             }
             lastStatus = status;
         }
@@ -508,7 +508,7 @@ public sealed class SidecarServer(
 
     private void SendError(string? id, string code, string message) => Send(new { type = "error", id, code, message });
 
-    private void Log(string level, string message) => Send(new { type = "log", level, message });
+    private void Log(string level, string message, string? feature = null) => Send(new { type = "log", level, message, feature });
 
     private void Send<T>(T value)
     {

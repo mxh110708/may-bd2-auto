@@ -1564,13 +1564,18 @@ class Select(Button):
         from qfluentwidgets import Action, RoundMenu
 
         menu = RoundMenu(parent=self)
+        metrics = self.fontMetrics()
+        widest = max((metrics.horizontalAdvance(text) for text, _ in self._items), default=0)
         for index, (text, _data) in enumerate(self._items):
             action = Action(text, menu)
             action.setCheckable(True)
             action.setChecked(index == self._index)
             action.triggered.connect(lambda _on=False, i=index: self.setCurrentIndex(i))
             menu.addAction(action)
-        menu.setMinimumWidth(self.width())
+        target_width = max(self.width(), widest + 56, 120)
+        menu.view.setMinimumWidth(target_width)
+        menu.view.setFixedWidth(target_width)
+        menu.adjustSize()
         menu.exec(self.mapToGlobal(QPoint(0, self.height() + 4)))
 
 

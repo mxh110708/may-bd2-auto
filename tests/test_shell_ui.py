@@ -1249,19 +1249,19 @@ class StartGoesHomeTest(unittest.TestCase):
         shell = SimpleNamespace(window=window, pages=pages, navigate=shown.append)
         return shell, shown
 
-    def test_talos_page_goes_home(self):
+    def test_talos_page_goes_overview(self):
         from src.ui.shell.install import Shell
 
         shell, shown = self.shell("talos")
         Shell._after_start(shell)
-        self.assertEqual(["home"], shown)
+        self.assertEqual(["overview"], shown)
 
-    def test_other_pages_go_home(self):
+    def test_other_pages_go_overview(self):
         from src.ui.shell.install import Shell
 
         shell, shown = self.shell("map")
         Shell._after_start(shell)
-        self.assertEqual(["home"], shown)
+        self.assertEqual(["overview"], shown)
 
 
 class SidebarHomeLeavesSummaryTest(unittest.TestCase):

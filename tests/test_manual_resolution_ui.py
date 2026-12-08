@@ -138,6 +138,16 @@ class _FakeBackend:
 
 
 class ManualResolutionTest(unittest.TestCase):
+    def test_resize_uses_physical_pixels_and_restores_thread_dpi_context(self):
+        backend = _FakeBackend(rect=(100, 100, 1636, 964), monitor_area=(0, 0, 2560, 1600))
+        set_context = Mock(side_effect=[1234, 1])
+        with patch("src.ui.manual_resolution.ctypes.windll.user32.SetThreadDpiAwarenessContext", set_context):
+            result = resize_game_window(None, (1920, 1080), hwnd=101, backend=backend)
+        self.assertTrue(result.changed)
+        self.assertEqual(backend.client_size, (1920, 1080))
+        self.assertEqual(set_context.call_args_list[0].args[0].value, (1 << 64) - 4)
+        self.assertEqual(set_context.call_args_list[1].args, (1234,))
+
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])

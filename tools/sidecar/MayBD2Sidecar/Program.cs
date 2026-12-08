@@ -78,7 +78,7 @@ internal static class Program
             case "--serve":
                 var protocolOutput = Console.Out;
                 // The vendored session writes plain-text diagnostics via Console.WriteLine.
-                Console.SetOut(Console.Error);
+                Console.SetOut(TextWriter.Null);
                 try
                 {
                     string settingsRoot = Path.GetFullPath(root);

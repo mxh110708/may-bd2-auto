@@ -12,8 +12,11 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
+from ok.task.exceptions import TaskDisabledException
 from PySide6.QtWidgets import QApplication
 
+from src.tasks.BaseBD2Task import BaseBD2Task
+from src.tasks.SkillPracticeTask import SkillPracticeTask
 from src.tasks.map_trade.models import NavigationResult, ScreenState
 from src.tasks.map_trade.navigator_trade import (
     BARGAIN_CONFIRM_POINT,
@@ -26,6 +29,7 @@ from src.tasks.map_trade.navigator_trade import (
 from src.tasks.skill_practice import detector, models
 from src.tasks.skill_practice.runner import SkillPracticeRunner
 from src.ui.shell.skill_practice_page import SkillPracticePage
+from src.utils import mouse_guard
 
 
 class _FakeTask:
@@ -197,13 +201,14 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             "search": detector.FieldSlotHit("search", "search", (0.82, 0.92), 0.95, 1.0),
             "dash": detector.FieldSlotHit("dash", "absorb", (0.80, 0.81), 0.94, 1.0),
         }
+        next_chapter_hits = {"search": detector.FieldSlotHit("search", "search", (0.83, 0.90), 0.96, 1.0)}
         with (
             mock.patch(
                 "src.tasks.skill_practice.runner.selected_skill_group", return_value=1
             ),
             mock.patch(
                 "src.tasks.skill_practice.runner.detect_field_skill_slots",
-                side_effect=[hits],
+                side_effect=[hits, next_chapter_hits],
             ),
             mock.patch(
                 "src.tasks.skill_practice.runner.measure_slot_brightness",
@@ -218,6 +223,7 @@ class SkillPracticeRunnerTests(unittest.TestCase):
 
         self.assertTrue(ok)
         self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
+        self.assertEqual(task.clicks[-1], (0.83, 0.90))
         self.assertEqual(runner.progress.chapter_switches, 1)
         self.assertEqual(runner.progress.done, {"search": 2, "dash": 1, "bargain": 2})
         self.assertEqual(nav.bargains, ["enter", "menu"])
@@ -270,14 +276,58 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         self.assertEqual(task.keys, ["esc"])
 
     def test_field_purchase_dialog_is_read_outside_toast_region(self):
+        for mode in (models.MAX_LEVEL_MODE, models.CUSTOM_COUNT_MODE):
+            with self.subTest(mode=mode):
+                task = _FakeTask()
+                task.ocr = lambda box, frame: (
+                    [SimpleNamespace(name="是否购买天赋特效药")] if box == detector.POPUP_RELATIVE_ROI else []
+                )
+                runner = SkillPracticeRunner(task, None, _FakeNavigator(), {"search": 1}, mode=mode, selected_skills=["search"])
+                item = SimpleNamespace(slot="search", center_relative=(0.82, 0.92))
+                self.assertEqual(runner._cast_field_skill(item)[0], "paid_blocked")
+                self.assertEqual(task.clicks, [(0.82, 0.92)])
+
+    def test_chapter_entry_requires_foreground_and_never_selects_on_failure(self):
         task = _FakeTask()
-        task.ocr = lambda box, frame: (
-            [SimpleNamespace(name="是否购买天赋特效药")] if box == detector.POPUP_RELATIVE_ROI else []
-        )
+        task.ensure_practice_window = mock.Mock(return_value=False)
+        nav = _FakeNavigator()
+        runner = SkillPracticeRunner(task, None, nav, {"search": 1})
+        ok, message = runner.run()
+        self.assertFalse(ok)
+        self.assertIn("无法切换到游戏窗口", message)
+        self.assertEqual(nav.cards, [])
+        self.assertEqual(task.clicks, [])
+
+    def test_missing_or_already_dim_frame_does_not_count_as_a_cast(self):
+        task = _FakeTask()
         runner = SkillPracticeRunner(task, None, _FakeNavigator(), selected_skills=["search"])
         item = SimpleNamespace(slot="search", center_relative=(0.82, 0.92))
-        self.assertEqual(runner._cast_field_skill(item)[0], "paid_blocked")
+        runner._frame = mock.Mock(side_effect=[None, task.frame, task.frame])
+        self.assertEqual(runner._cast_field_skill(item)[0], "miss")
+        self.assertEqual(task.clicks, [])
+        with mock.patch("src.tasks.skill_practice.runner.measure_slot_brightness", return_value=0.6):
+            self.assertEqual(runner._cast_field_skill(item)[0], "miss")
         self.assertEqual(task.clicks, [(0.82, 0.92)])
+
+    def test_escape_does_not_swallow_stop(self):
+        task = _FakeTask()
+        task.tap_escape = mock.Mock(side_effect=TaskDisabledException)
+        runner = SkillPracticeRunner(task, None, _FakeNavigator(), {"search": 1})
+        with self.assertRaises(TaskDisabledException):
+            runner._press_escape()
+
+    def test_auto_use_book_refuses_purchase_confirmation(self):
+        task = _FakeTask()
+        task.ocr = lambda *_args, **_kwargs: [
+            SimpleNamespace(name="购买天赋书", x=800, y=350, width=160, height=40),
+            SimpleNamespace(name="确认", x=1100, y=550, width=60, height=40),
+        ]
+        runner = SkillPracticeRunner(task, None, _FakeNavigator(), selected_skills=["search"], auto_use_book=True)
+        ok, reason = runner._confirm_upgrade_dialog("探查")
+        self.assertFalse(ok)
+        self.assertIn("已取消升星", reason)
+        self.assertEqual(task.keys, ["esc"])
+        self.assertEqual(task.clicks, [])
 
     def test_bargain_stops_on_purchase_or_shortage_before_retry(self):
         for phrase, reason, after_confirm in (
@@ -379,6 +429,36 @@ class SkillPracticePageTests(unittest.TestCase):
 
 
 class SkillPracticeTaskStartupTests(unittest.TestCase):
+    def test_background_window_is_brought_forward_before_home_navigation(self):
+        window = SimpleNamespace(is_foreground=mock.Mock(side_effect=[False, True]))
+        executor = SimpleNamespace(scene=None, device_manager=SimpleNamespace(hwnd_window=window))
+        task = SkillPracticeTask(executor, SimpleNamespace(debug=False))
+        self.assertFalse(task.visible)
+        with (
+            mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=True) as front,
+            mock.patch.object(BaseBD2Task, "_go_home_before_run") as home,
+        ):
+            order = mock.Mock()
+            order.attach_mock(front, "front")
+            order.attach_mock(home, "home")
+            task._go_home_before_run()
+        self.assertEqual(order.mock_calls, [mock.call.front(), mock.call.home()])
+
+    def test_mouse_wait_is_logged_when_stop_interrupts_it(self):
+        task = SimpleNamespace(
+            _mouse_button_held=lambda: False, info_set=mock.Mock(),
+            sleep=mock.Mock(side_effect=TaskDisabledException), log_info=mock.Mock(),
+        )
+        with (
+            mock.patch.object(mouse_guard, "mouse_quiet", return_value=False),
+            mock.patch.object(mouse_guard, "add_waited") as waited,
+            mock.patch("src.tasks.BaseBD2Task.time.monotonic", side_effect=[100, 159]),
+            self.assertRaises(TaskDisabledException),
+        ):
+            BaseBD2Task._wait_player_mouse(task)
+        waited.assert_called_once_with(59)
+        self.assertIn("59.0 秒", task.log_info.call_args.args[0])
+
     def test_all_configured_onetime_tasks_initialize_cleanly(self):
         from ok.util.clazz import init_class_by_name
         from qfluentwidgets import FluentIcon

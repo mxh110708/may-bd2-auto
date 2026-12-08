@@ -80,6 +80,7 @@ class ExternalFeedbackTests(unittest.TestCase):
         self.root = Path(folder)
         self.enterContext(mock.patch.object(problem_report, "_root_override", folder))
         self.enterContext(mock.patch.object(problem_report, "environment", return_value={"version": "1.2.3"}))
+        self.enterContext(mock.patch.object(sidecar_client, "_read_game_window", return_value=None))
         unified_log.clear()
         self.addCleanup(unified_log.clear)
 
@@ -165,6 +166,26 @@ class ExternalFeedbackTests(unittest.TestCase):
         self.assertEqual(len(records), len(commands))
         self.assertEqual({record["label"] for record in records}, set(sidecar_client._LOG_TITLES.values()))
         self.assertTrue(all(record["ended"] == "done" and len(record["steps"]) == 3 for record in records))
+
+    def test_soul_actions_and_status_use_chinese_and_explicit_log_feature_wins(self):
+        client, process = self.sidecar()
+
+        def request(*_):
+            for state, running in (("connecting", True), ("planning", True), ("complete", False)):
+                client._receive(process, {"type": "soul.status", "status": {"state": state}, "running": running})
+                client._receive(process, {"type": "log", "feature": "soul", "message": state})
+            return {"type": "ack", "ok": True}
+
+        with mock.patch.object(sidecar_client, "_check_ok_script_idle"), mock.patch.object(client, "_request", side_effect=request):
+            for resume, label in ((True, "继续当前进度"), (False, "重新开始五关")):
+                unified_log.clear()
+                client.start_soul(resume=resume)
+                self.assertEqual(
+                    [entry.text for entry in unified_log.entries(category="plugin")],
+                    [f"操作：{label}", "正在连接游戏", "正在计算阵容", "已完成"],
+                )
+        client._receive(process, {"type": "log", "level": "warn", "feature": "fishing", "message": "连接已断开"})
+        self.assertEqual(unified_log.entries()[-1].source, sidecar_client.FEATURE_TITLES["fishing"])
 
     def test_sidecar_error_response_and_rpc_timeout_record_the_calling_feature(self):
         client, process = self.sidecar()

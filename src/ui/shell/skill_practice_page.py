@@ -377,11 +377,13 @@ class SkillPracticePage(Page):
         threading.Thread(target=worker, name=f"practice-{name}", daemon=True).start()
 
     @Slot(str, str)
-    def _on_smart_rpc_finished(self, _name: str, error: str) -> None:
+    def _on_smart_rpc_finished(self, name: str, error: str) -> None:
         self._smart_pending = ""
         if error:
             self._smart_error = error
         self._on_smart_status(self.client.practice_snapshot())
+        if not error and name == "start":
+            self._go("overview")
 
     @Slot(dict)
     def _on_smart_status(self, event: dict) -> None:
@@ -450,15 +452,52 @@ class SkillPracticePage(Page):
                 self.smart_preview_text.set_text("未找到对应角色数据。")
                 return
             lv = int(char.get("level", 0))
+            max_lv = int(char.get("maxLevel", 5))
             exp = int(char.get("experience", 0))
-            cap = int(char.get("experienceCap", 0))
-            rem = int(char.get("remaining", 0))
+            prev = int(char.get("previous", 0))
+            tier_target = int(char.get("target", char.get("experienceCap", 0)))
+            max_exp = int(char.get("maximumExperience", char.get("experienceCap", tier_target)))
+            per_use = int(char.get("perUse", 0))
             cost = int(char.get("cost", 0))
-            self.smart_preview_text.set_text(
-                tf("天赋 Lv{lv} · 经验 {exp} / {cap} · 每次耗药 {cost}（剩余经验 {rem}）", lv=lv, exp=exp, cap=cap, cost=cost, rem=rem)
-            )
-            self.smart_xp_bar.setRange(0, max(1, cap))
-            self.smart_xp_bar.setValue(min(exp, max(1, cap)) if cap > 0 else 1)
+            overflow = self.smart_overflow_toggle.isChecked()
+            if overflow:
+                rem = int(char.get("remainingToCap", max(0, max_exp - exp)))
+                bar_max = max(1, max_exp)
+                bar_val = min(exp, bar_max) if max_exp > 0 else 1
+                exp_part = f"累计满级经验 {exp} / {max_exp}"
+            else:
+                bar_max_raw = int(char.get("barMax", max(0, tier_target - prev)))
+                bar_val_raw = int(char.get("barValue", max(0, exp - prev)))
+                rem = int(char.get("remainingToTarget", char.get("remaining", max(0, tier_target - exp))))
+                bar_max = max(1, bar_max_raw)
+                bar_val = min(bar_val_raw, bar_max) if bar_max_raw > 0 else 1
+                exp_part = f"当前等级经验 {bar_val_raw} / {bar_max_raw}" if bar_max_raw > 0 else "当前等级已满"
+            uses = (rem + per_use - 1) // per_use if rem > 0 and per_use > 0 else 0
+            potions = uses * cost
+            if lv >= max_lv:
+                summary = tf("天赋 Lv{lv} · 已达最高等级", lv=lv)
+            elif rem <= 0:
+                summary = tf("天赋 Lv{lv} · {exp_part} · 已达目标经验", lv=lv, exp_part=exp_part)
+            elif uses > 0:
+                summary = tf(
+                    "天赋 Lv{lv} · {exp_part} · 需再练 {uses} 次（预计 {potions} 神药，每次 {cost}）",
+                    lv=lv,
+                    exp_part=exp_part,
+                    uses=uses,
+                    potions=potions,
+                    cost=cost,
+                )
+            else:
+                summary = tf(
+                    "天赋 Lv{lv} · {exp_part} · 每次耗药 {cost}（剩余经验 {rem}）",
+                    lv=lv,
+                    exp_part=exp_part,
+                    cost=cost,
+                    rem=rem,
+                )
+            self.smart_preview_text.set_text(summary)
+            self.smart_xp_bar.setRange(0, bar_max)
+            self.smart_xp_bar.setValue(bar_val)
         else:
             ach = next(
                 (a for a in (self._smart_status.get("achievements") or []) if int(a.get("kind", 0)) == kind),
@@ -517,7 +556,8 @@ class SkillPracticePage(Page):
         err = self._smart_error or str(status.get("error") or "")
         player = str(status.get("player") or "")
         if player:
-            set_pill(self.smart_account_pill, tf("当前账号 · {player}", player=player), "ok")
+            shown_player = f"{player[:12]}…" if len(player) > 20 else player
+            set_pill(self.smart_account_pill, tf("当前账号 · {player}", player=shown_player), "ok")
         else:
             set_pill(self.smart_account_pill, "未读取账号", "")
 
@@ -558,6 +598,7 @@ class SkillPracticePage(Page):
 
     def _smart_start_clone(self) -> None:
         clone_flow.start_sidecar_in_clone(self.window(), "practice", "start")
+        self._go("overview")
 
     def _smart_stop(self) -> None:
         self._run_smart_rpc("stop", self.client.stop_practice)

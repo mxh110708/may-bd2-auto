@@ -14,7 +14,10 @@ public sealed class SidecarSelfCheckTests
         var result = SidecarSelfCheck.Run();
 
         Assert.True(result.Ok, string.Join(" ", result.LastNight.Errors.Concat(result.Fishing.Errors)
-            .Concat(result.Territory.Errors).Concat(result.TerritoryDefense.Errors).Append(result.Soul.Message)));
+            .Concat(result.Territory.Errors).Concat(result.TerritoryDefense.Errors).Concat(result.Practice.Errors).Append(result.Soul.Message)));
+        Assert.True(result.Practice.Ok);
+        Assert.Equal(3, result.Practice.ResourcesCount);
+        Assert.Empty(result.Practice.Errors);
         Assert.True(result.Soul.Ok);
         Assert.Equal(19, result.Soul.ResourcesCount);
         Assert.Equal(4, result.LastNight.ResourcesCount);
@@ -38,6 +41,26 @@ public sealed class SidecarSelfCheckTests
         var defense = typeof(TerritoryDefenseCompiler).Assembly;
         Assert.Equal(7 + defense.GetManifestResourceNames().Count(n => n.StartsWith("Hook.Ipc.", StringComparison.Ordinal)),
             result.TerritoryDefense.ResourcesCount);
+    }
+
+    [Fact]
+    public void PracticeSelfCheckFailsWithoutBothCatalogs()
+    {
+        var root = Directory.CreateTempSubdirectory("MayBD2SidecarTests-");
+        try
+        {
+            var flows = root.CreateSubdirectory("flows");
+            File.WriteAllText(Path.Combine(flows.FullName, "collection-catalog.json"), "{}");
+            File.WriteAllText(Path.Combine(flows.FullName, "steal-catalog.json"), "");
+            var result = SidecarSelfCheck.CheckPractice(root.FullName);
+            Assert.False(result.Ok);
+            Assert.Equal(2, result.ResourcesCount);
+            Assert.Contains("flows/steal-catalog.json", Assert.Single(result.Errors));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 
     private static void AssertHook(Assembly assembly, string name, SidecarResourceCheck result)

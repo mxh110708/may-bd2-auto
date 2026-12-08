@@ -208,9 +208,11 @@ class PluginPageTest(unittest.TestCase):
 
         def stream():
             client._emit("status", live)
-            for n in range(501):
-                client._emit("log", "info", f"日志 {n}")
+            # SoulPage must NOT cross-tag generic client on_log events as 魂之盘.
+            client._emit("log", "warn", "跨功能诊断日志")
 
+        navigated = []
+        page.set_navigate(navigated.append)
         with (
             mock.patch.object(client, "start_soul") as start,
             mock.patch.object(client, "snapshot", return_value=live) as snapshot,
@@ -218,14 +220,16 @@ class PluginPageTest(unittest.TestCase):
             page.resume_button.click()
             self.wait_for(lambda: not page._pending)
             start.assert_called_once_with()
+            self.assertEqual(["overview"], navigated)
             sender = threading.Thread(target=stream)
             sender.start()
             sender.join()
-            self.wait_for(
-                lambda: any(
-                    item.text == "日志 500"
+            self.wait_for(lambda: page.state.text() == "规划中")
+            self.assertFalse(
+                any(
+                    item.source == "魂之盘" and item.text == "跨功能诊断日志"
                     for item in __import__("src.utils.unified_log", fromlist=["entries"]).entries(
-                        category="plugin", limit=10
+                        category="plugin", limit=20
                     )
                 )
             )
@@ -261,6 +265,7 @@ class PluginPageTest(unittest.TestCase):
                 page.restart_button.click()
                 self.wait_for(lambda: not page._pending)
             self.assertEqual([mock.call(), mock.call(resume=False)], start.call_args_list)
+            self.assertEqual(["overview", "overview"], navigated)
 
     def test_lastnight_page_edits_offline_and_renders_progress(self):
         sidecar_client.save_lastnight_settings({"minutes": 37, "threads": 2}, self.root)
@@ -486,6 +491,113 @@ class PluginPageTest(unittest.TestCase):
                     {f.key: "run" if f.key == running else "" for f in features},
                     {f.key: sidebar.items[f.key]._badge_kind for f in features},
                 )
+
+
+    def test_territory_defense_start_auto_syncs_mode_and_navigates_overview(self):
+        from src.ui.shell import territory_defense_page
+
+        client = sidecar_client.SidecarClient(self.root)
+        navigated = []
+        order = []
+
+        def record_configure(settings):
+            order.append(("configure", settings["mode"]))
+            return {"type": "territorydefense.state", "settings": settings, "status": {}, "running": False}
+
+        def record_start():
+            order.append(("start", None))
+            return {"type": "ack", "cmd": "territorydefense.start", "ok": True}
+
+        with (
+            mock.patch.object(client, "configure_territorydefense", side_effect=record_configure),
+            mock.patch.object(client, "start_territorydefense", side_effect=record_start),
+        ):
+            page = territory_defense_page.TerritoryDefensePage(client, parent=self.stack)
+            self.stack.addWidget(page)
+            page.set_navigate(navigated.append)
+            page.mode_switch.button("Boss5Farm").click()
+            page.start_button.click()
+            self.wait_for(lambda: not page._pending)
+        self.assertEqual([("configure", "Boss5Farm"), ("start", None)], order)
+        self.assertEqual(["overview"], navigated)
+
+    def test_skill_practice_smart_mode_xp_preview_and_overview_jump(self):
+        from src.ui.shell import skill_practice_page
+
+        client = sidecar_client.SidecarClient(self.root)
+        navigated = []
+        with mock.patch.object(skill_practice_page.SkillPracticePage, "_sidecar_ready", return_value=True):
+            page = skill_practice_page.SkillPracticePage(
+                parent=self.stack, navigate=navigated.append, client=client
+            )
+            self.stack.addWidget(page)
+            page._on_smart_status(
+                {
+                    "type": "practice.status",
+                    "running": False,
+                    "status": {
+                        "connected": True,
+                        "running": False,
+                        "busy": False,
+                        "state": "ready",
+                        "message": "已读取技能练习数据。",
+                        "player": "浮世百态",
+                        "potions": 201774,
+                        "talents": [{"kind": 6, "name": "疾速"}],
+                        "characters": [
+                            {
+                                "character": 1001,
+                                "name": "露比雅",
+                                "kind": 6,
+                                "skillName": "疾速",
+                                "level": 1,
+                                "maxLevel": 5,
+                                "experience": 0,
+                                "previous": 0,
+                                "target": 22,
+                                "experienceCap": 1949,
+                                "maximumExperience": 1949,
+                                "remaining": 22,
+                                "remainingToTarget": 22,
+                                "remainingToCap": 1949,
+                                "barValue": 0,
+                                "barMax": 22,
+                                "perUse": 11,
+                                "cost": 30,
+                                "full": False,
+                                "trainingDataReady": True,
+                            }
+                        ],
+                        "achievements": [],
+                        "queue": [
+                            {
+                                "id": "job1",
+                                "kind": 6,
+                                "character": 1001,
+                                "characterName": "露比雅",
+                                "skillName": "疾速",
+                                "achievement": False,
+                                "continuePastCap": False,
+                                "state": "pending",
+                                "message": "",
+                                "level": 1,
+                            }
+                        ],
+                        "budget": {"potions": 60, "uses": 2, "unknownItems": 0, "shortage": 0},
+                    },
+                }
+            )
+            self.assertEqual("当前账号 · 浮世百态", page.smart_account_pill.text())
+            self.assertIn("当前等级经验 0 / 22", page.smart_preview_text.text())
+            self.assertIn("需再练 2 次", page.smart_preview_text.text())
+            self.assertEqual(22, page.smart_xp_bar.maximum())
+            page.smart_overflow_toggle.setChecked(True)
+            self.assertIn("累计满级经验 0 / 1949", page.smart_preview_text.text())
+            self.assertEqual(1949, page.smart_xp_bar.maximum())
+            with mock.patch.object(client, "start_practice", return_value={"ok": True}):
+                page.smart_start_btn.click()
+                self.wait_for(lambda: not page._smart_pending)
+            self.assertEqual(["overview"], navigated)
 
 
 if __name__ == "__main__":

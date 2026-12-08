@@ -1,3 +1,5 @@
+extern alias liveUtility;
+
 using System.Reflection;
 using System.Security.Cryptography;
 using Dustweave.Compatibility;
@@ -9,7 +11,7 @@ public sealed record SidecarResourceCheck(bool Ok, int ResourcesCount, string[] 
 
 public sealed record SidecarSelfCheckResult(string Type, bool Ok, SoulSelfCheckResult Soul,
     SidecarResourceCheck LastNight, SidecarResourceCheck Fishing, SidecarResourceCheck Territory,
-    SidecarResourceCheck TerritoryDefense);
+    SidecarResourceCheck TerritoryDefense, SidecarResourceCheck Practice);
 
 public static class SidecarSelfCheck
 {
@@ -43,8 +45,26 @@ public static class SidecarSelfCheck
         ];
         var territoryDefense = CheckResources(defenseAssembly, defenseResources.Union(defenseAssembly
             .GetManifestResourceNames().Where(name => name.StartsWith("Hook.Ipc.", StringComparison.Ordinal))));
-        return new("self_check", soul.Ok && lastNight.Ok && fishing.Ok && territory.Ok && territoryDefense.Ok,
-            soul, lastNight, fishing, territory, territoryDefense);
+        var practice = CheckPractice(AppContext.BaseDirectory);
+        return new("self_check", soul.Ok && lastNight.Ok && fishing.Ok && territory.Ok && territoryDefense.Ok && practice.Ok,
+            soul, lastNight, fishing, territory, territoryDefense, practice);
+    }
+
+    internal static SidecarResourceCheck CheckPractice(string directory)
+    {
+        var spec = CheckResources(typeof(liveUtility::Dustweave.Connection.LiveEntry).Assembly,
+            ["Live.Spec.talent-practice-evidence-spec.json"]);
+        var errors = spec.Errors.ToList();
+        int count = spec.ResourcesCount;
+        foreach (string name in new[] { "collection-catalog.json", "steal-catalog.json" })
+        {
+            var file = new FileInfo(Path.Combine(directory, "flows", name));
+            if (file.Exists && file.Length > 0)
+                count++;
+            else
+                errors.Add($"缺少技能练习所需的文件，或文件为空：flows/{name}。");
+        }
+        return new(errors.Count == 0, count, errors.ToArray());
     }
 
     private static SidecarResourceCheck CheckHook(Assembly assembly, string prefix, string[] sourceNames)

@@ -73,7 +73,8 @@ internal sealed class SidecarPracticeSession(
             field = new(workflow, stopRequested, report, value => callback(value));
             bargain = new(workflow, stopRequested, report, value => callback(value));
             return new SidecarPracticeSession(lease, driver, business, workflow, field, bargain,
-                value => callback = value, identity.AccountKey, identity.PlayerKey);
+                value => callback = value, identity.AccountKey,
+                string.IsNullOrWhiteSpace(identity.PlayerName) ? identity.PlayerKey : identity.PlayerName);
         }
         catch
         {

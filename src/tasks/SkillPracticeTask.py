@@ -99,6 +99,25 @@ class SkillPracticeTask(MapAutomationTaskBase):
         self.config_description.update(descriptions)
         self.config_type.update(types)
 
+    def ensure_practice_window(self) -> bool:
+        """Make the game ready for visual navigation after a non-activating resize."""
+        window = getattr(getattr(self.executor, "device_manager", None), "hwnd_window", None)
+        is_foreground = getattr(window, "is_foreground", None)
+        if not callable(is_foreground) or is_foreground():
+            return True
+        from src.ui.shell.actions import bring_game_to_front
+
+        self.info_set("当前阶段", "切换到游戏窗口")
+        return bring_game_to_front() and is_foreground()
+
+    def _go_home_before_run(self) -> None:
+        if self.ensure_practice_window():
+            super()._go_home_before_run()
+
+    def _leave_home_after_failed_run(self) -> None:
+        if self.ensure_practice_window():
+            super()._leave_home_after_failed_run()
+
     def run(self):
         mode = practice_mode(self.config)
         plan = build_plan(self.config) if mode == CUSTOM_COUNT_MODE else {}
@@ -108,6 +127,12 @@ class SkillPracticeTask(MapAutomationTaskBase):
                 "请先在技能练习页勾选至少一项技能。" if mode == MAX_LEVEL_MODE
                 else "未设置任何练习次数，请先在技能练习页为至少一项技能设定次数。"
             )
+            self.info_set("状态", message)
+            self.log_warning(f"技能练习：{message}", notify=True)
+            return False
+
+        if not self.ensure_practice_window():
+            message = "无法切换到游戏窗口，请将游戏切到前台后重试。"
             self.info_set("状态", message)
             self.log_warning(f"技能练习：{message}", notify=True)
             return False
@@ -123,16 +148,14 @@ class SkillPracticeTask(MapAutomationTaskBase):
         self.info_set("状态", "技能练习启动")
         self.info_set("切图次数", "0")
         ok = False
-        message = ""
-        home = False
         try:
             ok, message = runner.run()
         except FrozenScreen as exc:
             message = stuck_reason(self, exc)
-            self._note_phase_problem("fail", message)
             self._save_diagnostic(f"{self.diagnostic_prefix}_frozen")
-        finally:
-            home = self._return_home_after_phases(navigator)
+        if not ok:
+            self._note_phase_problem("fail", message)
+        home = self.ensure_practice_window() and self._return_home_after_phases(navigator)
 
         if not home:
             ok = False

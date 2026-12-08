@@ -61,7 +61,7 @@ from src.ui.shell import (
 )
 from src.ui.shell.page import PAGE_MARGINS, Page
 from src.ui.shell.problem_page import ProblemCard
-from src.utils import accounts
+from src.utils import accounts, sidecar_client
 from src.ui.shell.safe import guarded
 from src.ui.shell.trade_line import TradeLine
 from src.ui.shell.widgets import (
@@ -946,7 +946,7 @@ class GameSizeCard(Card):
         from ok import og
 
         executor = getattr(og, "executor", None)
-        if getattr(executor, "current_task", None) is not None:
+        if getattr(executor, "current_task", None) is not None or sidecar_client.is_busy():
             return False
         try:
             from src.utils.clone_desktop import in_clone

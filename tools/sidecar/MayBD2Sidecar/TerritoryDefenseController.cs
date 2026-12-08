@@ -148,7 +148,10 @@ public sealed class TerritoryDefenseController : ITerritoryDefenseController
             session ??= new();
             var token = session.Token;
             operation = Task.Run(() => ConnectOrStartAsync(start, token));
-            Publish(Status with { Busy = true, Reason = start ? "starting" : "connecting", Detail = "", Error = "" });
+            var next = Status with { Busy = true, Reason = start ? "starting" : "connecting", Detail = "", Error = "" };
+            if (start)
+                next = next with { Finished = false, Faulted = false, CompletedRounds = 0, DismantleCount = 0, SessionCrystals = 0 };
+            Publish(next);
             return operation;
         }
     }
@@ -183,11 +186,6 @@ public sealed class TerritoryDefenseController : ITerritoryDefenseController
                         Connected = true, Running = start, Busy = start, Reason = start ? "starting" : "connected",
                         Detail = "", Error = ""
                     };
-                    if (start)
-                        next = next with
-                        {
-                            Finished = false, Faulted = false, CompletedRounds = 0, DismantleCount = 0, SessionCrystals = 0
-                        };
                     Publish(next);
                 }
             }
@@ -279,13 +277,13 @@ public sealed class TerritoryDefenseController : ITerritoryDefenseController
                     TerritoryDefenseStatusDto snapshot;
                     try
                     {
+                        // Apply queued configuration on the transport thread. Configure can
+                        // return without waiting for IPC or reentering a status callback.
+                        SyncSettings(current.Client, Settings);
                         var state = current.Client.Poll()
                             ?? throw new DailyObservationPendingException("territory-defense-snapshot-missing");
                         pendingSince = null;
                         snapshot = ParseSnapshot(state);
-                        // Until the new run is acknowledged, the mailbox can still contain the previous final frame.
-                        if (current.Client.Enabled && (snapshot.Finished || snapshot.Faulted))
-                            continue;
                         snapshot = snapshot with { Busy = current.Client.Enabled || snapshot.Busy };
                     }
                     catch (DailyObservationPendingException pending) when (!PipeClient.SessionEnded(pending))
@@ -390,7 +388,7 @@ public sealed class TerritoryDefenseController : ITerritoryDefenseController
         };
     }
 
-    private static void SyncSettings(TerritoryDefenseClient client, TerritoryDefenseSettingsDto value)
+    internal static void SyncSettings(TerritoryDefenseClient client, TerritoryDefenseSettingsDto value)
     {
         client.Mode = value.Mode;
         client.StageId = value.StageId;

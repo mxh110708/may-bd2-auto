@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -26,7 +25,6 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.utils import unified_log
 from src.utils.sidecar_client import (
     SOLVER_CANDIDATE_OPTIONS,
     SidecarClient,
@@ -69,8 +67,6 @@ _METRICS = (
 
 class _Bridge(QObject):
     status_received = Signal(dict)
-    log_received = Signal(str, str)
-    error_received = Signal(str)
     exited = Signal(int)
     operation_finished = Signal(str, str)
 
@@ -88,6 +84,7 @@ class SoulPage(Page):
         self._state = "ready"
         self._running = False
         self._remote_active = False
+        self._settings_dirty = False
         self._navigate: Callable[[str], None] | None = None
         self._build_controls()
         self._build_metrics()
@@ -96,14 +93,10 @@ class SoulPage(Page):
 
         bridge = self._bridge = _Bridge(self)
         bridge.status_received.connect(self._render_status, Qt.QueuedConnection)
-        bridge.log_received.connect(self._append_log, Qt.QueuedConnection)
-        bridge.error_received.connect(self._report_error, Qt.QueuedConnection)
         bridge.exited.connect(self._on_exit, Qt.QueuedConnection)
         bridge.operation_finished.connect(self._operation_finished, Qt.QueuedConnection)
         unsubscribe = self.client.subscribe(
             on_status=bridge.status_received.emit,
-            on_log=bridge.log_received.emit,
-            on_error=bridge.error_received.emit,
             on_exit=bridge.exited.emit,
         )
         self.destroyed.connect(unsubscribe)
@@ -223,6 +216,7 @@ class SoulPage(Page):
         )
         levels = {"1": "省电（1 线程）", "2": "均衡（2 线程）", "3": "全速（3 线程）"}
         self.worker_limit = Segmented(levels, str(settings["workerLimit"]), card, labels=levels)
+        self.worker_limit.changed.connect(self._mark_settings_dirty)
         layout.addWidget(Text("并发线程 / 性能档位", "body", card))
         layout.addWidget(self.worker_limit, alignment=Qt.AlignLeft)
         layout.addSpacing(2)
@@ -236,6 +230,7 @@ class SoulPage(Page):
         self.chapter_candidates: list[Segmented] = []
         for index, value in enumerate(settings["chapterCandidates"]):
             switch = Segmented(options, str(value), card)
+            switch.changed.connect(self._mark_settings_dirty)
             self.chapter_candidates.append(switch)
             chapters.addWidget(Text(tf("第 {n} 关", n=index + 1), "meta", card), index, 0)
             chapters.addWidget(switch, index, 1, Qt.AlignLeft)
@@ -321,12 +316,51 @@ class SoulPage(Page):
         self.pause_button.setEnabled(idle and self._running and state != "pausing")
         self.save_button.setEnabled(idle)
 
+    def _mark_settings_dirty(self, *_args) -> None:
+        self._settings_dirty = True
+
+    def _current_solver_settings(self) -> tuple[int, list[int]]:
+        workers = int(self.worker_limit.value())
+        candidates = [int(switch.value()) for switch in self.chapter_candidates]
+        return workers, candidates
+
+    def _sync_settings_before_start(self) -> None:
+        if not self._settings_dirty:
+            return
+        workers, candidates = self._current_solver_settings()
+        self.client.configure_soul(workers, candidates)
+        self._settings_dirty = False
+
+    def _clear_metrics_for_restart(self) -> None:
+        for key, value in {
+            "dungeon": "-",
+            "life": "-",
+            "coins": "-",
+            "completed": "0/5",
+            "record": "0 / 0",
+            "win_rate": "-",
+            "decision": "-",
+            "elapsed": "-",
+        }.items():
+            self.metrics[key].set_text(value)
+
     def _resume(self) -> None:
-        self._run("start", self.client.start_soul)
+        dirty = self._settings_dirty
+        settings = self._current_solver_settings() if dirty else None
+
+        def op():
+            if settings is not None:
+                self.client.configure_soul(*settings)
+                self._settings_dirty = False
+            return self.client.start_soul()
+
+        self._run("start", op)
 
     def _start_in_clone(self) -> None:
+        self._sync_settings_before_start()
         clone_flow.start_sidecar_in_clone(self.window(), "soul", "start", {"resume": True})
         self._poll_remote_clone()
+        self._open_overview_log()
 
     def _restart(self) -> None:
         box = MessageBox(
@@ -336,7 +370,17 @@ class SoulPage(Page):
         box.cancelButton.setText(t("取消"))
         shell_buttons(box)
         if box.exec():
-            self._run("start", lambda: self.client.start_soul(resume=False))
+            dirty = self._settings_dirty
+            settings = self._current_solver_settings() if dirty else None
+            self._clear_metrics_for_restart()
+
+            def op():
+                if settings is not None:
+                    self.client.configure_soul(*settings)
+                    self._settings_dirty = False
+                return self.client.start_soul(resume=False)
+
+            self._run("start", op)
 
     def _pause(self) -> None:
         if self._remote_active:
@@ -346,9 +390,14 @@ class SoulPage(Page):
         self._run("pause", self.client.pause_soul)
 
     def _save_settings(self) -> None:
-        workers = int(self.worker_limit.value())
-        candidates = [int(switch.value()) for switch in self.chapter_candidates]
-        self._run("settings", lambda: self.client.configure_soul(workers, candidates))
+        workers, candidates = self._current_solver_settings()
+
+        def op():
+            result = self.client.configure_soul(workers, candidates)
+            self._settings_dirty = False
+            return result
+
+        self._run("settings", op)
 
     def _run(self, name: str, operation: Callable[[], object]) -> None:
         if self._pending:
@@ -386,6 +435,8 @@ class SoulPage(Page):
         elif error:
             self.control_feedback.set_text(error)
             self.control_feedback.show()
+        elif name == "start":
+            self._open_overview_log()
 
     @Slot()
     def _finish_before_quit(self) -> None:
@@ -396,16 +447,3 @@ class SoulPage(Page):
     @Slot(int)
     def _on_exit(self, code: int) -> None:
         self._render_status(self.client.snapshot())
-
-    @Slot(str, str)
-    def _append_log(self, level: str, message: str) -> None:
-        state = _STATES.get(message)
-        text = t(state[0] if state else message)
-        lvl = {"warn": logging.WARNING, "error": logging.ERROR}.get(level, logging.INFO)
-        recent = unified_log.entries(category="plugin", limit=4)
-        if not any(item.source == "魂之盘" and item.text == text for item in recent):
-            unified_log.emit(text, level=lvl, source="魂之盘", category="plugin")
-
-    @Slot(str)
-    def _report_error(self, message: str) -> None:
-        self._append_log("error", message)

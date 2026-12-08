@@ -5,6 +5,18 @@ namespace MayBD2Sidecar.Tests;
 public sealed partial class SidecarServerTests
 {
     [Fact]
+    public async Task ShutdownWarningIdentifiesTheFeatureThatFailedToStop()
+    {
+        var fishing = new FakeFishing { StopCompletion = Task.FromException(new IOException("连接已断开。")) };
+        var events = await RunModulesAsync(new FakeLastNight(), fishing, new FakeTerritory());
+
+        var log = Assert.Single(events, evt => TypeOf(evt) == "log");
+        Assert.Equal("fishing", log.GetProperty("feature").GetString());
+        Assert.Equal("warn", log.GetProperty("level").GetString());
+        Assert.Equal("「自动钓鱼」停止失败。连接已断开。", log.GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task LastNightSupportsReadOptimizeSaveAndStop()
     {
         var lastnight = new FakeLastNight();

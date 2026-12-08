@@ -112,10 +112,16 @@ public sealed class TerritoryDefenseClient
         var state = JsonNode.Parse(bytes)?.AsObject() ?? throw new InvalidDataException("Invalid Territory Defense state");
         if (!DateTimeOffset.TryParse(state["At"]?.ToString(), out var at) || at < utcNow().AddSeconds(-6) || at > utcNow().AddSeconds(2))
             throw new DailyObservationPendingException("territory-defense-snapshot-stale");
+        bool acknowledged = state["RunId"]?.ToString() == runId;
+        if (Enabled && !acknowledged)
+        {
+            if (utcNow() - started > TimeSpan.FromSeconds(5))
+                throw new IOException("领地保卫战未在规定时间内确认启动指令。");
+            Write();
+            throw new DailyObservationPendingException("territory-defense-start-pending");
+        }
         Record(state);
-        if (Enabled && utcNow() - started > TimeSpan.FromSeconds(5) && state["RunId"]?.ToString() != runId)
-            throw new IOException("Territory Defense control was not acknowledged");
-        if (state["RunId"]?.ToString() == runId && (state["Finished"]?.GetValue<bool>() == true || state["Faulted"]?.GetValue<bool>() == true))
+        if (acknowledged && (state["Finished"]?.GetValue<bool>() == true || state["Faulted"]?.GetValue<bool>() == true))
             Enabled = false;
         Write();
         return state;

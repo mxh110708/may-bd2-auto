@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import io
 import sys
 import tempfile
 import threading
@@ -125,6 +126,7 @@ class SidecarClientTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.enterContext(mock.patch.dict(sidecar_client._clients, clear=True))
+        self.enterContext(mock.patch.object(sidecar_client, "_read_game_window", return_value=None))
         self.addCleanup(sidecar_client.stop_all_if_loaded)
 
     def test_settings_defaults_validation_and_schema(self):
@@ -373,11 +375,7 @@ class SidecarClientTest(unittest.TestCase):
         client = self.install_mock()
         client.configure_soul(1, [1000] * 5)
         events, logs, errors, exits = [], [], [], []
-        paused, stderr_received, exit_received = (
-            threading.Event(),
-            threading.Event(),
-            threading.Event(),
-        )
+        paused, exit_received = threading.Event(), threading.Event()
 
         def status(event):
             events.append(event)
@@ -386,8 +384,6 @@ class SidecarClientTest(unittest.TestCase):
 
         def log(level, message):
             logs.append((level, message))
-            if level == "warn":
-                stderr_received.set()
 
         def exited(code):
             exits.append(code)
@@ -414,9 +410,7 @@ class SidecarClientTest(unittest.TestCase):
         self.assertTrue(
             any(e["type"] == "soul.status" and e["status"].get("resume") is False for e in events)
         )
-        self.assertTrue(stderr_received.wait(5))
         self.assertIn(("info", "开始求解"), logs)
-        self.assertIn(("warn", "标准错误日志"), logs)
         with self.assertRaisesRegex(RuntimeError, "未知命令"):
             client.send_command("unknown")
         self.assertTrue(client.pause_soul()["ok"])
@@ -426,9 +420,61 @@ class SidecarClientTest(unittest.TestCase):
         self.assertFalse(client.is_process_alive())
         self.assertTrue(exit_received.wait(5))
         self.assertEqual([0], exits)
+        self.assertNotIn(("warn", "标准错误日志"), logs)
         self.assertEqual(["未知命令"], errors)
         self.assertEqual("soul.state", client.get_state(auto_start=True)["type"])
         self.assertTrue(client.is_process_alive())
+
+    def test_stderr_is_debug_only(self):
+        listener = mock.Mock()
+        client = sidecar_client.SidecarClient(self.root, on_log=listener)
+        process = sidecar_client._Process(SimpleNamespace(stderr=io.StringIO("TapManifest diagnostics\n")))
+        with (
+            self.assertLogs(sidecar_client.logger, level="DEBUG") as diagnostics,
+            mock.patch.object(sidecar_client.unified_log, "emit") as emit,
+            mock.patch.object(sidecar_client.problem_report, "record_external_run") as feedback,
+        ):
+            client._read_stderr(process)
+        self.assertIn("sidecar stderr: TapManifest diagnostics", diagnostics.output[0])
+        listener.assert_not_called()
+        emit.assert_not_called()
+        feedback.assert_not_called()
+
+    def test_restores_unsupported_drift_once_when_status_ends_or_process_exits(self):
+        for outcome in ("status", "exit", "closed_or_minimized_or_fullscreen", "supported", "replacement"):
+            with self.subTest(outcome=outcome):
+                client = sidecar_client.SidecarClient(self.root)
+                process = sidecar_client._Process(SimpleNamespace(poll=lambda: None, stdin=mock.Mock()))
+                process.ready.set_result({"type": "ready"})
+                client._process = process
+
+                def request(*_):
+                    client._receive(process, {"type": "soul.status", "status": {"state": "planning"}, "running": True})
+                    return {"type": "ack", "ok": True}
+
+                after = {
+                    "closed_or_minimized_or_fullscreen": None,
+                    "supported": (10, 20, (2560, 1440)),
+                    "replacement": (10, 21, (1536, 864)),
+                }.get(outcome, (10, 20, (1536, 864)))
+                with (
+                    mock.patch.object(sidecar_client, "_check_ok_script_idle"),
+                    mock.patch.object(sidecar_client, "_read_game_window", side_effect=[(10, 20, (1920, 1080)), after]),
+                    mock.patch.object(sidecar_client.problem_report, "record_external_run"),
+                    mock.patch.object(client, "_request", side_effect=request),
+                    mock.patch("src.ui.manual_resolution.resize_game_window", return_value=SimpleNamespace(changed=True)) as resize,
+                ):
+                    client.start_soul(resume=False)
+                    terminal = {"type": "soul.status", "status": {"state": "complete"}, "running": False}
+                    if outcome == "exit":
+                        client._finish(process, 1)
+                    else:
+                        client._receive(process, terminal)
+                        client._receive(process, terminal)
+                    if outcome in ("status", "exit"):
+                        resize.assert_called_once_with(mock.ANY, (1920, 1080), hwnd=10, executor=mock.ANY)
+                    else:
+                        resize.assert_not_called()
 
     def test_soul_refuses_local_or_clone_run_before_startup(self):
         client = sidecar_client.SidecarClient(self.root)

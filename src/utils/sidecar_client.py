@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 import subprocess
 import threading
 import time
@@ -57,6 +58,56 @@ _START_COMMANDS = {
 }
 _STATE_COMMANDS = {"state", "get_state"}
 _STOP_COMMANDS = {"stop", "pause"}
+_STATUS_TEXT = {
+    "ready": "就绪", "idle": "空闲", "starting": "正在启动", "connecting": "正在连接游戏",
+    "connected": "已连接游戏", "reconnecting": "正在重新连接游戏", "disconnected": "游戏连接已断开",
+    "loading": "正在加载", "preparing": "正在准备", "entering": "正在进入关卡",
+    "planning": "正在计算阵容", "applying": "正在应用方案", "refreshing": "正在刷新商店",
+    "running": "正在运行", "battle": "正在战斗", "battling": "正在战斗", "entering-battle": "正在进入战斗",
+    "settling": "正在结算", "claiming": "正在领取奖励", "returning-prep": "正在返回准备页面",
+    "advancing": "正在进入下一波", "next-stage": "正在进入下一关", "won": "战斗胜利", "lost": "本波战斗失败",
+    "defeated": "本关挑战失败", "retrying": "正在重试", "restarting-stage": "正在重新挑战本关",
+    "restarting-farm": "正在开始新一轮刷取", "resuming": "正在恢复进度", "resumed": "已恢复当前进度",
+    "pausing": "正在暂停", "paused": "已暂停", "stopping": "正在停止", "stopped": "已停止",
+    "complete": "已完成", "completed": "已完成", "done": "已完成", "cancelled": "已取消", "canceled": "已取消",
+    "progression-complete": "全部关卡已通关", "treasure-complete": "野外宝藏已收集完毕",
+    "treasure-needs-diff2": "请先解锁难度 2，再收集野外宝藏", "stage-locked": "关卡尚未解锁",
+    "needs-entry": "请先进入领地保卫战", "switching-stage": "正在切换关卡", "selecting-stage": "正在选择关卡",
+    "selecting-character": "正在选择角色", "collecting-drops": "正在拾取掉落物", "dismantling": "正在分解装备",
+    "equipping-gear": "正在更换装备", "upgrading-gear": "正在强化装备", "upgrading-skill": "正在升级技能",
+    "farming-boss5-gear": "正在刷取第 5 关首领装备", "farming-stamina-set": "正在刷取耐力套装",
+    "merging": "正在合成", "pending": "正在等待确认", "observation-wait": "正在等待游戏状态更新",
+    "error": "操作失败", "failed": "操作失败", "faulted": "操作失败", "runtime-error": "运行出错",
+    "read": "正在读取数据", "reading": "正在读取数据", "optimize": "正在计算配装",
+    "optimizing": "正在计算配装", "save": "正在保存", "saving": "正在保存",
+}
+
+
+def _status_text(value: str, fallback: str) -> str:
+    value = value.strip()
+    return _STATUS_TEXT.get(value.lower(), fallback) if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.-]*", value) else value
+
+
+def _read_game_window() -> tuple[int, int, tuple[int, int]] | None:
+    """Read the live client rectangle directly, independent of visual capture."""
+    try:
+        import win32process
+
+        from src.ui.manual_resolution import Win32WindowBackend, covers_monitor, physical_window_coordinates
+        from src.ui.shell.clone_flow import _game_window
+
+        hwnd = _game_window()
+        with physical_window_coordinates():
+            backend = Win32WindowBackend()
+            if not hwnd or not backend.is_window(hwnd) or backend.is_minimized(hwnd) or covers_monitor(hwnd, backend):
+                return None
+            _, pid = win32process.GetWindowThreadProcessId(hwnd)
+            size = backend.get_client_size(hwnd)
+            if min(size) > 0:
+                return hwnd, pid, size
+    except Exception:
+        logger.debug("Could not inspect the game window", exc_info=True)
+    return None
 
 
 def _command_feature(name: str) -> str:
@@ -363,6 +414,7 @@ class _FeatureRun:
     )
     stopping: bool = False
     process: _Process | None = None
+    window: tuple[int, int, tuple[int, int]] | None = None
 
 
 @dataclass
@@ -441,7 +493,7 @@ class SidecarClient:
                 except Exception:
                     logger.exception("Sidecar %s callback failed", name)
 
-    def _begin_run(self, feature: str, action: str) -> _FeatureRun:
+    def _begin_run(self, feature: str, action: str, payload: dict[str, Any] | None = None) -> _FeatureRun:
         with self._lock:
             run = self._runs.get(feature)
             if run is None:
@@ -450,7 +502,10 @@ class SidecarClient:
                 self._last_status_log.pop(feature, None)
             if action in _STOP_COMMANDS:
                 run.stopping = True
-        self._record_feature(feature, f"操作：{action}", step=True, run=run)
+        label = action
+        if feature == "soul" and action == "start":
+            label = "继续当前进度" if (payload or {}).get("resume") else "重新开始五关"
+        self._record_feature(feature, f"操作：{label}", step=True, run=run)
         return run
 
     def _record_feature(
@@ -486,7 +541,32 @@ class SidecarClient:
         if fresh:
             unified_log.emit(text, level=level, source=title, category="plugin", at=at)
         if ended is not None and current is not None:
+            self._restore_run_window(feature, current)
             self._save_run(title, current, ended, text, at)
+
+    @staticmethod
+    def _restore_run_window(feature: str, run: _FeatureRun) -> None:
+        if run.window is None:
+            return
+        try:
+            from ok import og
+
+            from src.ui.manual_resolution import resize_game_window
+            from src.utils import game_size
+
+            hwnd, pid, size = run.window
+            current = _read_game_window()
+            if current is None or current[:2] != (hwnd, pid) or game_size.supported(*current[2]):
+                return
+            result = resize_game_window(getattr(og, "device_manager", None), size, hwnd=hwnd,
+                                        executor=getattr(og, "executor", None))
+            if result.changed:
+                text = f"已将游戏窗口恢复为 {size[0]}×{size[1]}。"
+                at = time.time()
+                run.logs.append((at, logging.INFO, text))
+                unified_log.emit(text, source=_LOG_TITLES[feature], category="plugin", at=at)
+        except Exception:
+            logger.debug("Could not restore the game window after a sidecar run", exc_info=True)
 
     @staticmethod
     def _save_run(title: str, run: _FeatureRun, ended: str, reason: str, at: float) -> None:
@@ -518,9 +598,6 @@ class SidecarClient:
         state = str(status.get("state") or "").lower()
         reason = str(status.get("reason") or "")
         error = str(status.get("error") or "")
-        text = str(status.get("message") or reason or status.get("busyOp") or state)
-        if error and error != text:
-            text = f"{text}：{error}" if text else error
         busy = bool(event.get("running") or status.get("running") or status.get("busy") or status.get("busyOp"))
         failed = bool(
             state in ("error", "failed", "faulted") or status.get("faulted")
@@ -529,6 +606,12 @@ class SidecarClient:
         stopped = state in ("stopped", "paused", "cancelled", "canceled") or reason in (
             "stopped", "已停止", "游戏控制已停止",
         )
+        fallback = "操作失败" if failed else "正在处理" if busy else "状态已更新"
+        text = _status_text(str(status.get("message") or reason or status.get("busyOp") or state), fallback)
+        if error:
+            localized_error = _status_text(error, "操作失败")
+            if localized_error != text:
+                text = f"{text}：{localized_error}" if text else localized_error
         warning = bool(error) or state in ("defeated", "lost", "reconnecting", "retrying")
         with self._lock:
             if self._process is not process:
@@ -674,9 +757,7 @@ class SidecarClient:
         try:
             with process.child.stderr as stream:
                 for line in stream:
-                    if line.strip():
-                        self._record_feature(self._log_feature({}), line, level=logging.WARNING)
-                        self._emit("log", "warn", line.rstrip())
+                    logger.debug("sidecar stderr: %s", line.rstrip())
         except OSError:
             logger.exception("Could not read sidecar stderr")
 
@@ -729,7 +810,8 @@ class SidecarClient:
         elif kind == "log":
             name = str(event.get("level", "info"))
             level = logging.getLevelName(name.upper())
-            message = str(event.get("message", ""))
+            message = str(event.get("message") or "")
+            message = _STATUS_TEXT.get(message.lower(), message)
             self._record_feature(self._log_feature(event), message, level=level if isinstance(level, int) else logging.INFO)
             self._emit("log", name, message)
         elif kind == "error":
@@ -763,10 +845,14 @@ class SidecarClient:
             title = _LOG_TITLES[feature]
             run.logs.append((at, level, message))
             unified_log.emit(message, level=level, source=title, category="plugin", at=at)
+            self._restore_run_window(feature, run)
             self._save_run(title, run, ended, message, at)
         if was_current:
             if code != 0 and not process.stopping:
-                self._emit("error", f"扩展引擎异常退出（退出代码 {code}）")
+                error_message = f"扩展引擎异常退出（退出代码 {code}）"
+                if not runs:
+                    unified_log.emit(error_message, level=logging.ERROR, source="增强扩展引擎", category="plugin")
+                self._emit("error", error_message)
             self._emit("exit", code)
 
     def _request(
@@ -806,7 +892,7 @@ class SidecarClient:
         feature = _command_feature(cmd)
         action = cmd[len(feature) + 1:]
         known = feature in _LOG_TITLES
-        run = self._begin_run(feature, action) if known and action not in _STATE_COMMANDS else None
+        run = self._begin_run(feature, action, payload) if known and action not in _STATE_COMMANDS else None
         try:
             if cmd in _START_COMMANDS:
                 _pause_idle_executor()
@@ -822,7 +908,7 @@ class SidecarClient:
         except (RuntimeError, OSError, ValueError) as exc:
             if known:
                 if run is None:
-                    run = self._begin_run(feature, action)
+                    run = self._begin_run(feature, action, payload)
                 self._record_feature(feature, str(exc), level=logging.ERROR, ended=problem_report.ERROR, run=run)
             raise
         if run is not None:
@@ -839,15 +925,23 @@ class SidecarClient:
                 self._record_feature(feature, message, step=True, ended=ended, run=run)
         return result
 
-    def _ensure_feature_started(self, cmd: str, timeout: float) -> None:
+    def _ensure_feature_started(self, cmd: str, timeout: float, payload: dict[str, Any] | None = None) -> None:
         feature = _command_feature(cmd)
         action = cmd[len(feature) + 1:]
-        run = self._begin_run(feature, action) if action not in _STATE_COMMANDS else None
+        run = self._begin_run(feature, action, payload) if action not in _STATE_COMMANDS else None
+        if cmd in _START_COMMANDS and run is not None:
+            from src.utils import game_size
+
+            window = _read_game_window()
+            if window is not None and (target := game_size.matching_supported_size(*window[2])) is not None:
+                with self._lock:
+                    if self._runs.get(feature) is run:
+                        run.window = (*window[:2], target)
         try:
             self.ensure_started(timeout)
         except (RuntimeError, OSError, ValueError) as exc:
             if run is None:
-                run = self._begin_run(feature, action)
+                run = self._begin_run(feature, action, payload)
             self._record_feature(feature, str(exc), level=logging.ERROR, ended=problem_report.ERROR, run=run)
             raise
 
@@ -891,7 +985,7 @@ class SidecarClient:
             try:
                 with self._settings_lock:
                     try:
-                        self._ensure_feature_started(cmd, timeout)
+                        self._ensure_feature_started(cmd, timeout, payload)
                         return self.send_command(cmd, payload, timeout)
                     except TimeoutError:
                         self.shutdown()

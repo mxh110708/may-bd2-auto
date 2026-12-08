@@ -65,7 +65,7 @@ MARKER_TEMPLATE = ASSET_DIR / "castle_marker.png"
 MARKER_MIN_SCORE = 0.8
 MARKER_MIN_RED = 0.6
 # Top-right icons and their red badges, the minimap.
-MARKER_HUD_MASKS = ((1540, 0, 380, 110), (115, 85, 220, 200))
+MARKER_HUD_MASKS = ((1540, 0, 380, 110), (115, 85, 220, 200), (560, 0, 800, 140))
 
 # The level list's ✓ (grey for cleared, white for the selected one) on the
 # 救赎之塔 page, Leo's 2K frame of 10-21.  Leo 2026-10-21: no ✓ at all = not
@@ -115,6 +115,7 @@ WALK_HOLD_SECONDS = 0.6
 WALK_MAX_SECONDS = 12.0
 # Click-to-move: a point straight above the character.
 CLICK_UP_POINT = (955, 250)
+SAFE_MARKER_MIN_Y = 150
 CLICK_UP_MAX = 12
 CLICK_SETTLE_SECONDS = 1.2
 # Standing on the altar circle (left there by the last run) the page does not
@@ -545,10 +546,20 @@ class RedemptionTowerTask(CartridgeFieldTask):
                 return True
             return self._field_visible(frame)
 
-        if not self._wait_for(check, timeout=STUCK_SECONDS):
-            self.log_info(f"{LABEL}：走位途中离开了恶魔城地图，也没看到恶魔城页面。")
-            return None
-        return bool(seen)
+        if self._wait_for(check, timeout=CLICK_SETTLE_SECONDS):
+            return bool(seen)
+        tap_escape = getattr(self, "tap_escape", None)
+        if callable(tap_escape):
+            # Recheck before dismissing: the castle page can fade in during the wait.
+            frame = self.capture_frame()
+            if frame is not None and check(frame):
+                return bool(seen)
+            if frame is not None:
+                tap_escape(after_sleep=0.3)
+        if self._wait_for(check, timeout=STUCK_SECONDS):
+            return bool(seen)
+        self.log_info(f"{LABEL}：走位途中离开了恶魔城地图，也没看到恶魔城页面。")
+        return None
 
     def _click_to_marker(self) -> bool:
         """Click-to-move up; standing on the circle, one step down and again."""
@@ -576,6 +587,8 @@ class RedemptionTowerTask(CartridgeFieldTask):
                     return True
                 continue
             marker = find_castle_marker(self._reference(frame))
+            if marker is not None and marker[1] < SAFE_MARKER_MIN_Y:
+                marker = None
             point = marker or CLICK_UP_POINT
             self.info_set("战斗标记位置", f"第{click}次点击 {'标记' if marker else '往上'} {point}")
             self._click_reference(*point, after_sleep=0.3)  # 不用确认：下面等恶魔城页

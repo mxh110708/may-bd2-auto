@@ -249,7 +249,7 @@ try {
   throw new TimeoutException("Waiting for component handoff or login; inspect pending native operations, then reconnect.");
  }
  throw new ArgumentException("connect | connect-observer | check-current | self-test | prepare <Managed> <output> | taps <Managed> <spec.json> <output.json> | attach/upgrade <bridge.dll>");
-}catch(Exception e){Console.Error.WriteLine(e.GetBaseException());if(args.FirstOrDefault()=="attach"||args.FirstOrDefault()=="upgrade")DailyJson.Write(Path.Combine(root,"attach-error.json"),new{state="error",operation=args[0],error=e.GetBaseException().Message,at=DateTimeOffset.UtcNow});if(!configureConsole)throw;Environment.ExitCode=1;}
+}catch(Exception e){if(args.FirstOrDefault()=="attach"||args.FirstOrDefault()=="upgrade")DailyJson.Write(Path.Combine(root,"attach-error.json"),new{state="error",operation=args[0],error=e.GetBaseException().Message,at=DateTimeOffset.UtcNow});if(!configureConsole)throw;Console.Error.WriteLine(e.GetBaseException());Environment.ExitCode=1;}
 
  }
 }

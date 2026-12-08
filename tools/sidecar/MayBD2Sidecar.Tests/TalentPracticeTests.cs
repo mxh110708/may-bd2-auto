@@ -24,7 +24,10 @@ public sealed partial class SidecarServerTests
         Assert.Equal("player", status.Player);
         Assert.Equal(3, status.Potions);
         Assert.Equal("冲刺", Assert.Single(status.Talents).Name);
-        Assert.Equal("旅人", Assert.Single(status.Characters).Name);
+        var character = Assert.Single(status.Characters);
+        Assert.Equal("旅人", character.Name);
+        Assert.Equal((0L, 10L, 25L, 10L, 25L, 0L, 10L), (character.Previous, character.Target,
+            character.MaximumExperience, character.RemainingToTarget, character.RemainingToCap, character.BarValue, character.BarMax));
         Assert.Equal(2, Assert.Single(status.Achievements).Remaining);
         // Both XP uses also advance the achievement, so only two uses are needed.
         Assert.Equal(new TalentPracticeBudgetDto(4, 2, 0, 1), status.Budget);
@@ -45,6 +48,33 @@ public sealed partial class SidecarServerTests
         };
         await practice.RefreshAsync();
         Assert.Equal("achievement", Assert.Single(practice.Status.Queue).Id);
+    }
+
+    [Fact]
+    public async Task PracticeLocalizesReportsQueueMessagesAndFaultsWithLegacyExperienceData()
+    {
+        using var root = new TestRoot();
+        var snapshot = PracticeFixture(potions: 20);
+        var legacy = snapshot.Characters[0] with { Experience = 8, Previous = 5, MaximumExperience = null };
+        var session = new FakePracticeSession { Snapshot = snapshot with { Characters = [legacy] } };
+        session.Field = (_, _) => throw new DailyBargainFault("bargain.shortage", 20, 12, 8);
+        var practice = new TalentPracticeController(root.Path, (_, report, _) =>
+        {
+            report("practice.travel");
+            return Task.FromResult<TalentPracticeController.IPracticeSession>(session);
+        });
+        var messages = new List<string>();
+        practice.Changed += status => messages.Add(status.Message);
+        practice.SetQueue([new("field", 2, 101, false, false)]);
+        await practice.StartAsync();
+
+        Assert.Contains("正在前往安全区…", messages);
+        Assert.Equal("error", practice.Status.State);
+        Assert.Equal("天赋特效药不足。需要 20 个，现有 12 个，还差 8 个。", practice.Status.Error);
+        Assert.Equal("此项目尚未完成，可重新运行练习队列。", Assert.Single(practice.Status.Queue).Message);
+        var character = Assert.Single(practice.Status.Characters);
+        Assert.Equal((5L, 10L, 10L, 2L, 2L, 3L, 5L), (character.Previous, character.Target,
+            character.MaximumExperience, character.RemainingToTarget, character.RemainingToCap, character.BarValue, character.BarMax));
     }
 
     [Fact]

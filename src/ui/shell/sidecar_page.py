@@ -49,6 +49,8 @@ class SidecarPage(Page):
         self.clone_button: Button | None = None
         self._clone_timer: QTimer | None = None
         self._navigate: Callable[[str], None] | None = None
+        self._configure_cb: Callable[[dict], object] | None = None
+        self._values_cb: Callable[[], dict] | None = None
         self.metrics: dict[str, Text] = {}
 
         self.controls_card = Card(self.view)
@@ -91,8 +93,14 @@ class SidecarPage(Page):
 
     def _add_clone_control(self, action: str = "start", payload: dict | None = None) -> Button:
         def start_in_clone():
+            if self._configure_cb is not None and self._values_cb is not None:
+                try:
+                    self._configure_cb(self._values_cb())
+                except Exception:
+                    pass
             clone_flow.start_sidecar_in_clone(self.window(), self.feature, action, payload)
             self._poll_remote_clone()
+            self._open_overview_log()
 
         button = Button(
             "桌面分身运行",
@@ -155,6 +163,9 @@ class SidecarPage(Page):
         return toggle
 
     def _settings_save(self, configure: Callable, values: Callable[[], dict]) -> None:
+        self._configure_cb = configure
+        self._values_cb = values
+
         def save():
             settings = values()
             self._run("settings", lambda: configure(settings))
@@ -253,12 +264,18 @@ class SidecarPage(Page):
             self.settings_feedback.set_text("正在保存设置…")
         else:
             self._rpc_error = ""
+        sync_settings: tuple[Callable[[dict], object], dict] | None = None
+        if name in ("start", "optimize") and self._configure_cb is not None and self._values_cb is not None:
+            sync_settings = (self._configure_cb, self._values_cb())
         self._render_feature(self._current_status, self._running)
         bridge = self._bridge
 
         def run():
             error = ""
             try:
+                if sync_settings is not None:
+                    configure, current_values = sync_settings
+                    configure(current_values)
                 operation()
             except Exception as exc:
                 error = str(exc) or "操作失败，请重试"
@@ -279,6 +296,8 @@ class SidecarPage(Page):
         else:
             self._rpc_error = error
         self._render_status(self.client.feature_snapshot(self.feature))
+        if not error and name in ("start", "optimize", "write"):
+            self._open_overview_log()
 
     @Slot(int)
     def _on_exit(self, code: int) -> None:

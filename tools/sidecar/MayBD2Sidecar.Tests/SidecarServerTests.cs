@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Reflection;
 using System.Threading.Channels;
 using Dustweave.Soul;
 
@@ -77,7 +79,9 @@ public sealed partial class SidecarServerTests
             var status = await output.ReadAsync("soul.status");
             Assert.True(status.GetProperty("running").GetBoolean());
             Assert.Equal("connecting", status.GetProperty("status").GetProperty("state").GetString());
-            Assert.Equal("Connecting to game", (await output.ReadAsync("log")).GetProperty("message").GetString());
+            var log = await output.ReadAsync("log");
+            Assert.Equal("Connecting to game", log.GetProperty("message").GetString());
+            Assert.Equal("soul", log.GetProperty("feature").GetString());
             controller.Report("connecting", "Connecting to game");
             await output.ReadAsync("soul.status");
 
@@ -90,7 +94,6 @@ public sealed partial class SidecarServerTests
 
             input.Add("""{"cmd":"soul.pause","id":"pause"}""");
             Assert.Equal("pausing", (await output.ReadAsync("soul.status")).GetProperty("status").GetProperty("state").GetString());
-            await output.ReadAsync("log");
             AssertAck(await output.ReadAsync("ack"), "pause", "soul.pause");
             Assert.Equal(1, controller.PauseCalls);
 
@@ -112,6 +115,66 @@ public sealed partial class SidecarServerTests
             await server.WaitAsync(TimeSpan.FromSeconds(12));
         }
         Assert.Equal(1, controller.StopCalls);
+    }
+
+    [Fact]
+    public async Task ExplicitFreshStartIgnoresACompletedCampaignAndReportsZeroProgress()
+    {
+        using var root = new TestRoot();
+        string previous = Directory.CreateDirectory(Path.Combine(root.Path, "previous")).FullName;
+        string pointer = Path.Combine(root.Path, "account.json");
+        var state = JsonNode.Parse("""
+            {"play":{"dungeonId":0,"stageId":0},"progress":{"RegularSeason":3,
+             "SeasonDungeons":[11,12,13,14,15],"WaveCounts":[5,10,10,15,15],"ClearedDungeons":[11,12,13,14,15]}}
+            """)!.AsObject();
+        var receipt = JsonNode.Parse("""
+            {"Role":"soul.IbMainInfo","Kind":"response","Accepted":true,
+             "Values":[{"Json":"{\"regularSeason\":3,\"clearedDungeonId\":[11,12,13,14,15]}"}]}
+            """)!.AsObject();
+        receipt["AtUtcTicks"] = DateTime.UtcNow.Ticks;
+        var completed = new SoulCampaign().ResumeFromGame(state, receipt, "account", "player");
+        completed.Wins = 55;
+        completed.Losses = 9;
+        Assert.Equal("complete", completed.Status);
+        completed.Save(previous);
+        string savedPath = Path.Combine(previous, "campaign.json");
+        string saved = File.ReadAllText(savedPath);
+        File.WriteAllText(pointer, JsonSerializer.Serialize(new { folder = previous }));
+
+        Assert.Equal(0, SoulSession.ReadRun(root.Path, pointer, true, null).Campaign.Target);
+        var fresh = SoulSession.ReadRun(root.Path, pointer, false, null);
+        fresh.Campaign.Initialize(state, "account", "player");
+        Assert.NotEqual(previous, fresh.Folder);
+        Assert.Empty(fresh.Campaign.Completed);
+        Assert.Equal(11, fresh.Campaign.Target);
+
+        var session = new SoulSession(root.Path);
+        // Seed a reused session and stop on the first status before accessing the game.
+        void Seed(string name, object value) => typeof(SoulSession)
+            .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(session, value);
+        Seed("campaign", completed);
+        Seed("folder", previous);
+        Seed("latest", JsonNode.Parse("""{"play":{"dungeonId":15,"stageId":15}}""")!);
+        SoulStatus? initial = null;
+        session.Changed += status =>
+        {
+            if (status.State == "connecting" && initial is null)
+            {
+                initial = status;
+                session.Pause();
+            }
+        };
+        await session.StartAsync(resume: false).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.NotNull(initial);
+        Assert.Equal((0, 0, 0, 0, 0, ""), (initial.Completed, initial.Wins, initial.Losses,
+            initial.Dungeon, initial.Wave, initial.Folder));
+        Assert.Equal("paused", session.Status.State);
+        Assert.Equal(saved, File.ReadAllText(savedPath));
+
+        var controller = new FakeSoulController();
+        var events = await RunAsync(controller, """{"cmd":"soul.start","id":"fresh","resume":false}""");
+        Assert.False(controller.Resume);
+        AssertAck(events[1], "fresh", "soul.start");
     }
 
     [Fact]

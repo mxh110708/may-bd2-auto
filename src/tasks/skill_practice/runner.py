@@ -5,14 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ok.task.exceptions import FinishedException, TaskDisabledException
-
 from src.tasks.map_trade.action_icons import selected_skill_group
 from src.tasks.map_trade.collector_constants import (
     SKILL_GROUP_RELATIVE_POINTS,
     SKILL_GROUP_SWITCH_SETTLE_SECONDS,
 )
-from src.tasks.map_trade.models import ScreenState
+from src.tasks.map_trade.models import NavigationResult, ScreenState
 from src.tasks.map_trade.navigator_trade import (
     BARGAIN_LEGEND_MESSAGE,
     BARGAIN_PAID_MESSAGE,
@@ -38,6 +36,7 @@ from src.tasks.skill_practice.models import (
     PracticeProgress,
     clamp_interval,
 )
+from src.utils.stop_exc import reraise_if_stopping
 
 SKILL_GROUPS = (1, 2, 3)
 RETRY_PAUSE_SECONDS = 1.0
@@ -127,7 +126,7 @@ class SkillPracticeRunner:
         chapter_index = 0
         current_chapter = SAFE_CHAPTERS[chapter_index]
         self.task.info_set("当前阶段", "进入第 1 章安全区")
-        entered = self.navigator.select_card(current_chapter)
+        entered = self._enter_safe_chapter(current_chapter)
         if not entered.success:
             reason = f"进入第 1 章失败：{entered.message}"
             self.progress.stop_reason = reason
@@ -228,12 +227,17 @@ class SkillPracticeRunner:
             current_chapter = SAFE_CHAPTERS[chapter_index]
             next_label = "第 1 章" if current_chapter == "Q_sp1" else "第 2 章"
             self.task.info_set("当前阶段", f"切图至{next_label}安全区以重置技能状态")
-            switched = self.navigator.select_card(current_chapter)
+            switched = self._enter_safe_chapter(current_chapter)
             if not switched.success:
                 reason = f"切换至{next_label}失败：{switched.message}"
                 self.progress.stop_reason = reason
                 return False, reason
             self.progress.chapter_switches += 1
+            pending = [key for key in field_keys if self.progress.remaining(key) > 0 and key not in self.progress.skipped]
+            located = self._locate_field_skills(pending)
+            for key in pending:
+                if key not in located:
+                    self.progress.skipped[key] = "切图后未在快捷技能栏找到"
             self._publish_progress()
 
         if not any(self.progress.done[key] or key in self.progress.completed for key in field_keys) and not self.max_level:
@@ -246,6 +250,12 @@ class SkillPracticeRunner:
             )
             return False, f"部分技能未完成：{skipped_text}"
         return True, ""
+
+    def _enter_safe_chapter(self, chapter: str) -> NavigationResult:
+        ensure_window = getattr(self.task, "ensure_practice_window", None)
+        if callable(ensure_window) and not ensure_window():
+            return NavigationResult(False, ScreenState.UNKNOWN, "无法切换到游戏窗口")
+        return self.navigator.select_card(chapter)
 
     def _note_attempt(self, key: str) -> None:
         if self.max_level:
@@ -305,11 +315,15 @@ class SkillPracticeRunner:
         rx, ry = item.center_relative
         for attempt in range(1 if self.max_level else 2):
             before = self._frame()
+            if before is None:
+                return "miss", "未能读取技能栏画面"
             before_brightness = measure_slot_brightness(before, item.slot)
             self.task.click_relative(rx, ry)  # 不用确认：下方检查反馈和技能栏变化
             self.task.sleep(self.interval)
             after = self._frame()
-            feedback = read_practice_feedback(self.task, after, include_dialog=self.max_level)
+            if after is None:
+                return "miss", "未能读取技能施放后的游戏画面"
+            feedback = read_practice_feedback(self.task, after, include_dialog=True)
             if feedback.kind == "paid_blocked":
                 return "paid_blocked", feedback.text
             if feedback.kind == "out_of_pills":
@@ -319,7 +333,7 @@ class SkillPracticeRunner:
             if self.max_level and feedback.kind == "max_rank":
                 return "max_rank", feedback.text
             after_brightness = measure_slot_brightness(after, item.slot)
-            dimmed = after_brightness <= 0.78 or (
+            dimmed = before_brightness > 0.78 >= after_brightness or (
                 before_brightness - after_brightness >= BRIGHTNESS_DROP_CONFIRM
             )
             if feedback.kind == "activated" or dimmed:
@@ -470,9 +484,8 @@ class SkillPracticeRunner:
             return False
         try:
             return bool(back())
-        except (TaskDisabledException, FinishedException):
-            raise
         except Exception:
+            reraise_if_stopping()
             return False
 
     def _press_escape(self) -> None:
@@ -481,7 +494,7 @@ class SkillPracticeRunner:
             try:
                 tap_escape(after_sleep=0.0)
             except Exception:
-                pass
+                reraise_if_stopping()
 
     def _frame(self):
         next_frame = getattr(self.task, "next_frame", None)

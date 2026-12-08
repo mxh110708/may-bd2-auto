@@ -1333,8 +1333,11 @@ class BaseBD2Task(BaseTask):
             waited = time.monotonic() - started
             mouse_guard.add_waited(waited)
             self.info_set("鼠标", f"等了 {waited:.1f} 秒")
-        if waited >= MOUSE_WAIT_LOG_SECONDS:
-            self.log_info(f"检测到鼠标移动，已等待 {waited:.1f} 秒后继续操作（此段时间不计入卡死超时）。")
+            if waited >= MOUSE_WAIT_LOG_SECONDS:
+                try:
+                    self.log_info(f"等待鼠标静止共 {waited:.1f} 秒（此段时间不计入卡死超时）。")
+                except Exception:
+                    pass
         return waited
 
     def wait_until(

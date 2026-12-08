@@ -3,6 +3,7 @@ from __future__ import annotations
 import ctypes
 import threading
 import time
+from contextlib import contextmanager
 from ctypes import wintypes
 from dataclasses import dataclass, field
 from typing import Callable
@@ -39,6 +40,23 @@ GAME_FULLSCREEN_MESSAGE = (
 )
 
 
+@contextmanager
+def physical_window_coordinates():
+    """Use physical pixels for Win32 geometry on GUI and worker threads."""
+    set_context = getattr(ctypes.windll.user32, "SetThreadDpiAwarenessContext", None)
+    previous = None
+    if set_context is not None:
+        set_context.argtypes = (ctypes.c_void_p,)
+        set_context.restype = ctypes.c_void_p
+        previous = set_context(ctypes.c_void_p(-4))  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+    try:
+        yield
+    finally:
+        if previous:
+            set_context(previous)
+
+
+@physical_window_coordinates()
 def covers_monitor(hwnd: int, backend: "Win32WindowBackend | None" = None) -> bool:
     """The game window lies over its whole monitor with no title bar: the
     game's own 全屏 (or a borderless window as large as the screen).
@@ -343,6 +361,7 @@ def _framed_off_screen(
     return rect[0] < left or rect[1] < top or rect[2] > right or rect[3] > bottom
 
 
+@physical_window_coordinates()
 def window_off_screen(device_manager: object, *, backend: Win32WindowBackend | None = None) -> bool:
     """The connected game window has a title bar and does not fit on its screen."""
     hwnd_window = getattr(device_manager, "hwnd_window", None)
@@ -355,10 +374,12 @@ def window_off_screen(device_manager: object, *, backend: Win32WindowBackend | N
     return _framed_off_screen(backend, hwnd, backend.get_style(hwnd), backend.get_window_rect(hwnd))
 
 
+@physical_window_coordinates()
 def resize_game_window(
-    device_manager: object,
+    device_manager: object | None,
     target: tuple[int, int],
     *,
+    hwnd: int | None = None,
     fit_screen: bool = False,
     executor: object | None = None,
     backend: Win32WindowBackend | None = None,
@@ -372,17 +393,18 @@ def resize_game_window(
     ensure_resolution_change_safe(executor)
     _check_cancelled(cancel_event)
 
-    preferred = device_manager.get_preferred_device()
-    if preferred is None or preferred.get("device") != "windows":
-        raise ManualResolutionError("请先在首页选择并连接 PC 游戏窗口。")
-
     hwnd_window = getattr(device_manager, "hwnd_window", None)
-    if hwnd_window is None:
-        raise ManualResolutionError("游戏窗口管理器尚未就绪，请先刷新窗口列表。")
-
-    hwnd_window.do_update_window_size()
+    if hwnd is None:
+        preferred = device_manager.get_preferred_device() if device_manager is not None else None
+        if preferred is None or preferred.get("device") != "windows":
+            raise ManualResolutionError("请先在首页选择并连接 PC 游戏窗口。")
+        if hwnd_window is None:
+            raise ManualResolutionError("游戏窗口管理器尚未就绪，请先刷新窗口列表。")
+        hwnd_window.do_update_window_size()
+        hwnd = int(getattr(hwnd_window, "hwnd", 0) or 0)
+    elif getattr(hwnd_window, "hwnd", None) != hwnd:
+        hwnd_window = None
     _check_cancelled(cancel_event)
-    hwnd = int(getattr(hwnd_window, "hwnd", 0) or 0)
     backend = backend or Win32WindowBackend()
     if not hwnd or not backend.is_window(hwnd):
         raise ManualResolutionError("当前游戏窗口已失效，请刷新后重新选择。")
@@ -438,7 +460,8 @@ def resize_game_window(
             _check_cancelled(cancel_event)
             actual = backend.get_client_size(hwnd)
             if actual == target:
-                hwnd_window.do_update_window_size()
+                if hwnd_window is not None:
+                    hwnd_window.do_update_window_size()
                 logger.info(f"manual game resolution changed to {target[0]}x{target[1]}")
                 return WindowResizeResult(
                     *actual,
@@ -468,10 +491,12 @@ def resize_game_window(
             original_rect,
             original_placement,
         )
-        hwnd_window.do_update_window_size()
+        if hwnd_window is not None:
+            hwnd_window.do_update_window_size()
         raise
 
 
+@physical_window_coordinates()
 def restore_game_window(
     device_manager: object,
     result: WindowResizeResult,

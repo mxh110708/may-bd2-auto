@@ -357,7 +357,7 @@ class OverviewPage(Page):
     def _stop_active(self) -> None:
         current = data.current_task()
         if current is not None:
-            actions.stop()
+            actions.stop(current)
             return
         client = get_sidecar_client()
         active = client.active_feature()

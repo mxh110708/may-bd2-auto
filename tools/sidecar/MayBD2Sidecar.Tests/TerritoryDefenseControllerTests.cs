@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using System.Text;
+using Dustweave;
 
 namespace MayBD2Sidecar.Tests;
 
@@ -125,5 +127,56 @@ public sealed class TerritoryDefenseControllerTests
         Assert.Equal(1, status.HighestUnlockedStage);
         Assert.Empty(status.Stages);
         Assert.Null(status.TreasureProgress);
+    }
+
+    [Theory]
+    [InlineData("Boss5Farm")]
+    [InlineData("BossRush")]
+    [InlineData("FullClear")]
+    [InlineData("FieldFarm")]
+    public void NewModeStartsAfterAllStagesClearedAndIgnoresOldSnapshots(string mode)
+    {
+        var root = Directory.CreateTempSubdirectory("MayBD2SidecarTests-");
+        try
+        {
+            var clock = DateTimeOffset.UtcNow;
+            var control = new JsonObject();
+            var state = new JsonObject { ["At"] = clock.ToString("O"), ["AllStagesCleared"] = true };
+            var client = new TerritoryDefenseClient(root.FullName, _ => Encoding.UTF8.GetBytes(state.ToJsonString()),
+                (_, data) => control = JsonNode.Parse(data)!.AsObject(), () => clock);
+            var controller = new TerritoryDefenseController(root.FullName);
+            TerritoryDefenseController.SyncSettings(client, controller.Settings);
+            client.Start();
+            state["RunId"] = control["RunId"]!.GetValue<string>();
+            state["Reason"] = "progression-complete";
+            state["Finished"] = true;
+            Assert.True(TerritoryDefenseController.ParseSnapshot(client.Poll()!).Finished);
+            Assert.False(client.Enabled);
+
+            controller.Configure(new() { Mode = mode, MaxRounds = 4, CharacterId = 102 });
+            TerritoryDefenseController.SyncSettings(client, controller.Settings);
+            client.Start();
+            string newRun = control["RunId"]!.GetValue<string>();
+            Assert.NotEqual(state["RunId"]!.GetValue<string>(), newRun);
+            Assert.Equal(mode, control["Mode"]!.GetValue<string>());
+            Assert.Equal(4, control["MaxRounds"]!.GetValue<int>());
+            Assert.Throws<DailyObservationPendingException>(() => client.Poll());
+            Assert.True(client.Enabled);
+            state["Finished"] = false;
+            Assert.Throws<DailyObservationPendingException>(() => client.Poll());
+
+            state["RunId"] = newRun;
+            state["Reason"] = "starting";
+            state["Running"] = true;
+            var snapshot = TerritoryDefenseController.ParseSnapshot(client.Poll()!);
+            Assert.True(snapshot.AllStagesCleared);
+            Assert.True(snapshot.Running);
+            Assert.False(snapshot.Finished);
+            Assert.Equal("starting", snapshot.Reason);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 }
