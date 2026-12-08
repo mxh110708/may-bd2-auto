@@ -27,7 +27,7 @@ public static class SidecarSuiteComposition
         await Compiler.WaitAsync(cancel);
         try
         {
-            string root = DailyIdentity.DataRoot;
+            string root = Path.GetFullPath(DailyIdentity.DataRoot);
             using var lease = DailyCacheStorage.Lease(root);
             string clientKey = ClientInputs.ReadManaged(managed).Key;
             string directory = Path.Combine(DailyCacheStorage.Area(root, "suite-cache"), DailyHookCompiler.Fingerprint, clientKey);
@@ -60,7 +60,7 @@ public static class SidecarSuiteComposition
         await Compiler.WaitAsync(cancel);
         try
         {
-            string root = DailyIdentity.DataRoot;
+            string root = Path.GetFullPath(DailyIdentity.DataRoot);
             using var lease = DailyCacheStorage.Lease(root);
             string clientKey = ClientInputs.ReadManaged(managed).Key;
             bool territoryDefense = id == "territory-defense";

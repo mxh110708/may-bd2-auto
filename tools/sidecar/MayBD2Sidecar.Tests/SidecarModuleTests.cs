@@ -17,7 +17,7 @@ public sealed partial class SidecarServerTests
             """{"cmd":"lastnight.stop","id":"stop"}""");
 
         var ready = events[0];
-        Assert.Equal(new[] { "soul", "lastnight", "fishing", "territory", "territorydefense" },
+        Assert.Equal(new[] { "soul", "lastnight", "fishing", "territory", "territorydefense", "practice" },
             ready.GetProperty("features").Deserialize<string[]>());
         Assert.False(ready.GetProperty("lastnight").GetProperty("running").GetBoolean());
         Assert.True(ready.GetProperty("lastnight").GetProperty("status").TryGetProperty("canSave", out _));

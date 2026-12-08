@@ -42,7 +42,7 @@ public sealed class FishingControlLink:IDisposable
  public bool Enabled {get{lock(sync)return command.Enabled;}}
  public long StopVersion {get{lock(sync)return stopVersion;}}
  public FishingControlLink(string root){this.root=root;BD2.LocalIpc.DesktopFiles.Configure(root,FishingIdentity.LiveEntries);timer=new(_=>Pulse(),null,500,500);}
- public void Configure(FishingSettings s)
+ public void Configure(FishingSettings s,string? settingsPath=null)
  {
   if(!FishingControl.ValidSettings(s.NextCastMilliseconds,s.CastGauge))throw new ArgumentException("下一竿间隔为 0–60000 毫秒，蓄力为 5–95%。");
   if(!FishingControl.ValidTargetMap(s.TargetMapGroupId))throw new ArgumentException("目标海域编号无效。");
@@ -50,7 +50,7 @@ public sealed class FishingControlLink:IDisposable
   lock(sendSync)
   {
    lock(sync)if(disposed)throw new ObjectDisposedException(nameof(FishingControlLink));
-   FishingJson.Write(Path.Combine(FishingStorage.Preferences(root),"settings.json"),s);
+   FishingJson.Write(settingsPath??Path.Combine(FishingStorage.Preferences(root),"settings.json"),s);
    bool publish;lock(sync){command.NextCastMilliseconds=s.NextCastMilliseconds;command.CastGauge=s.CastGauge;command.PreferWeak=s.PreferWeak;command.AutoSell=s.AutoSell;command.Retention=retention;command.AutoApproach=s.AutoApproach;command.AutoBait=s.AutoBait;command.AutoMapRenewal=s.AutoMapRenewal;command.TargetMapGroupId=s.TargetMapGroupId;revision++;publish=command.Enabled;}
    if(publish)PublishLocked();
   }

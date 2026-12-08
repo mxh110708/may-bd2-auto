@@ -9,9 +9,9 @@ public static class TerritoryJson
 }
 public static class TerritoryPreferences
 {
- public static TerritorySettings Load(string root)
+ public static TerritorySettings Load(string root,string? settingsPath=null)
  {
-  string path=Path.Combine(TerritoryStorage.Preferences(root),"settings.json");
+  string path=settingsPath??Path.Combine(TerritoryStorage.Preferences(root),"settings.json");
   var settings=TerritoryJson.Read<TerritorySettings>(path);
   if(settings==null||!settings.ValidSettings())return new(){PlantingBudgetDefaultsApplied=true};
   if(settings.PlantingBudgetDefaultsApplied)return settings;
@@ -33,14 +33,14 @@ public sealed class TerritoryControlLink:IDisposable
  public bool Enabled {get{lock(sync)return command.Enabled;}}
  public long StopVersion {get{lock(sync)return stopVersion;}}
  public TerritoryControlLink(string root){this.root=root;BD2.LocalIpc.DesktopFiles.Configure(root,TerritoryIdentity.LiveEntries);timer=new(_=>Pulse(),null,500,500);}
- public void Configure(TerritorySettings s)
+ public void Configure(TerritorySettings s,string? settingsPath=null)
  {
   if(!s.ValidSettings())throw new ArgumentException("操作间隔应为 100–60000 毫秒，播种预算不能为负。");
   lock(sendSync)
   {
    lock(sync)if(disposed)throw new ObjectDisposedException(nameof(TerritoryControlLink));
    s.PlantingBudgetDefaultsApplied=true;
-   TerritoryJson.Write(Path.Combine(TerritoryStorage.Preferences(root),"settings.json"),s);
+   TerritoryJson.Write(settingsPath??Path.Combine(TerritoryStorage.Preferences(root),"settings.json"),s);
    bool publish;lock(sync){command.AutoSell=s.AutoSell;command.SellThreshold=s.SellThreshold;command.FixedCrop=s.FixedCrop;command.FixedSeedId=s.FixedSeedId;command.Cooking=s.Cooking;command.SellCookingBatches=s.SellCookingBatches;command.CookingSaleBatch=s.CookingSaleBatch;command.SellCookingForPlanting=s.SellCookingForPlanting;command.CookingBatch=s.CookingBatch;command.RecipeId=s.RecipeId;command.Logging=s.Logging;command.MinimumTreeStage=s.MinimumTreeStage;command.Mining=s.Mining;command.Farming=s.Farming;command.DashRecovery=s.DashRecovery;command.UseVehicle=s.UseVehicle;command.IntervalMs=s.IntervalMs;command.PlantingBudget=s.PlantingBudget;revision++;publish=command.Enabled;}
    publish=publish||BD2.LocalIpc.DesktopFiles.HasLease(root);
    if(publish)PublishLocked();

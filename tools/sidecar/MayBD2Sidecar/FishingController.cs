@@ -95,14 +95,16 @@ public sealed class FishingController : LiveToolController<FishingStatusDto>, IF
 {
     private readonly object settingsLock = new();
     private readonly string liveRoot = FishingIdentity.DataRoot;
-    private readonly string settingsPath = Path.Combine(FishingStorage.Data, "settings.json");
+    private readonly string settingsPath;
     private readonly FishingConnection connection;
     private FishingSettings nativeSettings;
     private volatile FishingControlLink? link;
     private volatile FishingSettingsDto settings;
 
-    public FishingController() : base(new())
+    public FishingController(string? settingsRoot = null) : base(new())
     {
+        settingsPath = Path.Combine(settingsRoot is null ? FishingStorage.Data :
+            Path.Combine(settingsRoot, "tools", "fishing"), "settings.json");
         connection = new(liveRoot);
         var loaded = FishingJson.Read<FishingSettings>(settingsPath) ?? new();
         settings = FishingSettingsDto.From(loaded).Normalize();
@@ -118,7 +120,7 @@ public sealed class FishingController : LiveToolController<FishingStatusDto>, IF
         {
             var next = normalized.ToNative(nativeSettings.Retention);
             if (link is { Enabled: true } current)
-                current.Configure(next);
+                current.Configure(next, settingsPath);
             else
                 FishingJson.Write(settingsPath, next);
             nativeSettings = next;
@@ -138,7 +140,7 @@ public sealed class FishingController : LiveToolController<FishingStatusDto>, IF
             var current = link ??= new(liveRoot);
             long stopVersion = current.StopVersion;
             token.ThrowIfCancellationRequested();
-            current.Configure(nativeSettings);
+            current.Configure(nativeSettings, settingsPath);
             current.Start(pid, expectedStopVersion: stopVersion);
         }
     }

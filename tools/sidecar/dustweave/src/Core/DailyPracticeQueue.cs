@@ -43,7 +43,10 @@ public sealed record DailyPracticeAchievement(int Kind,int Group,int ContentsGro
     }
 }
 
-public sealed record DailyPracticeSnapshot(DailyBargainCharacter[] Characters,long Potions,DailyPracticeAchievement[] Achievements);
+public sealed record DailyPracticeSnapshot(DailyBargainCharacter[] Characters,long Potions,DailyPracticeAchievement[] Achievements)
+{
+    public DailyPracticeTalent[] Talents { get; init; } = [];
+}
 public sealed record DailyPracticeBudget(long Potions,long Uses,int UnknownItems)
 {
     public long Shortage(long stock)=>Math.Max(0,Potions-Math.Max(0,stock));

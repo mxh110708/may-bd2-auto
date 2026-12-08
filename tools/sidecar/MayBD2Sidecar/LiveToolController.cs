@@ -39,11 +39,14 @@ public abstract class LiveToolController<TStatus>(TStatus initialStatus) where T
     protected abstract TStatus? ReadSnapshot(int pid, bool running);
     protected abstract TStatus WithConnection(TStatus current, bool connected, bool running, bool busy,
         string reason, string error);
+    protected object OperationGate => gate;
+    protected virtual void CheckAdmission() { }
 
     private Task Begin(bool start)
     {
         lock (gate)
         {
+            CheckAdmission();
             if (!operation.IsCompleted || !stopping.IsCompleted || active)
                 throw new InvalidOperationException("操作正在进行，请先停止当前功能。");
 

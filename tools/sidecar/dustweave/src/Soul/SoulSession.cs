@@ -9,6 +9,7 @@ public sealed record SoulStatus(string State,string Message,string Player,int Du
 public sealed class SoulSession
 {
     readonly string root;
+    readonly string settingsRoot;
     readonly DailyGameHost host;
     CancellationTokenSource? planning;
     volatile bool pause;
@@ -25,9 +26,15 @@ public sealed class SoulSession
     public bool Running => running is { IsCompleted:false };
     public event Action<SoulStatus>? Changed;
     public SoulStatus Status { get; private set; }=new("ready","", "",0,0,0,0,0,0,0,0,0,"");
-    public SoulSession(string root){this.root=root;host=new DailyGameHost(root);solverSettings=SoulSolverSettings.Load(root);}
+    public SoulSession(string root, string? settingsRoot = null)
+    {
+        this.root = root;
+        this.settingsRoot = settingsRoot ?? root;
+        host = new DailyGameHost(root);
+        solverSettings = SoulSolverSettings.Load(this.settingsRoot);
+    }
     public SoulSolverSettings Settings => Volatile.Read(ref solverSettings).Normalize();
-    public void Configure(SoulSolverSettings settings){var next=settings.Normalize();next.Save(root);Volatile.Write(ref solverSettings,next);}
+    public void Configure(SoulSolverSettings settings){var next=settings.Normalize();next.Save(settingsRoot);Volatile.Write(ref solverSettings,next);}
     static int N(JsonNode? node)=>node is null?0:int.Parse(node.ToString());
     void Report(string state,string message="")
     {

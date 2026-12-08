@@ -195,7 +195,10 @@ public sealed class DailyTalentPractice(DailyWorkflow w, Func<bool> stopped, Act
         using var waiting=DailyObservationWindow.Begin(30,()=>workflow.Time);
         var evidence=await workflow.Evidence(DailyTalentPracticeProof.ReadId);
         var state=DailyTalentPracticeProof.State(evidence);
-        return new(DailyTalentPracticeProof.Characters(evidence),N(state["Catalyst"]),DailyPracticeAchievement.Read(state));
+        return new(DailyTalentPracticeProof.Characters(evidence),N(state["Catalyst"]),DailyPracticeAchievement.Read(state))
+        {
+            Talents = DailyTalentPracticeProof.Talents(evidence)
+        };
     }
     bool batchReconciled;
     public async Task<string> RunRound(DailyBargainCharacter approved,DailyPracticeAchievement? achievement,bool reset)

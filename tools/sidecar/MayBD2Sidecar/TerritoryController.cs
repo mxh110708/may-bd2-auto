@@ -122,21 +122,31 @@ public sealed class TerritoryController : LiveToolController<TerritoryStatusDto>
 {
     private readonly object settingsLock = new();
     private readonly string liveRoot = TerritoryIdentity.DataRoot;
-    private readonly string settingsPath = Path.Combine(TerritoryStorage.Data, "settings.json");
+    private readonly string settingsPath;
     private readonly TerritoryConnection connection;
     private readonly int cookingSaleBatch;
     private volatile TerritoryControlLink? link;
     private volatile TerritorySettingsDto settings;
 
-    public TerritoryController() : base(new())
+    public TerritoryController(string? settingsRoot = null) : base(new())
     {
+        settingsPath = Path.Combine(settingsRoot is null ? TerritoryStorage.Data :
+            Path.Combine(settingsRoot, "tools", "territory"), "settings.json");
         connection = new(liveRoot);
-        var loaded = TerritoryPreferences.Load(liveRoot);
+        var loaded = TerritoryPreferences.Load(liveRoot, settingsPath);
         cookingSaleBatch = loaded.CookingSaleBatch;
         settings = TerritorySettingsDto.From(loaded);
+        Layout = new TerritoryLayoutService(OperationGate, () => Running, liveRoot, connection);
     }
 
     public TerritorySettingsDto Settings => settings;
+    public ITerritoryLayoutController Layout { get; }
+
+    protected override void CheckAdmission()
+    {
+        if (Layout.Operation.Busy)
+            throw new InvalidOperationException("布局操作正在进行，请先停止布局工具。");
+    }
 
     public void Configure(TerritorySettingsDto value)
     {
@@ -145,7 +155,7 @@ public sealed class TerritoryController : LiveToolController<TerritoryStatusDto>
         {
             var next = normalized.ToNative(cookingSaleBatch);
             if (link is { Enabled: true } current)
-                current.Configure(next);
+                current.Configure(next, settingsPath);
             else
                 TerritoryJson.Write(settingsPath, next);
             settings = normalized;
@@ -170,7 +180,7 @@ public sealed class TerritoryController : LiveToolController<TerritoryStatusDto>
             var current = link ??= new(liveRoot);
             long stopVersion = current.StopVersion;
             token.ThrowIfCancellationRequested();
-            current.Configure(settings.ToNative(cookingSaleBatch));
+            current.Configure(settings.ToNative(cookingSaleBatch), settingsPath);
             current.Start(pid, expectedStopVersion: stopVersion);
         }
     }

@@ -3,11 +3,50 @@ using System.Security.Cryptography;
 using BD2Daily;
 using Dustweave;
 using Dustweave.Compatibility;
+using Dustweave.Soul;
 
 namespace MayBD2Sidecar.Tests;
 
 public sealed class SidecarSuiteCompositionTests
 {
+    [Fact]
+    public void SidecarPreferencesUseSettingsRootWithoutChangingIpcIdentity()
+    {
+        const string rootVariable = "BD2_DAILY_DATA_ROOT";
+        const string suiteKey = "BD2.LocalIpc.SuiteDataRoot.v1";
+        string? previous = Environment.GetEnvironmentVariable(rootVariable);
+        object? originalSuite = AppDomain.CurrentDomain.GetData(suiteKey);
+        var root = Directory.CreateTempSubdirectory("MayBD2SidecarRoots-");
+        try
+        {
+            string ipc = root.CreateSubdirectory("ipc").FullName;
+            string settings = root.CreateSubdirectory("settings").FullName;
+            Environment.SetEnvironmentVariable(rootVariable, ipc);
+
+            new SoulSessionController(ipc, settings).Configure(new SoulSolverSettings { WorkerLimit = 1 });
+            new LastNightController(ipc, settings).Configure(new LastNightSettingsDto { Minutes = 9 });
+            new TerritoryDefenseController(ipc, settings).Configure(new TerritoryDefenseSettingsDto { MaxRounds = 7 });
+            new FishingController(settings).Configure(new FishingSettingsDto { CastGauge = .55 });
+            new TerritoryController(settings).Configure(new TerritorySettingsDto { PlantingBudget = 17 });
+            new TalentPracticeController(ipc, settings).SetQueue([new("merchant", 16, 31, false, false)]);
+
+            Assert.Equal(ipc, DailyIdentity.DataRoot);
+            Assert.Same(originalSuite, AppDomain.CurrentDomain.GetData(suiteKey));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(ipc));
+            Assert.Equal(1, new SoulSessionController(ipc, settings).Settings.WorkerLimit);
+            Assert.Equal(9, new LastNightController(ipc, settings).Settings.Minutes);
+            Assert.Equal(7, new TerritoryDefenseController(ipc, settings).Settings.MaxRounds);
+            Assert.Equal(.55, new FishingController(settings).Settings.CastGauge);
+            Assert.Equal(17, new TerritoryController(settings).Settings.PlantingBudget);
+            Assert.Equal("merchant", Assert.Single(new TalentPracticeController(ipc, settings).Status.Queue).Id);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(rootVariable, previous);
+            root.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

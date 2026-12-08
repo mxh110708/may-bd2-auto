@@ -14,9 +14,9 @@ public interface ISoulController
     Task StopAsync();
 }
 
-public sealed class SoulSessionController(string root) : ISoulController
+public sealed class SoulSessionController(string ipcRoot, string? settingsRoot = null) : ISoulController
 {
-    private readonly SoulSession session = new(root);
+    private readonly SoulSession session = new(ipcRoot, settingsRoot);
 
     public SoulSolverSettings Settings => session.Settings;
     public SoulStatus Status => session.Status;

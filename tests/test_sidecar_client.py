@@ -32,6 +32,7 @@ features = {
     'lastnight': dict(status=dict(state='ready'), settings=dict(minutes=5), running=False),
     'fishing': dict(status=dict(connected=False), settings=dict(castGauge=0.9), running=False),
     'territory': dict(status=dict(connected=False), settings=dict(recipeId=3), running=False),
+    'practice': dict(status=dict(state='ready', queue=[]), running=False),
 }
 
 def send(kind, **fields):
@@ -61,6 +62,35 @@ for line in sys.stdin:
         running = False
         send('ack', id=request_id, cmd=cmd, ok=True)
         send('soul.status', status=status, running=False)
+    elif cmd.startswith('territory.layout.'):
+        operation = action.removeprefix('layout.')
+        payload = {key: value for key, value in request.items() if key not in ('cmd', 'id')}
+        if operation in ('preview', 'craft', 'apply'):
+            layout_status = dict(state='running', busy=True, **payload)
+            send('territory.layout.status', status=layout_status, running=True)
+            send('ack', id=request_id, cmd=cmd, ok=True)
+        elif operation == 'stop':
+            send('territory.layout.status', status=dict(state='stopped', busy=False), running=False)
+            send(cmd, id=request_id, state='stopped')
+        else:
+            send(cmd, id=request_id, **payload)
+    elif feature == 'practice':
+        state = features[feature]
+        if action == 'queue.set':
+            state['status']['queue'] = request['jobs']
+            send('practice.status', **state)
+            send('practice.state', id=request_id, **state)
+        elif action == 'state':
+            send('practice.state', id=request_id, **state)
+        else:
+            state['running'] = action == 'start'
+            state['status'].update(
+                state={'refresh': 'ready', 'start': 'running', 'stop': 'stopped'}[action],
+                connected=action != 'stop',
+                busy=state['running'],
+            )
+            send('practice.status', **state)
+            send('ack', id=request_id, cmd=cmd, ok=True)
     elif feature in features:
         state = features[feature]
         if action in ('get_state', 'configure'):
@@ -144,6 +174,103 @@ class SidecarClientTest(unittest.TestCase):
             )
             sidecar_client.stop_all_if_loaded()
             popen.assert_not_called()
+
+    def test_layout_rpc_commands_and_busy_state(self):
+        client = self.install_mock()
+        client.configure_soul(1, [1000] * 5)
+        events = []
+        client.subscribe(on_status=events.append)
+        layout_path = self.root / "布局.dwlayout"
+        calls = [
+            (client.territory_layout_state, (), "state", {}),
+            (client.territory_layout_generate_preset, (), "generate_preset", {"clearMode": 0}),
+            (
+                client.territory_layout_import_code,
+                ("BD2L1.fixture", 1),
+                "import_code",
+                {"code": "BD2L1.fixture", "clearMode": 1},
+            ),
+            (
+                client.territory_layout_export_code,
+                (True,),
+                "export_code",
+                {"fromCurrentWorld": True},
+            ),
+            (
+                client.territory_layout_load_file,
+                (layout_path, 2),
+                "load_file",
+                {"path": str(layout_path), "clearMode": 2},
+            ),
+            (
+                client.territory_layout_save_file,
+                (layout_path,),
+                "save_file",
+                {"path": str(layout_path), "fromCurrentWorld": False},
+            ),
+            (client.territory_layout_set_clear_mode, (1,), "set_clear_mode", {"clearMode": 1}),
+        ]
+        with mock.patch.object(sidecar_client, "_check_ok_script_idle"):
+            for method, args, action, payload in calls:
+                with self.subTest(action=action):
+                    reply = method(*args)
+                    self.assertEqual(f"territory.layout.{action}", reply.pop("type"))
+                    self.assertTrue(reply.pop("id"))
+                    self.assertEqual(payload, reply)
+            for method, action, mode in (
+                (client.territory_layout_preview, "preview", 0),
+                (client.territory_layout_craft, "craft", 1),
+                (client.territory_layout_apply, "apply", 2),
+            ):
+                with self.subTest(action=action):
+                    self.assertEqual(f"territory.layout.{action}", method(mode)["cmd"])
+                    self.assertTrue(client.any_active())
+                    self.assertTrue(client.is_feature_busy("territory"))
+                    self.assertEqual("territory", client.active_feature())
+                    self.assertFalse(client.feature_snapshot("territory")["running"])
+                    with self.assertRaises(RuntimeError):
+                        client.start_territory()
+                    self.assertEqual("stopped", client.territory_layout_stop()["state"])
+                    self.assertFalse(client.any_active())
+        statuses = [
+            event["status"] for event in events if event["type"] == "territory.layout.status"
+        ]
+        self.assertEqual([0, 1, 2], [status["clearMode"] for status in statuses if status["busy"]])
+
+    def test_practice_rpc_cached_state_and_minimized_guard(self):
+        client = self.install_mock()
+        client.configure_soul(1, [1000] * 5)
+        self.assertFalse(client.any_active())
+        self.assertEqual("ready", client.practice_snapshot()["status"]["state"])
+        self.assertTrue(client.stop_practice()["ok"])
+        self.assertEqual("stopped", client.territory_layout_stop()["state"])
+        self.assertFalse(client.is_process_alive())
+        feature_keys = {
+            item.key
+            for item in plugin_manager.PLUGIN_CATALOG[plugin_manager.DOTNET_SIDECAR_ID].features
+        }
+        self.assertNotIn("practice", feature_keys)
+        self.assertEqual("技能练习（扩展）", sidecar_client.FEATURE_TITLES["practice"])
+
+        jobs = [{"kind": 2, "character": 101, "achievement": False, "continuePastCap": True}]
+        reply = client.set_practice_queue(jobs)
+        self.assertEqual("practice.state", reply["type"])
+        self.assertEqual(jobs, reply["status"]["queue"])
+        self.assertEqual(jobs, client.practice_snapshot()["status"]["queue"])
+        self.assertFalse(client.any_active())
+        with mock.patch.object(sidecar_client, "_check_ok_script_idle"):
+            self.assertEqual("practice.refresh", client.refresh_practice()["cmd"])
+            self.assertTrue(client.practice_snapshot()["status"]["connected"])
+            self.assertTrue(client.any_active())
+            self.assertIsNone(client.active_feature())
+            self.assertEqual("practice.start", client.start_practice()["cmd"])
+            self.assertEqual("practice", client.active_feature())
+            self.assertTrue(client.practice_snapshot()["running"])
+            self.assertTrue(client.stop_practice()["ok"])
+        self.assertEqual("stopped", client.practice_snapshot()["status"]["state"])
+        self.assertFalse(client.any_active())
+        client.shutdown()
+        self.assertFalse(client.any_active())
 
     def feature_path(self, feature):
         return self.root / "configs" / "sidecar_data" / "tools" / feature / "settings.json"

@@ -14,7 +14,7 @@ internal static class Program
     internal static string Version { get; } = typeof(Program).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
     internal static IReadOnlyList<string> Features { get; } =
-        Array.AsReadOnly(new[] { "soul", "lastnight", "fishing", "territory", "territorydefense" });
+        Array.AsReadOnly(new[] { "soul", "lastnight", "fishing", "territory", "territorydefense", "practice" });
     internal static JsonSerializerOptions JsonOptions { get; } = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -81,13 +81,14 @@ internal static class Program
                 Console.SetOut(Console.Error);
                 try
                 {
-                    root = Path.GetFullPath(root);
-                    AppDomain.CurrentDomain.SetData("BD2.LocalIpc.SuiteDataRoot.v1", root);
-                    Environment.SetEnvironmentVariable("BD2_DAILY_DATA_ROOT", root);
+                    string settingsRoot = Path.GetFullPath(root);
+                    string ipcRoot = Path.GetFullPath(DailyIdentity.DataRoot);
                     SidecarSuiteComposition.Configure(DailySuiteOwner.Inherits(args));
-                    await new SidecarServer(Console.In, protocolOutput, new SoulSessionController(root),
-                        new LastNightController(root), new FishingController(), new TerritoryController(),
-                        new TerritoryDefenseController(root)).RunAsync();
+                    var territory = new TerritoryController(settingsRoot);
+                    await new SidecarServer(Console.In, protocolOutput, new SoulSessionController(ipcRoot, settingsRoot),
+                        new LastNightController(ipcRoot, settingsRoot), new FishingController(settingsRoot), territory,
+                        new TerritoryDefenseController(ipcRoot, settingsRoot),
+                        practice: new TalentPracticeController(ipcRoot, settingsRoot), layout: territory.Layout).RunAsync();
                     return 0;
                 }
                 catch (Exception error)

@@ -6,7 +6,7 @@ namespace MayBD2Sidecar;
 public sealed class SidecarServer(
     TextReader input, TextWriter output, ISoulController soul, ILastNightController lastnight,
     IFishingController fishing, ITerritoryController territory, ITerritoryDefenseController territoryDefense,
-    TimeSpan? shutdownTimeout = null)
+    TimeSpan? shutdownTimeout = null, ITalentPracticeController? practice = null, ITerritoryLayoutController? layout = null)
 {
     private readonly object outputLock = new();
     private readonly TimeSpan stopTimeout = shutdownTimeout ?? TimeSpan.FromSeconds(10);
@@ -30,13 +30,18 @@ public sealed class SidecarServer(
             lastnight = FeatureState(lastnight),
             fishing = FeatureState(fishing),
             territory = FeatureState(territory),
-            territorydefense = FeatureState(territoryDefense)
+            territorydefense = FeatureState(territoryDefense),
+            practice = new { status = practice?.Status ?? new TalentPracticeStatusDto(), running = practice?.Status.Running ?? false }
         });
         soul.Changed += PublishStatus;
         lastnight.Changed += PublishLastNight;
         fishing.Changed += PublishFishing;
         territory.Changed += PublishTerritory;
         territoryDefense.Changed += PublishTerritoryDefense;
+        if (practice is not null)
+            practice.Changed += PublishPractice;
+        if (layout is not null)
+            layout.Changed += PublishLayout;
 
         bool shutdown = false;
         string? shutdownId = null;
@@ -89,6 +94,8 @@ public sealed class SidecarServer(
                     Task.Run(() => StopFeatureAsync("自动钓鱼", fishing.StopAsync)),
                     Task.Run(() => StopFeatureAsync("领地助手", territory.StopAsync)),
                     Task.Run(() => StopFeatureAsync("领地保卫战", territoryDefense.StopAsync)),
+                    Task.Run(() => StopFeatureAsync("技能练习", () => practice?.StopAsync() ?? Task.CompletedTask)),
+                    Task.Run(() => StopFeatureAsync("领地布局", () => layout?.StopAsync() ?? Task.CompletedTask)),
                     runObserver
                 ];
                 await Task.WhenAll(stops.Concat(featureObservers.Values)).WaitAsync(stopTimeout);
@@ -104,6 +111,10 @@ public sealed class SidecarServer(
                 fishing.Changed -= PublishFishing;
                 territory.Changed -= PublishTerritory;
                 territoryDefense.Changed -= PublishTerritoryDefense;
+                if (practice is not null)
+                    practice.Changed -= PublishPractice;
+                if (layout is not null)
+                    layout.Changed -= PublishLayout;
                 lock (outputLock)
                     eventsOpen = false;
             }
@@ -214,10 +225,99 @@ public sealed class SidecarServer(
                 territoryDefense.Stop();
                 Ack(id, cmd);
                 break;
+            case "practice.state" when practice is not null:
+                SendPracticeState(id);
+                break;
+            case "practice.queue.set" when practice is not null:
+                if (!command.TryGetProperty("jobs", out var jobs) || jobs.ValueKind != JsonValueKind.Array)
+                    throw new JsonException("jobs 必须是 JSON 数组。");
+                practice.SetQueue(jobs.Deserialize<TalentPracticeJobInput[]>(Program.JsonOptions)!);
+                SendPracticeState(id);
+                break;
+            case "practice.refresh" when practice is not null:
+                BeginFeature("practice", cmd, id, practice.RefreshAsync);
+                break;
+            case "practice.start" when practice is not null:
+                BeginFeature("practice", cmd, id, practice.StartAsync);
+                break;
+            case "practice.stop" when practice is not null:
+                await practice.StopAsync();
+                Ack(id, cmd);
+                break;
+            case string _ when layout is not null && cmd.StartsWith("territory.layout.", StringComparison.Ordinal):
+                await DispatchLayoutAsync(layout, command, cmd, id);
+                break;
             default:
                 SendError(id, "invalid_command", $"Unknown command '{cmd}'.");
                 break;
         }
+    }
+
+    private async Task DispatchLayoutAsync(ITerritoryLayoutController controller, JsonElement command, string cmd, string? id)
+    {
+        int? Mode() => command.TryGetProperty("clearMode", out var value) ? value.Deserialize<int>() : null;
+        bool CurrentWorld() => command.TryGetProperty("fromCurrentWorld", out var value) && value.Deserialize<bool>();
+        string RequiredString(string name) => command.TryGetProperty(name, out var value) &&
+            value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } result
+            ? result : throw new JsonException($"{name} 必须是非空字符串。");
+        void DocumentReply(string message) => Send(new { type = cmd, id, state = "ready", message });
+
+        switch (cmd)
+        {
+            case "territory.layout.state":
+                var state = controller.State;
+                Send(new
+                {
+                    type = cmd, id, state.World, state.Document, state.Quote, state.Operation, state.ClearMode,
+                    state.WorldMismatch, state.AutomationBusy
+                });
+                break;
+            case "territory.layout.generate_preset":
+                DocumentReply(controller.GeneratePreset(Mode()));
+                break;
+            case "territory.layout.import_code":
+                DocumentReply(controller.ImportCode(RequiredString("code"), Mode()));
+                break;
+            case "territory.layout.export_code":
+                Send(new { type = cmd, id, code = controller.ExportCode(CurrentWorld()), message = "已导出布局分享码。" });
+                break;
+            case "territory.layout.load_file":
+                DocumentReply(controller.LoadFile(RequiredString("path"), Mode()));
+                break;
+            case "territory.layout.save_file":
+                Send(new { type = cmd, id, bytes = controller.SaveFile(RequiredString("path"), CurrentWorld()), message = "已保存布局文件。" });
+                break;
+            case "territory.layout.set_clear_mode":
+                controller.SetClearMode(Mode() ?? throw new JsonException("缺少 clearMode。"));
+                Send(new { type = cmd, id, state = "ready" });
+                break;
+            case "territory.layout.preview":
+            case "territory.layout.craft":
+            case "territory.layout.apply":
+                if (territory.Running || territory.Status.Busy)
+                    throw new InvalidOperationException("请先暂停采集和种植，再使用布局工具。");
+                int? mode = Mode();
+                BeginFeature("territory.layout", cmd, id, () => cmd switch
+                {
+                    "territory.layout.preview" => controller.PreviewAsync(mode),
+                    "territory.layout.craft" => controller.CraftAsync(mode),
+                    _ => controller.ApplyAsync(mode)
+                });
+                break;
+            case "territory.layout.stop":
+                await controller.StopAsync();
+                Send(new { type = cmd, id, state = controller.Operation.State });
+                break;
+            default:
+                SendError(id, "invalid_command", $"Unknown command '{cmd}'.");
+                break;
+        }
+    }
+
+    private void SendPracticeState(string? id)
+    {
+        var status = practice!.Status;
+        Send(new { type = "practice.state", id, status, running = status.Running });
     }
 
     private void ReplyWithState<TSettings, TStatus>(JsonElement command, string cmd, string? id, string feature,
@@ -282,10 +382,14 @@ public sealed class SidecarServer(
             return "lastnight";
         if (requested != "fishing" && (fishing.Running || fishing.Status.Busy))
             return "fishing";
-        if (requested != "territory" && (territory.Running || territory.Status.Busy))
+        if (requested is not ("territory" or "territory.layout") && (territory.Running || territory.Status.Busy))
             return "territory";
+        if (requested != "territory.layout" && layout?.Operation.Busy == true)
+            return "territory.layout";
         if (requested != "territorydefense" && (territoryDefense.Running || territoryDefense.Status.Busy))
             return "territorydefense";
+        if (requested != "practice" && practice?.Status.Busy == true)
+            return "practice";
         return null;
     }
 
@@ -295,7 +399,9 @@ public sealed class SidecarServer(
         "lastnight" => "末日配装",
         "fishing" => "自动钓鱼",
         "territory" => "领地助手",
+        "territory.layout" => "领地布局",
         "territorydefense" => "领地保卫战",
+        "practice" => "技能练习",
         _ => name
     };
 
@@ -317,6 +423,8 @@ public sealed class SidecarServer(
     private void PublishTerritory(TerritoryStatusDto status) => PublishFeature("territory", status, territory.Running);
     private void PublishTerritoryDefense(TerritoryDefenseStatusDto status) =>
         PublishFeature("territorydefense", status, territoryDefense.Running);
+    private void PublishPractice(TalentPracticeStatusDto status) => PublishFeature("practice", status, status.Running);
+    private void PublishLayout(TerritoryLayoutOperationDto status) => PublishFeature("territory.layout", status, status.Busy);
 
     private void PublishFeature<TStatus>(string feature, TStatus status, bool running)
     {

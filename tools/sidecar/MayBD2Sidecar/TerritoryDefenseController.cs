@@ -102,10 +102,10 @@ public sealed class TerritoryDefenseController : ITerritoryDefenseController
     private Task stopping = Task.CompletedTask;
     private HostedSession? link;
 
-    public TerritoryDefenseController(string root)
+    public TerritoryDefenseController(string ipcRoot, string? settingsRoot = null)
     {
-        this.root = Path.GetFullPath(root);
-        settingsPath = Path.Combine(this.root, "tools", "territorydefense", "settings.json");
+        root = Path.GetFullPath(ipcRoot);
+        settingsPath = Path.Combine(Path.GetFullPath(settingsRoot ?? ipcRoot), "tools", "territorydefense", "settings.json");
         settings = LoadSettings(settingsPath);
     }
 

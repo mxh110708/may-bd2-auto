@@ -53,12 +53,12 @@ public sealed record LastNightStatusDto
     public string Error { get; init; } = "";
 }
 
-public sealed class LastNightController(string root) : ILastNightController
+public sealed class LastNightController(string ipcRoot, string? settingsRoot = null) : ILastNightController
 {
     private readonly object gate = new();
-    private readonly string settingsPath = Path.Combine(root, "tools", "lastnight", "settings.json");
+    private readonly string settingsPath = Path.Combine(settingsRoot ?? ipcRoot, "tools", "lastnight", "settings.json");
     private readonly CancellationTokenSource disposeCts = new();
-    private volatile LastNightSettingsDto settings = LoadSettings(root);
+    private volatile LastNightSettingsDto settings = LoadSettings(settingsRoot ?? ipcRoot);
     private volatile LastNightStatusDto status = new();
     private CancellationTokenSource? operationCts;
     private Task active = Task.CompletedTask;
@@ -173,7 +173,7 @@ public sealed class LastNightController(string root) : ILastNightController
         captured = null;
         LastNightCapturedAccount capture;
         string account;
-        using (var session = await SidecarLastNightSession.OpenAsync(root, Report, token))
+        using (var session = await SidecarLastNightSession.OpenAsync(ipcRoot, Report, token))
         {
             account = session.Account;
             capture = await session.ReadCaptureAsync(token);
@@ -181,8 +181,8 @@ public sealed class LastNightController(string root) : ILastNightController
 
         var preset = Settings.ToExecution();
         LastNightSettlementEvaluator? evaluator = null;
-        var run = new LastNightWorkflow(Path.Combine(root, "tools", "lastnight", "runs", account),
-            value => evaluator = new LastNightSettlementEvaluator(value, LastNightNativeLibrary.Ensure(root))
+        var run = new LastNightWorkflow(Path.Combine(ipcRoot, "tools", "lastnight", "runs", account),
+            value => evaluator = new LastNightSettlementEvaluator(value, LastNightNativeLibrary.Ensure(ipcRoot))
             {
                 Execution = preset
             })
@@ -253,7 +253,7 @@ public sealed class LastNightController(string root) : ILastNightController
 
     private async Task<LastNightStatusDto> SaveCoreAsync(CancellationToken token)
     {
-        using var session = await SidecarLastNightSession.OpenAsync(root, Report, token, captured!.Inputs);
+        using var session = await SidecarLastNightSession.OpenAsync(ipcRoot, Report, token, captured!.Inputs);
         var saved = await workflow!.SaveAsync(session, token);
         return saved.Status switch
         {

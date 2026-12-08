@@ -7,6 +7,8 @@ import logging
 import math
 import subprocess
 import threading
+import time
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future
 from contextlib import suppress
@@ -16,7 +18,8 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from src.utils import plugin_manager, portable_updater
+from src.tasks import problem_report
+from src.utils import plugin_manager, portable_updater, unified_log
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +32,13 @@ FEATURE_TITLES = {
     feature.key: feature.title
     for feature in plugin_manager.PLUGIN_CATALOG[plugin_manager.DOTNET_SIDECAR_ID].features
 }
+FEATURE_TITLES["practice"] = "技能练习（扩展）"
+_LOG_TITLES = {**FEATURE_TITLES, "territory.layout": "领地布局"}
+_LAYOUT_START_COMMANDS = {
+    "territory.layout.preview",
+    "territory.layout.craft",
+    "territory.layout.apply",
+}
 _START_COMMANDS = {
     "soul.start",
     "lastnight.read",
@@ -40,7 +50,27 @@ _START_COMMANDS = {
     "territory.start",
     "territorydefense.connect",
     "territorydefense.start",
+    "practice.refresh",
+    "practice.start",
+    *_LAYOUT_START_COMMANDS,
 }
+_STATE_COMMANDS = {"state", "get_state"}
+_STOP_COMMANDS = {"stop", "pause"}
+
+
+def _command_feature(name: str) -> str:
+    return "territory.layout" if name.startswith("territory.layout.") else name.partition(".")[0]
+
+
+def _pause_idle_executor() -> None:
+    try:
+        from ok import og
+
+        executor = getattr(og, "executor", None)
+        if getattr(executor, "current_task", None) is None and not getattr(executor, "paused", True):
+            executor.paused = True
+    except Exception:
+        logger.debug("Could not silently pause the idle visual executor", exc_info=True)
 
 
 def sidecar_data_root(root: Path | None = None) -> Path:
@@ -326,6 +356,20 @@ class _PendingRequest:
 
 
 @dataclass
+class _FeatureRun:
+    action: str
+    started: float = field(default_factory=time.time)
+    logs: deque[tuple[float, int, str]] = field(
+        default_factory=lambda: deque(maxlen=problem_report.FULL_LOG_LINES)
+    )
+    steps: deque[tuple[float, str]] = field(
+        default_factory=lambda: deque(maxlen=problem_report.STEPS_KEPT)
+    )
+    stopping: bool = False
+    process: _Process | None = None
+
+
+@dataclass
 class _Process:
     child: subprocess.Popen[str]
     ready: Future[dict[str, Any]] = field(default_factory=Future)
@@ -359,7 +403,12 @@ class SidecarClient:
         self._shutdown_lock = threading.Lock()
         self._process: _Process | None = None
         self._features = {key: _FeatureState() for key in FEATURE_TITLES}
+        self._layout = _FeatureState()
         self._starting: str | None = None
+        self._runs: dict[str, _FeatureRun] = {}
+        self._last_log: dict[str, tuple[int, str]] = {}
+        self._last_status_log: dict[str, tuple[int, str]] = {}
+        self._latest_feature = ""
         self._listeners: dict[object, dict[str, Callable | None]] = {}
         self.subscribe(on_status=on_status, on_log=on_log, on_exit=on_exit, on_error=on_error)
 
@@ -396,12 +445,133 @@ class SidecarClient:
                 except Exception:
                     logger.exception("Sidecar %s callback failed", name)
 
+    def _begin_run(self, feature: str, action: str) -> _FeatureRun:
+        with self._lock:
+            run = self._runs.get(feature)
+            if run is None:
+                self._runs[feature] = run = _FeatureRun(action)
+                self._last_log.pop(feature, None)
+                self._last_status_log.pop(feature, None)
+            if action in _STOP_COMMANDS:
+                run.stopping = True
+        self._record_feature(feature, f"操作：{action}", step=True, run=run)
+        return run
+
+    def _record_feature(
+        self, feature: str, text: str, *, level: int = logging.INFO, step: bool = False,
+        ended: str | None = None, run: _FeatureRun | None = None, status: bool = False,
+    ) -> None:
+        text = problem_report.scrub(text).strip()
+        at = time.time()
+        with self._lock:
+            current = self._runs.get(feature)
+            if run is not None and current is not run:
+                return
+            line = (level, text)
+            duplicate_status = status and self._last_status_log.get(feature) == line
+            if status:
+                self._last_status_log[feature] = line
+            fresh = bool(text) and not duplicate_status and self._last_log.get(feature) != line
+            if fresh:
+                self._last_log[feature] = line
+                if feature in _LOG_TITLES:
+                    self._latest_feature = feature
+            if current is None and fresh and ended == problem_report.ERROR and feature in _LOG_TITLES:
+                # A connection can fail after its successful connect operation was saved.
+                current = _FeatureRun("error", started=at)
+            if current is not None:
+                if fresh:
+                    current.logs.append((at, level, text))
+                if step and text and (not current.steps or current.steps[-1][1] != text):
+                    current.steps.append((at, text))
+                if ended is not None:
+                    self._runs.pop(feature, None)
+        title = _LOG_TITLES.get(feature, "增强扩展引擎")
+        if fresh:
+            unified_log.emit(text, level=level, source=title, category="plugin", at=at)
+        if ended is not None and current is not None:
+            self._save_run(title, current, ended, text, at)
+
+    @staticmethod
+    def _save_run(title: str, run: _FeatureRun, ended: str, reason: str, at: float) -> None:
+        try:
+            problem_report.record_external_run(
+                title, ended, reason=reason, logs=tuple(run.logs), steps=tuple(run.steps),
+                started=run.started, finished=at,
+            )
+        except Exception:
+            logger.exception("Could not save Sidecar run feedback")
+
+    def _log_feature(self, event: dict[str, Any]) -> str:
+        feature = event.get("feature")
+        if isinstance(feature, str) and feature in _LOG_TITLES:
+            return feature
+        if event.get("code") == "soul_run_failed":
+            return "soul"
+        with self._lock:
+            text = str(event.get("message") or "").strip()
+            for key, (_, last_text) in self._last_log.items():
+                if text and text == last_text:
+                    return key
+            return next(iter(self._runs), self._latest_feature)
+
+    def _record_status(self, process: _Process, feature: str, event: dict[str, Any], *, terminal: bool) -> None:
+        status = event.get("status")
+        if not isinstance(status, dict):
+            return
+        state = str(status.get("state") or "").lower()
+        reason = str(status.get("reason") or "")
+        error = str(status.get("error") or "")
+        text = str(status.get("message") or reason or status.get("busyOp") or state)
+        if error and error != text:
+            text = f"{text}：{error}" if text else error
+        busy = bool(event.get("running") or status.get("running") or status.get("busy") or status.get("busyOp"))
+        failed = bool(
+            state in ("error", "failed", "faulted") or status.get("faulted")
+            or (not busy and (error or reason in ("disconnected", "游戏连接已断开", "操作失败")))
+        )
+        stopped = state in ("stopped", "paused", "cancelled", "canceled") or reason in (
+            "stopped", "已停止", "游戏控制已停止",
+        )
+        warning = bool(error) or state in ("defeated", "lost", "reconnecting", "retrying")
+        with self._lock:
+            if self._process is not process:
+                return
+            run = self._runs.get(feature)
+        ended = None
+        async_run = run is not None and f"{feature}.{run.action}" in _START_COMMANDS
+        if terminal:
+            if failed and (run is None or run.process is process):
+                ended = problem_report.ERROR
+            elif run is not None and run.process is process and (async_run or run.stopping) and not busy:
+                ended = problem_report.STOPPED if stopped or run.stopping else problem_report.DONE
+        self._record_feature(
+            feature, text or ("操作结束" if ended else ""),
+            level=logging.ERROR if failed else logging.WARNING if warning else logging.INFO,
+            step=terminal, ended=ended, run=run, status=True,
+        )
+
     def is_process_alive(self) -> bool:
         with self._lock:
             return self._process is not None and self._process.alive()
 
     def is_running_task(self) -> bool:
         return self.active_feature() is not None
+
+    def any_active(self) -> bool:
+        with self._lock:
+            return (
+                self._process is not None
+                and self._process.alive()
+                and (
+                    self._starting is not None
+                    or self._layout.busy()
+                    or any(
+                        state.busy() or state.status.get("connected")
+                        for state in self._features.values()
+                    )
+                )
+            )
 
     def is_feature_busy(self, feature: str) -> bool:
         with self._lock:
@@ -410,7 +580,7 @@ class SidecarClient:
                 state is not None
                 and self._process is not None
                 and self._process.alive()
-                and state.busy()
+                and (state.busy() or (feature == "territory" and self._layout.busy()))
             )
 
     def active_feature(self) -> str | None:
@@ -418,6 +588,8 @@ class SidecarClient:
             if self._starting is not None:
                 return self._starting
             if self._process is not None and self._process.alive():
+                if self._layout.busy():
+                    return "territory"
                 return next((key for key, state in self._features.items() if state.busy()), None)
             return None
 
@@ -433,12 +605,15 @@ class SidecarClient:
             status = deepcopy(state.status) if alive else {}
             settings = deepcopy(state.settings) if alive else None
             running = alive and state.running
-        if not status and feature in ("soul", "lastnight"):
+        if not status and feature in ("soul", "lastnight", "practice"):
             status = {"state": "ready"}
+        if settings is None:
+            load_settings = _LOAD_SETTINGS.get(feature)
+            settings = load_settings(self.root) if load_settings else {}
         return {
             "type": f"{feature}.state",
             "status": status,
-            "settings": settings if settings is not None else _LOAD_SETTINGS[feature](self.root),
+            "settings": settings,
             "running": running,
         }
 
@@ -469,6 +644,7 @@ class SidecarClient:
                 )
                 process = self._process = _Process(child)
                 self._features = {key: _FeatureState() for key in FEATURE_TITLES}
+                self._layout = _FeatureState()
                 for name, read in (("stdout", self._read_stdout), ("stderr", self._read_stderr)):
                     threading.Thread(
                         target=read, args=(process,), name=f"sidecar-{name}", daemon=True
@@ -488,7 +664,9 @@ class SidecarClient:
                         if not isinstance(event, dict) or not isinstance(event.get("type"), str):
                             raise ValueError
                     except (ValueError, RecursionError):
-                        self._emit("error", "扩展引擎返回了无效的消息")
+                        message = "扩展引擎返回了无效的消息"
+                        self._record_feature(self._log_feature({}), message, level=logging.ERROR)
+                        self._emit("error", message)
                         continue
                     self._receive(process, event)
         except OSError:
@@ -501,19 +679,24 @@ class SidecarClient:
             with process.child.stderr as stream:
                 for line in stream:
                     if line.strip():
+                        self._record_feature(self._log_feature({}), line, level=logging.WARNING)
                         self._emit("log", "warn", line.rstrip())
         except OSError:
             logger.exception("Could not read sidecar stderr")
 
     def _receive(self, process: _Process, event: dict[str, Any]) -> None:
         kind = event["type"]
-        feature, _, part = kind.partition(".")
+        feature = _command_feature(kind)
+        part = kind[len(feature) + 1:]
         state_event = feature in self._features and part in ("status", "state")
+        layout_event = kind == "territory.layout.status"
         with self._lock:
             if self._process is not process:
                 return
             if state_event:
                 self._features[feature].update(event)
+            if layout_event:
+                self._layout.update(event)
             if kind == "ready":
                 self._features["soul"].update(event)
                 for key, state in self._features.items():
@@ -530,9 +713,11 @@ class SidecarClient:
                 and cmd in _START_COMMANDS
                 and event.get("ok") is True
             ):
-                state = self._features[cmd.split(".")[0]]
+                state = self._command_state(cmd)
                 # A fast connect or read may already have published its final status.
-                if pending is None or state.revision == pending.start_revision:
+                if pending is not None and state.revision == pending.start_revision and not (
+                    cmd.endswith(".connect") and state.status.get("connected")
+                ):
                     state.running = True
             if pending is not None:
                 if kind == "error":
@@ -541,16 +726,28 @@ class SidecarClient:
                     )
                 else:
                     pending.response.set_result(event)
-        if state_event or kind == "ready":
+        if state_event or layout_event:
+            self._record_status(process, feature, event, terminal=part == "status")
+        if state_event or layout_event or kind == "ready":
             self._emit("status", event)
         elif kind == "log":
-            self._emit("log", str(event.get("level", "info")), str(event.get("message", "")))
+            name = str(event.get("level", "info"))
+            level = logging.getLevelName(name.upper())
+            message = str(event.get("message", ""))
+            self._record_feature(self._log_feature(event), message, level=level if isinstance(level, int) else logging.INFO)
+            self._emit("log", name, message)
         elif kind == "error":
-            self._emit("error", str(event.get("message") or "扩展引擎命令失败"))
+            message = str(event.get("message") or "扩展引擎命令失败")
+            if pending is None and not request_id:
+                self._record_feature(self._log_feature(event), message, level=logging.ERROR, ended=problem_report.ERROR)
+            self._emit("error", message)
 
     def _finish(self, process: _Process, code: int) -> None:
         with self._lock:
             was_current = self._process is process
+            runs = [(key, run) for key, run in self._runs.items() if run.process is process]
+            for key, _run in runs:
+                self._runs.pop(key)
             if was_current:
                 self._process = None
             with suppress(OSError):
@@ -561,6 +758,16 @@ class SidecarClient:
             for request in process.pending.values():
                 request.response.set_exception(error)
             process.pending.clear()
+        stopped = process.stopping
+        message = "扩展引擎已关闭" if stopped else f"扩展引擎已退出（退出代码 {code}）"
+        level = logging.INFO if stopped else logging.ERROR
+        ended = problem_report.STOPPED if stopped else problem_report.ERROR
+        at = time.time()
+        for feature, run in runs:
+            title = _LOG_TITLES[feature]
+            run.logs.append((at, level, message))
+            unified_log.emit(message, level=level, source=title, category="plugin", at=at)
+            self._save_run(title, run, ended, message, at)
         if was_current:
             if code != 0 and not process.stopping:
                 self._emit("error", f"扩展引擎异常退出（退出代码 {code}）")
@@ -578,9 +785,7 @@ class SidecarClient:
                 raise RuntimeError("扩展引擎未运行")
             if process.stopping and cmd != "shutdown":
                 raise RuntimeError("扩展引擎正在关闭，请稍后重试")
-            revision = (
-                self._features[cmd.split(".")[0]].revision if cmd in _START_COMMANDS else None
-            )
+            revision = self._command_state(cmd).revision if cmd in _START_COMMANDS else None
             process.pending[request_id] = _PendingRequest(pending, revision)
             try:
                 process.child.stdin.write(line)
@@ -596,14 +801,59 @@ class SidecarClient:
             with self._lock:
                 process.pending.pop(request_id, None)
 
+    def _command_state(self, cmd: str) -> _FeatureState:
+        return self._layout if cmd in _LAYOUT_START_COMMANDS else self._features[cmd.split(".")[0]]
+
     def send_command(
         self, cmd: str, payload: dict[str, Any] | None = None, timeout: float = 10.0
     ) -> dict[str, Any]:
-        with self._lock:
-            process = self._process
-        if process is None:
-            raise RuntimeError("扩展引擎未运行")
-        return self._request(process, cmd, payload, timeout)
+        feature = _command_feature(cmd)
+        action = cmd[len(feature) + 1:]
+        known = feature in _LOG_TITLES
+        run = self._begin_run(feature, action) if known and action not in _STATE_COMMANDS else None
+        try:
+            if cmd in _START_COMMANDS:
+                _pause_idle_executor()
+            with self._lock:
+                process = self._process
+                if run is not None and self._runs.get(feature) is run:
+                    run.process = process
+            if process is None:
+                raise RuntimeError("扩展引擎未运行")
+            result = self._request(process, cmd, payload, timeout)
+            if result.get("ok") is False:
+                raise RuntimeError(result.get("message") or "扩展引擎命令失败")
+        except (RuntimeError, OSError, ValueError) as exc:
+            if known:
+                if run is None:
+                    run = self._begin_run(feature, action)
+                self._record_feature(feature, str(exc), level=logging.ERROR, ended=problem_report.ERROR, run=run)
+            raise
+        if run is not None:
+            if cmd in _START_COMMANDS or action in _STOP_COMMANDS:
+                with self._lock:
+                    state = self._layout if feature == "territory.layout" else self._features[feature]
+                    busy = state.busy()
+                ended = None if busy else problem_report.STOPPED if action in _STOP_COMMANDS else problem_report.DONE
+            else:
+                # Synchronous settings or layout operations can share an existing run.
+                ended = problem_report.DONE if run.action == action else None
+            if ended is not None:
+                message = str(result.get("message") or ("已停止" if ended == problem_report.STOPPED else "操作完成"))
+                self._record_feature(feature, message, step=True, ended=ended, run=run)
+        return result
+
+    def _ensure_feature_started(self, cmd: str, timeout: float) -> None:
+        feature = _command_feature(cmd)
+        action = cmd[len(feature) + 1:]
+        run = self._begin_run(feature, action) if action not in _STATE_COMMANDS else None
+        try:
+            self.ensure_started(timeout)
+        except (RuntimeError, OSError, ValueError) as exc:
+            if run is None:
+                run = self._begin_run(feature, action)
+            self._record_feature(feature, str(exc), level=logging.ERROR, ended=problem_report.ERROR, run=run)
+            raise
 
     def get_state(self, timeout: float = 10.0, *, auto_start: bool = False) -> dict[str, Any]:
         if auto_start:
@@ -644,8 +894,8 @@ class SidecarClient:
                 self._starting = feature
             try:
                 with self._settings_lock:
-                    self.ensure_started(timeout)
                     try:
+                        self._ensure_feature_started(cmd, timeout)
                         return self.send_command(cmd, payload, timeout)
                     except TimeoutError:
                         self.shutdown()
@@ -740,6 +990,63 @@ class SidecarClient:
     def stop_territory(self, timeout: float = 10.0) -> dict[str, Any]:
         return self._stop_feature("territory.stop", timeout)
 
+    def _layout_request(self, action: str, timeout: float, **payload: Any) -> dict[str, Any]:
+        cmd = f"territory.layout.{action}"
+        self._ensure_feature_started(cmd, timeout)
+        return self.send_command(cmd, payload, timeout)
+
+    def territory_layout_state(self, timeout: float = 10.0) -> dict[str, Any]:
+        return self._layout_request("state", timeout)
+
+    def territory_layout_generate_preset(
+        self, clear_mode: int = 0, timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._layout_request("generate_preset", timeout, clearMode=clear_mode)
+
+    def territory_layout_import_code(
+        self, code: str, clear_mode: int = 0, timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._layout_request("import_code", timeout, code=code, clearMode=clear_mode)
+
+    def territory_layout_export_code(
+        self, from_current_world: bool = False, timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._layout_request("export_code", timeout, fromCurrentWorld=from_current_world)
+
+    def territory_layout_load_file(
+        self, path: str | Path, clear_mode: int = 0, timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._layout_request("load_file", timeout, path=str(path), clearMode=clear_mode)
+
+    def territory_layout_save_file(
+        self, path: str | Path, from_current_world: bool = False, timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._layout_request(
+            "save_file", timeout, path=str(path), fromCurrentWorld=from_current_world
+        )
+
+    def territory_layout_set_clear_mode(
+        self, clear_mode: int, timeout: float = 10.0
+    ) -> dict[str, Any]:
+        return self._layout_request("set_clear_mode", timeout, clearMode=clear_mode)
+
+    def territory_layout_preview(
+        self, clear_mode: int = 0, timeout: float = 15.0
+    ) -> dict[str, Any]:
+        return self._start_feature("territory.layout.preview", timeout, {"clearMode": clear_mode})
+
+    def territory_layout_craft(self, clear_mode: int = 0, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("territory.layout.craft", timeout, {"clearMode": clear_mode})
+
+    def territory_layout_apply(self, clear_mode: int = 0, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("territory.layout.apply", timeout, {"clearMode": clear_mode})
+
+    def territory_layout_stop(self, timeout: float = 10.0) -> dict[str, Any]:
+        cmd = "territory.layout.stop"
+        if self.is_process_alive():
+            return self.send_command(cmd, timeout=timeout)
+        return {"type": cmd, "state": "stopped"}
+
     def get_territorydefense_state(self, timeout: float = 10.0) -> dict[str, Any]:
         return self._get_feature_state("territorydefense", timeout)
 
@@ -762,6 +1069,27 @@ class SidecarClient:
 
     def stop_territorydefense(self, timeout: float = 10.0) -> dict[str, Any]:
         return self._stop_feature("territorydefense.stop", timeout)
+
+    def practice_snapshot(self) -> dict[str, Any]:
+        return self.feature_snapshot("practice")
+
+    def refresh_practice(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("practice.refresh", timeout)
+
+    def set_practice_queue(
+        self, jobs: Sequence[Mapping[str, Any]], timeout: float = 10.0
+    ) -> dict[str, Any]:
+        with self._settings_lock:
+            self._ensure_feature_started("practice.queue.set", timeout)
+            return self.send_command(
+                "practice.queue.set", {"jobs": [dict(job) for job in jobs]}, timeout,
+            )
+
+    def start_practice(self, timeout: float = 15.0) -> dict[str, Any]:
+        return self._start_feature("practice.start", timeout)
+
+    def stop_practice(self, timeout: float = 75.0) -> dict[str, Any]:
+        return self._stop_feature("practice.stop", timeout)
 
     def shutdown(self, timeout: float = 5.0) -> None:
         with self._lock:
