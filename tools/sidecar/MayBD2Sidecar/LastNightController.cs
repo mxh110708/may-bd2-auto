@@ -16,7 +16,8 @@ public interface ILastNightController : ISidecarController<LastNightSettingsDto,
 public sealed record LastNightSettingsDto(
     [property: JsonPropertyName("minutes")] int Minutes = 5,
     [property: JsonPropertyName("threads")] int Threads = 0,
-    [property: JsonPropertyName("intensity")] string Intensity = "balanced")
+    [property: JsonPropertyName("intensity")] string Intensity = "balanced",
+    [property: JsonPropertyName("applyMainOptions")] bool ApplyMainOptions = false)
 {
     internal LastNightSettingsDto Normalize() => this with
     {
@@ -151,7 +152,7 @@ public sealed class LastNightController(string ipcRoot, string? settingsRoot = n
                     final = Status with
                     {
                         State = "error", Message = "末日配装操作失败。",
-                        Error = error.Message, CanSave = previous.CanSave
+                        Error = DisplayError(error.Message), CanSave = previous.CanSave
                     };
                 }
 
@@ -253,19 +254,36 @@ public sealed class LastNightController(string ipcRoot, string? settingsRoot = n
 
     private async Task<LastNightStatusDto> SaveCoreAsync(CancellationToken token)
     {
+        bool applyMainOptions = Settings.ApplyMainOptions;
         using var session = await SidecarLastNightSession.OpenAsync(ipcRoot, Report, token, captured!.Inputs);
-        var saved = await workflow!.SaveAsync(session, token);
+        var saved = await workflow!.SaveAsync(session, applyMainOptions, token);
         return saved.Status switch
         {
             LastNightSaveStatus.Saved => Status with { State = "done", Message = "已保存配装到游戏。" },
             LastNightSaveStatus.Waiting => Status with
             {
                 State = "error", Message = "尚未确认保存结果，可再次保存以核对游戏状态。",
-                Error = saved.Detail, CanSave = true
+                Error = DisplayError(saved.Detail), CanSave = true
             },
-            _ => Status with { State = "error", Message = "游戏配装或可用资源已变化，请重新读取。", Error = saved.Detail }
+            _ => Status with { State = "error", Message = "游戏配装或可用资源已变化，请重新读取。", Error = DisplayError(saved.Detail) }
         };
     }
+
+    private static string DisplayError(string code) => code switch
+    {
+        "lastnight.network_busy" => "游戏网络繁忙，请稍后重试。",
+        "lastnight.main_option_invalid" => "目标专武词条已失效，请重新读取并寻优。",
+        "lastnight.main_option_unavailable" => "游戏未提供零成本切换入口，无法应用专武词条。",
+        "lastnight.readback_changed" => "回读结果与目标配装不一致，请核对游戏中的配装。",
+        "lastnight.partially_applied" => "游戏已应用部分配装，再次保存时会核对剩余变更。",
+        "lastnight.save_input_invalid" => "配装数据已变化，请重新读取后再保存。",
+        "lastnight.save_in_progress" => "游戏仍在保存配装，请稍后重试。",
+        "lastnight.account_changed" => "游戏账号或角色已切换，请重新读取数据。",
+        "lastnight.deck_changed" or "lastnight.recalculate" => "游戏配装或装备已变化，请重新读取并寻优。",
+        "lastnight.read_again" => "暂时无法确认游戏数据，请重新读取。",
+        _ when code.StartsWith("lastnight.", StringComparison.Ordinal) => $"末日配装无法继续（{code}）。",
+        _ => code
+    };
 
     private void Report(string message)
     {

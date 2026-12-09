@@ -401,7 +401,7 @@ public sealed class SidecarServer(
         "territory" => "领地助手",
         "territory.layout" => "领地布局",
         "territorydefense" => "领地保卫战",
-        "practice" => "技能练习",
+        "practice" => "天赋技能练习（扩展）",
         _ => name
     };
 

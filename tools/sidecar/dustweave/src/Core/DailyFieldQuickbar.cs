@@ -55,6 +55,31 @@ public sealed class DailyFieldQuickbar(DailyWorkflow workflow) : IAsyncDisposabl
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or JsonException) { return null; }
     }
 
+    /// <summary>
+    /// Returns true only when the live quickbar snapshot positively proves the
+    /// account owns zero characters for this field talent class (non-temporary
+    /// cartridge and Candidates explicitly populated). Dead or pack-restricted
+    /// owned characters still appear in Candidates with Restricted=true, so
+    /// pack-restriction deferral and catalyst checks are never bypassed.
+    /// </summary>
+    public static bool LacksTalentKind(JsonObject? quickbarState, int kind)
+    {
+        if (quickbarState == null || B(quickbarState["TempOnly"]))
+            return false;
+        if (!B(quickbarState["Available"]) && !B(quickbarState["LocalDbLoaded"]))
+            return false;
+        if (S(quickbarState["Gate"]).StartsWith("quickbar_capture_error:", StringComparison.Ordinal))
+            return false;
+        if (kind is not (2 or 3 or 4 or 6 or 12 or 13 or 15 or 17 or 20))
+            return false;
+        if (quickbarState["Candidates"] is not JsonArray rawCandidates)
+            return false;
+        var candidates = rawCandidates.OfType<JsonObject>().ToArray();
+        if (candidates.Length == 0)
+            return false;
+        return !candidates.Any(c => N(c["Kind"]) == kind && N(c["Character"]) > 0);
+    }
+
     public static string BackupPath(string root, string accountKey)
     {
         if (!DailyProfiles.ValidKey(accountKey))
@@ -139,7 +164,8 @@ public sealed class DailyFieldQuickbar(DailyWorkflow workflow) : IAsyncDisposabl
             .OrderByDescending(c => kind == 6 && preferredResearchGroup > 0
                 && N(c["Group"]) == preferredResearchGroup
                 && (spendablePotions == null || N(c["Catalyst"]) <= spendablePotions))
-            .ThenByDescending(c => kind is 2 or 17 ? DailyRegionRouter.D(c["Value1"]) : 0)
+            .ThenByDescending(c => kind == 6 ? DailyFieldRoute.EffectiveResearchDuration(DailyRegionRouter.D(c["Value1"]))
+                : kind is 2 or 17 ? DailyRegionRouter.D(c["Value1"]) : 0)
             .ThenByDescending(c => N(c["SkillId"]))
             .ThenBy(c => N(c["Catalyst"]))
             .ThenBy(c => N(c["Character"]))
@@ -183,7 +209,8 @@ public sealed class DailyFieldQuickbar(DailyWorkflow workflow) : IAsyncDisposabl
         IReadOnlyDictionary<long, long>? used = null,
         long? spendablePotions = null,
         int preferredResearchGroup = 0,
-        bool visibleOnly = false)
+        bool visibleOnly = false,
+        bool allowCoolingVisible = false)
     {
         if (quickbarState == null || !B(quickbarState["Available"]) || B(quickbarState["TempOnly"]))
             return null;
@@ -195,19 +222,22 @@ public sealed class DailyFieldQuickbar(DailyWorkflow workflow) : IAsyncDisposabl
             .GroupBy(c => N(c["Character"]))
             .ToDictionary(g => g.Key, g => g.First());
 
+        var availableCandidates = candidates
+            .Where(c => CandidateAvailableForKind(c, kind, used, spendablePotions))
+            .ToArray();
+        var bestCandidate = availableCandidates.Length > 0
+            ? PickCandidate(availableCandidates, kind, used, spendablePotions, preferredResearchGroup)
+            : null;
+
         bool requirePreferredResearch = kind == 6 && preferredResearchGroup > 0
-            && candidates.Any(c => N(c["Kind"]) == 6 && !B(c["Restricted"])
-                && N(c["Group"]) == preferredResearchGroup
-                && (spendablePotions == null || N(c["Catalyst"]) <= spendablePotions));
+            && availableCandidates.Any(c => N(c["Group"]) == preferredResearchGroup);
 
         double bestSpeed = 0;
-        if (kind == DailyFieldRoute.MovementSpeedTalent && candidates.Length > 0)
+        double bestSpeedDuration = 0;
+        if (kind == DailyFieldRoute.MovementSpeedTalent && bestCandidate != null)
         {
-            bestSpeed = candidates
-                .Where(c => CandidateAvailableForKind(c, kind, null, spendablePotions))
-                .Select(c => DailyRegionRouter.D(c["Value0"]))
-                .DefaultIfEmpty(0)
-                .Max();
+            bestSpeed = DailyRegionRouter.D(bestCandidate["Value0"]);
+            bestSpeedDuration = DailyRegionRouter.D(bestCandidate["Value1"]);
         }
 
         bool MatchesCommon(JsonObject row)
@@ -226,7 +256,34 @@ public sealed class DailyFieldQuickbar(DailyWorkflow workflow) : IAsyncDisposabl
                 double speed = DailyRegionRouter.D(row["Value0"]);
                 double duration = DailyRegionRouter.D(row["Value1"]);
                 if (!double.IsFinite(speed) || speed <= 0 || !double.IsFinite(duration) || duration <= 0) return false;
-                if (bestSpeed > 0 && speed < bestSpeed) return false;
+                if (bestSpeed > 0 && (speed < bestSpeed || speed == bestSpeed && duration < bestSpeedDuration)) return false;
+            }
+            // Enforce unified selection parity with settings & SelectTalent so a weaker
+            // or higher-cost character left on the user's quickbar never overrides it.
+            if (bestCandidate != null)
+            {
+                if (kind == 6 && !requirePreferredResearch)
+                {
+                    if (DailyFieldRoute.EffectiveResearchDuration(DailyRegionRouter.D(row["Value1"]))
+                        < DailyFieldRoute.EffectiveResearchDuration(DailyRegionRouter.D(bestCandidate["Value1"])))
+                        return false;
+                    if (N(bestCandidate["Level"]) > 0 && N(row["Level"]) > 0 && N(row["Level"]) < N(bestCandidate["Level"]))
+                        return false;
+                    if (catalyst > N(bestCandidate["Catalyst"]))
+                        return false;
+                }
+                else if (kind is 2 or 17)
+                {
+                    if (DailyRegionRouter.D(row["Value1"]) < DailyRegionRouter.D(bestCandidate["Value1"]))
+                        return false;
+                }
+                else if (kind == 4)
+                {
+                    if (N(bestCandidate["Level"]) > 0 && N(row["Level"]) > 0 && N(row["Level"]) < N(bestCandidate["Level"]))
+                        return false;
+                    if (catalyst > N(bestCandidate["Catalyst"]))
+                        return false;
+                }
             }
             return true;
         }
@@ -234,10 +291,12 @@ public sealed class DailyFieldQuickbar(DailyWorkflow workflow) : IAsyncDisposabl
         if (quickbarState["VisibleSlots"] is JsonArray visibleArr)
         {
             var visibleMatch = visibleArr.OfType<JsonObject>()
-                .Where(s => B(s["Active"]) && B(s["Ready"]) && MatchesCommon(s))
-                .OrderByDescending(s => kind == 6 && preferredResearchGroup > 0 && N(s["Group"]) == preferredResearchGroup)
+                .Where(s => B(s["Active"]) && (B(s["Ready"]) || allowCoolingVisible && S(s["Reason"]) == "cooldown") && MatchesCommon(s))
+                .OrderByDescending(s => B(s["Ready"]))
+                .ThenByDescending(s => kind == 6 && preferredResearchGroup > 0 && N(s["Group"]) == preferredResearchGroup)
                 .ThenByDescending(s => kind == DailyFieldRoute.MovementSpeedTalent ? DailyRegionRouter.D(s["Value0"]) : 0)
-                .ThenByDescending(s => kind is 2 or DailyFieldRoute.MovementSpeedTalent or 17 ? DailyRegionRouter.D(s["Value1"]) : 0)
+                .ThenByDescending(s => kind == 6 ? DailyFieldRoute.EffectiveResearchDuration(DailyRegionRouter.D(s["Value1"]))
+                    : kind is 2 or DailyFieldRoute.MovementSpeedTalent or 17 ? DailyRegionRouter.D(s["Value1"]) : 0)
                 .ThenByDescending(s => N(s["SkillId"]))
                 .ThenBy(s => N(s["Catalyst"]))
                 .ThenBy(s => N(s["Slot"]))
@@ -273,7 +332,8 @@ public sealed class DailyFieldQuickbar(DailyWorkflow workflow) : IAsyncDisposabl
                 if (candidateByChar.TryGetValue(ch, out var cand) && B(cand["Restricted"])) continue;
                 double primary = kind == DailyFieldRoute.MovementSpeedTalent ? DailyRegionRouter.D(entry["Value0"])
                     : kind == 6 && preferredResearchGroup > 0 && N(entry["Group"]) == preferredResearchGroup ? 1 : 0;
-                double secondary = kind is 2 or DailyFieldRoute.MovementSpeedTalent or 17 ? DailyRegionRouter.D(entry["Value1"]) : 0;
+                double secondary = kind == 6 ? DailyFieldRoute.EffectiveResearchDuration(DailyRegionRouter.D(entry["Value1"]))
+                    : kind is 2 or DailyFieldRoute.MovementSpeedTalent or 17 ? DailyRegionRouter.D(entry["Value1"]) : 0;
                 long skillId = N(entry["SkillId"]);
                 long catalyst = N(entry["Catalyst"]);
                 bool better = bestCross == null

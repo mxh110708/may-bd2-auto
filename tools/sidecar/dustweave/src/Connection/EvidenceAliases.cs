@@ -25,7 +25,13 @@ namespace BD2Daily.Live
                 forward[alias.Original]=alias.Current;reverse[alias.Current]=alias.Original;
             }
         }
-        internal string Current(string path){return tokens.Replace(path,m=>forward.ContainsKey(m.Value)?forward[m.Value]:m.Value);}
-        internal string Original(string path){return tokens.Replace(path,m=>reverse.ContainsKey(m.Value)?reverse[m.Value]:m.Value);}
+        private static bool HasGreek(string path)
+        {
+            if(string.IsNullOrEmpty(path))return false;
+            for(int i=0;i<path.Length;i++){char c=path[i];if(c>='\u0370'&&c<='\u1fff')return true;}
+            return false;
+        }
+        internal string Current(string path){return forward.Count==0||!HasGreek(path)?path:tokens.Replace(path,m=>forward.ContainsKey(m.Value)?forward[m.Value]:m.Value);}
+        internal string Original(string path){return reverse.Count==0||!HasGreek(path)?path:tokens.Replace(path,m=>reverse.ContainsKey(m.Value)?reverse[m.Value]:m.Value);}
     }
 }

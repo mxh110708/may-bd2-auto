@@ -34,6 +34,7 @@ namespace Dustweave.LastNight.Native
         readonly PropertyInfo sequence;
         readonly MethodInfo sequenceReader, networkReader, send;
         internal readonly MethodInfo CombinedSave;
+        internal readonly MethodInfo ChangeMainOption;
 
         internal bool NetworkIdle
         {
@@ -52,7 +53,8 @@ namespace Dustweave.LastNight.Native
         }
 
         internal LastNightNativeProtocol(IEnumerable<Type> clientTypes, Type readRequest,
-            Type saveRequest, Type deckRow, Type equipmentRow)
+            Type saveRequest, Type deckRow, Type equipmentRow,
+            Type changeMainOptionRequest = null, Type equipRow = null)
         {
             this.readRequest = readRequest;
             var methods = clientTypes.SelectMany(t => t.GetMethods(BindingFlags.Static |
@@ -64,6 +66,12 @@ namespace Dustweave.LastNight.Native
                     typeof(List<>).MakeGenericType(equipmentRow)) && Constructs(m, saveRequest)), "combined_save");
             if (read.DeclaringType != CombinedSave.DeclaringType)
                 throw new InvalidOperationException("lastnight.native_role_owner_mismatch");
+            if (changeMainOptionRequest != null && equipRow != null)
+            {
+                ChangeMainOption = Unique(methods.Where(m => m.ReturnType == typeof(void) &&
+                    Args(m, typeof(int), typeof(int), equipRow, typeof(Action)) &&
+                    Constructs(m, changeMainOptionRequest)), "change_main_option");
+            }
             sequence = readRequest.GetProperty("Seq");
             if (sequence == null || !sequence.CanWrite || sequence.PropertyType != typeof(int))
                 throw new InvalidOperationException("lastnight.native_sequence_unavailable");

@@ -29,6 +29,11 @@ internal sealed class LastNightCombatKeyWriter : IDisposable
     static ReadOnlySpan<byte> FieldPot => ",\"ConnectPotentialCostume\":"u8;
     static ReadOnlySpan<byte> FieldEquip => ",\"Equipment\":["u8;
     static ReadOnlySpan<byte> EndLoadout => "]}"u8;
+    static ReadOnlySpan<byte> MidMainOptions => "],\"MainOptions\":["u8;
+    static ReadOnlySpan<byte> FieldOptEquip => "{\"Equipment\":"u8;
+    static ReadOnlySpan<byte> FieldOptGroup => ",\"GroupId\":"u8;
+    static ReadOnlySpan<byte> FieldOptId => ",\"OptionId\":"u8;
+    static ReadOnlySpan<byte> EndOpt => "}"u8;
     static ReadOnlySpan<byte> SuffixAll => "]}"u8;
 
     readonly bool immutablePlans;
@@ -110,12 +115,20 @@ internal sealed class LastNightCombatKeyWriter : IDisposable
         }
 
         var loadouts = plan.Loadouts;
+        var mainOptions = plan.MainOptions;
+        bool hasMainOptions = mainOptions is { Length: > 0 };
+        HashSet<long>? frontEquip = hasMainOptions ? new HashSet<long>() : null;
         bool wroteLoadout = false;
         for (int i = 0; i < uniqueCount; i++)
         {
             int rank = frontRanks[i];
             var load = FindLoadout(loadouts, sortedChars[rank], ref loadoutHint[rank]);
             if (load == null) continue;
+            if (frontEquip != null)
+            {
+                long[] feq = load.Equipment;
+                for (int s = 0; s < feq.Length; s++) if (feq[s] != 0) frontEquip.Add(feq[s]);
+            }
             if (wroteLoadout) WriteByte(ref pos, (byte)',');
             wroteLoadout = true;
             if (immutablePlans && ReferenceEquals(load, cachedLoadout[rank]) && cachedLoadoutUtf8[rank] is byte[] snippet)
@@ -140,6 +153,25 @@ internal sealed class LastNightCombatKeyWriter : IDisposable
             {
                 cachedLoadout[rank] = load;
                 cachedLoadoutUtf8[rank] = utf8.AsSpan(itemStart, pos - itemStart).ToArray();
+            }
+        }
+        if (hasMainOptions && frontEquip != null)
+        {
+            LastNightMainOptionOverride[] sorted = mainOptions!.Length == 1 ? mainOptions : mainOptions.OrderBy(x => x.Equipment).ToArray();
+            bool wroteOpt = false;
+            for (int i = 0; i < sorted.Length; i++)
+            {
+                var opt = sorted[i];
+                if (!frontEquip.Contains(opt.Equipment)) continue;
+                if (!wroteOpt) { WriteBytes(ref pos, MidMainOptions); wroteOpt = true; }
+                else WriteByte(ref pos, (byte)',');
+                WriteBytes(ref pos, FieldOptEquip);
+                WriteInt64(ref pos, opt.Equipment);
+                WriteBytes(ref pos, FieldOptGroup);
+                WriteInt32(ref pos, opt.GroupId);
+                WriteBytes(ref pos, FieldOptId);
+                WriteInt32(ref pos, opt.OptionId);
+                WriteBytes(ref pos, EndOpt);
             }
         }
         WriteBytes(ref pos, SuffixAll);

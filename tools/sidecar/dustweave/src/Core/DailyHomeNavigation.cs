@@ -105,14 +105,28 @@ public static class DailyHomeDecision
             action["absent"] = ui;
         return action;
     }
+    private static bool AckOnlyBackgroundContext(string context)
+        => context is "billing_region_unavailable_ack_only" or "billing_store_init_unavailable_ack_only" or "request_timeout_ack_only";
+    public static bool BackgroundErrorNotice(JsonObject frame, DailyNavigationPolicy policy)
+    {
+        var rows = DailyNavigationDecision.Rows(frame).Where(r => Text(r, "Type") == "MessagePopupUI").ToArray();
+        return rows.Length == 1 && AckOnlyBackgroundContext(Text(rows[0], "NativeContext"))
+            && DailyNavigationDecision.Blockers(frame, "MessagePopupUI", policy).Length == 0;
+    }
     public static JsonObject? BackgroundErrorAction(JsonObject frame, DailyNavigationPolicy policy)
     {
         var rows = DailyNavigationDecision.Rows(frame).Where(r => Text(r, "Type") == "MessagePopupUI").ToArray();
-        if (rows.Length != 1 || Text(rows[0], "NativeContext") is not ("billing_region_unavailable_ack_only" or "request_timeout_ack_only")
+        if (rows.Length != 1 || !AckOnlyBackgroundContext(Text(rows[0], "NativeContext"))
             || !DailyNavigationDecision.ReadyInput(rows[0], false) || !Enabled(rows[0], "_buttonOK")
             || DailyNavigationDecision.Blockers(frame, "MessagePopupUI", policy).Length != 0) return null;
+        string reason = Text(rows[0], "NativeContext") switch
+        {
+            "request_timeout_ack_only" => "关闭无后续操作的网络超时提示，重新核对当前环节",
+            "billing_store_init_unavailable_ack_only" => "关闭商店商品初始化失败提示，继续日常；不发起付款或重试",
+            _ => "关闭支付地区查询超时提示，继续日常；不发起付款或重试"
+        };
         return new JsonObject { ["ui"] = "MessagePopupUI", ["operation"] = "background_error_ack",
-            ["absent"] = "MessagePopupUI", ["reason"] = Text(rows[0], "NativeContext") == "request_timeout_ack_only" ? "关闭无后续操作的网络超时提示，重新核对当前环节" : "关闭支付地区查询超时提示，继续日常；不发起付款或重试" };
+            ["absent"] = "MessagePopupUI", ["reason"] = reason };
     }
     public static DailyHomePlan? BookRecordPresentation(JsonObject frame, DailyNavigationPolicy policy)
     {
@@ -181,7 +195,7 @@ public static class DailyHomeDecision
         }
         if (types.Contains("MessagePopupUI"))
         {
-            if (rows.Any(r => Text(r, "NativeContext") is "billing_region_unavailable_ack_only" or "request_timeout_ack_only"))
+            if (rows.Any(r => AckOnlyBackgroundContext(Text(r, "NativeContext"))))
                 return Wait("等待后台查询提示的确认按钮");
             if (rows.Any(r => Text(r, "NativeContext") == "talent_inactive_ack_only"))
                 return Wait("等待探查失效提示的原生确认按钮");

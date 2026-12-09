@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from src.compat.safe_json import write_text_atomic
-from src.utils import portable_updater
+from src.utils import plugin_manager, portable_updater
 
 SKIP_FLAG = portable_updater.SKIP_STARTUP_UPDATE_FLAG
 STARTUP_CHECK_TIMEOUT = 6
@@ -158,7 +158,7 @@ def run_prelaunch_update(
     try:
         result = checker(root=base, cfg=cfg, timeout=STARTUP_CHECK_TIMEOUT)
     except Exception as exc:
-        _log_line(base, f"prelaunch check skipped: {exc}")
+        _log_line(base, f"启动时检查主程序更新失败： {exc}")
         prelaunch_checked = True
         prelaunch_error = str(exc)
         return ACTION_CONTINUE
@@ -166,22 +166,30 @@ def run_prelaunch_update(
     prelaunch_checked = True
     prelaunch_result = result
     if not result.get("has_update"):
+        try:
+            if plugin_manager.has_auto_update_enabled_plugins(base):
+                pending, updated = plugin_manager.sync_auto_update_plugins(
+                    root=base, cfg=cfg, timeout=STARTUP_CHECK_TIMEOUT,
+                )
+                result.update(plugin_updates=pending, plugin_auto_updated=updated)
+        except Exception as exc:
+            _log_line(base, f"启动时检查扩展插件更新失败：{exc}")
         return ACTION_CONTINUE
 
     runner = dialog_runner or run_update_dialog_subprocess
     try:
         action, staging_dir = runner(base, cfg, result)
     except Exception as exc:
-        _log_line(base, f"prelaunch update dialog failed: {exc}")
+        _log_line(base, f"启动更新窗口失败： {exc}")
         shutil.rmtree(base / "_update_staging", ignore_errors=True)
         return ACTION_CONTINUE
 
     if action == "apply" and staging_dir is not None and Path(staging_dir).is_dir():
-        _log_line(base, f"prelaunch update staged at {staging_dir}; launching detached applier")
+        _log_line(base, f"主程序更新包已暂存至 {staging_dir}，正在应用更新")
         applier = launch_apply or portable_updater.launch_detached_apply
         applier(base, Path(staging_dir), extra_args=(SKIP_FLAG,))
         return ACTION_EXIT_FOR_APPLY
 
     shutil.rmtree(base / "_update_staging", ignore_errors=True)
-    _log_line(base, "prelaunch update skipped; opening current version")
+    _log_line(base, "已跳过本次启动更新，继续打开当前版本")
     return ACTION_CONTINUE

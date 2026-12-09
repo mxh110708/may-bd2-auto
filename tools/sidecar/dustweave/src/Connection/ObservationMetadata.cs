@@ -70,11 +70,17 @@ namespace BD2Daily.Live {
   static FieldInfo[] CollectInstanceFields(Type type){return type.GetFields(InstanceFlags);}
   static Members CreateMembers(Type type){return new Members(type);}
   internal object Read(object instance,Type type,string name,bool isStatic=false){
-   var member=types.GetOrAdd(type,CreateMembers).Value(name,isStatic);
+   Members m;
+   if(!types.TryGetValue(type,out m))m=types.GetOrAdd(type,CreateMembers);
+   var member=m.Value(name,isStatic);
    var property=member as PropertyInfo;
    return property!=null?property.GetValue(instance,null):((FieldInfo)member).GetValue(instance);
   }
-  internal MethodInfo Method(Type type,string name,bool isStatic=false){return types.GetOrAdd(type,CreateMembers).Method(name,isStatic);}
+  internal MethodInfo Method(Type type,string name,bool isStatic=false){
+   Members m;
+   if(!types.TryGetValue(type,out m))m=types.GetOrAdd(type,CreateMembers);
+   return m.Method(name,isStatic);
+  }
   sealed class Members {
    readonly Type type;
    readonly ConcurrentDictionary<string,MemberInfo> instanceValues=new ConcurrentDictionary<string,MemberInfo>(StringComparer.Ordinal);

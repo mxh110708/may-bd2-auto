@@ -925,6 +925,28 @@ def send_sidecar_command(feature: str, action: str, payload: dict | None = None)
     write_text_atomic(path, json.dumps(data, ensure_ascii=False))
 
 
+def pending_sidecar_commands(
+    actions, *, discard: bool = False, max_age: float = 30.0,
+) -> list[dict]:
+    """读取分身尚未接收的指定指令，停止时撤回这些指令。"""
+    directory = SIDECAR_CMD_FILE.parent
+    paths = (SIDECAR_CMD_FILE, *sorted(directory.glob(f"{SIDECAR_CMD_FILE.stem}-*.json")))
+    commands = []
+    for path in paths:
+        try:
+            command = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(command, dict) or command.get("action") not in actions:
+                continue
+            if time.time() - float(command.get("at", 0)) > max_age:
+                continue
+            if discard:
+                path.unlink(missing_ok=True)
+            commands.append(command)
+        except (OSError, TypeError, ValueError):
+            continue
+    return commands
+
+
 def take_sidecar_command(max_age: float = 30.0) -> dict | None:
     directory = SIDECAR_CMD_FILE.parent
     paths = sorted(directory.glob(f"{SIDECAR_CMD_FILE.stem}-*.json"))

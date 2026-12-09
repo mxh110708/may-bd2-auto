@@ -29,7 +29,7 @@ class UnifiedLogTests(unittest.TestCase):
         self.addCleanup(unified_log.subscribe(mock.Mock(side_effect=ValueError)))
         first = unified_log.emit("启动", at=0)
         second = unified_log.emit("警告", level=logging.WARNING, source="钓鱼", category="plugin")
-        third = unified_log.emit("施放", source="技能练习", category="vision")
+        third = unified_log.emit("施放", source="天赋技能练习", category="vision")
         self.assertIsNone(unified_log.emit(" \n "))
         self.assertEqual(first.at, 0)
         self.assertEqual(received, [first, second, third])
@@ -44,12 +44,12 @@ class UnifiedLogTests(unittest.TestCase):
 
     def test_traceback_preserves_final_exception_summary_in_unified_log(self):
         raw = (
-            "BaseBD2Task:技能练习 exception stopped: Traceback (most recent call last):\n"
+            "BaseBD2Task:天赋技能练习 exception stopped: Traceback (most recent call last):\n"
             "  File \"detector.py\", line 42, in scan\n"
             "    detect_icons()\n\n"
             "AttributeError: template is missing\n\n"
         )
-        expected = "技能练习 exception stopped: AttributeError: template is missing"
+        expected = "天赋技能练习 exception stopped: AttributeError: template is missing"
         self.assertEqual(problem_report._clean(raw), expected)
         ring = problem_report._Ring()
         ring.emit(logging.LogRecord("src.tasks.SkillPracticeTask", logging.ERROR, __file__, 1, raw, (), None))
@@ -72,13 +72,13 @@ class UnifiedLogTests(unittest.TestCase):
             ring.emit(logging.LogRecord("ok", logging.INFO, here, 1, "  ", (), None))
             ring.emit(logging.LogRecord("ok", logging.INFO, here, 1, "Tool:初始状态\n细节", (), None))
             ring.emit(logging.LogRecord("src.tasks.sample", logging.INFO, here, 1, "任务日志", (), None))
-            executor.current_task = SimpleNamespace(name="技能练习")
+            executor.current_task = SimpleNamespace(name="天赋技能练习")
             ring.emit(logging.LogRecord("ok", logging.WARNING, here, 1, r"Task:读到 C:\Users\private-name\files", (), None))
             ring.emit(logging.LogRecord("ok", logging.INFO, here, 1, "Task:info_set 内容", (), None))
         system, vision, active = unified_log.entries()
         self.assertEqual((system.category, system.source, system.text), ("system", "系统", "初始状态"))
         self.assertEqual((vision.category, vision.source), ("vision", "sample"))
-        self.assertEqual((active.category, active.source, active.level), ("vision", "技能练习", logging.WARNING))
+        self.assertEqual((active.category, active.source, active.level), ("vision", "天赋技能练习", logging.WARNING))
         self.assertIn(r"Users\<用户>", active.text)
         self.assertNotIn("private-name", active.text)
 

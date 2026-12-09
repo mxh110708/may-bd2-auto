@@ -5,6 +5,7 @@ public sealed record LastNightSearchSettings(int Minutes = 5)
 {
     public int Threads { get; init; }
     public LastNightComputeIntensity Intensity { get; init; } = LastNightComputeIntensity.Balanced;
+    public bool ApplyExclusiveMainOptions { get; init; } = true;
     public LastNightExecutionOptions Execution => new(Threads,Intensity);
     public const int MaximumMinutes = 1440;
     public bool IsValid => Minutes is >= 1 and <= MaximumMinutes && Execution.IsValid;

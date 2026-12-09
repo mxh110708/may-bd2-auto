@@ -13,9 +13,16 @@ public static class DailySaffron
         if (!await DailyTravel.Enter(w,2,"square.pack",packType:13,surfaces:["AvatarLifeGameFieldDefaultUI"]))
             return DailyWorkflow.Skipped("领地卡带尚未开放，未使用料理");
         await DailyMiniGameChannel.Connect(w,"connect-territory");
-        var channel=new DailyMiniGameChannel("BD2Territory",w.Context["actor"]!.AsArray());
-        channel.Acquire();
-        return await RunConnected(w,channel.Read,channel.Write);
+        try
+        {
+            var channel=new DailyMiniGameChannel("BD2Territory",w.Context["actor"]!.AsArray());
+            channel.Acquire();
+            return await RunConnected(w,channel.Read,channel.Write);
+        }
+        finally
+        {
+            await DailyMiniGameChannel.RetireAsync(w);
+        }
     }
     internal static async Task<JsonObject> RunConnected(DailyWorkflow w,Func<string,JsonObject> read,Action<string,JsonNode> write)
     {

@@ -22,6 +22,7 @@ from src.utils import portable_updater
 
 _CHUNK_SIZE = 64 * 1024
 _lifecycle_lock = threading.RLock()
+_auto_update_lock = threading.Lock()
 logger = logging.getLogger(__name__)
 
 
@@ -530,6 +531,63 @@ def check_enabled_plugin_updates(
     return results
 
 
+def has_auto_update_enabled_plugins(root: Path | None = None) -> bool:
+    for spec in list_plugins():
+        if is_auto_update_enabled(spec.id, root):
+            status = inspect_plugin(spec.id, root)
+            if status.installed and status.healthy and status.enabled:
+                return True
+    return False
+
+
+def _plugins_busy() -> bool:
+    from src.utils import clone_desktop, sidecar_client
+
+    return sidecar_client.is_busy() or bool(
+        (clone_desktop.read_sidecar_status(5.0) or {}).get("busy")
+    )
+
+
+def sync_auto_update_plugins(
+    root=None, cfg=None, *, is_busy_fn=None, status_cb=None, progress_cb=None,
+    cancel_event=None, session=None, timeout=15,
+) -> tuple[list[PluginUpdateInfo], list[PluginUpdateInfo]]:
+    """检查已启用的插件，并自动更新当前空闲且开启自动更新的插件。"""
+    pending = []
+    updated = []
+    busy = is_busy_fn or _plugins_busy
+    with _auto_update_lock:
+        _check_cancelled(cancel_event)
+        settings = cfg if cfg is not None else portable_updater.load_updater_config(root)
+        updates = check_enabled_plugin_updates(
+            root=root, cfg=settings, session=session, timeout=timeout,
+        )
+        _check_cancelled(cancel_event)
+        proxy_url, _ = portable_updater.resolve_proxy(settings)
+        for update in updates:
+            _check_cancelled(cancel_event)
+            if not update.has_update:
+                continue
+            try:
+                if not is_auto_update_enabled(update.plugin_id, root) or busy():
+                    pending.append(update)
+                    continue
+                download_and_install_plugin(
+                    update.plugin_id, root=root, repo=settings.get("repo"), proxy_url=proxy_url,
+                    status_cb=status_cb, progress_cb=progress_cb, cancel_event=cancel_event,
+                    session=session, timeout=timeout, stop_cb=stop_sidecar_if_loaded,
+                    is_busy_fn=busy,
+                )
+            except portable_updater.UpdateCancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("自动更新扩展插件 %s 失败：%s", update.name, exc)
+                pending.append(update)
+            else:
+                updated.append(update)
+    return pending, updated
+
+
 def _check_cancelled(cancel_event: threading.Event | None) -> None:
     if cancel_event is not None and cancel_event.is_set():
         raise portable_updater.UpdateCancelledError("已取消下载插件。")
@@ -547,6 +605,7 @@ def download_and_install_plugin(
     root: Path | None = None,
     stop_cb: Callable[[], None] | None = None,
     selected_features: Sequence[str] | None = None,
+    is_busy_fn: Callable[[], bool] | None = None,
 ) -> PluginStatus:
     import requests
 
@@ -593,6 +652,8 @@ def download_and_install_plugin(
             if status_cb is not None:
                 status_cb("正在校验并安装插件…")
             _check_cancelled(cancel_event)
+            if is_busy_fn is not None and is_busy_fn():
+                raise RuntimeError("扩展插件正在运行，已暂缓安装更新。")
             status = install_from_zip(
                 plugin_id,
                 zip_path,

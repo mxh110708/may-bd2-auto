@@ -344,6 +344,7 @@ namespace BD2Daily.Live {
    Singleton<QuestNavigationManager>.ὪὫὢὨὯὭὦὪὦὨὣ.ClearQuestNav(true);
    if(GameFieldManager.ὪὫὢὨὯὭὦὪὦὨὣ.ὪὨὯὢὫὮὨὩὮὡὬ!=null)GameFieldManager.ὪὫὢὨὯὭὦὪὦὨὣ.SetPlayerMoveState(MoveController.ὯὣὠὮὤὡὤὯὢὩὯ.Stop);
   }
+  internal static bool IsActive { get { return navQuest!=0||plannedQuest!=0||objectNavigation!=null; } }
   internal static void Tick(){GuardNavigation();if(navQuest!=0&&(!Bridge.CollectionReadAllowed||!Matches(owner)||DateTime.UtcNow.Ticks>navUntil))Stop();else TickObjectNavigation();}
  }
 }

@@ -21,6 +21,9 @@ namespace BD2Daily.Live {
   private static readonly string identityPath=Path.Combine(root,"snapshot.json"),leasePath=Path.Combine(root,"lease.json"),startupPermitPath=Path.Combine(root,"startup-permit.json");
   private static readonly string instance=Guid.NewGuid().ToString("N");
   private static bool installed,busy,retiring,resolver;private static BD2.LocalIpc.Handoff handoff;private static BD2.LocalIpc.MainThread pump;private static long next,sequence,start;private static int pid;
+  private static volatile bool cachedPaused=true,dormant,channelActivated;
+  private static long lastSeenWriteSeq=-1,lastSeenRemoteAccess,awakeUntilTicks;
+  private static readonly double MsPerTick=1000.0/Stopwatch.Frequency;
   private static int lastFrame=-1,renderFrames,slowFrames;private static double maxFrameMs;
   private static long profileAt,workCheckAt;private static int profileCount;private static double observeMs,evidenceMs,writeMs,maxMs;
   private static Identity commonIdentity;
@@ -29,7 +32,19 @@ namespace BD2Daily.Live {
   private static readonly Dictionary<Type,UnityEngine.Object[]> foundByType=new Dictionary<Type,UnityEngine.Object[]>();
   private static readonly List<MonoBehaviour> uiComponents=new List<MonoBehaviour>(256);
   private static readonly List<string> tmpTexts=new List<string>(80),uiTexts=new List<string>(80);
+  private static readonly Dictionary<int,string> observePaths=new Dictionary<int,string>(256);
+  private static readonly List<Surface> observeSurfaces=new List<Surface>(32);
+  private static readonly List<Target> observeChoices=new List<Target>(64);
+  private static readonly HashSet<int> observePointerIds=new HashSet<int>();
+  private static readonly string[] emptyStrings=new string[0];
+  // Strictly non-interactive HUDs that never expose clickable $pointer targets or required Text.
+  // OverheadManageUI is intentionally excluded because Cafeteria clicks its EventBubble via $pointer.
+  private static readonly HashSet<string> skipPointerWalkTypes=new HashSet<string>(StringComparer.Ordinal){"CurrencyManageUI","DebtButton","NoticeUI","CharNoticeUI","DetailNoticeUI"};
   private static readonly ObservationMetadata metadata=new ObservationMetadata(typeof(MonoBehaviour));
+  private static readonly FieldInfo battleResultFlagField=FindField(typeof(BattleResultUI),"ὮὩὪὪὦὤὯὯὧὨὪ");
+  private static readonly FieldInfo eventMainReadyField=FindField(typeof(EventMainUI),"ὬὯὤὣὮὧὧὩὦὪὫ");
+  private static readonly FieldInfo huntDispatchBusyField=FindField(typeof(HuntDispatchPopupUI),"ὣὭὠὤὧὠὡὮὣὢὦ");
+  private static FieldInfo FindField(Type type,string name){for(var t=type;t!=null&&t!=typeof(MonoBehaviour);t=t.BaseType){var f=t.GetField(name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly);if(f!=null)return f;}return null;}
   [ThreadStatic] private static Dictionary<Type,DataContractJsonSerializer> serializers;
   internal static DataContractJsonSerializer Serializer(Type type){
    var map=serializers;if(map==null)serializers=map=new Dictionary<Type,DataContractJsonSerializer>();
@@ -77,9 +92,17 @@ namespace BD2Daily.Live {
   }
   // Keep the guard through arrival, result waits and menu transitions too.
   // The daily runner pauses this channel when stopped; handoff retires it.
+  private static void SyncMailboxFlags(){
+   long seq=BD2.LocalIpc.RuntimeFiles.WriteSequence;
+   if(seq>0&&seq==lastSeenWriteSeq)return;
+   cachedPaused=BD2.LocalIpc.RuntimeFiles.Exists(pausePath);
+   LegacyObservation=BD2.LocalIpc.RuntimeFiles.Exists(legacyPath);
+   lastSeenWriteSeq=seq;
+  }
+  internal static bool IsDormant { get { return dormant; } }
   internal static bool DailyActionsActive { get { return installed&&CollectionReadAllowed; } }
   internal static Frame CurrentFrame { get { return frame; } }
-  internal static bool CollectionReadAllowed { get { return !retiring&&BD2.LocalIpc.RuntimeFiles.Read(pausePath)==null; } }
+  internal static bool CollectionReadAllowed { get { if(retiring)return false;SyncMailboxFlags();return !cachedPaused; } }
   internal static void ReleaseFieldNavigation(){FieldRoutePilot.Cancel("npc_navigation_handoff");squareNavUntil=0;mainlineStealthNav=false;approachTarget=null;}
   private static Frame frame;private static Receipt pending;
   private static readonly Dictionary<int,UIBase> uis=new Dictionary<int,UIBase>();
@@ -107,14 +130,15 @@ namespace BD2Daily.Live {
   private static Assembly Resolve(object sender,ResolveEventArgs args){return new AssemblyName(args.Name).Name=="0Harmony"?LoadHarmony():null;}
   private static Assembly LoadHarmony(){if(harmonyAssembly!=null)return harmonyAssembly;using(var s=typeof(Bridge).Assembly.GetManifestResourceStream("BD2Daily.Harmony.dll"))using(var b=new MemoryStream()){if(s==null)throw new InvalidDataException("日常执行组件缺少内置依赖，请更新完整工具包。");s.CopyTo(b);return harmonyAssembly=Assembly.Load(b.ToArray());}}
   [DataContract] sealed class ComponentStatus{[DataMember]public string State,Error;[DataMember]public long AtUtcTicks;}
-  static void Status(string state,string error){if(state=="active"&&handoff!=null&&handoff.IsActive)BD2.LocalIpc.RuntimeFiles.Activate();Write(runtimePath,new ComponentStatus{State=state,Error=error,AtUtcTicks=DateTime.UtcNow.Ticks});}
-  static void Pause(){FieldPotNative.Cancel("component_handoff");FieldQuickbarNative.RestoreIfPending(frame);FieldRoutePilot.Cancel("component_handoff");SquareRoutePilot.Cancel("组件交接");retiring=true;BD2.LocalIpc.RuntimeFiles.Revoke();DispatchRecoveryNative.Cancel();MiniGamesNative.StopDice();WeeklyNpcNative.Stop();
+  static void Status(string state,string error){if(!channelActivated&&state=="active"&&handoff!=null&&handoff.IsActive){BD2.LocalIpc.RuntimeFiles.Activate();channelActivated=true;}Write(runtimePath,new ComponentStatus{State=state,Error=error,AtUtcTicks=DateTime.UtcNow.Ticks});}
+  static void Pause(){dormant=false;channelActivated=false;FieldPotNative.Cancel("component_handoff");FieldQuickbarNative.RestoreIfPending(frame);FieldRoutePilot.Cancel("component_handoff");SquareRoutePilot.Cancel("组件交接");retiring=true;BD2.LocalIpc.RuntimeFiles.Revoke();DispatchRecoveryNative.Cancel();MiniGamesNative.StopDice();WeeklyNpcNative.Stop();
    if(squareNavUntil>0){Singleton<QuestNavigationManager>.ὪὫὢὨὯὭὦὪὦὨὣ.ClearQuestNav(true);GameFieldManager.ὪὫὢὨὯὭὦὪὦὨὣ.SetPlayerMoveState(MoveController.ὯὣὠὮὤὡὤὯὢὩὯ.Stop);squareNavUntil=0;mainlineStealthNav=false;approachTarget=null;}}
-  static string HandoffBusy(){if(busy||pending!=null)return "command observation";if(EquipmentToolsNative.Busy())return "native refinement";return Evidence.HandoffPending();}
+  static string HandoffBusy(){if(busy||pending!=null)return "command observation";if(PluginHost.HasActive)return "plugin tool operation";if(EquipmentToolsNative.Busy())return "native refinement";return Evidence.HandoffPending();}
   public static void Unload(){BD2.LocalIpc.MainThread.Drain(()=>{if(handoff!=null)handoff.Unload();},Status);}
   [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
   private static void Start(){lock(typeof(Bridge)){
-   if(installed)return;retiring=false;BD2.LocalIpc.RuntimeFiles.Start(live,BD2.LocalIpc.Build.Fingerprint,LiveProtocol.LiveEntries);if(AppDomain.CurrentDomain.GetData("BD2.LocalIpc.SuiteModules.v1")!=null)BD2.LocalIpc.RuntimeFiles.Write(pausePath,new byte[0]);
+   if(installed)return;retiring=false;dormant=false;channelActivated=false;lastSeenWriteSeq=-1;next=0;workCheckAt=0;profileAt=0;frame=null;BD2.LocalIpc.RuntimeFiles.Start(live,BD2.LocalIpc.Build.Fingerprint,LiveProtocol.LiveEntries);if(AppDomain.CurrentDomain.GetData("BD2.LocalIpc.SuiteModules.v1")!=null){BD2.LocalIpc.RuntimeFiles.Write(pausePath,new byte[0]);cachedPaused=true;}else cachedPaused=false;
+   lastSeenRemoteAccess=BD2.LocalIpc.RuntimeFiles.LastRemoteAccessTicks;awakeUntilTicks=DateTime.UtcNow.Ticks+TimeSpan.TicksPerSecond*5;
    Directory.CreateDirectory(live);Directory.CreateDirectory(receiptsDir);Directory.CreateDirectory(Path.Combine(live,"claimed"));
    using(var p=Process.GetCurrentProcess()){pid=p.Id;start=p.StartTime.ToUniversalTime().Ticks;}
    // This passive extension coexists with the existing identity / guild evidence observer.
@@ -122,20 +146,23 @@ namespace BD2Daily.Live {
    UnityEngine.Canvas.willRenderCanvases+=Tick;installed=true;Evidence.Start(live);TalentSafetyNative.Start();TacticsLobbyReadiness.Start();
    Write(attachedPath,new Frame{ProcessId=pid,ProcessStartTicks=start,Instance=instance,AtUtcTicks=DateTime.UtcNow.Ticks});
   }}
-  private static void Stop(){FieldPotNative.Cancel("component_unloaded");FieldRoutePilot.Cancel("component_unloaded");SquareRoutePilot.Cancel("组件卸载");if(resolver){AppDomain.CurrentDomain.AssemblyResolve-=Resolve;resolver=false;}DispatchRecoveryNative.Cancel();DailySettlementNative.Reset();MiniGamesNative.StopDice();WeeklyNpcNative.Stop();TalentSafetyNative.Stop();TacticsLobbyReadiness.Stop();Evidence.Stop();UnityEngine.Canvas.willRenderCanvases-=Tick;installed=false;cachingFinds=false;foundByType.Clear();uiComponents.Clear();tmpTexts.Clear();uiTexts.Clear();uis.Clear();targets.Clear();}
+  private static void Stop(){dormant=false;channelActivated=false;lastSeenWriteSeq=-1;next=0;workCheckAt=0;profileAt=0;frame=null;FieldPotNative.Cancel("component_unloaded");FieldRoutePilot.Cancel("component_unloaded");SquareRoutePilot.Cancel("组件卸载");if(resolver){AppDomain.CurrentDomain.AssemblyResolve-=Resolve;resolver=false;}DispatchRecoveryNative.Cancel();DailySettlementNative.Reset();MiniGamesNative.StopDice();WeeklyNpcNative.Stop();TalentSafetyNative.Stop();TacticsLobbyReadiness.Stop();PluginHost.Reset();Evidence.Stop();UnityEngine.Canvas.willRenderCanvases-=Tick;installed=false;cachingFinds=false;foundByType.Clear();uiComponents.Clear();tmpTexts.Clear();uiTexts.Clear();observePaths.Clear();observeSurfaces.Clear();observeChoices.Clear();observePointerIds.Clear();uis.Clear();targets.Clear();}
   private static T Read<T>(string file)where T:class{
    try{var serializer=Serializer(typeof(T));if(BD2.LocalIpc.RuntimeFiles.Handles(file)){var bytes=BD2.LocalIpc.RuntimeFiles.Read(file);if(bytes==null)return null;using(var memory=new MemoryStream(bytes))return(T)serializer.ReadObject(memory);}if(Path.GetDirectoryName(file)==root){var bytes=BD2.LocalIpc.PipeBroker.ReadCurrent(root,Path.GetFileName(file));if(bytes==null)return null;using(var memory=new MemoryStream(bytes))return(T)serializer.ReadObject(memory);}using(var f=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete))return(T)serializer.ReadObject(f);}
    catch(FileNotFoundException){return null;}catch(DirectoryNotFoundException){return null;}
   }
-  private static void Write(string file,object data,bool durable=true){var serializer=Serializer(data.GetType());using(var memory=new MemoryStream()){serializer.WriteObject(memory,data);if(BD2.LocalIpc.RuntimeFiles.Write(file,memory.ToArray()))return;}
+  private static byte[] Serialize(object data){var serializer=Serializer(data.GetType());using(var memory=new MemoryStream()){serializer.WriteObject(memory,data);return memory.ToArray();}}
+  private static void WriteBytes(string file,byte[] bytes,bool durable=true){
+   if(BD2.LocalIpc.RuntimeFiles.Write(file,bytes))return;
    var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
-   try{using(var f=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){serializer.WriteObject(f,data);f.Flush(durable);}
+   try{using(var f=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){f.Write(bytes,0,bytes.Length);f.Flush(durable);}
     if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
    }finally{if(File.Exists(tmp))File.Delete(tmp);}
   }
+  private static void Write(string file,object data,bool durable=true){WriteBytes(file,Serialize(data),durable);}
   private static IEnumerable<FieldInfo> Fields(Type t){return metadata.Fields(t);}
   internal static string PathOf(Transform t){var p=new List<string>();for(;t!=null;t=t.parent)p.Add(t.name);p.Reverse();return string.Join("/",p.ToArray());}
-  private static string PathOf(Transform t,Dictionary<int,string> paths){if(t==null)return "";int id=t.GetInstanceID();string path;if(paths.TryGetValue(id,out path))return path;var parent=t.parent;path=parent==null?t.name:PathOf(parent,paths)+"/"+t.name;paths[id]=path;return path;}
+  internal static string PathOf(Transform t,Dictionary<int,string> paths){if(t==null)return "";int id=t.GetInstanceID();string path;if(paths.TryGetValue(id,out path))return path;var parent=t.parent;path=parent==null?t.name:PathOf(parent,paths)+"/"+t.name;paths[id]=path;return path;}
   private static GameObject Go(object value){var g=value as GameObject;if(g!=null)return g;var c=value as Component;return c==null?null:c.gameObject;}
   private static readonly Assembly uiAssembly=typeof(UIBase).Assembly;
   private static IEnumerable<KeyValuePair<string,GameObject>> Links(UIBase u){
@@ -158,71 +185,79 @@ namespace BD2Daily.Live {
    }
   }
   internal static bool InputReady(UIBase u){
+   string quickState,tacticsStatus;
+   return InputReady(u,out quickState,out tacticsStatus);
+  }
+  private static bool InputReady(UIBase u,out string quickState,out string tacticsStatus){
+   quickState=null;tacticsStatus=null;
    // Event and field results use their own click gate; EXP presentation
    // deliberately clears UIBase's general flag and does not restore it.
    // Match the native handler.
    if(u is BattleResultUI && BattlePlayManager.ὪὫὢὨὯὭὦὪὦὨὣ!=null){
     var mode=BattlePlayManager.ὪὫὢὨὯὭὦὪὦὨὣ.GetBattleMode();
     if(mode==Proto.Net.Define_BattleModeType.PackEventBattle||mode==Proto.Net.Define_BattleModeType.TacticsBingo||mode==Proto.Net.Define_BattleModeType.NormalHunt||mode==Proto.Net.Define_BattleModeType.HuntingGround||mode==Proto.Net.Define_BattleModeType.Quest||mode==Proto.Net.Define_BattleModeType.TodayQuest){
-     return u.ὪὯὣὥὬὫὬὩὠὮὠ && !(bool)Fields(u.GetType()).Single(x=>x.Name=="ὮὩὪὪὦὤὯὯὧὨὪ").GetValue(u);
+     return u.ὪὯὣὥὬὫὬὩὠὮὠ && !(bool)battleResultFlagField.GetValue(u);
     }
    }
 
    if(!u.ὣὤὥὦὯὦὩὤὨὠὪ||!u.ὪὯὣὥὬὫὬὩὠὮὠ||(u.ὫὥὧὬὭὫὡὠὠὪὠ&&u.ὦὡὮὫὧὠὮὡὭὭὬ))return false;
    if(!CollectionProgressNative.StealTalkInputReady(u))return false;
    if(!UiInteractionReadiness.MissionReady(u))return false;
-   if(!TacticsLobbyReadiness.Ready(u))return false;
-   if(u is EventMainUI && !(bool)Fields(u.GetType()).Single(x=>x.Name=="ὬὯὤὣὮὧὧὩὦὪὫ").GetValue(u))return false;
-   if(u is HuntDispatchPopupUI){var field=Fields(u.GetType()).First(x=>x.Name=="ὣὭὠὤὧὠὡὮὣὢὦ");if((bool)field.GetValue(u))return false;}
+   var tactics=u as TarosTacticsBingoUI;
+   if(tactics!=null){tacticsStatus=TacticsLobbyReadiness.Status(tactics);if(tacticsStatus!="tactics_lobby_ready")return false;}
+   if(u is EventMainUI && !(bool)eventMainReadyField.GetValue(u))return false;
+   if(u is HuntDispatchPopupUI && (bool)huntDispatchBusyField.GetValue(u))return false;
    if(!DailySettlementNative.InputReady(u))return false;
    if(!UiInteractionReadiness.CloseReady(u))return false;
-   string quickState;
-   if(!CollectionProgressNative.QuickMenuInputReady(u,out quickState))return false;
+   if(u is QuickMenuUI){if(!CollectionProgressNative.QuickMenuInputReady(u,out quickState))return false;}
    return true;
   }
-  private static Frame Observe(){
+  private static Frame Observe(bool paused){
    var f=new Frame{ProcessId=pid,ProcessStartTicks=start,Instance=instance,AtUtcTicks=DateTime.UtcNow.Ticks,Sequence=++sequence,PluginAvailable=PluginHost.Available,PluginFingerprint=BD2.LocalIpc.Build.PluginFingerprint,Scene=SceneManager.GetActiveScene().name??""};
    var identity=Read<Identity>(identityPath);
    commonIdentity=identity!=null&&identity.ProcessId==pid&&identity.ProcessStartTicks==start?identity:null;
    if(identity!=null&&identity.ProcessId==pid&&identity.ProcessStartTicks==start&&identity.State=="identified"&&identity.Scene==f.Scene&&identity.FrameUtcTicks>DateTime.UtcNow.AddSeconds(-3).Ticks){f.AccountKey=identity.AccountKey;f.PlayerKey=identity.PlayerKey;}
    else f.Error="Waiting for fresh account identity";
-   foundByType.Clear();uis.Clear();targets.Clear();var surfaces=new List<Surface>();
+   foundByType.Clear();uis.Clear();targets.Clear();observeSurfaces.Clear();
    // Paths are shared only within this synchronous observation. A subsequent
    // frame must see objects moved/reparented by the game or a dispatched action.
-   var paths=new Dictionary<int,string>();
+   observePaths.Clear();
    foreach(var u in UnityEngine.Object.FindObjectsOfType<UIBase>()){
     if(u==null||!u.gameObject.activeInHierarchy)continue;
     var uType=u.GetType();
+    string typeName=uType.Name;
     uis[u.GetInstanceID()]=u;
     var canvas=u.GetComponent<Canvas>();var popup=metadata.PopupField(uType);
-    var sf=new Surface{Id=u.GetInstanceID(),Type=uType.Name,Path=PathOf(u.transform,paths),Popup=popup!=null&&(bool)popup.GetValue(u),Order=canvas==null?0:canvas.sortingOrder,InputReady=InputReady(u)};
+    string quickState,tacticsStatus;
+    bool inputReady=InputReady(u,out quickState,out tacticsStatus);
+    var sf=new Surface{Id=u.GetInstanceID(),Type=typeName,Path=PathOf(u.transform,observePaths),Popup=popup!=null&&(bool)popup.GetValue(u),Order=canvas==null?0:canvas.sortingOrder,InputReady=inputReady};
     if(u is WayPointUI)sf.InputState=UiInteractionReadiness.InputState(u.ὣὤὥὦὯὦὩὤὨὠὪ,u.ὪὯὣὥὬὫὬὩὠὮὠ,u.ὫὥὧὬὭὫὡὠὠὪὠ,u.ὫὥὧὬὭὫὡὠὠὪὠ&&u.ὦὡὮὫὧὠὮὡὭὭὬ,Time.timeScale,Time.fixedDeltaTime);
-    else if(u is QuickMenuUI){string quickState;CollectionProgressNative.QuickMenuInputReady(u,out quickState);sf.InputState=quickState;}
-    var choices=new List<Target>();
+    else if(u is QuickMenuUI){if(quickState==null)CollectionProgressNative.QuickMenuInputReady(u,out quickState);sf.InputState=quickState;}
+    observeChoices.Clear();
     foreach(var link in Links(u)){
      var go=link.Value;if(!go.activeInHierarchy)continue;var button=go.GetComponent<Selectable>();
      // Only click-like serialized references become targets; never arbitrary child objects.
      if(button==null&&link.Key.IndexOf("button",StringComparison.OrdinalIgnoreCase)<0&&!(u is BattlePauseUI&&link.Key=="_objectRun"))continue;
      bool enabled=(button==null||(button.isActiveAndEnabled&&button.IsInteractable()))&&UiInteractionReadiness.TargetReady(u,go);
-     targets[go.GetInstanceID()]=go;choices.Add(new Target{Id=go.GetInstanceID(),Field=Evidence.Aliases.Original(link.Key),Path=PathOf(go.transform,paths),Enabled=enabled});
+     targets[go.GetInstanceID()]=go;observeChoices.Add(new Target{Id=go.GetInstanceID(),Field=Evidence.Aliases.Original(link.Key),Path=PathOf(go.transform,observePaths),Enabled=enabled});
     }
-    var pointerIds=new HashSet<int>();
+    observePointerIds.Clear();
     uiComponents.Clear();tmpTexts.Clear();uiTexts.Clear();
     // InventoryManageUI exposes thousands of pooled LoopScrollItem click targets
-    // on the equipment tab; none are clicked via $pointer or read via Text, and
-    // walking/serializing them every tick stalls Unity below 1 FPS.
-    if(!(u is InventoryManageUI)){
+    // on the equipment tab; strictly passive HUD types never expose $pointer
+    // targets or required Text. OverheadManageUI is deliberately walked.
+    if(!(u is InventoryManageUI)&&!skipPointerWalkTypes.Contains(typeName)){
      u.GetComponentsInChildren<MonoBehaviour>(false,uiComponents);
      for(int i=0;i<uiComponents.Count;i++){
       var component=uiComponents[i];
       if(component==null||!component.isActiveAndEnabled)continue;
       if(component is IPointerClickHandler){
        var go=component.gameObject;
-       if(pointerIds.Add(go.GetInstanceID())){
+       if(observePointerIds.Add(go.GetInstanceID())){
         var button=go.GetComponent<Selectable>();
         targets[go.GetInstanceID()]=go;
-        var path=PathOf(go.transform,paths);
-        choices.Add(new Target{Id=go.GetInstanceID(),Route="pointer",Field="$pointer/"+(go==u.gameObject?"$self":path.Substring(sf.Path.Length+1)),Path=path,Enabled=(button==null||button.IsInteractable())&&UiInteractionReadiness.TargetReady(u,go)});
+        var path=PathOf(go.transform,observePaths);
+        observeChoices.Add(new Target{Id=go.GetInstanceID(),Route="pointer",Field="$pointer/"+(go==u.gameObject?"$self":path.Substring(sf.Path.Length+1)),Path=path,Enabled=(button==null||button.IsInteractable())&&UiInteractionReadiness.TargetReady(u,go)});
        }
       }
       var tmp=component as TMPro.TMP_Text;
@@ -235,9 +270,9 @@ namespace BD2Daily.Live {
      }
      uiComponents.Clear();
     }
-    sf.Targets=choices.ToArray();
+    sf.Targets=observeChoices.ToArray();
     int totalText=Math.Min(80,tmpTexts.Count+uiTexts.Count);
-    if(totalText==0)sf.Text=new string[0];
+    if(totalText==0)sf.Text=emptyStrings;
     else{
      var merged=new string[totalText];
      int copied=Math.Min(totalText,tmpTexts.Count);
@@ -249,12 +284,15 @@ namespace BD2Daily.Live {
     sf.NoticeSuppression=NoticeNative.Observe(u);sf.NativeContext=StoryNative.PopupContext(u);if(u is MessagePopupUI){sf.NativeContext=TalentSafetyNative.PopupContext(u);if(sf.NativeContext.Length==0)sf.NativeContext=BackgroundErrorNative.Context(u);if(sf.NativeContext.Length==0)sf.NativeContext=NoticeNative.PackageCloseContext(u);if(sf.NativeContext.Length==0)sf.NativeContext=NativeDailyBattles.CancelPopupContext(u);}if(u is QuestBoardUI||u is QuestPopupUI)sf.NativeContext=WeeklyNpcNative.BoardContext(u);
     if(u is MenuUI)sf.NativeContext=NativeDailyBattles.MenuContext();
     if(u is PVPAutoHistoryPopupUI)sf.NativeContext=NativeDailyBattles.AutoHistoryContext(u);
-    if(u is TarosTacticsBingoUI)sf.NativeContext=TacticsLobbyReadiness.Status((TarosTacticsBingoUI)u);
-    surfaces.Add(sf);
+    if(u is TarosTacticsBingoUI)sf.NativeContext=tacticsStatus??TacticsLobbyReadiness.Status((TarosTacticsBingoUI)u);
+    observeSurfaces.Add(sf);
    }
-   surfaces.AddRange(StoryNative.Observe());surfaces.AddRange(StoryNative.ObserveScripts());
-   f.Surfaces=surfaces.OrderBy(s=>s.Id).ToArray();f.SquareNavigation=SquareRoutePilot.Observe();
+   var storySkip=StoryNative.Observe(observePaths);if(storySkip.Length>0)observeSurfaces.AddRange(storySkip);
+   var storyScripts=StoryNative.ObserveScripts(observePaths);if(storyScripts.Length>0)observeSurfaces.AddRange(storyScripts);
+   observeSurfaces.Sort((a,b)=>a.Id.CompareTo(b.Id));
+   f.Surfaces=observeSurfaces.ToArray();f.SquareNavigation=SquareRoutePilot.Observe(!paused);
    f.UiToken=LivePolicy.BuildUiToken(f);
+   observePaths.Clear();observeSurfaces.Clear();observeChoices.Clear();observePointerIds.Clear();
    return f;
   }
   private static void Save(Receipt r){r.AtUtcTicks=DateTime.UtcNow.Ticks;Write(Path.Combine(receiptsDir,r.Command.Id+".json"),r);}
@@ -265,35 +303,53 @@ namespace BD2Daily.Live {
   }
   private static void Tick(){
    if(BD2.LocalIpc.LoadingTrace.Paused)return;
+   if(!BD2.LocalIpc.LoadingTrace.Enabled){TickCore();return;}
    long trace=BD2.LocalIpc.LoadingTrace.Begin("daily.frame");
    try{TickCore();}finally{BD2.LocalIpc.LoadingTrace.End("daily.frame",trace);}
   }
   private static void TickCore(){
    if(!installed)return;
+   if(dormant){
+    long seq=BD2.LocalIpc.RuntimeFiles.WriteSequence;
+    long remote=BD2.LocalIpc.RuntimeFiles.LastRemoteAccessTicks;
+    if(seq==lastSeenWriteSeq&&remote==lastSeenRemoteAccess&&!retiring&&pending==null&&approachTarget==null&&SquareRoutePilot.Current==null&&!FieldRoutePilot.IsActive&&!FieldPotNative.IsActive&&!Evidence.HasPendingQueue&&!PluginHost.HasActive)return;
+    dormant=false;
+    long wakeNow=DateTime.UtcNow.Ticks;
+    awakeUntilTicks=wakeNow+TimeSpan.TicksPerSecond*4;
+    lastSeenRemoteAccess=remote;
+    next=0;workCheckAt=0;
+    lastFrame=UnityEngine.Time.frameCount;renderFrames=slowFrames=0;maxFrameMs=0;
+   }
    if(UnityEngine.Time.frameCount!=lastFrame){lastFrame=UnityEngine.Time.frameCount;renderFrames++;var ms=UnityEngine.Time.unscaledDeltaTime*1000;maxFrameMs=Math.Max(maxFrameMs,ms);if(ms>50)slowFrames++;}
    TickApproach();if(SquareRoutePilot.Current!=null)SquareRoutePilot.Tick(frame,CollectionReadAllowed);FieldRoutePilot.Tick();FieldPotNative.Tick();
    if(busy)return;
    long now=DateTime.UtcNow.Ticks;
    // Keep idle observation at its existing cadence. A newly queued command,
-   // receipt or changed read demand can wake it early, without polling the
-   // full scene every frame or changing any dispatch/identity gates.
+   // receipt, remote read or changed read demand wakes it immediately, without
+   // polling the full scene every frame or changing any dispatch/identity gates.
    if(now<next){
     if(now<workCheckAt)return;workCheckAt=now+TimeSpan.TicksPerMillisecond*100;
-    bool command=BD2.LocalIpc.RuntimeFiles.Read(pausePath)==null&&BD2.LocalIpc.RuntimeFiles.Read(commandPath)!=null;
+    SyncMailboxFlags();
+    bool command=!cachedPaused&&BD2.LocalIpc.RuntimeFiles.Exists(commandPath);
     if(pending==null&&!command&&!Evidence.NewDemand(now)&&!PluginHost.HasWork(live))return;
    }
-   bool paused=BD2.LocalIpc.RuntimeFiles.Read(pausePath)!=null;
+   SyncMailboxFlags();
+   bool paused=cachedPaused;
    busy=true;cachingFinds=true;workCheckAt=now+TimeSpan.TicksPerMillisecond*100;next=now+TimeSpan.TicksPerMillisecond*(paused&&!LegacyObservation?1000:500);
    try{
-    LegacyObservation=(BD2.LocalIpc.RuntimeFiles.Read(legacyPath)!=null);var timer=Stopwatch.StartNew();frame=Observe();
+    long t0=Stopwatch.GetTimestamp();frame=Observe(paused);
     if(BD2.LocalIpc.LoadingTrace.Enabled)BD2.LocalIpc.LoadingTrace.Note("daily-surfaces",frame.Scene+":"+string.Join(",",frame.Surfaces.Select(s=>s.Type).ToArray()));
-    MiniGamesNative.GuardDice(frame,live);WeeklyNpcNative.Tick();
+    MiniGamesNative.GuardDice(frame,live);WeeklyNpcNative.Tick();CollectionProgressNative.CheckHazardTraceExpiry(now);
     if(paused)FieldQuickbarNative.RestoreIfPending(frame);
     if(squareNavUntil>0&&(paused||DateTime.UtcNow.Ticks>squareNavUntil||frame.Scene!=squareNavScene||(mainlineStealthNav&&!TalentSkillManager.ὪὫὢὨὯὭὦὪὦὨὣ.IsTalentSkillDurationing(ὪὯὯὢὨὮὨὠὥὤὬ.Stealth)))){
      Singleton<QuestNavigationManager>.ὪὫὢὨὯὭὦὪὦὨὣ.ClearQuestNav(true);GameFieldManager.ὪὫὢὨὯὭὦὪὦὨὣ.SetPlayerMoveState(MoveController.ὯὣὠὮὤὡὤὯὢὩὯ.Stop);squareNavUntil=0;mainlineStealthNav=false;approachTarget=null;
-    }var observed=timer.Elapsed.TotalMilliseconds;
-    Evidence.Tick(frame);PluginHost.Tick(frame,live,OtherOwner());var evidenced=timer.Elapsed.TotalMilliseconds;
-    Write(snapshotPath,frame,false);var total=timer.Elapsed.TotalMilliseconds;
+    }
+    long t1=Stopwatch.GetTimestamp();double observed=(t1-t0)*MsPerTick;
+    byte[] snapshotBytes=Serialize(frame);
+    Evidence.Tick(frame,snapshotBytes);if(PluginHost.HasTools)PluginHost.Tick(frame,live,OtherOwner());
+    long t2=Stopwatch.GetTimestamp();double evidenced=(t2-t0)*MsPerTick;
+    WriteBytes(snapshotPath,snapshotBytes,false);
+    long t3=Stopwatch.GetTimestamp();double total=(t3-t0)*MsPerTick;
     observeMs+=observed;evidenceMs+=evidenced-observed;writeMs+=total-evidenced;maxMs=Math.Max(maxMs,total);profileCount++;
     if(DateTime.UtcNow.Ticks>=profileAt){
      var common=commonIdentity??new Identity();
@@ -308,7 +364,8 @@ namespace BD2Daily.Live {
     Guid id;if(c.Id==null||c.Id.Length!=32||!Guid.TryParseExact(c.Id,"N",out id))throw new InvalidDataException("Invalid command ID");
     if(!BD2.LocalIpc.RuntimeFiles.TryClaim(c.Id,c.ExpiresUtcTicks))return;
     var r=new Receipt{Command=c,Before=frame};Save(r);
-    var reason=(BD2.LocalIpc.RuntimeFiles.Read(pausePath)!=null)?"paused":LivePolicy.Gate(c,frame,DateTime.UtcNow.Ticks,OtherOwner());
+    SyncMailboxFlags();
+    var reason=cachedPaused?"paused":LivePolicy.Gate(c,frame,DateTime.UtcNow.Ticks,OtherOwner());
     if(reason.Length>0){r.State="rejected";r.Error=reason;Save(r);return;}
     if(c.GuardTalentPotions){
      UIBase potionUi;uis.TryGetValue(c.SurfaceId,out potionUi);
@@ -386,6 +443,10 @@ namespace BD2Daily.Live {
     // the dispatch marker so the host can reobserve instead of pausing as unknown.
     if(c.Kind=="event_native_exit"&&!NativeDailyBattles.EventExitReady(uis[c.SurfaceId])){
      r.State="rejected";r.Error="ui_not_ready";r.MayHaveDispatched=false;Save(r);return;
+    }
+    if(c.Kind=="lastnight_read"||c.Kind=="lastnight_save"){
+     string lnReason=LastNightNative.Preflight(c);
+     if(lnReason.Length>0){r.State="rejected";r.Error=lnReason;r.MayHaveDispatched=false;Save(r);return;}
     }
     r.MayHaveDispatched=true;r.State="dispatching";Save(r);
     if(new[]{"mainline_cancel_nav","mainline_approach","mainline_reposition","mainline_menu","mainline_quickbar_talent","mainline_pack","mainline_interact","mainline_waypoint","field_quick_travel"}.Contains(c.Kind))FieldRoutePilot.Cancel("controller_action");
@@ -701,8 +762,14 @@ namespace BD2Daily.Live {
     // Schedule the next observation from completion time so a heavy frame
     // never starves Unity render frames back-to-back.
     long done=DateTime.UtcNow.Ticks;
+    SyncMailboxFlags();
+    long endRemote=BD2.LocalIpc.RuntimeFiles.LastRemoteAccessTicks;
+    if(endRemote!=lastSeenRemoteAccess){lastSeenRemoteAccess=endRemote;awakeUntilTicks=done+TimeSpan.TicksPerSecond*4;}
+    if(cachedPaused&&!LegacyObservation&&!retiring&&lastSeenWriteSeq>0&&pending==null&&approachTarget==null&&SquareRoutePilot.Current==null&&!FieldRoutePilot.IsActive&&!FieldPotNative.IsActive&&!FieldQuickbarNative.HasPendingBackup&&squareNavUntil==0&&!MiniGamesNative.DiceActive&&!WeeklyNpcNative.IsActive&&!PluginHost.HasWork(live)&&!Evidence.HasPendingQueue&&!Evidence.HasInFlight&&!EquipmentToolsNative.HasActiveRefinement&&done>=awakeUntilTicks){
+     dormant=true;
+    }
     workCheckAt=done+TimeSpan.TicksPerMillisecond*100;
-    next=done+TimeSpan.TicksPerMillisecond*(paused&&!LegacyObservation?1000:500);
+    next=done+TimeSpan.TicksPerMillisecond*(cachedPaused&&!LegacyObservation?1000:500);
    }
   }
  }
@@ -736,16 +803,19 @@ namespace BD2Daily.Live {
     var callbacks=new List<Delegate>(delegateFields.Length);
     for(int i=0;i<delegateFields.Length;i++){var d=delegateFields[i].GetValue(ui) as Delegate;if(d!=null)callbacks.Add(d);}
     if(BackgroundErrorPolicy.RestartTimeout(new[]{label.text})&&callbacks.Count==1&&BackgroundErrorPolicy.RestartOnly(callbacks[0],typeof(AppManager)))return BackgroundErrorPolicy.RestartContext;
-    string context=BackgroundErrorPolicy.RegionLookupTimeout(new[]{label.text})?BackgroundErrorPolicy.Context:BackgroundErrorPolicy.RequestTimeout(new[]{label.text})?BackgroundErrorPolicy.RequestContext:
+    string context=BackgroundErrorPolicy.RegionLookupTimeout(new[]{label.text})?BackgroundErrorPolicy.Context:
+     BackgroundErrorPolicy.StoreInitUnavailable(new[]{label.text})?BackgroundErrorPolicy.StoreInitContext:
+     BackgroundErrorPolicy.RequestTimeout(new[]{label.text})?BackgroundErrorPolicy.RequestContext:
      WeeklyNpcNative.OwnsQuestError()&&BackgroundErrorPolicy.QuestRejected(new[]{label.text})?BackgroundErrorPolicy.QuestContext:"";
     if(context.Length==0)return "";
+    bool platformWrapper=context==BackgroundErrorPolicy.Context||context==BackgroundErrorPolicy.StoreInitContext;
     for(int i=0;i<callbacks.Count;i++)
-     if(context!=BackgroundErrorPolicy.Context||!EmptyClose(callbacks[i]))return "";
+     if(!platformWrapper||!EmptyClose(callbacks[i]))return "";
     return context;
    }catch{return "";}
   }
   internal static void Acknowledge(UIBase ui){
-   var context=Context(ui);if(context!=BackgroundErrorPolicy.Context&&context!=BackgroundErrorPolicy.RequestContext&&context!=BackgroundErrorPolicy.QuestContext)throw new InvalidOperationException("Background notification changed; no input sent");
+   var context=Context(ui);if(context!=BackgroundErrorPolicy.Context&&context!=BackgroundErrorPolicy.StoreInitContext&&context!=BackgroundErrorPolicy.RequestContext&&context!=BackgroundErrorPolicy.QuestContext)throw new InvalidOperationException("Background notification changed; no input sent");
    var button=(Button)okField.GetValue(ui);
    if(button==null||!button.gameObject.activeInHierarchy||!button.interactable)throw new InvalidOperationException("Background notification is not ready");
    ui.OnClickUI(button.gameObject);

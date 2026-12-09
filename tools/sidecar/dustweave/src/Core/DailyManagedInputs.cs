@@ -117,6 +117,7 @@ public sealed partial class DailyCommandDriver
                     var result = new JsonObject { ["state"] = expect.Length > 0 || absent.Length > 0 ? "observed_expected_ui" : "dispatched_only", ["engine"] = "dotnet-driver-v1", ["id"] = sent["id"]!.DeepClone(), ["expect"] = action["expect"]?.DeepClone(), ["absent"] = action["absent"]?.DeepClone(), ["receipt"] = sent["receipt"]!.DeepClone(), ["after"] = after.DeepClone() };
                     result["completion"] = requireReady ? "input_ready" : expect.Length > 0 || absent.Length > 0 ? "visibility" : "dispatch";
                     if (sent["native_readiness_seconds"] != null) result["native_readiness_seconds"] = sent["native_readiness_seconds"]!.DeepClone();
+                    if (sent["empty_talent_rows"] != null) result["empty_talent_rows"] = sent["empty_talent_rows"]!.DeepClone();
                     if (openingFrame != null) result["opening_frame"] = openingFrame.DeepClone();
                     if (menuRetries > 0) result["menu_retries"] = menuAttempts.DeepClone();
                     // A completed observation supersedes the transport envelope.
@@ -229,6 +230,11 @@ public sealed partial class DailyCommandDriver
         {
             try { await NavigationAsync(background); }
             catch (StageHostException e) when (e.Kind == "navigation_changed") { await delay(TimeSpan.FromMilliseconds(150)); }
+            return true;
+        }
+        if (!Preserved("MessagePopupUI") && DailyHomeDecision.BackgroundErrorNotice(frame, policy))
+        {
+            await delay(TimeSpan.FromMilliseconds(150));
             return true;
         }
         if (!Preserved("MessagePopupUI") && DailyNavigationDecision.TalentNotice(frame, policy) != null

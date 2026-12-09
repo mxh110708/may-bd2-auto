@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import sys
 import threading
@@ -24,7 +25,7 @@ from src.compat.safe_json import write_text_atomic
 from src.ui.quest_theme import APP_FONT_FAMILIES
 from src.ui.shell import icons, theme
 from src.ui.shell.widgets import Button, Separator, Text, hbox, mix, vbox
-from src.utils import portable_updater
+from src.utils import plugin_manager, portable_updater
 
 WINDOW_TITLE = "May BD2 Auto - 自动更新"
 AUTO_SKIP_SECONDS = 5
@@ -281,6 +282,26 @@ QProgressBar#startupUpdateProgress::chunk {{
             except Exception as exc:
                 self.download_failed.emit(str(exc))
                 return
+            if cancel_event.is_set():
+                self.download_cancelled.emit()
+                return
+            try:
+                if plugin_manager.has_auto_update_enabled_plugins(app_dir):
+                    self.download_status.emit("主程序更新包已就绪，正在同步更新扩展插件…")
+                    plugin_manager.sync_auto_update_plugins(
+                        root=app_dir, cfg=cfg_snapshot,
+                        status_cb=self.download_status.emit,
+                        progress_cb=self.download_progress.emit,
+                        cancel_event=cancel_event,
+                    )
+            except portable_updater.UpdateCancelledError:
+                self.download_cancelled.emit()
+                return
+            except Exception as exc:
+                logging.getLogger(__name__).warning("同步更新扩展插件失败：%s", exc)
+            if cancel_event.is_set():
+                self.download_cancelled.emit()
+                return
             self.download_staged.emit(str(staging))
 
         threading.Thread(target=worker, daemon=True, name="startup-update-download").start()
@@ -295,22 +316,18 @@ QProgressBar#startupUpdateProgress::chunk {{
         if self._cancel_event.is_set():
             return
         fmt = portable_updater.format_transfer_size
+        prefix = self._download_status_text.rstrip("…") or "正在下载更新包"
         if total > 0:
             pct = min(100, int(downloaded * 100 / total))
             if self.progress_bar.maximum() != 100:
                 self.progress_bar.setRange(0, 100)
             self.progress_bar.setValue(pct)
             self.status_label.set_text(
-                f"正在下载更新包… {fmt(downloaded)} / {fmt(total)} ({pct}%)"
+                f"{prefix}… {fmt(downloaded)} / {fmt(total)} ({pct}%)"
             )
         else:
             if self.progress_bar.maximum() != 0:
                 self.progress_bar.setRange(0, 0)
-            prefix = (
-                self._download_status_text.rstrip("…")
-                if self._download_status_text
-                else "正在下载更新"
-            )
             self.status_label.set_text(f"{prefix}… {fmt(downloaded)}")
 
     def _on_staged(self, staging_path: str) -> None:

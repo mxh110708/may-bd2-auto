@@ -15,7 +15,7 @@ public static class LastNightNavigation
             workflow.Observe, workflow.Relay, token);
         await Surface().ConfigureAwait(false);
         if (!await DailyTravel.Reuse(workflow, packId: 3005,
-            surfaces: ["GameFieldDefaultUI", "TotalWarUI"]).ConfigureAwait(false))
+            surfaces: ["MenuUI", "GameFieldDefaultUI", "TotalWarUI"]).ConfigureAwait(false))
         {
             await workflow.Home("weekly_book").ConfigureAwait(false);
             token.ThrowIfCancellationRequested();

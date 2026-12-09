@@ -62,7 +62,7 @@ public static class SidecarSelfCheck
             if (file.Exists && file.Length > 0)
                 count++;
             else
-                errors.Add($"缺少技能练习所需的文件，或文件为空：flows/{name}。");
+                errors.Add($"缺少天赋技能练习所需的文件，或文件为空：flows/{name}。");
         }
         return new(errors.Count == 0, count, errors.ToArray());
     }
@@ -87,14 +87,14 @@ public static class SidecarSelfCheck
             using var resource = assembly.GetManifestResourceStream(name);
             if (resource is not { Length: > 0 })
             {
-                errors.Add($"Missing or empty resource {name}.");
+                errors.Add($"资源缺失或为空：{name}。");
                 continue;
             }
 
             count++;
             if (name == "Dustweave.lastnight.dll" && !string.Equals(
                 Convert.ToHexString(SHA256.HashData(resource)), kernelHash, StringComparison.OrdinalIgnoreCase))
-                errors.Add($"Unexpected SHA-256 for {name}.");
+                errors.Add($"资源的 SHA-256 校验失败：{name}。");
         }
 
         return new(errors.Count == 0, count, errors.ToArray());

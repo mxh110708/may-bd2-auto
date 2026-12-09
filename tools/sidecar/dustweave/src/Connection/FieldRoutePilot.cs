@@ -22,6 +22,7 @@ namespace BD2Daily.Live {
   }
   sealed class Motion {internal Vector3 Position,Velocity;internal long At;}
   static FieldRoutePilot current;static State state=new State();
+  internal static bool IsActive { get { return current!=null; } }
   readonly int map;readonly Vector3 goal;readonly long until;readonly bool stealth;
   readonly FieldExclusion[] gates;
   readonly Dictionary<int,Motion> motions=new Dictionary<int,Motion>();

@@ -11,7 +11,7 @@ public sealed partial class LastNightFrontlineSearch
     {
         var record=Read();var validator=ValidateRecord(inputs,evaluator,record);
         using var keyWriters=new ThreadLocal<LastNightCombatKeyWriter>(() => new LastNightCombatKeyWriter(inputs, immutablePlans: true), trackAllValues: true);
-        var neighborCtx=new NeighborContext(inputs);
+        var neighborCtx=new NeighborContext(inputs, evaluator as ILastNightExclusiveOptionCatalog);
         var options=evaluator.Execution;
         if(!options.IsValid)throw new ArgumentException("lastnight.execution_invalid");
         var remembered=new Queue<string>(record.Visited.Distinct(StringComparer.Ordinal).TakeLast(record.RememberedCandidates));

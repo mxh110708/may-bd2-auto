@@ -480,6 +480,17 @@ def seconds_left() -> int | None:
     return max(1, round(_due - time.time()))
 
 
+def pending_runs() -> list[tuple[str, str]]:
+    """返回自动启动倒计时和已排队账号的状态。"""
+    result = []
+    if _due is not None:
+        result.append((_account, "即将自动启动"))
+    elif _waiting_since is not None:
+        result.append((_account, "等待当前任务结束"))
+    result.extend((job["account"], "等待轮到该账号") for job in _queue)
+    return result
+
+
 def cancel() -> None:
     global _due, _waiting_since, _account, _tasks, _item_settings, _other_run_seen
     _waiting_since = None

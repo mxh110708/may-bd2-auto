@@ -11,7 +11,7 @@ namespace Dustweave.LastNight;
 /// random sample set for all candidates and final settlements. Sampling is an
 /// estimate, never an assertion of the globally optimal team or a guaranteed
 /// in-game score. No game access occurs during evaluation.</summary>
-public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator, ILastNightBatchEvaluator, IDisposable
+public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator, ILastNightBatchEvaluator, ILastNightExclusiveOptionCatalog, IDisposable
 {
     readonly ReaderWriterLockSlim lifetime = new();
     readonly LastNightInputs inputs;
@@ -70,8 +70,17 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
         }
     }
     readonly record struct ActorMeta(long Owner, int OwnerCharIndex, int CatalogUnit,
-        int Character, int Unique, int Type, int Element, int Immune, LastNightCompiledSkill Skill);
-    readonly record struct PanelKey(long Character,int Potential,long A,long B,long C,long D,long E);
+        int Character, int Unique, int Type, int Element, int Immune, LastNightCompiledSkill Skill, LastNightCostumeRole Role);
+    readonly record struct PanelKey(long Character,int Potential,long A,long B,long C,long D,long E,byte AltMask);
+    readonly Dictionary<long, long> ownerByCostume;
+    readonly Dictionary<long, LastNightEquipment> gearById;
+    IReadOnlyDictionary<long, LastNightSwitchableMainOption> ILastNightExclusiveOptionCatalog.SwitchableMainOptions => panels.SwitchableMainOptions;
+    bool ILastNightExclusiveOptionCatalog.TryGetCostumeRole(long costumeId, out LastNightCostumeRole role)
+    {
+        if (actors.TryGetValue(costumeId, out var meta)) { role = meta.Role; return true; }
+        role = default;
+        return false;
+    }
     readonly struct CachedBattle(int samples, long minDamage, long maxDamage, decimal totalDamage, long[]? actionLongs, decimal[]? actionDecimals)
     {
         internal readonly int Samples = samples;
@@ -187,6 +196,8 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
         var ownedCharacters = capture.Inventory["components"]!.AsArray().Single(r => r!["name"]!.ToString() == "characters")!["rows"]!
             .AsArray().ToDictionary(r => N(r!["invenIndex"]), r => r!);
         actors = new Dictionary<long, ActorMeta>(inputs.Costumes.Length);
+        ownerByCostume = new Dictionary<long, long>(inputs.Costumes.Length);
+        gearById = inputs.Equipment.ToDictionary(e => e.Id);
         var catalogActors = new List<LastNightCombatActor>(inputs.Costumes.Length);
         var dummyPanel = new LastNightPanel(1, 0, 0, 0, 0, 0, 0, 0, 0);
         for (int idx = 0; idx < inputs.Costumes.Length; idx++)
@@ -198,7 +209,9 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
                 type = I(character["type"]), element = I(character["element"]),
                 immune = I(costume["buffImmuneGroupID"]);
             int ownerCharIndex = panels.CharacterIndex(c.Character);
-            actors.Add(c.Id, new(c.Character, ownerCharIndex, idx, charId, unique, type, element, immune, skill));
+            var role = LastNightExclusiveOptions.ClassifyCostume(skill);
+            actors.Add(c.Id, new(c.Character, ownerCharIndex, idx, charId, unique, type, element, immune, skill, role));
+            ownerByCostume.Add(c.Id, c.Character);
             catalogActors.Add(new LastNightCombatActor(charId, unique, type, element, immune, dummyPanel, skill));
         }
         var battle = LastNightEnemy.Rows(capture.Tables, "BattleDefaultTable").Single(r => I(r["id"]) == 0);
@@ -218,7 +231,7 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
         }
         int charCount = panels.CharacterCount;
         workers = new(() => new WorkerState(new LastNightNativeKernel(this.libraryPath, limits), charCount), trackAllValues: true);
-        Identity = "lastnight-settlement-v1/" + samples.ToString(CultureInfo.InvariantCulture) + "/" +
+        Identity = "lastnight-settlement-v2/" + samples.ToString(CultureInfo.InvariantCulture) + "/" +
             Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
             { Kernel = workers.Value!.Kernel.Identity, inputs.InventoryFingerprint, inputs.RulesFingerprint, Limits = limits }))).ToLowerInvariant();
     }
@@ -275,6 +288,21 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
         int stamp = ++worker.Stamp;
         if (stamp == 0) { Array.Clear(worker.ResolvedStamp); stamp = ++worker.Stamp; }
 
+        var mainOptions = plan.MainOptions;
+        bool hasMainOptions = mainOptions is { Length: > 0 };
+        if (hasMainOptions)
+        {
+            for (int m = 0; m < mainOptions!.Length; m++)
+            {
+                var choice = mainOptions[m];
+                if (!panels.TryGetSwitchable(choice.Equipment, out var sw) || choice.GroupId != sw.GroupId || choice.OptionId != sw.AlternateOptionId)
+                    throw new InvalidDataException("lastnight.main_option_invalid");
+                if (!gearById.TryGetValue(choice.Equipment, out var item) || item.AllowedCharacters.Length != 1 ||
+                    !LastNightExclusiveOptions.MatchesAnyFrontlineRole(choice.OptionId, item.AllowedCharacters[0], fighters, ownerByCostume,
+                        cid => actors[cid].Role))
+                    throw new InvalidDataException("lastnight.main_option_invalid");
+            }
+        }
         Span<double> candidatePanels = stackalloc double[n * 9];
         Span<int> catalogUnits = stackalloc int[n];
         long[] keyBuf = worker.KeyBuffer;
@@ -295,14 +323,15 @@ public sealed class LastNightSettlementEvaluator : ILastNightSettlementEvaluator
             {
                 var load = FindLoadout(plan.Loadouts, a.Owner, ref worker.LoadoutHint[ownerIdx]);
                 var e = load.Equipment;
-                var pKey = new PanelKey(load.Character, load.ConnectPotentialCostume, e[0], e[1], e[2], e[3], e[4]);
+                byte altMask = hasMainOptions ? panels.ResolveAltMask(e, mainOptions) : (byte)0;
+                var pKey = new PanelKey(load.Character, load.ConnectPotentialCostume, e[0], e[1], e[2], e[3], e[4], altMask);
                 if (worker.TryGetPanel(pKey, out panel))
                 {
                     worker.PanelHits++;
                 }
                 else
                 {
-                    panel = panels.CalculateByIndex(ownerIdx, load.ConnectPotentialCostume, e);
+                    panel = panels.CalculateByIndex(ownerIdx, load.ConnectPotentialCostume, e, altMask);
                     worker.AddPanel(pKey, panel);
                 }
                 worker.ResolvedPanels[ownerIdx] = panel;

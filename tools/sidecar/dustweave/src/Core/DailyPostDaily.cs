@@ -109,8 +109,15 @@ public static class DailyPostDaily
         }
 
         var channel = new DailyMiniGameChannel("BD2Territory", w.Context["actor"]!.AsArray());
-        channel.Acquire();
-        return await RunTerritoryConnectedAsync(w, step, options, index, totalSteps, channel.Read, channel.Write);
+        try
+        {
+            channel.Acquire();
+            return await RunTerritoryConnectedAsync(w, step, options, index, totalSteps, channel.Read, channel.Write);
+        }
+        finally
+        {
+            await DailyMiniGameChannel.RetireAsync(w);
+        }
     }
 
     internal static async Task<JsonObject> RunTerritoryConnectedAsync(
@@ -279,50 +286,59 @@ public static class DailyPostDaily
             PrefixStep(index, totalSteps, "正在进入钓鱼卡带与钓点…"));
 
         var channel = new DailyMiniGameChannel("BD2Fishing", w.Context["actor"]!.AsArray().DeepClone().AsArray());
+        bool connected = false;
         try
-        {
-            await DailyMiniGameChannel.Connect(w, "connect");
-            channel.Acquire();
-            if (options.TargetMapGroupId > 0)
-            {
-                Require(await DailyTravel.Enter(w, 2, "square.pack", packType: 12, surfaces: ["AvatarFishingHarborUI", "FishingGameFieldDefaultUI", "AvatarFishingWorldMapUI"]), "钓鱼卡带未开放");
-                if (await w.Has("AvatarFishingWorldMapUI"))
-                    await w.Step("AvatarFishingWorldMapUI", "_objBackButton", absent: "AvatarFishingWorldMapUI");
-            }
-            else
-            {
-                await DailyWeeklyFishing.Enter(w);
-            }
-        }
-        catch (StageHostException ex) when (ex.Kind == "stopped")
-        {
-            return StepResult(DailyPostDailyTools.Fishing, step.StopMode == PostDailyStopModes.Unlimited ? "completed" : "partial", 0,
-                "进入钓鱼前已手动停止", stoppedByOperator: true);
-        }
-        catch (InvalidDataException ex) when (ex.Message.Contains("未开放", StringComparison.Ordinal))
-        {
-            return StepResult(DailyPostDailyTools.Fishing, "skipped", 0, "钓鱼卡带尚未开放，已跳过");
-        }
-
-        var outcome = await RunFishingConnectedAsync(w, step, options, index, totalSteps, channel.Read, channel.Write);
-
-        if (hasNextStep && !w.StopRequested && !B(outcome["stopped_by_operator"]))
         {
             try
             {
-                if (await w.Has("FishingGameFieldDefaultUI"))
+                await DailyMiniGameChannel.Connect(w, "connect");
+                connected = true;
+                channel.Acquire();
+                if (options.TargetMapGroupId > 0)
                 {
-                    await w.Step("FishingGameFieldDefaultUI", "_objBackButton", expect: "AvatarFishingMessagePopupUI");
-                    await w.Step(O(("ui", "AvatarFishingMessagePopupUI"), ("field", "_objBtnConfirm"), ("expect", "AvatarFishingHarborUI"), ("timeout", 45)));
+                    Require(await DailyTravel.Enter(w, 2, "square.pack", packType: 12, surfaces: ["AvatarFishingHarborUI", "FishingGameFieldDefaultUI", "AvatarFishingWorldMapUI"]), "钓鱼卡带未开放");
+                    if (await w.Has("AvatarFishingWorldMapUI"))
+                        await w.Step("AvatarFishingWorldMapUI", "_objBackButton", absent: "AvatarFishingWorldMapUI");
+                }
+                else
+                {
+                    await DailyWeeklyFishing.Enter(w);
                 }
             }
-            catch (Exception ex) when (ex is StageHostException or DailyStepException or IOException)
+            catch (StageHostException ex) when (ex.Kind == "stopped")
             {
-                w.Driver.Diagnostics.Event("post_daily_fishing_leave_warn", O(("reason", ex.Message)));
+                return StepResult(DailyPostDailyTools.Fishing, step.StopMode == PostDailyStopModes.Unlimited ? "completed" : "partial", 0,
+                    "进入钓鱼前已手动停止", stoppedByOperator: true);
             }
-        }
+            catch (InvalidDataException ex) when (ex.Message.Contains("未开放", StringComparison.Ordinal))
+            {
+                return StepResult(DailyPostDailyTools.Fishing, "skipped", 0, "钓鱼卡带尚未开放，已跳过");
+            }
 
-        return outcome;
+            var outcome = await RunFishingConnectedAsync(w, step, options, index, totalSteps, channel.Read, channel.Write);
+
+            if (hasNextStep && !w.StopRequested && !B(outcome["stopped_by_operator"]))
+            {
+                try
+                {
+                    if (await w.Has("FishingGameFieldDefaultUI"))
+                    {
+                        await w.Step("FishingGameFieldDefaultUI", "_objBackButton", expect: "AvatarFishingMessagePopupUI");
+                        await w.Step(O(("ui", "AvatarFishingMessagePopupUI"), ("field", "_objBtnConfirm"), ("expect", "AvatarFishingHarborUI"), ("timeout", 45)));
+                    }
+                }
+                catch (Exception ex) when (ex is StageHostException or DailyStepException or IOException)
+                {
+                    w.Driver.Diagnostics.Event("post_daily_fishing_leave_warn", O(("reason", ex.Message)));
+                }
+            }
+
+            return outcome;
+        }
+        finally
+        {
+            if (connected) await DailyMiniGameChannel.RetireAsync(w);
+        }
     }
 
     internal static async Task<JsonObject> RunFishingConnectedAsync(

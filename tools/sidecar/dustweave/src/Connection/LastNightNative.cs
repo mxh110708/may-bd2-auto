@@ -27,11 +27,33 @@ namespace BD2Daily.Live
             return command != null && frame != null && frame.ProcessId == command.ProcessId && frame.ProcessStartTicks == command.ProcessStartTicks &&
                 frame.Instance == command.Instance && frame.AccountKey == command.AccountKey && frame.PlayerKey == command.PlayerKey;
         }
+        static bool SafeNetworkBusy()
+        {
+            try
+            {
+                if (binding == null) binding = new LastNightBindings();
+                return !binding.Protocol.NetworkIdle;
+            }
+            catch { return false; }
+        }
         internal static LastNightNativeView Capture()
         {
             if (owner != null && !Actor(owner)) { state = new LastNightNativeView { Revision = state.Revision + 1 }; owner = null; }
             if (Pending && DateTime.UtcNow >= deadline) Fail(new TimeoutException("lastnight.read_again"));
+            state.NetworkBusy = SafeNetworkBusy();
             return state;
+        }
+        internal static string Preflight(Command command)
+        {
+            Capture();
+            if (Pending || !Actor(command) || !Bridge.DailyActionsActive) return "lastnight.read_again";
+            try
+            {
+                if (binding == null) binding = new LastNightBindings();
+                if (!binding.Protocol.NetworkIdle) return "lastnight.network_busy";
+                return "";
+            }
+            catch (Exception error) { return error.GetBaseException().Message; }
         }
         static bool Current(LastNightNativeView expected, Command command)
         { return state == expected && Pending && Actor(command) && Bridge.DailyActionsActive && DateTime.UtcNow < deadline; }
@@ -63,10 +85,17 @@ namespace BD2Daily.Live
             {
                 binding.Observe(expected, actual);
                 if (!save) { expected.Status = "ready"; return; }
+                bool hasMainOptions = request.MainOptions != null && request.MainOptions.Length > 0;
+                if ((hasMainOptions ? 1 : 0) != command.Value) throw new InvalidOperationException("lastnight.save_input_invalid");
                 if (expected.ModeKey != request.ModeKey) throw new InvalidOperationException("lastnight.deck_changed");
-                if (expected.InventoryKey != request.InventoryKey || expected.RulesKey != request.RulesKey)
+                if (expected.RulesKey != request.RulesKey || !binding.InventoryMatches(expected.InventoryKey, request.InventoryKey, request.MainOptions))
                     throw new InvalidOperationException("lastnight.recalculate");
                 binding.Validate(target, actual);
+                List<KeyValuePair<LastNightNativeMainOptionSwitch, EquipDBInfo>> pendingSwitches = hasMainOptions
+                    ? binding.ValidateMainOptions(request.MainOptions, target)
+                    : new List<KeyValuePair<LastNightNativeMainOptionSwitch, EquipDBInfo>>();
+                if (pendingSwitches.Count > 0 && binding.Protocol.ChangeMainOption == null)
+                    throw new InvalidOperationException("lastnight.main_option_unavailable");
                 var frame = Bridge.CurrentFrame;
                 if (!Current(expected, command) || !LivePolicy.GameplayReady(frame) ||
                     !frame.Surfaces.Any(s => s.InputReady && (s.Type == "MenuUI" || s.Type == "TotalWarUI")) ||
@@ -75,18 +104,39 @@ namespace BD2Daily.Live
                 // This callback executes on the game thread immediately after
                 // authoritative read and inventory validation, without yielding.
                 expected.Dispatched = true; expected.SaveInFlight = true;
-                binding.Protocol.CombinedSave.Invoke(null, new object[] { target.DeckInfo.Select(r => r.Clone()).ToList(),
-                    (Action)(() => Callback(expected, command, () =>
+                Action finishReadback = () =>
+                {
+                    expected.SaveInFlight = false;
+                    Read(expected, command, after =>
                     {
-                        expected.SaveInFlight = false;
-                        Read(expected, command, after =>
-                        {
-                            binding.Observe(expected, after);
-                            if (LastNightBindings.ModeKey(after) != LastNightBindings.ModeKey(target))
-                                throw new InvalidOperationException("lastnight.readback_changed");
-                            expected.Status = "saved";
-                        });
-                    })), target.ContentsItemInfo.Select(r => r.Clone()).ToList() });
+                        binding.Observe(expected, after);
+                        if (LastNightBindings.ModeKey(after) != LastNightBindings.ModeKey(target) ||
+                            (hasMainOptions && !binding.AllMainOptionsApplied(request.MainOptions)))
+                            throw new InvalidOperationException("lastnight.readback_changed");
+                        expected.Status = "saved";
+                    });
+                };
+                Action<int> applyNext = null;
+                applyNext = idx =>
+                {
+                    if (idx >= pendingSwitches.Count) { finishReadback(); return; }
+                    var pair = pendingSwitches[idx];
+                    binding.Protocol.ChangeMainOption.Invoke(null, new object[]
+                    {
+                        pair.Key.GroupId,
+                        pair.Key.ToOptionId,
+                        pair.Value,
+                        (Action)(() => Callback(expected, command, () => applyNext(idx + 1)))
+                    });
+                };
+                if (LastNightBindings.ModeKey(actual) == LastNightBindings.ModeKey(target) && pendingSwitches.Count > 0)
+                {
+                    applyNext(0);
+                    return;
+                }
+                binding.Protocol.CombinedSave.Invoke(null, new object[] { target.DeckInfo.Select(r => r.Clone()).ToList(),
+                    (Action)(() => Callback(expected, command, () => applyNext(0))),
+                    target.ContentsItemInfo.Select(r => r.Clone()).ToList() });
             }); }
             catch (Exception error) { Fail(error); }
         }
@@ -126,7 +176,8 @@ namespace BD2Daily.Live
         {
             var assembly = typeof(UIBase).Assembly;
             var types = assembly.GetTypes();
-            Protocol = new LastNightNativeProtocol(types, typeof(TotalWarDeckInfoRequest), typeof(TotalWarDeckSaveRequest), typeof(TotalWarDeckDBInfo), typeof(ContentsCharItemInfo));
+            Protocol = new LastNightNativeProtocol(types, typeof(TotalWarDeckInfoRequest), typeof(TotalWarDeckSaveRequest), typeof(TotalWarDeckDBInfo), typeof(ContentsCharItemInfo),
+                typeof(EquipMainOptChangeRequest), typeof(EquipDBInfo));
             var methods = types.SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)).ToArray();
             worldEvents = methods.Single(m => m.ReturnType == typeof(List<EventScheduleDBInfo>) &&
                 LastNightNativeProtocol.Args(m, typeof(Define_EventType)));
@@ -233,14 +284,27 @@ namespace BD2Daily.Live
             var items = mode.ContentsItemInfo.Select(row => { var copy = row.Clone(); copy.EquipInfo.Clear(); copy.EquipInfo.Add(row.EquipInfo.Where(e => e.EquipInvenIndex != 0).OrderBy(e => e.EquipType)); return (IMessage)copy; });
             return Hash(front + "\n" + Canonical(mode.DeckInfo.Where(d => d.PlayType != 0)) + "\n" + Canonical(items));
         }
-        internal void Observe(LastNightNativeView view, TotalWarDeckInfoResponse mode)
+        string BuildInventoryJson(Dictionary<long, int> equipmentMainOptionOverrides, out int packId)
         {
-            view.ModeJson = JsonFormatter.Default.Format(mode); view.ModeKey = ModeKey(mode);
             var formatter = new JsonFormatter(new JsonFormatter.Settings(true));
             var components = new List<string>();
             for (int i = 0; i < inventories.Length; i++)
             {
-                var rows = Inventory<IMessage>(i).Select(PlanningRow);
+                IEnumerable<IMessage> rows = Inventory<IMessage>(i).Select(r =>
+                {
+                    if (equipmentMainOptionOverrides != null && i == 3)
+                    {
+                        var eq = r as EquipDBInfo;
+                        int overrideId;
+                        if (eq != null && equipmentMainOptionOverrides.TryGetValue(eq.InvenIndex, out overrideId))
+                        {
+                            var copy = new EquipDBInfo { InvenIndex = eq.InvenIndex, UseChar = eq.UseChar, BaseInfo = eq.BaseInfo.Clone() };
+                            if (copy.BaseInfo.MainOption.Count > 0) copy.BaseInfo.MainOption[0].Id = overrideId;
+                            return (IMessage)copy;
+                        }
+                    }
+                    return PlanningRow(r);
+                });
                 // Runtime modifier lookup takes the first buff ID across the
                 // character's owned costume list. Preserve that native order;
                 // canonical sorting is only safe for the other inventories.
@@ -256,6 +320,7 @@ namespace BD2Daily.Live
             // Resolve the cartridge by its public protocol role, and read its
             // explicit database. Never use the user's currently open cartridge.
             var pack = Table(typeof(PackTable)).Cast<PackTable>().Single(p => p.PackType == (int)Define_PackType.PackTotalWar);
+            packId = pack.Id;
             // Never query an absent/closed cartridge handle. The host's normal
             // cartridge route loads it; a subsequent scene change is retryable.
             if (!LastNightPackDatabase.IsOpen(tableManager.GetValue(null, null), pack.Id))
@@ -265,13 +330,83 @@ namespace BD2Daily.Live
             var events = worldEvents.Invoke(null, new object[] { Define_EventType.EventWorldBuff }) as List<EventScheduleDBInfo>;
             if (events == null) throw new InvalidOperationException("lastnight.inventory_unavailable:worldEvents");
             var world = events.FirstOrDefault(e => e.EventSubId == pack.Id);
-            view.InventoryJson = "{\"components\":[" + string.Join(",", components.ToArray()) + "],\"accountStats\":[" + statJson +
+            return "{\"components\":[" + string.Join(",", components.ToArray()) + "],\"accountStats\":[" + statJson +
                 "],\"worldBuff\":{\"pack\":" + pack.Id + ",\"eventId\":" + (world == null ? 0 : world.EventId) + "}}";
+        }
+        internal bool InventoryMatches(string currentInventoryKey, string expectedInventoryKey, LastNightNativeMainOptionSwitch[] switches)
+        {
+            if (currentInventoryKey == expectedInventoryKey) return true;
+            if (switches == null || switches.Length == 0) return false;
+            var overrides = new Dictionary<long, int>();
+            foreach (var sw in switches) overrides[sw.Equipment] = sw.FromOptionId;
+            int ignored;
+            return Hash(BuildInventoryJson(overrides, out ignored)) == expectedInventoryKey;
+        }
+        internal List<KeyValuePair<LastNightNativeMainOptionSwitch, EquipDBInfo>> ValidateMainOptions(LastNightNativeMainOptionSwitch[] switches, TotalWarDeckInfoResponse target)
+        {
+            var pending = new List<KeyValuePair<LastNightNativeMainOptionSwitch, EquipDBInfo>>();
+            if (switches == null || switches.Length == 0) return pending;
+            var equipmentTables = Table(typeof(EquipmentTable)).Cast<EquipmentTable>().ToDictionary(e => e.Id);
+            var optionGroups = new Dictionary<int, HashSet<int>>();
+            foreach (var row in Table(typeof(EquipmentOptionTable)).Cast<EquipmentOptionTable>())
+            {
+                HashSet<int> set;
+                if (!optionGroups.TryGetValue(row.GroupId, out set)) { set = new HashSet<int>(); optionGroups.Add(row.GroupId, set); }
+                set.Add(row.Id);
+            }
+            var liveEquipment = Inventory<EquipDBInfo>(3).ToDictionary(e => e.InvenIndex);
+            var frontChars = new HashSet<long>(target.DeckInfo.Where(d => d.PlayType == 0).Select(d => d.CharInvenIndex));
+            var frontEquipped = new HashSet<long>();
+            foreach (var row in target.ContentsItemInfo)
+                if (frontChars.Contains(row.CharInvenIndex))
+                    foreach (var slot in row.EquipInfo)
+                        if (slot.EquipInvenIndex != 0) frontEquipped.Add(slot.EquipInvenIndex);
+            foreach (var sw in switches)
+            {
+                EquipDBInfo item;
+                EquipmentTable rule;
+                HashSet<int> groupIds;
+                if (!liveEquipment.TryGetValue(sw.Equipment, out item) || item.BaseInfo == null || item.BaseInfo.MainOption.Count == 0 ||
+                    !equipmentTables.TryGetValue(item.BaseInfo.Id, out rule) || rule.PrivateUniqueCharId <= 0 ||
+                    !frontEquipped.Contains(sw.Equipment) ||
+                    !optionGroups.TryGetValue(sw.GroupId, out groupIds) || groupIds.Count != 2 ||
+                    !groupIds.Contains(sw.FromOptionId) || !groupIds.Contains(sw.ToOptionId))
+                    throw new InvalidOperationException("lastnight.main_option_invalid");
+                var main0 = item.BaseInfo.MainOption[0];
+                if (main0.GroupId != sw.GroupId || (main0.Id != sw.FromOptionId && main0.Id != sw.ToOptionId))
+                    throw new InvalidOperationException("lastnight.recalculate");
+                if (main0.Id != sw.ToOptionId)
+                    pending.Add(new KeyValuePair<LastNightNativeMainOptionSwitch, EquipDBInfo>(sw, item));
+            }
+            return pending;
+        }
+        internal bool AllMainOptionsApplied(LastNightNativeMainOptionSwitch[] switches)
+        {
+            if (switches == null || switches.Length == 0) return true;
+            var liveEquipment = Inventory<EquipDBInfo>(3).ToDictionary(e => e.InvenIndex);
+            foreach (var sw in switches)
+            {
+                EquipDBInfo item;
+                if (!liveEquipment.TryGetValue(sw.Equipment, out item) || item.BaseInfo == null || item.BaseInfo.MainOption.Count == 0 ||
+                    item.BaseInfo.MainOption[0].GroupId != sw.GroupId || item.BaseInfo.MainOption[0].Id != sw.ToOptionId)
+                    return false;
+            }
+            return true;
+        }
+        internal void Observe(LastNightNativeView view, TotalWarDeckInfoResponse mode)
+        {
+            view.ModeJson = JsonFormatter.Default.Format(mode); view.ModeKey = ModeKey(mode);
+            var formatter = new JsonFormatter(new JsonFormatter.Settings(true));
+            int packId;
+            view.InventoryJson = BuildInventoryJson(null, out packId);
             view.InventoryKey = Hash(view.InventoryJson);
+            var stats = accountStats.GetValue(null, null) as IList<PictorialBuffStatDBInfo>;
+            var events = worldEvents.Invoke(null, new object[] { Define_EventType.EventWorldBuff }) as List<EventScheduleDBInfo>;
+            var world = events.FirstOrDefault(e => e.EventSubId == packId);
             var pp = packTableReader.GetParameters();
             var deck = ((IEnumerable)packTableReader.MakeGenericMethod(typeof(Proto.Design.pack1.BattleDeckTable)).Invoke(
                 packTableReader.IsStatic ? null : tableManager.GetValue(null, null), new object[] {
-                    Enum.Parse(pp[0].ParameterType, "DB_PACK"), "BattleDeckTable", pack.Id, string.Empty, Enum.Parse(pp[4].ParameterType, "ASC") })).Cast<Proto.Design.pack1.BattleDeckTable>().ToArray();
+                    Enum.Parse(pp[0].ParameterType, "DB_PACK"), "BattleDeckTable", packId, string.Empty, Enum.Parse(pp[4].ParameterType, "ASC") })).Cast<Proto.Design.pack1.BattleDeckTable>().ToArray();
             // Some native database failures show a popup and return an empty
             // list instead of throwing. Such a snapshot is not a ready account.
             if (deck.Count(row => row.Id == 1) != 1)
@@ -310,13 +445,12 @@ namespace BD2Daily.Live
                 view.ReferencePanelsError = message.Substring(0,Math.Min(message.Length,512));
             }
         }
-        string ReferencePanels(TotalWarDeckInfoResponse mode,IList<PictorialBuffStatDBInfo> stats,int world)
+        static MethodInfo cachedStatMethod;
+        static object[] cachedStatKinds;
+        static object cachedTeamBlue;
+        static void EnsureStatMethod()
         {
-            // Calling the stat utility reads explicit copied DTOs only. Do not
-            // construct a BattleProcessor or alter scene/global state. Its world
-            // branch depends on the active battle flag, so the idle reference
-            // deliberately covers only a mode with no active world event.
-            if(world!=0)throw new InvalidOperationException("Native idle panel reference excludes active world buffs");
+            if(cachedStatMethod!=null)return;
             var method=typeof(UIBase).Assembly.GetTypes().SelectMany(t=>t.GetMethods(BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly))
                 .Single(m=>{var p=m.GetParameters();return m.ReturnType==typeof(double)&&p.Length==14&&p[0].ParameterType.IsEnum&&
                     p[1].ParameterType==typeof(int)&&p[2].ParameterType==typeof(int)&&p[3].ParameterType==typeof(List<EquipDBInfo>)&&
@@ -325,8 +459,21 @@ namespace BD2Daily.Live
             var parameters=method.GetParameters();
             var names=new[]{"CST_HEALTH","CST_PHYSICALDAMAGE","CST_MAGICDAMAGE","CST_PHYSICALDEFENSE","CST_MAGICDEFENSE",
                 "CST_CRITICALCHANCE","CST_CRITICALDAMAGERATE","CST_ELEMENT_DAMAGE","CST_ELEMENT_RESISTANCE"};
-            var statKinds=names.Select(n=>Enum.Parse(parameters[0].ParameterType,n)).ToArray();
-            object team=Enum.Parse(parameters[6].ParameterType,"TT_BLUE");
+            cachedStatKinds=names.Select(n=>Enum.Parse(parameters[0].ParameterType,n)).ToArray();
+            cachedTeamBlue=Enum.Parse(parameters[6].ParameterType,"TT_BLUE");
+            cachedStatMethod=method;
+        }
+        string ReferencePanels(TotalWarDeckInfoResponse mode,IList<PictorialBuffStatDBInfo> stats,int world)
+        {
+            // Calling the stat utility reads explicit copied DTOs only. Do not
+            // construct a BattleProcessor or alter scene/global state. Its world
+            // branch depends on the active battle flag, so the idle reference
+            // deliberately covers only a mode with no active world event.
+            if(world!=0)throw new InvalidOperationException("Native idle panel reference excludes active world buffs");
+            EnsureStatMethod();
+            var method=cachedStatMethod;
+            var statKinds=cachedStatKinds;
+            object team=cachedTeamBlue;
             var chars=Inventory<CharDBInfo>(0).ToDictionary(c=>c.InvenIndex);
             var charRules=Table(typeof(CharTable)).Cast<CharTable>().ToDictionary(c=>c.Id);
             var gear=Inventory<EquipDBInfo>(3).ToDictionary(c=>c.InvenIndex);

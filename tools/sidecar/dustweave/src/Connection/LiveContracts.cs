@@ -5,9 +5,11 @@ using System.Runtime.Serialization;
 namespace BD2Daily.Live {
  public static class LiveProtocol {
   public const int BridgeVersion=DailyBridgeVersion.Current;
-  public static bool FieldTalentClass(int kind){return new[]{2,3,4,6,12,13,15,17,20}.Contains(kind);}
+  private static readonly System.Collections.Generic.HashSet<int> FieldTalentClasses=new System.Collections.Generic.HashSet<int>{2,3,4,6,12,13,15,17,20};
+  private static readonly System.Collections.Generic.HashSet<int> CollectionEventPacks=new System.Collections.Generic.HashSet<int>{2001,2002,2003,2005,2007};
+  public static bool FieldTalentClass(int kind){return FieldTalentClasses.Contains(kind);}
   public static bool IsSquareScene(string scene){return scene!=null&&scene.StartsWith("Map3009_",StringComparison.Ordinal);}
-  public static bool CollectionEventPack(int pack){return new[]{2001,2002,2003,2005,2007}.Contains(pack);}
+  public static bool CollectionEventPack(int pack){return CollectionEventPacks.Contains(pack);}
   public static bool RequiresMirrorPeriod(Command c,Frame f){return c.Kind=="mirror_ready"||c.Kind=="native_click"&&f.Scene=="Map3001_001"&&f.Surfaces.Any(s=>s.Id==c.SurfaceId&&s.Type=="BattleAutoSettingPopupUI"&&s.Targets.Any(t=>t.Id==c.TargetId&&t.Field=="_currencyButtonOK"));}
   public static readonly string[] MissionQuerySurfaces=new[]{"MenuUI","DailySettlementUI","PassUI","MissionUI","EventUI","HuntOrAirwayUI","GameFieldDefaultUI","CafeteriaFieldDefaultUI","AvatarLifeGameFieldDefaultUI","AvatarFishingHarborUI","FishingGameFieldDefaultUI","AvatarFishingWorldMapUI","TotalWarUI","MyRoomUI","MiniGameHubUI","SichuanMainUI","SichuanStagePopupUI","SichuanBoardUI","SichuanStageClearPopupUI"};
   // StorySkipUI is an embedded toolbar, not a modal UIBase popup. Its native
@@ -90,16 +92,77 @@ namespace BD2Daily.Live {
   // Currency-bar parts inherit UIBase and are pooled per owner; multiple
   // DebtButtons are expected. Keep detail/confirmation pages observable.
   public static readonly string[] PassiveSurfaces={"NoticeUI","CharNoticeUI","DetailNoticeUI","CurrencyManageUI","DebtButton","OverheadManageUI"};
+  private static readonly System.Collections.Generic.HashSet<string> PassiveSurfaceSet=new System.Collections.Generic.HashSet<string>(PassiveSurfaces,StringComparer.Ordinal);
+  private static readonly System.Collections.Generic.HashSet<string> SuppressibleNoticeSet=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"NewsPopupEventUI","PackagePopupUI","AttendanceSpecialPackageUI","BundlePackageUI","BundleGroupPackageUI","BundleGroupRelayPackageUI","BonusBundleGroupPackageUI","ClearPackageUI","LoginPassPackageUI","SkinPackageUI"};
+  private static readonly char[] UpperHex="0123456789ABCDEF".ToCharArray();
+  [ThreadStatic] private static System.Text.StringBuilder tokenBuilder;
+  [ThreadStatic] private static System.Security.Cryptography.SHA256 tokenSha;
   public static bool HiddenPickupReady(bool active,double remaining){return active&&!double.IsNaN(remaining)&&!double.IsInfinity(remaining)&&remaining>1;}
-  public static bool PassiveSurface(string type){return PassiveSurfaces.Contains(type);}
+  public static bool PassiveSurface(string type){return type!=null&&PassiveSurfaceSet.Contains(type);}
+  private struct IndexedSurface { internal Surface Item; internal int Index; }
+  private struct IndexedTarget { internal Target Item; internal int Index; }
   // Passive HUD/mission notices remain observable, but never invalidate an input.
   // All managed stages and native dispatch gates consume this same token.
   public static string BuildUiToken(Frame f){
-   var key=f.Scene+"|"+string.Join("|",f.Surfaces.Where(s=>!PassiveSurface(s.Type)).OrderBy(s=>s.Id).Select(s=>s.Id+":"+s.Order+":"+s.NoticeSuppression+":"+s.NativeContext+":"+string.Join(",",s.Targets.OrderBy(t=>t.Id).ThenBy(t=>t.Field,StringComparer.Ordinal).ThenBy(t=>t.Route,StringComparer.Ordinal).Select(t=>t.Id+":"+t.Enabled))).ToArray());
-   using(var sha=System.Security.Cryptography.SHA256.Create())return BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).Replace("-","");
+   var sb=tokenBuilder;
+   if(sb==null)tokenBuilder=sb=new System.Text.StringBuilder(1024);
+   else sb.Clear();
+   if(f.Scene!=null)sb.Append(f.Scene);
+   sb.Append('|');
+   var rawSurfaces=f.Surfaces;
+   if(rawSurfaces!=null&&rawSurfaces.Length>0){
+    var active=new IndexedSurface[rawSurfaces.Length];
+    int activeCount=0;
+    for(int i=0;i<rawSurfaces.Length;i++){
+     var s=rawSurfaces[i];
+     if(!PassiveSurface(s.Type))active[activeCount++]=new IndexedSurface{Item=s,Index=i};
+    }
+    if(activeCount>1)Array.Sort(active,0,activeCount,SurfaceComparer.Instance);
+    for(int i=0;i<activeCount;i++){
+     if(i>0)sb.Append('|');
+     var s=active[i].Item;
+     sb.Append(s.Id).Append(':').Append(s.Order).Append(':').Append(s.NoticeSuppression).Append(':').Append(s.NativeContext).Append(':');
+     var rawTargets=s.Targets;
+     if(rawTargets!=null&&rawTargets.Length>0){
+      var sortedTargets=new IndexedTarget[rawTargets.Length];
+      for(int j=0;j<rawTargets.Length;j++)sortedTargets[j]=new IndexedTarget{Item=rawTargets[j],Index=j};
+      if(sortedTargets.Length>1)Array.Sort(sortedTargets,TargetComparer.Instance);
+      for(int j=0;j<sortedTargets.Length;j++){
+       if(j>0)sb.Append(',');
+       var t=sortedTargets[j].Item;
+       sb.Append(t.Id).Append(':').Append(t.Enabled);
+      }
+     }
+    }
+   }
+   var sha=tokenSha;
+   if(sha==null)tokenSha=sha=System.Security.Cryptography.SHA256.Create();
+   byte[] hash;
+   try{hash=sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));}
+   catch{tokenSha=null;throw;}
+   if(sb.Capacity>65536)tokenBuilder=null;
+   var chars=new char[hash.Length*2];
+   for(int i=0;i<hash.Length;i++){
+    int b=hash[i];
+    chars[i*2]=UpperHex[b>>4];
+    chars[i*2+1]=UpperHex[b&0xF];
+   }
+   return new string(chars);
+  }
+  sealed class SurfaceComparer : System.Collections.Generic.IComparer<IndexedSurface>{
+   internal static readonly SurfaceComparer Instance=new SurfaceComparer();
+   public int Compare(IndexedSurface a,IndexedSurface b){int c=a.Item.Id.CompareTo(b.Item.Id);return c!=0?c:a.Index.CompareTo(b.Index);}
+  }
+  sealed class TargetComparer : System.Collections.Generic.IComparer<IndexedTarget>{
+   internal static readonly TargetComparer Instance=new TargetComparer();
+   public int Compare(IndexedTarget a,IndexedTarget b){
+    int c=a.Item.Id.CompareTo(b.Item.Id);if(c!=0)return c;
+    c=StringComparer.Ordinal.Compare(a.Item.Field,b.Item.Field);if(c!=0)return c;
+    c=StringComparer.Ordinal.Compare(a.Item.Route,b.Item.Route);return c!=0?c:a.Index.CompareTo(b.Index);
+   }
   }
   public static bool PassDefinitionReady(int passId,System.Collections.Generic.IEnumerable<int> active){return passId>0&&active!=null&&active.Contains(passId);}
-  public static bool SuppressibleNotice(string type){return new[]{"NewsPopupEventUI","PackagePopupUI","AttendanceSpecialPackageUI","BundlePackageUI","BundleGroupPackageUI","BundleGroupRelayPackageUI","BonusBundleGroupPackageUI","ClearPackageUI","LoginPassPackageUI","SkinPackageUI"}.Contains(type);}
+  public static bool SuppressibleNotice(string type){return type!=null&&SuppressibleNoticeSet.Contains(type);}
   public static bool GameplayReady(Frame f){return f!=null&&string.IsNullOrEmpty(f.Error)&&!string.IsNullOrEmpty(f.AccountKey)&&!string.IsNullOrEmpty(f.PlayerKey)&&f.Scene!="ReGame"&&!f.Surfaces.Any(u=>u.Type=="DownloadPopupUI"||u.Type=="IntroUI");}
   public static bool PluginIdentityMatches(int processId,long startTicks,string instance,string accountKey,string playerKey,Frame f){
    return f!=null&&processId==f.ProcessId&&startTicks==f.ProcessStartTicks&&!string.IsNullOrEmpty(instance)&&instance==f.Instance&&!string.IsNullOrEmpty(accountKey)&&accountKey==f.AccountKey&&!string.IsNullOrEmpty(playerKey)&&playerKey==f.PlayerKey;
@@ -136,17 +199,26 @@ namespace BD2Daily.Live {
    if(f.Surfaces.Any(x=>x.Popup&&x.Id!=u.Id&&!PassiveSurface(x.Type)&&x.Order>=u.Order))return "startup_popup_blocked";
    return "";
   }
-  public static bool WeeklyNpcKind(string k){return new[]{"weekly_npc_board_stop","weekly_npc_board_nav","weekly_npc_board_open","weekly_npc_board_scroll","weekly_npc_board_select","weekly_npc_query","weekly_npc_plan","weekly_npc_accept","weekly_npc_nav","weekly_npc_auto","weekly_npc_talk","weekly_npc_interact","weekly_npc_carry_nav","weekly_npc_lift"}.Contains(k);}
-  public static bool QuizKind(string k){return new[]{"quiz_hub","quiz_list","quiz_play","quiz_talk","quiz_leave"}.Contains(k);}
-  public static bool RewardKind(string k){return new[]{"reward_select","reward_tab","reward_action"}.Contains(k);}
-  public static bool VotingKind(string k){return new[]{"voting_refresh","voting_open","voting_open_missions","voting_claim_missions","voting_open_board","voting_open_candidate","voting_set_count","voting_confirm"}.Contains(k);}
-  public static bool TacticsKind(string k){return new[]{"tactics_select","tactics_priority","tactics_action_open","tactics_burst","tactics_action","tactics_move","tactics_order","tactics_start"}.Contains(k);}
+  private static readonly System.Collections.Generic.HashSet<string> WeeklyNpcKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"weekly_npc_board_stop","weekly_npc_board_nav","weekly_npc_board_open","weekly_npc_board_scroll","weekly_npc_board_select","weekly_npc_query","weekly_npc_plan","weekly_npc_accept","weekly_npc_nav","weekly_npc_auto","weekly_npc_talk","weekly_npc_interact","weekly_npc_carry_nav","weekly_npc_lift"};
+  private static readonly System.Collections.Generic.HashSet<string> QuizKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"quiz_hub","quiz_list","quiz_play","quiz_talk","quiz_leave"};
+  private static readonly System.Collections.Generic.HashSet<string> RewardKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"reward_select","reward_tab","reward_action"};
+  private static readonly System.Collections.Generic.HashSet<string> VotingKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"voting_refresh","voting_open","voting_open_missions","voting_claim_missions","voting_open_board","voting_open_candidate","voting_set_count","voting_confirm"};
+  private static readonly System.Collections.Generic.HashSet<string> TacticsKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"tactics_select","tactics_priority","tactics_action_open","tactics_burst","tactics_action","tactics_move","tactics_order","tactics_start"};
+  private static readonly System.Collections.Generic.HashSet<string> NativeBattleKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"mirror_count","mirror_toggle","pack_list_open","settlement_execute","lastnight_read","lastnight_save","golden_preset_read","golden_preset_save","salvation_open","salvation_walk","salvation_select","salvation_popup","salvation_count","salvation_confirm","event_native_select","event_native_count","event_native_confirm","event_native_exit","event_preset_read","event_preset_apply"};
+  private static readonly System.Collections.Generic.HashSet<string> EventKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"event_select","event_sweep_select","event_sweep_confirm","event_sweep_count","event_action_open","event_action","event_move","event_order","event_start","event_bench","event_replace"};
+  private static readonly System.Collections.Generic.HashSet<string> TradeKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"trade_boxes_open","trade_menu","trade_talent","trade_favorite_preview","trade_favorite_confirm","trade_buy_preview","trade_buy_confirm","trade_sell_preview","trade_sell_confirm","trade_cook_preview","trade_cook_quantity","trade_cook_confirm"};
+  private static readonly System.Collections.Generic.HashSet<string> PreviewKinds=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal){"equipment_upgrade_preview","equipment_break_preview","equipment_refine_preview","equipment_craft_menu","equipment_craft_preview","mail_tab","mail_page","mail_collect_filtered","square_goddess_nav","square_shop_nav","square_shop_interact","square_ranking_nav","square_goddess_interact","square_cancel_nav","square_route_probe"};
+  public static bool WeeklyNpcKind(string k){return k!=null&&WeeklyNpcKinds.Contains(k);}
+  public static bool QuizKind(string k){return k!=null&&QuizKinds.Contains(k);}
+  public static bool RewardKind(string k){return k!=null&&RewardKinds.Contains(k);}
+  public static bool VotingKind(string k){return k!=null&&VotingKinds.Contains(k);}
+  public static bool TacticsKind(string k){return k!=null&&TacticsKinds.Contains(k);}
   public static bool ExtensionKind(string k){return TacticsKind(k)||(EventKind(k)&&k!="event_sweep_select"&&k!="event_sweep_confirm"&&k!="event_sweep_count");}
-  public static bool NativeBattleKind(string k){return new[]{"mirror_count","mirror_toggle","pack_list_open","settlement_execute","lastnight_read","lastnight_save","golden_preset_read","golden_preset_save","salvation_open","salvation_walk","salvation_select","salvation_popup","salvation_count","salvation_confirm","event_native_select","event_native_count","event_native_confirm","event_native_exit","event_preset_read","event_preset_apply"}.Contains(k);}
-  public static bool EventKind(string k){return new[]{"event_select","event_sweep_select","event_sweep_confirm","event_sweep_count","event_action_open","event_action","event_move","event_order","event_start","event_bench","event_replace"}.Contains(k);}
-  public static bool TradeKind(string k){return new[]{"trade_boxes_open","trade_menu","trade_talent","trade_favorite_preview","trade_favorite_confirm","trade_buy_preview","trade_buy_confirm","trade_sell_preview","trade_sell_confirm","trade_cook_preview","trade_cook_quantity","trade_cook_confirm"}.Contains(k);}
+  public static bool NativeBattleKind(string k){return k!=null&&NativeBattleKinds.Contains(k);}
+  public static bool EventKind(string k){return k!=null&&EventKinds.Contains(k);}
+  public static bool TradeKind(string k){return k!=null&&TradeKinds.Contains(k);}
   public static bool PowderKind(string kind){return kind=="powder_recipe"||kind=="powder_options";}
-  public static bool PreviewKind(string kind){return new[]{"equipment_upgrade_preview","equipment_break_preview","equipment_refine_preview","equipment_craft_menu","equipment_craft_preview","mail_tab","mail_page","mail_collect_filtered","square_goddess_nav","square_shop_nav","square_shop_interact","square_ranking_nav","square_goddess_interact","square_cancel_nav","square_route_probe"}.Contains(kind);}
+  public static bool PreviewKind(string kind){return kind!=null&&PreviewKinds.Contains(kind);}
   public static bool QuickbarKind(string kind){return kind=="mainline_quickbar_page"||kind=="mainline_quickbar_apply"||kind=="mainline_quickbar_restore"||kind=="mainline_quickbar_talent";}
   public static string Gate(Command c,Frame f,long now,bool otherOwner){
    Guid id;
@@ -209,7 +281,8 @@ namespace BD2Daily.Live {
      return c.Value>=1&&c.Value<=10&&c.Items!=null&&c.Items.Length==1&&c.Items[0]>=0&&c.Items[0]<=1?"":"mirror_count_input_rejected";
     }
     if(c.Kind=="lastnight_read"||c.Kind=="lastnight_save"){
-     if(f.BridgeVersion<152||!GameplayReady(f)||c.TargetId!=0||c.Value!=0||c.Items==null||c.Items.Length>131072)return "lastnight.read_again";
+     bool withMainOptions=c.Kind=="lastnight_save"&&c.Value==1;
+     if(f.BridgeVersion<(withMainOptions?167:152)||!GameplayReady(f)||c.TargetId!=0||(c.Value!=0&&!withMainOptions)||c.Items==null||c.Items.Length>131072)return "lastnight.read_again";
      if(ui.Type!="MenuUI"&&ui.Type!="TotalWarUI"&&!(c.Kind=="lastnight_read"&&ui.Type=="GameFieldDefaultUI"))return "lastnight.open_lobby";
      if(f.Surfaces.Any(x=>x.Type.StartsWith("BattleUI",StringComparison.Ordinal)||x.Type=="BattleResultUI"||x.Popup&&x.Id!=ui.Id&&x.Order>=ui.Order&&!PassiveSurface(x.Type)))return "lastnight.open_lobby";
      return c.Kind=="lastnight_read" ? c.Items.Length==0?"":"lastnight.save_input_invalid" : c.Items.Length>0&&c.Items.All(n=>n>=0&&n<=65535)?"":"lastnight.save_input_invalid";
@@ -274,7 +347,7 @@ namespace BD2Daily.Live {
     return f.Surfaces.Any(x=>x.Popup&&x.Id!=ui.Id&&!PassiveSurface(x.Type)&&!(c.Kind=="weekly_npc_accept"&&x.Type=="QuestBoardUI"&&x.NativeContext=="weekly_npc_board"&&x.Order<=ui.Order))?"weekly_npc_popup_blocked":"";
    }
    if(c.Kind=="background_error_ack"){
-    if(!GameplayReady(f)||ui.Type!="MessagePopupUI"||!BackgroundErrorPolicy.Matches(ui.NativeContext,ui.Text)||c.TargetId!=0||c.Value!=0||c.Items==null||c.Items.Length!=0||!ui.InputReady||!ui.Targets.Any(t=>t.Field=="_buttonOK"&&t.Enabled)||ui.Targets.Any(t=>t.Field=="_buttonCancel"&&t.Enabled))return "background_error_context_rejected";
+    if(!GameplayReady(f)||ui.Type!="MessagePopupUI"||(ui.NativeContext==BackgroundErrorPolicy.StoreInitContext&&f.BridgeVersion<166)||!BackgroundErrorPolicy.Matches(ui.NativeContext,ui.Text)||c.TargetId!=0||c.Value!=0||c.Items==null||c.Items.Length!=0||!ui.InputReady||!ui.Targets.Any(t=>t.Field=="_buttonOK"&&t.Enabled)||ui.Targets.Any(t=>t.Field=="_buttonCancel"&&t.Enabled))return "background_error_context_rejected";
     return f.Surfaces.Any(x=>x.Type.StartsWith("BattleUI",StringComparison.Ordinal)||x.Popup&&x.Id!=ui.Id&&x.Order>=ui.Order&&!PassiveSurface(x.Type))?"background_error_popup_blocked":"";
    }
    if(c.Kind=="talent_error_ack"){
@@ -522,6 +595,7 @@ namespace BD2Daily.Live {
   }
 
   public const string Context="billing_region_unavailable_ack_only";
+  public const string StoreInitContext="billing_store_init_unavailable_ack_only";
   public const string RequestContext="request_timeout_ack_only";
   public const string RestartContext="network_timeout_return_title";
   public const string QuestContext="weekly_npc_rejected_ack_only";
@@ -530,9 +604,17 @@ namespace BD2Daily.Live {
   public static bool RestartTimeout(System.Collections.Generic.IEnumerable<string> texts){return texts!=null&&texts.Any(t=>t!=null&&(RequestTimeout(new[]{t})||t.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Any(line=>line.Trim()=="CLINET_NET_TIMEOUT")));}
   public static bool QuestRejected(System.Collections.Generic.IEnumerable<string> texts){return texts!=null&&texts.Any(t=>t!=null&&System.Text.RegularExpressions.Regex.IsMatch(t,@"\berror\s*:\s*100011\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase));}
   public static bool RequestTimeout(System.Collections.Generic.IEnumerable<string> texts){return texts!=null&&texts.Any(t=>t=="網路請求超時請檢查網路連接狀態。"||t=="网络请求超时请检查网络连接状态。"||t=="连线请求超时，请检查网络连接状态。"||t=="連線請求超時，請檢查網路連接狀態。");}
-  public static bool Matches(string context,System.Collections.Generic.IEnumerable<string> texts){return context==Context&&RegionLookupTimeout(texts)||context==RequestContext&&RequestTimeout(texts)||context==QuestContext&&QuestRejected(texts);}
+  public static bool Matches(string context,System.Collections.Generic.IEnumerable<string> texts){return context==Context&&RegionLookupTimeout(texts)||context==StoreInitContext&&StoreInitUnavailable(texts)||context==RequestContext&&RequestTimeout(texts)||context==QuestContext&&QuestRejected(texts);}
   public static bool RegionLookupTimeout(System.Collections.Generic.IEnumerable<string> texts){
    return texts!=null&&texts.Any(t=>t!=null&&t.Contains("Neo.Unity.Http.NeoNetworkException:/api/billing/mycard/check/mycard/nation, 0, ConnectionError, Request timeout"));
+  }
+  // Background login GetPriceLocalization(onFail: null) opens ErrorMessagePopupUI
+  // with a localized payment-failure title when store catalog initialization fails.
+  // Match only non-localized IAP init / product-list tokens, never purchase failures.
+  public static bool StoreInitUnavailable(System.Collections.Generic.IEnumerable<string> texts){
+   return texts!=null&&texts.Any(t=>t!=null&&(
+    System.Text.RegularExpressions.Regex.IsMatch(t,@"(?:^|[\s/])Neo\.Unity\.Iap\.NeoIapInitException:(?:NoProductsAvailable|PurchasingUnavailable|AppNotKnown)(?:$|[\s/])")
+    ||System.Text.RegularExpressions.Regex.IsMatch(t,@"(?:^|[\s/])[A-Za-z0-9_.+]+Exception:GetProductsFail,\s")));
   }
  }
  // A missing response tap is not proof that the native network queue is still

@@ -172,7 +172,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                 }
                 if (now >= nextObserve)
                 {
-                    nextObserve = now + (inBattle ? 0.15f : 0.30f);
+                    nextObserve = now + (inBattle ? 0.15f : Live ? 0.30f : LoopRules.IsInsideTerritoryDefenseUi(topUiName) ? 0.50f : 1.00f);
                     Observe();
                     if (Live) Act();
                     else Release();
@@ -193,7 +193,7 @@ namespace Dustweave.TerritoryDefense.Runtime
                     reason = control.Enabled ? "lease-expired" : "paused";
                 if (now >= nextWrite)
                 {
-                    nextWrite = now + 0.40f;
+                    nextWrite = now + (Live || inBattle ? 0.40f : 1.00f);
                     WriteSnapshot();
                 }
             }
@@ -204,13 +204,22 @@ namespace Dustweave.TerritoryDefense.Runtime
             return !stopped;
         }
 
+        byte[] lastControlBytes;
+        float nextMetaRefresh;
+        int lastMetaArtifacts = -1, lastMetaSlotCap = -1;
+        long lastMetaMana = -1;
+        string lastMetaTopUi = "";
+        bool lastMetaPrep;
+
         void ReadControl()
         {
             if (handingOff) return;
             var bytes = RuntimeFiles.Read(Path.Combine(Loader.Root, "control.json"));
-            if (bytes == null) return;
+            if (bytes == null || ReferenceEquals(bytes, lastControlBytes)) return;
+            lastControlBytes = bytes;
             var next = JsonConvert.DeserializeObject<Control>(Encoding.UTF8.GetString(bytes));
             if (next == null || !next.Valid(DateTime.UtcNow.Ticks)) return;
+            if (next.Enabled && !control.Enabled) { nextObserve = 0; nextWrite = 0; nextMetaRefresh = 0; }
             if (next.RunId != control.RunId)
             {
                 faulted = false;
@@ -408,11 +417,28 @@ namespace Dustweave.TerritoryDefense.Runtime
 
                 if (!inBattle || stages.Length == 0)
                 {
-                    stages = Native.GetStages(out highestUnlockedStage);
-                    allStagesCleared = stages.Any(s => s.Id == LoopRules.MaxStageId && s.Cleared);
-                    characters = Native.GetCharacters(prep);
-                    treasurePlan = ComputeTreasureHuntPlan();
-                    bagSetsSummary = Native.SummarizeBagSets();
+                    float nowMeta = Time.realtimeSinceStartup;
+                    bool prepOpen = prep != null;
+                    bool metaChanged = stages.Length == 0
+                        || artifactCount != lastMetaArtifacts
+                        || slotCap != lastMetaSlotCap
+                        || manaCrystal != lastMetaMana
+                        || topUiName != lastMetaTopUi
+                        || prepOpen != lastMetaPrep;
+                    if (metaChanged || nowMeta >= nextMetaRefresh)
+                    {
+                        lastMetaArtifacts = artifactCount;
+                        lastMetaSlotCap = slotCap;
+                        lastMetaMana = manaCrystal;
+                        lastMetaTopUi = topUiName;
+                        lastMetaPrep = prepOpen;
+                        nextMetaRefresh = nowMeta + (Live ? 0.50f : 2.00f);
+                        stages = Native.GetStages(out highestUnlockedStage);
+                        allStagesCleared = stages.Any(s => s.Id == LoopRules.MaxStageId && s.Cleared);
+                        characters = Native.GetCharacters(prep);
+                        treasurePlan = ComputeTreasureHuntPlan();
+                        bagSetsSummary = Native.SummarizeBagSets();
+                    }
                 }
                 selectedCharacterId = Native.GetSelectedCharacterId(prep);
             }

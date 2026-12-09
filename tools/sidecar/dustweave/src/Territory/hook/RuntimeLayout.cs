@@ -292,8 +292,13 @@ namespace BD2Territory.Runtime
    bool active=c.Valid(DateTime.UtcNow.Ticks,pid)&&!string.IsNullOrEmpty(c.LayoutToken);
    try
    {
-    if(s.Ready&&now-lastLayoutWorld>TimeSpan.FromSeconds(2).Ticks)
-    {layoutWorld=CaptureLayoutWorld(now);lastLayoutWorld=now;LocalStorage.WriteJsonAtomically(Path.Combine(LocalStorage.DataRoot,"layout-world.json"),layoutWorld);}
+    if(s.Ready&&BD2.LocalIpc.Build.Group!="daily"&&!c.SaffronDaily)
+    {
+     long layoutInterval=TimeSpan.FromSeconds(active?2:3).Ticks;
+     bool layoutWanted=active||housing!=null||layoutWorld==null||(DateTime.UtcNow.Ticks-BD2.LocalIpc.RuntimeFiles.LastRemoteAccessTicks<TimeSpan.FromSeconds(6).Ticks);
+     if(layoutWanted&&now-lastLayoutWorld>layoutInterval)
+     {layoutWorld=CaptureLayoutWorld(now);lastLayoutWorld=now;LocalStorage.WriteJsonAtomically(Path.Combine(LocalStorage.DataRoot,"layout-world.json"),layoutWorld);}
+    }
     if(!active)
     {
      if(layoutJob!=null&&layoutStatus.State!="complete"&&layoutStatus.State!="ready"&&layoutStatus.State!="error")

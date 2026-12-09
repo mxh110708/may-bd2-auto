@@ -17,7 +17,8 @@ namespace BD2Daily.Live {
   }
   internal static string Capture(object root,string path,string[] fields,int limit,Func<object,string,object> member,Func<object,string> scalar){
    if(limit<1||limit>10000)throw new InvalidOperationException("Projection limit must be 1..10000");
-   if(fields==null||fields.Length==0||fields.Length>32||fields.Distinct().Count()!=fields.Length)throw new InvalidOperationException("Invalid projection fields");
+   if(fields==null||fields.Length==0||fields.Length>32)throw new InvalidOperationException("Invalid projection fields");
+   for(int i=0;i<fields.Length;i++)for(int j=i+1;j<fields.Length;j++)if(fields[i]==fields[j])throw new InvalidOperationException("Invalid projection fields");
    var collection=Resolve(root,path,member) as IEnumerable;
    if(collection==null||collection is string)throw new InvalidOperationException("Expected observed collection");
    var keys=new string[fields.Length];
@@ -26,7 +27,8 @@ namespace BD2Daily.Live {
     keys[i]=scalar(fields[i])+":";
     parts[i]=fields[i]=="$self"?new string[0]:fields[i].Split('.');
    }
-   var sb=new StringBuilder(256);
+   var coll=collection as ICollection;
+   var sb=new StringBuilder(coll!=null&&coll.Count>0?Math.Min(coll.Count,limit)*Math.Max(16,fields.Length*20):256);
    sb.Append('[');
    int count=0;
    foreach(var item in collection){
@@ -44,6 +46,43 @@ namespace BD2Daily.Live {
    }
    sb.Append(']');
    return sb.ToString();
+  }
+  static readonly byte[] FrameNullNeedle=Encoding.UTF8.GetBytes("\"Frame\":null");
+  internal static byte[] SpliceFrame(byte[] stateBytes,byte[] frameBytes){
+   if(stateBytes==null||frameBytes==null)return null;
+   int depth=0;bool inString=false,escaped=false;int n=stateBytes.Length,needleLen=FrameNullNeedle.Length;
+   for(int i=0;i<n;i++){
+    byte b=stateBytes[i];
+    if(inString){
+     if(escaped){escaped=false;continue;}
+     if(b==(byte)'\\'){escaped=true;continue;}
+     if(b==(byte)'"')inString=false;
+     continue;
+    }
+    if(b==(byte)'"'){
+     if(depth==1&&i+needleLen<n){
+      byte after=stateBytes[i+needleLen];
+      if(after==(byte)','||after==(byte)'}'){
+       bool match=true;
+       for(int k=0;k<needleLen;k++)if(stateBytes[i+k]!=FrameNullNeedle[k]){match=false;break;}
+       if(match){
+        int prefixLen=i+8; // up to and including `"Frame":`
+        int suffixStart=i+needleLen;
+        int suffixLen=n-suffixStart;
+        var merged=new byte[prefixLen+frameBytes.Length+suffixLen];
+        Buffer.BlockCopy(stateBytes,0,merged,0,prefixLen);
+        Buffer.BlockCopy(frameBytes,0,merged,prefixLen,frameBytes.Length);
+        Buffer.BlockCopy(stateBytes,suffixStart,merged,prefixLen+frameBytes.Length,suffixLen);
+        return merged;
+       }
+      }
+     }
+     inString=true;continue;
+    }
+    if(b==(byte)'{'||b==(byte)'[')depth++;
+    else if(b==(byte)'}'||b==(byte)']')depth--;
+   }
+   return null;
   }
  }
 }

@@ -88,7 +88,14 @@ namespace BD2Daily.Live {
   static readonly FieldInfo messageCurrencyLayoutField=typeof(MessagePopupUI).GetField("_currencyLayout",DeclaredFlags);
   static readonly FieldInfo[] messageDelegateFields=typeof(MessagePopupUI).GetFields(DeclaredFlags).Where(f=>typeof(Delegate).IsAssignableFrom(f.FieldType)).ToArray();
   static readonly FieldInfo autoHistoryMedalField=typeof(PVPAutoHistoryPopupUI).GetField("_objMedal",DeclaredFlags);
+  static bool bgManagerResolved;
+  static Type bgManagerType,bgDataType,bgCachedCtxType;
+  static FieldInfo bgDictField,bgCtxDataField,bgDataProcField,bgDataStateField;
+  static FieldInfo[] bgCtxBoolFields,bgDataBoolFields,bgDataIntFields;
+  static MethodInfo bgPackModeResolver;
   static bool ResolveBackgroundManager(out Type managerType,out Type dataType,out FieldInfo dictField){
+   if(bgManagerResolved){managerType=bgManagerType;dataType=bgDataType;dictField=bgDictField;return dictField!=null;}
+   bgManagerResolved=true;
    managerType=null;dataType=null;dictField=null;
    var setHistory=typeof(PVPAutoHistoryPopupUI).GetMethod("SetBackgroundBattleHistory",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic);
    if(setHistory==null)return false;
@@ -98,39 +105,47 @@ namespace BD2Daily.Live {
    if(managerType==null)return false;
    dictField=managerType.GetFields(BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic)
     .FirstOrDefault(f=>f.FieldType.IsGenericType&&f.FieldType.GetGenericTypeDefinition()==typeof(Dictionary<,>)&&f.FieldType.GetGenericArguments()[0]==typeof(Proto.Net.Define_BattleModeType));
+   bgManagerType=managerType;bgDataType=dataType;bgDictField=dictField;
+   if(dictField!=null){
+    var fields=dataType.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).OrderBy(f=>f.MetadataToken).ToArray();
+    bgDataProcField=fields.FirstOrDefault(f=>f.FieldType.IsEnum&&f.FieldType.DeclaringType==bgManagerType);
+    bgDataStateField=fields.FirstOrDefault(f=>f.FieldType==typeof(Proto.Net.Define_BackgroundBattleStateType));
+    bgDataBoolFields=fields.Where(f=>f.FieldType==typeof(bool)).ToArray();
+    bgDataIntFields=fields.Where(f=>f.FieldType==typeof(int)).ToArray();
+    bgPackModeResolver=managerType.GetMethods(BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic)
+     .FirstOrDefault(m=>m.ReturnType==typeof(Proto.Net.Define_BattleModeType)&&m.GetParameters().Length==1&&m.GetParameters()[0].ParameterType==typeof(Proto.Net.Define_PackType));
+   }
    return dictField!=null;
   }
   static BackgroundBattleModeState ReadModeState(object ctx,Type managerType,Type dataType,Proto.Net.Define_BattleModeType mode){
    var s=new BackgroundBattleModeState{Mode=mode.ToString()};
    if(ctx==null)return s;
-   var dataField=ctx.GetType().GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)
-    .FirstOrDefault(f=>f.FieldType==dataType);
-   if(dataField==null)return s;
-   var data=dataField.GetValue(ctx);
+   var ctxType=ctx.GetType();
+   if(ctxType!=bgCachedCtxType){
+    var allCtx=ctxType.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic);
+    bgCtxDataField=allCtx.FirstOrDefault(f=>f.FieldType==dataType);
+    bgCtxBoolFields=allCtx.Where(f=>f.FieldType==typeof(bool)).ToArray();
+    bgCachedCtxType=ctxType;
+   }
+   if(bgCtxDataField==null)return s;
+   var data=bgCtxDataField.GetValue(ctx);
    if(data==null)return s;
    s.HasContext=true;
-   var ctxBoolFields=ctx.GetType().GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)
-    .Where(f=>f.FieldType==typeof(bool)).ToArray();
-   bool seasonExpired=ctxBoolFields.Length==1&&(bool)ctxBoolFields[0].GetValue(ctx);
-   var fields=dataType.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).OrderBy(f=>f.MetadataToken).ToArray();
-   var procField=fields.FirstOrDefault(f=>f.FieldType.IsEnum&&f.FieldType.DeclaringType==managerType);
-   var stateField=fields.FirstOrDefault(f=>f.FieldType==typeof(Proto.Net.Define_BackgroundBattleStateType));
-   var boolFields=fields.Where(f=>f.FieldType==typeof(bool)).ToArray();
-   var intFields=fields.Where(f=>f.FieldType==typeof(int)).ToArray();
-   if(procField!=null)s.ProcessState=procField.GetValue(data).ToString();
-   if(stateField!=null)s.StateType=stateField.GetValue(data).ToString();
-   if(boolFields.Length>=2){
-    s.HasServerStatus=(bool)boolFields[0].GetValue(data);
-    s.HasUnconfirmedResult=!seasonExpired&&(bool)boolFields[1].GetValue(data);
+   bool seasonExpired=bgCtxBoolFields.Length==1&&(bool)bgCtxBoolFields[0].GetValue(ctx);
+   if(bgDataProcField!=null)s.ProcessState=bgDataProcField.GetValue(data).ToString();
+   if(bgDataStateField!=null)s.StateType=bgDataStateField.GetValue(data).ToString();
+   if(bgDataBoolFields.Length>=2){
+    s.HasServerStatus=(bool)bgDataBoolFields[0].GetValue(data);
+    s.HasUnconfirmedResult=!seasonExpired&&(bool)bgDataBoolFields[1].GetValue(data);
    }
-   if(intFields.Length>=7){
-    s.TotalBattleCount=(int)intFields[0].GetValue(data);
-    s.CompletedBattleCount=(int)intFields[1].GetValue(data);
-    s.WinCount=(int)intFields[2].GetValue(data);
-    s.LoseCount=(int)intFields[3].GetValue(data);
-    s.StartVp=(int)intFields[4].GetValue(data);
-    s.UpdatedVp=(int)intFields[5].GetValue(data);
-    s.MedalCount=(int)intFields[6].GetValue(data);
+   if(bgDataIntFields.Length>=7){
+    s.TotalBattleCount=(int)bgDataIntFields[0].GetValue(data);
+    s.CompletedBattleCount=(int)bgDataIntFields[1].GetValue(data);
+    s.WinCount=(int)bgDataIntFields[2].GetValue(data);
+    s.LoseCount=(int)bgDataIntFields[3].GetValue(data);
+    s.StartVp=(int)bgDataIntFields[4].GetValue(data);
+    s.UpdatedVp=(int)bgDataIntFields[5].GetValue(data);
+    s.MedalCount=(int)bgDataIntFields[6].GetValue(data);
    }
    s.IsRunning=(s.ProcessState=="Running"||s.ProcessState=="Cancelling")&&(!s.HasServerStatus||s.StateType=="BbstRunning");
    return s;
@@ -141,11 +156,7 @@ namespace BD2Daily.Live {
     var pack=pm==null?null:pm.ὪὩὣὪὭὩὪὬὣὦὣ;
     if(pack==null)return Proto.Net.Define_BattleModeType.None;
     var packType=(Proto.Net.Define_PackType)pack.PackType;
-    if(managerType!=null){
-     var resolver=managerType.GetMethods(BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic)
-      .FirstOrDefault(m=>m.ReturnType==typeof(Proto.Net.Define_BattleModeType)&&m.GetParameters().Length==1&&m.GetParameters()[0].ParameterType==typeof(Proto.Net.Define_PackType));
-     if(resolver!=null)return (Proto.Net.Define_BattleModeType)resolver.Invoke(null,new object[]{packType});
-    }
+    if(bgPackModeResolver!=null)return (Proto.Net.Define_BattleModeType)bgPackModeResolver.Invoke(null,new object[]{packType});
     if(packType==Proto.Net.Define_PackType.PackPvp)return Proto.Net.Define_BattleModeType.Pvp;
     if(packType==Proto.Net.Define_PackType.PackColosseum)return Proto.Net.Define_BattleModeType.Colosseum;
    }catch{}

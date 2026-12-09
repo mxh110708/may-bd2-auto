@@ -18,9 +18,8 @@ namespace Dustweave.Soul;
 
 internal static class SoulHookCompiler
 {
-    internal static async Task Prepare(string folder)
+    internal static List<SyntaxTree> BuildLiveSources()
     {
-        Directory.CreateDirectory(folder);
         var assembly=typeof(liveUtility::Dustweave.Connection.LiveEntry).Assembly;
         var sources=new List<SyntaxTree>();
         foreach(var name in assembly.GetManifestResourceNames().Where(n=>n.StartsWith("Live.")&&n.EndsWith(".cs")))
@@ -29,19 +28,65 @@ internal static class SoulHookCompiler
             var text=reader.ReadToEnd();
             if(name=="Live.Contracts.cs")
             {
-                text=ReplaceOnce(text,"&&!NativeBattleKind(c.Kind))return \"unsupported_command\";","&&!NativeBattleKind(c.Kind)&&!SoulResearchNative.Kind(c.Kind))return \"unsupported_command\";");
-                text=ReplaceOnce(text,"   if(NativeBattleKind(c.Kind)){","   if(SoulResearchNative.Kind(c.Kind))return SoulResearchNative.Validate(c,f,ui);\n   if(NativeBattleKind(c.Kind)){");
+                text=ReplaceOnce(name,text,"&&!NativeBattleKind(c.Kind))return \"unsupported_command\";","&&!NativeBattleKind(c.Kind)&&!SoulResearchNative.Kind(c.Kind))return \"unsupported_command\";");
+                text=ReplaceOnce(name,text,"   if(NativeBattleKind(c.Kind)){","   if(SoulResearchNative.Kind(c.Kind))return SoulResearchNative.Validate(c,f,ui);\n   if(NativeBattleKind(c.Kind)){");
             }
             if(name=="Live.Bridge.cs"){
-                text=ReplaceOnce(text,"else if(LivePolicy.ExtensionKind(c.Kind))","else if(SoulResearchNative.Kind(c.Kind))SoulResearchNative.Execute(c,u);\n     else if(LivePolicy.ExtensionKind(c.Kind))");
+                text=ReplaceOnce(name,text,"else if(LivePolicy.ExtensionKind(c.Kind))","else if(SoulResearchNative.Kind(c.Kind))SoulResearchNative.Execute(c,u);\n     else if(LivePolicy.ExtensionKind(c.Kind))");
                 // Current InventoryBattleResultUI.OnClickUI has no UIBase readiness
                 // gate; its buttons are populated only after the stage-end response.
-                text=ReplaceOnce(text,"internal static bool InputReady(UIBase u){","internal static bool InputReady(UIBase u){\n   if(u is InventoryBattleResultUI)return SoulResearchNative.ResultReady(u);");
-                text=ReplaceOnce(text,"private static void Stop(){","private static void Stop(){SoulResearchTrace.Stop();");
+                // Inject into the 3-arg overload so both Observe() and 1-arg InputReady honor it.
+                text=ReplaceOnce(name,text,"private static bool InputReady(UIBase u,out string quickState,out string tacticsStatus){","private static bool InputReady(UIBase u,out string quickState,out string tacticsStatus){\n   quickState=null;tacticsStatus=null;\n   if(u is InventoryBattleResultUI)return SoulResearchNative.ResultReady(u);");
+                text=ReplaceOnce(name,text,"private static void Stop(){","private static void Stop(){SoulResearchTrace.Stop();");
             }
-            if(name=="Live.Evidence.cs")text=ReplaceOnce(text,"var type=typeof(UIBase).Assembly.GetType(r.Type,true);","if(r.Id==\"soul.Capabilities\"){readings.Add(new Reading{Id=r.Id,Values=new[]{new Value{Path=\"$self\",Json=Scalar(SoulResearchNative.Capabilities())}}});continue;}if(r.Id==\"soul.Progress\"){readings.Add(new Reading{Id=r.Id,Values=new[]{new Value{Path=\"$self\",Json=Scalar(SoulResearchNative.Progress())}}});continue;}var type=typeof(UIBase).Assembly.GetType(r.Type,true);");
+            if(name=="Live.Evidence.cs")
+                text=ReplaceOnce(name,text,"Type type;if(!readTypes.TryGetValue(r.Type,out type)){type=typeof(UIBase).Assembly.GetType(r.Type,true);readTypes[r.Type]=type;}","if(r.Id==\"soul.Capabilities\"){readings.Add(new Reading{Id=r.Id,Values=new[]{new Value{Path=\"$self\",Json=Scalar(SoulResearchNative.Capabilities())}}});continue;}if(r.Id==\"soul.Progress\"){readings.Add(new Reading{Id=r.Id,Values=new[]{new Value{Path=\"$self\",Json=Scalar(SoulResearchNative.Progress())}}});continue;}Type type;if(!readTypes.TryGetValue(r.Type,out type)){type=typeof(UIBase).Assembly.GetType(r.Type,true);readTypes[r.Type]=type;}");
             sources.Add(CSharpSyntaxTree.ParseText(text,path:name));
         }
+        return sources;
+    }
+
+    internal static void VerifyLiveSources()
+    {
+        var trees = BuildLiveSources();
+        if (trees.Count == 0) throw new InvalidOperationException("No Live.*.cs embedded sources found.");
+        foreach (var tree in trees)
+        {
+            var errors = tree.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+            if (errors.Length > 0)
+                throw new InvalidOperationException($"Syntax error after Soul source patching in {tree.FilePath}: {string.Join("; ", errors.Select(e => e.ToString()))}");
+        }
+        string TextOf(string path) => trees.Single(t => t.FilePath == path).ToString();
+        string contracts = TextOf("Live.Contracts.cs");
+        string bridge = TextOf("Live.Bridge.cs");
+        string evidence = TextOf("Live.Evidence.cs");
+        if (!contracts.Contains("SoulResearchNative.Kind(c.Kind)") || !contracts.Contains("SoulResearchNative.Validate(c,f,ui)"))
+            throw new InvalidOperationException("Soul Live.Contracts.cs integration check failed.");
+        if (!bridge.Contains("SoulResearchNative.Execute(c,u)") || !bridge.Contains("SoulResearchTrace.Stop();")
+            || !bridge.Contains("private static bool InputReady(UIBase u,out string quickState,out string tacticsStatus){\n   quickState=null;tacticsStatus=null;\n   if(u is InventoryBattleResultUI)return SoulResearchNative.ResultReady(u);"))
+            throw new InvalidOperationException("Soul Live.Bridge.cs integration check failed.");
+        if (!evidence.Contains("r.Id==\"soul.Capabilities\"") || !evidence.Contains("r.Id==\"soul.Progress\""))
+            throw new InvalidOperationException("Soul Live.Evidence.cs integration check failed.");
+        foreach (string runtimeName in new[]
+        {
+            "Soul.runtime.SoulResearchNative.cs",
+            "Soul.runtime.SoulResearchTrace.cs",
+            "Soul.runtime.InventoryBattleRuntimeShapeResolver.cs",
+            "Soul.runtime.RuntimeCharacterShapeResolver.cs"
+        })
+        {
+            var tree = CSharpSyntaxTree.ParseText(SoulAssets.Text(runtimeName), path: runtimeName);
+            var errors = tree.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+            if (errors.Length > 0)
+                throw new InvalidOperationException($"Syntax error in embedded Soul runtime {runtimeName}: {string.Join("; ", errors.Select(e => e.ToString()))}");
+        }
+    }
+
+    internal static async Task Prepare(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var assembly=typeof(liveUtility::Dustweave.Connection.LiveEntry).Assembly;
+        var sources=BuildLiveSources();
         using var contractResource=assembly.GetManifestResourceStream("Live.BindingContract.json")!;
         var contract=JsonSerializer.Deserialize<LiveContract>(contractResource)!;
         var managed=Path.GetDirectoryName(SoulMetadata.Client)!;
@@ -100,10 +145,11 @@ internal static class SoulHookCompiler
         await File.WriteAllTextAsync(Path.Combine(folder,"bridge.json"),JsonSerializer.Serialize(new{fingerprint,clientMvid=metadata["mvid"]!.GetValue<string>(),sha256=Convert.ToHexString(SHA256.HashData(bytes.ToArray())),researchOnly=true}));
         Console.WriteLine("Research native bridge compiled: "+fingerprint);
     }
-    private static string ReplaceOnce(string text,string from,string to)
+    private static string ReplaceOnce(string resource,string text,string from,string to)
     {
         int index=text.IndexOf(from,StringComparison.Ordinal);
-        if(index<0||text.IndexOf(from,index+from.Length,StringComparison.Ordinal)>=0)throw new InvalidOperationException("Research integration anchor is not unique");
+        if(index<0)throw new InvalidOperationException($"Soul integration anchor missing in {resource}: {from}");
+        if(text.IndexOf(from,index+from.Length,StringComparison.Ordinal)>=0)throw new InvalidOperationException($"Soul integration anchor is not unique in {resource}: {from}");
         return text[..index]+to+text[(index+from.Length)..];
     }
     internal static async Task Attach(string root,string folder,GameInstance game,DailyGameHost host,DailySnapshot identity,Action<string> progress,CancellationToken cancel,bool restore=false)

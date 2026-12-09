@@ -23,7 +23,10 @@ VISION_TOOLS: tuple[ToolEntry, ...] = (
     ToolEntry("story", "推剧情", "scroll-text", "自动跳过剧情、快速探索与寻路推进主线", "vision", "fight"),
     ToolEntry("talos", "塔洛斯教材", "sword", "按勾选顺序自动挑战本月塔洛斯关卡并领奖", "vision", "fight"),
     ToolEntry("gacha", "无限抽抽乐", "roulette", "按目标服装或 UR 条件自动重抽，绝不自动购买", "vision", "claim"),
-    ToolEntry("skill_practice", "技能练习", "flame", "纯视觉练习 6 类天赋技能，可选自动吃背包天赋书", "vision", "grow"),
+    ToolEntry(
+        "skill_practice", "天赋技能练习", "flame",
+        "纯视觉练习 6 类天赋技能，可选使用背包天赋书", "vision", "grow",
+    ),
 )
 
 _PLUGIN_KINDS = {
@@ -64,7 +67,7 @@ def tool_live_state(entry: ToolEntry) -> tuple[str, str]:
         "story": ("", "MainStoryTask"),
         "talos": ("", "TalosTask"),
         "gacha": ("", "InfiniteGachaTask"),
-        "skill_practice": ("技能练习", "SkillPracticeTask"),
+        "skill_practice": ("天赋技能练习", "SkillPracticeTask"),
     }
     name, cls_name = task_map.get(entry.key, ("", ""))
     task = data.task_by_name(name) if name else None

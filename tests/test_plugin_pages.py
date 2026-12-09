@@ -280,10 +280,12 @@ class PluginPageTest(unittest.TestCase):
             self.assertFalse(page.write_button.isEnabled())
             page.minutes.button("15").click()
             page.intensity.button("light").click()
+            self.assertFalse(page.apply_main_options.isChecked())
+            page.apply_main_options.click()
             page.save_button.click()
             self.wait_for(lambda: page.settings_feedback.text() == "设置已保存")
             self.assertEqual(
-                {"minutes": 15, "threads": 2, "intensity": "light"},
+                {"minutes": 15, "threads": 2, "intensity": "light", "applyMainOptions": True},
                 sidecar_client.load_lastnight_settings(self.root),
             )
             self.emit_status(
@@ -540,7 +542,7 @@ class PluginPageTest(unittest.TestCase):
                         "running": False,
                         "busy": False,
                         "state": "ready",
-                        "message": "已读取技能练习数据。",
+                        "message": "已读取天赋技能练习数据。",
                         "player": "浮世百态",
                         "potions": 201774,
                         "talents": [{"kind": 6, "name": "疾速"}],

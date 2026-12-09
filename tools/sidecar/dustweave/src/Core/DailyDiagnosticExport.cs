@@ -135,7 +135,7 @@ public static partial class DailyDiagnosticExport
         if (new[] { "extensions/last-error.json", "extensions/market-error.json", "extensions/market-state.json" }.Contains(relative, StringComparer.OrdinalIgnoreCase)) return true;
         var parts = relative.Split('/');
         return parts.Length >= 4 && parts[0] == "extensions" && parts[1] == "checks" && Guid.TryParseExact(parts[2], "N", out _)
-            && (new[] { "result.json", "timeout.json", "process.json", "client.json", "connection/bindings.json", "connection/plugin-bindings.json" }.Contains(string.Join('/', parts.Skip(3)), StringComparer.OrdinalIgnoreCase)
+            && (new[] { "result.json", "tool-hooks.json", "timeout.json", "process.json", "client.json", "connection/bindings.json", "connection/plugin-bindings.json" }.Contains(string.Join('/', parts.Skip(3)), StringComparer.OrdinalIgnoreCase)
                 || parts.Length==5&&parts[3]=="connection"&&parts[4].StartsWith("plugin-bindings-",StringComparison.Ordinal)&&parts[4].EndsWith(".json",StringComparison.Ordinal)&&DailyPlugin.ValidId(parts[4][16..^5]));
     }
 
@@ -678,7 +678,7 @@ public static partial class DailyDiagnosticExport
                     foreach (var check in new DirectoryInfo(checks).EnumerateDirectories().OrderByDescending(d => d.LastWriteTimeUtc).Take(32))
                         if (SafePath(check.FullName))
                         {
-                            foreach (string name in new[] { "result.json", "timeout.json", "process.json", "client.json", "connection/bindings.json", "connection/plugin-bindings.json" })
+                            foreach (string name in new[] { "result.json", "tool-hooks.json", "timeout.json", "process.json", "client.json", "connection/bindings.json", "connection/plugin-bindings.json" })
                                 AddEvidence(Path.GetRelativePath(root, Path.Combine(check.FullName, name)).Replace('\\', '/'));
                             string connection=Path.Combine(check.FullName,"connection");
                             if(Directory.Exists(connection)&&SafeDir(connection, root))foreach(var report in Directory.EnumerateFiles(connection,"plugin-bindings-*.json").Take(32))

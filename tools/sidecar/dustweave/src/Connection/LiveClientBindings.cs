@@ -176,26 +176,42 @@ public static class LiveClientBindings
     }
     private sealed record NameCache(string Key,string Payload,string Sha256);
     private sealed record NamePayload(Dictionary<string,string> Names,BindingReport Report);
-    internal static Dictionary<string,string> ResolveCached(string managed,LiveBindingContract contract,string reportPath,ResolutionContext? context=null)
+    private static Dictionary<string,string>? TryReadCachedNames(string path,string key,string reportPath,bool touch)
+    {
+        try{
+            if(!File.Exists(path)||(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return null;
+            var cache=JsonSerializer.Deserialize<NameCache>(File.ReadAllText(path));
+            if(cache?.Key!=key||MetadataIndex.Hash(cache.Payload)!=cache.Sha256)return null;
+            var saved=JsonSerializer.Deserialize<NamePayload>(cache.Payload)!;
+            if(saved.Report.Status!="compatible")return null;
+            if(touch)Dustweave.DailyCacheStorage.Touch(path);
+            _=new BD2Daily.Live.EvidenceAliases(saved.Names.Select(p=>new BD2Daily.Live.ClientAlias{Original=p.Key,Current=p.Value}));
+            File.WriteAllText(reportPath,JsonSerializer.Serialize(saved.Report,new JsonSerializerOptions{WriteIndented=true}));
+            return saved.Names;
+        }catch(Exception error) when(error is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException){ return null; }
+    }
+    internal static Dictionary<string,string> ResolveCached(string managed,LiveBindingContract contract,string reportPath,ResolutionContext? context=null,string? dataRootOverride=null,string? readOnlyCacheDirectory=null)
     {
         string client=ClientHash(managed);
         context?.ValidateClient(managed,client);
         string key=MetadataIndex.Hash("live-names-v1|"+typeof(LiveClientBindings).Module.ModuleVersionId+"|"+client+"|"+JsonSerializer.Serialize(contract));
-        using var storage=Dustweave.DailyCacheStorage.Lease(BD2Daily.DailyIdentity.DataRoot);
-        string directory=Dustweave.DailyCacheStorage.Area(BD2Daily.DailyIdentity.DataRoot,"live/binding-cache"),path=Path.Combine(directory,key+".json");
-        try{
-            if(File.Exists(path)){
-                var cache=JsonSerializer.Deserialize<NameCache>(File.ReadAllText(path));
-                if(cache?.Key==key&&MetadataIndex.Hash(cache.Payload)==cache.Sha256){
-                    var saved=JsonSerializer.Deserialize<NamePayload>(cache.Payload)!;
-                    if(saved.Report.Status=="compatible"){
-                        Dustweave.DailyCacheStorage.Touch(path);
-                        _=new BD2Daily.Live.EvidenceAliases(saved.Names.Select(p=>new BD2Daily.Live.ClientAlias{Original=p.Key,Current=p.Value}));
-                        File.WriteAllText(reportPath,JsonSerializer.Serialize(saved.Report,new JsonSerializerOptions{WriteIndented=true}));return saved.Names;
-                    }
-                }
+        string dataRoot=string.IsNullOrWhiteSpace(dataRootOverride)?BD2Daily.DailyIdentity.DataRoot:dataRootOverride;
+        using var storage=Dustweave.DailyCacheStorage.Lease(dataRoot);
+        string directory=Dustweave.DailyCacheStorage.Area(dataRoot,"live/binding-cache"),path=Path.Combine(directory,key+".json");
+        if(TryReadCachedNames(path,key,reportPath,touch:true) is { } hit)return hit;
+        // Isolated plugin probes can read verified content-keyed entries from
+        // the host's binding cache without ever writing to or touching host storage.
+        string? readonlyDirectory=readOnlyCacheDirectory??Environment.GetEnvironmentVariable(Dustweave.DailyPluginProbe.BindingCacheReadOnlyVariable);
+        if(!string.IsNullOrWhiteSpace(readonlyDirectory)&&Directory.Exists(readonlyDirectory))
+        {
+            try
+            {
+                Dustweave.DailyCacheStorage.NoLinks(readonlyDirectory);
+                if(TryReadCachedNames(Path.Combine(readonlyDirectory,key+".json"),key,reportPath,touch:false) is { } seeded)
+                    return seeded;
             }
-        }catch(Exception error) when(error is IOException or JsonException or InvalidOperationException){ /* Rebuild an incomplete cache. */ }
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException or ArgumentException){ /* Fall back to isolated resolution. */ }
+        }
         var names=ResolveNames(managed,contract,reportPath,context);
         var report=JsonSerializer.Deserialize<BindingReport>(File.ReadAllText(reportPath))!;
         string payload=JsonSerializer.Serialize(new NamePayload(names,report));

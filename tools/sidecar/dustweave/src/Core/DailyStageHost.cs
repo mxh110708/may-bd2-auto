@@ -195,19 +195,27 @@ public sealed class DailyStageHost : IDailyStageHost, IDailyStageProgressHost, I
         }
         finally { serial.Release(); }
     }
-    internal static bool IsActiveUnresolved(JsonObject row, string? ownedStage = null)
+    public static bool IsStageLocalFieldPickup(JsonObject row) =>
+        B(row["recover_in_stage"]) && S(row["role"]) is DailyPots.Role or "mainline.pickup";
+    public static bool IsActiveUnresolved(JsonObject row, string? ownedStage = null)
     {
         var stages = row["stages"] as JsonArray;
         if (stages == null || stages.Count == 0) return true;
         if (stages.Any(s => S(s) == "*")) return true;
         if (ownedStage != null && stages.Any(s => S(s) == ownedStage)) return false;
         if (stages.All(s => DailyStageCatalog.IsRetiredOrSuperseded(S(s)))) return false;
-        if (B(row["recover_in_stage"])) return true;
+        // Zero-cost field pickups (pots.pickup / mainline.pickup) reconcile inside
+        // their owning field stage via live server/map re-observation; they neither
+        // own a live popup/battle screen nor spend currency/potions, so they must not
+        // lock out unrelated stages (tactics, talent_potions, mail, mirror).
+        if (IsStageLocalFieldPickup(row)) return false;
+        bool screenOwning = B(row["recover_in_stage"]) && S(row["role"]) != "dispatch.start";
+        if (screenOwning) return true;
         if (row["same_cycle"] is JsonValue sc && sc.TryGetValue<bool>(out bool sameCycle) && !sameCycle)
             return false;
         return true;
     }
-    internal static bool HasActiveUnresolved(JsonObject reconciled, string? ownedStage = null) =>
+    public static bool HasActiveUnresolved(JsonObject reconciled, string? ownedStage = null) =>
         reconciled["unresolved"] is JsonArray unresolved && unresolved.OfType<JsonObject>().Any(row => IsActiveUnresolved(row, ownedStage));
     public async Task<JsonObject> CollectOpeningMailAsync()
     {

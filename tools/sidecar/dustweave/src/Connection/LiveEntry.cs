@@ -16,6 +16,37 @@ namespace Dustweave.Connection;
 public static class LiveEntry
 {
  public static string Fingerprint=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(typeof(LiveEntry).Module.ModuleVersionId.ToString()+"|plugin-v2|"+DailyPlugin.Current.Fingerprint)));
+ public static bool IsFreshFrame(Frame? frame,int processId,long startTicks,long nowTicks)=>
+  frame!=null&&frame.ProcessId==processId&&frame.ProcessStartTicks==startTicks&&frame.AtUtcTicks>nowTicks-TimeSpan.FromSeconds(3).Ticks;
+ public static async Task<Frame?> WaitForReadyFrameAsync(
+  string? fingerprint,
+  string expectedFingerprint,
+  Func<Frame?> readFrame,
+  Func<bool> isRunning,
+  Func<long> utcNowTicks,
+  Func<int,CancellationToken,Task> delay,
+  int processId,
+  long startTicks,
+  CancellationToken cancellation,
+  int timeoutMs=5000,
+  int pollMs=80)
+ {
+  var frame=readFrame();
+  if(IsFreshFrame(frame,processId,startTicks,utcNowTicks()))return frame;
+  // An idle bridge enters dormancy and stops refreshing snapshot.json until a
+  // remote IPC read wakes it on the next Unity frame; a newly activated suite
+  // module also needs one frame to publish its first snapshot.
+  if(fingerprint!=expectedFingerprint)return frame;
+  long deadline=utcNowTicks()+TimeSpan.FromMilliseconds(timeoutMs).Ticks;
+  while(utcNowTicks()<deadline){
+   cancellation.ThrowIfCancellationRequested();
+   if(!isRunning())return frame;
+   await delay(pollMs,cancellation);
+   frame=readFrame();
+   if(IsFreshFrame(frame,processId,startTicks,utcNowTicks()))return frame;
+  }
+  return frame;
+ }
  public static async Task RunAsync(string[] args,bool configureConsole=true,Func<string[],Task>? invokeUtility=null,string evidenceSpec="daily-evidence-spec.json",CancellationToken cancellation=default)
  {
 cancellation.ThrowIfCancellationRequested();
@@ -33,8 +64,17 @@ try {
   // Explicit desktop Start only. Compilation/config generation do not send gameplay.
   var host=new DailyGameHost();var game=host.Find()??throw new Exception("Game not running");
   var pipe=BD2.LocalIpc.DesktopFiles.Connect(root,game.ProcessId,game.StartTicks);string? fingerprint=null;try{fingerprint=pipe.Fingerprint();}catch(IOException){}catch(TimeoutException){}
-  var frame=DailyJson.TryRead<Frame>(Path.Combine(root,"snapshot.json"));
   if(BD2.LocalIpc.DesktopFiles.Exists(Path.Combine(root,"command.json")))throw new Exception("Another operation is in flight");
+  var frame=await WaitForReadyFrameAsync(
+   fingerprint,
+   Fingerprint,
+   ()=>DailyJson.TryRead<Frame>(Path.Combine(root,"snapshot.json")),
+   ()=>host.IsRunning(game),
+   ()=>DateTime.UtcNow.Ticks,
+   (ms,ct)=>Task.Delay(ms,ct),
+   game.ProcessId,
+   game.StartTicks,
+   cancellation);
   var managed=Path.Combine(Path.GetDirectoryName(game.Executable)!,"BrownDust II_Data","Managed");
   using var storage=DailyCacheStorage.Lease(DailyIdentity.DataRoot);
   string output=Path.Combine(DailyCacheStorage.Area(DailyIdentity.DataRoot,"live/prepared"),DailyIdentity.Version);Directory.CreateDirectory(output);
@@ -44,7 +84,7 @@ try {
    foreach(var arg in argv)start.ArgumentList.Add(arg);
    await DailyHelperLifetime.RunPreparationAsync(start,argv[0],Console.WriteLine,cancellation);
   }
-  bool fresh=frame!=null&&frame.ProcessId==game.ProcessId&&frame.ProcessStartTicks==game.StartTicks&&frame.AtUtcTicks>DateTime.UtcNow.AddSeconds(-3).Ticks;
+  bool fresh=IsFreshFrame(frame,game.ProcessId,game.StartTicks,DateTime.UtcNow.Ticks);
   if(!fresh||frame!.BridgeVersion!=LiveProtocol.BridgeVersion||fingerprint!=Fingerprint){
    if(DailySuite.Enabled)throw new InvalidOperationException("统一日常模块尚未就绪，请返回日常助手重新连接；不会单独替换组件。");
    await Invoke("prepare",managed,output);
@@ -189,7 +229,6 @@ try {
   foreach(var spec in specs)TapManifest.Generate(args[1],spec,Path.Combine(args[3],Path.GetFileName(spec)));
   File.WriteAllText(Path.Combine(args[3],"result.json"),JsonSerializer.Serialize(new{status="passed",count=specs.Length,realGameTouched=false}));return;
  }
- if(args.Length==3&&args[0]=="legacy-test"){LegacyGuardTest.Prepare(args[1],args[2]);return;}
  if(args.Length==1&&args[0]=="self-test"){SelfTest.Run();return;}
  if(args.Length==3&&(args[0]=="prepare"||args[0]=="generate-live-contract"||args[0]=="generate-plugin-contract")){
   var managed=Path.GetFullPath(args[1]);var output=Path.GetFullPath(args[2]);Directory.CreateDirectory(output);
@@ -234,7 +273,11 @@ try {
   var identity=new DailyGameHost().ReadSnapshot()??throw new Exception("Connect the daily observer first");
   if(identity.ProcessId!=game.ProcessId||identity.ProcessStartTicks!=game.StartTicks||identity.FrameUtcTicks<DateTime.UtcNow.AddSeconds(-3).Ticks)throw new Exception("Daily observer is stale");
   var pipe=BD2.LocalIpc.DesktopFiles.Connect(root,game.ProcessId,game.StartTicks);
-  try{if(pipe.Fingerprint()==Fingerprint&&LiveProtocol.Ready(DailyJson.TryRead<Frame>(Path.Combine(root,"snapshot.json")),game.ProcessId,game.StartTicks,DateTime.UtcNow.Ticks)){Console.WriteLine("Live bridge already attached");return;}}catch(IOException){}catch(TimeoutException){}
+  try{
+   string fp=pipe.Fingerprint();
+   var existing=await WaitForReadyFrameAsync(fp,Fingerprint,()=>DailyJson.TryRead<Frame>(Path.Combine(root,"snapshot.json")),()=>new DailyGameHost().IsRunning(game),()=>DateTime.UtcNow.Ticks,(ms,ct)=>Task.Delay(ms,ct),game.ProcessId,game.StartTicks,cancellation);
+   if(fp==Fingerprint&&LiveProtocol.Ready(existing,game.ProcessId,game.StartTicks,DateTime.UtcNow.Ticks)){Console.WriteLine("Live bridge already attached");return;}
+  }catch(IOException){}catch(TimeoutException){}
   var attempt=Path.Combine(root,$"attach-{game.ProcessId}-{game.StartTicks}.json");
   var payload=Path.GetFullPath(args[1]);var manifest=JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(payload)!,"bridge.json"))).RootElement;
   var bytes=File.ReadAllBytes(payload);if(Convert.ToHexString(SHA256.HashData(bytes))!=manifest.GetProperty("sha256").GetString())throw new Exception("Payload hash mismatch");

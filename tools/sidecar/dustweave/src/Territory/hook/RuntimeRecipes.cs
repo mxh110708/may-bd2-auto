@@ -7,11 +7,12 @@ namespace BD2Territory.Runtime
 {
  internal sealed partial class RuntimeEngine
  {
-  private long lastCatalog;private RecipeOption[] recipes=new RecipeOption[0],seedOptions=new RecipeOption[0];
+  private long lastCatalog,lastIdleCrops;private int lastIdleRecipeId=-1,lastIdleFixedSeedId=-1;private RecipeOption[] recipes=new RecipeOption[0],seedOptions=new RecipeOption[0];private CropStock[] idleCrops=new CropStock[0];
   private void ReadCatalog(TerritorySnapshot s,TerritoryControl c,long now)
   {
    if(!s.Ready)return;
-   if(now-lastCatalog>TimeSpan.FromSeconds(3).Ticks)
+   bool active=c.Valid(DateTime.UtcNow.Ticks,pid);
+   if(now-lastCatalog>TimeSpan.FromSeconds(active?3:5).Ticks)
    {
     lastCatalog=now;var result=new List<RecipeOption>();
     foreach(var id in (IEnumerable<int>)B.Invoke("Tables.CookIds"))
@@ -35,7 +36,16 @@ namespace BD2Territory.Runtime
     seedOptions=seedResult.ToArray();
    }
    s.Recipes=recipes;s.Seeds=seedOptions;
-   if(!c.Valid(DateTime.UtcNow.Ticks,pid)){s.ActiveRecipeId=c.RecipeId;s.ActiveFixedSeedId=c.FixedCrop?c.FixedSeedId:0;try{s.Crops=c.FixedCrop&&c.FixedSeedId<=0?new CropStock[0]:ReadPlantingCrops(c.RecipeId,s.ActiveFixedSeedId);}catch{s.Crops=new CropStock[0];}}
+   if(!active)
+   {
+    s.ActiveRecipeId=c.RecipeId;s.ActiveFixedSeedId=c.FixedCrop?c.FixedSeedId:0;
+    if(lastIdleRecipeId!=c.RecipeId||lastIdleFixedSeedId!=s.ActiveFixedSeedId||now-lastIdleCrops>=TimeSpan.FromSeconds(2).Ticks)
+    {
+     lastIdleRecipeId=c.RecipeId;lastIdleFixedSeedId=s.ActiveFixedSeedId;lastIdleCrops=now;
+     try{idleCrops=c.FixedCrop&&c.FixedSeedId<=0?new CropStock[0]:ReadPlantingCrops(c.RecipeId,s.ActiveFixedSeedId);}catch{idleCrops=new CropStock[0];}
+    }
+    s.Crops=idleCrops;
+   }
   }
  }
 }

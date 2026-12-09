@@ -44,6 +44,7 @@ namespace BD2Territory.Runtime
   private long LookupSubmittedMono(string token)=>!string.IsNullOrEmpty(token)&&submittedMono.TryGetValue(token,out var at)?at:0;
   private string[] batchFields=new string[0];private bool ownsMove,ownsTool;private int farmStage;private long spent;private CropStock[] crops=new CropStock[0];
   private string[] fundingFields=new string[0];private int fundingSeed,fundingPrice;
+  private byte[] lastControlBytes;private bool controlReadOnce,wasIdle;
   internal void Start()
   {
    if(timer!=null)return;B.ValidateCompiledClient();B.Validate();network.Start();current=this;
@@ -63,20 +64,34 @@ namespace BD2Territory.Runtime
   private void IO()
   {
    if(Interlocked.Exchange(ref ioBusy,1)!=0)return;
-   try{if(stopped)return;var path=Path.Combine(LocalStorage.DataRoot,"control.json");try{var bytes=BD2.LocalIpc.RuntimeFiles.Read(path);if(bytes!=null&&bytes.Length>0){if(bytes.Length>16000)throw new IOException("控制文件过大");using(var f=new MemoryStream(bytes))control=(TerritoryControl)LocalStorage.Serializer(typeof(TerritoryControl)).ReadObject(f);}}catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Runtime.Serialization.SerializationException){}
+   try{if(stopped)return;var path=Path.Combine(LocalStorage.DataRoot,"control.json");try{var bytes=BD2.LocalIpc.RuntimeFiles.Read(path);if(!controlReadOnce||!ReferenceEquals(bytes,lastControlBytes)){controlReadOnce=true;lastControlBytes=bytes;if(bytes!=null&&bytes.Length>0){if(bytes.Length>16000)throw new IOException("控制文件过大");using(var f=new MemoryStream(bytes))control=(TerritoryControl)LocalStorage.Serializer(typeof(TerritoryControl)).ReadObject(f);}}}catch(IOException){controlReadOnce=false;}catch(UnauthorizedAccessException){controlReadOnce=false;}catch(System.Runtime.Serialization.SerializationException){}
     LocalStorage.WriteJsonAtomically(Path.Combine(LocalStorage.DataRoot,"latest.json"),latest);Loader.WriteStatus("active","");
    }catch(Exception e){LocalStorage.Log("io "+e.Message);}finally{Interlocked.Exchange(ref ioBusy,0);}
   }
   private void Tick()
   {
-   if(stopped)return;long now=TerritoryClock.NowTicks(),utcNow=DateTime.UtcNow.Ticks;if(now-lastTick<TimeSpan.FromMilliseconds(100).Ticks)return;lastTick=now;
+   if(stopped)return;long now=TerritoryClock.NowTicks(),utcNow=DateTime.UtcNow.Ticks;
+   var c=control??new TerritoryControl();
+   bool activeControl=c.Valid(utcNow,pid);
+   bool idle=!activeControl&&!handoffRequested&&!CookingBusy()&&!SalesBusy()&&!network.Waiting&&farmStage==0&&!LayoutBusy()&&!popupProgress.Pending;
+   if(wasIdle&&!idle)lastScan=0;
+   wasIdle=idle;
+   long tickInterval=TimeSpan.FromMilliseconds(idle?500:100).Ticks;
+   if(now-lastTick<tickInterval)return;lastTick=now;
    var s=new TerritorySnapshot{ProcessId=pid,CapturedUtcTicks=utcNow,Scene=SceneManager.GetActiveScene().name};
    try
    {
-    if(now-lastScan>=TimeSpan.FromMilliseconds(popupProgress.Pending||farmStage>0?100:1000).Ticks)
+    long scanInterval=TimeSpan.FromMilliseconds(popupProgress.Pending||farmStage>0?100:idle?2000:1000).Ticks;
+    if(now-lastScan>=scanInterval)
     {
-     RefreshTerrainInteractives();
-     lastScan=now;surfaces=UnityEngine.Object.FindObjectsOfType<UIBase>().Where(B.Active).ToArray();farms=UnityEngine.Object.FindObjectsOfType<LifeFarmFieldObject>().Where(B.Active).ToArray();nodes=UnityEngine.Object.FindObjectsOfType<LifeGatheringObject>().Where(B.Active).ToArray();
+     lastScan=now;surfaces=UnityEngine.Object.FindObjectsOfType<UIBase>().Where(B.Active).ToArray();
+     bool inTerritoryUi=surfaces.Any(v=>v is AvatarLifeGameFieldDefaultUI||v is AvatarLifeHousingEditUI||v is AvatarLifeLevelUpPopupUI||v is AvatarLifeNewItemPopupUI);
+     if(!idle||inTerritoryUi)
+     {
+      RefreshTerrainInteractives();
+      farms=UnityEngine.Object.FindObjectsOfType<LifeFarmFieldObject>().Where(B.Active).ToArray();nodes=UnityEngine.Object.FindObjectsOfType<LifeGatheringObject>().Where(B.Active).ToArray();
+     }
+     else{farms=new LifeFarmFieldObject[0];nodes=new LifeGatheringObject[0];}
     }
     var field=B.Read("Field.Instance",null);player=field==null?null:B.Read("Field.Player",field) as PlayerController;move=player==null?null:B.Read("Player.Move",player) as PlayerMoveController;
     var ctx=field==null?null:B.Read("Field.Context",field);
@@ -84,18 +99,21 @@ namespace BD2Territory.Runtime
     else{ResolveTickBase(ctx.GetType());tool=toolTickBaseMethod.Invoke(ctx,null) as LifePlayerToolEquipmentController;terrainController=chunkTickBaseMethod.Invoke(ctx,null) as FieldEvent.Life.LifeChunkController;}
     s.Ready=player!=null&&move!=null&&tool!=null&&surfaces.Any(v=>v is AvatarLifeGameFieldDefaultUI||v is AvatarLifeHousingEditUI||v is AvatarLifeLevelUpPopupUI||v is AvatarLifeNewItemPopupUI);
     if(farmScene!=s.Scene){workCycle.Reset();farmScene=s.Scene;cachedNavFrame=null;gatheringStands.Clear();emptyProgress.Clear();network.ClearEvidence();failures.Clear();skip.Clear();plantingUiRecovery.Reset();ResetLocalRecovery();ResetLayoutSceneState();}
-    network.Reconcile(now);RefreshWorld(now);SettleReceipt();SettleCooking();SettleSales();s.SoldItems=sales==null?0:sales.ConfirmedItems;s.SaleCurrency=sales==null?0:sales.ConfirmedCurrency;s.SalesState=sales==null?"":sales.State;s.Cooked=cooking==null?0:cooking.ConfirmedTotal;s.CookingState=cooking==null?"":cooking.State;
-    var c=control??new TerritoryControl();s.OwnerId=c.OwnerId;s.Saffron=saffronOwner==c.OwnerId?saffron:new SaffronStatus();
+    network.Reconcile(now);if(!idle||s.Ready)RefreshWorld(now);SettleReceipt();SettleCooking();SettleSales();s.SoldItems=sales==null?0:sales.ConfirmedItems;s.SaleCurrency=sales==null?0:sales.ConfirmedCurrency;s.SalesState=sales==null?"":sales.State;s.Cooked=cooking==null?0:cooking.ConfirmedTotal;s.CookingState=cooking==null?"":cooking.State;
+    s.OwnerId=c.OwnerId;s.Saffron=saffronOwner==c.OwnerId?saffron:new SaffronStatus();
     if(c.SaffronDaily&&BD2.LocalIpc.Build.Group!="daily")throw new InvalidOperationException("藏红花环节需要日常队列连接");
     if(c.SaffronDaily){c.Logging=true;c.Mining=true;c.Farming=true;c.Cooking=c.SaffronProcessing;c.RecipeId=SaffronCycle.Recipe;c.FixedCrop=true;c.FixedSeedId=saffronOwner==c.OwnerId&&(saffron.State=="potatoes"||saffron.State=="drain")?SaffronCycle.Potato:SaffronCycle.Seed;}
     minimumTreeStage=c.MinimumTreeStage;
-    s.MaxTreeStage=nodes.Where(n=>B.Active(n)&&Kind(n)==1).Select(n=>Convert.ToInt32(B.Read("Gather.FinalStage",n))).DefaultIfEmpty(0).Max();
-    s.Trees=nodes.Count(n=>Harvestable(n)&&Kind(n)==1);s.Ores=nodes.Count(n=>Harvestable(n)&&Kind(n)==2);s.Mature=nodes.Count(n=>Harvestable(n)&&Kind(n)==3);s.RetryTargets=nodes.Count(n=>Harvestable(n)&&failures.TryGetValue(ResourceKey(n),out var retry)&&retry.Failures>0);
+    if(nodes.Length>0)
+    {
+     s.MaxTreeStage=nodes.Where(n=>B.Active(n)&&Kind(n)==1).Select(n=>Convert.ToInt32(B.Read("Gather.FinalStage",n))).DefaultIfEmpty(0).Max();
+     s.Trees=nodes.Count(n=>Harvestable(n)&&Kind(n)==1);s.Ores=nodes.Count(n=>Harvestable(n)&&Kind(n)==2);s.Mature=nodes.Count(n=>Harvestable(n)&&Kind(n)==3);s.RetryTargets=nodes.Count(n=>Harvestable(n)&&failures.TryGetValue(ResourceKey(n),out var retry)&&retry.Failures>0);
+    }
     s.GatherReplies=network.GatherReplies;s.ReceivedItems=network.ReceivedItems;s.Network=network.Last;s.Spent=spent;
     ReadCatalog(s,c,now);
     if(LayoutTick(s,c,now)){Publish(s);return;}
     if(handoffRequested){StopMove();s.Reason="等待当前操作结算后交接组件";Publish(s);return;}
-    if(!c.Valid(utcNow,pid)){Release();s.Reason="自动领地已停止";Publish(s);return;}
+    if(!activeControl){Release();s.Reason="自动领地已停止";Publish(s);return;}
     if(owner!=c.OwnerId){Release();owner=c.OwnerId;fault="";network.ClearError();spent=0;account="";progress=null;cooking=null;sales=null;}
     if(fault.Length>0&&!network.RecoveryNeeded&&(progress==null||string.IsNullOrEmpty(progress.PendingToken))&&!CookingBusy()){Release();s.Error=fault;s.Reason="已暂停："+fault;Publish(s);return;}
     if(!s.Ready){Release();s.Reason="请进入可走动的 Fantasia Territory 领地";Publish(s);return;}

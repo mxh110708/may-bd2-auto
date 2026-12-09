@@ -16,15 +16,36 @@ namespace BD2Daily.Runtime {
   private Harmony harmony;private MethodBase info,response;private DailySnapshot snapshot;
   private GuildReceipt receipt;private GuildCommand command;private string failure="";
   private bool popupClicked,backClicked,observedGuild;private long responseAt;private string lastDecision="";
+  internal bool RecentActivity(long nowTicks){return HandoffBusy||(responseAt>0&&nowTicks-responseAt<TimeSpan.FromSeconds(5).Ticks);}
   private sealed class Response {internal GuildInfoResponse Data;internal int Error;internal bool Accepted;internal Action Callback;}
+  private static readonly string[] SupportedCapabilities=new[]{"account.identity","guild.observe","guild.single"};
+  private static FieldInfo callbackField;
   private readonly Dictionary<string,MethodInfo> methods=new Dictionary<string,MethodInfo>(StringComparer.Ordinal);
   private readonly Dictionary<string,FieldInfo> fields=new Dictionary<string,FieldInfo>(StringComparer.Ordinal);
   private readonly object[] oneArg=new object[1];
+  private readonly HashSet<string> activeUiNames=new HashSet<string>(StringComparer.Ordinal);
+  private readonly List<string> foreignList=new List<string>(8);
+  private long cachedGuildId,cachedMemberOwner;
+  private string cachedGuildKey="",cachedMemberAccount="",cachedMemberPlayerKey="",cachedServer="",cachedServerKey="";
   private MethodInfo Method(string role){MethodInfo m;if(!methods.TryGetValue(role,out m))methods[role]=m=(MethodInfo)GuildBindings.Get(role);return m;}
   private FieldInfo FieldInfo(string role){FieldInfo f;if(!fields.TryGetValue(role,out f))fields[role]=f=(FieldInfo)GuildBindings.Get(role);return f;}
   private object Read(string role,object instance=null){return Method(role).Invoke(instance,null);}
   private object Field(string role,object instance){return FieldInfo(role).GetValue(instance);}
-  private static object StaticField(string role,object instance){return ((FieldInfo)GuildBindings.Get(role)).GetValue(instance);}
+  private static object StaticField(string role,object instance){var f=callbackField;if(f==null)callbackField=f=(FieldInfo)GuildBindings.Get(role);return f.GetValue(instance);}
+  private string CachedPlayerKey(string accountKey,long ownerIndex){
+   if(ownerIndex>0&&ownerIndex==cachedMemberOwner&&accountKey==cachedMemberAccount&&cachedMemberPlayerKey.Length>0)return cachedMemberPlayerKey;
+   var key=DailyIdentity.PlayerKey(accountKey,ownerIndex);
+   cachedMemberOwner=ownerIndex;cachedMemberAccount=accountKey;cachedMemberPlayerKey=key;
+   return key;
+  }
+  private string CachedGuildKey(long id){
+   if(id==cachedGuildId&&cachedGuildKey.Length>0)return cachedGuildKey;
+   cachedGuildId=id;cachedGuildKey=DailyIdentity.Hash("guild|"+id);return cachedGuildKey;
+  }
+  private string CachedServerKey(string server){
+   if(server==cachedServer&&cachedServerKey.Length>0)return cachedServerKey;
+   cachedServer=server;cachedServerKey=DailyIdentity.Hash("server|"+server);return cachedServerKey;
+  }
   internal void Start(){
    if(!GuildBindings.Supported){failure="本机公会接口未匹配，账号识别仍可使用";return;}
    try{info=(MethodBase)GuildBindings.Get("Guild.Info");response=(MethodBase)GuildBindings.Get("Guild.Response");
@@ -40,37 +61,44 @@ namespace BD2Daily.Runtime {
    if(snapshot==null||snapshot.State!="identified"||snapshot.Scene=="ReGame"||(snapshot.Startup!=null&&snapshot.Startup.Visible)){g.Supported=false;g.BlockReason="等待游戏数据与角色加载完成，公会观察已暂停";return g;}
    try{
     var member=(GuildMemberDBInfo)Read("Guild.Member");var guild=(GuildBaseDBInfo)Read("Guild.Base");
-    g.InGuild=member!=null&&member.Id>0&&guild!=null&&guild.Id==member.Id&&snapshot!=null&&DailyIdentity.PlayerKey(snapshot.AccountKey,member.OwnerIndex)==snapshot.PlayerKey;
-    if(g.InGuild){g.GuildKey=DailyIdentity.Hash("guild|"+member.Id);g.GuildName=guild.Name??"";}
-    var network=Read("Services.Network");var server=(string)Read("Network.Server",network);if(!string.IsNullOrEmpty(server))g.ServerKey=DailyIdentity.Hash("server|"+server);
+    g.InGuild=member!=null&&member.Id>0&&guild!=null&&guild.Id==member.Id&&snapshot!=null&&CachedPlayerKey(snapshot.AccountKey,member.OwnerIndex)==snapshot.PlayerKey;
+    if(g.InGuild){g.GuildKey=CachedGuildKey(member.Id);g.GuildName=guild.Name??"";}
+    var network=Read("Services.Network");var server=(string)Read("Network.Server",network);if(!string.IsNullOrEmpty(server))g.ServerKey=CachedServerKey(server);
     var timer=(gamfs.Thread.TimerManager)Read("Services.Timer");g.ServerTicks=timer.Now().Ticks;g.ResetTicks=timer.GetDailyResetTime().Ticks;g.CycleKey=g.ResetTicks.ToString(System.Globalization.CultureInfo.InvariantCulture);
     // Scene loading suspends UI/actions, not the already identified server clock.
     if(snapshot.Loading){g.BlockReason="等待游戏加载完成";return g;}
     if(!includeSurfaces)return g;
-    var app=(AppManager)Read("Services.App");var uis=activeUis??Uis();g.ActiveUis=uis.Select(u=>u.GetType().Name).Distinct().OrderBy(n=>n).ToArray();
-    MenuUI menu=null;bool guildVisible=false,anyAttendance=false,attendancePopup=false;var foreignList=new List<string>();
+    var app=(AppManager)Read("Services.App");var uis=activeUis??Uis();
+    activeUiNames.Clear();foreignList.Clear();
+    MenuUI menu=null;bool guildVisible=false,anyAttendance=false,attendancePopup=false,hasBattleOrLogin=false;
     var popupField=FieldInfo("UI.Popup");var isHud=Method("UI.IsHud");
     for(int i=0;i<uis.Length;i++){
      var u=uis[i];
+     var typeName=u.GetType().Name;
+     if(activeUiNames.Add(typeName)&&(typeName.IndexOf("Battle",StringComparison.Ordinal)>=0||typeName.IndexOf("Login",StringComparison.Ordinal)>=0))hasBattleOrLogin=true;
      if(u is MenuUI){if(menu==null)menu=(MenuUI)u;continue;}
      if(u is GuildUI){guildVisible=true;continue;}
      if(u is GuildJoinAttendancePopupUI){anyAttendance=true;if(!attendancePopup&&((GameObject)Field("Popup.Attendance",u)).activeInHierarchy)attendancePopup=true;continue;}
-     if((bool)popupField.GetValue(u)){oneArg[0]=u;if(!(bool)isHud.Invoke(null,oneArg))foreignList.Add(u.GetType().Name);}
+     if((bool)popupField.GetValue(u)){oneArg[0]=u;if(!(bool)isHud.Invoke(null,oneArg))foreignList.Add(typeName);}
     }
     oneArg[0]=null;
+    var namesArray=new string[activeUiNames.Count];
+    activeUiNames.CopyTo(namesArray);
+    Array.Sort(namesArray,StringComparer.Ordinal);
+    g.ActiveUis=namesArray;
     var button=menu==null?null:(GameObject)Field("Menu.Guild",menu);
     g.MenuVisible=button!=null&&button.activeInHierarchy;
     g.GuildVisible=guildVisible;
     g.AttendancePopup=attendancePopup;
     if(app.IsActiveUILoading())g.BlockReason="等待游戏加载完成";
     else if(foreignList.Count>0)g.BlockReason="请先处理游戏弹窗："+string.Join("、",foreignList.ToArray());
-    else if(g.ActiveUis.Any(n=>n.Contains("Battle")||n.Contains("Login")))g.BlockReason="请先回到游戏主菜单";
+    else if(hasBattleOrLogin)g.BlockReason="请先回到游戏主菜单";
     else if(anyAttendance&&!g.AttendancePopup)g.BlockReason="入会弹窗需要手动处理";
    }catch(Exception e){g.Supported=false;g.Error=e.GetBaseException().GetType().Name+": "+e.GetBaseException().Message;}
    if(failure.Length>0)g.BlockReason=failure;return g;
   }
   internal void Tick(DailySnapshot s,bool allowActions=true,UIBase[] activeUis=null){
-   snapshot=s;s.Guild=Observe(allowActions,activeUis);history.Enqueue(s);while(history.Count>10)history.Dequeue();if(s.Guild.Supported)s.Capabilities=new[]{"account.identity","guild.observe","guild.single"};
+   snapshot=s;s.Guild=Observe(allowActions,activeUis);history.Enqueue(s);while(history.Count>10)history.Dequeue();if(s.Guild.Supported)s.Capabilities=SupportedCapabilities;
    if(!s.Guild.Supported||!allowActions)return;
    try{
     lock(responses){while(responses.Count>0)ApplyResponse(responses.Dequeue());}

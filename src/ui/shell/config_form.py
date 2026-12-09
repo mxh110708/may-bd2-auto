@@ -228,7 +228,7 @@ class ConfigForm(QWidget):
             toggle.toggled.connect(lambda checked, k=key: self._set(k, bool(checked)))
             return toggle, lambda: toggle.set_checked_quietly(bool(self.task.config.get(key)))
         bounded = "min" in the_type and "max" in the_type
-        if isinstance(value, (int, float)) and bounded:
+        if isinstance(value, (int, float)) and bounded and kind != "stepper":
             # A number with both ends known: a slider with the number shown
             # (Leo 2026-11-09 「数字类可以用 SLIDER 加显示数字」).
             is_float = isinstance(value, float)
@@ -249,6 +249,7 @@ class ConfigForm(QWidget):
         if isinstance(value, int):
             spin = Stepper(self)  # no ends known: − number +
             spin.setRange(int(the_type.get("min", -999999)), int(the_type.get("max", 999999)))
+            spin.setSingleStep(int(the_type.get("step", 1)))
             spin.setValue(int(value))
             spin.valueChanged.connect(lambda v, k=key: self._set(k, int(v)))
             return spin, lambda: self._quiet(

@@ -82,12 +82,33 @@ public sealed class DailyMiniGameChannel
         }
         await w.Observe();
     }
+    /// <summary>Retires the active *-daily submodule back to the resident daily engine without restarting daily.</summary>
+    public static async Task RetireAsync(DailyWorkflow w)
+    {
+        if (!DailySuite.Enabled) return;
+        try
+        {
+            var host = new DailyGameHost(w.Root);
+            var game = host.Find();
+            if (game == null) return;
+            var status = DailySuite.Read(w.Root, game);
+            if (status == null || !status.Tool.EndsWith("-daily", StringComparison.Ordinal)) return;
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await DailySuite.ActivateAsync(host, w.Root, "daily", _ => { }, cancel.Token);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or InvalidOperationException or DailyGameExitedException)
+        {
+            w.Driver.Diagnostics.Event("minigame_retire_warn", O(("reason", ex.Message)));
+        }
+    }
 }
 public static class DailyWeeklyFishing
 {
+    public const string BagFullSkipReason = "weekly_fishing_bag_full";
     public static bool Active(JsonObject c, long now) => B(c["Enabled"]) && S(c["OwnerId"]).Length > 0 && N(c["UntilUtcTicks"]) > now && N(c["UntilUtcTicks"]) <= now + 150_000_000;
     public static bool Fresh(JsonObject s, int pid, long now) => N(s["ProcessId"]) == pid && now - N(s["CapturedUtcTicks"]) is >= -20_000_000 and <= 30_000_000;
     public static JsonObject Command(string owner, int pid, long ticks) => O(("OwnerId", owner), ("ProcessId", pid), ("Enabled", true), ("UntilUtcTicks", ticks + 30_000_000), ("NextCastMilliseconds", 1000), ("CastGauge", .9), ("PreferWeak", true), ("AutoApproach", true), ("AutoSell", false), ("AutoBait", false), ("AutoMapRenewal", false));
+    private static bool IsIdle(JsonObject state) => S(state["State"]) == "None" && !new[] { "ResultPopup", "LevelPopup", "NetworkPending", "Busy", "MapTravelBusy", "CastRunning" }.Any(k => B(state[k]));
     private static Task<JsonObject> Mission(DailyWorkflow w) => DailyWeeklyMission.Read(w, DailyWeeklyMission.Fishing);
     public static async Task Enter(DailyWorkflow w)
     {
@@ -99,25 +120,70 @@ public static class DailyWeeklyFishing
         await w.Step(O(("ui", "AvatarFishingWorldMapUI"), ("field", "$pointer/Parent/Object- Right/UIParent/ButtonObject/Button - Move"), ("expect", "FishingGameFieldDefaultUI"), ("timeout", 45)));
         await DailyTravel.Ready(w, "FishingGameFieldDefaultUI");
     }
+    internal static async Task LeaveAsync(DailyWorkflow w)
+    {
+        if (await w.Has("AvatarFishingMessagePopupUI"))
+            await w.Step(O(("ui", "AvatarFishingMessagePopupUI"), ("field", "_objBtnConfirm"), ("expect", "AvatarFishingHarborUI"), ("timeout", 45)));
+        else if (await w.Has("FishingGameFieldDefaultUI"))
+        {
+            await w.Step("FishingGameFieldDefaultUI", "_objBackButton", expect: "AvatarFishingMessagePopupUI");
+            await w.Step(O(("ui", "AvatarFishingMessagePopupUI"), ("field", "_objBtnConfirm"), ("expect", "AvatarFishingHarborUI"), ("timeout", 45)));
+        }
+        if (await w.Has("AvatarFishingWorldMapUI"))
+            await w.Step("AvatarFishingWorldMapUI", "_objBackButton", absent: "AvatarFishingWorldMapUI");
+        if (await w.Has("AvatarFishingHarborUI"))
+            await w.Step("AvatarFishingHarborUI", "_objHomeMenuButton", expect: "MenuUI");
+    }
+    private static async Task ReleaseControlAsync(DailyWorkflow w, Func<string, JsonObject> read, Action<string, JsonNode> write, JsonObject command, string owner)
+    {
+        var current = read("control.json");
+        if (S(current["OwnerId"]) == owner || !Active(current, w.Driver.UtcTicks))
+        {
+            command["Enabled"] = false;
+            command["UntilUtcTicks"] = 0;
+            write("control.json", command);
+        }
+        double end = w.Time + 3;
+        while (B(read("latest.json")["Enabled"]))
+        {
+            await w.Observe();
+            Require(w.Time < end, "钓鱼控制器尚未释放输入");
+            await w.Delay(100);
+        }
+    }
     public static async Task<JsonObject> Run(DailyWorkflow w)
     {
         await w.Refresh();
         var before = await Mission(w);
         if (B(before["complete"]))
+        {
+            await LeaveAsync(w);
             return DailyWeeklyMission.Skipped("weekly_fishing_complete", before);
+        }
         var channel = new DailyMiniGameChannel("BD2Fishing", w.Context["actor"]!.AsArray().DeepClone().AsArray());
         var old = channel.Read("control.json");
         Require(!Active(old, w.Driver.UtcTicks), "另一钓鱼控制器正在运行，未接管");
         await DailyMiniGameChannel.Connect(w, "connect");
-        channel.Acquire();
-        await Enter(w);
+        try
+        {
+            channel.Acquire();
+            await Enter(w);
+            return await RunConnectedAsync(w, before, channel.Read, channel.Write);
+        }
+        finally
+        {
+            await DailyMiniGameChannel.RetireAsync(w);
+        }
+    }
+    internal static async Task<JsonObject> RunConnectedAsync(DailyWorkflow w, JsonObject before, Func<string, JsonObject> read, Action<string, JsonNode> write)
+    {
         int pid = I(w.Context["actor"]![0]);
         JsonObject state = new();
         double end = w.Time + 5;
         while (true)
         {
             await w.Observe();
-            state = channel.Read("latest.json");
+            state = read("latest.json");
             if (Fresh(state, pid, w.Driver.UtcTicks) && B(state["Ready"]))
                 break;
             Require(w.Time < end, "钓鱼心跳尚未就绪");
@@ -128,32 +194,63 @@ public static class DailyWeeklyFishing
         var command = Command(owner, pid, w.Driver.UtcTicks);
         var record = O(("id", owner), ("state", "running"), ("actor", w.Context["actor"]), ("started", w.Driver.UtcTicks), ("before", state), ("mission_before", before));
         DailyJson.Write(path, record);
+        bool controlTakenOver = false;
         try
         {
+            if (B(state["BagFull"]) && IsIdle(state))
+            {
+                await LeaveAsync(w);
+                record["state"] = "skipped";
+                record["reason"] = BagFullSkipReason;
+                record["after"] = state.DeepClone();
+                return O(("state", "skipped"), ("reason", BagFullSkipReason), ("id", owner), ("mission", before), ("runtime", state["Runtime"]));
+            }
             end = w.Time + 180;
             JsonObject? success = null;
             bool settled = false;
+            bool bagFullStopping = false;
             while (w.Time < end)
             {
                 await w.Observe();
-                var current = channel.Read("control.json");
-                Require(!Active(current, w.Driver.UtcTicks) || S(current["OwnerId"]) == owner, "钓鱼控制权改变");
-                state = channel.Read("latest.json");
+                var current = read("control.json");
+                controlTakenOver = Active(current, w.Driver.UtcTicks) && S(current["OwnerId"]) != owner;
+                Require(!controlTakenOver, "钓鱼控制权改变");
+                state = read("latest.json");
                 Require(Fresh(state, pid, w.Driver.UtcTicks), "钓鱼心跳已过期");
                 Require(S(state["Error"]) == "", S(state["Error"]));
-                Require(!B(state["BagFull"]), "鱼背包已满；周任务不会售卖已有鱼");
                 if (N(state["Catches"]) > baseline)
                 {
                     success ??= state.DeepClone().AsObject();
                     command["NextCastMilliseconds"] = 60000;
-                    if (S(state["State"]) == "None" && !new[] { "ResultPopup", "LevelPopup", "NetworkPending", "Busy", "MapTravelBusy", "CastRunning" }.Any(k => B(state[k])))
+                    if (IsIdle(state))
                     {
                         settled = true;
                         break;
                     }
                 }
-                command["UntilUtcTicks"] = w.Driver.UtcTicks + 30_000_000;
-                channel.Write("control.json", command);
+                else if (B(state["BagFull"]))
+                {
+                    bagFullStopping = true;
+                    command["Enabled"] = false;
+                    command["UntilUtcTicks"] = 0;
+                    write("control.json", command);
+                    if (IsIdle(state))
+                    {
+                        await ReleaseControlAsync(w, read, write, command, owner);
+                        await LeaveAsync(w);
+                        record["state"] = "skipped";
+                        record["reason"] = BagFullSkipReason;
+                        record["after"] = state.DeepClone();
+                        return O(("state", "skipped"), ("reason", BagFullSkipReason), ("id", owner), ("mission", before), ("runtime", state["Runtime"]));
+                    }
+                    await w.Delay(150);
+                    continue;
+                }
+                if (!bagFullStopping)
+                {
+                    command["UntilUtcTicks"] = w.Driver.UtcTicks + 30_000_000;
+                    write("control.json", command);
+                }
                 await w.Delay(150);
             }
             Require(settled, "周常钓鱼尚未结束，已停止后续抛竿");
@@ -163,23 +260,49 @@ public static class DailyWeeklyFishing
             record["after"] = state.DeepClone();
             record["catch"] = success!.DeepClone();
             record["mission_after"] = after.DeepClone();
-            command["Enabled"] = false;
-            command["UntilUtcTicks"] = 0;
-            channel.Write("control.json", command);
-            end = w.Time + 3;
-            while (B(channel.Read("latest.json")["Enabled"]))
-            {
-                await w.Observe();
-                Require(w.Time < end, "钓鱼控制器尚未释放输入");
-                await w.Delay(100);
-            }
-            await w.Step("FishingGameFieldDefaultUI", "_objBackButton", expect: "AvatarFishingMessagePopupUI");
-            await w.Step(O(("ui", "AvatarFishingMessagePopupUI"), ("field", "_objBtnConfirm"), ("expect", "AvatarFishingHarborUI"), ("timeout", 45)));
-            await w.Step("AvatarFishingHarborUI", "_objHomeMenuButton", expect: "MenuUI");
+            await ReleaseControlAsync(w, read, write, command, owner);
+            await LeaveAsync(w);
             return O(("state", "completed"), ("id", owner), ("catches", N(state["Catches"]) - baseline), ("mission", after), ("runtime", state["Runtime"]));
         }
-        catch (Exception e) { if (S(record["state"]) != "completed") record["state"] = "partial"; record["error"] = e.Message; throw; }
-        finally { try { if (S(channel.Read("control.json")["OwnerId"]) == owner) { command["Enabled"] = false; command["UntilUtcTicks"] = 0; channel.Write("control.json", command); } } catch (Exception e) { record["cleanup_error"] = e.Message; } record["finished"] = w.Driver.UtcTicks; DailyJson.Write(path, record); }
+        catch (Exception e)
+        {
+            if (S(record["state"]) is not ("completed" or "skipped")) record["state"] = "partial";
+            record["error"] = e.Message;
+            try
+            {
+                if (!controlTakenOver && S(read("control.json")["OwnerId"]) == owner)
+                {
+                    command["Enabled"] = false;
+                    command["UntilUtcTicks"] = 0;
+                    write("control.json", command);
+                }
+            }
+            catch (Exception ce) { record["cleanup_error"] = ce.Message; }
+            bool canLeave = !controlTakenOver && !w.StopRequested
+                && e is not StageHostException { Kind: "stopped" or "identity" or "pending" }
+                && (state.Count == 0 || IsIdle(state));
+            if (canLeave)
+            {
+                try { await LeaveAsync(w); }
+                catch (Exception le) { record["leave_error"] = le.Message; }
+            }
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                if (!controlTakenOver && S(read("control.json")["OwnerId"]) == owner)
+                {
+                    command["Enabled"] = false;
+                    command["UntilUtcTicks"] = 0;
+                    write("control.json", command);
+                }
+            }
+            catch (Exception e) { record["cleanup_error"] = e.Message; }
+            record["finished"] = w.Driver.UtcTicks;
+            DailyJson.Write(path, record);
+        }
     }
 }
 public static class DailyWeeklySichuan
@@ -264,6 +387,8 @@ public static class DailyWeeklySichuan
         // before the optional solver is compiled, without starting a game yet.
         await EnterLobby(w);
         await DailyMiniGameChannel.Connect(w, "connect-sichuan");
+        try
+        {
         var channel = new DailyMiniGameChannel("BD2Sichuan", w.Context["actor"]!.AsArray());
         channel.Acquire();
         // Preparation can span a UI transition or manual navigation.
@@ -357,5 +482,7 @@ public static class DailyWeeklySichuan
         }
         catch (Exception e) { if (S(record["state"]) != "completed") record["state"] = "partial"; record["error"] = e.Message; throw; }
         finally { try { if (S(channel.Read("sichuan~execution-lease.json")["OwnerId"]) == owner) { channel.Write("sichuan~execution-lease.json", O(("OwnerId", owner), ("UntilUtcTicks", 0), ("StopReason", "daily_finished"), ("IntervalMilliseconds", 1000))); channel.Text("sichuan~enabled-until.txt", "0"); } } catch (Exception e) { record["cleanup_error"] = e.Message; } record["finished"] = w.Driver.UtcTicks; DailyJson.Write(path, record); }
+        }
+        finally { await DailyMiniGameChannel.RetireAsync(w); }
     }
 }

@@ -27,7 +27,8 @@ namespace BD2Fishing.Runtime
         private volatile FishingSnapshot latest=new FishingSnapshot();
         private FishingGameFieldDefaultUI ui;private UIBase popup;private FishingSkillHoldItem ownedHold;
         private object mapManager;
-        private UIBase[] surfaces=new UIBase[0];private long lastScan,lastStatus;private string observedOwner="",lastAction="";
+        private UIBase[] surfaces=new UIBase[0];private long lastScan,lastStatus,lastIdleTick;private string observedOwner="",lastAction="";
+        private byte[] lastControlBytes;private bool controlReadOnce;private bool wasIdle;
         private string lastUiLayers="",lastMapTransition="";
         private long actionCount;private double previousX;private float previousTime;private int previousNeedle;
         private readonly int pid=System.Diagnostics.Process.GetCurrentProcess().Id;
@@ -59,10 +60,14 @@ namespace BD2Fishing.Runtime
                 try
                 {
                     var bytes=BD2.LocalIpc.RuntimeFiles.Read(file);
-                    if(bytes!=null&&bytes.Length>0)
-                    {if(bytes.Length>16000)throw new IOException("控制文件过大");using(var f=new MemoryStream(bytes))control=(FishingControl)LocalStorage.Serializer(typeof(FishingControl)).ReadObject(f);}
+                    if(!controlReadOnce||!ReferenceEquals(bytes,lastControlBytes))
+                    {
+                        controlReadOnce=true;lastControlBytes=bytes;
+                        if(bytes!=null&&bytes.Length>0)
+                        {if(bytes.Length>16000)throw new IOException("控制文件过大");using(var f=new MemoryStream(bytes))control=(FishingControl)LocalStorage.Serializer(typeof(FishingControl)).ReadObject(f);}
+                    }
                 }
-                catch(IOException){}catch(UnauthorizedAccessException){}catch(System.Runtime.Serialization.SerializationException){}
+                catch(IOException){controlReadOnce=false;}catch(UnauthorizedAccessException){controlReadOnce=false;}catch(System.Runtime.Serialization.SerializationException){}
                 var now=DateTime.UtcNow.Ticks;
                 if(now-lastStatus>TimeSpan.FromMilliseconds(250).Ticks)
                 {lastStatus=now;LocalStorage.WriteJsonAtomically(Path.Combine(LocalStorage.DataRoot,"latest.json"),latest);network.Flush();while(diagnostics.TryDequeue(out var entry))LocalStorage.Log(entry);Loader.WriteStatus("active","");}
@@ -76,23 +81,42 @@ namespace BD2Fishing.Runtime
             try
             {
                 var now=DateTime.UtcNow.Ticks;
-                if(now-lastScan>TimeSpan.FromMilliseconds(250).Ticks)
+                var c=control??new FishingControl();
+                bool activeControl=c.Valid(now,pid);
+                if(holdPhase)
+                {
+                    if((!activeControl&&ownedHold==null)||ui==null)return;
+                }
+                else if(!activeControl&&ownedHold==null)
+                {
+                    long idleInterval=TimeSpan.FromMilliseconds(ui!=null?200:250).Ticks;
+                    if(now-lastIdleTick<idleInterval)return;
+                    lastIdleTick=now;
+                    wasIdle=true;
+                }
+                else if(wasIdle)
+                {
+                    wasIdle=false;
+                    lastScan=0;
+                }
+                long scanInterval=TimeSpan.FromMilliseconds(activeControl?250:ui!=null?500:1000).Ticks;
+                if(now-lastScan>scanInterval)
                 {
                     lastScan=now;surfaces=UnityEngine.Object.FindObjectsOfType<UIBase>().Where(FishingBindings.Active).ToArray();
                     var next=surfaces.OfType<FishingGameFieldDefaultUI>().FirstOrDefault();
                     if(ui!=next){ReleaseHold();ui=next;consumed.Clear();previousNeedle=0;}
                 }
                 if(holdPhase && (ui==null || !ReferenceEquals(FishingBindings.Get(FishingBindings.Get(ui,"_skillCaster"),"_holdItem"),hold)))return;
-                var s=Read(now);var c=control??new FishingControl();
-                if(c.Valid(now,pid) && observedOwner!=c.OwnerId){observedOwner=c.OwnerId;network.AcknowledgeError();inventory.AcknowledgeError();bait.AcknowledgeError();}
+                var s=Read(now);
+                if(activeControl && observedOwner!=c.OwnerId){observedOwner=c.OwnerId;network.AcknowledgeError();inventory.AcknowledgeError();bait.AcknowledgeError();}
                 if(!holdPhase)network.Reconcile(now);
                 network.Fill(s);inventory.Fill(s,now,c);bait.Fill(ui,s,now);
-                if(!holdPhase&&c.Valid(now,pid)&&s.Ready&&s.State=="None"&&!s.ResultPopup&&!s.LevelPopup&&s.BlockReason.Length==0&&!s.Busy&&!s.MapTravelBusy
+                if(!holdPhase&&activeControl&&s.Ready&&s.State=="None"&&!s.ResultPopup&&!s.LevelPopup&&s.BlockReason.Length==0&&!s.Busy&&!s.MapTravelBusy
                     &&(inventory.NeedsRefresh(now)||bait.NeedsRefresh(now))){network.RefreshInventory(now);network.Reconcile(now);network.Fill(s);}
                 if(!holdPhase)navigation.Reconcile(s,c,now,policy.Fault.Length>0);
                 var action=policy.Next(s,c,now,holdPhase);
                 if(action!=FishingAction.None)Apply(action,s);
-                s.Enabled=c.Valid(now,pid) && policy.Fault.Length==0;
+                s.Enabled=activeControl && policy.Fault.Length==0;
                 if(holdPhase){s.MapRenewalStatus=policy.MapRenewalStatus;s.MapRenewals=policy.MapRenewals;}
                 s.ApproachStatus=navigation.Status;
                 s.OwnerId=c.OwnerId;s.Reason=action==FishingAction.ApproachWater&&navigation.Status.Length>0?navigation.Status:policy.Reason;s.LastAction=lastAction;s.ActionCount=actionCount;

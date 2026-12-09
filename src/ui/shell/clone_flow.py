@@ -1216,6 +1216,9 @@ def run_status() -> dict:
         "pid": _SESSION[0],
         "session": _SESSION[1],
         "visual": current is not None or report is not None,
+        "waiting_for_login": [
+            task.name for task in onetime if getattr(task, "_start_after_login", False)
+        ],
         "visual_pending": running_current is None and report is None and current is not None,
         "queued": [
             task.name for task in onetime if task is not running_current
@@ -1283,8 +1286,10 @@ def _apply_control() -> None:
         starting = _started_job.get("task")
         actions.stop(current if current in onetime else next((task for task in onetime if task.enabled), None))
         for task in onetime:
-            if task is not current and task.enabled:
+            if task is not current and (task.enabled or getattr(task, "_start_after_login", False)):
                 actions.stop(task)
+        if data.waiting_for_login():
+            actions.cancel_login_wait()
         if starting is not None and starting is not current and not starting.enabled:
             _cancelled_start.update(task=starting, until=time.time() + START_CHECK_SECONDS)
         return

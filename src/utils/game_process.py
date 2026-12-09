@@ -113,7 +113,17 @@ def close_game(wait: float = CLOSE_WAIT_SECONDS) -> bool:
         return found is not None
     import psutil
 
-    if not _press_alt_f4({process.pid for process in found}):
-        return False
-    _gone, alive = psutil.wait_procs(found, timeout=wait)
-    return not alive
+    pids = {process.pid for process in found}
+    from src.utils import game_sound
+
+    closed = False
+    try:
+        game_sound.before_close(pids)
+        if not _press_alt_f4(pids):
+            return False
+        _gone, alive = psutil.wait_procs(found, timeout=wait)
+        closed = not alive
+        return closed
+    finally:
+        if not closed:
+            game_sound.cancel_close(pids)

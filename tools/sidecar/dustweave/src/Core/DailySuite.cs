@@ -38,6 +38,15 @@ public static class DailySuite {
   var snapshot=await DailyGamePreparation.WaitForIdentityAsync(host,game,expectedIdentity,progress,cancel,root);
   var pipe=new PipeClient(Path.Combine(root,"suite"),game.ProcessId,game.StartTicks);
   var previous=Read(root,game);
+  if(previous?.State=="switching"){
+   var settleUntil=DateTime.UtcNow.AddSeconds(6);
+   while(previous?.State=="switching"&&DateTime.UtcNow<settleUntil){
+    cancel.ThrowIfCancellationRequested();
+    if(!host.IsRunning(game))throw new DailyGameExitedException();
+    await Task.Delay(150,cancel);
+    previous=Read(root,game);
+   }
+  }
   if(prepared is not null&&previous?.Available.Contains(id)==true&&!previous.Fingerprints.Contains(id+"|"+prepared.Fingerprint))
    throw new InvalidOperationException("功能组件与统一会话不一致，请返回日常助手。");
   if(previous?.Tool==id&&previous.State=="ready"&&previous.Owner==Owner&&previous.Account==snapshot.AccountKey&&previous.Player==snapshot.PlayerKey&&previous.At>=DateTime.UtcNow.AddSeconds(-5).Ticks)return;
@@ -85,6 +94,32 @@ public static class DailySuite {
    await Task.Delay(200,receiptToken);
   }
   throw new TimeoutException("统一会话没有确认功能已就绪；没有自动重试。");
+ }
+ public static async Task RetireToIdleAsync(IGameHost host,string root,CancellationToken cancel=default,string? expectedTool=null){
+  try{
+   if(!Enabled)return;
+   var game=host.Find();if(game==null)return;
+   var previous=Read(root,game);
+   if(previous==null||previous.State=="switching"||(string.IsNullOrEmpty(previous.Tool)&&previous.State is "idle" or "paused"))return;
+   if(expectedTool!=null&&previous.Tool!=expectedTool&&!(expectedTool=="daily"&&previous.Tool.EndsWith("-daily",StringComparison.Ordinal)))return;
+   string? ownerPidText=Environment.GetEnvironmentVariable("BD2_DAILY_OWNER_PID");
+   string? ownerStartText=Environment.GetEnvironmentVariable("BD2_DAILY_OWNER_START");
+   if(!int.TryParse(ownerPidText,out int ownerPid)||!long.TryParse(ownerStartText,out long ownerStart))return;
+   var pipe=new PipeClient(Path.Combine(root,"suite"),game.ProcessId,game.StartTicks);
+   pipe.Open(DailyHookCompiler.Fingerprint);
+   var command=new SuiteCommand{Id=Guid.NewGuid().ToString("N"),Tool="idle",Owner=Owner,ProcessId=game.ProcessId,StartTicks=game.StartTicks,Account=previous.Account,Player=previous.Player,Expires=DateTime.UtcNow.AddSeconds(20).Ticks,OwnerProcessId=ownerPid,OwnerStartTicks=ownerStart};
+   DailySuiteDiagnostics.Record(root,"retire-request",new{command.Id,previousTool=previous.Tool,expectedTool,command.Owner,command.ProcessId});
+   pipe.Write("command.json",JsonSerializer.SerializeToUtf8Bytes(command,Json));
+   var until=DateTime.UtcNow.AddSeconds(5);
+   while(DateTime.UtcNow<until){
+    if(cancel.IsCancellationRequested||!host.IsRunning(game))return;
+    var state=Read(root,game);
+    if(state==null||state.RejectedRequest==command.Id)return;
+    if(state.Request==command.Id&&(state.State is "idle" or "error" or "paused"))return;
+    if(string.IsNullOrEmpty(state.Tool)&&state.State is "idle" or "paused")return;
+    await Task.Delay(120,cancel);
+   }
+  }catch(Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException or InvalidOperationException or DailyGameExitedException){}
  }
  public static SuiteStatus? Read(string root,GameInstance game){
   var bytes=new PipeClient(Path.Combine(root,"suite"),game.ProcessId,game.StartTicks).Read("status.json");

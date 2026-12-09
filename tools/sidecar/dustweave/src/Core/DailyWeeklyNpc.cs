@@ -360,7 +360,9 @@ public sealed class DailyWeeklyNpc(DailyFieldRoute route, bool allowHunting)
                 if (!B(R(await route.Evidence(), "mainline.map", "HasCanOverwhelmMonster()")))
                     throw new DailyNpcUnavailable("服务器目标存在，但当前地图没有可压制对象");
                 var before = Array(Data.Active);
-                await route.Skill(3);
+                var suppressResult = await route.Skill(3);
+                if (S(suppressResult["reason"]) == "native_disabled")
+                    throw new DailyNpcUnavailable("当前账号没有可用压制天赋，保留该击杀周任务");
                 await route.FieldReady();
                 Data = await Query(pack);
                 if (JsonNode.DeepEquals(before, Array(Data.Active)))

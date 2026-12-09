@@ -78,6 +78,7 @@ namespace BD2Daily.Live {
    public BackupEntry[] Entries=new BackupEntry[0];
   }
   static InProcessBackup pendingBackup;
+  internal static bool HasPendingBackup { get { return pendingBackup!=null; } }
 
   static bool LocalDbLoaded(){
    try{return fieldLocalLoaded!=null&&(bool)fieldLocalLoaded.GetValue(null);}

@@ -8,20 +8,50 @@ namespace Dustweave.LastNight;
 // Character, costume and equipment Id values are native inventory Int64 IDs;
 // ConnectPotentialCostume is the game's Int32 costume table ID.
 public sealed record LastNightCharacter(long Id, long BaseGrowthPoints, int ConnectPotentialCostume);
-public sealed record LastNightCostume(long Id, long Character);
+public sealed record LastNightSwitchableMainOption(int GroupId, int CurrentOptionId, int AlternateOptionId);
+public sealed record LastNightMainOptionOverride(long Equipment, int GroupId, int OptionId);
+public sealed record LastNightMainOptionChange(long Equipment, int GroupId, int FromOptionId, int ToOptionId);
+public sealed record LastNightCostume(long Id, long Character)
+{
+    public bool IsDamageDealer { get; init; }
+    public int AttackType { get; init; }
+    public bool CanChangeAttackType { get; init; }
+}
 public sealed record LastNightEquipment(long Id, int Slot, long GrowthPoints, long[] AllowedCharacters)
 {
+    public LastNightSwitchableMainOption? SwitchableMainOption { get; init; }
     public bool Allows(long character) => AllowedCharacters.Length == 0 || AllowedCharacters.Contains(character);
 }
 public sealed record LastNightLoadout(long Character, int ConnectPotentialCostume, long[] Equipment);
 public sealed record LastNightPlan(long[] Fighters, LastNightLoadout[] Loadouts)
 {
-    public LastNightPlan Copy() => new(Fighters.ToArray(), Loadouts.Select(x => x with { Equipment = x.Equipment.ToArray() }).ToArray());
-    public string Fingerprint => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+    public LastNightMainOptionOverride[]? MainOptions { get; init; }
+    public LastNightMainOptionOverride[] NormalizedMainOptions => MainOptions is { Length: > 0 }
+        ? MainOptions.OrderBy(x => x.Equipment).ToArray() : [];
+    public LastNightPlan WithoutMainOptions() => MainOptions is { Length: > 0 } ? Copy() with { MainOptions = null } : Copy();
+    public LastNightPlan Copy() => new(Fighters.ToArray(), Loadouts.Select(x => x with { Equipment = x.Equipment.ToArray() }).ToArray())
     {
-        Fighters,
-        Loadouts = Loadouts.OrderBy(x => x.Character).ToArray()
-    }))).ToLowerInvariant();
+        MainOptions = MainOptions is { Length: > 0 } ? MainOptions.ToArray() : null
+    };
+    public string Fingerprint
+    {
+        get
+        {
+            var options = NormalizedMainOptions;
+            if (options.Length == 0)
+                return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    Fighters,
+                    Loadouts = Loadouts.OrderBy(x => x.Character).ToArray()
+                }))).ToLowerInvariant();
+            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                Fighters,
+                Loadouts = Loadouts.OrderBy(x => x.Character).ToArray(),
+                MainOptions = options
+            }))).ToLowerInvariant();
+        }
+    }
 }
 
 public sealed record LastNightInputs(string Account, string Player, string Server, string RulesFingerprint,
@@ -29,6 +59,7 @@ public sealed record LastNightInputs(string Account, string Player, string Serve
     LastNightEquipment[] Equipment, int MaxFighters, int GrowthPointsPerBonusHundredth)
 {
     public const int EquipmentSlots = 5;
+    public string BaseInventoryFingerprint { get; init; } = "";
     public void Validate()
     {
         if (new[] { Account, Player, Server, RulesFingerprint, InventoryFingerprint }.Any(string.IsNullOrWhiteSpace) ||
@@ -62,6 +93,9 @@ internal sealed class LastNightPlanValidator
     readonly int maxFighters;
     readonly Dictionary<long, int> profiles;
     readonly HashSet<long> costumes;
+    readonly Dictionary<long, LastNightCostume> costumeById;
+    readonly Dictionary<long, long> ownerByCostume;
+    readonly bool hasCostumeRoles;
     readonly Dictionary<long, LastNightEquipment> gear;
 
     internal LastNightPlanValidator(LastNightInputs inputs)
@@ -70,6 +104,9 @@ internal sealed class LastNightPlanValidator
         maxFighters = inputs.MaxFighters;
         profiles = inputs.Characters.ToDictionary(c => c.Id, c => c.ConnectPotentialCostume);
         costumes = inputs.Costumes.Select(c => c.Id).ToHashSet();
+        costumeById = inputs.Costumes.ToDictionary(c => c.Id);
+        ownerByCostume = inputs.Costumes.ToDictionary(c => c.Id, c => c.Character);
+        hasCostumeRoles = inputs.Costumes.Any(c => c.IsDamageDealer);
         gear = inputs.Equipment.ToDictionary(e => e.Id);
     }
 
@@ -82,6 +119,7 @@ internal sealed class LastNightPlanValidator
             plan.Loadouts.Any(l => !profiles.ContainsKey(l.Character)))
             throw new InvalidDataException("lastnight.loadouts_incomplete");
         var used = new HashSet<long>();
+        Dictionary<long, long>? ownerOfEquipped = plan.MainOptions is { Length: > 0 } ? new Dictionary<long, long>() : null;
         foreach (var loadout in plan.Loadouts)
         {
             // Growth profiles are specific to the chosen connected potential.
@@ -94,6 +132,27 @@ internal sealed class LastNightPlanValidator
                 if (id == 0) continue;
                 if (!gear.TryGetValue(id, out var item) || item.Slot != slot || !item.Allows(loadout.Character) || !used.Add(id))
                     throw new InvalidDataException("lastnight.equipment_conflict");
+                ownerOfEquipped?.Add(id, loadout.Character);
+            }
+        }
+        if (plan.MainOptions is { Length: > 0 } overrides)
+        {
+            var seenOptions = new HashSet<long>();
+            var frontChars = new HashSet<long>();
+            foreach (long cid in plan.Fighters) frontChars.Add(ownerByCostume[cid]);
+            foreach (var choice in overrides)
+            {
+                if (choice == null || choice.Equipment <= 0 || choice.GroupId <= 0 || !LastNightExclusiveOptions.IsOffensiveOption(choice.OptionId) ||
+                    !seenOptions.Add(choice.Equipment) || !gear.TryGetValue(choice.Equipment, out var item) ||
+                    item.AllowedCharacters.Length != 1 ||
+                    ownerOfEquipped == null || !ownerOfEquipped.TryGetValue(choice.Equipment, out long wearer) ||
+                    wearer != item.AllowedCharacters[0] || !frontChars.Contains(wearer))
+                    throw new InvalidDataException("lastnight.main_option_invalid");
+                if (item.SwitchableMainOption is { } sw && (choice.GroupId != sw.GroupId || choice.OptionId != sw.AlternateOptionId))
+                    throw new InvalidDataException("lastnight.main_option_invalid");
+                if (hasCostumeRoles && !LastNightExclusiveOptions.MatchesAnyFrontlineRole(choice.OptionId, wearer, plan.Fighters, ownerByCostume,
+                    cid => LastNightExclusiveOptions.RoleFromCostume(costumeById[cid])))
+                    throw new InvalidDataException("lastnight.main_option_invalid");
             }
         }
     }

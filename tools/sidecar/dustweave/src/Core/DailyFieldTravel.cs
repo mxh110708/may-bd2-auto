@@ -582,6 +582,23 @@ public sealed partial class DailyFieldRoute
                     if (freshTarget == null) continue;
                     target = freshTarget;
                 }
+                if (IsHiddenDrop(target))
+                {
+                    var research = ResearchStatus(e);
+                    if (!research.Active || research.Remaining <= 4)
+                    {
+                        var renewedResearch = await Skill(6, minRemaining: 4);
+                        if (S(renewedResearch["reason"]) == "native_disabled")
+                            throw new DailyTravelBlocked("探查天赋当前不可用，暂缓隐藏物品拾取，继续其他目标。");
+                        var refreshed = await Evidence();
+                        Identity(e, refreshed);
+                        if (N(Map(e)["id"]) != N(Map(refreshed)["id"])) throw new DailyCollectionLocationChanged();
+                        e = refreshed;
+                        var freshHidden = Drops(e).SingleOrDefault(r => N(r[ObjectPath]) == N(target[ObjectPath]));
+                        if (freshHidden == null) continue;
+                        target = freshHidden;
+                    }
+                }
                 var op = await WalkPickup(e, target);
                 result.Add(O(("state", "completed"), ("id", op["id"]), ("result", op["result"])));
             }
@@ -616,6 +633,10 @@ public sealed partial class DailyFieldRoute
     {
         if (RequiresSafeHub(before)) throw new DailyTravelBlocked("伤害机关地图不步行补收；本图通过探查和吸收完成，剩余目标保留待补。");
         long map = N(Map(before)["id"]), id = N(target[ObjectPath]);
+        bool hidden = IsHiddenDrop(target);
+        int lastBlockedCount = hidden ? ResearchStatus(before).BlockedCount : 0;
+        int lastCheckedEvents = 0;
+        int researchRenewals = 0;
         var op = W.Business.Create(W.Context, "mainline.pickup", before, O(("pack", Map(before)["packId"]), ("map", map), ("object", id)),
             O(("ui", "GameFieldDefaultUI"), ("operation", "mainline_walk"), ("value", target["instance"]), ("require_stealth", MovementNeedsStealth(before))));
         var progress = new DailyTravelProgress(W.Time);
@@ -627,28 +648,58 @@ public sealed partial class DailyFieldRoute
             Identity(before, e);
             var frame = e["Frame"]!.AsObject();
             if (!FieldInputReady(frame) || N(Map(e)["id"]) != map) return;
+            var rawTarget = FieldRows(e, "reward").SingleOrDefault(r => N(r[ObjectPath]) == id);
+            if (rawTarget != null && !DropAvailable(rawTarget)) return;
             var remaining = Drops(e).SingleOrDefault(r => N(r[ObjectPath]) == id);
-            if (remaining == null) return;
+            bool researchRenew = false;
+            if (hidden)
+            {
+                var research = ResearchStatus(e);
+                bool researchBlocked = research.BlockedCount > lastBlockedCount && research.BlockedObject == id;
+                researchRenew = researchRenewals < 4 && (!research.Active || research.Remaining <= 3 || researchBlocked);
+            }
+            if (remaining == null && !researchRenew) return;
+            var events = W.Business.Events(op);
+            if (remaining == null && events.Count > lastCheckedEvents)
+            {
+                // Allow CommitAsync one verification pass when a pickup reply arrives
+                // at the same instant Research expires, avoiding an unnecessary recast.
+                lastCheckedEvents = events.Count;
+                return;
+            }
             var point = new[] { "x", "y", "z" }.Select(axis => DailyRegionRouter.D(R(e, "mainline.map", "ὪὨὯὢὫὮὨὩὮὡὬ.transform.position." + axis))).ToArray();
-            bool renew = FastTravelDue(e, WalkingDistance(e, I(remaining["instance"])))
+            bool renew = researchRenew
+                || (remaining != null && FastTravelDue(e, WalkingDistance(e, I(remaining["instance"]))))
                 || MovementNeedsStealth(e) && Remaining(e, 17) <= 4;
             if (!renew && !progress.Sample(point, null, W.Time)) return;
             // A nearby healing object may finish before the chosen drop. Reissue
             // only navigation, and never while a pickup request is unanswered.
-            var events = W.Business.Events(op);
             if (!DailyPickupRecovery.CanResumeLiveWalk(op, events, frame)) return;
             await W.Step("GameFieldDefaultUI", operation: "mainline_cancel_nav");
             // Cancellation is navigation only. Recheck the current target and
             // event stream after its acknowledgement before choosing a fresh walk.
             e = await Evidence();
             if (!DailyPickupRecovery.CanResumeLiveWalk(op, W.Business.Events(op), e["Frame"]!.AsObject()) || N(Map(e)["id"]) != map) return;
+            rawTarget = FieldRows(e, "reward").SingleOrDefault(r => N(r[ObjectPath]) == id);
+            if (rawTarget != null && !DropAvailable(rawTarget)) return;
             remaining = Drops(e).SingleOrDefault(r => N(r[ObjectPath]) == id);
-            if (remaining == null) return;
+            if (remaining == null && !researchRenew) return;
             if (!renew && resumed >= 2)
                 throw stalled = new DailyTravelBlocked("本图拾取移动连续受阻；保留未收集目标，继续其他地图，之后可补收。");
-            await Protection(e, walking: true, walkingDistance: WalkingDistance(e, I(remaining["instance"])));
-            await Skill(6);
+            await Protection(e, walking: true, walkingDistance: remaining != null ? WalkingDistance(e, I(remaining["instance"])) : null);
+            if (researchRenew)
+            {
+                researchRenewals++;
+                var renewedResearch = await Skill(6, minRemaining: 4);
+                if (S(renewedResearch["reason"]) == "native_disabled")
+                    throw stalled = new DailyTravelBlocked("探查天赋当前不可用，暂缓隐藏物品拾取，继续其他目标。");
+            }
+            else
+            {
+                await Skill(6);
+            }
             e = await Evidence();
+            if (hidden) lastBlockedCount = ResearchStatus(e).BlockedCount;
             if (!DailyPickupRecovery.CanResumeLiveWalk(op, W.Business.Events(op), e["Frame"]!.AsObject()) || N(Map(e)["id"]) != map) return;
             remaining = Drops(e).SingleOrDefault(r => N(r[ObjectPath]) == id);
             if (remaining == null) return;

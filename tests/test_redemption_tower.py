@@ -25,13 +25,20 @@ from src.tasks.RedemptionTowerTask import (
     CARD_TEMPLATE,
     DRY_RUN_KEY,
     FALLBACK_TEST_KEY,
+    KEYS_ROI,
     MAX_POINT,
     MINUS_POINT,
+    NO_AVAILABLE_KEYS_NOTE,
+    QUICK_BATTLE_MANUAL,
+    QUICK_BATTLE_MANUAL_COUNT_KEY,
+    QUICK_BATTLE_MODE_KEY,
+    QUICK_BATTLE_USE_PAID_KEYS_KEY,
+    QUICK_BUTTON_BOX,
     SETTLING_NOTE,
     RedemptionTowerTask,
     find_castle_marker,
     highest_cleared,
-    keys_empty,
+    parse_free_keys,
     level_tick_points,
     level_ticks,
     parse_level,
@@ -274,15 +281,12 @@ class WalkTest(unittest.TestCase):
 
 
 class ReadTest(unittest.TestCase):
-    def test_only_zero_keys_count(self):
-        # Leo 2026-10-21 「不要0/10就好」; paid keys may follow as 「+」 or small text.
-        self.assertTrue(keys_empty(["+19:06", "0/10"]))
-        self.assertTrue(keys_empty(["0/10+3"]))
-        self.assertTrue(keys_empty(["0 / 10"]))
-        # The 4K clone's misreads of 9/10 and the timer are not 0/10.
-        for names in (["+19:06", "9/10", "10"], ["19:069/10"], ["69/10"], ["10/10"], []):
-            with self.subTest(names):
-                self.assertFalse(keys_empty(names))
+    def test_free_key_count_rejects_ocr_outliers(self):
+        for names, expected in ((["0/10+3"], 0), (["0/10 |+1"], 0), (["08:42", "0/10"], 0),
+                                (["计时", "7 ／ 10"], 7), (["10/10"], 10),
+                                (["69/10"], None), (["9/102"], None), (["19:069/10"], None)):
+            with self.subTest(names=names):
+                self.assertEqual(expected, parse_free_keys(names))
 
     def test_dialog_reward_line(self):
         self.assertEqual(10, parse_reward_count("战斗10次奖励"))
@@ -297,7 +301,7 @@ class QuickBattleTest(unittest.TestCase):
         task = RedemptionTowerTask(SimpleNamespace(scene=None), SimpleNamespace(debug=False))
         task.config = {DRY_RUN_KEY: dry}
         task._open_tower = lambda: True
-        task._no_keys_left = lambda: keys == (0, 10)
+        task._free_keys = lambda: keys[0] if keys else None
         task.look_again = lambda look, *a, **k: look()
         self.ticks = mock.patch("src.tasks.RedemptionTowerTask.level_ticks", return_value=9)
         self.ticks.start()
@@ -312,7 +316,7 @@ class QuickBattleTest(unittest.TestCase):
         task._cancel_dialog = mock.Mock()
         task._after_battle = mock.Mock(return_value=True)
         task._pick_level = lambda **k: (10, True)
-        task._dialog_count = lambda: 10
+        task._dialog_count = lambda: keys[0] if keys else 10
         task.save_frame = lambda *a: None
         task.sleep = lambda *_: None
         task.info_set = lambda *a: None
@@ -331,18 +335,23 @@ class QuickBattleTest(unittest.TestCase):
         task._after_battle.assert_called_once_with()
 
     def test_dry_run_presses_max_and_cancels(self):
-        task = self.task((10, 10), dry=True)
-        self.assertTrue(task._quick_battle())
-        task._click_reference.assert_any_call(*MAX_POINT, after_sleep=mock.ANY)
-        task._cancel_dialog.assert_called_once()
-        self.assertEqual(1, task.press_and_confirm.call_count)  # 快速战斗 only
-        task._after_battle.assert_not_called()
+        for keys in ((10, 10), None):
+            with self.subTest(keys=keys):
+                task = self.task(keys, dry=True)
+                self.assertTrue(task._quick_battle())
+                task._click_reference.assert_any_call(*MAX_POINT, after_sleep=mock.ANY)
+                task._cancel_dialog.assert_called_once()
+                self.assertEqual(1, task.press_and_confirm.call_count)  # 快速战斗 only
+                task._after_battle.assert_not_called()
 
-    def test_unread_keys_still_fight(self):
-        # 「目标是完成任务 不要自断手脚」: only 0/10 stops the run.
+    def test_unread_free_keys_cancel_before_opening_the_dialog(self):
         task = self.task(None)
-        self.assertTrue(task._quick_battle())
-        task._after_battle.assert_called_once_with()
+        task._save_flow_diagnostic = mock.Mock()
+        self.assertFalse(task._quick_battle())
+        task._save_flow_diagnostic.assert_called_once_with("redemption_tower_free_keys_unread")
+        task.press_and_confirm.assert_not_called()
+        task._click_reference.assert_not_called()
+        task._after_battle.assert_not_called()
 
     def test_unread_battle_word_uses_its_fixed_place_while_the_dialog_shows(self):
         task = self.task((9, 10))
@@ -370,6 +379,22 @@ class QuickBattleTest(unittest.TestCase):
         task = self.task((0, 10))
         self.assertTrue(task._quick_battle())
         task.press_and_confirm.assert_not_called()
+
+    def test_paid_only_sweep_when_the_corner_ocr_misses_the_paid_suffix(self):
+        task = self.task((0, 10))
+        task.config.update({
+            QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+            QUICK_BATTLE_MANUAL_COUNT_KEY: 3,
+            QUICK_BATTLE_USE_PAID_KEYS_KEY: True,
+        })
+        del task._free_keys
+        task._roi_boxes = mock.Mock(return_value=[SimpleNamespace(name=text) for text in ("08:42", "0/10")])
+        task._dialog_count = lambda: 1
+        with mock.patch(f"{MODULE}.run_report.add_current_note") as note:
+            self.assertTrue(task._quick_battle())
+        task._roi_boxes.assert_called_with(mock.ANY, KEYS_ROI, "救赎之钥匙")
+        task._after_battle.assert_called_once_with()
+        note.assert_called_once_with("已扫荡救赎之塔LV10 1场")
 
     def test_not_played_this_season_leaves_without_a_press(self):
         task = self.task((10, 10))
@@ -416,7 +441,7 @@ class GreyedTopLevelTest(unittest.TestCase):
         task = RedemptionTowerTask(SimpleNamespace(scene=None), SimpleNamespace(debug=False))
         task.config = {DRY_RUN_KEY: False}
         task._open_tower = lambda: True
-        task._no_keys_left = lambda: False
+        task._free_keys = lambda: 10
         task.look_again = lambda look, *a, **k: look()
         ticks = mock.patch(f"{MODULE}.level_ticks", return_value=7)
         ticks.start()
@@ -498,7 +523,7 @@ class GreyedTopLevelTest(unittest.TestCase):
         opened = iter([False, True])
         task._open_dialog = lambda: next(opened)
         self.assertTrue(task._quick_battle())
-        task._pick_level.assert_called_with(always_click=True)
+        task._pick_level.assert_called_with(always_click=True, allow_empty=False)
         self.note.assert_called_once_with("已扫荡救赎之塔LV7 9场")
 
 
@@ -538,6 +563,26 @@ class PickLevelTest(unittest.TestCase):
         self.assertIsNone(task._pick_level())
         self.assertIn("LV7", task._why)
         self.assertIn("灰", task._why)
+
+    def test_paid_enabled_with_zero_free_keys_skips_a_confirmed_cleared_row_with_grey_button(self):
+        frame = lv7_picked_lit()
+        grey = load("tower_page_lv10_grey_tw_2k.jpg")
+        x, y, w, h = QUICK_BUTTON_BOX
+        frame[y:y + h, x:x + w] = grey[y:y + h, x:x + w]
+        self.assertEqual(7, picked_row(frame))
+        self.assertFalse(quick_battle_lit(frame))
+        task = self.task([grey, grey, frame], badge=7)
+        task.config = {QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL, QUICK_BATTLE_USE_PAID_KEYS_KEY: True}
+        task._open_tower = lambda: True
+        task.look_again = lambda look: look()
+        task._free_keys = lambda: 0
+        task._open_dialog = mock.Mock()
+        task._save_flow_diagnostic = mock.Mock()
+        self.assertTrue(task._quick_battle())
+        self.assertEqual(NO_AVAILABLE_KEYS_NOTE, task.done_already_note)
+        self.assertEqual("", task._why)
+        task._open_dialog.assert_not_called()
+        task._save_flow_diagnostic.assert_not_called()
 
     def test_lit_but_another_row_picked_says_so(self):
         # 快速战斗 lit with LV.10 still the white row: not 「still grey」.
@@ -786,7 +831,7 @@ class RealKeysReadTest(unittest.TestCase):
             for size in ((1920, 1080), (2560, 1440), (3840, 2160)):
                 with self.subTest(name=name, size=size):
                     task.capture_frame = lambda f=cv2.resize(frame, size): f
-                    self.assertFalse(task._no_keys_left())
+                    self.assertIn(task._free_keys(), (9, None))
 
 
 if __name__ == "__main__":

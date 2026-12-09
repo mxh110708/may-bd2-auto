@@ -75,7 +75,12 @@ def trigger_tasks() -> list:
     return list(getattr(executor(), "trigger_tasks", None) or [])
 
 
+def task_display_name(name: str) -> str:
+    return "天赋技能练习" if name == "技能练习" else name
+
+
 def task_by_name(name: str):
+    name = task_display_name(name)
     for task in onetime_tasks() + trigger_tasks():
         if str(getattr(task, "name", "")) == name:
             return task

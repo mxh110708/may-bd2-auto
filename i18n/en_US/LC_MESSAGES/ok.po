@@ -6422,8 +6422,8 @@ msgstr "Boss {pct}%"
 msgid "角色 {pct}%"
 msgstr "HP {pct}%"
 
-msgid "技能练习"
-msgstr "Skill Practice"
+msgid "天赋技能练习"
+msgstr "Talent Skill Practice"
 
 msgid "纯视觉自动练习 6 类天赋技能：野外技能同图批放并切换 1/2 章重置，砍价复用广场商人循环"
 msgstr "Pure-vision practice for 6 talent skills: batch field skills across Ch.1/2 safe zones and loop Ch.1 merchant bargain"

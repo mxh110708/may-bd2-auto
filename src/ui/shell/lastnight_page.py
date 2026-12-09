@@ -66,6 +66,9 @@ class LastNightPage(SidecarPage):
         self.intensity = self._segment(
             "算力强度", {"light": "轻量", "balanced": "均衡", "full": "全力"}, settings["intensity"]
         )
+        self.apply_main_options = self._toggle(
+            "写回时应用专武第一主词条的零成本切换", settings.get("applyMainOptions", False),
+        )
         self._settings_save(self.client.configure_lastnight, self._values)
         self._finish_setup()
 
@@ -74,6 +77,7 @@ class LastNightPage(SidecarPage):
             "minutes": int(self.minutes.value()),
             "threads": int(self.threads.value()),
             "intensity": self.intensity.value(),
+            "applyMainOptions": self.apply_main_options.isChecked(),
         }
 
     def _render_feature(self, status: dict, busy: bool) -> None:

@@ -131,7 +131,7 @@ public sealed partial class LastNightWorkflow
                 catch (Exception e) when (e is IOException or InvalidDataException) { RecordReadRecovery(e); }
             }
             var plans = new[] { file.Frontline, file.Result, oldResult?.Plan, saved?.Best.Plan, capture.State.Plan }.OfType<LastNightPlan>()
-                .Select(p => AdaptSeed(input, capture.State.Plan, p)).Where(p => p.Fighters.Length > 0)
+                .Select(p => AdaptSeed(input, capture.State.Plan, p, next as ILastNightExclusiveOptionCatalog)).Where(p => p.Fighters.Length > 0)
                 .DistinctBy(p => p.Fingerprint).ToArray();
             if (plans.Length == 0) throw new IOException("lastnight.no_owned_costumes");
             LastNightBattleEvaluation Score(LastNightPlan plan, double ratio)

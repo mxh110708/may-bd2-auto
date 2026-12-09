@@ -22,7 +22,7 @@ public sealed partial class SidecarServerTests
         var lastnight = new FakeLastNight();
         var events = await RunModulesAsync(lastnight, new FakeFishing(), new FakeTerritory(),
             """{"cmd":"lastnight.get_state","id":"initial"}""",
-            """{"cmd":"lastnight.configure","id":"config","settings":{"minutes":9,"threads":3,"intensity":"full"}}""",
+            """{"cmd":"lastnight.configure","id":"config","settings":{"minutes":9,"threads":3,"intensity":"full","applyMainOptions":true}}""",
             """{"cmd":"lastnight.read","id":"read"}""",
             """{"cmd":"lastnight.optimize","id":"optimize"}""",
             """{"cmd":"lastnight.save","id":"save"}""",
@@ -38,6 +38,7 @@ public sealed partial class SidecarServerTests
         Assert.Equal(9, configured.GetProperty("minutes").GetInt32());
         Assert.Equal(3, configured.GetProperty("threads").GetInt32());
         Assert.Equal("full", configured.GetProperty("intensity").GetString());
+        Assert.True(configured.GetProperty("applyMainOptions").GetBoolean());
         foreach (string id in new[] { "read", "optimize", "save", "stop" })
             AssertAck(Reply(events, id, "ack"), id, "lastnight." + id);
 

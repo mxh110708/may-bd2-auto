@@ -9,12 +9,19 @@ namespace BD2Daily.Runtime {
   private int attemptedTitle,attemptedDownload,downloadTitle;private string action="";
   private readonly Dictionary<string,FieldInfo> fields=new Dictionary<string,FieldInfo>(StringComparer.Ordinal);
   private readonly Dictionary<string,MethodInfo> methods=new Dictionary<string,MethodInfo>(StringComparer.Ordinal);
+  private long lastUiScanMono;
+  private string lastUiScanScene="",lastTitleCheckScene="";
+  private bool lastScanLoading,lastTitleVisible;
+  private UIBase[] cachedActiveSurfaces;
+  private readonly List<UIBase> activeBuffer=new List<UIBase>(32);
+  private readonly List<UIBase> surfaceBuffer=new List<UIBase>(32);
   internal UIBase[] LastActiveSurfaces;
   private FieldInfo FieldInfo(string role){FieldInfo info;if(!fields.TryGetValue(role,out info))fields[role]=info=(FieldInfo)StartupBindings.Get(role);return info;}
   private MethodInfo MethodInfo(string role){MethodInfo info;if(!methods.TryGetValue(role,out info))methods[role]=info=(MethodInfo)StartupBindings.Get(role);return info;}
   private object Field(string role,object obj){return FieldInfo(role).GetValue(obj);}
   private object Read(string role,object obj=null){return MethodInfo(role).Invoke(obj,null);}
-  internal void Tick(DailySnapshot s,bool allowActions=true){
+  private static bool IsGameplayScene(string scene){return !string.IsNullOrEmpty(scene)&&scene!="Splash"&&scene!="ReGame";}
+  internal void Tick(DailySnapshot s,bool allowActions=true,long monoNow=0,bool urgentUi=false){
    LastActiveSurfaces=null;
    var t=new StartupObservation{Supported=StartupBindings.Supported,Action=action};s.Startup=t;
    if(!t.Supported){t.BlockReason="本机启动页接口未匹配，请手动点击 TOUCH TO START";return;}
@@ -25,38 +32,72 @@ namespace BD2Daily.Runtime {
     s.Loading=app.IsActiveUILoading();s.MainMenuReady=false;
     // Global Unity object searches can contend with scene activation. The
     // loading flag is enough here; there is no clickable title during loading.
-    if(s.Loading){t.BlockReason="等待游戏加载完成";return;}
+    if(s.Loading){lastScanLoading=true;lastTitleCheckScene="";cachedActiveSurfaces=null;t.BlockReason="等待游戏加载完成";return;}
+    bool steadyGameplay=s.State=="identified"&&IsGameplayScene(s.Scene)&&!lastScanLoading&&!lastTitleVisible&&lastTitleCheckScene==s.Scene;
+    bool reuseCached=steadyGameplay&&!urgentUi&&cachedActiveSurfaces!=null&&s.Scene==lastUiScanScene&&monoNow>0&&(monoNow-lastUiScanMono)<TimeSpan.FromSeconds(2).Ticks;
+    if(reuseCached){
+     activeBuffer.Clear();
+     bool hasLoading=false,hasCover=false,hasUpdate=false;int menuCount=0;
+     for(int i=0;i<cachedActiveSurfaces.Length;i++){
+      var u=cachedActiveSurfaces[i];if(u==null||!u.gameObject.activeInHierarchy)continue;
+      activeBuffer.Add(u);
+      if(!u.isActiveAndEnabled)continue;
+      if(u is LoadingUI)hasLoading=true;
+      else if(u is EntranceBackgroundCoverUI)hasCover=true;
+      else if(u is UpdateUI)hasUpdate=true;
+      else if(u is MenuUI)menuCount++;
+     }
+     LastActiveSurfaces=activeBuffer.ToArray();
+     s.Loading=hasLoading||hasCover&&!hasUpdate;
+     s.MainMenuReady=!s.Loading&&menuCount==1;
+     lastScanLoading=s.Loading;
+     if(s.Loading){t.BlockReason="等待游戏加载完成";return;}
+     t.Visible=false;
+     return;
+    }
     // Empty also hosts room/mail/draw pages. MainMenuReady is diagnostic only;
     // no page-specific state may invalidate a fresh account identity. Observe
     // transition/title surfaces in every scene and even while a tool owns input.
     var allUis=UnityEngine.Object.FindObjectsOfType<UIBase>();
-    var activeList=new List<UIBase>(allUis.Length);
-    var surfaceList=new List<UIBase>(allUis.Length);
-    bool hasLoading=false,hasCover=false,hasUpdate=false;int menuCount=0;
+    activeBuffer.Clear();
+    surfaceBuffer.Clear();
+    bool scanLoading=false,scanCover=false,scanUpdate=false,scanStartupPopup=false;int scanMenuCount=0;
     for(int i=0;i<allUis.Length;i++){
      var u=allUis[i];if(u==null||!u.gameObject.activeInHierarchy)continue;
-     activeList.Add(u);
+     activeBuffer.Add(u);
      if(!u.isActiveAndEnabled)continue;
-     surfaceList.Add(u);
-     if(u is LoadingUI)hasLoading=true;
-     else if(u is EntranceBackgroundCoverUI)hasCover=true;
-     else if(u is UpdateUI)hasUpdate=true;
-     else if(u is MenuUI)menuCount++;
+     surfaceBuffer.Add(u);
+     if(u is LoadingUI)scanLoading=true;
+     else if(u is EntranceBackgroundCoverUI)scanCover=true;
+     else if(u is UpdateUI)scanUpdate=true;
+     else if(u is MenuUI)scanMenuCount++;
+     else if(u is DownloadPopupUI||u is IntroExitPopupUI)scanStartupPopup=true;
     }
-    LastActiveSurfaces=activeList.ToArray();
-    var surfaces=surfaceList.ToArray();
+    var activeArray=activeBuffer.ToArray();
+    LastActiveSurfaces=activeArray;
+    cachedActiveSurfaces=activeArray;
+    lastUiScanMono=monoNow;
+    lastUiScanScene=s.Scene??"";
+    var surfaces=surfaceBuffer.ToArray();
     // UpdateUI keeps its entrance cover until the user advances the introduction.
     // It is a presentation background, not a scene transition. The daily module
     // must be allowed to start so its existing navigation can close that page.
     // Real loading still wins; a cover alone remains a transition.
-    s.Loading=hasLoading||hasCover&&!hasUpdate;
-    s.MainMenuReady=!s.Loading&&menuCount==1;
-    if(s.Loading){t.BlockReason="等待游戏加载完成";return;}
+    s.Loading=scanLoading||scanCover&&!scanUpdate;
+    s.MainMenuReady=!s.Loading&&scanMenuCount==1;
+    lastScanLoading=s.Loading;
+    if(s.Loading){lastTitleCheckScene="";t.BlockReason="等待游戏加载完成";return;}
+    // IntroUI only exists on startup/re-login scenes. Once confirmed absent for
+    // the current steady gameplay scene (with no startup/download popups), skip
+    // repeated global FindObjectsOfType<IntroUI>() scans.
+    if(steadyGameplay&&!urgentUi&&!scanStartupPopup&&monoNow>0){t.Visible=false;lastTitleVisible=false;return;}
     // IntroUI and IntroMessagePopupUI inherit UIObjectBase, not UIBase.
     // Query their actual types; the ordinary page list cannot contain them.
     var rawTitles=UnityEngine.Object.FindObjectsOfType<IntroUI>();
     var titles=rawTitles.Length==0?rawTitles:rawTitles.Where(u=>u!=null&&u.isActiveAndEnabled&&u.gameObject.activeInHierarchy).ToArray();
     t.Visible=titles.Length>0;
+    lastTitleVisible=t.Visible;
+    lastTitleCheckScene=!t.Visible&&!scanStartupPopup&&IsGameplayScene(s.Scene)?(s.Scene??""):"";
     if(!allowActions)return;
     if(titles.Length!=1){if(titles.Length>1)t.BlockReason="检测到多个启动页，等待界面稳定";return;}
     var title=titles[0];t.Visible=true;t.TitleInstanceId=title.GetInstanceID();t.Attempted=attemptedTitle==t.TitleInstanceId;

@@ -83,7 +83,7 @@ SPECIAL_TOOL_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("story", "推剧情", "scroll-text"),
     ("talos", "塔洛斯教材", "sword"),
     ("gacha", "无限抽抽乐", "roulette"),
-    ("skill_practice", "技能练习", "flame"),
+    ("skill_practice", "天赋技能练习", "flame"),
 )
 
 
@@ -479,7 +479,7 @@ class Sidebar(QWidget):
         ("story", "推剧情", "scroll-text"),
         ("talos", "塔洛斯教材", "sword"),
         ("gacha", "无限抽抽乐", "roulette"),
-        ("skill_practice", "技能练习", "flame"),
+        ("skill_practice", "天赋技能练习", "flame"),
     )
     BOTTOM = (
         ("guide", "使用说明", "book-open"),
@@ -863,7 +863,7 @@ class Sidebar(QWidget):
             ("story", "", "MainStoryTask"),
             ("talos", "", "TalosTask"),
             ("gacha", "", "InfiniteGachaTask"),
-            ("skill_practice", "技能练习", "SkillPracticeTask"),
+            ("skill_practice", "天赋技能练习", "SkillPracticeTask"),
         ):
             running = _task_running(task_name, cls_name)
             if running:

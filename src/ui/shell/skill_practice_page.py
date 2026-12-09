@@ -1,4 +1,4 @@
-"""技能练习页面：支持「智能精准模式（扩展插件：天赋经验/成就次数队列）」与「纯视觉模式（无需插件 · 支持自动吃书直冲满级）」。"""
+"""天赋技能练习页面，提供智能精准练习队列和可使用背包天赋书的纯视觉模式。"""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ from src.ui.shell.widgets import (
 from src.utils import plugin_manager
 from src.utils.sidecar_client import SidecarClient, get_sidecar_client
 
-TASK_NAME = "技能练习"
+TASK_NAME = "天赋技能练习"
 PRESET_COUNTS = (0, 10, 30, 50, 100)
 INTERVAL_CHOICES = ("0.5", "0.8", "1.2", "1.5", "2.0")
 
@@ -74,7 +74,7 @@ class SkillPracticePage(Page):
     ):
         super().__init__(
             "shellSkillPractice",
-            "技能练习",
+            "天赋技能练习",
             "支持扩展插件精准按天赋经验/成就次数队列练习，以及无需插件的纯视觉满级练习（支持自动吃背包天赋书升星）",
             parent,
         )
@@ -1003,7 +1003,7 @@ class SkillPracticePage(Page):
 
     def _stop(self) -> None:
         if self._remote() is not None:
-            clone_flow.log_remote_press("stop", "技能练习页")
+            clone_flow.log_remote_press("stop", "天赋技能练习页")
             clone_flow.remote_control("stop")
             self.refresh()
             return

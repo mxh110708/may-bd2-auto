@@ -9,10 +9,10 @@ from src.ui.shell.home import HomePage
 class HomeRemoteLogTest(unittest.TestCase):
     def test_live_panel_accepts_relay_metadata_and_filters_previous_run(self):
         panel = SimpleNamespace(_log_run_key=None, _logs=[], log_panel=mock.Mock())
-        task = RemoteTask({"task": "技能练习", "logs": [
-            [1, 100.0, 20, "上一次运行", "技能练习"],
+        task = RemoteTask({"task": "天赋技能练习", "logs": [
+            [1, 100.0, 20, "上一次运行", "天赋技能练习"],
             [2, 119.1, 20, "本次启动"],
-            [3, 120.2, 20, "本次施放", "技能练习"],
+            [3, 120.2, 20, "本次施放", "天赋技能练习"],
         ]})
         HomePage._update_logs(panel, task, started=120.0)
         HomePage._update_logs(panel, task, started=120.0)

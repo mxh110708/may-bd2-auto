@@ -45,7 +45,11 @@ def mark_hidden_config_keys(task) -> int:
     description = getattr(task, "config_description", None)
     if isinstance(description, dict):
         keys |= set(description)
-    hidden = {key for key in keys if _matches(key)}
+    hidden = {
+        key for key in keys if _matches(key) and not (
+            isinstance(config_type.get(key), dict) and config_type[key].get("hidden") is False
+        )
+    }
     if not hidden:
         return 0
     task.config_type = config_type

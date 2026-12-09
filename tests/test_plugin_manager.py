@@ -482,5 +482,28 @@ class PluginNavigationTest(unittest.TestCase):
         self.assertEqual(-1, stack.indexOf(page))
 
 
+class AutoUpdatePluginTest(unittest.TestCase):
+    def test_sync_installs_idle_plugins_and_defers_failures_or_busy_operations(self):
+        updates = [
+            plugin_manager.PluginUpdateInfo(name, name, "1", "v2", True)
+            for name in ("失败项", "空闲项", "忙碌项", "手动项")
+        ]
+        with (
+            mock.patch.object(plugin_manager, "check_enabled_plugin_updates", return_value=updates),
+            mock.patch.object(plugin_manager, "is_auto_update_enabled",
+                              side_effect=lambda name, root: name != "手动项"),
+            mock.patch.object(plugin_manager, "download_and_install_plugin",
+                              side_effect=[OSError("更新失败"), None]) as install,
+        ):
+            pending, updated = plugin_manager.sync_auto_update_plugins(
+                cfg={"repo": "test/project", "proxy_mode": "direct"},
+                is_busy_fn=mock.Mock(side_effect=[False, False, True]),
+            )
+        self.assertEqual([updates[0], updates[2], updates[3]], pending)
+        self.assertEqual([updates[1]], updated)
+        self.assertEqual(["失败项", "空闲项"], [call.args[0] for call in install.call_args_list])
+        self.assertIs(plugin_manager.stop_sidecar_if_loaded, install.call_args.kwargs["stop_cb"])
+
+
 if __name__ == "__main__":
     unittest.main()

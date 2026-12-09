@@ -10,15 +10,25 @@ namespace BD2Fishing.Runtime
         private static long lastCatalogRead;
         private static int lastCatalogMap = -2;
         private static FishingMapSummary[] cachedMaps = new FishingMapSummary[0];
+        private static bool singletonResolved;
+        private static MethodInfo singletonCreatedMethod, singletonInstanceMethod;
+        private static Type mapGroupCacheType;
+        private static FieldInfo mapGroupKeysField;
 
         internal static object SingletonManager()
         {
-            var baseType = typeof(gamfs.Fishing.FishingManager).BaseType;
-            if (baseType == null) return null;
-            var created = baseType.GetMethod("get_IsInstanceCreated", BindingFlags.Public | BindingFlags.Static);
-            if (created == null || !(bool)created.Invoke(null, null)) return null;
-            var inst = baseType.GetMethod("get_Instance", BindingFlags.Public | BindingFlags.Static);
-            return inst == null ? null : inst.Invoke(null, null);
+            if (!singletonResolved)
+            {
+                var baseType = typeof(gamfs.Fishing.FishingManager).BaseType;
+                if (baseType != null)
+                {
+                    singletonCreatedMethod = baseType.GetMethod("get_IsInstanceCreated", BindingFlags.Public | BindingFlags.Static);
+                    singletonInstanceMethod = baseType.GetMethod("get_Instance", BindingFlags.Public | BindingFlags.Static);
+                }
+                singletonResolved = true;
+            }
+            if (singletonCreatedMethod == null || !(bool)singletonCreatedMethod.Invoke(null, null)) return null;
+            return singletonInstanceMethod == null ? null : singletonInstanceMethod.Invoke(null, null);
         }
 
         internal static void Read(object manager,FishingSnapshot s)
@@ -54,9 +64,14 @@ namespace BD2Fishing.Runtime
             {
                 var cache = FishingBindings.Read("Tables.MapGroupCache", null);
                 if (cache == null) { s.FishingMaps = cachedMaps; return; }
-                string keysName = FishingClient.Apis["Tables.MapGroupKeys"][1];
-                var keysField = cache.GetType().GetField(keysName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                var keys = keysField == null ? null : keysField.GetValue(cache) as IEnumerable;
+                var cacheType = cache.GetType();
+                if (mapGroupCacheType != cacheType)
+                {
+                    string keysName = FishingClient.Apis["Tables.MapGroupKeys"][1];
+                    mapGroupKeysField = cacheType.GetField(keysName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    mapGroupCacheType = cacheType;
+                }
+                var keys = mapGroupKeysField == null ? null : mapGroupKeysField.GetValue(cache) as IEnumerable;
                 if (keys == null) { s.FishingMaps = cachedMaps; return; }
                 var ids = new List<int>();
                 foreach (var item in keys)

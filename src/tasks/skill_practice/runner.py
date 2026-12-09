@@ -104,7 +104,7 @@ class SkillPracticeRunner:
             else f"{PRACTICE_SKILLS_BY_KEY[key].label} × {count}"
             for key, count in self.progress.targets.items()
         )
-        self.task.log_info(f"技能练习开始 · {mode} · {selected}")
+        self.task.log_info(f"天赋技能练习开始 · {mode} · {selected}")
         self._publish_progress()
         field_keys = [key for key in self.progress.targets if key != BARGAIN_SKILL_KEY]
 
@@ -113,7 +113,7 @@ class SkillPracticeRunner:
         if field_keys:
             field_ok, field_message = self._run_field_skills(field_keys)
             if self.progress.stop_reason and "付费" in self.progress.stop_reason:
-                self.task.log_info(f"技能练习结束：{self.progress.stop_reason}")
+                self.task.log_info(f"天赋技能练习结束：{self.progress.stop_reason}")
                 return False, self.progress.stop_reason
 
         bargain_ok = True
@@ -127,7 +127,7 @@ class SkillPracticeRunner:
 
         self._publish_progress()
         summary = self.progress.summary_text()
-        self.task.log_info(f"技能练习结束：{summary}")
+        self.task.log_info(f"天赋技能练习结束：{summary}")
         if field_ok and bargain_ok:
             return True, summary
         reasons = [msg for msg in (field_message, bargain_message) if msg]
@@ -138,7 +138,7 @@ class SkillPracticeRunner:
         chapter_index = 0
         current_chapter = SAFE_CHAPTERS[chapter_index]
         self.task.info_set("当前阶段", "进入第 1 章安全区")
-        self.task.log_info("技能练习：进入第 1 章安全区。")
+        self.task.log_info("天赋技能练习：进入第 1 章安全区。")
         entered = self._enter_safe_chapter(current_chapter)
         if not entered.success:
             reason = f"进入第 1 章失败：{entered.message}"
@@ -151,7 +151,7 @@ class SkillPracticeRunner:
                 label = PRACTICE_SKILLS_BY_KEY[key].label
                 note = "未在快捷技能栏第 1–3 组找到"
                 self.progress.skipped[key] = note
-                self.task.log_warning(f"技能练习：未在快捷技能栏第 1–3 组找到「{label}」，已跳过。")
+                self.task.log_warning(f"天赋技能练习：未在快捷技能栏第 1–3 组找到「{label}」，已跳过。")
 
         if not located:
             reason = "未在快捷技能栏第 1–3 组找到任何已勾选的野外技能，请先将技能拖入技能栏"
@@ -187,7 +187,7 @@ class SkillPracticeRunner:
                 if not self._ensure_skill_group(item.group):
                     note = f"无法切换到技能栏第 {item.group} 组"
                     self.progress.skipped[item.skill_key] = note
-                    self.task.log_warning(f"技能练习：{note}，跳过「{label}」。")
+                    self.task.log_warning(f"天赋技能练习：{note}，跳过「{label}」。")
                     continue
 
                 self._note_attempt(key)
@@ -204,7 +204,7 @@ class SkillPracticeRunner:
                     return False, reason
                 if outcome in ("max_rank", "upgrade_prompt"):
                     rank = "已达满级" if outcome == "max_rank" else "天赋经验已满"
-                    self.task.log_info(f"技能练习：「{label}」{rank}。")
+                    self.task.log_info(f"天赋技能练习：「{label}」{rank}。")
                 reached_goal = outcome == "max_rank" or (outcome == "upgrade_prompt" and not self.auto_use_book)
                 if self.max_level and reached_goal:
                     self._complete(key, max_rank=outcome == "max_rank")
@@ -220,21 +220,21 @@ class SkillPracticeRunner:
                             return False, up_reason
                         else:
                             self.progress.skipped[key] = up_reason or "天赋经验已满，未能自动升星"
-                            self.task.log_warning(f"技能练习：「{label}」{self.progress.skipped[key]}，已跳过。")
+                            self.task.log_warning(f"天赋技能练习：「{label}」{self.progress.skipped[key]}，已跳过。")
                     else:
                         self.progress.skipped[key] = "天赋经验已满，需先升星（未开启自动吃天赋书）"
-                        self.task.log_warning(f"技能练习：「{label}」经验已满，未开启自动吃天赋书，已跳过。")
+                        self.task.log_warning(f"天赋技能练习：「{label}」经验已满，未开启自动吃天赋书，已跳过。")
                 elif outcome == "cast":
                     round_text = self.progress.round_text(key)
                     self.progress.record_cast(key)
-                    self.task.log_info(f"技能练习：「{label}」施放成功（{round_text}，{detail or '已确认生效'}）。")
+                    self.task.log_info(f"天赋技能练习：「{label}」施放成功（{round_text}，{detail or '已确认生效'}）。")
                     consecutive_misses[key] = 0
                 else:
                     consecutive_misses[item.skill_key] += 1
                     if consecutive_misses[item.skill_key] >= MAX_CONSECUTIVE_SKILL_MISSES:
                         note = detail or "施放无响应或当前不可用"
                         self.progress.skipped[item.skill_key] = note
-                        self.task.log_warning(f"技能练习：「{label}」连续未生效（{note}），已停止该项。")
+                        self.task.log_warning(f"天赋技能练习：「{label}」连续未生效（{note}），已停止该项。")
                 self._check_safety_cap(key)
                 self._publish_progress()
 
@@ -245,7 +245,7 @@ class SkillPracticeRunner:
             current_chapter = SAFE_CHAPTERS[chapter_index]
             next_label = "第 1 章" if current_chapter == "Q_sp1" else "第 2 章"
             self.task.info_set("当前阶段", f"切图至{next_label}安全区以重置技能状态")
-            self.task.log_info(f"技能练习：切换至{next_label}安全区，刷新技能冷却。")
+            self.task.log_info(f"天赋技能练习：切换至{next_label}安全区，刷新技能冷却。")
             switched = self._enter_safe_chapter(current_chapter)
             if not switched.success:
                 reason = f"切换至{next_label}失败：{switched.message}"
@@ -308,7 +308,7 @@ class SkillPracticeRunner:
                 break
             if group != current_group:
                 if not self._ensure_skill_group(group):
-                    self.task.log_info(f"技能练习：快捷技能栏第 {group} 组切换未确认。")
+                    self.task.log_info(f"天赋技能练习：快捷技能栏第 {group} 组切换未确认。")
                     continue
                 current_group = group
                 frame = self._frame()
@@ -319,7 +319,7 @@ class SkillPracticeRunner:
                 f"「{PRACTICE_SKILLS_BY_KEY[key].label}」槽位 {tuple(ACTION_SLOT_CENTERS_REFERENCE).index(hit.slot) + 1}"
                 for key, hit in hits.items()
             )
-            self.task.log_info(f"技能练习：快捷技能栏第 {group} 组 · {labels or '未找到待练技能'}。")
+            self.task.log_info(f"天赋技能练习：快捷技能栏第 {group} 组 · {labels or '未找到待练技能'}。")
         return located
 
     def _ensure_skill_group(self, group: int) -> bool:
@@ -468,7 +468,7 @@ class SkillPracticeRunner:
             self._press_escape()
             return False, f"「{label}」背包内天赋书不足或出现购买提示（{text}），已取消升星（绝不自动购买）"
         if status != "safe_confirm" or point is None:
-            self.task.log_info(f"技能练习：「{label}」未找到可安全使用的背包天赋书，跳过升星。")
+            self.task.log_info(f"天赋技能练习：「{label}」未找到可安全使用的背包天赋书，跳过升星。")
             self._press_escape()
             return False, f"未识别到「{label}」的安全升星确认弹窗"
         self.task.click_relative(point[0], point[1])  # 不用确认：提交背包天赋书只点击一次，避免重复消耗
@@ -482,7 +482,7 @@ class SkillPracticeRunner:
         self._press_escape()
         self.task.sleep(0.4)
         self.progress.books_used += 1
-        self.task.log_info(f"技能练习：已使用背包天赋书为「{label}」升星（累计 {self.progress.books_used} 次）。")
+        self.task.log_info(f"天赋技能练习：已使用背包天赋书为「{label}」升星（累计 {self.progress.books_used} 次）。")
         return True, ""
 
     def _try_auto_upgrade_bargain(self) -> tuple[bool, str]:
@@ -502,7 +502,7 @@ class SkillPracticeRunner:
         button = find_upgrade_button(self.task, self._frame(), PANEL_RELATIVE_ROI)
         opened_panel = False
         if button is None:
-            self.task.log_info(f"技能练习：打开天赋页查找「{label}」的升星入口。")
+            self.task.log_info(f"天赋技能练习：打开天赋页查找「{label}」的升星入口。")
             self.task.click_relative(*TALENT_PANEL_BUTTON_RELATIVE)  # 不用确认：下方在面板内识别升星按钮
             self.task.sleep(0.8)
             opened_panel = True

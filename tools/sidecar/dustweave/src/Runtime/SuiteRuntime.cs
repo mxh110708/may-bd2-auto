@@ -11,15 +11,19 @@ namespace BD2Daily.Runtime {
   static readonly Dictionary<string,Type> modules=new Dictionary<string,Type>();
   static readonly Dictionary<string,string> failures=new Dictionary<string,string>();
   static SuiteStatus status=new SuiteStatus();
+  static readonly SuiteOwnerObservation EmptyOwnerCheck=new SuiteOwnerObservation();
   static SuiteCommand request;
   static RuntimeChannel channel;
   static string active="", lastRequest="", loadingId="";
-  static DateTime began, idle;
+  static DateTime began, idle, lastSave;
+  static SuiteStatus lastSavedRef;
+  static string lastSavedKey="";
   static int ownerPid;static long ownerStart;
   static SuiteOwnerMonitor ownerMonitor=new SuiteOwnerMonitor();
   static bool initialized, paused, hasBundle;
   static List<Dictionary<string,object>> Registry {get{return AppDomain.CurrentDomain.GetData(RegistryKey) as List<Dictionary<string,object>>??new List<Dictionary<string,object>>();}}
   internal static bool ToolActive {get{return active!=""&&active!="daily"&&!active.EndsWith("-daily")||request!=null;}}
+  internal static bool DailyRunning {get{return active=="daily";}}
   internal static void Initialize(){
    if(initialized)return;initialized=true;
    var self=typeof(SuiteRuntime).Assembly;
@@ -42,6 +46,7 @@ namespace BD2Daily.Runtime {
   }
   // Only the authenticated host's requested module is loaded. Compilation never runs on the game thread.
   static string Register(SuiteCommand command){
+   if(command.Tool=="idle")return "";
    if(SuiteRules.ModuleEntry(command.Tool)=="")return "module-unavailable";
    if(modules.ContainsKey(command.Tool))return "";
    if(string.IsNullOrEmpty(command.ModulePayload))return "module-not-prepared";
@@ -68,16 +73,23 @@ namespace BD2Daily.Runtime {
    AppDomain.CurrentDomain.SetData("BD2.LocalIpc.SuiteDataRoot.v1",LocalStorage.Root);
    ((HashSet<string>)AppDomain.CurrentDomain.GetData(OwnedKey)).Add(typeof(SuiteRuntime).Assembly.FullName);
    status=new SuiteStatus{Available=status.Available,Fingerprints=status.Fingerprints};
-   active="";lastRequest="";loadingId="";request=null;ownerPid=0;ownerStart=0;
+   active="";lastRequest="";loadingId="";request=null;ownerPid=0;ownerStart=0;lastSave=default(DateTime);lastSavedRef=null;lastSavedKey="";
    ownerMonitor.Dispose();ownerMonitor=new SuiteOwnerMonitor();
    channel=PipeBroker.Register(Path.Combine(LocalStorage.Root,"suite"),Build.Fingerprint,"command.json|status.json","",false);channel.Activate();
   }
   static Dictionary<string,object> Entry(string id){
    Type type;if(!modules.TryGetValue(id,out type))return null;var owned=AppDomain.CurrentDomain.GetData(OwnedKey) as HashSet<string>;if(owned==null||!owned.Contains(type.Assembly.FullName))return null;
-   return Registry.FirstOrDefault(e=>(string)e["module"]==type.Assembly.FullName&&(bool)e["active"]);
+   var fullName=type.Assembly.FullName;var reg=Registry;
+   for(int i=0;i<reg.Count;i++){var e=reg[i];if((string)e["module"]==fullName&&(bool)e["active"])return e;}
+   return null;
+  }
+  static bool AnyActive(){
+   if(active!="")return true;
+   foreach(var id in modules.Keys)if(Entry(id)!=null)return true;
+   return false;
   }
   static void Call(string id,string method){if(method=="Load")((HashSet<string>)AppDomain.CurrentDomain.GetData(OwnedKey)).Add(modules[id].Assembly.FullName);modules[id].GetMethod(method,BindingFlags.Public|BindingFlags.Static).Invoke(null,null);}
-  static bool KeepDaily(string id){return request!=null&&request.Tool.EndsWith("-daily")&&id=="daily";}
+  static bool KeepDaily(string id){return request!=null&&id=="daily"&&(request.Tool.EndsWith("-daily")||(request.Tool=="daily"&&active.EndsWith("-daily")&&Entry("daily")!=null));}
   static void Retire(string id){
    var entry=Entry(id);if(entry==null)return;
    entry["paused"]=true;((Action)entry["pause"])();
@@ -97,6 +109,16 @@ namespace BD2Daily.Runtime {
   static DataContractJsonSerializer Serializer(Type type){var map=serializers;if(map==null)serializers=map=new Dictionary<Type,DataContractJsonSerializer>();DataContractJsonSerializer s;if(!map.TryGetValue(type,out s))map[type]=s=new DataContractJsonSerializer(type);return s;}
   static T Read<T>(byte[] bytes)where T:class{if(bytes==null)return null;using(var memory=new MemoryStream(bytes))return(T)Serializer(typeof(T)).ReadObject(memory);}
   static void Save(){using(var memory=new MemoryStream()){Serializer(typeof(SuiteStatus)).WriteObject(memory,status);channel.Write("status.json",memory.ToArray());}}
+  static string StatusKey(){
+   var check=status.OwnerCheck;
+   return status.Request+"|"+status.Tool+"|"+status.State+"|"+status.Error+"|"+status.Owner+"|"+status.Account+"|"+status.Player+"|"+status.RejectedRequest+"|"+status.RejectedReason+"|"+status.Pending+"|"+status.IdentityState+"|"+status.OwnerProblem+"|"+(check==null?"":check.State+"|"+check.NativeError+"|"+check.ProcessId)+"|"+(status.Available==null?0:status.Available.Length)+"|"+(status.Fingerprints==null?0:status.Fingerprints.Length);
+  }
+  static void SaveIfNeeded(DateTime now){
+   var key=StatusKey();
+   if(ReferenceEquals(lastSavedRef,status)&&key==lastSavedKey&&now-lastSave<TimeSpan.FromSeconds(1))return;
+   lastSavedRef=status;lastSavedKey=key;lastSave=now;
+   Save();
+  }
   internal static void Tick(DailySnapshot identity){
    Initialize();if(channel==null)return;
    var now=DateTime.UtcNow;
@@ -116,9 +138,17 @@ namespace BD2Daily.Runtime {
       status.State="switching";status.Error="";began=now;idle=default(DateTime);loadingId="";paused=false;
      }
     }
-    if(request==null&&active!=""&&(Entry(active)==null||Entry(active).ContainsKey("paused")&&(bool)Entry(active)["paused"])) {Stop();if(status.State!="paused"&&status.State!="error"){status.State="paused";status.Error="suite.control-changed";}if(Busy()==""){foreach(var id in modules.Keys)Retire(id);active="";}}
-    status.IdentityState=identity.State;status.OwnerCheck=ownerMonitor.Read(ownerPid,ownerStart);status.OwnerProblem=status.Owner==""?"":status.OwnerCheck.Problem;
-    string revokeReason=status.Owner==""?"":SuiteRules.Revocation(status.OwnerProblem,status,identity);
+    if(request==null&&active!=""){
+     var currentEntry=Entry(active);
+     if(currentEntry==null||(currentEntry.ContainsKey("paused")&&(bool)currentEntry["paused"])){
+      Stop();if(status.State!="paused"&&status.State!="error"){status.State="paused";status.Error="suite.control-changed";}
+      if(Busy()==""){foreach(var id in modules.Keys)Retire(id);active="";}
+     }
+    }
+    status.IdentityState=identity.State;
+    status.OwnerCheck=ownerPid>0?ownerMonitor.Read(ownerPid,ownerStart):EmptyOwnerCheck;
+    status.OwnerProblem=status.Owner==""?"":status.OwnerCheck.Problem;
+    string revokeReason=status.Owner==""?"":(request!=null&&request.Tool=="idle"?status.OwnerProblem:SuiteRules.Revocation(status.OwnerProblem,status,identity));
     bool revoked=revokeReason!="";
     // A new owner is not allowed to activate a module before its first proof.
     // Waiting happens between frames, never inside the game's render callback.
@@ -133,11 +163,21 @@ namespace BD2Daily.Runtime {
       if(!paused){foreach(var id in modules.Keys){if(KeepDaily(id))continue;var entry=Entry(id);if(entry!=null){entry["paused"]=true;((Action)entry["pause"])();}}paused=true;}
       var reason=Busy();
       if(reason!=""){status.Error=reason;idle=default(DateTime);}
-      else if(idle==default(DateTime))idle=now;
+      else if(request.Tool=="idle"&&!AnyActive()){
+       active="";status.Tool="";status.State="idle";status.Error="";status.Owner="";status.Account="";status.Player="";status.OwnerProblem="";
+       ownerPid=0;ownerStart=0;request=null;loadingId="";
+      }else if(idle==default(DateTime))idle=now;
       else if(now-idle>=TimeSpan.FromMilliseconds(200)){
        foreach(var id in modules.Keys)if(!KeepDaily(id))Retire(id);
-       if(request.Tool.EndsWith("-daily")&&Entry("daily")==null)throw new InvalidOperationException("Daily engine is not active");
-       active="";loadingId=request.Tool;Call(request.Tool,"Load");
+       if(request.Tool=="idle"){
+        active="";status.Tool="";status.State="idle";status.Error="";status.Owner="";status.Account="";status.Player="";status.OwnerProblem="";
+        ownerPid=0;ownerStart=0;request=null;loadingId="";
+       }else if(request.Tool=="daily"&&KeepDaily("daily")){
+        active="daily";status.Tool=active;status.State="ready";status.Error="";request=null;loadingId="";
+       }else{
+        if(request.Tool.EndsWith("-daily")&&Entry("daily")==null)throw new InvalidOperationException("Daily engine is not active");
+        active="";loadingId=request.Tool;Call(request.Tool,"Load");
+       }
       }
      }else{
       var entry=Entry(request.Tool);
@@ -147,7 +187,7 @@ namespace BD2Daily.Runtime {
      }
     }
    }catch(Exception e){Stop();request=null;status.State="error";status.Error=e.GetBaseException().Message;}
-   status.At=now.Ticks;status.Tool=active;status.Pending=Busy();Save();
+   status.At=now.Ticks;status.Tool=active;status.Pending=AnyActive()||request!=null||loadingId!=""?Busy():"";SaveIfNeeded(now);
   }
  }
 }

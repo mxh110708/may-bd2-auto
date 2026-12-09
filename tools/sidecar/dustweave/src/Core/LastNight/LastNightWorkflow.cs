@@ -205,7 +205,10 @@ public sealed partial class LastNightWorkflow : IDisposable
         finally { gate.Release(); }
     }
 
-    public async Task<LastNightSaveRecord> SaveAsync(ILastNightSaveSession session, CancellationToken token = default)
+    public Task<LastNightSaveRecord> SaveAsync(ILastNightSaveSession session, CancellationToken token = default) =>
+        SaveAsync(session, applyMainOptions: false, token);
+
+    public async Task<LastNightSaveRecord> SaveAsync(ILastNightSaveSession session, bool applyMainOptions, CancellationToken token = default)
     {
         await gate.WaitAsync(token).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
@@ -219,13 +222,43 @@ public sealed partial class LastNightWorkflow : IDisposable
             // Write the full result and journal before publishing a pointer;
             // no request can be sent without a restart-visible recovery target.
             LastNightResultBuilder.Store(ResultPath(active,result.Id),result);
-            var journal = new LastNightSave(active.SavePath(result.Id));
-            if (!File.Exists(active.SavePath(result.Id))) journal.Prepare(active.Capture.State.Inputs,result.Before,result.Plan);
+            bool wantMainOptions = applyMainOptions && result.Plan.MainOptions is { Length: > 0 };
+            string savePath = active.SavePath(result.Id);
+            var journal = new LastNightSave(savePath);
+            if (File.Exists(savePath))
+            {
+                var existing = journal.Read();
+                if ((existing.Status == LastNightSaveStatus.Saved || (existing.Status == LastNightSaveStatus.Prepared && existing.Attempts == 0)) &&
+                    existing.ApplyMainOptions != wantMainOptions)
+                    File.Delete(savePath);
+            }
+            if (!File.Exists(savePath)) journal.Prepare(active.Capture.State.Inputs,result.Before,result.Plan,wantMainOptions);
             DailyJson.Write(PendingPath,new LastNightPendingSave(active.Header.Id,result.Id));
             var check = ReadPending();
             if (check?.RunId != active.Header.Id || check.ResultId != result.Id) throw new IOException("lastnight.save_record_unreadable");
-            var saved = await LastNightResultBuilder.SaveAsync(active.SavePath(result.Id),active.Capture.State.Inputs,
-                result,session,token).ConfigureAwait(false);
+            LastNightSaveRecord saved;
+            try
+            {
+                saved = await LastNightResultBuilder.SaveAsync(savePath,active.Capture.State.Inputs,
+                    result,session,wantMainOptions,token).ConfigureAwait(false);
+            }
+            catch
+            {
+                // A pre-dispatch failure (0 writes sent, still Prepared) must not trap
+                // the user in a phantom pending-save reconciliation state.
+                try
+                {
+                    if (File.Exists(savePath))
+                    {
+                        var afterError = journal.Read();
+                        if (afterError.Status == LastNightSaveStatus.Prepared && afterError.Attempts == 0)
+                            ClearPending();
+                    }
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                throw;
+            }
             if (saved.Status is LastNightSaveStatus.Saved or LastNightSaveStatus.Conflict or LastNightSaveStatus.ResourcesChanged)
                 ClearPending();
             return saved;
@@ -366,7 +399,8 @@ public sealed partial class LastNightWorkflow : IDisposable
                 // without changing frontline damage. It is not a new search
                 // seed and must not disturb the cursor or evaluation count.
                 bool alreadySettled = result?.Evaluator == engine.Identity &&
-                    result.Plan.Fingerprint == capture.State.Plan.Fingerprint && result.Frontline.MeanDamage <= search!.Best.Damage;
+                    result.Plan.WithoutMainOptions().Fingerprint == capture.State.Plan.WithoutMainOptions().Fingerprint &&
+                    result.Frontline.MeanDamage <= search!.Best.Damage;
                 if(baselineChanged&&!alreadySettled)search=LastNightFrontlineSearch.IncludeSeed(input,engine,search!,capture.State.Plan,token);
                 return store.Begin(capture,engine,search!.Best.Plan,token,search,rebased);
             }
@@ -381,7 +415,7 @@ public sealed partial class LastNightWorkflow : IDisposable
             if(score<0)throw new InvalidDataException("lastnight.evaluation_invalid");
             foreach(var old in new[]{search?.Best.Plan,result?.Plan}.OfType<LastNightPlan>())
             {
-                var candidate=AdaptSeed(input,capture.State.Plan,old);
+                var candidate=AdaptSeed(input,capture.State.Plan,old,engine as ILastNightExclusiveOptionCatalog);
                 if(candidate.Fighters.Length==0)continue;
                 input.Validate(candidate);token.ThrowIfCancellationRequested();
                 decimal value=engine.Evaluate(input,candidate.Copy(),token);
@@ -403,7 +437,7 @@ public sealed partial class LastNightWorkflow : IDisposable
             }
             var baselineScore=capture.State.Plan.Fighters.Length==0?null:Score(capture.State.Plan);
             var complete=seed.Copy();var best=Score(complete);
-            foreach(var plan in new[]{capture.State.Plan,AdaptSeed(input,capture.State.Plan,result.Plan)})
+            foreach(var plan in new[]{capture.State.Plan,AdaptSeed(input,capture.State.Plan,result.Plan,engine as ILastNightExclusiveOptionCatalog)})
             {
                 if(plan.Fighters.Length==0)continue;
                 input.Validate(plan);var value=Score(plan);
@@ -418,7 +452,7 @@ public sealed partial class LastNightWorkflow : IDisposable
         return store.Begin(capture,engine,seed,token,result:refreshed);
     }
 
-    static LastNightPlan AdaptSeed(LastNightInputs input,LastNightPlan actual,LastNightPlan old)
+    static LastNightPlan AdaptSeed(LastNightInputs input,LastNightPlan actual,LastNightPlan old,ILastNightExclusiveOptionCatalog? exclusiveCatalog=null)
     {
         var costumes=input.Costumes.Select(c=>c.Id).ToHashSet();
         var equipment=input.Equipment.ToDictionary(e=>e.Id);
@@ -434,7 +468,32 @@ public sealed partial class LastNightWorkflow : IDisposable
                 if(equipment.TryGetValue(source.Equipment[slot],out var item)&&item.Slot==slot&&item.Allows(c.Id)&&used.Add(item.Id))slots[slot]=item.Id;
             return new LastNightLoadout(c.Id,c.ConnectPotentialCostume,slots);
         }).ToArray();
-        return new(old.Fighters.Where(costumes.Contains).Distinct().Take(input.MaxFighters).ToArray(),loads);
+        var fighters=old.Fighters.Where(costumes.Contains).Distinct().Take(input.MaxFighters).ToArray();
+        LastNightMainOptionOverride[]? adaptedOptions=null;
+        if(old.MainOptions is {Length:>0} oldOpts&&fighters.Length>0)
+        {
+            var ownerByCostume=input.Costumes.ToDictionary(c=>c.Id,c=>c.Character);
+            var costumeById=input.Costumes.ToDictionary(c=>c.Id);
+            bool hasRoles=exclusiveCatalog!=null||input.Costumes.Any(c=>c.IsDamageDealer);
+            var frontChars=fighters.Select(cid=>ownerByCostume[cid]).ToHashSet();
+            var loadsByChar=loads.ToDictionary(l=>l.Character);
+            var kept=new List<LastNightMainOptionOverride>();
+            foreach(var opt in oldOpts.OrderBy(o=>o.Equipment))
+            {
+                if(!equipment.TryGetValue(opt.Equipment,out var item)||item.AllowedCharacters.Length!=1)continue;
+                long owner=item.AllowedCharacters[0];
+                if(!frontChars.Contains(owner)||loadsByChar[owner].Equipment[item.Slot]!=item.Id)continue;
+                LastNightSwitchableMainOption? sw=null;
+                if(exclusiveCatalog!=null&&exclusiveCatalog.SwitchableMainOptions.TryGetValue(item.Id,out var catSw))sw=catSw;
+                else sw=item.SwitchableMainOption;
+                if(sw==null||sw.GroupId!=opt.GroupId||sw.AlternateOptionId!=opt.OptionId)continue;
+                if(hasRoles&&!LastNightExclusiveOptions.MatchesAnyFrontlineRole(opt.OptionId,owner,fighters,ownerByCostume,
+                    cid=>exclusiveCatalog!=null&&exclusiveCatalog.TryGetCostumeRole(cid,out var catRole)?catRole:LastNightExclusiveOptions.RoleFromCostume(costumeById[cid])))continue;
+                kept.Add(opt);
+            }
+            if(kept.Count>0)adaptedOptions=kept.ToArray();
+        }
+        return new(fighters,loads){MainOptions=adaptedOptions};
     }
 
     void RecordReadRecovery(Exception error)

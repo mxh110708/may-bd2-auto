@@ -19,6 +19,8 @@ namespace Dustweave.Pandora.Runtime
         bool simulationReady;
         int flowInstance, flowMinX, flowMinZ, flowWidth, flowHeight;
         bool openArena;
+        const string TraceHarmonyId = "dustweave.pandora.trace-combat";
+        bool traceCombatPatched;
         static int contactSource;
         BossArrival bossArrival;
         ArenaRoom arenaRoom;
@@ -54,10 +56,29 @@ namespace Dustweave.Pandora.Runtime
                 var harmony = new Harmony(HarmonyId);
                 harmony.Patch(typeof(SurvivalMonster).GetMethod("Initialize"), postfix: new HarmonyMethod(typeof(Engine), nameof(MonsterInitialized)));
                 harmony.Patch(typeof(SurvivalMonster).GetMethod("Stun"), postfix: new HarmonyMethod(typeof(Engine), nameof(MonsterStunned)));
-                harmony.Patch(AccessTools.Method(typeof(SurvivalMonster), "FixedUpdate"), prefix: new HarmonyMethod(typeof(Engine), nameof(ContactStarting)), finalizer: new HarmonyMethod(typeof(Engine), nameof(ContactFinished)));
-                harmony.Patch(AccessTools.Method(typeof(EventMiniGameEnemyProjectile), "OnTriggerEnter"),prefix:new HarmonyMethod(typeof(Engine),nameof(ProjectileContactStarting)),finalizer:new HarmonyMethod(typeof(Engine),nameof(ContactFinished)));
             }
             catch (Exception e) { simulationReady = false; simulationError = e.GetType().Name + ": " + e.Message; }
+        }
+        void SyncTraceCombatPatches(bool want)
+        {
+            if (want == traceCombatPatched) return;
+            if (want)
+            {
+                try
+                {
+                    var traceHarmony = new Harmony(TraceHarmonyId);
+                    traceHarmony.Patch(AccessTools.Method(typeof(SurvivalMonster), "FixedUpdate"), prefix: new HarmonyMethod(typeof(Engine), nameof(ContactStarting)), finalizer: new HarmonyMethod(typeof(Engine), nameof(ContactFinished)));
+                    traceHarmony.Patch(AccessTools.Method(typeof(EventMiniGameEnemyProjectile), "OnTriggerEnter"), prefix: new HarmonyMethod(typeof(Engine), nameof(ProjectileContactStarting)), finalizer: new HarmonyMethod(typeof(Engine), nameof(ContactFinished)));
+                    traceCombatPatched = true;
+                }
+                catch { }
+            }
+            else
+            {
+                try { new Harmony(TraceHarmonyId).UnpatchAll(TraceHarmonyId); } catch { }
+                contactSource = 0;
+                traceCombatPatched = false;
+            }
         }
         public static void ContactStarting(SurvivalMonster __instance) { contactSource = __instance.GetInstanceID(); }
         public static void ProjectileContactStarting(EventMiniGameEnemyProjectile __instance) { contactSource=__instance.GetInstanceID(); }

@@ -39,6 +39,7 @@ public static class LastNightInventory
         var characters = components["characters"].Where(c => N(c["invenIndex"]) > 0 && I(charTables[I(c["id"])]["type"]) == 0).ToArray();
         var byUnique = characters.ToDictionary(c => I(charTables[I(c["id"])]["uniqueCharId"]));
         var ownedCostumes = components["costume"].Where(c => N(c["invenIndex"]) > 0 && byUnique.ContainsKey(I(costumeTables[I(c["id"])]["useUniqueCharId"]))).ToArray();
+        var optionIdsByGroup = LastNightExclusiveOptions.BuildOptionIdsByGroup(tables);
         var costumes = ownedCostumes.Select(c => new LastNightCostume(N(c["invenIndex"]), N(byUnique[I(costumeTables[I(c["id"])]["useUniqueCharId"])]["invenIndex"]))).ToArray();
         var owners = costumes.Select(c => c.Character).ToHashSet();
         characters = characters.Where(c => owners.Contains(N(c["invenIndex"]))).ToArray();
@@ -60,8 +61,12 @@ public static class LastNightInventory
                 if (rank[i] > values.Length) break;
                 points = checked(points + values[rank[i] - 1]);
             }
-            equipment.Add(new(N(item["invenIndex"]), I(rule["slotType"]), points,
-                exclusive == 0 ? [] : [N(byUnique[exclusive]["invenIndex"])]));
+            var switchable = LastNightExclusiveOptions.TryFindSwitchable(basis, exclusive > 0, optionIdsByGroup);
+            equipment.Add(new LastNightEquipment(N(item["invenIndex"]), I(rule["slotType"]), points,
+                exclusive == 0 ? [] : [N(byUnique[exclusive]["invenIndex"])])
+            {
+                SwitchableMainOption = switchable
+            });
         }
         var gear = equipment.ToDictionary(e => e.Id);
         var ordinary = characters.Select(c =>
@@ -104,14 +109,39 @@ public static class LastNightInventory
                     (N(awake["imprintSlot1Level"]) + N(awake["imprintSlot2Level"]) + N(awake["imprintSlot3Level"])) * Weight("imprintGradePower"));
             return new LastNightCharacter(id, points, potentials[id]);
         }).ToArray();
-        var inputs = new LastNightInputs(view.Account, view.Player, server, view.RulesKey, view.InventoryKey, profiles, costumes, equipment.ToArray(), 20, 10);
+        var baseInventoryKey = LastNightExclusiveOptions.ComputeBaseInventoryFingerprint(inventory, equipTables);
+        var inputs = new LastNightInputs(view.Account, view.Player, server, view.RulesKey, view.InventoryKey, profiles, costumes, equipment.ToArray(), 20, 10)
+        {
+            BaseInventoryFingerprint = baseInventoryKey
+        };
         var plan = LastNightConfigurationCodec.Decode(inputs, projection.Effective, allowEmptyFrontline: true);
         var names = new Dictionary<string,DailyDisplayName>();
         foreach (var name in view.Names ?? [])
             if (name != null && name.Id > 0 && name.Kind is "costume" or "character" or "equipment")
                 names[name.Kind + ":" + name.Id.ToString(CultureInfo.InvariantCulture)] = new(name.Cn ?? "",name.Tw ?? "",name.En ?? "");
-        return new(new(inputs, plan, true, view.SaveInFlight), projection, inventory, tables)
+        var captured = new LastNightCapturedAccount(new(inputs, plan, true, view.SaveInFlight), projection, inventory, tables)
             { Names = names, ReferencePanelsJson = view.ReferencePanelsJson, ReferencePanelsError = view.ReferencePanelsError };
+        // Populate costume damage-dealer role metadata when skill tables are present
+        // (full captures always include them; minimal synthetic inventory fixtures may omit them).
+        if (tables.ContainsKey("SkillTable") && tables.ContainsKey("BuffTable") &&
+            tables.ContainsKey("BattleFieldBuffTable") && tables.ContainsKey("CostumeBurstTable"))
+        {
+            var skills = new LastNightSkills(captured);
+            var typedCostumes = new LastNightCostume[costumes.Length];
+            for (int i = 0; i < costumes.Length; i++)
+            {
+                var compiled = skills.Compile(costumes[i].Id);
+                var role = LastNightExclusiveOptions.ClassifyCostume(compiled);
+                typedCostumes[i] = costumes[i] with
+                {
+                    IsDamageDealer = role.IsDamageDealer,
+                    AttackType = compiled.AttackType,
+                    CanChangeAttackType = role.ScalesPhysical && role.ScalesMagic
+                };
+            }
+            captured = captured with { State = captured.State with { Inputs = inputs with { Costumes = typedCostumes } } };
+        }
+        return captured;
     }
     internal static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
     static IEnumerable<JsonNode> Table(JsonObject tables, string name) => Rows(tables[name] ?? throw new InvalidDataException("lastnight.table_missing:" + name));

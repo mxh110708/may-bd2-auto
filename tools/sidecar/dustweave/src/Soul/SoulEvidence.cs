@@ -14,9 +14,12 @@ internal static class SoulEvidence
         var config=JsonNode.Parse(restore)!.AsObject();
         if(config["Mvid"]?.GetValue<string>()!=metadata["mvid"]?.GetValue<string>())throw new InvalidOperationException("Client metadata identity mismatch");
         var reads=config["Reads"]!.AsArray();
+        for(int i=reads.Count-1;i>=0;i--)if(reads[i]?["Id"]?.GetValue<string>() is string rid && rid.StartsWith("soul.",StringComparison.Ordinal))reads.RemoveAt(i);
         reads.Add(new JsonObject{["Id"]="soul.Capabilities",["Type"]="InventoryBattleManager",["Paths"]=new JsonArray("$self")});
         reads.Add(new JsonObject{["Id"]="soul.Progress",["Type"]="InventoryBattleManager",["Paths"]=new JsonArray("$self")});
-        if(battle||action is not null||continuation is not null)foreach(var tap in SoulMetadata.Taps())config["Taps"]!.AsArray().Add(tap!.DeepClone());
+        var taps=config["Taps"]!.AsArray();
+        for(int i=taps.Count-1;i>=0;i--)if(taps[i]?["Role"]?.GetValue<string>() is string role && role.StartsWith("soul.",StringComparison.Ordinal))taps.RemoveAt(i);
+        if(battle||action is not null||continuation is not null)foreach(var tap in SoulMetadata.Taps())taps.Add(tap!.DeepClone());
         foreach(var owner in metadata["owners"]!.AsArray().OfType<JsonObject>())
         foreach(var property in owner["properties"]!.AsArray().OfType<JsonObject>())
         {

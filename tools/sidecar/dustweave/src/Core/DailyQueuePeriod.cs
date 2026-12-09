@@ -44,7 +44,18 @@ public static class DailyQueuePeriod
         long deadline = Deadline(period, frame, now);
         return deadline > 0 && now >= deadline;
     }
-    private static string ClockPath(string root, string server) => Path.Combine(root, "queue-clocks", DailyIdentity.Hash(server) + ".json");
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> ServerHashes = new(StringComparer.Ordinal);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string CycleKey, long FrameUtcTicks)> Remembered = new(StringComparer.OrdinalIgnoreCase);
+    private static string ClockPath(string root, string server)
+    {
+        if (!ServerHashes.TryGetValue(server, out var hash))
+        {
+            if (ServerHashes.Count >= 128) ServerHashes.Clear();
+            hash = DailyIdentity.Hash(server);
+            ServerHashes[server] = hash;
+        }
+        return Path.Combine(root, "queue-clocks", hash + ".json");
+    }
     private static DailySnapshot? ReadFile(string path)
     {
         // This is persisted clock metadata, never an IPC read from a UI refresh.
@@ -69,9 +80,20 @@ public static class DailyQueuePeriod
         if (frame?.Guild is not { } g || g.ServerKey.Length == 0 || g.ServerTicks <= 0 || frame.FrameUtcTicks <= 0 || g.ResetTicks <= g.ServerTicks)
             return;
         string path = ClockPath(root, g.ServerKey);
+        if (Remembered.TryGetValue(path, out var memo)
+            && memo.CycleKey == g.CycleKey
+            && frame.FrameUtcTicks - memo.FrameUtcTicks < TimeSpan.FromMinutes(5).Ticks
+            && File.Exists(path))
+            return;
         var old = ReadFile(path);
         if (old?.Guild?.CycleKey == g.CycleKey && frame.FrameUtcTicks - old.FrameUtcTicks < TimeSpan.FromMinutes(5).Ticks)
+        {
+            if (Remembered.Count >= 256) Remembered.Clear();
+            Remembered[path] = (old.Guild.CycleKey, old.FrameUtcTicks);
             return;
+        }
         DailyJson.Write(path, new DailySnapshot { FrameUtcTicks = frame.FrameUtcTicks, Guild = new() { ServerKey = g.ServerKey, ServerTicks = g.ServerTicks, ResetTicks = g.ResetTicks, CycleKey = g.CycleKey } });
+        if (Remembered.Count >= 256) Remembered.Clear();
+        Remembered[path] = (g.CycleKey, frame.FrameUtcTicks);
     }
 }

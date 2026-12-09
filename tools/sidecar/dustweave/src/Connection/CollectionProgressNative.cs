@@ -92,8 +92,9 @@ namespace BD2Daily.Live {
    [DataMember] public string DamageSource;
   }
   static HarmonyLib.Harmony hazardTrace;static long hazardTraceUntil,damageEvents;static string damageSource="";
-  static void DamageObserved(){if(DateTime.UtcNow.Ticks<hazardTraceUntil){damageEvents++;damageSource=string.Join(" > ",new System.Diagnostics.StackTrace().GetFrames().Take(8).Select(f=>{var m=f.GetMethod();return m.DeclaringType.Name+"."+m.Name;}));}}
+  static void DamageObserved(){if(DateTime.UtcNow.Ticks<hazardTraceUntil){damageEvents++;damageSource=string.Join(" > ",new System.Diagnostics.StackTrace().GetFrames().Take(8).Select(f=>{var m=f.GetMethod();return m.DeclaringType.Name+"."+m.Name;}));}else StopHazardTrace();}
   internal static void StopHazardTrace(){if(hazardTrace==null)return;hazardTrace.Unpatch(typeof(GameFieldManager).GetMethod("FieldCharacterDamagedDirecting"),HarmonyLib.HarmonyPatchType.All,hazardTrace.Id);hazardTrace=null;hazardTraceUntil=0;}
+  internal static void CheckHazardTraceExpiry(long now){if(hazardTrace!=null&&now>=hazardTraceUntil)StopHazardTrace();}
   static float[] XYZ(Vector3 v){return new[]{v.x,v.y,v.z};}
   static readonly Dictionary<Tuple<Type,string>,System.Reflection.MethodInfo> getterCache=new Dictionary<Tuple<Type,string>,System.Reflection.MethodInfo>();
   static readonly Dictionary<Tuple<Type,string>,System.Reflection.FieldInfo> fieldCache=new Dictionary<Tuple<Type,string>,System.Reflection.FieldInfo>();

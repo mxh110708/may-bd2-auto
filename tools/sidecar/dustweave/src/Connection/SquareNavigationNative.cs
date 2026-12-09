@@ -36,11 +36,12 @@ namespace BD2Daily.Live {
    if(p.tickFrame==Time.frameCount)return;p.tickFrame=Time.frameCount;
    try{p.Update(frame,permitted);}catch(Exception ex){p.Finish("failed",ex.GetType().Name+": "+ex.Message);}
   }
-  internal static SquareRouteStatus Observe(){
+  internal static SquareRouteStatus Observe(bool includeLandmarks=true){
    var field=GameFieldManager.ὪὫὢὨὯὭὦὪὦὨὣ;var actor=field==null?null:field.ὪὨὯὢὫὮὨὩὮὡὬ;
    if(actor==null||!LiveProtocol.IsSquareScene(SceneManager.GetActiveScene().name))return null;
    var pos=actor.transform.position;var p=Current;
-   return new SquareRouteStatus{State=p==null?"idle":p.state,Reason=p==null?"":p.reason,Command=p==null?"":p.command,Kind=p==null?"":p.kind,X=pos.x,Y=pos.y,Z=pos.z,GoalX=p==null?0:p.goal.x,GoalY=p==null?0:p.goal.y,GoalZ=p==null?0:p.goal.z,Plans=p==null?0:p.plans,Expanded=p==null?0:p.expanded,PathPoints=p==null?0:p.path.Length,Waypoint=p==null?0:p.index,Remaining=p==null?0:p.remaining,Travelled=p==null?0:p.travelled,Started=p==null?0:p.started,Expires=p==null?0:p.expires,PlanMs=p==null?0:p.planMilliseconds,MaxSliceMs=p==null?0:p.maxSliceMilliseconds,FloorHits=p==null?0:p.groundCache.Hits,FloorMisses=p==null?0:p.groundCache.Misses,Geometry=p==null?"":p.geometry,Landmarks=Bridge.Find(typeof(FieldObjectBase)).Cast<FieldObjectBase>().Where(x=>x.gameObject.activeInHierarchy&&(x is NPCController||x is FieldStatueObjectController||x is FieldGuildRaidStatueObjectController||x is Field.SquareStatueObject)).Take(32).Select(x=>{var q=x.ὩὬὧὢὧὬὠὡὦὥὧ;return new SquareLandmark{Name=x.GetType().Name+":"+x.name,Id=x.GetInstanceID(),X=q.x,Y=q.y,Z=q.z};}).ToArray()};
+   var landmarks=(includeLandmarks||p!=null)?Bridge.Find(typeof(FieldObjectBase)).Cast<FieldObjectBase>().Where(x=>x.gameObject.activeInHierarchy&&(x is NPCController||x is FieldStatueObjectController||x is FieldGuildRaidStatueObjectController||x is Field.SquareStatueObject)).Take(32).Select(x=>{var q=x.ὩὬὧὢὧὬὠὡὦὥὧ;return new SquareLandmark{Name=x.GetType().Name+":"+x.name,Id=x.GetInstanceID(),X=q.x,Y=q.y,Z=q.z};}).ToArray():new SquareLandmark[0];
+   return new SquareRouteStatus{State=p==null?"idle":p.state,Reason=p==null?"":p.reason,Command=p==null?"":p.command,Kind=p==null?"":p.kind,X=pos.x,Y=pos.y,Z=pos.z,GoalX=p==null?0:p.goal.x,GoalY=p==null?0:p.goal.y,GoalZ=p==null?0:p.goal.z,Plans=p==null?0:p.plans,Expanded=p==null?0:p.expanded,PathPoints=p==null?0:p.path.Length,Waypoint=p==null?0:p.index,Remaining=p==null?0:p.remaining,Travelled=p==null?0:p.travelled,Started=p==null?0:p.started,Expires=p==null?0:p.expires,PlanMs=p==null?0:p.planMilliseconds,MaxSliceMs=p==null?0:p.maxSliceMilliseconds,FloorHits=p==null?0:p.groundCache.Hits,FloorMisses=p==null?0:p.groundCache.Misses,Geometry=p==null?"":p.geometry,Landmarks=landmarks};
   }
   private void StopMotion(){
    var nav=Singleton<QuestNavigationManager>.ὪὫὢὨὯὭὦὪὦὨὣ;if(nav!=null)nav.ClearQuestNav(true);

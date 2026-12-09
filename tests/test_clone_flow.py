@@ -18,11 +18,11 @@ class CloneLogRelayTest(unittest.TestCase):
 
     def test_incremental_visual_and_plugin_logs_include_first_and_terminal_entries(self):
         visual = {"pid": 1, "session": 100, "logs": [
-            [1, 10.0, logging.INFO, "技能练习开始", "技能练习"],
+            [1, 10.0, logging.INFO, "天赋技能练习开始", "天赋技能练习"],
             [2, 10.1, logging.INFO, "  "],
         ]}
         plugin = {"pid": 1, "session": 100, "logs": [
-            [3, 10.2, logging.WARNING, "角色状态已刷新", "技能练习（扩展）"],
+            [3, 10.2, logging.WARNING, "角色状态已刷新", "天赋技能练习（扩展）"],
         ]}
         with (
             mock.patch.object(clone_desktop, "read_status", return_value=visual),
@@ -31,15 +31,15 @@ class CloneLogRelayTest(unittest.TestCase):
             self.assertEqual(2, clone_flow.relay_clone_logs())
             self.assertEqual(0, clone_flow.relay_clone_logs())
             visual.update(running=False)
-            visual["logs"].append([4, 11.0, logging.INFO, "技能练习结束", "技能练习"])
+            visual["logs"].append([4, 11.0, logging.INFO, "天赋技能练习结束", "天赋技能练习"])
             self.assertEqual(1, clone_flow.relay_clone_logs())
         entries = unified_log.entries()
         self.assertEqual(["vision", "plugin", "vision"], [e.category for e in entries])
-        self.assertEqual("技能练习 (分身)", entries[0].source)
+        self.assertEqual("天赋技能练习 (分身)", entries[0].source)
         self.assertEqual((10.2, logging.WARNING), (entries[1].at, entries[1].level))
 
     def test_restart_and_legacy_sequence_rollback(self):
-        visual = {"pid": 1, "session": 100, "task": "技能练习",
+        visual = {"pid": 1, "session": 100, "task": "天赋技能练习",
                   "logs": [[9, 10, 20, "旧任务"]]}
         with (
             mock.patch.object(clone_desktop, "read_status", return_value=visual),
@@ -57,7 +57,7 @@ class CloneLogRelayTest(unittest.TestCase):
 
 class CloneStartRoutingTest(unittest.TestCase):
     def test_default_visual_start_reuses_a_ready_or_cold_viewer(self):
-        task = SimpleNamespace(name="技能练习", enabled=False, config={})
+        task = SimpleNamespace(name="天赋技能练习", enabled=False, config={})
         window = object()
         for ready in (True, False):
             with (
@@ -147,7 +147,7 @@ class CloneStartRoutingTest(unittest.TestCase):
             mock.patch.object(clone_flow, "hand_to_clone", return_value=True),
             mock.patch.object(actions, "notify_started") as notify,
         ):
-            self.assertTrue(clone_flow.open_clone(None, SimpleNamespace(name="技能练习")))
+            self.assertTrue(clone_flow.open_clone(None, SimpleNamespace(name="天赋技能练习")))
         notify.assert_called_once()
 
     def test_remote_sidecar_execution_notifies_and_control_commands_do_not(self):

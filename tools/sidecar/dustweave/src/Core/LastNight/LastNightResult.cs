@@ -115,6 +115,20 @@ public static class LastNightResultBuilder
 
         var owner = inputs.Costumes.ToDictionary(c => c.Id, c => c.Character);
         var frontCharacters = candidate.Fighters.Select(id => owner[id]).ToHashSet();
+        // Remove combat-neutral exclusive main option overrides so we never
+        // recommend switching an item's main option when it does not improve damage.
+        if (candidate.MainOptions is { Length: > 0 })
+        {
+            var kept = candidate.NormalizedMainOptions.ToList();
+            for (int i = kept.Count - 1; i >= 0; i--)
+            {
+                var removed = kept[i];
+                kept.RemoveAt(i);
+                var trial = candidate with { MainOptions = kept.Count > 0 ? kept.ToArray() : null };
+                if (SameBattle(front, Settle(trial, 0))) candidate = trial;
+                else kept.Insert(i, removed);
+            }
+        }
         // A prior result can contain equipment placed solely for cheering.
         // Do not freeze that equipment forever when it becomes the next seed.
         // Remove one item at a time, settling the combined team after each
@@ -124,8 +138,19 @@ public static class LastNightResultBuilder
                 for (int slot = 0; slot < LastNightInputs.EquipmentSlots; slot++)
                 {
                     if (load.Equipment[slot] == 0) continue;
-                    long item = load.Equipment[slot]; load.Equipment[slot] = 0;
-                    if (!SameBattle(front, Settle(candidate, 0))) load.Equipment[slot] = item;
+                    long item = load.Equipment[slot];
+                    var prevOptions = candidate.MainOptions;
+                    load.Equipment[slot] = 0;
+                    if (prevOptions is { Length: > 0 })
+                    {
+                        var filtered = prevOptions.Where(m => m.Equipment != item).ToArray();
+                        candidate = candidate with { MainOptions = filtered.Length > 0 ? filtered : null };
+                    }
+                    if (!SameBattle(front, Settle(candidate, 0)))
+                    {
+                        load.Equipment[slot] = item;
+                        candidate = candidate with { MainOptions = prevOptions };
+                    }
                 }
         // Empty search slots are available to BACKSTAGE allocation, not a
         // requirement to remain naked. A character on stage can still have
@@ -138,7 +163,11 @@ public static class LastNightResultBuilder
         // damage gear changed. Move physical items, never duplicate a donor.
         foreach (var seed in new[] { baseline, supportSeed }.OfType<LastNightPlan>())
         {
-            var projected = seed.Copy() with { Fighters = candidate.Fighters.ToArray() };
+            var projected = seed.Copy() with
+            {
+                Fighters = candidate.Fighters.ToArray(),
+                MainOptions = candidate.MainOptions is { Length: > 0 } ? candidate.MainOptions.ToArray() : null
+            };
             var loads = projected.Loadouts.ToDictionary(l => l.Character);
             var reserved = fixedSlots.Values.ToHashSet();
             foreach (var load in projected.Loadouts)
@@ -281,17 +310,24 @@ public static class LastNightResultBuilder
             stored.Final.TotalDamage != result.Final.TotalDamage) throw new IOException("lastnight.result_unreadable");
     }
 
+    public static Task<LastNightSaveRecord> SaveAsync(string journalPath, LastNightInputs captured,
+        LastNightOptimizationResult result, ILastNightSaveSession session, CancellationToken token = default) =>
+        SaveAsync(journalPath, captured, result, session, applyMainOptions: false, token);
+
     public static async Task<LastNightSaveRecord> SaveAsync(string journalPath, LastNightInputs captured,
-        LastNightOptimizationResult result, ILastNightSaveSession session, CancellationToken token = default)
+        LastNightOptimizationResult result, ILastNightSaveSession session, bool applyMainOptions, CancellationToken token = default)
     {
         if (captured.Account != result.Account || captured.Player != result.Player || captured.Server != result.Server ||
             captured.RulesFingerprint != result.Rules || captured.InventoryFingerprint != result.Inventory)
             throw new InvalidDataException("lastnight.result_inputs_changed");
         var save = new LastNightSave(journalPath);
-        if (!File.Exists(journalPath)) save.Prepare(captured, result.Before, result.Plan);
+        bool wantMainOptions = applyMainOptions && result.Plan.MainOptions is { Length: > 0 };
+        var expectedTarget = wantMainOptions ? result.Plan : result.Plan.WithoutMainOptions();
+        if (!File.Exists(journalPath)) save.Prepare(captured, result.Before, result.Plan, wantMainOptions);
         var record = save.Read();
         if (record.Account != result.Account || record.Player != result.Player || record.Server != result.Server ||
-            record.Before.Fingerprint != result.Before.Fingerprint || record.Target.Fingerprint != result.Plan.Fingerprint)
+            record.Before.WithoutMainOptions().Fingerprint != result.Before.WithoutMainOptions().Fingerprint ||
+            record.Target.Fingerprint != expectedTarget.Fingerprint || record.ApplyMainOptions != wantMainOptions)
             throw new InvalidOperationException("lastnight.another_save_pending");
         return await save.ContinueAsync(session, token).ConfigureAwait(false);
     }

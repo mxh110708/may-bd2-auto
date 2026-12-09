@@ -13,6 +13,7 @@ namespace BD2Daily.Runtime
         private static MainThread frame;
         private static int processId;
         private static long processStart;
+        private static volatile bool channelActivated;
         public static void Load()
         {
             lock(typeof(Loader))
@@ -36,15 +37,17 @@ namespace BD2Daily.Runtime
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static void Start()
         {
+            channelActivated=false;
             RuntimeFiles.Start(LocalStorage.Root,Build.Fingerprint,DailyIdentity.LiveEntries);
             if(!resolver){AppDomain.CurrentDomain.AssemblyResolve+=Resolve;resolver=true;}
             LiveStore.Handles=RuntimeFiles.Handles;LiveStore.Read=RuntimeFiles.Read;LiveStore.Write=(p,b,c)=>RuntimeFiles.Write(p,b);
             engine=Activator.CreateInstance(typeof(Loader).Assembly.GetType("BD2Daily.Runtime.RuntimeEngine",true),true);Invoke("Start");
         }
-        private static void Pause(){RuntimeFiles.Revoke();if(engine!=null)Invoke("PrepareHandoff");}
+        private static void Pause(){channelActivated=false;RuntimeFiles.Revoke();if(engine!=null)Invoke("PrepareHandoff");}
         private static string Busy(){return engine==null?"":(string)Invoke("HandoffBusy");}
         private static void Stop()
         {
+            channelActivated=false;
             if(engine!=null)Invoke("Stop");engine=null;
             if(resolver){AppDomain.CurrentDomain.AssemblyResolve-=Resolve;resolver=false;}
         }
@@ -60,7 +63,7 @@ namespace BD2Daily.Runtime
             MainThread.Drain(()=>{if(handoff!=null)handoff.Unload();},WriteStatus);
         }
         internal static void WriteStatus(string state,string error)
-        {if(state=="active"&&handoff!=null&&handoff.IsActive)RuntimeFiles.Activate();try{LocalStorage.Write("runtime.json",new DailyRuntimeStatus{State=state,Error=error,ProcessId=processId,ProcessStartTicks=processStart,AtUtcTicks=DateTime.UtcNow.Ticks});}catch{}}
+        {if(!channelActivated&&state=="active"&&handoff!=null&&handoff.IsActive){RuntimeFiles.Activate();channelActivated=true;}try{LocalStorage.Write("runtime.json",new DailyRuntimeStatus{State=state,Error=error,ProcessId=processId,ProcessStartTicks=processStart,AtUtcTicks=DateTime.UtcNow.Ticks});}catch{}}
         private static Assembly Resolve(object sender,ResolveEventArgs args)
         {return new AssemblyName(args.Name).Name=="0Harmony"?LoadHarmony():null;}
         private static Assembly LoadHarmony()

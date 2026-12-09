@@ -15,6 +15,7 @@
       <IncludeAssets>runtime;build;native;contentfiles;analyzers;buildtransitive</IncludeAssets>
     </PackageReference>
     <ProjectReference Include="../MayBD2Sidecar/MayBD2Sidecar.csproj" />
+    <ProjectReference Include="../dustweave/src/Connection/Dustweave.Connection.csproj" Aliases="liveUtility" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

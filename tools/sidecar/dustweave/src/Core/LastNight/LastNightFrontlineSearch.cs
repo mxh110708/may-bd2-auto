@@ -101,6 +101,7 @@ public sealed partial class LastNightFrontlineSearch(string path)
             return ContinueBatches(inputs,batch,evaluationBudget,timeBudget,userToken,progress);
         var record = Read();
         var validator = ValidateRecord(inputs,evaluator,record);
+        var neighborCtx = new NeighborContext(inputs, evaluator as ILastNightExclusiveOptionCatalog);
         using var keyWriter = new LastNightCombatKeyWriter(inputs);
         // FIFO ordering is persisted. Reloading therefore has the same cache
         // behavior as an uninterrupted run, including after eviction starts.
@@ -156,8 +157,8 @@ public sealed partial class LastNightFrontlineSearch(string path)
                     int index = record.Neighbor;
                     bool interrupted = false;
                     foreach (var plan in record.NeighborSchedule == 0
-                        ? Neighbors(inputs, record.Beam[record.Parent].Plan, record.Neighbor, token)
-                        : BalancedNeighbors(inputs, record.Beam[record.Parent].Plan, record.Neighbor, token))
+                        ? NeighborsFast(inputs, neighborCtx, record.Beam[record.Parent].Plan, record.Neighbor, copyOnWrite: false, token)
+                        : BalancedNeighborsFast(inputs, neighborCtx, record.Beam[record.Parent].Plan, record.Neighbor, copyOnWrite: false, token))
                     {
                         index++;
                         token.ThrowIfCancellationRequested();
@@ -235,22 +236,38 @@ public sealed partial class LastNightFrontlineSearch(string path)
 
     // Equal damage releases items for the later allocation stage; empty here
     // is not a permanent restriction on a character whose other costumes cheer.
-    // Fewer costumes then leave more cheering members. Never trade damage for growth.
+    // Fewer costumes then leave more cheering members; fewer exclusive main
+    // option switches avoid unnecessary inventory edits. Never trade damage.
     static int Compare(LastNightFrontlineCandidate a, LastNightFrontlineCandidate b)
     {
         int d = b.Damage.CompareTo(a.Damage); if (d != 0) return d;
         d = a.EquippedSlots.CompareTo(b.EquippedSlots); if (d != 0) return d;
         d = a.Plan.Fighters.Length.CompareTo(b.Plan.Fighters.Length); if (d != 0) return d;
+        d = (a.Plan.MainOptions?.Length ?? 0).CompareTo(b.Plan.MainOptions?.Length ?? 0); if (d != 0) return d;
         return string.CompareOrdinal(a.Key, b.Key);
     }
 
     public static string CombatKey(LastNightInputs inputs, LastNightPlan plan)
     {
         var front = inputs.Costumes.Where(c => plan.Fighters.Contains(c.Id)).Select(c => c.Character).ToHashSet();
+        var frontLoads = plan.Loadouts.Where(l => front.Contains(l.Character)).OrderBy(l => l.Character).ToArray();
+        var options = plan.NormalizedMainOptions;
+        if (options.Length > 0)
+        {
+            var frontEquip = frontLoads.SelectMany(l => l.Equipment).Where(id => id != 0).ToHashSet();
+            options = options.Where(m => frontEquip.Contains(m.Equipment)).ToArray();
+        }
+        if (options.Length == 0)
+            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                plan.Fighters,
+                Loadouts = frontLoads
+            })));
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
             plan.Fighters,
-            Loadouts = plan.Loadouts.Where(l => front.Contains(l.Character)).OrderBy(l => l.Character).ToArray()
+            Loadouts = frontLoads,
+            MainOptions = options
         })));
     }
 
@@ -264,19 +281,30 @@ public sealed partial class LastNightFrontlineSearch(string path)
         internal readonly Dictionary<long, long> OwnerByCostume;
         internal readonly Dictionary<long, int> CharRank;
         internal readonly long[] SortedChars;
+        internal readonly Dictionary<long, LastNightSwitchableMainOption> SwitchableById;
+        internal readonly Dictionary<long, LastNightCostumeRole> RoleByCostume;
+        internal readonly bool HasCostumeRoles;
         readonly LastNightEquipment[][] sortedEquipBySlot = new LastNightEquipment[LastNightInputs.EquipmentSlots][];
         readonly long[][][] allowedByCharSlot;
 
-        internal NeighborContext(LastNightInputs inputs)
+        internal NeighborContext(LastNightInputs inputs, ILastNightExclusiveOptionCatalog? exclusiveCatalog = null)
         {
             SortedCostumes = inputs.Costumes.OrderBy(c => c.Id).ToArray();
             GearById = new Dictionary<long, LastNightEquipment>(inputs.Equipment.Length);
+            SwitchableById = new Dictionary<long, LastNightSwitchableMainOption>();
             var bySlot = new List<LastNightEquipment>[LastNightInputs.EquipmentSlots];
             for (int s = 0; s < LastNightInputs.EquipmentSlots; s++) bySlot[s] = [];
             foreach (var eq in inputs.Equipment)
             {
                 GearById.Add(eq.Id, eq);
                 bySlot[eq.Slot].Add(eq);
+                if (eq.AllowedCharacters.Length == 1)
+                {
+                    if (exclusiveCatalog != null && exclusiveCatalog.SwitchableMainOptions.TryGetValue(eq.Id, out var catOpt))
+                        SwitchableById[eq.Id] = catOpt;
+                    else if (eq.SwitchableMainOption != null)
+                        SwitchableById[eq.Id] = eq.SwitchableMainOption;
+                }
             }
             for (int s = 0; s < LastNightInputs.EquipmentSlots; s++)
             {
@@ -284,11 +312,80 @@ public sealed partial class LastNightFrontlineSearch(string path)
                 sortedEquipBySlot[s] = bySlot[s].ToArray();
             }
             OwnerByCostume = new Dictionary<long, long>(inputs.Costumes.Length);
-            foreach (var c in inputs.Costumes) OwnerByCostume.Add(c.Id, c.Character);
+            RoleByCostume = new Dictionary<long, LastNightCostumeRole>(inputs.Costumes.Length);
+            bool hasRoles = false;
+            foreach (var c in inputs.Costumes)
+            {
+                OwnerByCostume.Add(c.Id, c.Character);
+                LastNightCostumeRole role;
+                if (exclusiveCatalog != null && exclusiveCatalog.TryGetCostumeRole(c.Id, out var catRole))
+                {
+                    role = catRole;
+                    hasRoles = true;
+                }
+                else
+                {
+                    role = LastNightExclusiveOptions.RoleFromCostume(c);
+                    if (c.IsDamageDealer) hasRoles = true;
+                }
+                RoleByCostume.Add(c.Id, role);
+            }
+            HasCostumeRoles = hasRoles;
             SortedChars = inputs.Characters.Select(c => c.Id).Order().ToArray();
             CharRank = new Dictionary<long, int>(SortedChars.Length);
             for (int i = 0; i < SortedChars.Length; i++) CharRank.Add(SortedChars[i], i);
             allowedByCharSlot = new long[SortedChars.Length][][];
+        }
+
+        internal bool TryGetEligibleSwitchable(long equipId, long characterId, ReadOnlySpan<long> fighters, out LastNightSwitchableMainOption option)
+        {
+            if (SwitchableById.Count == 0 || equipId == 0 || !SwitchableById.TryGetValue(equipId, out option!))
+            {
+                option = null!;
+                return false;
+            }
+            if (!GearById.TryGetValue(equipId, out var item) || item.AllowedCharacters.Length != 1 || item.AllowedCharacters[0] != characterId)
+                return false;
+            if (!HasCostumeRoles)
+            {
+                for (int i = 0; i < fighters.Length; i++)
+                    if (OwnerByCostume.TryGetValue(fighters[i], out long owner) && owner == characterId) return true;
+                return false;
+            }
+            return LastNightExclusiveOptions.MatchesAnyFrontlineRole(option.AlternateOptionId, characterId, fighters, OwnerByCostume,
+                cid => RoleByCostume.GetValueOrDefault(cid));
+        }
+
+        internal LastNightMainOptionOverride[]? PruneMainOptions(LastNightMainOptionOverride[]? current, ReadOnlySpan<long> fighters, LastNightLoadout[] loadouts)
+        {
+            if (current == null || current.Length == 0) return null;
+            List<LastNightMainOptionOverride>? kept = null;
+            for (int i = 0; i < current.Length; i++)
+            {
+                var opt = current[i];
+                bool valid = GearById.TryGetValue(opt.Equipment, out var item) && item.AllowedCharacters.Length == 1 &&
+                    TryGetEligibleSwitchable(opt.Equipment, item.AllowedCharacters[0], fighters, out var sw) &&
+                    sw.GroupId == opt.GroupId && sw.AlternateOptionId == opt.OptionId &&
+                    IsEquipped(loadouts, item.AllowedCharacters[0], item.Slot, opt.Equipment);
+                if (valid)
+                {
+                    kept?.Add(opt);
+                }
+                else if (kept == null)
+                {
+                    kept = new List<LastNightMainOptionOverride>(current.Length - 1);
+                    for (int j = 0; j < i; j++) kept.Add(current[j]);
+                }
+            }
+            if (kept == null) return current;
+            return kept.Count > 0 ? kept.ToArray() : null;
+        }
+
+        static bool IsEquipped(LastNightLoadout[] loadouts, long character, int slot, long item)
+        {
+            for (int i = 0; i < loadouts.Length; i++)
+                if (loadouts[i].Character == character) return loadouts[i].Equipment[slot] == item;
+            return false;
         }
 
         internal long[] GetAllowed(long character, int slot)
@@ -314,11 +411,75 @@ public sealed partial class LastNightFrontlineSearch(string path)
         }
     }
 
-    static LastNightPlan CloneWithFighters(LastNightPlan parent, long[] fighters, bool copyOnWrite) =>
-        copyOnWrite ? new LastNightPlan(fighters, parent.Loadouts) : parent.Copy() with { Fighters = fighters };
-
-    static LastNightPlan MoveEquipment(LastNightPlan parent, int charIdx, int donorIdx, int slot, long item, long donorItem, bool copyOnWrite)
+    static LastNightMainOptionOverride[]? SetMainOption(LastNightMainOptionOverride[]? current, long equipmentId, LastNightSwitchableMainOption? alt)
     {
+        int existing = -1;
+        if (current != null)
+            for (int i = 0; i < current.Length; i++)
+                if (current[i].Equipment == equipmentId) { existing = i; break; }
+        if (alt == null)
+        {
+            if (existing < 0) return current;
+            if (current!.Length == 1) return null;
+            var reduced = new LastNightMainOptionOverride[current.Length - 1];
+            if (existing > 0) Array.Copy(current, 0, reduced, 0, existing);
+            if (existing + 1 < current.Length) Array.Copy(current, existing + 1, reduced, existing, current.Length - existing - 1);
+            return reduced;
+        }
+        var entry = new LastNightMainOptionOverride(equipmentId, alt.GroupId, alt.AlternateOptionId);
+        if (current == null || current.Length == 0) return [entry];
+        if (existing >= 0)
+        {
+            var replaced = (LastNightMainOptionOverride[])current.Clone();
+            replaced[existing] = entry;
+            return replaced;
+        }
+        var added = new LastNightMainOptionOverride[current.Length + 1];
+        int insertAt = 0;
+        while (insertAt < current.Length && current[insertAt].Equipment < equipmentId) insertAt++;
+        if (insertAt > 0) Array.Copy(current, 0, added, 0, insertAt);
+        added[insertAt] = entry;
+        if (insertAt < current.Length) Array.Copy(current, insertAt, added, insertAt + 1, current.Length - insertAt);
+        return added;
+    }
+
+    static bool HasMainOption(LastNightPlan plan, long equipmentId)
+    {
+        var opts = plan.MainOptions;
+        if (opts == null) return false;
+        for (int i = 0; i < opts.Length; i++) if (opts[i].Equipment == equipmentId) return true;
+        return false;
+    }
+
+    static LastNightPlan ToggleMainOption(LastNightPlan parent, long equipmentId, LastNightSwitchableMainOption sw, bool copyOnWrite)
+    {
+        var nextOptions = HasMainOption(parent, equipmentId)
+            ? SetMainOption(parent.MainOptions, equipmentId, null)
+            : SetMainOption(parent.MainOptions, equipmentId, sw);
+        return copyOnWrite
+            ? new LastNightPlan(parent.Fighters, parent.Loadouts) { MainOptions = nextOptions }
+            : parent.Copy() with { MainOptions = nextOptions };
+    }
+
+    static LastNightPlan CloneWithFighters(NeighborContext ctx, LastNightPlan parent, long[] fighters, bool copyOnWrite)
+    {
+        var pruned = ctx.PruneMainOptions(parent.MainOptions, fighters, parent.Loadouts);
+        return copyOnWrite
+            ? new LastNightPlan(fighters, parent.Loadouts) { MainOptions = pruned }
+            : parent.Copy() with { Fighters = fighters, MainOptions = pruned };
+    }
+
+    static LastNightPlan MoveEquipment(NeighborContext ctx, LastNightPlan parent, int charIdx, int donorIdx, int slot, long item, long donorItem, bool copyOnWrite, LastNightSwitchableMainOption? altForItem = null)
+    {
+        long oldItem = parent.Loadouts[charIdx].Equipment[slot];
+        var nextOptions = parent.MainOptions;
+        if (nextOptions is { Length: > 0 })
+        {
+            if (oldItem != 0 && oldItem != item) nextOptions = SetMainOption(nextOptions, oldItem, null);
+            if (item != 0 && altForItem == null) nextOptions = SetMainOption(nextOptions, item, null);
+        }
+        if (altForItem != null && item != 0)
+            nextOptions = SetMainOption(nextOptions, item, altForItem);
         if (copyOnWrite)
         {
             var loads = (LastNightLoadout[])parent.Loadouts.Clone();
@@ -331,12 +492,12 @@ public sealed partial class LastNightFrontlineSearch(string path)
             var eq = (long[])loads[charIdx].Equipment.Clone();
             eq[slot] = item;
             loads[charIdx] = loads[charIdx] with { Equipment = eq };
-            return new LastNightPlan(parent.Fighters, loads);
+            return new LastNightPlan(parent.Fighters, loads) { MainOptions = nextOptions };
         }
         var plan = parent.Copy();
         if (donorIdx >= 0) plan.Loadouts[donorIdx].Equipment[slot] = donorItem;
         plan.Loadouts[charIdx].Equipment[slot] = item;
-        return plan;
+        return plan with { MainOptions = nextOptions };
     }
 
     static long[] MoveElement(long[] source, int from, int to)
@@ -409,9 +570,15 @@ public sealed partial class LastNightFrontlineSearch(string path)
     struct EquipStream
     {
         public int CharIdx, Slot, ItemCursor;
+        public long Character;
         public long OldItem;
         public long[] Allowed;
         public Dictionary<long, int> Donors;
+        public bool PendingToggleCurrent;
+        public LastNightSwitchableMainOption? CurrentSwitchable;
+        public bool PendingAltVariant;
+        public LastNightSwitchableMainOption? PendingAltSwitchable;
+        public long PendingReplacement;
         public bool PendingZero;
         public int PendingDonorIdx;
         public long PendingItem;
@@ -439,13 +606,17 @@ public sealed partial class LastNightFrontlineSearch(string path)
             var eq = parent.Loadouts[charIdx].Equipment;
             for (int slot = 0; slot < LastNightInputs.EquipmentSlots; slot++)
             {
+                bool canToggle = ctx.TryGetEligibleSwitchable(eq[slot], ch, order, out var currentSw);
                 equips[eIdx++] = new EquipStream
                 {
                     CharIdx = charIdx,
+                    Character = ch,
                     Slot = slot,
                     OldItem = eq[slot],
                     Allowed = ctx.GetAllowed(ch, slot),
-                    Donors = donorBySlot[slot]
+                    Donors = donorBySlot[slot],
+                    PendingToggleCurrent = canToggle,
+                    CurrentSwitchable = canToggle ? currentSw : null
                 };
             }
         }
@@ -479,7 +650,7 @@ public sealed partial class LastNightFrontlineSearch(string path)
                     {
                         if (ordFrom != ordTo)
                         {
-                            if (emit) plan = CloneWithFighters(parent, MoveElement(order, ordFrom, ordTo), copyOnWrite);
+                            if (emit) plan = CloneWithFighters(ctx, parent, MoveElement(order, ordFrom, ordTo), copyOnWrite);
                             produced = true;
                             if (++ordTo >= n) { ordTo = 0; ordFrom++; }
                             break;
@@ -498,7 +669,7 @@ public sealed partial class LastNightFrontlineSearch(string path)
                             {
                                 var changed = (long[])order.Clone();
                                 changed[cosSlot] = cid;
-                                plan = CloneWithFighters(parent, changed, copyOnWrite);
+                                plan = CloneWithFighters(ctx, parent, changed, copyOnWrite);
                             }
                             produced = true;
                             if (++cosSlot >= n)
@@ -509,7 +680,7 @@ public sealed partial class LastNightFrontlineSearch(string path)
                         }
                         else
                         {
-                            if (emit) plan = CloneWithFighters(parent, InsertElement(order, cosSlot, cid), copyOnWrite);
+                            if (emit) plan = CloneWithFighters(ctx, parent, InsertElement(order, cosSlot, cid), copyOnWrite);
                             produced = true;
                             if (++cosSlot > n) { cosSlot = 0; cosPhase = 0; cosIdx++; }
                         }
@@ -519,7 +690,7 @@ public sealed partial class LastNightFrontlineSearch(string path)
                 {
                     if (remSlot < n)
                     {
-                        if (emit) plan = CloneWithFighters(parent, RemoveElement(order, remSlot), copyOnWrite);
+                        if (emit) plan = CloneWithFighters(ctx, parent, RemoveElement(order, remSlot), copyOnWrite);
                         produced = true;
                         remSlot++;
                     }
@@ -528,10 +699,22 @@ public sealed partial class LastNightFrontlineSearch(string path)
                 {
                     int esIdx = src - 3;
                     var es = equips[esIdx];
-                    if (es.PendingZero)
+                    if (es.PendingToggleCurrent)
+                    {
+                        es.PendingToggleCurrent = false;
+                        if (emit) plan = ToggleMainOption(parent, es.OldItem, es.CurrentSwitchable!, copyOnWrite);
+                        produced = true;
+                    }
+                    else if (es.PendingAltVariant)
+                    {
+                        es.PendingAltVariant = false;
+                        if (emit) plan = MoveEquipment(ctx, parent, es.CharIdx, es.PendingDonorIdx, es.Slot, es.PendingItem, es.PendingReplacement, copyOnWrite, es.PendingAltSwitchable);
+                        produced = true;
+                    }
+                    else if (es.PendingZero)
                     {
                         es.PendingZero = false;
-                        if (emit) plan = MoveEquipment(parent, es.CharIdx, es.PendingDonorIdx, es.Slot, es.PendingItem, 0, copyOnWrite);
+                        if (emit) plan = MoveEquipment(ctx, parent, es.CharIdx, es.PendingDonorIdx, es.Slot, es.PendingItem, 0, copyOnWrite);
                         produced = true;
                     }
                     else
@@ -543,13 +726,21 @@ public sealed partial class LastNightFrontlineSearch(string path)
                             if (item == es.OldItem) continue;
                             int donorIdx = item == 0 ? -1 : (es.Donors.TryGetValue(item, out int di) ? di : -1);
                             long replacement = donorIdx >= 0 && es.OldItem != 0 && ctx.GearById[es.OldItem].Allows(parent.Loadouts[donorIdx].Character) ? es.OldItem : 0;
+                            if (item != 0 && ctx.TryGetEligibleSwitchable(item, es.Character, order, out var altSw))
+                            {
+                                es.PendingAltVariant = true;
+                                es.PendingAltSwitchable = altSw;
+                                es.PendingDonorIdx = donorIdx;
+                                es.PendingItem = item;
+                                es.PendingReplacement = replacement;
+                            }
                             if (donorIdx >= 0 && replacement != 0)
                             {
                                 es.PendingZero = true;
                                 es.PendingDonorIdx = donorIdx;
                                 es.PendingItem = item;
                             }
-                            if (emit) plan = MoveEquipment(parent, es.CharIdx, donorIdx, es.Slot, item, replacement, copyOnWrite);
+                            if (emit) plan = MoveEquipment(ctx, parent, es.CharIdx, donorIdx, es.Slot, item, replacement, copyOnWrite);
                             produced = true;
                             break;
                         }
@@ -585,7 +776,7 @@ public sealed partial class LastNightFrontlineSearch(string path)
         {
             if (from == to) continue;
             if (!Next()) continue;
-            yield return CloneWithFighters(parent, MoveElement(order, from, to), copyOnWrite);
+            yield return CloneWithFighters(ctx, parent, MoveElement(order, from, to), copyOnWrite);
         }
         foreach (var costume in ctx.SortedCostumes)
         {
@@ -595,20 +786,20 @@ public sealed partial class LastNightFrontlineSearch(string path)
             {
                 if (!Next()) continue;
                 var changed = (long[])order.Clone(); changed[slot] = costume.Id;
-                yield return CloneWithFighters(parent, changed, copyOnWrite);
+                yield return CloneWithFighters(ctx, parent, changed, copyOnWrite);
             }
             if (order.Length < inputs.MaxFighters)
                 for (int slot = 0; slot <= order.Length; slot++)
                 {
                     if (!Next()) continue;
-                    yield return CloneWithFighters(parent, InsertElement(order, slot, costume.Id), copyOnWrite);
+                    yield return CloneWithFighters(ctx, parent, InsertElement(order, slot, costume.Id), copyOnWrite);
                 }
         }
         if (order.Length > 1)
             for (int slot = 0; slot < order.Length; slot++)
             {
                 if (!Next()) continue;
-                yield return CloneWithFighters(parent, RemoveElement(order, slot), copyOnWrite);
+                yield return CloneWithFighters(ctx, parent, RemoveElement(order, slot), copyOnWrite);
             }
         var (loadoutByChar, donorBySlot, frontChars) = IndexParent(ctx, parent);
         for (int c = 0; c < frontChars.Length; c++)
@@ -618,6 +809,10 @@ public sealed partial class LastNightFrontlineSearch(string path)
             for (int slot = 0; slot < LastNightInputs.EquipmentSlots; slot++)
             {
                 long old = parent.Loadouts[charIdx].Equipment[slot];
+                if (old != 0 && ctx.TryGetEligibleSwitchable(old, character, order, out var currentSw))
+                {
+                    if (Next()) yield return ToggleMainOption(parent, old, currentSw, copyOnWrite);
+                }
                 var donors = donorBySlot[slot];
                 var allowed = ctx.GetAllowed(character, slot);
                 for (int k = 0; k < allowed.Length; k++)
@@ -630,12 +825,16 @@ public sealed partial class LastNightFrontlineSearch(string path)
                     // when possible, rather than duplicating a donor's item.
                     int donorIdx = item == 0 ? -1 : (donors.TryGetValue(item, out int di) ? di : -1);
                     long replacement = donorIdx >= 0 && old != 0 && ctx.GearById[old].Allows(parent.Loadouts[donorIdx].Character) ? old : 0;
-                    if (Next()) yield return MoveEquipment(parent, charIdx, donorIdx, slot, item, replacement, copyOnWrite);
+                    if (Next()) yield return MoveEquipment(ctx, parent, charIdx, donorIdx, slot, item, replacement, copyOnWrite);
+                    if (item != 0 && ctx.TryGetEligibleSwitchable(item, character, order, out var altSw))
+                    {
+                        if (Next()) yield return MoveEquipment(ctx, parent, charIdx, donorIdx, slot, item, replacement, copyOnWrite, altSw);
+                    }
                     // Sometimes leaving the donor empty is better than swapping
                     // (HP thresholds, buff conditions). Include that legal choice.
                     if (donorIdx >= 0 && replacement != 0)
                     {
-                        if (Next()) yield return MoveEquipment(parent, charIdx, donorIdx, slot, item, 0, copyOnWrite);
+                        if (Next()) yield return MoveEquipment(ctx, parent, charIdx, donorIdx, slot, item, 0, copyOnWrite);
                     }
                 }
             }

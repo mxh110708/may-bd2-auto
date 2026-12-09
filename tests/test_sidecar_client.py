@@ -255,7 +255,7 @@ class SidecarClientTest(unittest.TestCase):
             for item in plugin_manager.PLUGIN_CATALOG[plugin_manager.DOTNET_SIDECAR_ID].features
         }
         self.assertNotIn("practice", feature_keys)
-        self.assertEqual("技能练习（扩展）", sidecar_client.FEATURE_TITLES["practice"])
+        self.assertEqual("天赋技能练习（扩展）", sidecar_client.FEATURE_TITLES["practice"])
 
         jobs = [{"kind": 2, "character": 101, "achievement": False, "continuePastCap": True}]
         reply = client.set_practice_queue(jobs)
@@ -282,11 +282,11 @@ class SidecarClientTest(unittest.TestCase):
 
     def test_lastnight_settings_offline_use_the_dto_schema(self):
         client = sidecar_client.SidecarClient(self.root)
-        settings = {"minutes": -5, "threads": 99, "intensity": "full"}
-        expected = {"minutes": 1, "threads": 32, "intensity": "full"}
+        settings = {"minutes": -5, "threads": 99, "intensity": "full", "applyMainOptions": True}
+        expected = {"minutes": 1, "threads": 32, "intensity": "full", "applyMainOptions": True}
         with mock.patch.object(sidecar_client.subprocess, "Popen") as popen:
             self.assertEqual(
-                {"minutes": 5, "threads": 0, "intensity": "balanced"},
+                {"minutes": 5, "threads": 0, "intensity": "balanced", "applyMainOptions": False},
                 sidecar_client.load_lastnight_settings(self.root),
             )
             self.assertEqual(expected, sidecar_client.normalize_lastnight_settings(settings))

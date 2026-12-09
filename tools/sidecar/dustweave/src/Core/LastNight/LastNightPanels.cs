@@ -44,11 +44,18 @@ public sealed class LastNightPanels
     readonly Dictionary<long, int> equipmentIndexById = [];
     readonly LastNightEquipment[] equipmentByIndex;
     readonly Dictionary<(long Item, int Element), decimal[]> itemStats = [];
+    readonly Dictionary<(long Item, int Element), decimal[]> altItemStats = [];
     readonly StatEntry[][][] sparseByElement = new StatEntry[5][][];
+    readonly StatEntry[][][] altSparseByElement = new StatEntry[5][][];
+    readonly LastNightSwitchableMainOption?[] switchableByIndex;
+    readonly Dictionary<long, LastNightSwitchableMainOption> switchableById = [];
     readonly LastNightStatContribution[] account;
     readonly double attackMax;
     internal int CharacterCount => charactersByIndex.Length;
     internal int CharacterIndex(long id) => characterIndexById.TryGetValue(id, out int idx) ? idx : -1;
+    internal IReadOnlyDictionary<long, LastNightSwitchableMainOption> SwitchableMainOptions => switchableById;
+    internal bool TryGetSwitchable(long equipmentId, out LastNightSwitchableMainOption option) =>
+        switchableById.TryGetValue(equipmentId, out option!);
 
     static readonly string[] BaseFields = ["healthValue", "physicalPowerValue", "magicPowerValue", "physicalDefenseValue",
         "magicDefenseValue", "criticalChanceValue", "criticalDamageRateValue", "elementPowerValue", "elementDefenseValue"];
@@ -157,49 +164,110 @@ public sealed class LastNightPanels
             equipmentByIndex[eqCursor++] = item;
         }
         var activeElements = characters.Values.Select(c => c.Element).Distinct().ToArray();
-        foreach (int element in activeElements) sparseByElement[element] = new StatEntry[equipmentByIndex.Length][];
+        foreach (int element in activeElements)
+        {
+            sparseByElement[element] = new StatEntry[equipmentByIndex.Length][];
+            altSparseByElement[element] = new StatEntry[equipmentByIndex.Length][];
+        }
+        switchableByIndex = new LastNightSwitchableMainOption?[equipmentByIndex.Length];
+        var optionIdsByGroup = LastNightExclusiveOptions.BuildOptionIdsByGroup(tables);
+        Dictionary<int, JsonNode>? equipTable = tables.TryGetPropertyValue("EquipmentTable", out var eqTableNode) && eqTableNode is JsonArray
+            ? Index("EquipmentTable") : null;
         var rawGear = components["equipment"].ToDictionary(r => N(r["invenIndex"]));
         for (int eqIdx = 0; eqIdx < equipmentByIndex.Length; eqIdx++)
         {
             var item = equipmentByIndex[eqIdx];
             var basis = rawGear[item.Id]["baseInfo"] ?? throw Missing("equipment.baseInfo");
             var values = new List<(int Option, double Value)>();
-            void Option(JsonNode? option, bool scalable)
+            void AddOption(List<(int Option, double Value)> dest, JsonNode? option, bool scalable)
             {
                 int id = I(option?["id"]); if (id == 0) return;
                 if (!options.TryGetValue((I(option?["groupId"]), id), out var rule)) throw Missing("EquipmentOptionTable");
-                values.Add((id, EquipmentValue(rule, basis, scalable)));
+                dest.Add((id, EquipmentValue(rule, basis, scalable)));
             }
-            Option(basis["privateOption"], true);
-            foreach (var option in Rows(basis["mainOption"])) Option(option, true);
-            foreach (var option in Rows(basis["subOption"])) Option(option, false);
+            AddOption(values, basis["privateOption"], true);
+            var mainOptions = Rows(basis["mainOption"]).ToArray();
+            foreach (var option in mainOptions) AddOption(values, option, true);
+            var subOptions = Rows(basis["subOption"]).ToArray();
+            foreach (var option in subOptions) AddOption(values, option, false);
+            bool isExclusive = equipTable != null
+                ? equipTable.TryGetValue(I(basis["id"]), out var eqRule) && I(eqRule["privateUniqueCharId"]) > 0 && item.AllowedCharacters.Length == 1
+                : item.AllowedCharacters.Length == 1;
+            var switchable = LastNightExclusiveOptions.TryFindSwitchable(basis, isExclusive, optionIdsByGroup);
+            List<(int Option, double Value)>? altValues = null;
+            if (switchable != null && options.TryGetValue((switchable.GroupId, switchable.AlternateOptionId), out var altRule))
+            {
+                switchableByIndex[eqIdx] = switchable;
+                switchableById[item.Id] = switchable;
+                altValues = new List<(int Option, double Value)>(values.Count);
+                AddOption(altValues, basis["privateOption"], true);
+                altValues.Add((switchable.AlternateOptionId, EquipmentValue(altRule, basis, true)));
+                for (int m = 1; m < mainOptions.Length; m++) AddOption(altValues, mainOptions[m], true);
+                foreach (var option in subOptions) AddOption(altValues, option, false);
+            }
             foreach (int element in activeElements)
             {
-                var stats = new decimal[18];
-                foreach (var (option, value) in values)
-                {
-                    int stat = Stat(option);
-                    if (stat >= 0 && Applies(option, element)) stats[stat * 2 + (IsPercent(option) ? 1 : 0)] += (decimal)value;
-                }
+                var stats = CompileElementStats(values, element, out var sparse);
                 itemStats.Add((item.Id, element), stats);
-                int nonZero = 0;
-                for (int i = 0; i < 18; i++) if (stats[i] != 0m) nonZero++;
-                var sparse = nonZero == 0 ? Array.Empty<StatEntry>() : new StatEntry[nonZero];
-                int k = 0;
-                for (int i = 0; i < 18; i++) if (stats[i] != 0m) sparse[k++] = new((byte)i, stats[i]);
                 sparseByElement[element][eqIdx] = sparse;
+                if (altValues != null)
+                {
+                    var altStats = CompileElementStats(altValues, element, out var altSparse);
+                    altItemStats.Add((item.Id, element), altStats);
+                    altSparseByElement[element][eqIdx] = altSparse;
+                }
             }
         }
     }
 
-    public LastNightPanel Calculate(LastNightLoadout loadout)
+    static decimal[] CompileElementStats(List<(int Option, double Value)> values, int element, out StatEntry[] sparse)
+    {
+        var stats = new decimal[18];
+        foreach (var (option, value) in values)
+        {
+            int stat = Stat(option);
+            if (stat >= 0 && Applies(option, element)) stats[stat * 2 + (IsPercent(option) ? 1 : 0)] += (decimal)value;
+        }
+        int nonZero = 0;
+        for (int i = 0; i < 18; i++) if (stats[i] != 0m) nonZero++;
+        sparse = nonZero == 0 ? Array.Empty<StatEntry>() : new StatEntry[nonZero];
+        int k = 0;
+        for (int i = 0; i < 18; i++) if (stats[i] != 0m) sparse[k++] = new((byte)i, stats[i]);
+        return stats;
+    }
+
+    public LastNightPanel Calculate(LastNightLoadout loadout) => Calculate(loadout, null);
+
+    public LastNightPanel Calculate(LastNightLoadout loadout, IReadOnlyList<LastNightMainOptionOverride>? mainOptions)
     {
         if (!characterIndexById.TryGetValue(loadout.Character, out int charIdx))
             throw new InvalidDataException("lastnight.loadout_profile_changed");
-        return CalculateByIndex(charIdx, loadout.ConnectPotentialCostume, loadout.Equipment);
+        byte altMask = ResolveAltMask(loadout.Equipment, mainOptions);
+        return CalculateByIndex(charIdx, loadout.ConnectPotentialCostume, loadout.Equipment, altMask);
     }
 
-    internal LastNightPanel CalculateByIndex(int charIdx, int potential, ReadOnlySpan<long> equip)
+    internal byte ResolveAltMask(ReadOnlySpan<long> equip, IReadOnlyList<LastNightMainOptionOverride>? mainOptions)
+    {
+        if (mainOptions == null || mainOptions.Count == 0) return 0;
+        byte mask = 0;
+        for (int slot = 0; slot < equip.Length; slot++)
+        {
+            long id = equip[slot];
+            if (id == 0) continue;
+            for (int i = 0; i < mainOptions.Count; i++)
+            {
+                var choice = mainOptions[i];
+                if (choice.Equipment != id) continue;
+                if (!switchableById.TryGetValue(id, out var sw) || choice.GroupId != sw.GroupId || choice.OptionId != sw.AlternateOptionId)
+                    throw new InvalidDataException("lastnight.main_option_invalid");
+                mask |= (byte)(1 << slot);
+                break;
+            }
+        }
+        return mask;
+    }
+
+    internal LastNightPanel CalculateByIndex(int charIdx, int potential, ReadOnlySpan<long> equip, byte altSlotMask = 0)
     {
         var c = charactersByIndex[charIdx];
         if (potential != c.Potential || equip.Length != 5)
@@ -208,6 +276,7 @@ public sealed class LastNightPanels
         gear.Clear();
         uint touched = 0;
         var elementSparse = sparseByElement[c.Element];
+        var elementAltSparse = altSlotMask == 0 ? null : altSparseByElement[c.Element];
         for (int slot = 0; slot < 5; slot++)
         {
             long id = equip[slot];
@@ -217,7 +286,10 @@ public sealed class LastNightPanels
             var item = equipmentByIndex[eqIdx];
             if (item.Slot != slot || !item.Allows(c.Id))
                 throw new InvalidDataException("lastnight.equipment_conflict");
-            var entries = elementSparse[eqIdx];
+            bool useAlt = ((altSlotMask >> slot) & 1) != 0;
+            var entries = useAlt
+                ? (elementAltSparse![eqIdx] ?? throw new InvalidDataException("lastnight.main_option_invalid"))
+                : elementSparse[eqIdx];
             for (int i = 0; i < entries.Length; i++)
             {
                 int idx = entries[i].Slot;
@@ -244,9 +316,11 @@ public sealed class LastNightPanels
         return LastNightPanel.From(result);
     }
 
-    public LastNightPanelDetail[] Explain(LastNightLoadout loadout)
+    public LastNightPanelDetail[] Explain(LastNightLoadout loadout) => Explain(loadout, null);
+
+    public LastNightPanelDetail[] Explain(LastNightLoadout loadout, IReadOnlyList<LastNightMainOptionOverride>? mainOptions)
     {
-        Span<decimal> gear = stackalloc decimal[18]; var c = Accumulate(loadout, gear);
+        Span<decimal> gear = stackalloc decimal[18]; var c = Accumulate(loadout, gear, ResolveAltMask(loadout.Equipment, mainOptions));
         var result = new LastNightPanelDetail[9];
         for (int s = 0; s < 9; s++)
         {
@@ -256,7 +330,7 @@ public sealed class LastNightPanels
         return result;
     }
 
-    Character Accumulate(LastNightLoadout loadout, Span<decimal> totals)
+    Character Accumulate(LastNightLoadout loadout, Span<decimal> totals, byte altSlotMask = 0)
     {
         totals.Clear();
         if (!characters.TryGetValue(loadout.Character, out var c) || loadout.ConnectPotentialCostume != c.Potential || loadout.Equipment.Length != 5)
@@ -266,7 +340,10 @@ public sealed class LastNightPanels
             long id = loadout.Equipment[slot]; if (id == 0) continue;
             if (!equipment.TryGetValue(id, out var item) || item.Slot != slot || !item.Allows(loadout.Character))
                 throw new InvalidDataException("lastnight.equipment_conflict");
-            var values = itemStats[(id, c.Element)];
+            bool useAlt = ((altSlotMask >> slot) & 1) != 0;
+            var values = useAlt
+                ? (altItemStats.TryGetValue((id, c.Element), out var alt) ? alt : throw new InvalidDataException("lastnight.main_option_invalid"))
+                : itemStats[(id, c.Element)];
             for (int i = 0; i < totals.Length; i++) totals[i] += values[i];
         }
         return c;

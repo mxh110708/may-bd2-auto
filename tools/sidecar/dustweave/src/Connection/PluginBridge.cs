@@ -46,7 +46,10 @@ namespace BD2Daily.Live {
    return routes;
   }
   internal static bool Available {get{return extensions.Length>0;}}
-  internal static bool HasWork(string root){if(tools.Length==0)return false;lock(gate){if(active!=null)return true;}return BD2.LocalIpc.RuntimeFiles.Read(Path.Combine(root,"plugin-tool-request.json"))!=null;}
+  internal static bool HasTools {get{return tools.Length>0;}}
+  internal static bool HasActive {get{if(tools.Length==0)return false;lock(gate)return active!=null;}}
+  internal static bool HasWork(string root){if(tools.Length==0)return false;lock(gate){if(active!=null)return true;}return BD2.LocalIpc.RuntimeFiles.Exists(Path.Combine(root,"plugin-tool-request.json"));}
+  internal static void Reset(){lock(gate){active=null;returned=false;result=null;error=null;}}
   static IConnectionExtension Route(Dictionary<string,IConnectionExtension> routes,string id){IConnectionExtension value;return routes.TryGetValue(id,out value)?value:fallback??throw new InvalidOperationException("Plugin route is unavailable: "+id);}
   internal static void Execute(Command c,object ui){Route(commands,c.Kind).Execute(c,ui);}
   internal static object Capture(string id){return Route(captures,id).Capture(id);}

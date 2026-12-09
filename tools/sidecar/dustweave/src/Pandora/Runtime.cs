@@ -44,6 +44,7 @@ namespace Dustweave.Pandora.Runtime
         int rounds, lastResult, lastManager, planCount, skillRevision; string reason = "ready", detail = "", lastUi = "";
         int acknowledgedSkillRevision = -1, acknowledgedSkillUi, closingSkillRevision = -1;
         float nextControl, nextObserve, nextPlan, nextWrite, nextUi, lastThreatTime, waitSince;
+        byte[] lastControlBytes;
         double hp, maxHp, seconds, planMs; int level;
         double combatTime, weaponRange = 6; Route lastRoute; int weaponRevision = -1;
         bool wasPlaying, finished; RoundResult roundResult; string resultError = "";
@@ -51,7 +52,7 @@ namespace Dustweave.Pandora.Runtime
         sealed class Pattern { public object Table, Routine; public Vector3 End; public bool Locked, JumpMoved, JumpStopped, JumpFinished, Recovered; public double Range, Speed; }
         readonly Dictionary<int, AnimationEvent[]> animationEvents = new Dictionary<int, AnimationEvent[]>();
         public static object Create() { var host = new GameObject("Dustweave Pandora"); UnityEngine.Object.DontDestroyOnLoad(host); return host.AddComponent<Engine>(); }
-        public void PrepareHandoff() { handingOff = true; control.Enabled = false; Release(); }
+        public void PrepareHandoff() { handingOff = true; control.Enabled = false; SyncTraceCombatPatches(false); Release(); }
         public string HandoffBusy() { return ""; } // Native UI owns any outstanding request and completes it without this observer.
         public void Stop() { PrepareHandoff(); UnityEngine.Object.DestroyImmediate(gameObject); }
         bool Live { get { return !handingOff && !faulted && !finished && control.Enabled && control.Valid(DateTime.UtcNow.Ticks); } }
@@ -126,26 +127,30 @@ namespace Dustweave.Pandora.Runtime
             {
                 float now = Time.realtimeSinceStartup;
                 if (now >= nextControl) { nextControl = now + .1f; ReadControl(); }
-                if (now >= nextObserve) { nextObserve = now + .3f; Observe(); if (Live) Act(); else Release(); }
+                bool liveNow = Live;
+                if (now >= nextObserve) { nextObserve = now + (liveNow || manager != null ? .3f : 1.0f); Observe(); liveNow = Live; if (liveNow) Act(); else Release(); }
                 bool playing = Playing;
+                SyncTraceCombatPatches(simulationReady && liveNow && control.TraceCombat && playing);
                 if (playing && !wasPlaying) ResetCombat();
                 wasPlaying = playing;
-                if (Live && playing && !Paused) { combatTime += Time.deltaTime; movementProfile.Observe(Time.deltaTime); }
-                if (Live && target != null && Playing && !Paused && avatar != null && hp > 0 && !entry.Pending && !buildRestart.Pending && !LoopRules.WaitForEquipment(control, uis.Any(x => x is SurvivalSelectUI)))
+                if (liveNow && playing && !Paused) { combatTime += Time.deltaTime; movementProfile.Observe(Time.deltaTime); }
+                if (liveNow && target != null && playing && !Paused && avatar != null && hp > 0 && !entry.Pending && !buildRestart.Pending && !LoopRules.WaitForEquipment(control, uis.Any(x => x is SurvivalSelectUI)))
                 {
                     if (now >= nextPlan) { nextPlan = now + (units.Any(x => x is SurvivalBossMonster) ? .075f : .2f); PlanMove(); }
                     if (ownsMove) { var move = Native.BoundField(avatar, "move"); Native.Call("direction", move, new Vector3((float)direction.X, 0, (float)direction.Z)); avatar.SetMoveStart(); }
                 }
                 else Release();
-                if (!Live && !faulted && !finished) reason = control.Enabled ? "lease-expired" : "paused";
-                if (now >= nextWrite) { nextWrite = now + (control.TraceCombat && Playing ? .1f : .5f); Snapshot(); }
+                if (!liveNow && !faulted && !finished) reason = control.Enabled ? "lease-expired" : "paused";
+                if (now >= nextWrite) { nextWrite = now + (control.TraceCombat && playing ? .1f : liveNow || manager != null ? .5f : 1.0f); Snapshot(); }
             }
             catch (Exception e) { Fail("runtime-error", e.ToString()); }
         }
         void ReadControl()
         {
-            if (handingOff) return; var bytes = RuntimeFiles.Read(Path.Combine(Loader.Root, "control.json")); if (bytes == null) return;
+            if (handingOff) return; var bytes = RuntimeFiles.Read(Path.Combine(Loader.Root, "control.json")); if (bytes == null || ReferenceEquals(bytes, lastControlBytes)) return;
+            lastControlBytes = bytes;
             var next = JsonConvert.DeserializeObject<Control>(System.Text.Encoding.UTF8.GetString(bytes)); if (next == null || !next.Valid(DateTime.UtcNow.Ticks)) return;
+            if (next.Enabled && !control.Enabled) { nextObserve = 0; nextWrite = 0; }
             if (next.RunId != control.RunId) { faulted = false; finished = false; roundResult = null; resultError = ""; detail = ""; target = null; selectedCharacter = null; catalog = null; gate.Reset(); retryExpected = false; retryResult = null; entry.Reset(); buildRestart.Reset(); buildPause = null; buildChoice = null; rounds = 0; lastResult = 0; regions.Reset(); ResetCombat(); reason = "entering"; waitSince = Time.realtimeSinceStartup; }
             control = next;
         }
@@ -637,6 +642,6 @@ namespace Dustweave.Pandora.Runtime
             Selection = select == null ? null : new { Ready = Native.Ready(select), Busy = Convert.ToBoolean(Native.BoundField(select, "skillBusy")), Rerolls = Native.BoundField(select,"skillRerolls"), Clickable = Native.B(select,"IsAvailableClick"), Animation = Native.BoundField(select,"uiAnimation") == null ? false : Native.B(Native.BoundField(select,"uiAnimation"),"IsPlaying"), Revision = skillRevision, Choices = ((SurvivalCardItem[])Native.Field(select,"_slots")).Where(x=>x.gameObject.activeInHierarchy).Select(x=>new {Id=Native.BoundField(x,"skillId"),Level=Native.BoundField(x,"skillLevel")}).ToArray() },
             Surfaces = uis.Select(x=>x.GetType().Name).ToArray() }; RuntimeFiles.Write(Path.Combine(Loader.Root, "state.json"), System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(value))); }
         void OnDisable() { Release(); }
-        void OnDestroy() { try { Release(); } finally { if (current == this) current = null; new Harmony(HarmonyId).UnpatchAll(HarmonyId); } }
+        void OnDestroy() { try { SyncTraceCombatPatches(false); Release(); } finally { if (current == this) current = null; new Harmony(HarmonyId).UnpatchAll(HarmonyId); } }
     }
 }

@@ -173,29 +173,56 @@ class AboutPageTest(unittest.TestCase):
         self.assertEqual("", about_badge[-1])
         self.assertEqual("", plugins_badge[-1])
 
-        # Helper auto-updates when idle + enabled, and defers to pending when sidecar is busy.
-        cfg = {"repo": "test/project", "proxy_mode": "direct", "proxy_url": ""}
-        with (
-            mock.patch.object(plugin_manager, "check_enabled_plugin_updates", return_value=[plugin_update]),
-            mock.patch.object(plugin_manager, "is_auto_update_enabled", return_value=True),
-            mock.patch.object(about_page, "_is_sidecar_busy", return_value=False),
-            mock.patch.object(plugin_manager, "download_and_install_plugin") as dl,
-        ):
-            pending, auto_updated = about_page._check_and_auto_update_plugins(None, cfg)
-            dl.assert_called_once()
-            self.assertEqual([], pending)
-            self.assertEqual([plugin_update], auto_updated)
+    def test_startup_plugin_only_check_after_skip_or_with_main_check_disabled(self):
+        from src.utils import plugin_manager, portable_updater, startup_update
 
+        page = AboutPage(SimpleNamespace(about_tab=None), on_plugins_changed=mock.Mock())
+        self.addCleanup(page.close)
+        update = SimpleNamespace(remote_tag="v2")
+        for skip, checked in ((True, False), (False, True), (False, False)):
+            with (
+                self.subTest(skip=skip, checked=checked),
+                mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}),
+                mock.patch.object(about_page, "_in_clone_session", return_value=False),
+                mock.patch.object(startup_update, "skipped_by_flag", skip),
+                mock.patch.object(startup_update, "prelaunch_checked", checked),
+                mock.patch.object(startup_update, "prelaunch_result", None),
+                mock.patch.object(portable_updater, "load_updater_config", return_value={"auto_check_on_start": False}),
+                mock.patch.object(plugin_manager, "has_auto_update_enabled_plugins", return_value=True),
+                mock.patch.object(plugin_manager, "sync_auto_update_plugins", return_value=([], [update])) as sync,
+                mock.patch.object(about_page.QTimer, "singleShot", side_effect=lambda _, callback: callback()),
+                mock.patch.object(about_page.threading, "Thread", side_effect=lambda *, target, **_:
+                                  SimpleNamespace(start=target)),
+                mock.patch.object(page, "refresh_plugin_status") as refresh,
+            ):
+                page._on_plugins_changed.reset_mock()
+                page.schedule_portable_check()
+                sync.assert_called_once()
+                refresh.assert_called_once()
+                page._on_plugins_changed.assert_called_once()
+                self.assertIn("v2", page.plugin_update_text.text())
+
+    def test_manual_check_refreshes_installed_version_and_sidebar(self):
+        from src.utils import plugin_manager, portable_updater
+
+        changed = mock.Mock()
+        page = AboutPage(SimpleNamespace(about_tab=None), on_plugins_changed=changed)
+        self.addCleanup(page.close)
+        commit = portable_updater.CommitInfo("abc", "abc", "mxh", "", "当前版本")
+        result = {"has_update": False, "local": commit, "remote": commit, "behind_count": 0}
         with (
-            mock.patch.object(plugin_manager, "check_enabled_plugin_updates", return_value=[plugin_update]),
-            mock.patch.object(plugin_manager, "is_auto_update_enabled", return_value=True),
-            mock.patch.object(about_page, "_is_sidecar_busy", return_value=True),
-            mock.patch.object(plugin_manager, "download_and_install_plugin") as dl,
+            mock.patch.object(portable_updater, "check_updates", return_value=result),
+            mock.patch.object(plugin_manager, "sync_auto_update_plugins",
+                              return_value=([], [SimpleNamespace(remote_tag="v2")])) as sync,
+            mock.patch.object(about_page.threading, "Thread", side_effect=lambda *, target, **_:
+                              SimpleNamespace(start=target)),
+            mock.patch.object(page, "refresh_plugin_status") as refresh,
         ):
-            pending, auto_updated = about_page._check_and_auto_update_plugins(None, cfg)
-            dl.assert_not_called()
-            self.assertEqual([plugin_update], pending)
-            self.assertEqual([], auto_updated)
+            page.check_for_updates()
+        sync.assert_called_once()
+        refresh.assert_called_once()
+        changed.assert_called_once()
+        self.assertIn("v2", page.plugin_update_text.text())
 
 
 if __name__ == "__main__":

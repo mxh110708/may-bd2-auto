@@ -34,7 +34,7 @@ FEATURE_TITLES = {
     feature.key: feature.title
     for feature in plugin_manager.PLUGIN_CATALOG[plugin_manager.DOTNET_SIDECAR_ID].features
 }
-FEATURE_TITLES["practice"] = "技能练习（扩展）"
+FEATURE_TITLES["practice"] = "天赋技能练习（扩展）"
 _LOG_TITLES = {**FEATURE_TITLES, "territory.layout": "领地布局"}
 _LAYOUT_START_COMMANDS = {
     "territory.layout.preview",
@@ -221,6 +221,7 @@ def normalize_lastnight_settings(settings: Mapping[str, Any]) -> dict[str, Any]:
         "minutes": _integer(settings, "minutes", 5, 1, 1440),
         "threads": _integer(settings, "threads", 0, 0, 32),
         "intensity": intensity if intensity in ("light", "full") else "balanced",
+        "applyMainOptions": _setting(settings, "applyMainOptions", False) is True,
     }
 
 

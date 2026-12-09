@@ -115,20 +115,19 @@ internal sealed class SidecarLastNightSession : ILastNightSaveSession, IDisposab
                 throw new IOException("lastnight.account_changed");
             if (!expected.Inputs.SameResources(actual.Inputs))
                 throw new IOException("lastnight.recalculate");
-            if (actual.SaveInFlight || expected.Plan.Fingerprint != actual.Plan.Fingerprint)
+            if (actual.SaveInFlight || expected.Plan.WithoutMainOptions().Fingerprint != actual.Plan.WithoutMainOptions().Fingerprint)
                 throw new IOException("lastnight.deck_changed");
 
             var targetJson = LastNightConfigurationCodec.ToNativeJson(
                 LastNightConfigurationCodec.Encode(actual.Inputs, target));
-            var items = LastNightTransfer.Encode(new()
-            {
-                ModeKey = view.ModeKey,
-                InventoryKey = view.InventoryKey,
-                RulesKey = view.RulesKey,
-                TargetJson = targetJson
-            });
+            var request = CreateSaveRequest(actual.Inputs, target, view, targetJson);
             string surface = await LastNightNavigation.PrepareAsync(workflow, token);
-            await SubmitAsync(surface, "lastnight_save", view.Revision, "saved", token, items, operation);
+            var saved = await SubmitAsync(surface, "lastnight_save", "saved", token, LastNightTransfer.Encode(request),
+                operation, request.MainOptions is { Length: > 0 } ? 1 : 0);
+            var after = LastNightInventory.Build(saved, server).State;
+            if (!after.Inputs.SameActor(actual.Inputs) ||
+                after.Plan.WithoutMainOptions().Fingerprint != target.WithoutMainOptions().Fingerprint)
+                throw new IOException("lastnight.readback_changed");
         }
         catch (Exception error) when (error is DailyStepException or StageHostException or InvalidDataException)
         {
@@ -137,13 +136,29 @@ internal sealed class SidecarLastNightSession : ILastNightSaveSession, IDisposab
         }
     }
 
+    internal static LastNightNativeSaveRequest CreateSaveRequest(LastNightInputs inputs,
+        LastNightPlan target, LastNightNativeView view, string targetJson) => new()
+    {
+        ModeKey = view.ModeKey,
+        InventoryKey = view.InventoryKey,
+        RulesKey = view.RulesKey,
+        TargetJson = targetJson,
+        MainOptions = LastNightSave.BuildMainOptionChanges(inputs, target)
+            .Select(change => new LastNightNativeMainOptionSwitch
+            {
+                Equipment = change.Equipment,
+                GroupId = change.GroupId,
+                FromOptionId = change.FromOptionId,
+                ToOptionId = change.ToOptionId
+            }).ToArray()
+    };
+
     private async Task<(LastNightNativeView View, LastNightCapturedAccount Capture)> CaptureAsync(CancellationToken token)
     {
         try
         {
             string surface = await LastNightNavigation.PrepareAsync(workflow, token);
-            var before = await WaitForViewAsync(view => view.Status is not ("reading" or "saving"), token);
-            var view = await SubmitAsync(surface, "lastnight_read", before.Revision, "ready", token);
+            var view = await SubmitAsync(surface, "lastnight_read", "ready", token);
             return (view, LastNightInventory.Build(view, server));
         }
         catch (Exception error) when (error is DailyStepException or StageHostException or InvalidDataException)
@@ -153,17 +168,54 @@ internal sealed class SidecarLastNightSession : ILastNightSaveSession, IDisposab
         }
     }
 
-    private async Task<LastNightNativeView> SubmitAsync(string surface, string kind, long revision, string success,
-        CancellationToken token, long[]? items = null, string reason = "末日配装")
+    internal static async Task<long> DispatchWhenIdleAsync(Func<Task<LastNightNativeView>> waitForIdle,
+        Func<Task> dispatch, Func<CancellationToken, Task> retryDelay, CancellationToken token)
     {
-        token.ThrowIfCancellationRequested();
-        await driver.SubmitAsync(new JsonObject
+        for (int attempt = 0; ; attempt++)
         {
-            ["ui"] = surface,
-            ["operation"] = kind,
-            ["items"] = JsonSerializer.SerializeToNode(items ?? []),
-            ["reason"] = reason
-        });
+            token.ThrowIfCancellationRequested();
+            var before = await waitForIdle();
+            try
+            {
+                await dispatch();
+                return before.Revision;
+            }
+            catch (DailyStepException error) when (
+                error.DefinitelyNotDispatched && error.RejectionCode == "lastnight.network_busy")
+            {
+                if (attempt >= 15)
+                    throw new IOException("游戏网络繁忙，请稍后重试末日配装。", error);
+                await retryDelay(token);
+            }
+        }
+    }
+
+    private async Task<LastNightNativeView> SubmitAsync(string surface, string kind, string success,
+        CancellationToken token, long[]? items = null, string reason = "末日配装", int value = 0)
+    {
+        long revision;
+        using (var idle = CancellationTokenSource.CreateLinkedTokenSource(token))
+        {
+            idle.CancelAfter(TimeSpan.FromSeconds(15));
+            try
+            {
+                revision = await DispatchWhenIdleAsync(
+                    () => WaitForViewAsync(view => !view.NetworkBusy && view.Status is not ("reading" or "saving"), idle.Token),
+                    () => driver.SubmitAsync(new JsonObject
+                    {
+                        ["ui"] = surface,
+                        ["operation"] = kind,
+                        ["value"] = value,
+                        ["items"] = JsonSerializer.SerializeToNode(items ?? []),
+                        ["reason"] = reason
+                    }),
+                    ct => Task.Delay(250, ct), idle.Token);
+            }
+            catch (OperationCanceledException error) when (!token.IsCancellationRequested)
+            {
+                throw new IOException("游戏网络繁忙，请稍后重试末日配装。", error);
+            }
+        }
 
         var result = await WaitForViewAsync(view => view.Revision > revision &&
             view.Status is "ready" or "saved" or "failed" or "uncertain", token);

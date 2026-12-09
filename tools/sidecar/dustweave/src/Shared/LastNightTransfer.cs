@@ -20,7 +20,7 @@ namespace Dustweave.LastNight.Native
         [DataMember] public string Account = "", Player = "", Instance = "";
         [DataMember] public int ProcessId;
         [DataMember] public long ProcessStartTicks;
-        [DataMember] public bool Dispatched, SaveInFlight;
+        [DataMember] public bool Dispatched, SaveInFlight, NetworkBusy;
         // Only an accepted native response supplies ModeJson. An empty server
         // configuration is valid; an absent response must not be projected.
         [DataMember] public string ModeJson = "", ModeKey = "", InventoryKey = "", RulesKey = "";
@@ -34,9 +34,16 @@ namespace Dustweave.LastNight.Native
         [DataMember] public string ReferencePanelsJson = "", ReferencePanelsError = "";
     }
 
+    [DataContract] public sealed class LastNightNativeMainOptionSwitch
+    {
+        [DataMember] public long Equipment;
+        [DataMember] public int GroupId, FromOptionId, ToOptionId;
+    }
+
     [DataContract] public sealed class LastNightNativeSaveRequest
     {
         [DataMember] public string ModeKey = "", InventoryKey = "", RulesKey = "", TargetJson = "";
+        [DataMember] public LastNightNativeMainOptionSwitch[] MainOptions = new LastNightNativeMainOptionSwitch[0];
     }
 
     public static class LastNightTransfer
@@ -95,6 +102,24 @@ namespace Dustweave.LastNight.Native
         {
             if (value == null || !Key(value.ModeKey) || !Key(value.InventoryKey) || !Key(value.RulesKey) || string.IsNullOrEmpty(value.TargetJson))
                 throw new InvalidDataException("lastnight.save_input_invalid");
+            if (value.MainOptions == null) value.MainOptions = new LastNightNativeMainOptionSwitch[0];
+            if (value.MainOptions.Length > 20)
+                throw new InvalidDataException("lastnight.save_input_invalid");
+            for (int i = 0; i < value.MainOptions.Length; i++)
+            {
+                var sw = value.MainOptions[i];
+                if (sw == null || sw.Equipment <= 0 || sw.GroupId <= 0 || !IsOffensivePair(sw.FromOptionId, sw.ToOptionId))
+                    throw new InvalidDataException("lastnight.save_input_invalid");
+                for (int j = 0; j < i; j++)
+                    if (value.MainOptions[j].Equipment == sw.Equipment)
+                        throw new InvalidDataException("lastnight.save_input_invalid");
+            }
+        }
+        static bool IsOffensivePair(int a, int b)
+        {
+            return (a == 3 && b == 4) || (a == 4 && b == 3) ||
+                (a == 5 && b == 6) || (a == 6 && b == 5) ||
+                (a == 9 && b == 10) || (a == 10 && b == 9);
         }
         static bool Key(string value) { return value != null && value.Length == 64 && value.All(c => c >= '0' && c <= '9' || c >= 'a' && c <= 'f'); }
     }

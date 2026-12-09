@@ -70,6 +70,8 @@ public sealed partial class DailyCommandDriver
         bool menuSeen = false;
         JsonNode? menuId = null;
         JsonObject? lastEvidence = null;
+        double? emptyReadySince = null;
+        int kind = checked((int)Number(action, "value"));
         DailyStepException NotReady(string message) => new("rejected", message, true) { Command = sent["command"]!.DeepClone().AsObject() };
         using var diagnostic = Diagnostics.Scope("collection_menu_readiness", DailyData.O(
             ("command_id", sent["id"]), ("kind", action["value"])));
@@ -90,6 +92,7 @@ public sealed partial class DailyCommandDriver
                     if (menuSeen || menus.Length > 1 || !DailyNavigationDecision.Types(frame).Contains("GameFieldDefaultUI")
                         || DailyNavigationDecision.Types(frame).Any(t => t != "GameFieldDefaultUI" && !DailyNavigationDecision.PassiveSurface(t)))
                         throw NotReady("Collection menu is no longer observed");
+                    emptyReadySince = null;
                     WaitReport("menu_opening", 0);
                     await WaitNext();
                     continue;
@@ -102,11 +105,12 @@ public sealed partial class DailyCommandDriver
                     throw NotReady("Collection menu is no longer observed");
                 if (!DailyNavigationDecision.ReadyInput(menus[0]))
                 {
+                    emptyReadySince = null;
                     WaitReport("menu_animation", 0);
                     await WaitNext();
                     continue;
                 }
-                var proof = DailyCollectionReadiness.Inspect(before, after, checked((int)Number(action, "value")));
+                var proof = DailyCollectionReadiness.Inspect(before, after, kind);
                 if (proof != null)
                 {
                     proof["context"] = context!.DeepClone();
@@ -123,8 +127,25 @@ public sealed partial class DailyCommandDriver
                     collectionDeferral = proof;
                     throw new DailyStepException("deferred", Text(proof, "detail"));
                 }
-                var rows = DailyEvidence.Reading(after, "mainline.talent_rows", "$self")!.AsArray().Where(r => DailyEvidence.Integer(r!["Kind"]) == Number(action, "value")).ToArray();
-                bool transient = rows.Length == 0 || rows.Any(r => r?["Gate"]?.GetValue<string>() is "talent_wait:timeline" or "talent_wait:field_skill" or "talent_wait:animation" or "talent_wait:attempt_latch");
+                var rows = DailyEvidence.Reading(after, "mainline.talent_rows", "$self")!.AsArray().Where(r => DailyEvidence.Integer(r!["Kind"]) == kind).ToArray();
+                if (rows.Length == 0)
+                {
+                    emptyReadySince ??= clock();
+                    bool knownMissing = DailyFieldQuickbar.LacksTalentKind(DailyFieldQuickbar.ReadState(after), kind);
+                    if (knownMissing || clock() - emptyReadySince.Value >= 3)
+                    {
+                        sent["native_readiness_seconds"] = clock() - started;
+                        sent["empty_talent_rows"] = true;
+                        Diagnostics.Event("collection_menu_empty", DailyData.O(
+                            ("elapsed_seconds", clock() - started), ("kind", kind), ("known_missing", knownMissing)));
+                        return sent;
+                    }
+                    WaitReport("empty_rows", 0);
+                    await WaitNext();
+                    continue;
+                }
+                emptyReadySince = null;
+                bool transient = rows.Any(r => r?["Gate"]?.GetValue<string>() is "talent_wait:timeline" or "talent_wait:field_skill" or "talent_wait:animation" or "talent_wait:attempt_latch");
                 if (!transient)
                 {
                     sent["native_readiness_seconds"] = clock() - started;

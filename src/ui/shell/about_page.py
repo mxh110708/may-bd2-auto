@@ -60,48 +60,6 @@ def _in_clone_session() -> bool:
         return False
 
 
-def _is_sidecar_busy() -> bool:
-    try:
-        from src.utils import sidecar_client
-
-        return bool(sidecar_client.is_busy())
-    except Exception:
-        return False
-
-
-def _check_and_auto_update_plugins(
-    app_dir: Path | None, cfg_snapshot: dict
-) -> tuple[list, list]:
-    plugin_updates = plugin_manager.check_enabled_plugin_updates(root=app_dir, cfg=cfg_snapshot)
-    pending = []
-    auto_updated = []
-    proxy_url, _ = portable_updater.resolve_proxy(cfg_snapshot)
-    repo = cfg_snapshot.get("repo") or portable_updater.DEFAULT_REPO
-    for update in plugin_updates:
-        if not update.has_update:
-            continue
-        if (
-            plugin_manager.is_auto_update_enabled(update.plugin_id, root=app_dir)
-            and not _is_sidecar_busy()
-        ):
-            try:
-                plugin_manager.download_and_install_plugin(
-                    update.plugin_id,
-                    repo=repo,
-                    proxy_url=proxy_url,
-                    root=app_dir,
-                    stop_cb=plugin_manager.stop_sidecar_if_loaded,
-                )
-            except Exception as exc:
-                logger.warning(f"plugin auto-update skipped ({update.plugin_id}): {exc}")
-                pending.append(update)
-            else:
-                auto_updated.append(update)
-        else:
-            pending.append(update)
-    return pending, auto_updated
-
-
 _format_transfer_size = portable_updater.format_transfer_size
 
 
@@ -134,6 +92,7 @@ class PortableUpdaterPanel(Card):
 
     check_started = Signal()
     check_finished = Signal(dict)
+    plugin_check_finished = Signal(dict)
     check_failed = Signal(str)
     download_status = Signal(str)
     download_progress = Signal(int, int)
@@ -146,8 +105,11 @@ class PortableUpdaterPanel(Card):
         ("direct", "直连"),
     )
 
-    def __init__(self, app_dir: Path | None = None, parent=None):
+    def __init__(
+        self, app_dir: Path | None = None, parent=None, *, plugin_root: Path | None = None,
+    ):
         super().__init__(parent)
+        self._plugin_root = plugin_root
         self._app_dir = app_dir
         self._cfg = portable_updater.load_updater_config(self._app_dir)
         self._checking = False
@@ -277,20 +239,24 @@ class PortableUpdaterPanel(Card):
         app_dir = self._app_dir
 
         def worker() -> None:
+            error = None
             try:
                 result = portable_updater.check_updates(root=app_dir, cfg=cfg_snapshot)
             except Exception as exc:
-                self.check_failed.emit(str(exc))
-                return
+                error = str(exc)
+                result = {}
             try:
-                pending, auto_updated = _check_and_auto_update_plugins(app_dir, cfg_snapshot)
-                result["plugin_updates"] = pending
-                result["plugin_auto_updated"] = auto_updated
+                pending, auto_updated = plugin_manager.sync_auto_update_plugins(
+                    root=self._plugin_root or app_dir, cfg=cfg_snapshot,
+                )
+                result.update(plugin_updates=pending, plugin_auto_updated=auto_updated)
             except Exception as exc:
-                logger.warning(f"plugin update check skipped: {exc}")
-                result["plugin_updates"] = []
-                result["plugin_auto_updated"] = []
-            self.check_finished.emit(result)
+                logger.warning(f"检查扩展插件更新失败：{exc}")
+            if error is not None:
+                self.plugin_check_finished.emit(result)
+                self.check_failed.emit(error)
+            else:
+                self.check_finished.emit(result)
 
         threading.Thread(target=worker, daemon=True, name="portable-update-check").start()
 
@@ -336,6 +302,16 @@ class PortableUpdaterPanel(Card):
             except Exception as exc:
                 self.update_failed.emit(str(exc))
                 return
+            try:
+                if plugin_manager.has_auto_update_enabled_plugins(self._plugin_root or app_dir):
+                    self.download_status.emit("主程序更新包已就绪，正在同步更新扩展插件…")
+                    plugin_manager.sync_auto_update_plugins(
+                        root=self._plugin_root or app_dir, cfg=cfg_snapshot,
+                        status_cb=self.download_status.emit,
+                        progress_cb=self.download_progress.emit,
+                    )
+            except Exception as exc:
+                logger.warning(f"同步更新扩展插件失败：{exc}")
             self.update_staged.emit(str(staging))
 
         threading.Thread(target=worker, daemon=True, name="portable-update-download").start()
@@ -346,13 +322,14 @@ class PortableUpdaterPanel(Card):
         self.progress_label.show()
 
     def _on_download_progress(self, downloaded: int, total: int) -> None:
+        prefix = self._download_status_text.rstrip("…") or "正在下载更新包"
         if total > 0:
             pct = min(100, int(downloaded * 100 / total))
             self.progress_label.set_text(
-                f"正在下载更新包… {_format_transfer_size(downloaded)} / {_format_transfer_size(total)} ({pct}%)"
+                f"{prefix}… {_format_transfer_size(downloaded)} / "
+                f"{_format_transfer_size(total)} ({pct}%)"
             )
         else:
-            prefix = self._download_status_text.rstrip("…") if self._download_status_text else "正在下载更新"
             self.progress_label.set_text(f"{prefix}… {_format_transfer_size(downloaded)}")
         self.progress_label.show()
 
@@ -745,10 +722,11 @@ class AboutPage(Page):
 
     def _build_portable_updater(self) -> None:
         self.body.addWidget(Text("更新器", "eyebrow"))
-        self.portable_updater = PortableUpdaterPanel()
+        self.portable_updater = PortableUpdaterPanel(plugin_root=self._plugin_root)
         self.body.addWidget(self.portable_updater)
         self.portable_updater.check_started.connect(self._portable_check_started)
         self.portable_updater.check_finished.connect(self._portable_check_finished)
+        self.portable_updater.plugin_check_finished.connect(self._apply_plugin_check_result)
         self.portable_updater.check_failed.connect(self._portable_check_failed)
         self.portable_updater.update_staged.connect(self._portable_update_staged)
         self.portable_updater.update_failed.connect(self._portable_update_failed)
@@ -761,27 +739,57 @@ class AboutPage(Page):
         if _in_clone_session():
             return
         app_dir = self.portable_updater._app_dir
-        if not portable_updater.can_apply_in_place(app_dir):
-            return
-
         from src.utils import startup_update
 
-        if startup_update.skipped_by_flag:
-            return
+        result = startup_update.prelaunch_result
         if startup_update.prelaunch_checked:
-            if startup_update.prelaunch_result is not None:
-                self.portable_updater.apply_check_result(startup_update.prelaunch_result)
-                self._portable_check_finished(startup_update.prelaunch_result)
+            if result is not None:
+                self.portable_updater.apply_check_result(result)
+                self._portable_check_finished(result)
             elif startup_update.prelaunch_error:
                 self.portable_updater.status_hint.set_text(
                     t("启动检查更新失败（网络异常），已跳过本次更新")
                 )
-            return
 
         cfg = portable_updater.load_updater_config(app_dir)
-        if not cfg.get("auto_check_on_start", True):
+        if (
+            not startup_update.skipped_by_flag and not startup_update.prelaunch_checked
+            and portable_updater.can_apply_in_place(app_dir) and cfg.get("auto_check_on_start", True)
+        ):
+            QTimer.singleShot(2500, self.start_startup_check)
+        elif startup_update.skipped_by_flag or "plugin_updates" not in (result or {}):
+            if plugin_manager.has_auto_update_enabled_plugins(self._plugin_root or app_dir):
+                QTimer.singleShot(1500, self.start_plugin_auto_update_check)
+
+    def start_plugin_auto_update_check(self) -> None:
+        panel = self.portable_updater
+        if panel is None or panel._checking or panel._updating or self._plugin_worker is not None:
             return
-        QTimer.singleShot(2500, self.start_startup_check)
+        root = self._plugin_root or panel._app_dir
+        cfg = dict(panel._cfg)
+
+        def worker() -> None:
+            try:
+                pending, updated = plugin_manager.sync_auto_update_plugins(root=root, cfg=cfg)
+            except Exception as exc:
+                logger.warning(f"启动时检查扩展插件更新失败：{exc}")
+            else:
+                panel.plugin_check_finished.emit({
+                    "plugin_updates": pending, "plugin_auto_updated": updated,
+                })
+
+        threading.Thread(target=worker, daemon=True, name="startup-plugin-update").start()
+
+    @Slot(dict)
+    def _apply_plugin_check_result(self, result: dict) -> None:
+        if "plugin_updates" not in result:
+            return
+        updated = result.get("plugin_auto_updated") or []
+        if updated:
+            self.refresh_plugin_status()
+            if callable(self._on_plugins_changed):
+                self._on_plugins_changed()
+        self._plugin_updates_available(result["plugin_updates"], updated)
 
     def start_startup_check(self) -> None:
         if self.portable_updater is None or self.check_button.working():
@@ -801,10 +809,7 @@ class AboutPage(Page):
         self.error_text.hide()
         has_update = bool(result.get("has_update"))
         self._update_available(has_update)
-        self._plugin_updates_available(
-            result.get("plugin_updates") or [],
-            result.get("plugin_auto_updated") or [],
-        )
+        self._apply_plugin_check_result(result)
         if has_update:
             msg = t("发现新版本")
             set_prop(self.status_text, "role", "sub")
@@ -828,7 +833,7 @@ class AboutPage(Page):
         self.status_text.hide()
         self.status_icon.hide()
         if was_startup:
-            logger.warning(f"startup update check skipped: {message}")
+            logger.warning(f"启动时检查更新失败： {message}")
             self.error_text.hide()
             if self.portable_updater is not None:
                 self.portable_updater.status_hint.set_text(

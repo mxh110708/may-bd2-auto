@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, Qt, Signal, Slot
 from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextOption
 from PySide6.QtWidgets import QFrame, QScrollArea, QSizePolicy, QTextEdit, QWidget
 
-from src.ui.shell import actions, clone_flow, data, theme
+from src.ui.shell import actions, autorun, clone_flow, data, theme
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.widgets import (
     Button,
@@ -47,7 +47,7 @@ _SPECIAL = {
     "story": ("推剧情", "MainStoryTask"),
     "talos": ("塔洛斯教材", "TalosTask"),
     "gacha": ("无限抽抽乐", "InfiniteGachaTask"),
-    "skill_practice": ("技能练习", "SkillPracticeTask"),
+    "skill_practice": ("天赋技能练习", "SkillPracticeTask"),
 }
 
 
@@ -58,16 +58,18 @@ class _RunRow:
     remote: bool = False
     detail: str = ""
     paused: bool = False
+    plugin: bool = False
 
     def state(self, *, queued: bool = False) -> str:
         if queued:
             return "排队中（桌面分身）" if self.remote else "排队中"
         if self.paused:
-            return "分身已暂停" if self.remote else "已暂停"
-        return "分身运行中" if self.remote else "运行中"
+            return "已暂停（桌面分身）" if self.remote else "已暂停"
+        return "桌面分身运行中" if self.remote else "运行中"
 
 
 def _task_page(name: str, task=None) -> str:
+    name = data.task_display_name(name)
     task = task or data.task_by_name(name)
     for key, (title, class_name) in _SPECIAL.items():
         if name == title or type(task).__name__ == class_name:
@@ -126,7 +128,7 @@ class OverviewPage(Page):
         super().__init__(
             "shellOverview",
             "总览",
-            "统一查看运行状态与实时日志（涵盖日常任务、专项玩法与全部扩展插件）",
+            "查看调度状态、待运行队列和实时日志",
             parent,
         )
         self._navigate = navigate
@@ -162,9 +164,9 @@ class OverviewPage(Page):
         sched_head.addWidget(self.sched_pill)
         sched.addLayout(sched_head)
 
-        self.active_name = Text("当前无运行中任务", "h3", sched_card, wrap=True)
+        self.active_name = Text("无任务", "h3", sched_card, wrap=True)
         sched.addWidget(self.active_name)
-        self.active_detail = Text("可在左侧任务树或首页启动日常与插件功能", "muted", sched_card, wrap=True)
+        self.active_detail = Text("", "muted", sched_card, wrap=True)
         sched.addWidget(self.active_detail)
 
         sched_btns = hbox(None, (0, 0, 0, 0), 8)
@@ -179,28 +181,11 @@ class OverviewPage(Page):
         sched.addLayout(sched_btns)
         left_layout.addWidget(sched_card)
 
-        queue_card = Card(left_col)
-        queue_box = vbox(queue_card, (16, 14, 16, 14), 8)
-        q_head = hbox(None, (0, 0, 0, 0), 8)
-        q_head.addWidget(Text("运行队列", "h2", queue_card), 1)
-        self.queue_count = Text("空闲", "muted", queue_card)
-        q_head.addWidget(self.queue_count)
-        queue_box.addLayout(q_head)
-        self.queue_rows = vbox(None, (0, 0, 0, 0), 4)
-        queue_box.addLayout(self.queue_rows)
-        left_layout.addWidget(queue_card)
-
-        features_card = Card(left_col)
-        features_box = vbox(features_card, (16, 14, 16, 14), 8)
-        features_box.addWidget(Text("专项玩法与扩展插件", "h2", features_card))
-        self.feature_rows = vbox(None, (0, 0, 0, 0), 4)
-        features_box.addLayout(self.feature_rows)
-        left_layout.addWidget(features_card)
+        self.running_count, self.running_rows = self._run_card(left_col, left_layout, "运行中")
+        self.queue_count, self.queue_rows = self._run_card(left_col, left_layout, "待运行队列")
         left_layout.addStretch(1)
         columns.addWidget(left_scroll)
-
-        self._queue_view = None
-        self._feature_view = None
+        self._run_view = None
 
         # ---- Right Column: Unified Real-Time Log Console ----
         log_card = Card(self.view)
@@ -243,7 +228,7 @@ class OverviewPage(Page):
         self.log_view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.log_view.setMinimumHeight(180)
         self.log_view.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.log_view.setPlaceholderText(t("尚无运行日志；启动任意日常任务、专项玩法或扩展插件后，日志会实时汇总在此处。"))
+        self.log_view.setPlaceholderText(t("尚无运行日志。"))
         font = QFont()
         font.setFamilies(
             ["Cascadia Mono", "Consolas", "LXGW WenKai Screen", "LXGW WenKai", "Microsoft YaHei UI"]
@@ -263,6 +248,20 @@ class OverviewPage(Page):
         self._load_existing_logs()
         self._subscribe()
         self.refresh()
+
+    @staticmethod
+    def _run_card(parent, layout, title):
+        card = Card(parent)
+        box = vbox(card, (16, 14, 16, 14), 8)
+        head = hbox(None, (0, 0, 0, 0), 8)
+        head.addWidget(Text(title, "h2", card), 1)
+        count = Text("空闲", "muted", card)
+        head.addWidget(count)
+        box.addLayout(head)
+        rows = vbox(None, (0, 0, 0, 0), 4)
+        box.addLayout(rows)
+        layout.addWidget(card)
+        return count, rows
 
     def _go(self, key: str) -> None:
         if callable(self._navigate):
@@ -424,43 +423,62 @@ class OverviewPage(Page):
     def _stop_active(self) -> None:
         current = data.current_task()
         queued = _local_pending(current)
-        pending_clone = None if clone_desktop.in_clone() else clone_desktop.read_job()
+        waiting = data.waiting_for_login()
+        in_clone = clone_desktop.in_clone()
+        pending_clone = None if in_clone else clone_desktop.read_job()
         remote_plugins = clone_flow.remote_sidecar_status() or {}
-        if current is not None:
+        commands = [] if in_clone else clone_desktop.pending_sidecar_commands(
+            clone_flow.SIDECAR_RUN_ACTIONS, discard=True,
+        )
+        if autorun.pending_runs():
+            autorun.cancel()
+        if current is not None and not any(current is task for task in data.trigger_tasks()):
             actions.stop(current)
         for task in queued:
-            if getattr(task, "enabled", False) or getattr(task, "_start_after_login", False):
-                actions.stop(task)
-        if data.waiting_for_login():
+            actions.stop(task)
+        if waiting:
             actions.cancel_login_wait()
 
         if pending_clone is not None:
             clone_desktop.clear_job()
-        if pending_clone is not None or clone_flow.remote_task() is not None or clone_flow.busy_in_clone():
+        if pending_clone is not None or remote_plugins.get("pending") or commands or (
+            clone_flow.remote_task() is not None or clone_flow.busy_in_clone()
+        ):
             clone_flow.log_remote_press("stop", "总览")
             clone_flow.remote_control("stop")
-
-        for feature in sorted(_remote_plugins(remote_plugins)):
+        remote_features = _remote_plugins(remote_plugins)
+        remote_features.update(
+            cmd["feature"] for cmd in commands if cmd.get("feature") in FEATURE_TITLES
+        )
+        for feature in sorted(remote_features):
             clone_flow.send_sidecar_in_clone(feature, "pause" if feature == "soul" else "stop")
 
         client = get_sidecar_client()
         active = client.active_feature()
-        if active:
+        features = [
+            key for key in FEATURE_TITLES
+            if key == active or _plugin_running(client.feature_snapshot(key))
+        ]
+        if features:
             threading.Thread(
-                target=self._stop_local_plugin, args=(client, active),
-                name=f"overview-stop-{active}", daemon=True,
+                target=self._stop_local_plugins, args=(client, features),
+                name="overview-stop-plugins", daemon=True,
             ).start()
         self.refresh()
 
     @staticmethod
-    def _stop_local_plugin(client, feature: str) -> None:
-        try:
-            if feature == "soul":
-                client.pause_soul()
-            else:
-                client.send_command(f"{feature}.stop")
-        except Exception as exc:
-            unified_log.emit(str(exc), level=logging.WARNING, source="总览", category="plugin")
+    def _stop_local_plugins(client, features: list[str]) -> None:
+        for feature in features:
+            try:
+                if feature == "soul":
+                    client.pause_soul()
+                else:
+                    client.send_command(f"{feature}.stop")
+            except Exception as exc:
+                unified_log.emit(
+                    f"停止{FEATURE_TITLES[feature]}时出错：{exc}",
+                    level=logging.WARNING, source="总览", category="plugin",
+                )
 
     @staticmethod
     def _batch_queue(report: dict, remote: bool) -> list[_RunRow]:
@@ -468,11 +486,11 @@ class OverviewPage(Page):
         if label not in (data.DAILY_BATCH, data.WEEKLY_BATCH):
             return []
         already_done = set()
-        if report.get("mode") == "仅执行今日未完成":
+        if not remote and report.get("mode") == "仅执行今日未完成":
             batch = data.task_by_name(label)
             already_done = {child.key for child in data.batch_children(batch) if data.child_done(child)}
         return [
-            _RunRow(row.get("name") or row["key"], _task_page(row["key"]), remote)
+            _RunRow(row.get("name") or row["key"], _task_page(row["key"]), remote, label)
             for row in report.get("rows", ())
             if row.get("state") == run_report.WAIT
             and row.get("key") != report.get("current") and row["key"] not in already_done
@@ -482,7 +500,7 @@ class OverviewPage(Page):
     def _practice_queue(snapshot: dict, remote: bool) -> list[_RunRow]:
         return [
             _RunRow(str(job.get("skillName") or job.get("name") or f"技能 {job.get('kind', '')}"),
-                    "skill_practice", remote)
+                    "skill_practice", remote, "天赋技能练习（扩展）", plugin=True)
             for job in _plugin_status(snapshot).get("queue") or snapshot.get("queue") or ()
             if isinstance(job, dict) and job.get("state", "pending") in ("pending", "queued", "waiting")
         ]
@@ -499,6 +517,7 @@ class OverviewPage(Page):
             from src.tasks.BaseBD2Task import task_info_snapshot
 
             name = local_report.get("label") or getattr(current, "name", "") or "日常任务"
+            name = data.task_display_name(name)
             info = task_info_snapshot(current) if current is not None else {}
             stage = local_report.get("current") or info.get("当前阶段") or info.get("状态")
             running.append(_RunRow(name, _task_page(name, current), detail=str(stage or "视觉自动化执行中"),
@@ -506,39 +525,68 @@ class OverviewPage(Page):
         queued.extend(self._batch_queue(local_report, False))
         local_pending = _local_pending(current)
         queued.extend(
-            _RunRow(task.name, _task_page(task.name, task),
+            _RunRow(data.task_display_name(task.name), _task_page(task.name, task),
                     detail="等待自动登录完成" if getattr(task, "_start_after_login", False) else "")
             for task in local_pending
         )
 
+        scheduled = autorun.pending_runs()
+        if scheduled:
+            from src.utils import accounts
+
+            account_names = {
+                account.id: account.name or f"账号 {account.id}" for account in accounts.accounts()
+            }
+            for account_id, details in scheduled:
+                account_name = account_names.get(account_id)
+                if account_name:
+                    details = f"{account_name} · {details}"
+                queued.append(_RunRow(data.DAILY_BATCH, "daily", detail=details))
+
         if remote is not None:
-            name = remote_report.get("label") or remote.name
+            name = data.task_display_name(remote_report.get("label") or remote.name)
             row = _RunRow(name, _task_page(name), True, str(
-                remote_report.get("current") or remote_status.get("stage") or "视觉自动化执行中"
+                remote_status.get("stage") or remote_report.get("current")
+                or ("等待启动" if remote_status.get("visual_pending") else "视觉自动化执行中")
             ), remote.paused)
             (queued if remote_status.get("visual_pending") else running).append(row)
             queued.extend(self._batch_queue(remote_report, True))
-            queued.extend(_RunRow(name, _task_page(name), True) for name in remote_status.get("queued", ())
-                          if name != row.title)
+            waiting_names = set(remote_status.get("waiting_for_login", ()))
+            queued.extend(
+                _RunRow(data.task_display_name(name), _task_page(name), True,
+                        "等待自动登录完成" if name in waiting_names else "")
+                for name in remote_status.get("queued", ())
+                if data.task_display_name(name) != row.title
+            )
 
         remote_plugins = clone_flow.remote_sidecar_status() or {}
         pending_feature = remote_plugins.get("pending")
         if pending_feature in FEATURE_TITLES:
             queued.append(_RunRow(FEATURE_TITLES[pending_feature], _plugin_page(pending_feature),
-                                  True, "等待自动登录完成"))
+                                  True, "等待自动登录完成", plugin=True))
 
         job = None if clone_desktop.in_clone() else clone_desktop.read_job()
         if job:
             feature = (job.get("sidecar") or {}).get("feature")
             if feature in FEATURE_TITLES:
-                queued.append(_RunRow(FEATURE_TITLES[feature], _plugin_page(feature), True))
+                queued.append(_RunRow(
+                    FEATURE_TITLES[feature], _plugin_page(feature), True, plugin=True,
+                ))
             elif name := job.get("task"):
-                queued.append(_RunRow(name, _task_page(name), True))
+                queued.append(_RunRow(data.task_display_name(name), _task_page(name), True))
+
+        if not clone_desktop.in_clone():
+            for command in clone_desktop.pending_sidecar_commands(clone_flow.SIDECAR_RUN_ACTIONS):
+                feature = command.get("feature")
+                if feature in FEATURE_TITLES:
+                    queued.append(_RunRow(
+                        FEATURE_TITLES[feature], _plugin_page(feature), True,
+                        "等待桌面分身接收", plugin=True,
+                    ))
 
         client = get_sidecar_client()
         active = client.active_feature()
         remote_active = _remote_plugins(remote_plugins)
-        connections = {}
         for key, title in FEATURE_TITLES.items():
             local = client.feature_snapshot(key)
             remote_snap = (remote_plugins.get("features") or {}).get(key) or {}
@@ -547,85 +595,72 @@ class OverviewPage(Page):
                 (True, remote_snap, key in remote_active),
             ):
                 status = _plugin_status(snapshot)
-                if status.get("connected"):
-                    connections[_plugin_page(key)] = ("分身已连接" if is_remote else "已连接", "done")
                 if busy or _plugin_running(snapshot):
-                    detail = status.get("message") or status.get("reason") or status.get("busyOp") or status.get("state")
-                    running.append(_RunRow(title, _plugin_page(key), is_remote, str(detail or "扩展引擎运行中")))
+                    detail = status.get("message") or "扩展插件正在运行"
+                    running.append(_RunRow(
+                        title, _plugin_page(key), is_remote, str(detail),
+                        paused=status.get("state") == "paused", plugin=True,
+                    ))
                 if key == "practice":
                     queued.extend(self._practice_queue(snapshot, is_remote))
 
         self._refresh_scheduler(running, queued, stop_enabled=bool(
-            running or data.waiting_for_login() or local_pending
+            running or data.waiting_for_login() or local_pending or scheduled
             or remote is not None or job or pending_feature or clone_flow.busy_in_clone()
+            or any(row.remote and row.plugin for row in queued)
         ))
-        self._refresh_queue(running, queued)
-        self._refresh_features(running, queued, connections)
+        self._refresh_run_cards(running, queued)
 
     def _refresh_scheduler(self, running, queued, *, stop_enabled: bool) -> None:
         self.stop_button.setEnabled(stop_enabled)
-        if running or queued:
-            row = (running or queued)[0]
-            state = ("桌面分身运行中" if running and row.remote and not row.paused
-                     else row.state(queued=not running))
-            set_pill(self.sched_pill, state, "warn" if row.paused or not running else "run")
+        if running:
+            row = running[0]
+            state = "已暂停" if row.paused else "桌面分身运行中" if row.remote else "运行中"
+            set_pill(self.sched_pill, state, "warn" if row.paused else "run")
             self.active_name.set_text(row.title)
-            self.active_detail.set_text(row.detail or "等待启动")
+            self.active_detail.set_text(row.detail or row.state())
             return
 
-        set_pill(self.sched_pill, "待机", "")
-        self.active_name.set_text("当前无运行中任务")
+        set_pill(self.sched_pill, "已暂停" if queued and queued[0].paused else "待机",
+                 "warn" if queued and queued[0].paused else "")
+        self.active_name.set_text(queued[0].title if queued else "无任务")
         window = data.game_window()
         self.active_detail.set_text(
             tf("已连接游戏 · {size}", size=window["size"] or "BrownDust II")
-            if window["connected"] else "未连接游戏，启动视觉任务时会自动连接"
+            if window["connected"] else "未连接游戏"
         )
 
     def _add_run_row(self, layout, row: _RunRow, label: str, state: str, button: str) -> None:
         widget = QWidget()
         line = hbox(widget, (0, 2, 0, 2), 6)
-        line.addWidget(StateIcon(state, 11))
+        line.addWidget(StateIcon(state, 11, colour="warn" if row.paused else None))
         body = vbox(None, (0, 0, 0, 0), 1)
         title = Text(row.title, "body", widget, elide=True)
         title.setToolTip(row.title)
         body.addWidget(title)
-        body.addWidget(Text(label, "muted", widget))
+        detail = Text(label, "muted", widget, elide=True)
+        detail.setToolTip(label)
+        body.addWidget(detail)
         line.addLayout(body, 1)
         line.addWidget(Button(button, "flat", size="sm", parent=widget, on_click=lambda: self._go(row.page)))
         layout.addWidget(widget)
 
-    def _refresh_queue(self, running, queued) -> None:
+    def _refresh_run_cards(self, running, queued) -> None:
         view = tuple(running), tuple(queued)
-        if view == self._queue_view:
+        if view == self._run_view:
             return
-        self._queue_view = view
-        clear_layout(self.queue_rows)
-        self.queue_count.set_text(
-            tf("进行中 {running} · 排队 {queued}", running=len(running), queued=len(queued))
-            if running or queued else "空闲"
-        )
-        for row in running:
-            self._add_run_row(self.queue_rows, row, row.state(), "run", "打开")
-        for row in queued:
-            self._add_run_row(self.queue_rows, row, row.state(queued=True), "off", "设置")
-        if not running and not queued:
-            self.queue_rows.addWidget(Text("当前无运行中或排队任务", "muted", wrap=True))
-
-    def _refresh_features(self, running, queued, states) -> None:
-        for row in queued:
-            states[row.page] = (row.state(queued=True), "off")
-        for row in sorted(running, key=lambda row: row.remote):
-            states[row.page] = (row.state(), "run")
-        if states == self._feature_view:
-            return
-        self._feature_view = states
-        clear_layout(self.feature_rows)
-        groups = {
-            "专项玩法": [(key, title) for key, (title, _) in _SPECIAL.items()],
-            "扩展插件": [(key, title) for key, title in FEATURE_TITLES.items() if key != "practice"],
-        }
-        for group, features in groups.items():
-            self.feature_rows.addWidget(Text(group, "h3"))
-            for key, title in features:
-                label, tone = states.get(key, ("待机", "off"))
-                self._add_run_row(self.feature_rows, _RunRow(title, key), label, tone, "打开")
+        self._run_view = view
+        for rows, count, items, is_queue in (
+            (self.running_rows, self.running_count, running, False),
+            (self.queue_rows, self.queue_count, queued, True),
+        ):
+            clear_layout(rows)
+            count.set_text(tf("{count} 项", count=len(items)) if items else "空闲")
+            if not items:
+                rows.addWidget(Text("无任务", "muted"))
+            for row in items:
+                label = row.state(queued=is_queue)
+                if row.detail:
+                    label = f"{label} · {row.detail}"
+                icon_state = "off" if is_queue else "skip" if row.paused else "run"
+                self._add_run_row(rows, row, label, icon_state, "打开" if row.plugin else "设置")

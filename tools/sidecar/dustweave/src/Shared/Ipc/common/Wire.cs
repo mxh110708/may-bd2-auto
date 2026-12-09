@@ -1,5 +1,6 @@
 // Shared by independent tools. Compatible with the game's Mono profile and .NET 8.
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
@@ -12,6 +13,7 @@ namespace BD2.LocalIpc
 {
     public static class Wire
     {
+        static readonly ConcurrentDictionary<string, string> ChannelCache = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public static string RuntimeName(System.Reflection.Assembly assembly){var name=assembly.GetName().Name;var at=name.LastIndexOf(".Hot.",StringComparison.Ordinal);return at<0?name:name.Substring(0,at);}
         public const int Version = 1;
         public const int MaximumFrame = 16 * 1024 * 1024;
@@ -19,8 +21,18 @@ namespace BD2.LocalIpc
         public static string Endpoint(int pid, long started) { return "BD2.Local.v1." + pid + "." + started; }
         public static string Channel(string root)
         {
+            string cached;
+            if (root != null && ChannelCache.TryGetValue(root, out cached)) return cached;
+            string normalized = Path.GetFullPath(root).TrimEnd('\\', '/').ToUpperInvariant();
+            string computed;
             using (var sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(Path.GetFullPath(root).TrimEnd('\\', '/').ToUpperInvariant()))).Replace("-", "");
+                computed = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(normalized))).Replace("-", "");
+            if (ChannelCache.Count < 256)
+            {
+                if (root != null) ChannelCache.TryAdd(root, computed);
+                ChannelCache.TryAdd(normalized, computed);
+            }
+            return computed;
         }
         public static byte[] Encode(Action<BinaryWriter> write)
         {

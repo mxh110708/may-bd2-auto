@@ -10,6 +10,7 @@ namespace BD2Fishing.Runtime
         private static bool resolver;
         private static Handoff handoff;
         private static MainThread frame;
+        private static volatile bool channelActivated;
         public static void Load()
         {
             lock(typeof(Loader))
@@ -28,10 +29,11 @@ namespace BD2Fishing.Runtime
             if(!resolver){AppDomain.CurrentDomain.AssemblyResolve+=Resolve;resolver=true;}
             engine=Activator.CreateInstance(typeof(Loader).Assembly.GetType("BD2Fishing.Runtime.RuntimeEngine",true),true);Invoke("Start");
         }
-        private static void Pause(){RuntimeFiles.Revoke();if(engine!=null)Invoke("PrepareHandoff");}
+        private static void Pause(){channelActivated=false;RuntimeFiles.Revoke();if(engine!=null)Invoke("PrepareHandoff");}
         private static string Busy(){return engine==null?"":(string)Invoke("HandoffBusy");}
         private static void Stop()
         {
+            channelActivated=false;
             if(engine!=null)Invoke("Stop");engine=null;
             if(resolver){AppDomain.CurrentDomain.AssemblyResolve-=Resolve;resolver=false;}
         }
@@ -41,7 +43,7 @@ namespace BD2Fishing.Runtime
             MainThread.Drain(()=>{if(handoff!=null)handoff.Unload();},WriteStatus);
         }
         internal static void WriteStatus(string state,string error)
-        {if(state=="active"&&handoff!=null&&handoff.IsActive)RuntimeFiles.Activate();try{LocalStorage.WriteJsonAtomically(Path.Combine(LocalStorage.DataRoot,"runtime.json"),new FishingRuntimeStatus{State=state,Error=error,Runtime=FishingIdentity.RuntimeName,AtUtc=DateTime.UtcNow.ToString("O"),ProcessId=System.Diagnostics.Process.GetCurrentProcess().Id});}catch(Exception e){LocalStorage.Log(e.Message);}}
+        {if(state=="active"&&handoff!=null&&handoff.IsActive&&!channelActivated){RuntimeFiles.Activate();channelActivated=true;}try{LocalStorage.WriteJsonAtomically(Path.Combine(LocalStorage.DataRoot,"runtime.json"),new FishingRuntimeStatus{State=state,Error=error,Runtime=FishingIdentity.RuntimeName,AtUtc=DateTime.UtcNow.ToString("O"),ProcessId=System.Diagnostics.Process.GetCurrentProcess().Id});}catch(Exception e){LocalStorage.Log(e.Message);}}
         private static Assembly Resolve(object sender,ResolveEventArgs args)
         {if(new AssemblyName(args.Name).Name!="0Harmony")return null;using(var s=typeof(Loader).Assembly.GetManifestResourceStream("BD2Fishing.Harmony.dll"))using(var b=new MemoryStream()){s.CopyTo(b);return Assembly.Load(b.ToArray());}}
     }

@@ -198,6 +198,7 @@ namespace BD2Daily.Live {
    goal=point;until=DateTime.UtcNow.AddSeconds(55);status="walking";
    }catch(Exception ex){Cancel("pot_start_failed:"+ex.GetBaseException().Message);throw;}
   }
+  internal static bool IsActive { get { return running; } }
   internal static void Tick(){
    if(!running)return;
    try{

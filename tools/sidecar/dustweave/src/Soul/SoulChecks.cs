@@ -33,6 +33,7 @@ public static class SoulChecks
     public static void Run(string output)
     {
         Directory.CreateDirectory(output);
+        SoulHookCompiler.VerifyLiveSources();
         RuleCompatibility();
         SoulSolverChecks.Settings(Path.Combine(output,"solver-settings"));
         Storage(Path.Combine(output,"tools","soul","runs","fixture"));

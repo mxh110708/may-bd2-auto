@@ -81,7 +81,7 @@ public sealed class TalentPracticeController : ITalentPracticeController
         lock (gate)
         {
             if (Status.Busy)
-                throw new InvalidOperationException("请先等待当前技能练习操作结束。");
+                throw new InvalidOperationException("请先等待当前天赋技能练习操作结束。");
             var current = jobs.ToDictionary(job => job.Id);
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var next = new List<DailyPracticeJob>(values.Count);
@@ -122,7 +122,7 @@ public sealed class TalentPracticeController : ITalentPracticeController
                 current.Cancel();
             }
             else if (cancellation is null && Status.Connected)
-                Publish(Status with { State = "stopped", Connected = false, Message = "已停止技能练习。" });
+                Publish(Status with { State = "stopped", Connected = false, Message = "已停止天赋技能练习。" });
             return active;
         }
     }
@@ -132,7 +132,7 @@ public sealed class TalentPracticeController : ITalentPracticeController
         lock (gate)
         {
             if (Status.Busy)
-                throw new InvalidOperationException("技能练习正在处理，请等待当前操作结束。");
+                throw new InvalidOperationException("天赋技能练习正在处理，请等待当前操作结束。");
             if (runQueue && !jobs.Any(job => job.State != "completed"))
                 throw new InvalidOperationException("请先添加待练习的项目。");
 
@@ -154,7 +154,7 @@ public sealed class TalentPracticeController : ITalentPracticeController
     private async Task ExecuteAsync(bool runQueue, List<DailyPracticeJob> pending, CancellationToken token)
     {
         string state = runQueue ? "completed" : "ready";
-        string message = runQueue ? "练习队列已处理。" : "已读取技能练习数据。";
+        string message = runQueue ? "练习队列已处理。" : "已读取天赋技能练习数据。";
         string error = "";
         int lastRounds = 0;
         long lastSpent = 0;
@@ -234,9 +234,9 @@ public sealed class TalentPracticeController : ITalentPracticeController
             lock (gate)
             {
                 if (error.Length > 0)
-                    (state, message) = ("error", "技能练习操作失败。");
+                    (state, message) = ("error", "天赋技能练习操作失败。");
                 else if (Stopped())
-                    (state, message) = ("stopped", "已停止技能练习。");
+                    (state, message) = ("stopped", "已停止天赋技能练习。");
                 cancellation!.Dispose();
                 cancellation = null;
                 Publish(WithData(Status with
@@ -334,7 +334,7 @@ public sealed class TalentPracticeController : ITalentPracticeController
         "practice.recovering" => "正在核对上一次施放的结果…",
         "practice.restarting" => "正在重连游戏并恢复练习…",
         "practice.restart_resumed" => "已重新连接游戏，继续练习。",
-        "practice.restart_failed" => "重连失败，请重新读取技能练习数据。",
+        "practice.restart_failed" => "重连失败，请重新读取天赋技能练习数据。",
         "practice.achievement_complete" => "已达成练习成就目标。",
         "practice.achievement_missing" => "找不到对应的练习成就。",
         "practice.achievement_stalled" => "练习成就进度未增加。",

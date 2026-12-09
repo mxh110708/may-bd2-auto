@@ -47,6 +47,7 @@ namespace BD2Daily {
    if(c.OwnerProcessId<=0||c.OwnerStartTicks<=0)return "missing-owner";
    if(c.Expires<=now||c.Expires>now+TimeSpan.FromSeconds(45).Ticks)return "expired-request";
    if(c.ProcessId!=s.ProcessId||c.StartTicks!=s.ProcessStartTicks)return "game-changed";
+   if(c.Tool=="idle")return "";
    if(s.State!="identified"||string.IsNullOrEmpty(s.AccountKey)||string.IsNullOrEmpty(s.PlayerKey))return "suite.identity-unavailable";
    if(c.Account!=s.AccountKey||c.Player!=s.PlayerKey)return "account-changed";
    if(c.Tool!="daily"&&(string.IsNullOrEmpty(c.Account)||string.IsNullOrEmpty(c.Player)))return "login-required";

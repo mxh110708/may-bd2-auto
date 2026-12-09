@@ -5,11 +5,7 @@ card → field → walk straight up (W) to the altar → the red crossed-swords
 marker on top opens the 恶魔城 page → 救赎之塔 → 快速战斗 (no level picked) →
 MAX → verify any count adjustments → 战斗 → back home.
 
-Leo 2026-10-21: 「不用选关 点快速战斗 不用仅免费」, then 「就直接max 不管那么多
-不用对数字」: the 「仅使用免费救赎之钥匙」 switch is left as the player has it,
-and MAX selects the available count. The default, 「最大免费次数」, uses
-that count. A sweep below the highest difficulty leaves one key. The keys
-at the top right only stop a run at 0/10.
+快速战斗前核对可用钥匙和弹窗场数。默认只用免费次数，未通关最高难度时保留一把钥匙。
 
 The field: 「刚切到卡带大概是图5的位置 键盘移动直直往上按住w就会走到」, the
 mouse cannot reach the marker until it is on screen, and the map has nothing
@@ -22,13 +18,18 @@ tried once more.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from time import monotonic
 
 import cv2
 import numpy as np
+from ok.util.config import Config
+from ok.util.file import get_relative_path
 from qfluentwidgets import FluentIcon
+
+from src.compat.safe_json import write_text_atomic
 
 from src.tasks.DoomBookTask import (
     CARTRIDGE_SLOT_POINT,
@@ -145,8 +146,9 @@ QUICK_BATTLE_POINT = (1445, 985)
 SETTLING_ROI = (1080, 440, 420, 110)
 SETTLING_KEYWORDS = ("赛季结算中", "结算中")
 SETTLING_NOTE = "救赎之塔赛季结算中，这期结束了，新一期开始前打不了"
-# Keys at the top right: 「10/10」.
+# Free keys at the top right: 「10/10」. The paid suffix can be missed by OCR.
 KEYS_ROI = (1690, 25, 200, 60)
+NO_AVAILABLE_KEYS_NOTE = "当前没有可用钥匙，已跳过救赎之塔快速战斗。"
 # The 快速战斗 dialog.
 DIALOG_TITLE_ROI = (700, 250, 520, 70)
 REWARD_LINE_ROI = (640, 322, 300, 44)
@@ -172,7 +174,11 @@ TOWER_PAGE_SETTLE_SECONDS = 3.0
 DRY_RUN_KEY = "_试跑不按战斗"
 QUICK_BATTLE_COUNT_KEY = "快速战斗场数"
 QUICK_BATTLE_COUNT_MAX = "最大免费次数"
-QUICK_BATTLE_COUNT_OPTIONS = (QUICK_BATTLE_COUNT_MAX, *(str(count) for count in range(1, 11)))
+QUICK_BATTLE_MODE_KEY = "快速战斗模式"
+QUICK_BATTLE_MANUAL_COUNT_KEY = "手动战斗次数"
+QUICK_BATTLE_USE_PAID_KEYS_KEY = "使用付费钥匙"
+QUICK_BATTLE_MANUAL = "手动填写次数"
+MAX_FREE_KEYS = 10
 # Test runs only: skip each first way so the fallback runs instead (P key,
 # the row's second card, a spawn reset, the tower's fixed point, keys unread).
 # Leo 2026-10-21 「注意都要有备用方案 包含进卡带这些」.
@@ -186,18 +192,17 @@ def quick_battle_count(value) -> int | None:
         count = int(value)
     except ValueError:
         return None
-    return min(10, count) if count > 0 else None
+    return min(99, count) if count > 0 else None
 
 
-def keys_empty(names) -> bool:
-    """One OCR box in the corner starts with 「0/10」.
-
-    Leo 2026-10-21 「常读错就不要读钥匙」「不要0/10就好」: the count itself is
-    never used (the 4K clone read 69/10, 29/10 and 9/102 for 9/10).  After
-    「/10」 a 「+」 or small text for paid keys may follow; the refill timer
-    「+19:06」 above is its own box.
-    """
-    return any(re.match(r"0[/／]\d", normalize_ocr_text(name or "")) for name in names)
+def parse_free_keys(names) -> int | None:
+    """读取角标中的免费钥匙余量，忽略超出正常范围的识别结果。"""
+    for name in names:
+        for match in re.finditer(r"(?<!\d)(\d{1,2})\s*[/／]\s*10(?!\d)", name or ""):
+            value = int(match.group(1))
+            if 0 <= value <= MAX_FREE_KEYS:
+                return value
+    return None
 
 
 def parse_reward_count(text: str) -> int | None:
@@ -398,15 +403,42 @@ class RedemptionTowerTask(CartridgeFieldTask):
             DRY_RUN_KEY: False,
             FALLBACK_TEST_KEY: False,
             QUICK_BATTLE_COUNT_KEY: QUICK_BATTLE_COUNT_MAX,
+            QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_COUNT_MAX,
+            QUICK_BATTLE_MANUAL_COUNT_KEY: MAX_FREE_KEYS,
+            QUICK_BATTLE_USE_PAID_KEYS_KEY: False,
         })
-        self.config_type[QUICK_BATTLE_COUNT_KEY] = {
+        self.config_type[QUICK_BATTLE_COUNT_KEY] = {"hidden": True}
+        self.config_type[QUICK_BATTLE_MODE_KEY] = {
             "type": "drop_down",
-            "options": list(QUICK_BATTLE_COUNT_OPTIONS),
+            "options": [QUICK_BATTLE_COUNT_MAX, QUICK_BATTLE_MANUAL],
+            "sub_configs": {
+                QUICK_BATTLE_MANUAL: [QUICK_BATTLE_MANUAL_COUNT_KEY, QUICK_BATTLE_USE_PAID_KEYS_KEY],
+            },
         }
-        self.config_description[QUICK_BATTLE_COUNT_KEY] = (
-            "默认使用当日最大免费次数（一般为 10 次，当日剩余不足 10 次时自动按最大免费次数执行）；"
-            "也可手动指定 1~10 次，若剩余免费钥匙不足仍按可用次数执行，未通关最高难度时自动保留 1 把钥匙。"
+        self.config_type[QUICK_BATTLE_MANUAL_COUNT_KEY] = {
+            "type": "int", "widget": "stepper", "hidden": False, "min": 1, "max": 99, "step": 1,
+        }
+        self.config_description[QUICK_BATTLE_MODE_KEY] = (
+            "默认按可用免费钥匙扫荡。手动填写次数可设置扫荡场数。未通关最高难度时会保留 1 把钥匙。"
         )
+        self.config_description[QUICK_BATTLE_USE_PAID_KEYS_KEY] = (
+            "默认关闭，只使用免费钥匙。开启后，免费钥匙不足时可使用付费钥匙。"
+        )
+
+    def load_config(self):
+        path = Path(get_relative_path(Config.config_folder, f"{type(self).__name__}.json"))
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            saved = {}
+        if isinstance(saved, dict) and QUICK_BATTLE_MODE_KEY not in saved:
+            legacy = quick_battle_count(saved.get(QUICK_BATTLE_COUNT_KEY))
+            if legacy is not None:
+                saved[QUICK_BATTLE_MODE_KEY] = QUICK_BATTLE_MANUAL
+                saved[QUICK_BATTLE_MANUAL_COUNT_KEY] = legacy
+                saved.setdefault(QUICK_BATTLE_USE_PAID_KEYS_KEY, False)
+                write_text_atomic(path, json.dumps(saved, ensure_ascii=False, indent=2))
+        super().load_config()
 
     # -- entry --------------------------------------------------------------------
 
@@ -701,71 +733,93 @@ class RedemptionTowerTask(CartridgeFieldTask):
         self._note_why("点了救赎之塔没有进入")
         return False
 
-    def _no_keys_left(self) -> bool:
-        """0/10 at the top right on two frames in a row."""
-
-        def empty() -> bool:
+    def _free_keys(self) -> int | None:
+        def read():
             boxes = self._roi_boxes(self.capture_frame(), KEYS_ROI, "救赎之钥匙")
-            return keys_empty(box.name for box in boxes)
+            return parse_free_keys(box.name for box in boxes)
 
-        if not empty():
-            return False
+        first = read()
         self.sleep(0.3)
-        return empty()
+        second = read()
+        # A refill between frames or one unreadable frame must not raise the cap.
+        return min(first, second) if first is not None and second is not None else None
 
     def _quick_battle(self) -> bool:
         if not self._open_tower():
             return False
         if getattr(self, "done_already_note", "") == SETTLING_NOTE:
             return True
+        mode = self.config.get(QUICK_BATTLE_MODE_KEY)
+        manual = None
+        if mode == QUICK_BATTLE_MANUAL:
+            manual = quick_battle_count(self.config.get(QUICK_BATTLE_MANUAL_COUNT_KEY)) or MAX_FREE_KEYS
+        elif mode is None:
+            manual = quick_battle_count(self.config.get(QUICK_BATTLE_COUNT_KEY))
+
+        use_paid_keys = (
+            manual is not None and self.config.get(QUICK_BATTLE_USE_PAID_KEYS_KEY) is True
+        )
+        dry_run = bool(self.config.get(DRY_RUN_KEY, False))
+        free_keys = None if self._fallback_test() else self._free_keys()
+        if not use_paid_keys and free_keys == 0:
+            note = "免费钥匙余量为 0，已跳过救赎之塔快速战斗。"
+            self.log_info(f"{LABEL}：{note}")
+            self.done_already(note)
+            return True
+        if not use_paid_keys and free_keys is None and not dry_run:
+            self._save_flow_diagnostic("redemption_tower_free_keys_unread")
+            self._note_why("无法确认免费钥匙余量，已取消战斗，以免消耗付费钥匙。")
+            return False
         if not self.look_again(lambda: level_ticks(self._reference(self.capture_frame()))):
             self.log_info(f"{LABEL}：左边关卡一个勾都没有，这一期还没打过，不能快速战斗，退出。")
             return True
-        if not self._fallback_test() and self._no_keys_left():
-            self.log_info(f"{LABEL}：钥匙 0/10，今天不用打了。")
-            return True
 
-        picked = self._pick_level()
-        if picked is None:
-            return False
-        level, top = picked
-        if not self._open_dialog():
-            # The press opened nothing (the row pick not taken yet, a misread
-            # lit button): the row is picked once more and tried again.
-            self.log_info(f"{LABEL}：快速战斗按了未出现场数窗口，重新选 LV{level} 再按一次。")
-            picked = self._pick_level(always_click=True)
+        # The paid suffix may be outside the OCR crop. Check the cleared row
+        # and try the dialog even when the HUD only showed the free balance.
+        allow_empty = use_paid_keys and free_keys == 0
+        for always_click in (False, True):
+            picked = self._pick_level(always_click=always_click, allow_empty=allow_empty)
             if picked is None:
-                return False
+                return (
+                    allow_empty and getattr(self, "done_already_note", "") == NO_AVAILABLE_KEYS_NOTE
+                )
             level, top = picked
-            if not self._open_dialog():  # 有备案：这已是重新选关后的第二次
-                return False
+            if self._open_dialog():
+                break
+            if not always_click:
+                self.log_info(f"{LABEL}：快速战斗按了未出现场数窗口，重新选 LV{level} 再按一次。")
+        else:
+            if allow_empty:
+                return self._skip_no_available_keys()
+            self._note_why("点了快速战斗没有出现场数窗口")
+            return False
 
         self.info_set("当前阶段", "场数 MAX")
         self._click_reference(*MAX_POINT, after_sleep=0.8)  # 不用确认：下面读场数
         max_count = self._dialog_count()
-        configured = quick_battle_count(self.config.get(QUICK_BATTLE_COUNT_KEY, QUICK_BATTLE_COUNT_MAX))
-        cap = max_count - 1 if not top and max_count is not None else max_count
-        if max_count is None and (not top or configured is not None):
+        if max_count is None:
             self._save_flow_diagnostic("redemption_tower_count_unread")
-            self._note_why(
-                "场数窗口里读不到场数，无法设为设定次数，没按战斗" if top
-                else "场数窗口里读不到场数，没按战斗"
-            )
+            self._note_why("无法确认快速战斗场数，已取消战斗。")
             self._cancel_dialog()
             return False
-        if not top and cap is not None and cap <= 0:
-            note = f"救赎之塔只剩 1 把钥匙，留着打 LV{level} 以上，今天没扫荡"
-            self.log_info(f"{LABEL}：{note}。")
+
+        if max_count == 0:
+            self._cancel_dialog()
+            return self._skip_no_available_keys()
+        free_cap = min(free_keys, MAX_FREE_KEYS) if free_keys is not None else MAX_FREE_KEYS
+        cap = max_count if use_paid_keys else min(max_count, free_cap)
+        if not top:
+            cap -= 1
+        if cap <= 0:
+            note = f"救赎之塔已保留最后 1 把钥匙，留待挑战 LV{level} 以上难度。"
             self._cancel_dialog()
             self.done_already(note)
             return True
-        count = None
-        if cap is not None and max_count is not None:
-            count = cap if configured is None else min(configured, cap)
-            if count < max_count and not self._reduce_count_to(max_count, count):
-                self._cancel_dialog()
-                return False
-        if bool(self.config.get(DRY_RUN_KEY, False)):
+        count = cap if manual is None else min(manual, cap)
+        if count < max_count and not self._reduce_count_to(max_count, count):
+            self._cancel_dialog()
+            return False
+        if dry_run:
             self.save_frame("redemption_tower_dry_run_count", self.capture_frame())
             self.log_info(f"{LABEL}：试跑，LV{level} 场数已设为 {count}，不按战斗，取消。")
             self._cancel_dialog()
@@ -784,7 +838,7 @@ class RedemptionTowerTask(CartridgeFieldTask):
         else:
             self._note_why("场数窗口不见了，没按战斗")
             return False
-        self.info_set("当前阶段", f"战斗 LV{level} {count or 'MAX'}场")
+        self.info_set("当前阶段", f"战斗 LV{level} {count}场")
         # Spends keys: pressed once, never again (retries=0).
         if not self.press_and_confirm(
             f"{LABEL}「战斗」",
@@ -799,9 +853,19 @@ class RedemptionTowerTask(CartridgeFieldTask):
             return False
         if not self._after_battle():
             return False
+        if manual is not None and manual > cap:
+            supply = "免费和付费钥匙" if use_paid_keys else "免费钥匙（未开启使用付费钥匙）"
+            self.log_info(f"{LABEL}：设定 {manual} 场，当前{supply}可用于扫荡 {cap} 场，已执行 {count} 场。")
+        elif manual is None and max_count > free_cap:
+            self.log_info(f"{LABEL}：按免费钥匙余量执行 {count} 场快速战斗。")
         note = swept_note(level, count)
         self.log_info(f"{LABEL}：{note}。")
         run_report.add_current_note(note)
+        return True
+
+    def _skip_no_available_keys(self) -> bool:
+        self.log_info(f"{LABEL}：{NO_AVAILABLE_KEYS_NOTE}")
+        self.done_already(NO_AVAILABLE_KEYS_NOTE)
         return True
 
     # -- which level -----------------------------------------------------------------
@@ -810,7 +874,9 @@ class RedemptionTowerTask(CartridgeFieldTask):
         """The big 「LV N」 badge at the top of the conditions."""
         return parse_level(self._text_in(self.capture_frame(), LEVEL_BADGE_ROI, "救赎之塔难度"))
 
-    def _pick_level(self, always_click: bool = False) -> tuple[int, bool] | None:
+    def _pick_level(
+        self, always_click: bool = False, *, allow_empty: bool = False
+    ) -> tuple[int, bool] | None:
         """(level, top): the highest level with a ✓ is picked, and ``top``
         says it is the last level of the list (sweeps below it reserve one key).
 
@@ -820,8 +886,9 @@ class RedemptionTowerTask(CartridgeFieldTask):
         opens on LV7 with 快速战斗 lit, which v0.3.14 took for 「LV10
         cleared」 and swept MAX (Leo 2026-11-14 「我现在推到LV7 但他全部消耗
         掉了」).  So the opened level and its lit button decide nothing: the
-        ✓ rows and the rows under them do.  None: no lit level could be
-        picked (why noted)."""
+        ✓ rows and the rows under them do. None means no lit level was picked.
+        With allow_empty, a grey button on the confirmed cleared row is a skip.
+        """
         frame = self._reference(self.capture_frame())
         lowest = highest_cleared(frame)
         if lowest is None:
@@ -855,13 +922,17 @@ class RedemptionTowerTask(CartridgeFieldTask):
             picked,
             timeout=3.0,
         ):
-            self._save_flow_diagnostic("redemption_tower_level_pick_failed")
             shown = self._reference(self.capture_frame())
             if not quick_battle_lit(shown):
-                self._note_why(f"点了 LV{level} 后快速战斗还是灰的")
+                if allow_empty and self._opened_level(shown) == level:
+                    self._skip_no_available_keys()
+                    return None
+                why = f"点了 LV{level} 后快速战斗还是灰的"
             else:
                 on = self._opened_level(shown)
-                self._note_why(f"点了 LV{level} 后选中的是 LV{on or '?'}，不是 LV{level}")
+                why = f"点了 LV{level} 后选中的是 LV{on or '?'}，不是 LV{level}"
+            self._save_flow_diagnostic("redemption_tower_level_pick_failed")
+            self._note_why(why)
             return None
         return level, top
 
@@ -884,16 +955,15 @@ class RedemptionTowerTask(CartridgeFieldTask):
             if quick
             else QUICK_BATTLE_POINT
         )
-        if self.press_and_confirm(
-            f"{LABEL}「快速战斗」",
-            lambda: self._click_reference(*point, after_sleep=1.0),
-            lambda: self._dialog_visible(self.capture_frame()),
-            still_before=lambda: not self._dialog_visible(self.capture_frame()),
-            timeout=4.0,
-        ):
-            return True
-        self._note_why("点了快速战斗没有出现场数窗口")
-        return False
+        return bool(
+            self.press_and_confirm(
+                f"{LABEL}「快速战斗」",
+                lambda: self._click_reference(*point, after_sleep=1.0),
+                lambda: self._dialog_visible(self.capture_frame()),
+                still_before=lambda: not self._dialog_visible(self.capture_frame()),
+                timeout=4.0,
+            )
+        )
 
     def _dialog_count(self) -> int | None:
         """「战斗N次奖励」 read the same on two looks; None when unread."""

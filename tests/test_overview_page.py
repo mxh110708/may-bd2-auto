@@ -41,16 +41,19 @@ class OverviewPageTest(unittest.TestCase):
             if isinstance(widget, QLabel):
                 labels.append(widget.text())
             elif widget is not None:
-                labels.extend(label.text() for label in widget.findChildren(QLabel))
+                labels.extend(label.full_text() if isinstance(label, overview.Text) else label.text()
+                              for label in widget.findChildren(QLabel))
         return labels
 
-    def test_idle_queue_and_special_gameplay(self):
+    def test_idle_has_two_empty_lists_without_duplicate_navigation(self):
         page = self.page()
         self.assertEqual("空闲", page.queue_count.text())
-        self.assertIn("当前无运行中或排队任务", self.labels(page.queue_rows))
-        labels = self.labels(page.feature_rows)
-        for name in ("推剧情", "塔洛斯教材", "无限抽抽乐", "技能练习", "魂之盘", "领地保卫战"):
-            self.assertIn(name, labels)
+        self.assertEqual(["无任务"], self.labels(page.queue_rows))
+        self.assertEqual(["无任务"], self.labels(page.running_rows))
+        labels = [label.text() for label in page.findChildren(QLabel)]
+        self.assertIn("待运行队列", labels)
+        self.assertNotIn("专项玩法与扩展插件", labels)
+        self.assertNotIn("推剧情", labels)
         self.assertFalse(page.stop_button.isEnabled())
 
     def test_real_batch_remote_plugin_and_pending_queue(self):
@@ -71,16 +74,18 @@ class OverviewPageTest(unittest.TestCase):
             ]}}
         }}
         page = self.page()
-        self.assertEqual("进行中 2 · 排队 5", page.queue_count.text())
+        self.assertEqual("2 项", page.running_count.text())
+        self.assertEqual("5 项", page.queue_count.text())
         labels = self.labels(page.queue_rows)
         self.assertLess(labels.index("跑商"), labels.index("每周跑图"))
-        self.assertIn("排队中（桌面分身）", labels)
+        self.assertTrue(any("排队中（桌面分身）" in label for label in labels))
         self.assertIn("探查", labels)
         self.assertNotIn("已完成", labels)
         self.assertNotIn("完成项", labels)
-        feature_labels = self.labels(page.feature_rows)
-        i = feature_labels.index("技能练习")
-        self.assertEqual("分身运行中", feature_labels[i + 1])
+        running = self.labels(page.running_rows)
+        self.assertIn(data.DAILY_BATCH, running)
+        self.assertIn("天赋技能练习（扩展）", running)
+        self.assertTrue(any("桌面分身" in label for label in running))
 
     def test_stop_covers_local_and_remote_targets_in_one_press(self):
         current = SimpleNamespace(name="推剧情", paused=False)
@@ -88,8 +93,9 @@ class OverviewPageTest(unittest.TestCase):
         self.current.return_value = current
         self.tasks.return_value = [current, waiting]
         self.job.return_value = {"task": "无限抽抽乐"}
-        self.remote.return_value = clone_flow.RemoteTask({"task": "技能练习", "stage": "扫描技能栏"})
+        self.remote.return_value = clone_flow.RemoteTask({"task": "天赋技能练习", "stage": "扫描技能栏"})
         self.client.active_feature.return_value = "fishing"
+        self.client.feature_snapshot.side_effect = lambda key: {"busy": key == "territory"}
         self.plugins.return_value = {"features": {
             "soul": {"running": True},
             "practice": {"status": {"busy": True}},
@@ -115,12 +121,41 @@ class OverviewPageTest(unittest.TestCase):
         clear.assert_called_once()
         log_press.assert_called_once_with("stop", "总览")
         control.assert_called_once_with("stop")
-        self.client.send_command.assert_called_once_with("fishing.stop")
+        self.assertCountEqual(self.client.send_command.call_args_list, [
+            mock.call("fishing.stop"), mock.call("territory.stop"),
+        ])
         self.assertCountEqual(send.call_args_list, [mock.call("practice", "stop"), mock.call("soul", "pause")])
         refresh.assert_called_once()
 
+    def test_queues_clone_commands_and_local_practice_jobs(self):
+        self.current.return_value = SimpleNamespace(name="推剧情")
+        self.remote.return_value = clone_flow.RemoteTask({
+            "task": "技能练习", "stage": "等待自动登录完成", "visual_pending": True,
+        })
+        self.client.feature_snapshot.side_effect = lambda feature: {"status": {
+            "queue": [{"skillName": "偷窃", "state": "pending"}],
+        }} if feature == "practice" else {}
+        with mock.patch.object(clone_desktop, "pending_sidecar_commands",
+                               return_value=[{"feature": "fishing", "action": "start"}]):
+            page = self.page()
+        labels = self.labels(page.queue_rows)
+        for title in ("天赋技能练习", "偷窃", overview.FEATURE_TITLES["fishing"]):
+            self.assertIn(title, labels)
+        self.assertIn("推剧情", self.labels(page.running_rows))
+
+    def test_automatic_daily_queue_can_be_stopped(self):
+        with (
+            mock.patch.object(overview.autorun, "pending_runs", return_value=[("", "即将自动启动")]),
+            mock.patch.object(overview.autorun, "cancel") as cancel,
+        ):
+            page = self.page()
+            self.assertIn(data.DAILY_BATCH, self.labels(page.queue_rows))
+            self.assertTrue(page.stop_button.isEnabled())
+            page.stop_button.click()
+        cancel.assert_called_once()
+
     def test_remote_visual_scheduler_shows_clone_mode_and_stage(self):
-        self.remote.return_value = clone_flow.RemoteTask({"task": "技能练习", "stage": "扫描快捷技能栏"})
+        self.remote.return_value = clone_flow.RemoteTask({"task": "天赋技能练习", "stage": "扫描快捷技能栏"})
         page = self.page()
         self.assertEqual("桌面分身运行中", page.sched_pill.text())
         self.assertEqual("扫描快捷技能栏", page.active_detail.text())

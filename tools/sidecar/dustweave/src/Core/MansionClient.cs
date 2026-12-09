@@ -72,9 +72,10 @@ public sealed class MansionClient
         Record(state);
         if (Enabled && utcNow() - started > TimeSpan.FromSeconds(5) && state["RunId"]?.ToString() != runId)
             throw new IOException("Minigame control was not acknowledged");
+        bool wasEnabled = Enabled;
         if (state["RunId"]?.ToString() == runId && (state["Finished"]?.GetValue<bool>() == true || state["Faulted"]?.GetValue<bool>() == true))
             Enabled = false;
-        Write();
+        if (wasEnabled || Enabled) Write();
         return state;
     }
 

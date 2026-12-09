@@ -14,8 +14,24 @@ namespace BD2Daily
         public const string RuntimeName="BD2Daily.Runtime4";
         public const string Version="0.7.27";
         public static string DataRoot { get { return Environment.GetEnvironmentVariable("BD2_DAILY_DATA_ROOT") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BD2DailyAssistant"); } }
+        [ThreadStatic] private static SHA256 threadSha;
+        private static readonly char[] Hex = "0123456789abcdef".ToCharArray();
         public static string Hash(string value)
-        {using(var sha=SHA256.Create()){var bytes=sha.ComputeHash(Encoding.UTF8.GetBytes(value));return BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant();}}
+        {
+            var sha = threadSha;
+            if (sha == null) threadSha = sha = SHA256.Create();
+            byte[] bytes;
+            try { bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(value)); }
+            catch { threadSha = null; throw; }
+            var chars = new char[bytes.Length * 2];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                int b = bytes[i];
+                chars[i * 2] = Hex[b >> 4];
+                chars[i * 2 + 1] = Hex[b & 0xF];
+            }
+            return new string(chars);
+        }
         public static string MemberKey(string member)
         {long id;return long.TryParse(member,NumberStyles.None,CultureInfo.InvariantCulture,out id)&&id>0?Hash("bd2-member-v1|"+id.ToString(CultureInfo.InvariantCulture)):"";}
         public static string PlayerKey(string memberKey,long owner)

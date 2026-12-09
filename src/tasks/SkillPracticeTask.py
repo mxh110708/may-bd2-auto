@@ -1,4 +1,4 @@
-"""纯视觉技能练习：野外 5 项天赋技能同图批放（1/2 章切图重置）与第 1 章商人循环砍价。"""
+"""纯视觉天赋技能练习：野外 5 项天赋技能同图批放（1/2 章切图重置）与第 1 章商人循环砍价。"""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from src.utils.wait_limits import LOADING_MAX_SECONDS
 
 
 class SkillPracticeTask(MapAutomationTaskBase):
-    """Pure-vision talent skill practice launched from the 技能练习 page."""
+    """Pure-vision talent skill practice launched from the 天赋技能练习 page."""
 
     recover_home_on_failure = True
     start_from_home = True
@@ -44,7 +44,7 @@ class SkillPracticeTask(MapAutomationTaskBase):
 
     vision_threshold_key = MAP_VISION_THRESHOLD_KEY
     ocr_threshold_key = MAP_OCR_THRESHOLD_KEY
-    task_log_name = "技能练习"
+    task_log_name = "天赋技能练习"
     diagnostic_prefix = "skill_practice"
     status_keys = [
         "状态",
@@ -58,7 +58,7 @@ class SkillPracticeTask(MapAutomationTaskBase):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = "技能练习"
+        self.name = "天赋技能练习"
         self.description = (
             "纯视觉自动练习 6 类天赋技能：探查、飞奔、疾速、危险侦测、隐身在第 1/2 章安全区"
             "同图批量施放并切图重置；砍价前往第 1 章商人循环执行且不购买商品。"
@@ -66,7 +66,7 @@ class SkillPracticeTask(MapAutomationTaskBase):
         self.icon = FluentIcon.SPEED_HIGH
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
-        self.visible = False  # launched from the dedicated 技能练习 page
+        self.visible = False  # launched from the dedicated 天赋技能练习 page
 
         defaults: dict = {
             MAP_VISION_THRESHOLD_KEY: 0.72,
@@ -140,17 +140,17 @@ class SkillPracticeTask(MapAutomationTaskBase):
         selected_skills = build_selected_skills(self.config) if mode == MAX_LEVEL_MODE else []
         if not (plan or selected_skills):
             message = (
-                "请先在技能练习页勾选至少一项技能。" if mode == MAX_LEVEL_MODE
-                else "未设置任何练习次数，请先在技能练习页为至少一项技能设定次数。"
+                "请先在天赋技能练习页勾选至少一项技能。" if mode == MAX_LEVEL_MODE
+                else "未设置任何练习次数，请先在天赋技能练习页为至少一项技能设定次数。"
             )
             self.info_set("状态", message)
-            self.log_warning(f"技能练习：{message}", notify=True)
+            self.log_warning(f"天赋技能练习：{message}", notify=True)
             return False
 
         if not self.ensure_practice_window():
             message = "无法切换到游戏窗口，请将游戏切到前台后重试。"
             self.info_set("状态", message)
-            self.log_warning(f"技能练习：{message}", notify=True)
+            self.log_warning(f"天赋技能练习：{message}", notify=True)
             return False
 
         interval = clamp_interval(self.config.get(SKILL_INTERVAL_KEY, SKILL_INTERVAL_DEFAULT))
@@ -161,7 +161,7 @@ class SkillPracticeTask(MapAutomationTaskBase):
             self, vision, navigator, plan, mode=mode, selected_skills=selected_skills,
             interval=interval, auto_use_book=auto_use_book,
         )
-        self.info_set("状态", "技能练习启动")
+        self.info_set("状态", "天赋技能练习启动")
         self.info_set("切图次数", "0")
         ok = False
         try:
@@ -178,10 +178,10 @@ class SkillPracticeTask(MapAutomationTaskBase):
             message = f"{message}；结束后未能返回主页" if message else "结束后未能返回主页"
 
         if ok:
-            self.info_set("状态", f"技能练习完成：{message}")
-            self.log_completion(f"技能练习完成：{message}")
+            self.info_set("状态", f"天赋技能练习完成：{message}")
+            self.log_completion(f"天赋技能练习完成：{message}")
             return True
 
-        self.info_set("状态", f"技能练习已停止：{message}")
-        self.log_warning(f"技能练习已停止：{message}", notify=True)
+        self.info_set("状态", f"天赋技能练习已停止：{message}")
+        self.log_warning(f"天赋技能练习已停止：{message}", notify=True)
         return False

@@ -129,6 +129,7 @@ namespace BD2Daily.Live {
    throw new InvalidOperationException("Unknown Sichuan operation");
   }
   static MiniGameDiceUI ownedDice;
+  internal static bool DiceActive { get { return ownedDice!=null; } }
   static string ownedAccount="",ownedPlayer="",ownedInstance="";
   internal static bool Auto(MiniGameDiceUI ui){return Get<bool>(ui,"ὦὩὬὩὭὡὩὪὥὬὠ");}
   internal static void SetAuto(MiniGameDiceUI ui,bool enabled){if(Auto(ui)!=enabled)ui.OnClickUI(Get<Button>(ui,"_buttonAutoPlay").gameObject);}

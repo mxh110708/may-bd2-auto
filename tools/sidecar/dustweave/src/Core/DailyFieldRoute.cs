@@ -551,6 +551,15 @@ public sealed partial class DailyFieldRoute
         Require(replies.Count > 0, "缺少拾取回执");
         return O(("target", target), ("rewards", Array(replies)));
     }
+    internal static double EffectiveResearchDuration(double duration)
+        => double.IsFinite(duration) && duration > 0 ? Math.Min(duration, 180) : 0;
+    internal static bool IsHiddenDrop(JsonObject drop) => B(drop["ὦὫὧὯὥὫὦὪὣὦὪ"]);
+    internal static (bool Active, double Remaining, int BlockedObject, int BlockedCount) ResearchStatus(JsonObject e)
+    {
+        var research = State(e, "mainline.research", "$self");
+        return (B(research["Active"]), DailyRegionRouter.D(research["Remaining"]),
+            I(research["BlockedObject"]), I(research["BlockedCount"]));
+    }
     internal static JsonObject? SelectTalent(int kind, JsonObject[] candidates, IReadOnlyDictionary<long, JsonObject> status,
         IReadOnlyDictionary<long, long> used, long? spendablePotions = null, int preferredResearchGroup = 0)
     {
@@ -571,10 +580,12 @@ public sealed partial class DailyFieldRoute
                 .ThenByDescending(r => DailyRegionRouter.D(r[SkillPath]!["valueList"]![1]))
                 .ThenBy(r => N(r[SkillPath]!["catalystValue"]))
                 .ThenBy(r => N(r["instance"])).FirstOrDefault();
+        static double Value1(JsonObject row) => row[SkillPath]?["valueList"] is JsonArray vl && vl.Count > 1 ? DailyRegionRouter.D(vl[1]) : 0;
         return eligible.OrderByDescending(r => kind == 6 && preferredResearchGroup > 0
                 && N(r[SkillPath]!["groupId"]) == preferredResearchGroup
                 && (spendablePotions == null || N(r[SkillPath]!["catalystValue"]) <= spendablePotions))
-            .ThenByDescending(r => kind is 2 or 17 ? DailyRegionRouter.D(r[SkillPath]!["valueList"]![1]) : 0)
+            .ThenByDescending(r => kind == 6 ? EffectiveResearchDuration(Value1(r))
+                : kind is 2 or 17 ? Value1(r) : 0)
             .ThenByDescending(r => N(r[SkillPath]!["id"])).ThenBy(r => N(r[SkillPath]!["catalystValue"])).FirstOrDefault();
     }
     public async Task<JsonObject> Skill(int kind, double minRemaining = 3, int attempts = 0, bool optional = false, long? hazardDestination = null)
@@ -608,15 +619,21 @@ public sealed partial class DailyFieldRoute
             return DailyWorkflow.Skipped("daily_limit");
         if (Quickbar != null && await Quickbar.EnsurePreparedAsync(e))
             e = await Evidence();
-        if (N(e["Frame"]?["BridgeVersion"]) >= DailyFieldQuickbar.MinimumBridgeVersion
-            && await TryQuickbarSkillAsync(kind, e, remaining, optional, hazardDestination) is { } fastResult)
-            return fastResult;
-        JsonObject opened;
+        if (N(e["Frame"]?["BridgeVersion"]) >= DailyFieldQuickbar.MinimumBridgeVersion)
+        {
+            if (await TryQuickbarSkillAsync(kind, e, remaining, optional, hazardDestination) is { } fastResult)
+                return fastResult;
+            if (DailyFieldQuickbar.LacksTalentKind(DailyFieldQuickbar.ReadState(e), kind))
+                return DailyWorkflow.Skipped("native_disabled");
+        }
+        JsonObject menuStep;
         try
         {
-            opened = (await W.Step("GameFieldDefaultUI", operation: "mainline_menu", value: kind, expect: "QuickMenuUI"))["after"]!.AsObject();
+            menuStep = await W.Step("GameFieldDefaultUI", operation: "mainline_menu", value: kind, expect: "QuickMenuUI");
         }
         catch (Exception ex) when (ex is DailyStepException or StageHostException) { if (!await Encounter((await W.Observe()).Frame)) throw; return await Skill(kind, minRemaining, attempts + 1, optional, hazardDestination); }
+        var opened = menuStep["after"]!.AsObject();
+        bool emptyMenuSettled = B(menuStep["empty_talent_rows"]);
         if (kind == 6 && remaining > 0)
         {
             double end = W.Time + remaining + 2;
@@ -655,7 +672,7 @@ public sealed partial class DailyFieldRoute
         var menu = DailyNavigationDecision.Rows(opened).Single(r => S(r["Type"]) == "QuickMenuUI");
         JsonObject[] candidates = [];
         double menuStarted = W.Time;
-        e = await W.WaitEvidence(["mainline", "dispatch.talent"], state => { if (N(state["Frame"]!["Sequence"]) < N(opened["Sequence"]) || !DailyNavigationDecision.Rows(state["Frame"]!.AsObject()).Any(r => S(r["Type"]) == "QuickMenuUI" && JsonNode.DeepEquals(r["Id"], menu["Id"]) && DailyNavigationDecision.ReadyInput(r))) return false; candidates = Rows(state["Readings"]).Where(r => S(r["Id"]) == "dispatch.talent" && S(r["Error"]) == "").Select(r => { var v = DailyEvidence.Values(r); v["instance"] = Copy(r["InstanceId"]); return v; }).Where(r => S(r["ὬὩὬὡὯὮὨὣὩὦὡ"]) == Kinds[kind]).ToArray(); return candidates.Length > 0 || optional && W.Time - menuStarted >= 3; }, 4, "原生天赋列表尚未就绪");
+        e = await W.WaitEvidence(["mainline", "dispatch.talent"], state => { if (N(state["Frame"]!["Sequence"]) < N(opened["Sequence"]) || !DailyNavigationDecision.Rows(state["Frame"]!.AsObject()).Any(r => S(r["Type"]) == "QuickMenuUI" && JsonNode.DeepEquals(r["Id"], menu["Id"]) && DailyNavigationDecision.ReadyInput(r))) return false; candidates = Rows(state["Readings"]).Where(r => S(r["Id"]) == "dispatch.talent" && S(r["Error"]) == "").Select(r => { var v = DailyEvidence.Values(r); v["instance"] = Copy(r["InstanceId"]); return v; }).Where(r => S(r["ὬὩὬὡὯὮὨὣὩὦὡ"]) == Kinds[kind]).ToArray(); return candidates.Length > 0 || emptyMenuSettled || W.Time - menuStarted >= 3; }, 4, "原生天赋列表尚未就绪");
         var status = Talents(e).ToDictionary(r => N(r["Instance"]));
         var used = Counts(e).ToDictionary(r => N(r["groupId"]), r => N(r["useCount"]));
         int preferredResearchGroup = W.Settings.General.PreferredResearchGroup;
@@ -731,7 +748,9 @@ public sealed partial class DailyFieldRoute
             return null;
         var used = Counts(e).ToDictionary(r => N(r["groupId"]), r => N(r["useCount"]));
         int preferredResearchGroup = W.Settings.General.PreferredResearchGroup;
-        var probe = DailyFieldQuickbar.FindSlot(quickbar, kind, used, spendablePotions: null, preferredResearchGroup);
+        bool willWaitExpiry = kind == 6 && remaining > 0
+            || kind is 2 or MovementSpeedTalent or 17 && !optional && (remaining > 0 || Cooling(e, kind));
+        var probe = DailyFieldQuickbar.FindSlot(quickbar, kind, used, spendablePotions: null, preferredResearchGroup, allowCoolingVisible: willWaitExpiry);
         if (probe == null)
             return null;
 
@@ -743,12 +762,14 @@ public sealed partial class DailyFieldRoute
         }
         var hit = spendablePotions == null
             ? probe
-            : DailyFieldQuickbar.FindSlot(quickbar, kind, used, spendablePotions, preferredResearchGroup);
+            : DailyFieldQuickbar.FindSlot(quickbar, kind, used, spendablePotions, preferredResearchGroup, allowCoolingVisible: willWaitExpiry);
         if (hit == null)
             return null;
 
+        bool waitedExpiry = false;
         if (kind == 6 && remaining > 0)
         {
+            waitedExpiry = true;
             double end = W.Time + remaining + 2;
             while (true)
             {
@@ -770,6 +791,7 @@ public sealed partial class DailyFieldRoute
             }
             else if (remaining > 0 || Cooling(e, kind))
             {
+                waitedExpiry = true;
                 double end = W.Time + Math.Max(0, remaining) + 5;
                 while (true)
                 {
@@ -781,6 +803,25 @@ public sealed partial class DailyFieldRoute
                 }
                 quickbar = DailyFieldQuickbar.ReadState(e);
             }
+        }
+        if (waitedExpiry)
+        {
+            // Re-evaluate against live quickbar readiness after expiry so an active-page
+            // slot that just finished cooling is reused without a spurious page switch.
+            double readyEnd = W.Time + 1.2;
+            while (true)
+            {
+                used = Counts(e).ToDictionary(r => N(r["groupId"]), r => N(r["useCount"]));
+                hit = DailyFieldQuickbar.FindSlot(quickbar, kind, used, spendablePotions, preferredResearchGroup);
+                if (hit != null || W.Time >= readyEnd) break;
+                var stillCooling = DailyFieldQuickbar.FindSlot(quickbar, kind, used, spendablePotions, preferredResearchGroup, visibleOnly: true, allowCoolingVisible: true);
+                if (stillCooling == null) break;
+                await W.Delay(100);
+                e = await Evidence();
+                quickbar = DailyFieldQuickbar.ReadState(e);
+            }
+            if (hit == null)
+                return null;
         }
 
         if (hit.NeedPageSwitch)

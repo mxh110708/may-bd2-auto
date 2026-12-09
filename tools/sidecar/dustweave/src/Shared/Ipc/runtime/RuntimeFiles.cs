@@ -47,6 +47,10 @@ namespace BD2.LocalIpc
         { var name = Name(path); if (name == null) return false; channel.Write(name, bytes); return true; }
         public static byte[] Read(string path)
         { var name = Name(path); if (name == null || channel == null) return null; return channel.Read(name); }
+        public static bool Exists(string path)
+        { var name = Name(path); return name != null && channel != null && channel.Exists(name); }
+        public static long WriteSequence { get { return channel == null ? 0 : channel.WriteSequence; } }
+        public static long LastRemoteAccessTicks { get { return channel == null ? 0 : channel.LastRemoteAccessTicks; } }
         public static void Activate(){if(channel!=null)channel.Activate();}
         public static void Revoke() { if (channel != null) channel.Revoke(); }
         public static bool TryClaim(string id,long expires)
@@ -54,7 +58,10 @@ namespace BD2.LocalIpc
             lock(AppDomain.CurrentDomain){const string key="BD2.LocalIpc.Claims.v1";
                 var claims=AppDomain.CurrentDomain.GetData(key) as Dictionary<string,long>;
                 if(claims==null){claims=new Dictionary<string,long>();AppDomain.CurrentDomain.SetData(key,claims);}
-                var now=DateTime.UtcNow.Ticks;foreach(var old in new List<string>(claims.Keys))if(claims[old]<now)claims.Remove(old);
+                var now=DateTime.UtcNow.Ticks;
+                List<string> expired = null;
+                foreach (var pair in claims) if (pair.Value < now) { if (expired == null) expired = new List<string>(); expired.Add(pair.Key); }
+                if (expired != null) for (int i = 0; i < expired.Count; i++) claims.Remove(expired[i]);
                 var name=Wire.Channel(root)+":"+id;if(claims.ContainsKey(name))return false;
                 if(claims.Count>=10000)throw new IOException("Too many pending command identities");
                 claims[name]=Math.Max(expires,now+TimeSpan.FromMinutes(10).Ticks);return true;

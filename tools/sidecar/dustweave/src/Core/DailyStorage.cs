@@ -4,6 +4,12 @@ namespace Dustweave;
 public static class DailyJson
 {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> Writes = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> KnownExisting = new(StringComparer.OrdinalIgnoreCase);
+    private static void MarkExisting(string fullPath)
+    {
+        if (KnownExisting.Count > 2048) KnownExisting.Clear();
+        KnownExisting[fullPath] = 1;
+    }
     // Production always flushes atomic writes to physical disk (`Flush(true)`).
     // Synthetic test harnesses running in throwaway directories may disable
     // per-file hardware fsync barriers while keeping atomic tmp+replace semantics.
@@ -20,19 +26,31 @@ public static class DailyJson
             }
             catch (Exception e) when (e is IOException or TimeoutException or JsonException) { return null; }
         }
+        string fullPath = Path.GetFullPath(path);
+        bool knownExisting = KnownExisting.ContainsKey(fullPath);
+        if (!knownExisting && !File.Exists(fullPath))
+            return null;
         for (int attempt = 0; attempt < 6; attempt++)
         {
             try
             {
-                using var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                return JsonSerializer.Deserialize<T>(f, Options);
+                using var f = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                var result = JsonSerializer.Deserialize<T>(f, Options);
+                MarkExisting(fullPath);
+                return result;
             }
             catch (JsonException) { return null; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 int code = e.HResult & 0xffff;
-                if (attempt == 5 || code is not (2 or 5 or 32 or 33))
+                if (code == 2 && !knownExisting && !File.Exists(fullPath))
                     return null;
+                if (attempt == 5 || code is not (2 or 5 or 32 or 33))
+                {
+                    if (code == 2 && knownExisting && !File.Exists(fullPath))
+                        KnownExisting.TryRemove(fullPath, out _);
+                    return null;
+                }
                 // ReplaceFile can briefly reject a *new* reader while exchanging
                 // names. Existing readers remain valid; never turn this into defaults.
                 Thread.Sleep(5 * (attempt + 1));
@@ -82,6 +100,7 @@ public static class DailyJson
                         delay = Math.Min(100, delay * 2);
                     }
                 }
+                MarkExisting(path);
                 DailyLogEvidence.Written(path);
             }
             finally { if (!ready && File.Exists(tmp)) File.Delete(tmp); }

@@ -516,7 +516,7 @@ class SkillPracticePageTests(unittest.TestCase):
 
     def test_page_binds_counts_and_presets_to_task_config(self):
         fake_task = SimpleNamespace(
-            name="技能练习",
+            name="天赋技能练习",
             enabled=False,
             paused=False,
             config={spec.config_key: 0 for spec in models.PRACTICE_SKILLS},
@@ -548,7 +548,7 @@ class SkillPracticePageTests(unittest.TestCase):
             self.assertFalse(page.start_button.isEnabled())
 
     def test_page_starts_max_level_with_no_counts(self):
-        task = SimpleNamespace(name="技能练习", enabled=False, paused=False, config={}, info={})
+        task = SimpleNamespace(name="天赋技能练习", enabled=False, paused=False, config={}, info={})
         with (
             mock.patch("src.ui.shell.skill_practice_page.data.task_by_name", return_value=task),
             mock.patch("src.ui.shell.skill_practice_page.clone_flow.active_run", return_value=(None, None)),
@@ -652,7 +652,7 @@ class SkillPracticeTaskStartupTests(unittest.TestCase):
                     skill_task = task
 
         self.assertIsNotNone(skill_task)
-        self.assertEqual(skill_task.name, "技能练习")
+        self.assertEqual(skill_task.name, "天赋技能练习")
         self.assertEqual(skill_task.icon, FluentIcon.SPEED_HIGH)
         self.assertFalse(skill_task.default_config[models.AUTO_USE_BOOK_KEY])
 

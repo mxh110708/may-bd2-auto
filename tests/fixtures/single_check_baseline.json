@@ -12,7 +12,7 @@
   "src/tasks/GearTasks.py": 1,
   "src/tasks/JunkGearTask.py": 3,
   "src/tasks/PVPTask.py": 4,
-  "src/tasks/RedemptionTowerTask.py": 3,
+  "src/tasks/RedemptionTowerTask.py": 2,
   "src/tasks/RestaurantTask.py": 1,
   "src/tasks/SquareGoddessTask.py": 2,
   "src/tasks/TalosTask.py": 2,

@@ -31,7 +31,7 @@ namespace BD2Daily.Live {
    return normalRecipes=result; // Client definitions are immutable; never cache account/material availability.
   }
   public static DailyCraftRecipe[] CraftRecipes(){
-   var menu=UnityEngine.Object.FindObjectsOfType<EquipmentMakingSelectUI>().SingleOrDefault(ui=>ui.gameObject.activeInHierarchy);
+   var menu=Bridge.Find(typeof(EquipmentMakingSelectUI)).Cast<EquipmentMakingSelectUI>().SingleOrDefault(ui=>ui.gameObject.activeInHierarchy);
    if(menu==null)return null;
    var recipes=NormalRecipes();
    return menu.EquipmentMakingDatas.Select(x=>x.ὫὮὩὬὤὫὮὨὢὯὬ.Id).Distinct().Where(recipes.ContainsKey).OrderBy(id=>id).Select(id=>recipes[id]).ToArray();
@@ -41,9 +41,28 @@ namespace BD2Daily.Live {
    menu.OnEquipmentMakingUI(menu.EquipmentMakingDatas.Single(x=>x.ὫὮὩὬὤὫὮὨὢὯὬ.Id==id));
   }
   const BindingFlags Flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+  static readonly FieldInfo autoProgressField=FindField(typeof(EquipmentUpgradeUI),"ὢὮὫὪὩὨὥὥὬὪὪ");
+  static EquipmentUpgradeUI activeRefinementUi;
+  static FieldInfo FindField(Type t,string n){for(;t!=null;t=t.BaseType){var f=t.GetField(n,Flags|BindingFlags.DeclaredOnly);if(f!=null)return f;}return null;}
+  static bool IsAutoProgress(EquipmentUpgradeUI ui){if(ui==null||!ui.gameObject.activeInHierarchy)return false;return autoProgressField!=null?(bool)autoProgressField.GetValue(ui):(bool)Get(ui,"ὢὮὫὪὩὨὥὥὬὪὪ");}
   static object Get(object o,string n){var t=o.GetType();while(t!=null){var f=t.GetField(n,Flags);if(f!=null)return f.GetValue(o);var p=t.GetProperty(n,Flags);if(p!=null)return p.GetValue(o,null);t=t.BaseType;}throw new MissingFieldException(n);}
   static void Require(bool b,string message){if(!b)throw new InvalidOperationException(message);}
-  public static bool Busy(){return UnityEngine.Object.FindObjectsOfType<EquipmentUpgradeUI>().Any(ui=>ui.gameObject.activeInHierarchy&&(bool)Get(ui,"ὢὮὫὪὩὨὥὥὬὪὪ"));}
+  internal static bool HasActiveRefinement{
+   get{
+    var ui=activeRefinementUi;
+    if(ui==null)return false;
+    if(IsAutoProgress(ui))return true;
+    activeRefinementUi=null;
+    return false;
+   }
+  }
+  public static bool Busy(){
+   if(HasActiveRefinement)return true;
+   foreach(var ui in UnityEngine.Object.FindObjectsOfType<EquipmentUpgradeUI>()){
+    if(IsAutoProgress(ui)){activeRefinementUi=ui;return true;}
+   }
+   return false;
+  }
   public static void Execute(Command c,UIBase ui){
    if(c.Kind=="equipment_refine_batch"){
     var upgrade=(EquipmentUpgradeUI)ui;
@@ -64,6 +83,7 @@ namespace BD2Daily.Live {
     Require(gold==c.Items[2]&&powder==c.Items[3],"Native cost differs from confirmed batch budget");
     // Positive target enters native sequence mode even for a tail batch of one.
     // The native driver splits a <=5000 batch into <=1000-request chunks.
+    activeRefinementUi=upgrade;
     upgrade.StartAutoProgress((int)c.Items[1],true,c.Value);return;
    }
    if(c.Kind=="powder_recipe"){

@@ -49,6 +49,30 @@ static class SelfTest {
    c.Items=new long[]{1};Check(LivePolicy.Gate(c,f,now,false)!="","unexpected payload rejected");c.Items=new long[0];
    f.Surfaces=f.Surfaces.Append(new Surface{Id=100,Type="BattleUI_FieldBattle"}).ToArray();Check(LivePolicy.Gate(c,f,now,false)!="","battle retains ownership");
   }
+  {
+   string iapInit="EXCEPTION / 網路連線中斷。請確認裝置的網路連線狀態。 / Neo.Unity.Iap.NeoIapInitException:NoProductsAvailable";
+   Check(BackgroundErrorPolicy.StoreInitUnavailable(new[]{"付款失敗",iapInit}),"exact NeoIapInitException NoProductsAvailable identified independently of UI language");
+   Check(BackgroundErrorPolicy.StoreInitUnavailable(new[]{"Payment Failed","EXCEPTION / Network error / Neo.Unity.Iap.NeoIapInitException:PurchasingUnavailable"}),"PurchasingUnavailable init error identified");
+   Check(BackgroundErrorPolicy.StoreInitUnavailable(new[]{"決済失敗","EXCEPTION / Error / Neo.Unity.Iap.NeoIapInitException:AppNotKnown"}),"AppNotKnown init error identified");
+   Check(BackgroundErrorPolicy.StoreInitUnavailable(new[]{"付款失敗","EXCEPTION / ... / System.TimeoutException:GetProductsFail, Failed to retrieve product information. (timeout 180s, products=96)"}),"GetProductsFail timeout identified");
+   foreach(string unsafePurchase in new[]{
+    "EXCEPTION / ... / Neo.Unity.Iap.NeoIapPurchaseException:brd2_dia_100, PaymentDeclined",
+    "EXCEPTION / ... / Neo.Unity.Iap.NeoIapPurchasePendingException:brd2_dia_100, Unknown",
+    "EXCEPTION / ... / Neo.Unity.Iap.NeoIapInitException:PurchaseFail, store error",
+    "EXCEPTION / ... / System.Exception:PurchaseFail, payment failed",
+    "EXCEPTION / ... / System.Exception:FinishPurchaseFail, verify failed",
+    "EXCEPTION / ... / System.Exception:RetryUnfinishedPurchaseFail, retry failed",
+    "EXCEPTION / ... / Neo.Unity.Neon.Purchase.NeonPurchaseVerifyException:invalid"
+   })Check(!BackgroundErrorPolicy.StoreInitUnavailable(new[]{"付款失敗",unsafePurchase}),"actual purchase error never acknowledged: "+unsafePurchase);
+   var f=Frame();var c=Command();var u=f.Surfaces[0];f.BridgeVersion=166;u.Type="MessagePopupUI";u.Popup=true;u.Order=10000;u.NativeContext=BackgroundErrorPolicy.StoreInitContext;u.Text=new[]{"付款失敗",iapInit,"確認"};u.Targets[0].Field="_buttonOK";c.Kind="background_error_ack";c.TargetId=0;
+   Check(LivePolicy.Gate(c,f,now,false)=="","callback-verified store init error accepted on bridge 166+");
+   f.BridgeVersion=165;Check(LivePolicy.Gate(c,f,now,false)!="","old bridge cannot authorize store init acknowledgement");f.BridgeVersion=166;
+   u.NativeContext="";Check(LivePolicy.Gate(c,f,now,false)!="","store init text alone cannot authorize acknowledgement");u.NativeContext=BackgroundErrorPolicy.StoreInitContext;
+   u.Text=new[]{"付款失敗","EXCEPTION / ... / Neo.Unity.Iap.NeoIapPurchaseException:brd2_dia_100, PaymentDeclined"};Check(LivePolicy.Gate(c,f,now,false)!="","changed purchase text rejected");u.Text=new[]{"付款失敗",iapInit,"確認"};
+   u.Targets=u.Targets.Concat(new[]{new Target{Field="_buttonCancel",Enabled=true}}).ToArray();Check(LivePolicy.Gate(c,f,now,false)!="","two-choice store init popup rejected");u.Targets=u.Targets.Take(1).ToArray();
+   u.InputReady=false;Check(LivePolicy.Gate(c,f,now,false)!="","store init popup waits for animation");u.InputReady=true;
+   f.Surfaces=f.Surfaces.Append(new Surface{Id=100,Type="BattleUI_FieldBattle"}).ToArray();Check(LivePolicy.Gate(c,f,now,false)!="","battle retains ownership over store init popup");
+  }
   Check(LiveProtocol.IsSquareScene("Map3009_001"),"plaza routes permit A*");
   {
    var f=Frame();var c=Command();f.BridgeVersion=134;f.Surfaces[0].Type="EquipmentMakingSelectUI";c.Kind="equipment_craft_preview";c.TargetId=0;c.Value=2;
@@ -790,6 +814,29 @@ static class SelfTest {
    vc.Items=[33,39,1,2];Check(LivePolicy.Gate(vc,vf,now,false)=="voting_input_rejected","voting_confirm rejects invalid vote type");
    vc.Kind="voting_open_candidate";vf.Surfaces[0].Type="CharacterVotingUI";vc.Value=0;vc.Items=[];
    Check(LivePolicy.Gate(vc,vf,now,false)=="voting_input_rejected","voting_open_candidate requires positive char id");
+  }
+  {
+   long clock=now;
+   Frame MakeFrame(long at)=>new Frame{ProcessId=7,ProcessStartTicks=8,AtUtcTicks=at,BridgeVersion=LiveProtocol.BridgeVersion};
+   int reads=0,delays=0;
+   Task FakeDelay(int ms,CancellationToken ct){ct.ThrowIfCancellationRequested();delays++;clock+=TimeSpan.FromMilliseconds(ms).Ticks;return Task.CompletedTask;}
+   var fresh=Dustweave.Connection.LiveEntry.WaitForReadyFrameAsync("fp","fp",()=>{reads++;return MakeFrame(clock);},()=>true,()=>clock,FakeDelay,7,8,CancellationToken.None).GetAwaiter().GetResult();
+   Check(reads==1&&delays==0&&Dustweave.Connection.LiveEntry.IsFreshFrame(fresh,7,8,clock),"already fresh frame returns immediately without delay");
+   reads=0;delays=0;
+   var woke=Dustweave.Connection.LiveEntry.WaitForReadyFrameAsync("fp","fp",()=>{reads++;return MakeFrame(reads<3?clock-TimeSpan.FromMinutes(5).Ticks:clock);},()=>true,()=>clock,FakeDelay,7,8,CancellationToken.None).GetAwaiter().GetResult();
+   Check(reads==3&&delays==2&&Dustweave.Connection.LiveEntry.IsFreshFrame(woke,7,8,clock),"dormant stale frame wakes and returns fresh frame when fingerprint matches");
+   reads=0;delays=0;
+   var firstFrame=Dustweave.Connection.LiveEntry.WaitForReadyFrameAsync("fp","fp",()=>{reads++;return reads==1?null:MakeFrame(clock);},()=>true,()=>clock,FakeDelay,7,8,CancellationToken.None).GetAwaiter().GetResult();
+   Check(reads==2&&delays==1&&Dustweave.Connection.LiveEntry.IsFreshFrame(firstFrame,7,8,clock),"newly activated module waits for its first frame");
+   reads=0;delays=0;
+   var wrongFp=Dustweave.Connection.LiveEntry.WaitForReadyFrameAsync("old","fp",()=>{reads++;return MakeFrame(clock-TimeSpan.FromMinutes(5).Ticks);},()=>true,()=>clock,FakeDelay,7,8,CancellationToken.None).GetAwaiter().GetResult();
+   Check(reads==1&&delays==0&&!Dustweave.Connection.LiveEntry.IsFreshFrame(wrongFp,7,8,clock),"mismatched fingerprint fails fast without waiting");
+   reads=0;delays=0;
+   var exited=Dustweave.Connection.LiveEntry.WaitForReadyFrameAsync("fp","fp",()=>{reads++;return MakeFrame(clock-TimeSpan.FromMinutes(5).Ticks);},()=>reads<2,()=>clock,FakeDelay,7,8,CancellationToken.None).GetAwaiter().GetResult();
+   Check(reads==2&&delays==1&&!Dustweave.Connection.LiveEntry.IsFreshFrame(exited,7,8,clock),"stopped game aborts readiness wait cleanly");
+   reads=0;delays=0;
+   var frozen=Dustweave.Connection.LiveEntry.WaitForReadyFrameAsync("fp","fp",()=>{reads++;return MakeFrame(clock-TimeSpan.FromMinutes(5).Ticks);},()=>true,()=>clock,FakeDelay,7,8,CancellationToken.None,timeoutMs:240,pollMs:80).GetAwaiter().GetResult();
+   Check(delays==3&&!Dustweave.Connection.LiveEntry.IsFreshFrame(frozen,7,8,clock),"frozen bridge stops waiting at bounded timeout");
   }
   Console.WriteLine($"PASS: {cases} live command scope / expiry / screen / disabled-target checks");
  }

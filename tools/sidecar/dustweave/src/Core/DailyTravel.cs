@@ -117,6 +117,7 @@ public static class DailyTravel
             throw new ArgumentException("Target cartridge required");
         surfaces ??= Fields;
         var overlays = Overlays.Concat(extra ?? []).ToHashSet();
+        overlays.ExceptWith(surfaces);
         if (waitForTarget) overlays.Remove("PackListUI");
         bool departed = !waitForTarget || string.IsNullOrWhiteSpace(departingScene);
         double end = w.Time + seconds;

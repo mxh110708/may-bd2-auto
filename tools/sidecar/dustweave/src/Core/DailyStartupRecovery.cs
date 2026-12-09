@@ -64,17 +64,32 @@ public static class DailyStartupRecovery
     {
         var mailbox = new DailyPipeMailbox(root, game);
         var host = new DailyGameHost(root);
-        JsonObject Live()
+        async Task<JsonObject> LiveFreshAsync(int waitMs = 3000)
         {
-            if (host.Find() != game)
-                throw new StageHostException("identity", "启动恢复期间游戏退出。");
-            var bytes = mailbox.Read("live", "snapshot.json") ?? throw new IOException("启动观察尚未就绪");
-            return JsonNode.Parse(bytes)!.AsObject();
+            var deadline = DateTime.UtcNow.AddMilliseconds(waitMs);
+            JsonObject? latest = null;
+            while (true)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (host.Find() != game)
+                    throw new StageHostException("identity", "启动恢复期间游戏退出。");
+                var bytes = mailbox.Read("live", "snapshot.json");
+                if (bytes != null)
+                {
+                    latest = JsonNode.Parse(bytes)!.AsObject();
+                    long age = DateTime.UtcNow.Ticks - N(latest["AtUtcTicks"]);
+                    if (age is >= -TimeSpan.TicksPerSecond * 2 and <= TimeSpan.TicksPerSecond * 3)
+                        return latest;
+                }
+                if (DateTime.UtcNow >= deadline)
+                    return latest ?? throw new IOException("启动观察尚未就绪");
+                await Task.Delay(80, cancellation);
+            }
         }
         DailySnapshot Daily() => DailyJson.TryRead<DailySnapshot>(Path.Combine(root, "snapshot.json")) ?? throw new IOException("缺少启动账号观察");
         var first = Daily();
         Require(first.AccountKey == account && StartupPolicy.Fresh(first, DateTime.UtcNow.Ticks), "启动恢复的账号身份无效");
-        var frame = Live();
+        var frame = await LiveFreshAsync();
         if (NetworkError(frame) == null)
             return false;
         string owner = Guid.NewGuid().ToString("N"), permit = Path.Combine(root, "startup-permit.json"), path = Path.Combine(root, "live", "startup", $"network-{game.ProcessId}-{game.StartTicks}.json");
@@ -89,15 +104,15 @@ public static class DailyStartupRecovery
             "上次启动重试仍停在原错误窗口；请等待当前请求结束，或在游戏中处理该窗口后再次连接。未重复点击。");
         DailyJson.Write(path, record);
         var context = O(("actor", new JsonArray(Copy(frame["ProcessId"]), Copy(frame["ProcessStartTicks"]), Copy(frame["Instance"]), Copy(frame["AccountKey"]), Copy(frame["PlayerKey"]))), ("server", "startup"), ("cycle", game.StartTicks.ToString()));
-        Task<DailyStageFrame> Read()
+        async Task<DailyStageFrame> Read()
         {
             cancellation.ThrowIfCancellationRequested();
             var d = Daily();
             Require(d.ProcessId == first.ProcessId && d.ProcessStartTicks == first.ProcessStartTicks && d.InstanceId == first.InstanceId && d.AccountKey == account && StartupPolicy.Fresh(d, DateTime.UtcNow.Ticks), "启动恢复账号或进程改变");
             Require(string.IsNullOrEmpty(d.ErrorCode) && string.IsNullOrEmpty(d.LeaseOwner), "启动识别异常或已由其他协调器接管");
-            var f = Live();
-            Require(DailyEvidence.SameActor(f, frame) && DateTime.UtcNow.Ticks - N(f["AtUtcTicks"]) is >= 0 and <= 50000000, "执行桥身份改变或过期");
-            return Task.FromResult(new DailyStageFrame(f, context, d));
+            var f = await LiveFreshAsync();
+            Require(DailyEvidence.SameActor(f, frame) && DateTime.UtcNow.Ticks - N(f["AtUtcTicks"]) is >= -TimeSpan.TicksPerSecond * 2 and <= 50000000, "执行桥身份改变或过期");
+            return new DailyStageFrame(f, context, d);
         }
         using var driver = new DailyCommandDriver(root, mailbox, Read, () => cancellation.IsCancellationRequested);
         driver.Bind(context);
@@ -144,7 +159,7 @@ public static class DailyStartupRecovery
                     await Task.Delay(200, cancellation);
                     continue;
                 }
-                var current = Live();
+                var current = await LiveFreshAsync();
                 string? code = NetworkError(current);
                 if (code != null)
                 {
@@ -160,15 +175,18 @@ public static class DailyStartupRecovery
                     DailyJson.Write(path, record);
                     // Wait for this exact popup to leave; no repeated confirmation of a stale frame.
                     double end = DailyWorkflow.Now + 25;
+                    JsonObject? latestAfterRetry = null;
                     while (DailyWorkflow.Now < end)
                     {
                         cancellation.ThrowIfCancellationRequested();
-                        var next = Live();
+                        var next = await LiveFreshAsync();
+                        latestAfterRetry = next;
                         if (!JsonNode.DeepEquals(next["UiToken"], current["UiToken"]) || NetworkError(next) == null)
                             break;
                         await Task.Delay(150, cancellation);
                     }
-                    Require(NetworkError(Live()) == null || !JsonNode.DeepEquals(Live()["UiToken"], current["UiToken"]), "资源错误窗口尚未推进，未重复点击");
+                    latestAfterRetry ??= await LiveFreshAsync();
+                    Require(NetworkError(latestAfterRetry) == null || !JsonNode.DeepEquals(latestAfterRetry["UiToken"], current["UiToken"]), "资源错误窗口尚未推进，未重复点击");
                     continue;
                 }
                 Require(!DailyNavigationDecision.Rows(current).Any(u => B(u["Popup"]) && S(u["Type"]) != "DownloadPopupUI" && !DailyNavigationDecision.PassiveSurface(S(u["Type"]))), "未知启动弹窗，保留现场");

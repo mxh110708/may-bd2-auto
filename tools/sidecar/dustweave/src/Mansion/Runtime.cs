@@ -117,6 +117,8 @@ namespace Dustweave.Mansion.Runtime
         const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
         static Engine current;
         readonly Dictionary<string, FieldInfo> fields = new Dictionary<string, FieldInfo>();
+        static readonly Dictionary<Type, FieldInfo[]> typeFields = new Dictionary<Type, FieldInfo[]>();
+        readonly Dictionary<string, FieldInfo> typedFields = new Dictionary<string, FieldInfo>();
         PackManManager manager;
         PackManCharPlayer player;
         MazeGridSetup grid;
@@ -239,11 +241,17 @@ namespace Dustweave.Mansion.Runtime
             Canvas.willRenderCanvases -= Frame;
         }
 
-        static IEnumerable<FieldInfo> Fields(Type t)
+        static FieldInfo[] Fields(Type t)
         {
-            for (; t != null; t = t.BaseType)
-                foreach (var f in t.GetFields(All | BindingFlags.DeclaredOnly))
-                    yield return f;
+            FieldInfo[] cached;
+            if (typeFields.TryGetValue(t, out cached))
+                return cached;
+            var list = new List<FieldInfo>();
+            for (var cur = t; cur != null; cur = cur.BaseType)
+                list.AddRange(cur.GetFields(All | BindingFlags.DeclaredOnly));
+            cached = list.ToArray();
+            typeFields[t] = cached;
+            return cached;
         }
 
         object Field(object o, string name)
@@ -270,7 +278,14 @@ namespace Dustweave.Mansion.Runtime
         {
             if (o == null)
                 return default(T);
-            return (T)Fields(o.GetType()).Single(f => f.FieldType == typeof(T)).GetValue(o);
+            var key = o.GetType().FullName + "|" + typeof(T).FullName;
+            FieldInfo f;
+            if (!typedFields.TryGetValue(key, out f))
+            {
+                f = Fields(o.GetType()).Single(x => x.FieldType == typeof(T));
+                typedFields[key] = f;
+            }
+            return (T)f.GetValue(o);
         }
 
         static JToken Scalar(object o)
@@ -327,16 +342,26 @@ namespace Dustweave.Mansion.Runtime
             {
                 var control = Read("control.json");
                 if (control != null && !handingOff)
+                {
+                    bool wasRunning = running;
+                    string prevRun = runId;
                     Control(control);
+                    if ((running && !wasRunning) || runId != prevRun)
+                    {
+                        nextScan = 0;
+                        nextSnapshot = 0;
+                    }
+                }
                 if (running && DateTime.UtcNow.Ticks > expires)
                 {
                     Pause();
                     reason = "heartbeat-expired";
                 }
 
+                bool idle = !running && manager == null;
                 if (Time.unscaledTime >= nextScan)
                 {
-                    nextScan = Time.unscaledTime + 0.5f;
+                    nextScan = Time.unscaledTime + (idle ? 1.0f : 0.5f);
                     if (manager == null)
                         manager = UnityEngine.Object.FindObjectOfType<PackManManager>();
                     if (manager != null)
@@ -349,7 +374,10 @@ namespace Dustweave.Mansion.Runtime
 
                 var command = Read("command.json");
                 if (command != null && !handingOff)
+                {
                     Command(command);
+                    nextSnapshot = 0;
+                }
                 if (running && autoFlow)
                     Flow();
                 if (running && earlyRetryStep == 0 && player != null && grid != null && State == "Playing" && Convert.ToString(Bound(manager, "managerState")) == "InGame")
@@ -358,7 +386,7 @@ namespace Dustweave.Mansion.Runtime
                     desired = Vector3.zero;
                 if (Time.unscaledTime >= nextSnapshot)
                 {
-                    nextSnapshot = Time.unscaledTime + 0.35f;
+                    nextSnapshot = Time.unscaledTime + (idle ? 1.0f : 0.35f);
                     Snapshot();
                 }
             }
