@@ -110,10 +110,9 @@ class ProxyAndConfigTest(unittest.TestCase):
 
 
 class UpdateCheckAndApplyTest(unittest.TestCase):
-    def test_plugins_are_protected_from_portable_updates(self):
+    def test_updater_leaves_legacy_user_folders_untouched(self):
         self.assertIn("plugins", portable_updater.PROTECTED_TOP_LEVEL)
-        self.assertFalse(portable_updater.is_update_path("plugins/dotnet-sidecar/MayBD2Sidecar.exe"))
-        self.assertNotIn("tools/sidecar", portable_updater.UPDATE_PATHS)
+        self.assertFalse(portable_updater.is_update_path("plugins/local/settings.json"))
 
     def test_check_updates_compares_local_and_remote(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1005,53 +1004,6 @@ class PrelaunchAutoUpdateTest(unittest.TestCase):
             self.assertTrue(startup_update.prelaunch_checked)
             self.assertIn("超时", startup_update.prelaunch_error or "")
             dialog_mock.assert_not_called()
-
-    def test_prelaunch_without_main_update_records_plugin_results(self):
-        plugins = startup_update.plugin_manager
-        with (
-            tempfile.TemporaryDirectory() as folder,
-            mock.patch.object(startup_update, "should_run_prelaunch", return_value=True),
-            mock.patch.object(plugins, "has_auto_update_enabled_plugins", return_value=True),
-            mock.patch.object(plugins, "sync_auto_update_plugins", return_value=(["待更新"], ["已更新"])) as sync,
-        ):
-            root = Path(folder)
-            result = startup_update.run_prelaunch_update(root, check_fn=lambda **_: {"has_update": False})
-            self.assertEqual(startup_update.ACTION_CONTINUE, result)
-            self.assertEqual(["待更新"], startup_update.prelaunch_result["plugin_updates"])
-            self.assertEqual(["已更新"], startup_update.prelaunch_result["plugin_auto_updated"])
-            self.assertEqual(root, sync.call_args.kwargs["root"])
-
-    def test_startup_dialog_and_manual_download_sync_plugins_before_apply(self):
-        plugins = startup_update.plugin_manager
-        remote = portable_updater.CommitInfo("abc", "abc", "mxh", "", "更新")
-        for startup in (True, False):
-            with self.subTest(startup=startup), tempfile.TemporaryDirectory() as folder:
-                root = Path(folder)
-                if startup:
-                    panel = StartupUpdateDialog(app_dir=root, cfg=portable_updater.load_updater_config(root),
-                                                local=remote, remote=remote, behind_count=1,
-                                                proxy_label="", auto_start=False)
-                    start = panel.start_download
-                    staged = panel.download_staged
-                else:
-                    panel = PortableUpdaterPanel(root)
-                    panel._last_result = {"remote": remote}
-                    start = panel.start_update
-                    staged = panel.update_staged
-                events = []
-                staged.connect(lambda path: events.append(("apply", path)))
-                with (
-                    mock.patch.object(portable_updater, "download_and_stage_update",
-                                      side_effect=lambda **_: events.append("download") or root),
-                    mock.patch.object(plugins, "has_auto_update_enabled_plugins", return_value=True),
-                    mock.patch.object(plugins, "sync_auto_update_plugins",
-                                      side_effect=lambda **_: events.append("plugins") or ([], [])),
-                    mock.patch.object(threading, "Thread", side_effect=lambda *, target, **_:
-                                      SimpleNamespace(start=target)),
-                ):
-                    start()
-                self.assertEqual(["download", "plugins", ("apply", str(root))], events)
-                panel.close()
 
     def test_startup_update_dialog_progress_apply_skip_and_retry(self):
         with tempfile.TemporaryDirectory() as folder:

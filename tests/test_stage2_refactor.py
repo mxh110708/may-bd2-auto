@@ -1,12 +1,10 @@
-"""Tests for Stage 2: selective plugin install, Alas 3-layer nav, auto talent book, clone bridge, and Read Game State UX."""
+"""专项玩法、日常编排与天赋技能练习保护。"""
 
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -15,33 +13,18 @@ import numpy as np
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QMainWindow, QStackedWidget
+from PySide6.QtWidgets import QApplication
 
 from src.tasks.map_trade.models import NavigationResult, ScreenState
 from src.tasks.map_trade.navigator_trade import BARGAIN_LEGEND_MESSAGE, BARGAIN_UPGRADE_MESSAGE
 from src.tasks.skill_practice import detector
 from src.tasks.skill_practice.runner import SkillPracticeRunner
 from src.ui.shell import (
-    about_page,
-    clone_flow,
-    fishing_page,
-    home,
-    lastnight_page,
-    map_page,
-    plugins_page,
     sidebar,
     skill_practice_page,
-    soul_page,
     task_page,
-    territory_defense_page,
-    territory_page,
     tool_catalog,
-    trade,
 )
-from src.utils import clone_desktop, plugin_manager, sidecar_client
-
-PLUGIN_ID = plugin_manager.DOTNET_SIDECAR_ID
-
 
 class _Box:
     def __init__(self, name: str, x: float, y: float, width: float = 80.0, height: float = 30.0):
@@ -62,70 +45,8 @@ class Stage2RefactorTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
 
-    def _make_sidecar_zip(self) -> Path:
-        spec = plugin_manager.get_plugin_spec(PLUGIN_ID)
-        path = self.root / "sidecar.zip"
-        with zipfile.ZipFile(path, "w") as archive:
-            archive.writestr(spec.entry_rel, b"fake exe")
-            archive.writestr(spec.manifest_rel, json.dumps({"version": "0.6.7"}))
-        return path
-
-    def test_selective_plugin_install_and_per_feature_toggle(self):
-        zip_path = self._make_sidecar_zip()
-        plugin_manager.install_from_zip(
-            PLUGIN_ID,
-            zip_path,
-            root=self.root,
-            selected_features=["fishing", "territorydefense"],
-        )
-        self.assertEqual(
-            ["fishing", "territorydefense"],
-            [f.key for f in plugin_manager.active_features(self.root)],
-        )
-        plugin_manager.set_feature_enabled(PLUGIN_ID, "soul", True, self.root)
-        self.assertEqual(
-            ["soul", "fishing", "territorydefense"],
-            [f.key for f in plugin_manager.active_features(self.root)],
-        )
-        plugin_manager.set_feature_enabled(PLUGIN_ID, "fishing", False, self.root)
-        self.assertEqual(
-            ["soul", "territorydefense"],
-            [f.key for f in plugin_manager.active_features(self.root)],
-        )
-
-    def test_plugins_page_preinstall_selection_and_postinstall_toggles(self):
-        changed = mock.Mock()
-        win = QMainWindow()
-        self.addCleanup(win.close)
-        page = plugins_page.PluginsPage(changed, self.root, win)
-        page.feature_checks["soul"].setChecked(False)
-        page.feature_checks["lastnight"].setChecked(False)
-        page.feature_checks["territory"].setChecked(False)
-        self.assertEqual(["fishing", "territorydefense"], page.selected_install_features())
-        self.assertIn("2", page.online_button.text())
-
-        with mock.patch.object(
-            plugins_page.QFileDialog,
-            "getOpenFileName",
-            return_value=(str(self._make_sidecar_zip()), ""),
-        ):
-            page.local_button.click()
-
-        self.assertEqual(
-            ["fishing", "territorydefense"],
-            [f.key for f in plugin_manager.active_features(self.root)],
-        )
-        self.assertTrue(page.feature_toggles["fishing"].isChecked())
-        self.assertFalse(page.feature_toggles["soul"].isChecked())
-
-        page.feature_toggles["soul"].click()
-        self.assertIn("soul", plugin_manager.enabled_feature_keys(PLUGIN_ID, self.root))
-
     def test_holistic_two_workspace_sidebar_and_concrete_task_tree(self):
         sb = sidebar.Sidebar()
-        sb.sync_plugin_items(
-            [("fishing", "自动钓鱼", "droplet"), ("territorydefense", "领地保卫战", "shield")]
-        )
         # No redundant report or tools hub pages.
         self.assertNotIn("report", sb.items)
         self.assertNotIn("tools", sb.items)
@@ -152,51 +73,23 @@ class Stage2RefactorTest(unittest.TestCase):
         self.assertTrue(sb.groups["daily_tasks"].is_expanded())
         self.assertEqual("task:自动PVP", sb._selected)
 
-        sb.groups["plugin_tools"].set_expanded(False)
-        sb.select("territorydefense")
+        sb.select("skill_practice")
         self.assertEqual("tasks", sb.active_rail())
-        self.assertTrue(sb.groups["plugin_tools"].is_expanded())
-
-        sb.select("plugins")
+        self.assertTrue(sb.groups["special_tools"].is_expanded())
+        sb.select("settings")
         self.assertEqual("system", sb.active_rail())
 
         sb.select("map")
         self.assertEqual("tasks", sb.active_rail())
         self.assertTrue(sb.groups["weekly_tasks"].is_expanded())
 
-    def test_home_quick_section_and_unified_about_plugin_updates(self):
-        plugin_manager.install_from_zip(
-            PLUGIN_ID,
-            self._make_sidecar_zip(),
-            root=self.root,
-            selected_features=["fishing", "territorydefense"],
-        )
-        navigated = []
-        entries = tool_catalog.all_tool_entries(self.root)
-        entry_keys = {e.key for e in entries}
-        self.assertIn("fishing", entry_keys)
-        self.assertIn("territorydefense", entry_keys)
-        self.assertNotIn("soul", entry_keys)
-        self.assertIn("skill_practice", entry_keys)
-
-        with mock.patch.object(
-            plugin_manager,
-            "active_features",
-            return_value=plugin_manager.active_features(self.root),
-        ):
-            hp = home.HomePage(lambda *_: None, navigated.append)
-            self.assertFalse(hasattr(hp, "report_button"))
-            self.assertFalse(hasattr(hp, "last_card"))
-            self.assertIn("fishing", hp._tool_tiles)
-            self.assertIn("territorydefense", hp._tool_tiles)
-            self.assertIn("skill_practice", hp._tool_tiles)
-
-        # Unified Version & Updates page persists plugin auto-update.
-        ap = about_page.AboutPage(SimpleNamespace(about_tab=None), plugin_root=self.root)
-        self.assertTrue(ap.plugin_auto_update_toggle.isEnabled())
-        self.assertFalse(ap.plugin_auto_update_toggle.isChecked())
-        ap.plugin_auto_update_toggle.click()
-        self.assertTrue(plugin_manager.is_auto_update_enabled(PLUGIN_ID, self.root))
+    def test_home_and_practice_are_vision_only(self):
+        page = skill_practice_page.SkillPracticePage()
+        self.addCleanup(page.close)
+        self.assertFalse(hasattr(page, "engine_switch"))
+        self.assertTrue(page.vision_panel.isVisibleTo(page))
+        self.assertEqual({"story", "talos", "gacha", "skill_practice"},
+                         {tool.key for tool in tool_catalog.VISION_TOOLS})
 
     def test_task_page_switches_between_overview_and_single_task_detail(self):
         navigated = []
@@ -208,51 +101,6 @@ class Stage2RefactorTest(unittest.TestCase):
         tp._row_clicked("每周跑图")
         tp._row_clicked("自动PVP")
         self.assertEqual(["trade", "map", "task:自动PVP"], navigated)
-
-    def test_connect_button_renamed_to_read_game_state_and_clone_buttons_present(self):
-        client = sidecar_client.SidecarClient(self.root)
-        stack = QStackedWidget()
-        with (
-            mock.patch.object(clone_flow, "available", return_value=True),
-            mock.patch.object(sidecar_client.subprocess, "Popen"),
-        ):
-            fp = fishing_page.FishingPage(client, self.root, stack)
-            tp = territory_page.TerritoryPage(client, self.root, stack)
-            tdp = territory_defense_page.TerritoryDefensePage(client, self.root, stack)
-            sp = soul_page.SoulPage(client, self.root, stack)
-            lnp = lastnight_page.LastNightPage(client, self.root, stack)
-            skp = skill_practice_page.SkillPracticePage(stack)
-            trp = trade.TradePage()
-            mp = map_page.MapPage()
-
-            for page in (fp, tp, tdp):
-                self.assertEqual("读取游戏状态", page.connect_button.text())
-                self.assertTrue(bool(page.connect_button.toolTip()))
-                self.assertIsNotNone(page.clone_button)
-                self.assertFalse(page.clone_button.isHidden())
-
-            for page in (sp, lnp, skp, trp, mp):
-                self.assertIsNotNone(page.clone_button)
-                self.assertFalse(page.clone_button.isHidden())
-
-            self.assertIn("restarting-stage", territory_defense_page._STATE_LABELS)
-
-    def test_clone_desktop_sidecar_ipc_roundtrip(self):
-        with mock.patch.object(clone_desktop, "DATA_DIR", self.root), mock.patch.object(
-            clone_desktop, "SIDECAR_CMD_FILE", self.root / "clone-sidecar-cmd.json"
-        ), mock.patch.object(
-            clone_desktop, "SIDECAR_STATUS_FILE", self.root / "clone-sidecar-status.json"
-        ):
-            clone_desktop.send_sidecar_command("fishing", "start", {"resume": True})
-            cmd = clone_desktop.take_sidecar_command()
-            self.assertEqual("fishing", cmd["feature"])
-            self.assertEqual("start", cmd["action"])
-            self.assertIsNone(clone_desktop.take_sidecar_command())
-
-            clone_desktop.write_sidecar_status({"busy": True, "active_feature": "fishing", "features": {}})
-            status = clone_desktop.read_sidecar_status()
-            self.assertTrue(status["busy"])
-            self.assertEqual("fishing", status["active_feature"])
 
     def test_inspect_upgrade_dialog_strict_no_buy_guard(self):
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)

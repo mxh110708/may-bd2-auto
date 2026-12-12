@@ -7,7 +7,6 @@ from collections.abc import Callable
 from ok import Logger
 
 from src.ui.shell import data
-from src.utils import sidecar_client
 
 logger = Logger.get_logger(__name__)
 
@@ -32,27 +31,8 @@ def notify_started() -> None:
     _notify_started()
 
 
-def _sidecar_busy() -> bool:
-    try:
-        return sidecar_client.is_busy()
-    except Exception as exc:
-        logger.error("could not check sidecar status", exc)
-        return False
-
-
-def _refuse_while_sidecar_runs(window) -> bool:
-    feature = sidecar_client.active_feature()
-    logger.info(f"start refused: task start is busy ({feature})")
-    if feature is None:
-        _warn(window, "正在启动任务，请稍后重试")
-    else:
-        name = data.tr(sidecar_client.FEATURE_TITLES[feature])
-        _warn(window, data.tr("「{name}」正在运行，请先停止后再启动其他任务").format(name=name))
-    return False
-
-
 def can_start() -> bool:
-    return not data.busy() and not _sidecar_busy() and data.executor() is not None
+    return not data.busy() and data.executor() is not None
 
 
 def start(
@@ -73,18 +53,9 @@ def start(
         _warn(window, "未找到该任务，请重启程序后重试")
         return False
     logger.info(f"start pressed: {getattr(task, 'name', task)} (mode {run_mode or '-'})")
-    if sidecar_client.task_start_lock.locked() or _sidecar_busy():
-        return _refuse_while_sidecar_runs(window)
     if task.enabled and task.paused:
         show_minimized_game(_shows_game(window, by_player))
-        if not sidecar_client.task_start_lock.acquire(blocking=False):
-            return _refuse_while_sidecar_runs(window)
-        try:
-            if _sidecar_busy():
-                return _refuse_while_sidecar_runs(window)
-            task.unpause()
-        finally:
-            sidecar_client.task_start_lock.release()
+        toggle_pause(task)
         if not getattr(task, "stays_behind", False) and _shows_game(window, by_player):
             bring_game_to_front()
         _notify_started()
@@ -149,18 +120,12 @@ def start(
     # Before the start looks at the game: a minimized one fails that look
     # until the start times out (推剧情 2026-12-06).
     show_minimized_game(_shows_game(window, by_player))
-    if not sidecar_client.task_start_lock.acquire(blocking=False):
-        return _refuse_while_sidecar_runs(window)
     try:
-        if _sidecar_busy():
-            return _refuse_while_sidecar_runs(window)
         data.og().app.start_controller.start(task)
     except Exception as exc:
         logger.error(f"start {task.name} failed", exc)
         _warn(window, data.tr("开始失败：{error}").format(error=exc))
         return False
-    finally:
-        sidecar_client.task_start_lock.release()
     if not getattr(task, "stays_behind", False) and _shows_game(window, by_player):
         bring_game_to_front()
     _notify_started()

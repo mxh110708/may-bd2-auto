@@ -84,7 +84,7 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.utils import accounts, sidecar_client
+from src.utils import accounts
 
 ENDED_TEXT = {
     run_report.ENDED_DONE: "全部完成",
@@ -768,7 +768,7 @@ class GameSizeCard(Card):
         from ok import og
 
         executor = getattr(og, "executor", None)
-        if getattr(executor, "current_task", None) is not None or sidecar_client.is_busy():
+        if getattr(executor, "current_task", None) is not None:
             return False
         try:
             from src.utils.clone_desktop import in_clone
@@ -780,6 +780,7 @@ class GameSizeCard(Card):
 
     def _watch_tick(self) -> None:
         import win32gui
+        from pywintypes import error as WindowError
 
         from src.ui.manual_resolution import Win32WindowBackend, physical_window_coordinates
         from src.utils import game_size
@@ -799,7 +800,7 @@ class GameSizeCard(Card):
                 try:
                     with physical_window_coordinates():
                         live_size = Win32WindowBackend.get_client_size(hwnd)
-                except win32gui.error:
+                except WindowError:
                     return
             game_size.note_window_size(hwnd, live_size, fullscreen=fullscreen)
             if target is not None and live_size is not None:
@@ -1046,19 +1047,10 @@ class HomePage(Page):
         board.addWidget(self.week_box)
         board.addStretch(1)
 
-        # Quick-launch section for enabled extension plugins & standalone tools
         self.tools_head = QWidget()
         tools_head = hbox(self.tools_head, (0, 6, 0, 0), 10)
-        tools_head.addWidget(Text("扩展插件与工具", "h2"))
-        tools_head.addWidget(Text("独立工具与已启用的扩展插件快捷入口", "muted"), 1)
-        tools_head.addWidget(
-            Button(
-                "管理插件",
-                "ghost",
-                size="sm",
-                on_click=lambda: self._navigate("plugins"),
-            )
-        )
+        tools_head.addWidget(Text("专项玩法", "h2"))
+        tools_head.addStretch(1)
         layout.addWidget(self.tools_head)
         self.tools_box, self.tools_grid = grid_container(148, 10, None, 102)
         layout.addWidget(self.tools_box)
@@ -1076,32 +1068,9 @@ class HomePage(Page):
         self.refresh_tools()
 
     def refresh_tools(self) -> None:
-        """Rebuild or refresh the 首页 「扩展插件与工具」 quick-launch tiles."""
-        from src.ui.shell.tool_catalog import VISION_TOOLS, ToolEntry, tool_live_state
-        from src.utils import plugin_manager
+        from src.ui.shell.tool_catalog import VISION_TOOLS, tool_live_state
 
-        plugin_entries = [
-            ToolEntry(
-                key=feature.key,
-                title=feature.title,
-                icon=feature.icon,
-                description=feature.description,
-                source="plugin",
-                kind={
-                    "soul": "fight",
-                    "lastnight": "week",
-                    "fishing": "trade",
-                    "territory": "grow",
-                    "territorydefense": "fight",
-                }.get(feature.key, "plain"),
-            )
-            for feature in plugin_manager.active_features()
-        ]
-        entries: list[ToolEntry] = [*plugin_entries, *VISION_TOOLS]
-        if not plugin_entries:
-            entries.append(
-                ToolEntry("plugins", "安装扩展插件", "plug", "按需勾选安装扩展功能", "plugin", "plain")
-            )
+        entries = VISION_TOOLS
         keys = [entry.key for entry in entries]
         if keys != self._tool_keys:
             for tile in self._tool_tiles.values():
@@ -1116,7 +1085,7 @@ class HomePage(Page):
                 icon_tile.follow_hover(tile)
                 top.addWidget(icon_tile)
                 top.addStretch(1)
-                tag = Text("扩展插件" if entry.source == "plugin" else "纯视觉", "tag", tile)
+                tag = Text("纯视觉", "tag", tile)
                 top.addWidget(tag)
                 col.addLayout(top)
                 col.addSpacing(4)
@@ -1131,10 +1100,6 @@ class HomePage(Page):
 
         for tile in self._tool_tiles.values():
             entry = tile._tool_entry
-            if entry.key == "plugins":
-                tile._state_text.set_text("点击按需安装")
-                tile._state_text.set_role("muted")
-                continue
             label, tone = tool_live_state(entry)
             tile._state_text.set_text(label)
             tile._state_text.set_role("ok" if tone == "ok" else "muted")

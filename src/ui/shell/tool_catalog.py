@@ -1,12 +1,10 @@
-"""Shared metadata and live-state helpers for standalone pure-vision tools and extension plugins."""
+"""首页专项玩法入口与运行状态。"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from src.ui.shell import clone_flow, data
-from src.utils import plugin_manager, sidecar_client
 
 
 @dataclass(frozen=True)
@@ -15,7 +13,7 @@ class ToolEntry:
     title: str
     icon: str
     description: str
-    source: str  # "vision" or "plugin"
+    source: str
     kind: str = "plain"
 
 
@@ -29,39 +27,7 @@ VISION_TOOLS: tuple[ToolEntry, ...] = (
     ),
 )
 
-_PLUGIN_KINDS = {
-    "soul": "fight",
-    "lastnight": "week",
-    "fishing": "trade",
-    "territory": "grow",
-    "territorydefense": "fight",
-}
-
-
-def all_tool_entries(root: Path | None = None) -> list[ToolEntry]:
-    entries = list(VISION_TOOLS)
-    for feature in plugin_manager.active_features(root):
-        entries.append(
-            ToolEntry(
-                key=feature.key,
-                title=feature.title,
-                icon=feature.icon,
-                description=feature.description,
-                source="plugin",
-                kind=_PLUGIN_KINDS.get(feature.key, "plain"),
-            )
-        )
-    return entries
-
-
 def tool_live_state(entry: ToolEntry) -> tuple[str, str]:
-    """Return (label, tone) for a standalone tool or plugin feature."""
-    if entry.source == "plugin":
-        if clone_flow.remote_sidecar_busy(entry.key):
-            return "分身运行中", "ok"
-        if sidecar_client.is_feature_busy(entry.key):
-            return "运行中", "ok"
-        return "待机", ""
     report, current = clone_flow.active_run()
     task_map = {
         "story": ("", "MainStoryTask"),

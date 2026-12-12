@@ -842,7 +842,7 @@ def record_external_run(
     started: float | None = None,
     finished: float | None = None,
 ) -> Path | None:
-    """Save the same feedback record for a plugin operation as for a visual run."""
+    """Save a diagnostic record supplied independently of the current visual task."""
     finished = time.time() if finished is None else finished
     started = finished if started is None else started
     label = plain(scrub(label))
@@ -1408,4 +1408,3 @@ def steps_of(record: dict) -> list[dict]:
 def logs_of(record: dict) -> list[dict]:
     problem = record.get("problem") or {}
     return problem.get("logs") or record.get("logs") or []
-

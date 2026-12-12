@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from src.compat.safe_json import write_text_atomic
-from src.utils import plugin_manager, portable_updater
+from src.utils import portable_updater
 
 SKIP_FLAG = portable_updater.SKIP_STARTUP_UPDATE_FLAG
 STARTUP_CHECK_TIMEOUT = 6
@@ -166,14 +166,6 @@ def run_prelaunch_update(
     prelaunch_checked = True
     prelaunch_result = result
     if not result.get("has_update"):
-        try:
-            if plugin_manager.has_auto_update_enabled_plugins(base):
-                pending, updated = plugin_manager.sync_auto_update_plugins(
-                    root=base, cfg=cfg, timeout=STARTUP_CHECK_TIMEOUT,
-                )
-                result.update(plugin_updates=pending, plugin_auto_updated=updated)
-        except Exception as exc:
-            _log_line(base, f"启动时检查扩展插件更新失败：{exc}")
         return ACTION_CONTINUE
 
     runner = dialog_runner or run_update_dialog_subprocess

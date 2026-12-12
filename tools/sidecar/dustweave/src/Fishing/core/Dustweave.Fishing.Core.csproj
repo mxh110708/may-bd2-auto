@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><DefineConstants>$(DefineConstants);DESKTOP</DefineConstants><AssemblyName>BD2Fishing.Core</AssemblyName><RootNamespace>BD2Fishing.Core</RootNamespace><TargetFramework>net8.0-windows</TargetFramework><PlatformTarget>x64</PlatformTarget><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
-    <Compile Include="../vendor/SharpMonoInjector/*.cs" Link="Injector/%(Filename)%(Extension)" />
-    <ProjectReference Include="../compatibility/Dustweave.Fishing.Compatibility.csproj" />
-  </ItemGroup>
-<ItemGroup><Compile Include="../localization/LanguageCatalog.cs"/><EmbeddedResource Include="../localization/*.json" LogicalName="Locale.%(Filename)%(Extension)"/></ItemGroup><ItemGroup><Compile Include="../../Shared/Ipc/common/*.cs"/><Compile Include="../../Shared/Ipc/desktop/*.cs"/><Compile Include="../../Shared/Ipc/hosted/*.cs"/></ItemGroup><ItemGroup><Compile Include="../../Shared/Localization/ToolLanguageCore.cs" Link="Localization/ToolLanguageCore.cs"/></ItemGroup></Project>

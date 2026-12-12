@@ -62,10 +62,10 @@ jobs:
           .\.venv\Scripts\python.exe -X faulthandler -m unittest `
             tests.test_may_bd2_customizations `
             tests.test_portable_updater `
-            tests.test_plugin_manager `
-            tests.test_sidecar_client `
-            tests.test_plugin_pages `
-            tests.test_territory_defense `
+            tests.test_overview_page `
+            tests.test_home_summary `
+            tests.test_clone_flow `
+            tests.test_story_page `
             tests.test_skill_practice `
             tests.test_stage2_refactor `
             tests.test_redemption_tower_count `
@@ -119,47 +119,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Set up .NET 8
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-
-      - name: Build sidecar plugin package
-        shell: pwsh
-        run: |
-          .\scripts\build_sidecar.ps1 `
-            -OutputDir "dist\MayBD2Sidecar" `
-            -ZipPath "dist\may-bd2-auto-sidecar-win64.zip"
-
-      - name: Upload sidecar plugin artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: may-bd2-auto-sidecar-win64
-          path: |
-            dist/may-bd2-auto-sidecar-win64.zip
-            dist/may-bd2-auto-sidecar-win64.zip.sha256
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Build full package
-        shell: pwsh
-        run: |
-          .\scripts\build_full.ps1 `
-            -PortableDir "dist\MayBD2Auto" `
-            -SidecarDir "dist\MayBD2Sidecar" `
-            -OutputDir "dist\MayBD2Auto-Full" `
-            -ZipPath "dist\may-bd2-auto-full-win64.zip"
-
-      - name: Upload full package artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: may-bd2-auto-full-win64
-          path: |
-            dist/may-bd2-auto-full-win64.zip
-            dist/may-bd2-auto-full-win64.zip.sha256
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Prepare release notes
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -182,9 +141,5 @@ jobs:
           prerelease: false
           make_latest: true
           files: |
-            dist/may-bd2-auto-full-win64.zip
-            dist/may-bd2-auto-full-win64.zip.sha256
             dist/may-bd2-auto-portable-win64.zip
             dist/may-bd2-auto-portable-win64.zip.sha256
-            dist/may-bd2-auto-sidecar-win64.zip
-            dist/may-bd2-auto-sidecar-win64.zip.sha256

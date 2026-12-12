@@ -84,9 +84,7 @@ $releaseNotes = @(
     ""
     "### 下载包说明"
     ""
-    "- **完整版**：[may-bd2-auto-full-win64.zip](https://github.com/mxh110708/may-bd2-auto/releases/download/$ReleaseTag/may-bd2-auto-full-win64.zip)（内置 `.NET 8` 扩展插件，开箱可用魂之盘等功能；解压至纯英文路径后双击 `MayBD2Auto.exe` 运行）。"
-    "- **轻量版**：[may-bd2-auto-portable-win64.zip](https://github.com/mxh110708/may-bd2-auto/releases/download/$ReleaseTag/may-bd2-auto-portable-win64.zip)（纯 Python 主程序，不含插件；需要扩展功能时可在「扩展插件」页在线下载安装）。"
-    "- **扩展插件包**：[may-bd2-auto-sidecar-win64.zip](https://github.com/mxh110708/may-bd2-auto/releases/download/$ReleaseTag/may-bd2-auto-sidecar-win64.zip)（供轻量版在「扩展插件」页在线自动拉取或本地压缩包导入，无需手动解压）。"
+    "- **Windows 便携版**：[may-bd2-auto-portable-win64.zip](https://github.com/mxh110708/may-bd2-auto/releases/download/$ReleaseTag/may-bd2-auto-portable-win64.zip)（解压后双击 MayBD2Auto.exe 运行）。"
     "- 页面底部的 Source code 压缩包仅包含源码，不含运行环境。"
 ) -join "`n"
 

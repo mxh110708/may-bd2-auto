@@ -5282,110 +5282,14 @@ msgstr "All weekly steals were completed during the map run; skipped"
 msgid "补偷跑图期间未顺路完成的 NPC"
 msgstr "Catching up on NPCs not stolen during the map run"
 
-msgid "扩展插件"
-msgstr "Plugins"
-
-msgid "魂之盘"
-msgstr "Soul Board"
-
-msgid "按需安装可选扩展，日常主程序保持纯净无注入"
-msgstr "Install optional plugins on demand. Daily tasks remain injection-free."
-
-msgid "按需安装可选扩展"
-msgstr "Install optional plugins on demand"
-
-msgid "风险与隔离说明"
-msgstr "Risk & Isolation"
-
-msgid "仅当你手动启动插件功能时，此可选插件才会向游戏进程注入本地 .NET 8 助手。插件闲置期间，日常任务保持 100% 纯视觉、零注入。卸载此插件会彻底移除插件的全部 .NET 二进制文件。"
-msgstr "This optional plugin injects a local .NET 8 helper into the game only when you manually start a plugin feature. While idle, all daily tasks stay 100% vision-based and injection-free. Uninstalling removes all .NET binaries completely."
-
-msgid "增强扩展引擎 (.NET 8 Sidecar)"
-msgstr "Extension Engine (.NET 8 Sidecar)"
-
-msgid "独立自包含 .NET 8 扩展引擎，按需启用魂之盘等高级扩展功能。"
-msgstr "Self-contained .NET 8 engine for optional features such as Soul Board."
-
-msgid "魂之盘 5 关自动决策与战斗辅助"
-msgstr "Automated planning and battle assistance across all 5 stages"
-
-msgid "{name}：{description}"
-msgstr "{name}: {description}"
-
 msgid "未安装"
 msgstr "Not Installed"
 
 msgid "已启用"
 msgstr "Enabled"
 
-msgid "已停用"
-msgstr "Disabled"
-
-msgid "文件异常"
-msgstr "Corrupted Files"
-
-msgid "在线安装"
-msgstr "Install Online"
-
-msgid "从本地压缩包安装"
-msgstr "Install from Local ZIP"
-
-msgid "卸载插件"
-msgstr "Uninstall Plugin"
-
-msgid "确定卸载增强扩展引擎并移除其全部 .NET 文件吗？"
-msgstr "Uninstall the Extension Engine and remove all its .NET files?"
-
-msgid "插件已卸载"
-msgstr "Plugin uninstalled"
-
-msgid "ZIP 压缩包 (*.zip)"
-msgstr "ZIP archive (*.zip)"
-
-msgid "正在检查插件版本…"
-msgstr "Checking plugin version…"
-
-msgid "正在下载插件…"
-msgstr "Downloading plugin…"
-
-msgid "正在校验并安装插件…"
-msgstr "Verifying and installing plugin…"
-
-msgid "正在取消下载…"
-msgstr "Cancelling download…"
-
-msgid "已取消下载插件。"
-msgstr "Plugin download cancelled."
-
-msgid "插件安装完成"
-msgstr "Plugin installed"
-
-msgid "插件操作失败：{error}"
-msgstr "Plugin operation failed: {error}"
-
-msgid "五关自动规划与战斗辅助（由 .NET 8 扩展引擎驱动）"
-msgstr "Automated planning and battle assistance for five stages, powered by the .NET 8 Extension Engine"
-
 msgid "运行控制"
 msgstr "Controls"
-
-msgid "继续当前进度"
-msgstr "Resume Progress"
-
-msgid "重新开始五关"
-msgstr "Restart 5 Stages"
-
-msgid "确定放弃当前进度，从第一关重新开始吗？"
-msgstr "Discard current progress and restart from Stage 1?"
-
-msgid "如果游戏在桌面分身中运行，请在分身窗口内的工具中操作魂之盘。"
-msgstr "If the game is running in Desktop Clone, operate Soul Board from the tool inside the clone window."
-
-msgid "修改保存在本地，插件空闲时不会启动后台进程。"
-msgstr "Saved locally. No background process starts while the plugin is idle."
-
-msgid "暂无运行日志，点击上方「继续当前进度」或「重新开始五关」启动。"
-msgstr "No logs yet. Click \"Resume Progress\" or \"Restart 5 Stages\" above to start."
 
 msgid "待机"
 msgstr "Idle"
@@ -5393,29 +5297,8 @@ msgstr "Idle"
 msgid "连接中"
 msgstr "Connecting"
 
-msgid "重连中"
-msgstr "Reconnecting"
-
-msgid "进入关卡中"
-msgstr "Entering stage"
-
-msgid "规划中"
-msgstr "Planning"
-
-msgid "应用方案中"
-msgstr "Applying plan"
-
-msgid "刷新商店中"
-msgstr "Refreshing shop"
-
 msgid "战斗中"
 msgstr "Battling"
-
-msgid "进入下一波"
-msgstr "Advancing to next wave"
-
-msgid "战斗胜利"
-msgstr "Battle won"
 
 msgid "战斗失败"
 msgstr "Battle lost"
@@ -5423,23 +5306,8 @@ msgstr "Battle lost"
 msgid "挑战失败"
 msgstr "Challenge failed"
 
-msgid "重试中"
-msgstr "Retrying"
-
-msgid "已恢复进度"
-msgstr "Progress resumed"
-
-msgid "暂停中"
-msgstr "Pausing"
-
 msgid "出错"
 msgstr "Error"
-
-msgid "玩家：{name}"
-msgstr "Player: {name}"
-
-msgid "实时战况"
-msgstr "Live battle status"
 
 msgid "当前关卡"
 msgstr "Current stage"
@@ -5447,68 +5315,11 @@ msgstr "Current stage"
 msgid "生命"
 msgstr "Life"
 
-msgid "胜 / 负"
-msgstr "Wins / losses"
-
-msgid "预测胜率"
-msgstr "Predicted win rate"
-
-msgid "决策进度"
-msgstr "Planning progress"
-
-msgid "已用时间"
-msgstr "Elapsed time"
-
-msgid "关卡 {dungeon}"
-msgstr "Stage {dungeon}"
-
-msgid "关卡 {dungeon} · {wave}/{total} 波"
-msgstr "Stage {dungeon} · Wave {wave}/{total}"
-
-msgid "筛选组合"
-msgstr "Screening combinations"
-
-msgid "优化阵容"
-msgstr "Optimizing lineup"
-
-msgid "验证方案"
-msgstr "Verifying plans"
-
-msgid "求解器设置"
-msgstr "Solver settings"
-
-msgid "并发线程 / 性能档位"
-msgstr "Worker threads / performance"
-
-msgid "省电（1 线程）"
-msgstr "Eco (1 thread)"
-
-msgid "均衡（2 线程）"
-msgstr "Balanced (2 threads)"
-
-msgid "全速（3 线程）"
-msgstr "Full speed (3 threads)"
-
-msgid "每关候选方案数"
-msgstr "Candidate plans per stage"
-
 msgid "保存设置"
 msgstr "Save settings"
 
-msgid "正在保存设置…"
-msgstr "Saving settings…"
-
-msgid "设置已保存"
-msgstr "Settings saved"
-
-msgid "保存设置失败：{error}"
-msgstr "Could not save settings: {error}"
-
 msgid "运行日志"
 msgstr "Run log"
-
-msgid "清空日志"
-msgstr "Clear log"
 
 msgid "信息"
 msgstr "Info"
@@ -5516,119 +5327,8 @@ msgstr "Info"
 msgid "警告"
 msgstr "Warning"
 
-msgid "「魂之盘」正在运行，请先暂停后再启动其他任务"
-msgstr "Pause Soul Board before starting another task."
-
-msgid "当前已有日常/脚本任务正在运行，请先停止后再启动魂之盘"
-msgstr "Stop the current daily or script task before starting Soul Board."
-
-msgid "请先在扩展插件中安装并启用增强扩展引擎"
-msgstr "Install and enable the Extension Engine in Plugins first."
-
-msgid "等待扩展引擎启动超时"
-msgstr "Timed out waiting for the Extension Engine to start."
-
-msgid "扩展引擎正在关闭，请稍后重试"
-msgstr "The Extension Engine is shutting down. Try again shortly."
-
-msgid "扩展引擎返回了无效的消息"
-msgstr "The Extension Engine returned an invalid message."
-
-msgid "扩展引擎命令失败"
-msgstr "The Extension Engine command failed."
-
-msgid "扩展引擎已退出"
-msgstr "The Extension Engine has exited."
-
-msgid "扩展引擎未运行"
-msgstr "The Extension Engine is idle."
-
-msgid "无法向扩展引擎发送命令"
-msgstr "Could not send a command to the Extension Engine."
-
-msgid "等待扩展引擎响应超时"
-msgstr "Timed out waiting for the Extension Engine to respond."
-
-msgid "魂之盘已在运行中"
-msgstr "Soul Board is already running."
-
-msgid "插件安装包不是有效的 ZIP 文件。"
-msgstr "The plugin package is not a valid ZIP file."
-
-msgid "插件安装包的 SHA-256 校验失败。"
-msgstr "The plugin package failed SHA-256 verification."
-
-msgid "SHA-256 校验文件格式无效。"
-msgstr "The SHA-256 checksum file is invalid."
-
-msgid "获取插件发布信息失败，请检查网络或代理设置。"
-msgstr "Could not load the latest plugin release. Check the network or proxy settings."
-
-msgid "下载插件失败，请检查网络或代理设置。"
-msgstr "Could not download the plugin. Check the network or proxy settings."
-
-msgid "GitHub 返回的插件发布信息格式无效。"
-msgstr "GitHub returned invalid plugin release data."
-
-msgid "GitHub 返回的插件发布信息缺少资源列表。"
-msgstr "The GitHub plugin release is missing its asset list."
-
-msgid "前往更新"
-msgstr "Go to Plugins"
-
-msgid "扩展插件有新版本（{tag}），可前往「扩展插件」更新"
-msgstr "Plugin update available ({tag}). Open Plugins to update."
-
-msgid "自动更新插件"
-msgstr "Auto-update plugin"
-
-msgid "开启后主程序检测更新发现插件新版本且插件空闲时，后台自动下载并更新"
-msgstr "Automatically download and install plugin updates in the background when idle."
-
-msgid "已开启插件自动更新"
-msgstr "Plugin auto-update enabled"
-
-msgid "已关闭插件自动更新"
-msgstr "Plugin auto-update disabled"
-
-msgid "扩展插件已自动更新至 {tag}"
-msgstr "Plugin automatically updated to {tag}"
-
-msgid "独立自包含 .NET 8 扩展引擎，按需启用魂之盘、末日配装、自动钓鱼与领地助手。"
-msgstr "Standalone self-contained .NET 8 Extension Engine enabling Soul Board, Last Night Loadout, Auto Fishing, and Territory Helper on demand."
-
-msgid "末日配装"
-msgstr "Last Night Loadout"
-
-msgid "读取末日之书角色与装备，离线寻优配装并一键回写"
-msgstr "Read Last Night characters and gear, optimize loadouts offline, and write them back in one click"
-
-msgid "自动钓鱼"
-msgstr "Auto Fishing"
-
-msgid "自动抛竿、收线判弱、用饵、售鱼与到期换图"
-msgstr "Auto-cast, reel with weak-spot timing, use bait, sell fish, and renew maps on expiry"
-
-msgid "领地助手"
-msgstr "Territory Helper"
-
-msgid "自动采矿、砍树、按配方或固定作物种植、料理与余量售卖"
-msgstr "Auto-mine, chop trees, farm by recipe or fixed crop, cook, and sell surplus items"
-
-msgid "扩展引擎异常退出（退出代码 {code}）"
-msgstr "The Extension Engine exited unexpectedly (exit code {code})."
-
-msgid "正在启动任务，请稍后重试"
-msgstr "A task is starting. Please try again shortly."
-
-msgid "「{name}」正在运行，请先停止后再启动其他任务"
-msgstr "Stop {name} before starting another task."
-
 msgid "尚无运行日志"
 msgstr "No run log yet"
-
-msgid "操作失败，请重试"
-msgstr "Operation failed. Please try again."
 
 msgid "未连接"
 msgstr "Disconnected"
@@ -5639,266 +5339,29 @@ msgstr "Starting"
 msgid "操作失败"
 msgstr "Failed"
 
-msgid "正在启动…"
-msgstr "Starting…"
-
 msgid "已连接"
 msgstr "Connected"
-
-msgid "等待连接"
-msgstr "Waiting to connect"
-
-msgid "编号 {id}"
-msgstr "ID {id}"
-
-msgid "{name}（不可用）"
-msgstr "{name} (Unavailable)"
 
 msgid "读取中"
 msgstr "Reading"
 
-msgid "寻优中"
-msgstr "Optimizing"
-
-msgid "写回中"
-msgstr "Saving"
-
-msgid "读取末日之书角色与装备数据，离线寻优阵容与助威配装并一键回写"
-msgstr "Read Last Night characters and gear, optimize frontline and support loadouts offline, and save back in one click"
-
-msgid "读取游戏数据"
-msgstr "Read game data"
-
-msgid "开始寻优"
-msgstr "Start optimizing"
-
-msgid "写回游戏"
-msgstr "Save to game"
-
-msgid "如果游戏在桌面分身中运行，请在分身窗口内的工具中读取和写回配装。"
-msgstr "If the game is running in a desktop clone, read and save loadouts from the tool inside the clone window."
-
-msgid "配装进度"
-msgstr "Loadout progress"
-
 msgid "当前状态"
 msgstr "Status"
-
-msgid "当前伤害"
-msgstr "Current damage"
-
-msgid "寻优最高伤害"
-msgstr "Best damage"
-
-msgid "助威加成"
-msgstr "Support bonus"
-
-msgid "已评估次数"
-msgstr "Evaluations"
-
-msgid "账号/角色"
-msgstr "Account / Player"
-
-msgid "前排人数"
-msgstr "Frontline count"
-
-msgid "寻优设置"
-msgstr "Optimizer settings"
-
-msgid "寻优时长（分钟）"
-msgstr "Search duration (min)"
-
-msgid "线程数"
-msgstr "Threads"
 
 msgid "自动"
 msgstr "Auto"
 
-msgid "算力强度"
-msgstr "CPU intensity"
-
-msgid "轻量"
-msgstr "Light"
-
-msgid "全力"
-msgstr "Full"
-
-msgid "结算助威中"
-msgstr "Settling support"
-
-msgid "停止中"
-msgstr "Stopping"
-
-msgid "已读取"
-msgstr "Loaded"
-
-msgid "请读取当前游戏的末日配装。"
-msgstr "Read the current Last Night loadout from the game."
-
-msgid "等待抛竿"
-msgstr "Ready to cast"
-
-msgid "抛竿中"
-msgstr "Casting"
-
-msgid "等待咬钩"
-msgstr "Waiting for bite"
-
-msgid "鱼已咬钩"
-msgstr "Bite detected"
-
-msgid "等待收线"
-msgstr "Waiting to reel"
-
-msgid "结算钓获"
-msgstr "Catch summary"
-
-msgid "游戏内自动钓鱼"
-msgstr "In-game auto fishing"
-
-msgid "收线中"
-msgstr "Reeling"
-
-msgid "抛竿蓄力"
-msgstr "Cast power"
-
-msgid "放竿"
-msgstr "Release cast"
-
-msgid "提竿"
-msgstr "Hook"
-
-msgid "收线"
-msgstr "Reel"
-
-msgid "长按收线"
-msgstr "Hold reel"
-
-msgid "结束长按"
-msgstr "Release hold"
-
 msgid "关闭弹窗"
 msgstr "Close popup"
-
-msgid "售鱼"
-msgstr "Sell fish"
-
-msgid "使用鱼饵"
-msgstr "Use bait"
-
-msgid "返回大厅"
-msgstr "Return to lobby"
-
-msgid "返回海域"
-msgstr "Return to sea"
-
-msgid "前往目标海域"
-msgstr "Travel to target sea"
-
-msgid "靠近钓区"
-msgstr "Approach water"
-
-msgid "通过游戏原生钓鱼入口自动抛竿、收线判弱、用饵、售鱼与到期换图"
-msgstr "Use the game's native fishing hooks to auto-cast, hit weak spots, apply bait, sell fish, and renew maps"
 
 msgid "连接游戏"
 msgstr "Connect game"
 
-msgid "开始钓鱼"
-msgstr "Start fishing"
-
-msgid "停止钓鱼"
-msgstr "Stop fishing"
-
-msgid "钓鱼进度"
-msgstr "Fishing progress"
-
-msgid "所在场景"
-msgstr "Scene"
-
-msgid "累计钓获"
-msgstr "Catches"
-
-msgid "背包鱼量"
-msgstr "Bag fish"
-
-msgid "已售出"
-msgstr "Sold"
-
-msgid "鱼饵状态"
-msgstr "Bait status"
-
-msgid "到期换图"
-msgstr "Map renewal"
-
-msgid "最近操作"
-msgstr "Last action"
-
-msgid "钓鱼设置"
-msgstr "Fishing settings"
-
-msgid "基础参数"
-msgstr "Basic settings"
-
-msgid "下一竿间隔"
-msgstr "Next cast interval"
-
-msgid "目标海域"
-msgstr "Target sea"
-
-msgid "当前海域"
-msgstr "Current sea"
-
-msgid "行为开关"
-msgstr "Behavior"
-
-msgid "优先命中弱点"
-msgstr "Prefer weak spots"
-
-msgid "自动靠近钓区"
-msgstr "Auto-approach water"
-
-msgid "自动使用鱼饵"
-msgstr "Auto-use bait"
-
-msgid "到期自动往返换图"
-msgstr "Auto-renew map on expiry"
-
-msgid "背包满自动售鱼"
-msgstr "Auto-sell when bag is full"
-
-msgid "保留规则"
-msgstr "Keep rules"
-
-msgid "保留全部传说鱼"
-msgstr "Keep all legendary fish"
-
-msgid "保留全部锁定鱼"
-msgstr "Keep all locked fish"
-
-msgid "保留资料不明的鱼"
-msgstr "Keep unknown fish"
-
-msgid "钓鱼中"
-msgstr "Fishing"
-
-msgid "增益生效中"
-msgstr "Buff active"
-
-msgid "库存 {count}"
-msgstr "Stock {count}"
-
 msgid "收获"
 msgstr "Harvesting"
 
-msgid "播种"
-msgstr "Planting"
-
 msgid "采集"
 msgstr "Gathering"
-
-msgid "加工"
-msgstr "Processing"
 
 msgid "等待确认"
 msgstr "Pending"
@@ -5909,164 +5372,14 @@ msgstr "Confirmed"
 msgid "未成功"
 msgstr "Rejected"
 
-msgid "已核对"
-msgstr "Reconciled"
-
-msgid "自动采矿、砍树、按配方或固定作物种植与收获，支持自动料理与库存余量售卖"
-msgstr "Auto-mine, chop trees, plant and harvest by recipe or fixed crop, with auto-cooking and surplus selling"
-
-msgid "开始自动化"
-msgstr "Start automation"
-
-msgid "领地进度"
-msgstr "Territory progress"
-
 msgid "运行状态"
 msgstr "Status"
-
-msgid "当前阶段/剩余"
-msgstr "Phase / Remaining"
-
-msgid "树木/矿石/成熟"
-msgstr "Trees / Ores / Mature"
-
-msgid "农田/空田"
-msgstr "Fields / Empty"
-
-msgid "累计收获"
-msgstr "Harvested"
-
-msgid "已售出/领地币"
-msgstr "Sold / Coins"
 
 msgid "料理进度"
 msgstr "Cooking"
 
-msgid "当前目标"
-msgstr "Target"
-
-msgid "领地设置"
-msgstr "Territory settings"
-
-msgid "采集与移动"
-msgstr "Gathering & movement"
-
-msgid "自动采矿"
-msgstr "Auto-mining"
-
-msgid "自动砍树"
-msgstr "Auto-logging"
-
-msgid "最低砍伐阶段"
-msgstr "Minimum tree stage"
-
-msgid "仅完全成熟"
-msgstr "Fully mature only"
-
-msgid "1阶段+"
-msgstr "Stage 1+"
-
-msgid "2阶段+"
-msgstr "Stage 2+"
-
-msgid "3阶段+"
-msgstr "Stage 3+"
-
-msgid "允许使用载具"
-msgstr "Allow vehicle"
-
-msgid "允许短距冲刺脱困"
-msgstr "Allow dash recovery"
-
-msgid "操作间隔"
-msgstr "Action interval"
-
-msgid "种植与预算"
-msgstr "Farming & budget"
-
-msgid "自动种植与收获"
-msgstr "Auto-plant & harvest"
-
-msgid "种植模式"
-msgstr "Planting mode"
-
-msgid "按料理配比"
-msgstr "By recipe ratio"
-
-msgid "固定作物"
-msgstr "Fixed crop"
-
-msgid "料理配方"
-msgstr "Cooking recipe"
-
 msgid "未选择"
 msgstr "Not selected"
-
-msgid "播种预算"
-msgstr "Planting budget"
-
-msgid "料理与售卖"
-msgstr "Cooking & selling"
-
-msgid "自动制作料理"
-msgstr "Auto-cooking"
-
-msgid "每批料理数量"
-msgstr "Cooking batch size"
-
-msgid "成品满批自动售卖"
-msgstr "Auto-sell full cooked batches"
-
-msgid "领地币不足时卖料理补种"
-msgstr "Sell dishes for planting coins"
-
-msgid "余量售卖保留阈值"
-msgstr "Surplus sell keep threshold"
-
-msgid "已做 {cooked} / 可做 {cookable}"
-msgstr "Cooked {cooked} / Cookable {cookable}"
-
-msgid "独立自包含 .NET 8 扩展引擎，按需启用魂之盘、末日配装、自动钓鱼、领地助手与领地保卫战。"
-msgstr "Standalone .NET 8 extension engine for Soul Board, Last Night, Auto Fishing, Territory Helper, and Territory Defense."
-
-msgid "领地保卫战"
-msgstr "Territory Defense"
-
-msgid "自动推图、速刷首领、全图清野、刷野扫荡与满包自动分解/合成续刷"
-msgstr "Auto progression, boss rush, full clear, field farm, and bag-full auto dismantle/merge resume"
-
-msgid "自动推图、速刷首领、清野扫荡，支持满包自动分解或合成续刷"
-msgstr "Auto progression, boss rush, and field farming with bag-full auto dismantle or merge"
-
-msgid "自动推图"
-msgstr "Progression"
-
-msgid "速刷首领"
-msgstr "Boss Rush"
-
-msgid "全图清野"
-msgstr "Full Clear"
-
-msgid "刷野扫荡"
-msgstr "Field Farm"
-
-msgid "地狱5首领"
-msgstr "Hell 5 Boss"
-
-msgid "按当前进度自动推图（含地狱 3–5 阶段），必要时自动装配与升级。"
-msgstr "Automatically progresses through stages (including Hell 3-5) with auto-equip and upgrades as needed."
-
-msgid "直奔首领房间速刷首领，适合快速获取结晶与首领掉落。"
-msgstr "Rushes straight to the boss room for fast crystals and boss drops."
-
-msgid "先清理地图野怪再击败首领，兼顾图鉴、圣物与首领奖励。"
-msgstr "Clears field mobs before defeating the boss for collection, artifacts, and boss rewards."
-
-msgid "清理野外怪物并循环重开，支持开启自动寻宝按关卡补全圣物图鉴。"
-msgstr "Clears field mobs in a loop, with optional Auto Treasure Hunt to complete artifact collection."
-
-msgid "专攻地狱第 5 关首领（含技能预判与反卡顿走位），高效率刷取后期圣物。"
-msgstr "Targets Hell Stage 5 boss with skill prediction and anti-stall pathing for endgame artifacts."
 
 msgid "普通"
 msgstr "Normal"
@@ -6074,242 +5387,20 @@ msgstr "Normal"
 msgid "地狱"
 msgstr "Hell"
 
-msgid "保持当前角色"
-msgstr "Keep Current Character"
-
-msgid "角色 101"
-msgstr "Character 101"
-
-msgid "角色 102"
-msgstr "Character 102"
-
-msgid "保持游戏设置"
-msgstr "Keep Game Setting"
-
-msgid "全部拾取"
-msgstr "Loot All"
-
-msgid "仅拾取 1 星以上"
-msgstr "Loot 1-Star+ Only"
-
-msgid "仅拾取 2 星以上"
-msgstr "Loot 2-Star+ Only"
-
-msgid "5轮"
-msgstr "5 rounds"
-
-msgid "10轮"
-msgstr "10 rounds"
-
-msgid "20轮"
-msgstr "20 rounds"
-
-msgid "50轮"
-msgstr "50 rounds"
-
-msgid "100轮"
-msgstr "100 rounds"
-
-msgid "仅绕路清野"
-msgstr "Clear on Detour"
-
-msgid "总是清野"
-msgstr "Always Clear"
-
-msgid "不清野"
-msgstr "Skip Field"
-
 msgid "自动分解"
 msgstr "Auto Dismantle"
-
-msgid "自动合成"
-msgstr "Auto Merge"
 
 msgid "已就绪"
 msgstr "Ready"
 
-msgid "正在连接游戏"
-msgstr "Connecting to game"
-
-msgid "等待游戏状态同步"
-msgstr "Waiting for game state sync"
-
 msgid "正在启动"
 msgstr "Starting"
-
-msgid "请先进入领地保卫战界面"
-msgstr "Please enter the Territory Defense screen first"
-
-msgid "请先完成领地保卫战引导教程"
-msgstr "Please complete the Territory Defense tutorial first"
-
-msgid "圣物背包已满"
-msgstr "Artifact bag is full"
-
-msgid "背包已满（剩余均为受保护圣物）"
-msgstr "Bag full (only protected artifacts remain)"
-
-msgid "背包已满且结晶不足，无法继续合成"
-msgstr "Bag full and insufficient crystals to merge"
-
-msgid "开启自动清理后请至少勾选 1 星或 2 星"
-msgstr "Select at least 1-star or 2-star when auto-clean is enabled"
-
-msgid "正在准备进场"
-msgstr "Preparing entry"
-
-msgid "正在选择角色"
-msgstr "Selecting character"
-
-msgid "正在选择关卡"
-msgstr "Selecting stage"
-
-msgid "正在进入战斗"
-msgstr "Entering battle"
-
-msgid "关卡加载中"
-msgstr "Loading stage"
-
-msgid "正在升级技能"
-msgstr "Upgrading skills"
-
-msgid "正在装配圣物"
-msgstr "Equipping artifacts"
-
-msgid "正在强化圣物"
-msgstr "Upgrading artifacts"
-
-msgid "正在刷取体力套"
-msgstr "Farming stamina set"
-
-msgid "正在刷取地狱5配装"
-msgstr "Farming Hell 5 gear"
-
-msgid "直奔首领中"
-msgstr "Rushing boss"
-
-msgid "首领战中"
-msgstr "Fighting boss"
-
-msgid "清理野怪中"
-msgstr "Clearing mobs"
-
-msgid "闪避中"
-msgstr "Dodging"
-
-msgid "冲刺闪避"
-msgstr "Dash dodge"
-
-msgid "冲刺反击"
-msgstr "Dash lunge counter"
-
-msgid "无敌帧躲避"
-msgstr "Dash i-frame"
-
-msgid "冲刺赶路"
-msgstr "Dash sprint"
-
-msgid "脱离包围"
-msgstr "Uncrowding"
-
-msgid "脱困调整中"
-msgstr "Unsticking"
-
-msgid "施放技能 1"
-msgstr "Casting Skill 1"
-
-msgid "施放技能 2"
-msgstr "Casting Skill 2"
-
-msgid "施放技能 3"
-msgstr "Casting Skill 3"
 
 msgid "移动中"
 msgstr "Moving"
 
-msgid "拾取战利品"
-msgstr "Looting drops"
-
-msgid "等待首领演出"
-msgstr "Waiting for boss cutscene"
-
-msgid "收集掉落中"
-msgstr "Collecting drops"
-
 msgid "结算中"
 msgstr "Settling"
-
-msgid "重试关卡中"
-msgstr "Retrying stage"
-
-msgid "前往下一关"
-msgstr "Advancing to next stage"
-
-msgid "返回准备界面"
-msgstr "Returning to prep"
-
-msgid "切换关卡中"
-msgstr "Switching stage"
-
-msgid "重新开始扫荡"
-msgstr "Restarting farm"
-
-msgid "野怪已清完"
-msgstr "Field cleared"
-
-msgid "背包已满，退出清理"
-msgstr "Bag full, exiting to clean"
-
-msgid "自动分解圣物中"
-msgstr "Auto-dismantling artifacts"
-
-msgid "自动合成圣物中"
-msgstr "Auto-merging artifacts"
-
-msgid "领取奖励中"
-msgstr "Claiming rewards"
-
-msgid "清理完成，继续续刷"
-msgstr "Cleanup done, resuming"
-
-msgid "已达到设定轮次上限"
-msgstr "Round limit reached"
-
-msgid "全部关卡已通关"
-msgstr "All stages cleared"
-
-msgid "当前战力受阻，已停止推图"
-msgstr "Progression blocked, stopped"
-
-msgid "当前已解锁关卡的图鉴圣物已集齐"
-msgstr "All unlocked collection artifacts obtained"
-
-msgid "自动寻宝需先解锁困难难度（2-1）"
-msgstr "Treasure Hunt requires Hard difficulty (2-1) unlocked"
-
-msgid "连续战败次数达到上限，已停止"
-msgstr "Consecutive defeat limit reached, stopped"
-
-msgid "目标关卡尚未解锁"
-msgstr "Target stage is locked"
-
-msgid "进入战斗超时"
-msgstr "Battle entry timed out"
-
-msgid "自动清理超时"
-msgstr "Auto-clean timed out"
-
-msgid "模式设置无效"
-msgstr "Invalid mode setting"
-
-msgid "运行出现异常"
-msgstr "Runtime error"
-
-msgid "游戏控制权已释放"
-msgstr "Game control lease expired"
-
-msgid "{stage}（未解锁）"
-msgstr "{stage} (Locked)"
 
 msgid "开始战斗"
 msgstr "Start Battle"
@@ -6317,116 +5408,11 @@ msgstr "Start Battle"
 msgid "战斗进度"
 msgstr "Battle Progress"
 
-msgid "完成轮次"
-msgstr "Rounds"
-
-msgid "本次结晶"
-msgstr "Session Crystals"
-
-msgid "圣物背包"
-msgstr "Artifact Bag"
-
-msgid "生命/首领血量"
-msgstr "HP / Boss HP"
-
-msgid "当前提示"
-msgstr "Current Info"
-
-msgid "保卫战设置"
-msgstr "Defense Settings"
-
 msgid "运行模式"
 msgstr "Mode"
 
-msgid "自动寻宝（按 2-1 起补全圣物图鉴）"
-msgstr "Auto Treasure Hunt (collect artifacts from 2-1)"
-
-msgid "检测到尚未通关全部关卡，建议先使用「自动推图」通关后再进行速刷或扫荡。"
-msgstr "Not all stages are cleared yet; Progression mode is recommended before farming."
-
-msgid "目标关卡"
-msgstr "Target Stage"
-
-msgid "出战角色"
-msgstr "Character"
-
-msgid "最大轮次"
-msgstr "Max Rounds"
-
-msgid "推图清野策略"
-msgstr "Progression Field Clear"
-
-msgid "拾取与背包管理"
-msgstr "Loot & Bag Protection"
-
-msgid "拾取过滤"
-msgstr "Loot Filter"
-
-msgid "满包自动清理并续刷"
-msgstr "Auto-clean on full bag & resume"
-
-msgid "清理方式"
-msgstr "Cleanup Action"
-
-msgid "处理 1 星圣物"
-msgstr "Process 1-star artifacts"
-
-msgid "处理 2 星圣物"
-msgstr "Process 2-star artifacts"
-
-msgid "未开启自动清理时，圣物背包满将自动停止战斗以保护已有圣物。"
-msgstr "When auto-clean is off, battle stops automatically when the artifact bag is full."
-
-msgid "自动选择最高地狱5关卡"
-msgstr "Auto-select highest Boss 5 stage"
-
-msgid "自动选择合适关卡"
-msgstr "Auto-select stage"
-
-msgid "起始推图关卡"
-msgstr "Starting Stage"
-
-msgid "地狱5目标关卡"
-msgstr "Boss 5 Stage"
-
-msgid "合成 1 星圣物"
-msgstr "Merge 1-star artifacts"
-
-msgid "分解 1 星圣物"
-msgstr "Dismantle 1-star artifacts"
-
-msgid "合成 2 星圣物"
-msgstr "Merge 2-star artifacts"
-
-msgid "分解 2 星圣物"
-msgstr "Dismantle 2-star artifacts"
-
-msgid "请至少勾选 1 星或 2 星圣物，否则满包时无法自动清理。"
-msgstr "Select at least 1-star or 2-star artifacts for auto-cleanup."
-
-msgid "满包后优先按所选星级自动合成升星，保留已装备与受保护圣物。"
-msgstr "Automatically merges selected grades when full, keeping equipped and protected artifacts."
-
-msgid "满包后按所选星级自动分解为结晶并续刷，保留已装备与受保护圣物。"
-msgstr "Automatically dismantles selected grades into crystals and resumes, keeping equipped and protected artifacts."
-
-msgid "已解锁关卡圣物已集齐：{owned}/{expected}（总图鉴 {total}）"
-msgstr "Unlocked stage artifacts complete: {owned}/{expected} (total {total})"
-
-msgid "寻宝目标：{stage}（当前格 {have}/{tot}，总进度 {owned}/{all_tot}）"
-msgstr "Treasure target: {stage} (slot {have}/{tot}, total {owned}/{all_tot})"
-
-msgid "首领 {pct}%"
-msgstr "Boss {pct}%"
-
-msgid "角色 {pct}%"
-msgstr "HP {pct}%"
-
 msgid "天赋技能练习"
 msgstr "Talent Skill Practice"
-
-msgid "纯视觉自动练习 6 类天赋技能：野外技能同图批放并切换 1/2 章重置，砍价复用广场商人循环"
-msgstr "Pure-vision practice for 6 talent skills: batch field skills across Ch.1/2 safe zones and loop Ch.1 merchant bargain"
 
 msgid "开始练习"
 msgstr "Start Practice"
@@ -6451,9 +5437,6 @@ msgstr "Field Skill Interval"
 
 msgid "使用前提：请提前解锁剧情第 1、2 章，并将待练野外技能放入右下角快捷技能栏（第 1–3 组任意格）。"
 msgstr "Prerequisite: Unlock Story Ch.1 & Ch.2 and place target field skills in bottom-right quick skill bars (Groups 1–3)."
-
-msgid "安全边界：本功能 100% 纯视觉执行，绝不自动购买天赋特效药，也不自动使用天赋书；药水不足或弹出付费提示时会自动停止。"
-msgstr "Safety: 100% pure-vision. Never buys Talent Pills or uses Talent Books; stops automatically if pills run out or a paid prompt appears."
 
 msgid "不练"
 msgstr "Off"
@@ -6521,80 +5504,14 @@ msgstr "Tools"
 msgid "管理"
 msgstr "Manage"
 
-msgid "日常与报表"
-msgstr "Daily & Reports"
-
-msgid "独立工具与插件"
-msgstr "Tools & Plugins"
-
-msgid "插件与系统设置"
-msgstr "Plugins & Settings"
-
 msgid "日常任务"
 msgstr "Daily Tasks"
-
-msgid "工具总览"
-msgstr "Tools Overview"
-
-msgid "纯视觉工具"
-msgstr "Pure-Vision Tools"
-
-msgid "前往安装插件"
-msgstr "Install Plugins"
-
-msgid "扩展与环境"
-msgstr "Plugins & Environment"
-
-msgid "帮助与设置"
-msgstr "Help & Settings"
-
-msgid "独立纯视觉工具与按需启用的扩展插件集中入口"
-msgstr "Unified hub for standalone pure-vision tools and optional plugins"
-
-msgid "管理扩展插件"
-msgstr "Manage Plugins"
-
-msgid "管理插件"
-msgstr "Manage Plugins"
-
-msgid "点击打开 →"
-msgstr "Open →"
 
 msgid "纯视觉"
 msgstr "Pure Vision"
 
-msgid "扩展插件与工具"
-msgstr "Plugins & Tools"
-
-msgid "独立工具与已启用的扩展插件快捷入口"
-msgstr "Quick launch for standalone tools and enabled plugins"
-
-msgid "尚未启用任何扩展插件"
-msgstr "No extension plugins enabled yet"
-
-msgid "可前往「扩展插件」按需勾选安装魂之盘、末日配装、自动钓鱼、领地助手或领地保卫战。"
-msgstr "Open Extensions to selectively install Soul, Last Night, Fishing, Territory, or Territory Defense."
-
-msgid "前往扩展插件"
-msgstr "Open Extensions"
-
-msgid "安装扩展插件"
-msgstr "Install Plugins"
-
-msgid "按需勾选安装扩展功能"
-msgstr "Selectively install optional plugins"
-
-msgid "点击按需安装"
-msgstr "Click to install"
-
-msgid "暂无已启用项目"
-msgstr "No enabled items"
-
 msgid "分身运行中"
 msgstr "Running in Clone"
-
-msgid "分身已连接"
-msgstr "Connected in Clone"
 
 msgid "分身练习中"
 msgstr "Practicing in Clone"
@@ -6605,59 +5522,8 @@ msgstr "Run in Clone"
 msgid "在桌面分身中单独运行该任务"
 msgstr "Run this task alone in Desktop Clone"
 
-msgid "在桌面分身中启动并运行此扩展功能，实时进度与操作会同步回主桌面窗口"
-msgstr "Launch and run this extension inside Desktop Clone with live telemetry synced to this window"
-
-msgid "在桌面分身中启动并运行魂之盘，实时战况与暂停操作会同步回主桌面窗口"
-msgstr "Launch and run Soul inside Desktop Clone with live status synced to this window"
-
-msgid "读取游戏状态"
-msgstr "Read Game State"
-
-msgid "仅预连接游戏以读取已解锁海域列表、鱼饵与背包状态，不会开始钓鱼；直接点击「开始钓鱼」也会自动连接。"
-msgstr "Pre-connect to read unlocked fishing maps, bait, and bag state without starting automation. Clicking Start also auto-connects."
-
-msgid "仅预连接游戏以读取已解锁料理配方、固定作物列表与领地资源状态，不会开始自动化；直接点击「开始自动化」也会自动连接。"
-msgstr "Pre-connect to read unlocked recipes, crops, and territory resources without starting automation. Clicking Start also auto-connects."
-
-msgid "仅预连接游戏以读取已解锁关卡列表、图鉴寻宝与圣物背包状态，不会开始战斗；直接点击「开始战斗」也会自动连接。"
-msgstr "Pre-connect to read unlocked stages, treasure progress, and relic bag state without starting battle. Clicking Start also auto-connects."
-
 msgid "自动使用背包天赋书升星"
 msgstr "Auto-use owned Talent Books to rank up"
-
-msgid "经验满时自动消耗背包已有天赋书升星继续练习；书不足或出现购买/钻石提示立即取消，绝不自动购买"
-msgstr "Automatically uses owned Talent Books when EXP is full; immediately cancels if books are short or any purchase/diamond prompt appears."
-
-msgid "安全边界：本功能 100% 纯视觉执行，绝不自动购买天赋特效药或天赋书；药水不足或弹出付费/购买提示时立即停止。"
-msgstr "Safety boundary: 100% pure vision, never buys Talent Pills or Talent Books; stops immediately if pills run out or a paid/purchase prompt appears."
-
-msgid "按需勾选安装与启停扩展功能，未选中功能不会激活"
-msgstr "Selectively install and toggle optional plugins; unselected features stay inactive"
-
-msgid "5 个扩展功能共享同一份独立 .NET 8 运行时（避免重复下载），下方可按需勾选安装或单独启停。"
-msgstr "All 5 plugins share one self-contained .NET 8 runtime (no duplicate downloads). Select what to install or toggle below."
-
-msgid "总开关"
-msgstr "Master Switch"
-
-msgid "可选插件"
-msgstr "Optional Plugins"
-
-msgid "安装所选插件"
-msgstr "Install Selected Plugins"
-
-msgid "安装所选插件 ({n})"
-msgstr "Install Selected ({n})"
-
-msgid "请先勾选插件"
-msgstr "Select Plugins First"
-
-msgid "安装前请勾选需要的功能，未勾选的插件不会激活或显示在界面中。"
-msgstr "Select the plugins you want before installing. Unselected plugins stay inactive and hidden."
-
-msgid "可随时单独开启或关闭任意插件，关闭后将立即从首页与工具箱隐藏。"
-msgstr "Toggle any plugin on or off at any time; disabled plugins are immediately hidden from Home and Tools."
 
 msgid "已选"
 msgstr "Selected"
@@ -6668,53 +5534,11 @@ msgstr "Unselected"
 msgid "未启用"
 msgstr "Disabled"
 
-msgid "请至少勾选一个插件后再安装。"
-msgstr "Please select at least one plugin before installing."
-
-msgid "已启用插件功能"
-msgstr "Plugin feature enabled"
-
-msgid "已关闭插件功能"
-msgstr "Plugin feature disabled"
-
-msgid "全部插件已关闭"
-msgstr "All Plugins Disabled"
-
-msgid "已关闭所有扩展插件，是否同时卸载共享 .NET 8 运行时以释放磁盘空间？"
-msgstr "All extension plugins are now disabled. Uninstall the shared .NET 8 runtime to free disk space?"
-
-msgid "卸载运行时"
-msgstr "Uninstall Runtime"
-
-msgid "仅保持关闭"
-msgstr "Keep Disabled"
-
-msgid "清野折返无伤害超时，正在自动重开本关"
-msgstr "Field clearing stalled without damage; restarting stage"
-
-msgid "回刷安全关时清图"
-msgstr "Clear on Fallback Farm"
-
-msgid "备战第五关：正在第 3 关刷取耐力装"
-msgstr "Preparing for Boss 5: farming Set 7 stamina gear on Stage X-3"
-
-msgid "开荒回刷：正在安全关刷宝提升练度"
-msgstr "Progression farm: clearing safe stage for upgrades"
-
-msgid "自动升技能、换装强化并一路推至极难 3-5；暂未通关当前关时自动回刷安全关提升练度并阶段性复战。"
-msgstr "Auto-levels skills, equips & upgrades gear to Hell 3-5, and farms safe fallback stages when blocked."
-
-msgid "专攻地狱第 5 关首领（含八段冲锋轨迹预判与反卡顿走位），高效率刷取后期圣物。"
-msgstr "Dedicated Hell Boss 5 farm with 8-dash wall-slide prediction and anti-stall pathing."
-
 msgid "系统"
 msgstr "System"
 
 msgid "自动化任务与玩法"
 msgstr "Automation Tasks & Modes"
-
-msgid "设置、插件与更新"
-msgstr "Settings, Plugins & Updates"
 
 msgid "日常编排"
 msgstr "Daily Schedule"
@@ -6724,9 +5548,6 @@ msgstr "Weekly Tasks"
 
 msgid "专项玩法"
 msgstr "Special Modes"
-
-msgid "设置与扩展"
-msgstr "Settings & Extensions"
 
 msgid "常规设置"
 msgstr "General Settings"
@@ -6752,71 +5573,14 @@ msgstr "Daily task settings"
 msgid "每周任务详细设置"
 msgstr "Weekly task settings"
 
-msgid "主程序与扩展插件在线更新、网络代理与项目信息"
-msgstr "Unified online updates for main app and extension plugins, proxy, and project info"
-
 msgid "立即更新主程序"
 msgstr "Update Main App Now"
-
-msgid "扩展插件更新"
-msgstr "Extension Plugin Updates"
-
-msgid "更新扩展插件"
-msgstr "Update Plugin"
-
-msgid "前往安装"
-msgstr "Install Plugins"
-
-msgid "前往版本与更新"
-msgstr "Version & Updates"
-
-msgid "尚未安装扩展插件，可前往「扩展插件」按需勾选安装"
-msgstr "Extension plugins are not installed yet. Go to Extension Plugins to choose and install."
-
-msgid "点击上方「检查更新」可同步检测主程序与扩展插件版本"
-msgstr "Click Check Updates above to check both main app and extension plugin versions."
-
-msgid "正在检查并下载扩展插件更新…"
-msgstr "Checking and downloading extension plugin update..."
-
-msgid "扩展插件已是最新版本"
-msgstr "Extension plugins are up to date"
-
-msgid "扩展插件更新完成"
-msgstr "Extension plugin update complete"
-
-msgid "发现扩展插件新版本（{tag}），可立即更新"
-msgstr "New extension plugin version ({tag}) available. Ready to update."
-
-msgid "版本检查与自动更新已统一归入「版本与更新」页"
-msgstr "Update checks and auto-updates are now unified on the Version & Updates page."
-
-msgid "可随时单独开启或关闭任意插件，关闭后将立即从首页与左侧树隐藏。"
-msgstr "Toggle any plugin on or off anytime; disabled plugins are hidden from Home and the sidebar."
 
 msgid "总览"
 msgstr "Overview"
 
-msgid "统一查看运行状态与实时日志（涵盖日常任务、专项玩法与全部扩展插件）"
-msgstr "Unified view of active runs and live logs across daily tasks, special modes, and all plugins"
-
 msgid "调度器"
 msgstr "Scheduler"
-
-msgid "当前无运行中任务"
-msgstr "No active task"
-
-msgid "可在左侧任务树或首页启动日常与插件功能"
-msgstr "Start daily tasks or plugins from the sidebar or Home"
-
-msgid "前往首页"
-msgstr "Go to Home"
-
-msgid "扩展插件状态"
-msgstr "Plugin Status"
-
-msgid "尚未安装或启用扩展插件"
-msgstr "No plugins installed or enabled"
 
 msgid "统一运行日志"
 msgstr "Unified Run Log"
@@ -6827,122 +5591,11 @@ msgstr "Vision Tasks"
 msgid "警告与错误"
 msgstr "Warnings & Errors"
 
-msgid "插件运行中"
-msgstr "Plugin Running"
-
-msgid "尚无运行日志；启动任意日常任务、专项玩法或扩展插件后，日志会实时汇总在此处。"
-msgstr "No logs yet. Start any daily task, special mode, or plugin to see live logs here."
-
-msgid "前往「总览」查看统一实时运行日志"
-msgstr "Open Overview to view unified live logs"
-
-msgid "布局工具"
-msgstr "Layout Tool"
-
-msgid "领地布局"
-msgstr "Territory Layout"
-
-msgid "选择实用预设或载入布局文件，全图预览并预检占地与总费用后导入；优先复用并移动同类设施。"
-msgstr "Pick a preset or load a layout file, preview footprints and costs, then apply. Reuses existing facilities first."
-
-msgid "载入布局文件"
-msgstr "Load Layout"
-
-msgid "导出当前领地"
-msgstr "Export Territory"
-
-msgid "尚未选择布局"
-msgstr "No layout selected"
-
-msgid "尚未预检 · 仅按锚点预览"
-msgstr "Not preflighted · Anchor preview"
-
-msgid "全领地总览"
-msgstr "Full Territory"
-
-msgid "单区域放大"
-msgstr "Single Chunk"
-
-msgid "全部图层"
-msgstr "All Layers"
-
-msgid "建筑"
-msgstr "Buildings"
-
-msgid "农田"
-msgstr "Farms"
-
-msgid "家具"
-msgstr "Furniture"
-
-msgid "装饰 / 地面"
-msgstr "Decor / Ground"
-
-msgid "旋转视角"
-msgstr "Rotate View"
-
-msgid "悬停格子查看占地与冲突详情；全图下双击区域可放大查看。"
-msgstr "Hover cells for details; double-click a chunk to zoom in."
-
-msgid "极简资源预设"
-msgstr "Minimal Resource Preset"
-
-msgid "生成布局"
-msgstr "Generate Layout"
-
-msgid "布局分享码"
-msgstr "Layout Share Code"
-
-msgid "粘贴 BD2L1. 分享码…"
-msgstr "Paste BD2L1. share code…"
-
-msgid "导入分享码"
-msgstr "Import Code"
-
-msgid "复制分享码"
-msgstr "Copy Code"
-
-msgid "多余设施处理"
-msgstr "Extra Facilities"
-
-msgid "保留其他设施（推荐，不拆除）"
-msgstr "Keep others (recommended)"
-
-msgid "仅收纳阻挡设施"
-msgstr "Store blocking only"
-
-msgid "收纳全部多余设施"
-msgstr "Store all extra"
-
-msgid "一键补齐库存家具"
-msgstr "Craft Missing Furniture"
-
-msgid "购买与建造费用"
-msgstr "Purchase & Build Costs"
-
-msgid "货币/材料"
-msgstr "Currency / Material"
-
 msgid "所需"
 msgstr "Needed"
 
 msgid "持有"
 msgstr "Owned"
-
-msgid "缺口"
-msgstr "Missing"
-
-msgid "预检布局与费用"
-msgstr "Preflight Layout & Costs"
-
-msgid "购买并导入"
-msgstr "Buy & Apply"
-
-msgid "智能精准模式（扩展插件）"
-msgstr "Smart Precision (Plugin)"
-
-msgid "纯视觉模式（支持自动吃书）"
-msgstr "Pure Vision (Auto Book)"
 
 msgid "满级目标（推荐）"
 msgstr "Max Level Goal (Recommended)"
@@ -6953,44 +5606,14 @@ msgstr "Custom Count"
 msgid "天赋经验"
 msgstr "Talent XP"
 
-msgid "成就次数"
-msgstr "Achievement Count"
-
-msgid "刷新进度"
-msgstr "Refresh Progress"
-
-msgid "运行列表"
-msgstr "Run Queue"
-
-msgid "停止训练"
-msgstr "Stop Training"
-
-msgid "添加训练项"
-msgstr "Add Training Item"
-
 msgid "练习技能"
 msgstr "Skill"
-
-msgid "训练角色"
-msgstr "Character"
-
-msgid "加入列表"
-msgstr "Add to Queue"
-
-msgid "练习列表"
-msgstr "Training Queue"
 
 msgid "上移"
 msgstr "Move Up"
 
-msgid "下移"
-msgstr "Move Down"
-
 msgid "移除"
 msgstr "Remove"
-
-msgid "清空列表"
-msgstr "Clear Queue"
 
 msgid "快速战斗场数"
 msgstr "Quick Battle Count"
@@ -6998,14 +5621,23 @@ msgstr "Quick Battle Count"
 msgid "最大免费次数"
 msgstr "Max Free Count"
 
-msgid "默认使用当日最大免费次数（一般为 10 次，当日剩余不足 10 次时自动按最大免费次数执行）；也可手动指定 1~10 次，若剩余免费钥匙不足仍按可用次数执行，未通关最高难度时自动保留 1 把钥匙。"
-msgstr "Defaults to today's max free count (normally 10, or all remaining free keys if fewer). You can also set 1–10; caps at available keys and preserves 1 key below top difficulty."
-
-msgid "主页卡带 → 恶魔城 → 往上走到祭坛 → 救赎之塔 → 快速战斗 → 回主页。快速战斗次数默认使用当日最大免费次数（一般为 10 次，不足 10 次按剩余免费次数执行），未通关最高难度时保留 1 把钥匙。"
-msgstr "Home cartridge → Evil Castle → walk up to altar → Tower of Salvation → Quick Battle → Home. Defaults to today's max free count (normally 10, or remaining free keys if fewer) and reserves 1 key below top difficulty."
-
-msgid "桌面分身画面无法完整容纳带标题栏的游戏窗口，运行期间将临时铺满分身画面，结束后自动恢复原窗口（不更改游戏画面模式）。"
-msgstr "The clone desktop cannot fit the bordered game window; temporarily filling the clone screen during the run and restoring the original window afterward (game display mode unchanged)."
-
 msgid "未能识别游戏画面尺寸"
 msgstr "Could not read game window size"
+
+msgid "本次运行"
+msgstr "Current run"
+
+msgid "查看总览日志"
+msgstr "View logs in Overview"
+
+msgid "在线更新、网络代理与项目信息"
+msgstr "Updates, network proxy and project information"
+
+msgid "通关后选择「继续进行」"
+msgstr "Continue after clearing a difficulty"
+
+msgid "全部难度通关后自动推进下一张卡带"
+msgstr "Advance to the next cartridge after clearing all difficulties"
+
+msgid "点击商品图标调整今日出售清单，与出售日历同步"
+msgstr "Select items to sell today. Changes are synced with the sales calendar."

@@ -31,79 +31,24 @@ class BuildWorkflowTest(unittest.TestCase):
         self.assertNotIn("China", self.workflow)
         self.assertNotIn("Global", self.workflow)
 
-    def test_sidecar_build_and_release_artifacts_are_configured(self):
+    def test_only_portable_package_and_checksum_are_published(self):
         steps = dict(
             step.split("\n", 1)
             for step in self.workflow.split("\n      - name: ")[1:]
         )
         step_names = list(steps)
         upload_portable = step_names.index("Upload portable artifact")
-        self.assertEqual(
-            [
-                "Set up .NET 8",
-                "Build sidecar plugin package",
-                "Upload sidecar plugin artifact",
-                "Build full package",
-                "Upload full package artifact",
-            ],
-            step_names[upload_portable + 1 : upload_portable + 6],
-        )
-        upload_full = step_names.index("Upload full package artifact")
-        for release_step in ("Prepare release notes", "Publish GitHub Release"):
-            self.assertLess(upload_full, step_names.index(release_step))
-
-        setup = steps["Set up .NET 8"]
-        self.assertIn("uses: actions/setup-dotnet@v4", setup)
-        self.assertIn('dotnet-version: "8.0.x"', setup)
-
-        build = steps["Build sidecar plugin package"]
-        self.assertIn(r".\scripts\build_sidecar.ps1", build)
-        self.assertIn(r'-OutputDir "dist\MayBD2Sidecar"', build)
-        self.assertIn(r'-ZipPath "dist\may-bd2-auto-sidecar-win64.zip"', build)
-
-        build_full = steps["Build full package"]
-        self.assertIn(r".\scripts\build_full.ps1", build_full)
-        self.assertIn(r'-PortableDir "dist\MayBD2Auto"', build_full)
-        self.assertIn(r'-SidecarDir "dist\MayBD2Sidecar"', build_full)
-        self.assertIn(r'-OutputDir "dist\MayBD2Auto-Full"', build_full)
-        self.assertIn(r'-ZipPath "dist\may-bd2-auto-full-win64.zip"', build_full)
-
-        upload = steps["Upload sidecar plugin artifact"]
-        self.assertIn("uses: actions/upload-artifact@v7", upload)
-        self.assertIn("name: may-bd2-auto-sidecar-win64", upload)
-        self.assertIn("if-no-files-found: error", upload)
-        self.assertIn("retention-days: 14", upload)
-        upload_paths = upload.partition("          path: |\n")[2].splitlines()
-
-        upload_full_step = steps["Upload full package artifact"]
-        self.assertIn("uses: actions/upload-artifact@v7", upload_full_step)
-        self.assertIn("name: may-bd2-auto-full-win64", upload_full_step)
-        self.assertIn("if-no-files-found: error", upload_full_step)
-        self.assertIn("retention-days: 14", upload_full_step)
-        upload_full_paths = upload_full_step.partition("          path: |\n")[2].splitlines()
-
-        release = steps["Publish GitHub Release"]
-        release_files = release.partition("          files: |\n")[2].splitlines()
-        for asset in (
-            "dist/may-bd2-auto-sidecar-win64.zip",
-            "dist/may-bd2-auto-sidecar-win64.zip.sha256",
-        ):
-            with self.subTest(asset=asset):
-                self.assertIn(f"            {asset}", upload_paths)
-                self.assertIn(f"            {asset}", release_files)
-        for asset in (
-            "dist/may-bd2-auto-full-win64.zip",
-            "dist/may-bd2-auto-full-win64.zip.sha256",
-        ):
-            with self.subTest(asset=asset):
-                self.assertIn(f"            {asset}", upload_full_paths)
-                self.assertIn(f"            {asset}", release_files)
+        self.assertLess(upload_portable, step_names.index("Prepare release notes"))
+        self.assertLess(upload_portable, step_names.index("Publish GitHub Release"))
+        expected = ["dist/may-bd2-auto-portable-win64.zip", "dist/may-bd2-auto-portable-win64.zip.sha256"]
+        for name in ("Upload portable artifact", "Publish GitHub Release"):
+            self.assertEqual(expected, [line.strip() for line in steps[name].splitlines()
+                                        if line.strip().startswith("dist/")])
+        self.assertEqual(1, self.workflow.count("uses: actions/upload-artifact@"))
 
     def test_required_portable_scripts_exist_and_legacy_installer_files_are_removed(self):
         required = (
-            "build_full.ps1",
             "build_portable.ps1",
-            "build_sidecar.ps1",
             "check_commit_attribution.py",
             "check_dependency_exports.ps1",
             "prepare_release_notes.ps1",
@@ -152,13 +97,6 @@ class BuildWorkflowTest(unittest.TestCase):
         self.assertTrue((ROOT / "icons" / "icon.png").is_file())
         self.assertTrue((ROOT / "tools" / "clone_desktop" / "setup.ps1").is_file())
         self.assertTrue((ROOT / "tools" / "clone_desktop" / "CloneDesktop.cs").is_file())
-
-    def test_portable_bundle_excludes_sidecar_plugin(self):
-        script = self.build_portable_script.replace("\\", "/").casefold()
-        self.assertNotIn("tools/sidecar", script)
-        self.assertNotRegex(script, r"""["'](?:\./)?plugins(?:/|["'])""")
-        copy_items = script.split("$copyitems = @(", 1)[1].split("\n)", 1)[0]
-        self.assertNotRegex(copy_items, r"""["'](?:\./)?tools["']""")
 
     def test_run_checks_separates_focused_final_and_release_gates(self):
         self.assertIn(
@@ -265,62 +203,8 @@ class BuildWorkflowTest(unittest.TestCase):
 
         self.assertIn("## May BD2 Auto v0.1.1", notes)
         self.assertIn("第一个公开版本", notes)
-        self.assertIn("releases/download/v0.1.1/may-bd2-auto-full-win64.zip", notes)
         self.assertIn("releases/download/v0.1.1/may-bd2-auto-portable-win64.zip", notes)
-        self.assertIn("releases/download/v0.1.1/may-bd2-auto-sidecar-win64.zip", notes)
-
-    def test_build_full_script_bundles_sidecar_and_enables_plugin(self):
-        from src.utils import plugin_manager
-
-        pwsh = shutil.which("pwsh")
-        if pwsh is None:
-            self.fail("PowerShell 7 (pwsh) is not installed.")
-        script = ROOT / "scripts" / "build_full.ps1"
-        with tempfile.TemporaryDirectory() as td:
-            base = Path(td)
-            portable = base / "portable"
-            sidecar = base / "sidecar"
-            out = base / "full"
-            portable.mkdir()
-            sidecar.mkdir()
-            (portable / "MayBD2Auto.exe").write_bytes(b"MZ")
-            (sidecar / "MayBD2Sidecar.exe").write_bytes(b"MZ")
-            (sidecar / "plugin_manifest.json").write_text(
-                '{"id":"dotnet-sidecar","version":"0.1.0","entry":"MayBD2Sidecar.exe","features":["soul"]}\n',
-                encoding="utf-8",
-            )
-            (sidecar / "utility-host.json").write_text('{"protocol": 1}\n', encoding="utf-8")
-            result = subprocess.run(
-                [
-                    pwsh,
-                    "-NoProfile",
-                    "-File",
-                    str(script),
-                    "-PortableDir",
-                    str(portable),
-                    "-SidecarDir",
-                    str(sidecar),
-                    "-OutputDir",
-                    str(out),
-                    "-SkipZip",
-                ],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                check=False,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-            status = plugin_manager.inspect_plugin("dotnet-sidecar", root=out)
-            self.assertTrue(status.installed)
-            self.assertTrue(status.healthy)
-            self.assertTrue(status.enabled)
-            self.assertEqual("0.1.0", status.version)
-            self.assertEqual(
-            ["soul", "lastnight", "fishing", "territory", "territorydefense"],
-            [f.key for f in plugin_manager.active_features(root=out)],
-        )
+        self.assertEqual(1, notes.count("releases/download/v0.1.1/"))
 
     def test_release_notes_list_the_changes_since_the_previous_tag(self):
         notes = self._release_notes(

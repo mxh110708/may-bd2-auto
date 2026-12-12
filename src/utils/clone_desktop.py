@@ -46,9 +46,6 @@ JOB_FILE = DATA_DIR / "pending-run.json"
 STATUS_FILE = DATA_DIR / "clone-status.json"
 # "pause", "resume" or "stop" from the tool outside, done once by the tool inside.
 CONTROL_FILE = DATA_DIR / "clone-control.txt"
-# Sidecar plugin commands & live telemetry bridged across the clone session.
-SIDECAR_CMD_FILE = DATA_DIR / "clone-sidecar-cmd.json"
-SIDECAR_STATUS_FILE = DATA_DIR / "clone-sidecar-status.json"
 MODES = ("normal", "clone")
 
 
@@ -840,15 +837,13 @@ def request_job(
     by_player: bool = True,
     scheduled: dict | None = None,
     stages: list[int] | None = None,
-    sidecar: dict | None = None,
     tasks: list[str] | None = None,
 ) -> None:
     """``by_player`` False: 打开就自动跑 handed it over, not a press (a job
     file without the key is a press, as before).  ``scheduled``: 定时启动
     started it; the slot's own items and settings go with it, since the
     tool in the clone is another process.  ``stages``: the 塔洛斯 stages
-    ticked on the page (left out: the stages not cleared).  ``sidecar``:
-    a Sidecar plugin command to execute inside the clone session."""
+    ticked on the page (left out: the stages not cleared)."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     job = {"task": task, "run_mode": run_mode, "at": time.time()}
     if stages is not None:
@@ -859,8 +854,6 @@ def request_job(
         job["by_player"] = False
     if scheduled is not None:
         job["scheduled"] = scheduled
-    if sidecar is not None:
-        job["sidecar"] = dict(sidecar)
     # The tool in the clone may be reading the job at that moment: the safe
     # writer tries the swap again a few times instead of failing the press.
     from src.compat.safe_json import write_text_atomic
@@ -907,86 +900,6 @@ def take_control() -> str | None:
     except OSError:
         return None
     return command or None
-
-
-def send_sidecar_command(feature: str, action: str, payload: dict | None = None) -> None:
-    """Send a one-shot Sidecar plugin command from outside to the tool inside the clone."""
-    data = {
-        "feature": str(feature),
-        "action": str(action),
-        "payload": dict(payload) if isinstance(payload, dict) else {},
-        "at": time.time(),
-    }
-    from src.compat.safe_json import write_text_atomic
-
-    directory = SIDECAR_CMD_FILE.parent
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{SIDECAR_CMD_FILE.stem}-{time.time_ns():020d}-{os.getpid()}.json"
-    write_text_atomic(path, json.dumps(data, ensure_ascii=False))
-
-
-def pending_sidecar_commands(
-    actions, *, discard: bool = False, max_age: float = 30.0,
-) -> list[dict]:
-    """读取分身尚未接收的指定指令，停止时撤回这些指令。"""
-    directory = SIDECAR_CMD_FILE.parent
-    paths = (SIDECAR_CMD_FILE, *sorted(directory.glob(f"{SIDECAR_CMD_FILE.stem}-*.json")))
-    commands = []
-    for path in paths:
-        try:
-            command = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(command, dict) or command.get("action") not in actions:
-                continue
-            if time.time() - float(command.get("at", 0)) > max_age:
-                continue
-            if discard:
-                path.unlink(missing_ok=True)
-            commands.append(command)
-        except (OSError, TypeError, ValueError):
-            continue
-    return commands
-
-
-def take_sidecar_command(max_age: float = 30.0) -> dict | None:
-    directory = SIDECAR_CMD_FILE.parent
-    paths = sorted(directory.glob(f"{SIDECAR_CMD_FILE.stem}-*.json"))
-    for path in (SIDECAR_CMD_FILE, *paths):
-        try:
-            payload = path.read_text(encoding="utf-8")
-            path.unlink()
-        except OSError:
-            continue
-        try:
-            raw = json.loads(payload)
-            if isinstance(raw, dict) and time.time() - float(raw.get("at", 0)) <= max_age:
-                return raw
-        except (TypeError, ValueError):
-            continue
-    return None
-
-
-def write_sidecar_status(status: dict) -> None:
-    from src.compat.safe_json import write_text_atomic
-
-    payload = {**status, "at": time.time()}
-    SIDECAR_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    write_text_atomic(SIDECAR_STATUS_FILE, json.dumps(payload, ensure_ascii=False))
-
-
-def read_sidecar_status(max_age: float = 10.0) -> dict | None:
-    try:
-        status = json.loads(SIDECAR_STATUS_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(status, dict):
-        return None
-    try:
-        at = float(status.get("at", 0))
-    except (TypeError, ValueError):
-        return None
-    if time.time() - at > max_age:
-        return None
-    return status
 
 
 def read_job(max_age: float = 600.0) -> dict | None:

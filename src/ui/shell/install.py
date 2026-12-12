@@ -12,12 +12,11 @@ from __future__ import annotations
 from ok import Logger
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QWidget
 
 from src.compat.minimized_guard import install_minimized_guard
 from src.ui.shell import actions, data, theme
 from src.ui.shell.motion import PageCover
-from src.utils import plugin_manager
 
 logger = Logger.get_logger(__name__)
 
@@ -80,10 +79,6 @@ def guarded_build(pages: LaterPages):
     return guarded("build the other pages", pages.build_waiting)
 
 
-def _shutdown_sidecar() -> None:
-    plugin_manager.stop_sidecar_if_loaded()
-
-
 class Shell(QObject):
     """Owns the sidebar and the new pages; keeps the sidebar on the shown page."""
 
@@ -103,7 +98,6 @@ class Shell(QObject):
 
         self.window = window
         self.pages = LaterPages(self._add_later_page)
-        self._plugin_page_keys: set[str] = set()
         self._active_page_key: str | None = None
         self.pages["overview"] = OverviewPage(navigate=self.navigate)
         self.pages["home"] = HomePage(self.open_task, self.navigate)
@@ -119,15 +113,12 @@ class Shell(QObject):
         self.pages.later("talos", TalosPage)
         self.pages.later("gacha", GachaPage)
         self.pages.later("skill_practice", lambda: SkillPracticePage(navigate=self.navigate))
-        self.pages.later("plugins", self._make_plugins_page)
         self.pages.later("settings", lambda: SettingsPage(window))
         self.sidebar = Sidebar(window)
         self.sidebar.navigate.connect(self._sidebar_clicked)
         from src.ui.shell.about_page import AboutPage
 
-        self.pages["about"] = AboutPage(
-            window, self.sidebar, navigate=self.navigate, on_plugins_changed=self.sync_plugins
-        )
+        self.pages["about"] = AboutPage(window, self.sidebar)
         self.pages["about"].schedule_portable_check()
         from src.ui.shell.guide_page import GuidePage
 
@@ -147,10 +138,6 @@ class Shell(QObject):
             page.setProperty("isStackedTransparent", True)
             stack.addWidget(page)
         window.hBoxLayout.insertWidget(0, self.sidebar)
-        self.sync_plugins()
-        app = QApplication.instance()
-        if app is not None:
-            app.aboutToQuit.connect(_shutdown_sidecar)
         _hide_old_navigation(window)
         _silence_legacy_background(window)
         _tidy_title_bar(window)
@@ -218,75 +205,6 @@ class Shell(QObject):
     def _add_later_page(self, page: QWidget) -> None:
         page.setProperty("isStackedTransparent", True)
         self.window.stackedWidget.addWidget(page)
-
-    def _make_plugins_page(self) -> QWidget:
-        from src.ui.shell.plugins_page import PluginsPage
-
-        return PluginsPage(
-            on_plugins_changed=self.sync_plugins,
-            parent=self.window.stackedWidget,
-            navigate=self.navigate,
-        )
-
-    def _make_plugin_page(self, feature: plugin_manager.PluginFeature) -> QWidget:
-        from src.ui.shell.fishing_page import FishingPage
-        from src.ui.shell.lastnight_page import LastNightPage
-        from src.ui.shell.page import Page
-        from src.ui.shell.soul_page import SoulPage
-        from src.ui.shell.territory_defense_page import TerritoryDefensePage
-        from src.ui.shell.territory_page import TerritoryPage
-
-        stack = self.window.stackedWidget
-        page_type = {
-            "soul": SoulPage,
-            "lastnight": LastNightPage,
-            "fishing": FishingPage,
-            "territory": TerritoryPage,
-            "territorydefense": TerritoryDefensePage,
-        }.get(feature.key)
-        if page_type is not None:
-            page = page_type(parent=stack)
-            if hasattr(page, "set_navigate"):
-                page.set_navigate(self.navigate)
-            return page
-        return Page(f"shellPlugin_{feature.key}", feature.title, parent=stack)
-
-    def sync_plugins(self) -> None:
-        features = plugin_manager.active_features()
-        active_keys = {feature.key for feature in features}
-        self.sidebar.sync_plugin_items([(f.key, f.title, f.icon) for f in features])
-        stack = self.window.stackedWidget
-        for key in self._plugin_page_keys - active_keys:
-            page = self.pages[key]
-            if stack.currentWidget() is page:
-                self.navigate("plugins" if self.pages.get("plugins") is not None else "home")
-            self.pages.pop(key)
-            stack.removeWidget(page)
-            page.hide()
-            page.deleteLater()
-            self.history.discard(key)
-        self._plugin_page_keys.intersection_update(active_keys)
-
-        for feature in features:
-            if feature.key not in self.pages:
-                page = self._make_plugin_page(feature)
-                self.pages[feature.key] = page
-                self._add_later_page(page)
-                self._plugin_page_keys.add(feature.key)
-
-        if "plugins" in self.sidebar.items:
-            self.sidebar.items["plugins"].set_badge("")
-        home = dict.get(self.pages, "home")
-        if home is not None and hasattr(home, "refresh_tools"):
-            home.refresh_tools()
-        plugins = dict.get(self.pages, "plugins")
-        if plugins is not None and hasattr(plugins, "refresh"):
-            plugins.refresh()
-        about = dict.get(self.pages, "about")
-        if about is not None and hasattr(about, "refresh_plugin_status"):
-            about.refresh_plugin_status()
-        elif about is not None and hasattr(about, "_plugin_updates_available"):
-            about._plugin_updates_available([])
 
     # ------------------------------------------------------------ keep awake
 
@@ -378,11 +296,6 @@ class Shell(QObject):
         if page is not None:
             self._active_page_key = key
             self.window.switchTo(page)
-        else:
-            from src.utils.sidecar_client import FEATURE_TITLES
-
-            if key in FEATURE_TITLES:
-                self.navigate("plugins")
 
     def go_back(self) -> None:
         self._go(self.history.go_back())

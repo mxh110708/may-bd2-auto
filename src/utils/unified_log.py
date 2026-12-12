@@ -1,4 +1,4 @@
-"""In-process log entries shared by visual tasks, plugins and the application."""
+"""In-process log entries shared by visual tasks and the application."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 MAX_ENTRIES = 1500
-_CATEGORIES = frozenset({"vision", "plugin", "system"})
+_CATEGORIES = frozenset({"vision", "system"})
 _logger = logging.getLogger(__name__)
 
 

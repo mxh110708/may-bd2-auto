@@ -1,12 +1,10 @@
 import logging
-import tempfile
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 from src.ui.shell import actions, clone_flow
-from src.utils import clone_desktop, sidecar_client, unified_log
+from src.utils import clone_desktop, unified_log
 
 
 class CloneLogRelayTest(unittest.TestCase):
@@ -16,17 +14,13 @@ class CloneLogRelayTest(unittest.TestCase):
         self.enterContext(mock.patch.object(clone_flow, "_log_cursors", {}))
         self.enterContext(mock.patch.object(clone_desktop, "in_clone", return_value=False))
 
-    def test_incremental_visual_and_plugin_logs_include_first_and_terminal_entries(self):
+    def test_incremental_visual_logs_include_first_and_terminal_entries(self):
         visual = {"pid": 1, "session": 100, "logs": [
             [1, 10.0, logging.INFO, "天赋技能练习开始", "天赋技能练习"],
-            [2, 10.1, logging.INFO, "  "],
-        ]}
-        plugin = {"pid": 1, "session": 100, "logs": [
-            [3, 10.2, logging.WARNING, "角色状态已刷新", "天赋技能练习（扩展）"],
+            [3, 10.2, logging.WARNING, "天赋技能练习进度", "天赋技能练习"],
         ]}
         with (
             mock.patch.object(clone_desktop, "read_status", return_value=visual),
-            mock.patch.object(clone_flow, "remote_sidecar_status", return_value=plugin),
         ):
             self.assertEqual(2, clone_flow.relay_clone_logs())
             self.assertEqual(0, clone_flow.relay_clone_logs())
@@ -34,30 +28,29 @@ class CloneLogRelayTest(unittest.TestCase):
             visual["logs"].append([4, 11.0, logging.INFO, "天赋技能练习结束", "天赋技能练习"])
             self.assertEqual(1, clone_flow.relay_clone_logs())
         entries = unified_log.entries()
-        self.assertEqual(["vision", "plugin", "vision"], [e.category for e in entries])
+        self.assertEqual(["vision"] * 3, [e.category for e in entries])
         self.assertEqual("天赋技能练习 (分身)", entries[0].source)
         self.assertEqual((10.2, logging.WARNING), (entries[1].at, entries[1].level))
 
     def test_log_identity_round_trip_and_legacy_missing_source(self):
-        unified_log.emit("进入关卡", source="魂之盘", category="plugin", run_id="s1", starts_run=True)
-        lines = clone_flow._published_logs("plugin")
+        unified_log.emit("进入关卡", source="塔洛斯教材", category="vision", run_id="s1", starts_run=True)
+        lines = clone_flow._published_logs("vision")
         unified_log.clear()
-        status = {"pid": 1, "session": 2, "task": "自动钓鱼", "logs": lines}
-        self.assertEqual(1, clone_flow._relay_logs(status, "plugin"))
-        self.assertEqual(0, clone_flow._relay_logs(status, "plugin"))
+        status = {"pid": 1, "session": 2, "task": "每日跑商", "logs": lines}
+        self.assertEqual(1, clone_flow._relay_logs(status, "vision"))
+        self.assertEqual(0, clone_flow._relay_logs(status, "vision"))
         entry, = unified_log.entries(run_id="s1")
         self.assertTrue(entry.starts_run)
-        self.assertEqual(entry.source, "魂之盘 (分身)")
+        self.assertEqual(entry.source, "塔洛斯教材 (分身)")
         status["logs"] = [[lines[0][0] + 1, 10, 20, "无来源"]]
-        clone_flow._relay_logs(status, "plugin")
-        self.assertNotIn("自动钓鱼", unified_log.entries()[-1].source)
+        clone_flow._relay_logs(status, "vision")
+        self.assertNotIn("每日跑商", unified_log.entries()[-1].source)
 
     def test_restart_and_legacy_sequence_rollback(self):
         visual = {"pid": 1, "session": 100, "task": "天赋技能练习",
                   "logs": [[9, 10, 20, "旧任务"]]}
         with (
             mock.patch.object(clone_desktop, "read_status", return_value=visual),
-            mock.patch.object(clone_flow, "remote_sidecar_status", return_value=None),
         ):
             self.assertEqual(1, clone_flow.relay_clone_logs())
             visual.update(logs=[[1, 11, 20, "序号回退"]])
@@ -76,7 +69,6 @@ class CloneStartRoutingTest(unittest.TestCase):
         for ready in (True, False):
             with (
                 self.subTest(ready=ready),
-                mock.patch.object(actions, "_sidecar_busy", return_value=False),
                 mock.patch.object(actions.data, "busy", return_value=False),
                 mock.patch.object(actions, "wake_login"),
                 mock.patch.object(actions, "notify_started") as notify,
@@ -119,7 +111,6 @@ class CloneStartRoutingTest(unittest.TestCase):
             (skill_practice_page.SkillPracticePage._start, ()),
         )
         with (
-            mock.patch.object(actions, "_sidecar_busy", return_value=False),
             mock.patch.object(actions.data, "busy", return_value=False),
             mock.patch.object(actions.data, "task_by_name", return_value=task),
             mock.patch.object(actions, "wake_login"),
@@ -163,68 +154,3 @@ class CloneStartRoutingTest(unittest.TestCase):
         ):
             self.assertTrue(clone_flow.open_clone(None, SimpleNamespace(name="天赋技能练习")))
         notify.assert_called_once()
-
-    def test_remote_sidecar_execution_notifies_and_control_commands_do_not(self):
-        with (
-            mock.patch.object(clone_desktop, "in_clone", return_value=False),
-            mock.patch.object(clone_desktop, "send_sidecar_command") as send,
-            mock.patch.object(actions, "notify_started") as notify,
-        ):
-            for action in ("read", "connect", "refresh", "start", "optimize", "write", "preview",
-                           "stop", "pause", "save"):
-                self.assertTrue(clone_flow.send_sidecar_in_clone("lastnight", action))
-        self.assertEqual(10, send.call_count)
-        self.assertEqual(7, notify.call_count)
-
-    def test_sidecar_uses_ready_viewer_or_wakes_it_with_payload(self):
-        window = object()
-        payload = {"settings": {"minutes": 6}}
-        for ready in (True, False):
-            with (
-                self.subTest(ready=ready),
-                mock.patch.object(clone_flow, "clone_tool_active", return_value=ready),
-                mock.patch.object(clone_flow, "clone_viewer_open", return_value=True),
-                mock.patch.object(clone_flow, "send_sidecar_in_clone") as send,
-                mock.patch.object(clone_flow, "start_sidecar_in_clone") as start,
-            ):
-                self.assertTrue(clone_flow.route_sidecar_operation(window, "lastnight", "read", payload))
-                if ready:
-                    send.assert_called_once_with("lastnight", "read", payload)
-                    start.assert_not_called()
-                else:
-                    start.assert_called_once_with(window, "lastnight", "read", payload)
-                    send.assert_not_called()
-
-
-class CloneSidecarTest(unittest.TestCase):
-    def test_practice_commands_and_status(self):
-        client = mock.Mock()
-        client.feature_snapshot.side_effect = lambda key: {"status": {"kind": key}}
-        jobs = [{"kind": 1}]
-        spawn = lambda *, target, **kwargs: SimpleNamespace(start=target)
-        with (
-            mock.patch.object(sidecar_client, "loaded_sidecar_client", return_value=client),
-            mock.patch.object(sidecar_client, "get_sidecar_client", return_value=client),
-            mock.patch.object(clone_flow.threading, "Thread", side_effect=spawn),
-            mock.patch.object(clone_desktop, "write_sidecar_status") as publish,
-        ):
-            for action in ("refresh", "queue", "start", "stop"):
-                clone_flow._dispatch_sidecar_command(
-                    {"feature": "practice", "action": action, "payload": {"jobs": jobs}}
-                )
-            clone_flow._publish_sidecar_status()
-        client.refresh_practice.assert_called_once()
-        client.stop_practice.assert_called_once()
-        self.assertIn(mock.call.set_practice_queue(jobs), client.mock_calls)
-        self.assertIn(mock.call.start_practice(), client.mock_calls)
-        self.assertEqual("practice", publish.call_args.args[0]["features"]["practice"]["status"]["kind"])
-
-    def test_multiple_stop_commands_survive_until_clone_consumes_them(self):
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(
-            clone_desktop, "SIDECAR_CMD_FILE", Path(folder) / "sidecar.json"
-        ):
-            clone_desktop.send_sidecar_command("soul", "pause")
-            clone_desktop.send_sidecar_command("practice", "stop")
-            self.assertEqual("soul", clone_desktop.take_sidecar_command()["feature"])
-            self.assertEqual("practice", clone_desktop.take_sidecar_command()["feature"])
-            self.assertIsNone(clone_desktop.take_sidecar_command())

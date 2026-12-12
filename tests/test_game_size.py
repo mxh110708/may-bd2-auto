@@ -751,17 +751,5 @@ class BatchTest(unittest.TestCase):
         self.assertEqual(1, len(put_back.entries))
 
 
-class SavedSizeWatchSidecarTest(unittest.TestCase):
-    def test_home_watch_waits_for_the_sidecar_to_finish(self):
-        from src.ui.shell.home import GameSizeCard
-
-        with (
-            mock.patch("src.utils.sidecar_client.is_busy", side_effect=[True, False]),
-            mock.patch("src.utils.clone_desktop.in_clone", return_value=False),
-        ):
-            self.assertFalse(GameSizeCard._idle(None))
-            self.assertTrue(GameSizeCard._idle(None))
-
-
 if __name__ == "__main__":
     unittest.main()

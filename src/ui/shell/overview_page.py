@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import threading
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -37,18 +36,15 @@ from src.ui.shell.widgets import (
     vbox,
 )
 from src.utils import clone_desktop, unified_log
-from src.utils.sidecar_client import FEATURE_TITLES, get_sidecar_client
 
 _FILTER_RUN = "run"
 _FILTER_ALL = "all"
 _FILTER_VISION = "vision"
-_FILTER_PLUGIN = "plugin"
 _FILTER_WARN = "warn"
 _FILTER_LABELS = {
     _FILTER_RUN: "本次运行",
     _FILTER_ALL: "全部",
     _FILTER_VISION: "视觉任务",
-    _FILTER_PLUGIN: "扩展插件",
     _FILTER_WARN: "警告与错误",
 }
 
@@ -68,7 +64,6 @@ class _RunRow:
     remote: bool = False
     detail: str = ""
     paused: bool = False
-    plugin: bool = False
     run_id: str = ""
 
     def state(self, *, queued: bool = False) -> str:
@@ -115,28 +110,6 @@ def _visual_row(report: dict, task, stage: str, *, remote: bool) -> _RunRow:
         detail = stage if stage and stage not in (key, name, "-") else label
         return _RunRow(name, _task_page(key), remote, detail, paused, run_id=run_id)
     return _RunRow(label, _task_page(label, task), remote, stage or "视觉自动化执行中", paused, run_id=run_id)
-
-
-def _plugin_page(feature: str) -> str:
-    return "skill_practice" if feature == "practice" else feature
-
-
-def _plugin_status(snapshot: dict) -> dict:
-    return snapshot.get("status") or {}
-
-
-def _plugin_running(snapshot: dict) -> bool:
-    status = _plugin_status(snapshot)
-    return bool(snapshot.get("running") or snapshot.get("busy")
-                or status.get("running") or status.get("busy") or status.get("busyOp"))
-
-
-def _remote_plugins(state: dict) -> set[str]:
-    features = state.get("features") or {}
-    keys = {key for key, snapshot in features.items() if _plugin_running(snapshot)}
-    if state.get("busy") and state.get("active_feature"):
-        keys.add(state["active_feature"])
-    return keys.intersection(FEATURE_TITLES)
 
 
 def _local_pending(current) -> list:
@@ -385,8 +358,6 @@ class OverviewPage(Page):
             return entry.run_id == self._log_run_id
         if self._filter == _FILTER_VISION:
             return entry.category == "vision"
-        if self._filter == _FILTER_PLUGIN:
-            return entry.category == "plugin"
         if self._filter == _FILTER_WARN:
             return entry.level >= logging.WARNING
         return True
@@ -505,7 +476,7 @@ class OverviewPage(Page):
 
     def _pause_active(self) -> None:
         running, _ = self._run_view
-        if not running or running[0].plugin:
+        if not running:
             return
         row = running[0]
         task = clone_flow.remote_task() if row.remote else data.current_task()
@@ -530,10 +501,6 @@ class OverviewPage(Page):
         waiting = data.waiting_for_login()
         in_clone = clone_desktop.in_clone()
         pending_clone = None if in_clone else clone_desktop.read_job()
-        remote_plugins = clone_flow.remote_sidecar_status() or {}
-        commands = [] if in_clone else clone_desktop.pending_sidecar_commands(
-            clone_flow.SIDECAR_RUN_ACTIONS, discard=True,
-        )
         if autorun.pending_runs():
             autorun.cancel()
         if current is not None and not any(current is task for task in data.trigger_tasks()):
@@ -545,44 +512,12 @@ class OverviewPage(Page):
 
         if pending_clone is not None:
             clone_desktop.clear_job()
-        if pending_clone is not None or remote_plugins.get("pending") or commands or (
+        if pending_clone is not None or (
             clone_flow.remote_task() is not None or clone_flow.busy_in_clone()
         ):
             clone_flow.log_remote_press("stop", "总览")
             clone_flow.remote_control("stop")
-        remote_features = _remote_plugins(remote_plugins)
-        remote_features.update(
-            cmd["feature"] for cmd in commands if cmd.get("feature") in FEATURE_TITLES
-        )
-        for feature in sorted(remote_features):
-            clone_flow.send_sidecar_in_clone(feature, "pause" if feature == "soul" else "stop")
-
-        client = get_sidecar_client()
-        active = client.active_feature()
-        features = [
-            key for key in FEATURE_TITLES
-            if key == active or _plugin_running(client.feature_snapshot(key))
-        ]
-        if features:
-            threading.Thread(
-                target=self._stop_local_plugins, args=(client, features),
-                name="overview-stop-plugins", daemon=True,
-            ).start()
         self.refresh()
-
-    @staticmethod
-    def _stop_local_plugins(client, features: list[str]) -> None:
-        for feature in features:
-            try:
-                if feature == "soul":
-                    client.pause_soul()
-                else:
-                    client.send_command(f"{feature}.stop")
-            except Exception as exc:
-                unified_log.emit(
-                    f"停止{FEATURE_TITLES[feature]}时出错：{exc}",
-                    level=logging.WARNING, source="总览", category="plugin",
-                )
 
     @staticmethod
     def _batch_queue(report: dict, remote: bool) -> list[_RunRow]:
@@ -598,15 +533,6 @@ class OverviewPage(Page):
             for row in report.get("rows", ())
             if row.get("state") == run_report.WAIT
             and row.get("key") != report.get("current") and row["key"] not in already_done
-        ]
-
-    @staticmethod
-    def _practice_queue(snapshot: dict, remote: bool) -> list[_RunRow]:
-        return [
-            _RunRow(str(job.get("skillName") or job.get("name") or f"技能 {job.get('kind', '')}"),
-                    "skill_practice", remote, "天赋技能练习（扩展）", plugin=True)
-            for job in _plugin_status(snapshot).get("queue") or snapshot.get("queue") or ()
-            if isinstance(job, dict) and job.get("state", "pending") in ("pending", "queued", "waiting")
         ]
 
     def refresh(self) -> None:
@@ -661,56 +587,12 @@ class OverviewPage(Page):
                 if data.task_display_name(name) not in (row.title, remote.name, remote_report.get("label"))
             )
 
-        remote_plugins = clone_flow.remote_sidecar_status() or {}
-        pending_feature = remote_plugins.get("pending")
-        if pending_feature in FEATURE_TITLES:
-            queued.append(_RunRow(FEATURE_TITLES[pending_feature], _plugin_page(pending_feature),
-                                  True, "等待自动登录完成", plugin=True))
-
         job = None if clone_desktop.in_clone() else clone_desktop.read_job()
-        if job:
-            feature = (job.get("sidecar") or {}).get("feature")
-            if feature in FEATURE_TITLES:
-                queued.append(_RunRow(
-                    FEATURE_TITLES[feature], _plugin_page(feature), True, plugin=True,
-                ))
-            elif name := job.get("task"):
-                queued.append(_RunRow(data.task_display_name(name), _task_page(name), True))
-
-        if not clone_desktop.in_clone():
-            for command in clone_desktop.pending_sidecar_commands(clone_flow.SIDECAR_RUN_ACTIONS):
-                feature = command.get("feature")
-                if feature in FEATURE_TITLES:
-                    queued.append(_RunRow(
-                        FEATURE_TITLES[feature], _plugin_page(feature), True,
-                        "等待桌面分身接收", plugin=True,
-                    ))
-
-        client = get_sidecar_client()
-        active = client.active_feature()
-        remote_active = _remote_plugins(remote_plugins)
-        for key, title in FEATURE_TITLES.items():
-            local = client.feature_snapshot(key)
-            remote_snap = (remote_plugins.get("features") or {}).get(key) or {}
-            for is_remote, snapshot, busy in (
-                (False, local, active == key),
-                (True, remote_snap, key in remote_active),
-            ):
-                status = _plugin_status(snapshot)
-                if busy or _plugin_running(snapshot):
-                    detail = status.get("message") or status.get("reason") or "扩展插件正在运行"
-                    running.append(_RunRow(
-                        title, _plugin_page(key), is_remote, str(detail),
-                        paused=status.get("state") == "paused", plugin=True,
-                        run_id=snapshot.get("log_run_id", ""),
-                    ))
-                if key == "practice":
-                    queued.extend(self._practice_queue(snapshot, is_remote))
-
+        if job and (name := job.get("task")):
+            queued.append(_RunRow(data.task_display_name(name), _task_page(name), True))
         self._refresh_scheduler(running, queued, stop_enabled=bool(
             running or data.waiting_for_login() or local_pending or scheduled
-            or remote is not None or job or pending_feature or clone_flow.busy_in_clone()
-            or any(row.remote and row.plugin for row in queued)
+            or remote is not None or job or clone_flow.busy_in_clone()
         ))
         self._refresh_run_cards(running, queued)
         # An active snapshot takes precedence over a late relay from another feature.
@@ -719,7 +601,7 @@ class OverviewPage(Page):
             source = running[0].title + (" (分身)" if running[0].remote else "")
             if source != self._last_start_source:
                 focus = "pending"
-        if not running and queued and (job or pending_feature or local_pending or remote):
+        if not running and queued and (job or local_pending or remote):
             focus = "pending"
         if focus:
             self._focus_logs(focus)
@@ -728,11 +610,10 @@ class OverviewPage(Page):
 
     def _refresh_scheduler(self, running, queued, *, stop_enabled: bool) -> None:
         self.stop_button.setEnabled(stop_enabled)
-        self.pause_button.setVisible(bool(running and not running[0].plugin))
-        if running and not running[0].plugin:
+        self.pause_button.setVisible(bool(running))
+        if running:
             self.pause_button.set_label("继续" if running[0].paused else "暂停")
             self.pause_button.set_icon_name("play" if running[0].paused else "pause")
-        if running:
             row = running[0]
             state = "已暂停" if row.paused else "桌面分身运行中" if row.remote else "运行中"
             set_pill(self.sched_pill, state, "warn" if row.paused else "run")
@@ -782,4 +663,4 @@ class OverviewPage(Page):
                 if row.detail:
                     label = f"{label} · {row.detail}"
                 icon_state = "off" if is_queue else "skip" if row.paused else "run"
-                self._add_run_row(rows, row, label, icon_state, "打开" if row.plugin else "设置")
+                self._add_run_row(rows, row, label, icon_state, "设置")

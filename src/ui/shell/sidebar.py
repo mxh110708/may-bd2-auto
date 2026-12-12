@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import (
@@ -48,7 +48,7 @@ THEME_LABELS = {"light": "淡紫", "dark": "深色"}
 # Layer-1 orthogonal workspaces: icons never overlap with Layer-2 leaves.
 RAIL_SPECS = (
     ("tasks", "任务", "gamepad-2", "自动化任务与玩法"),
-    ("system", "系统", "sliders-horizontal", "设置、插件与更新"),
+    ("system", "系统", "sliders-horizontal", "常规设置与版本更新"),
 )
 RAIL_DEFAULT_PAGE = {
     "tasks": "home",
@@ -485,7 +485,6 @@ class Sidebar(QWidget):
         ("guide", "使用说明", "book-open"),
         ("problem", "问题反馈", "message-circle-warning"),
         ("clone", "桌面分身", "monitor"),
-        ("plugins", "扩展插件", "plug"),
         ("settings", "常规设置", "settings"),
         ("about", "版本与更新", "refresh-cw"),
     )
@@ -498,7 +497,6 @@ class Sidebar(QWidget):
 
         self._root_layout = hbox(self, (0, 0, 0, 0), 0)
         self.items: dict[str, NavItem] = {}
-        self._plugin_keys: list[str] = []
         self._selected: str | None = None
         self._active_rail: str = "tasks"
         self._key_to_rail: dict[str, str] = {}
@@ -620,15 +618,6 @@ class Sidebar(QWidget):
             )
         layout.addWidget(special_group)
 
-        plugin_group = _NavGroup("扩展插件", expanded=True, parent=container)
-        self.groups["plugin_tools"] = plugin_group
-        self._empty_plugins_item = NavItem(
-            "_install_plugins", "前往安装插件", "plug", plugin_group.body, muted=True
-        )
-        self._empty_plugins_item.clicked.connect(lambda *_a: self.navigate.emit("plugins"))
-        plugin_group.add_item(self._empty_plugins_item)
-        layout.addWidget(plugin_group)
-
         layout.addStretch(1)
         self._rail_pages["tasks"] = container
         self.tree_stack.addWidget(container)
@@ -639,11 +628,10 @@ class Sidebar(QWidget):
         container.setStyleSheet("background: transparent;")
         layout = vbox(container, (0, 0, 2, 0), 2)
 
-        config_group = _NavGroup("设置与扩展", expanded=True, parent=container)
+        config_group = _NavGroup("设置", expanded=True, parent=container)
         self.groups["sys_config"] = config_group
         for key, label, icon_name in (
             ("settings", "常规设置", "settings"),
-            ("plugins", "扩展插件", "plug"),
             ("about", "版本与更新", "refresh-cw"),
         ):
             config_group.add_item(
@@ -720,41 +708,6 @@ class Sidebar(QWidget):
     def _switch_theme(self, mode: str) -> None:
         motion.switch_theme(mode, self.theme_switch.button(mode))
         self.theme_switch.set_value(self._theme_now())
-
-    def sync_plugin_items(self, features: Sequence[tuple[str, str, str]]) -> None:
-        static_keys = self.items.keys() - set(self._plugin_keys)
-        wanted: dict[str, tuple[str, str]] = {}
-        for key, label, icon_name in features:
-            if key not in static_keys:
-                wanted.setdefault(key, (label, icon_name))
-
-        plugin_group = self.groups["plugin_tools"]
-        for key in self._plugin_keys:
-            if key in wanted:
-                continue
-            item = self.items.pop(key)
-            self._key_to_rail.pop(key, None)
-            self._key_to_group.pop(key, None)
-            if self._selected == key:
-                self.select(None)
-            item.hide()
-            plugin_group.body_layout.removeWidget(item)
-            item.deleteLater()
-
-        for index, (key, (label, icon_name)) in enumerate(wanted.items()):
-            item = self.items.get(key)
-            if item is None:
-                new_item = self._register_item(
-                    key, label, icon_name, "tasks", plugin_group, plugin_group.body
-                )
-                plugin_group.body_layout.insertWidget(index, new_item)
-            elif plugin_group.body_layout.indexOf(item) != index:
-                plugin_group.body_layout.removeWidget(item)
-                plugin_group.body_layout.insertWidget(index, item)
-
-        self._plugin_keys = list(wanted)
-        self._empty_plugins_item.setVisible(not self._plugin_keys)
-        self.update()
 
     def _paint_logo(self, widget: QWidget) -> None:
         painter = QPainter(widget)
@@ -833,16 +786,6 @@ class Sidebar(QWidget):
         self.footer.refresh()
 
     def _refresh_badges(self) -> None:
-        from src.utils import sidecar_client
-
-        plugin_busy_any = False
-        for key in ("soul", "lastnight", "fishing", "territory", "territorydefense"):
-            busy = sidecar_client.is_feature_busy(key) or clone_flow.remote_sidecar_busy(key)
-            if busy:
-                plugin_busy_any = True
-            if key in self.items:
-                self.items[key].set_badge("", "run" if busy else "")
-
         report, current = clone_flow.active_run()
 
         def _task_running(name: str, class_name: str = "") -> bool:
@@ -940,9 +883,8 @@ class Sidebar(QWidget):
         self.groups["daily_tasks"].set_running(daily_group_busy)
         self.groups["weekly_tasks"].set_running(weekly_group_busy)
         self.groups["special_tools"].set_running(special_busy_any)
-        self.groups["plugin_tools"].set_running(plugin_busy_any)
         self.rail_buttons["tasks"].set_running(
-            daily_group_busy or weekly_group_busy or special_busy_any or plugin_busy_any
+            daily_group_busy or weekly_group_busy or special_busy_any
         )
 
     _map_badge: tuple[str, str] | None = None
