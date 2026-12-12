@@ -98,6 +98,29 @@ class OcrOverrideTest(unittest.TestCase):
 
         return mock.patch.object(BaseTask, "ocr", fake, create=True)
 
+    def test_story_home_retry_logs_the_probe_not_the_button(self):
+        from src.tasks import BaseBD2Task as base
+        from src.tasks.MainStoryTask import MainStoryTask
+
+        task = object.__new__(MainStoryTask)
+        task._status_set = mock.Mock()
+        task._home_p95_threshold = lambda: 185
+        crop = np.zeros((56, 133, 3), np.uint8)
+
+        def read(frame, name, **kwargs):
+            if name.endswith("左列"):
+                return "我的小屋"
+            return " ".join(box.name for box in task.ocr(frame=crop, name=name))
+
+        task._quick_vision = lambda: SimpleNamespace(ocr_text=read)
+        frame = np.full((1080, 1920, 3), 255, dtype=np.uint8)
+        with (
+            self._ocr([[], [_box(40, 40, 30, 16, "抽抽乐")]]),
+            mock.patch.object(base.logger, "info") as log,
+        ):
+            self.assertTrue(task._home_confirmation_ok(frame, "推剧情"))
+        log.assert_called_once_with("OCR 推剧情 主页确认 x1：首次未识别，补边放大 1 倍后识别成功")
+
     def test_a_box_that_reads_is_read_once(self):
         with self._ocr([[_box(1, 2, 3, 4)]]):
             boxes = self.task.ocr(frame=np.zeros((56, 133, 3), np.uint8), name="t")

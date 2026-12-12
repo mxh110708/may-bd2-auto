@@ -11,7 +11,7 @@ from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.map_trade.vision import Vision
-from src.utils import task_vision
+from src.utils import ocr_size, task_vision
 from src.utils.calibration import FHD_1080
 from src.utils.home_confirmation import (
     HOME_DIMMED_P95_THRESHOLD_DEFAULT,
@@ -20,15 +20,20 @@ from src.utils.home_confirmation import (
     HOME_LEFT_COLUMN_REQUIRED_HITS,
     home_confirmation_passes,
     home_gacha_ocr_with_fallback,
-    home_left_column_hits,
     home_left_column_brightness,
+    home_left_column_hits,
 )
 from src.utils.image_utils import to_gray
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.press_next import Next, press_next
-from src.utils.wait_limits import LOADING_MAX_SECONDS, STUCK_SECONDS, is_loading_dark, load_wait, scene_at_press
-from src.utils import ocr_size
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import (
+    LOADING_MAX_SECONDS,
+    STUCK_SECONDS,
+    is_loading_dark,
+    load_wait,
+    scene_at_press,
+)
 
 REFERENCE_WIDTH = FHD_1080.width
 
@@ -134,7 +139,9 @@ class TaskVisionMixin:
         """
 
         def loading(frame) -> bool:
-            return is_loading_dark(frame) or self._passes(self._match(frame, LOADING_TEMPLATE), LOADING_TEMPLATE)
+            return is_loading_dark(frame) or self._passes(
+                self._match(frame, LOADING_TEMPLATE), LOADING_TEMPLATE
+            )
 
         outcome = press_next(
             name,
@@ -169,7 +176,7 @@ class TaskVisionMixin:
         return wait_goal()
 
     def _home_confirmation_ok(self, frame, name: str) -> bool:
-        return self._home_confirmation_signals(frame, f"{name} 抽抽乐")[0]
+        return self._home_confirmation_signals(frame, f"{name} 主页确认")[0]
 
     def _home_confirmation_signals(
         self,
@@ -398,7 +405,11 @@ class TaskVisionMixin:
         # Going home passes a loading screen (leaving a page or a field): a
         # full home wait is a load wait (Leo 2026-10-15 「你单纯等载入怎么可以
         # 改成只等10秒」).  A shorter one is a quick look and stays as given.
-        wait = load_wait(monotonic(), timeout, before=scene_at_press(self)) if timeout >= STUCK_SECONDS else None
+        wait = (
+            load_wait(monotonic(), timeout, before=scene_at_press(self))
+            if timeout >= STUCK_SECONDS
+            else None
+        )
         end_at = monotonic() + max(0.0, timeout)
         last_left_hits = 0
         last_p95 = 0.0
@@ -416,7 +427,7 @@ class TaskVisionMixin:
                 last_left_hits,
                 last_p95,
                 last_gacha_text,
-            ) = self._home_confirmation_signals(frame, f"{name} 抽抽乐")
+            ) = self._home_confirmation_signals(frame, f"{name} 主页确认")
             self.info_set(
                 f"{name} 左列关键词",
                 f"{last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}",
@@ -425,7 +436,7 @@ class TaskVisionMixin:
                 f"{name} 亮度p95",
                 f"{last_p95:.0f}/{self._home_p95_threshold():.0f}",
             )
-            self.info_set(f"{name} 抽抽乐 OCR", last_gacha_text or "-")
+            self.info_set(f"{name} 主页确认 OCR", last_gacha_text or "-")
             if confirmed:
                 return True
             self.clear_temporary_home_announcement_if_needed(
@@ -444,7 +455,7 @@ class TaskVisionMixin:
             self.sleep(interval)
 
         self.log_info(
-            f"{name}：未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），"
+            f"{name}：未确认主页（左侧按钮、画面亮度与主页入口文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}/{self._home_p95_threshold():.0f}, "
             f"ocr={last_gacha_text or '-'}。"

@@ -53,7 +53,9 @@ class PicturesTest(unittest.TestCase):
         ):
             frame = frame_with(name, (1450, 0))
             frame[170:, :] = 230  # the bright map goes on below
-            self.assertLess(screen.skip_icon(frame)[0], screen.SKIP_MIN, name)  # the old cue alone missed it
+            self.assertLess(
+                screen.skip_icon(frame)[0], screen.SKIP_MIN, name
+            )  # the old cue alone missed it
             reading = screen.read_pictures(frame)
             self.assertIsNotNone(reading, name)
             self.assertEqual(Kind.SKIP, reading.kind, name)
@@ -62,7 +64,11 @@ class PicturesTest(unittest.TestCase):
             self.assertLess(abs(y - 60), 15, name)
 
     def test_caps_letters_are_not_seen_without_the_row(self):
-        for frame in (frame_with("field_top_020.jpg", (1450, 0)), BLACK, np.full((1080, 1920, 3), 235, np.uint8)):
+        for frame in (
+            frame_with("field_top_020.jpg", (1450, 0)),
+            BLACK,
+            np.full((1080, 1920, 3), 235, np.uint8),
+        ):
             self.assertLess(screen.skip_keys(frame)[0], screen.SKIP_KEYS_MIN)
 
     def test_f1_or_f3_read_when_f2_is_lost(self):
@@ -73,14 +79,19 @@ class PicturesTest(unittest.TestCase):
             self.assertLess(abs(reading.point[0] - 1640), 15, cap)
 
     def test_skip_dialog_tall_and_short(self):
-        for name, confirm_y in (("skip_dialog_tall_046.jpg", 780), ("skip_dialog_short_262.jpg", 628)):
+        for name, confirm_y in (
+            ("skip_dialog_tall_046.jpg", 780),
+            ("skip_dialog_short_262.jpg", 628),
+        ):
             reading = screen.read_pictures(frame_with(name, (700, 560)))
             self.assertEqual(Kind.SKIP_DIALOG, reading.kind, name)
             self.assertLess(abs(reading.point[1] - confirm_y), 15, name)
             self.assertLess(abs(reading.point[0] - 1045), 15, name)
 
     def test_battle_pill_but_not_the_result_pill(self):
-        self.assertEqual(Kind.BATTLE, screen.read_pictures(frame_with("battle_pill_268.jpg", (1550, 930))).kind)
+        self.assertEqual(
+            Kind.BATTLE, screen.read_pictures(frame_with("battle_pill_268.jpg", (1550, 930))).kind
+        )
         self.assertIsNone(screen.read_pictures(frame_with("result_pill_289.jpg", (1550, 930))))
 
     def test_field_tells_nothing_by_pictures_alone(self):
@@ -164,7 +175,9 @@ class PromptTest(unittest.TestCase):
         self.assertNotIn("审问", "".join(code))
 
     def test_the_banner_alone_is_no_prompt(self):
-        self.assertNotEqual(Kind.PROMPT, screen.read(BLACK, [box("已完成自动移动。", 870, 230)]).kind)
+        self.assertNotEqual(
+            Kind.PROMPT, screen.read(BLACK, [box("已完成自动移动。", 870, 230)]).kind
+        )
 
     def test_hud_f_button_is_no_prompt(self):
         boxes = [box("F", 1400, 930, 18, 24), box("SPACE", 1660, 960)]
@@ -202,7 +215,12 @@ class DifficultySwitchTest(unittest.TestCase):
         self.assertEqual(Kind.BOOK, screen.read(live("book_live.jpg"), boxes).kind)
 
     def test_book_all_done_only_with_three_done_and_nothing_next(self):
-        done = [box("普通", 900, 410), box("完成", 900, 440), box("困难", 900, 500), box("完成", 900, 530)]
+        done = [
+            box("普通", 900, 410),
+            box("完成", 900, 440),
+            box("困难", 900, 500),
+            box("完成", 900, 530),
+        ]
         frame = live("book_live.jpg")
         next_up = screen.read(frame, [*done, box("超困难", 900, 590), box("可进行", 900, 620)])
         self.assertNotEqual(screen.ALL_DONE, next_up.why)
@@ -210,7 +228,9 @@ class DifficultySwitchTest(unittest.TestCase):
         self.assertEqual(screen.ALL_DONE, finished.why)
 
     def test_book_short_of_three_goes_on(self):
-        self.assertNotEqual(screen.ALL_DONE, screen.read(live("book_live.jpg"), [box("完成", 900, 440)]).why)
+        self.assertNotEqual(
+            screen.ALL_DONE, screen.read(live("book_live.jpg"), [box("完成", 900, 440)]).why
+        )
 
     def test_shelf_presses_the_playing_cartridge_by_picture(self):
         reading = screen.read(live("shelf_live.jpg"), [])
@@ -227,7 +247,9 @@ class DifficultySwitchTest(unittest.TestCase):
         self.assertLess(abs(y - 270), 15)
 
     def test_shelf_title_as_read_live(self):
-        self.assertEqual(Kind.SHELF, screen.read(BLACK, [box("游戏卡带收藏集？", 240, 35, 210, 30)]).kind)
+        self.assertEqual(
+            Kind.SHELF, screen.read(BLACK, [box("游戏卡带收藏集？", 240, 35, 210, 30)]).kind
+        )
 
     def test_shelf_by_text_with_the_playing_label_read(self):
         boxes = [box("游戏卡带收藏集", 240, 35, 210, 30), box("游戏中", 800, 285, 60, 28)]
@@ -264,24 +286,38 @@ class DialogTest(unittest.TestCase):
     def test_band_by_text_alone(self):
         frame = live("dialog_live.jpg")
         frame[985:1020, 930:990] = 0  # no chevron yet: the line is still typing
-        boxes = [box("威廉明娜", 900, 855, 120, 30), box("就算这个判断的结果，是背叛了自己的信念", 570, 900, 780, 32)]
+        boxes = [
+            box("威廉明娜", 900, 855, 120, 30),
+            box("就算这个判断的结果，是背叛了自己的信念", 570, 900, 780, 32),
+        ]
         self.assertEqual(Kind.DIALOG, screen.read(frame, boxes).kind)
 
     def test_bubble_by_text_on_cream(self):
         frame = live("bubble_live.jpg")
         frame[432:462, 1276:1306] = (225, 232, 238)  # no chevron yet
-        boxes = [box("莎赫拉查德", 745, 322, 120, 28), box("…没办法，我没办法确认内部的状态。", 745, 358, 390, 30)]
+        boxes = [
+            box("莎赫拉查德", 745, 322, 120, 28),
+            box("…没办法，我没办法确认内部的状态。", 745, 358, 390, 30),
+        ]
         self.assertEqual(Kind.DIALOG, screen.read(frame, boxes).kind)
 
     def test_name_and_line_on_a_field_are_no_dialog(self):
-        boxes = [box("莎赫拉查德", 745, 322, 120, 28), box("…没办法，我没办法确认内部的状态。", 745, 358, 390, 30)]
+        boxes = [
+            box("莎赫拉查德", 745, 322, 120, 28),
+            box("…没办法，我没办法确认内部的状态。", 745, 358, 390, 30),
+        ]
         self.assertNotEqual(Kind.DIALOG, screen.read(live("prompt_live.jpg"), boxes).kind)
 
     def test_presses_and_their_second_ways(self):
-        self.assertEqual((("key", story.ENTER), ("key", story.SPACE), ("click",)), story.LADDERS[Kind.DIALOG])
+        self.assertEqual(
+            (("key", story.ENTER), ("key", story.SPACE), ("click",)), story.LADDERS[Kind.DIALOG]
+        )
 
     def test_other_keeps_its_ladder(self):
-        self.assertEqual((("key", story.ENTER), ("key", story.ENTER), ("key", story.SPACE)), story.LADDERS[Kind.OTHER])
+        self.assertEqual(
+            (("key", story.ENTER), ("key", story.ENTER), ("key", story.SPACE)),
+            story.LADDERS[Kind.OTHER],
+        )
 
 
 class SimplifiedQuickTest(unittest.TestCase):
@@ -297,7 +333,11 @@ class SimplifiedQuickTest(unittest.TestCase):
             self.assertEqual(Kind.LIST_AUTO, screen.read(BLACK, boxes).kind, word)
 
     def test_ask_goes_on(self):
-        boxes = [box("进行快速探索", 900, 290, 120, 26), box("立刻前往", 1000, 410, 100, 28), box("取消", 790, 410, 60, 28)]
+        boxes = [
+            box("进行快速探索", 900, 290, 120, 26),
+            box("立刻前往", 1000, 410, 100, 28),
+            box("取消", 790, 410, 60, 28),
+        ]
         reading = screen.read(live("quick_ask_cn_live.jpg"), boxes)
         self.assertEqual(Kind.QUICK_ASK, reading.kind)
         self.assertEqual((1050, 424), reading.point)
@@ -397,7 +437,8 @@ class WalkStuckTest(unittest.TestCase):
 class RemedyGapTest(unittest.TestCase):
     def test_first_press_at_once_then_longer(self):
         self.assertEqual(
-            [0.0, 3.0, 5.0, 8.0, 8.0], [story.remedy_gap(Kind.QUICK, presses) for presses in range(5)]
+            [0.0, 3.0, 5.0, 8.0, 8.0],
+            [story.remedy_gap(Kind.QUICK, presses) for presses in range(5)],
         )
 
     def test_dialog_never_waits(self):
@@ -406,12 +447,25 @@ class RemedyGapTest(unittest.TestCase):
 
 class PlayerStepTest(unittest.TestCase):
     def test_quest_line_without_its_mark_and_the_pill(self):
-        boxes = [box("主线", 1640, 130), box("E", 1553, 155, 20, 22), box("依序拉动魔法装置", 1580, 160, 220, 26),
-                 box("进行快速探索", 1650, 195)]
+        boxes = [
+            box("主线", 1640, 130),
+            box("E", 1553, 155, 20, 22),
+            box("依序拉动魔法装置", 1580, 160, 220, 26),
+            box("进行快速探索", 1650, 195),
+        ]
         self.assertEqual("依序拉动魔法装置", screen.quest_text(boxes))
 
     def test_waits_on_the_same_quest(self):
-        for kind in (Kind.GUIDE, Kind.QUICK, Kind.MANUAL, Kind.PROMPT, Kind.WALKING, Kind.OTHER, Kind.LOADING, Kind.EXIT_MENU):
+        for kind in (
+            Kind.GUIDE,
+            Kind.QUICK,
+            Kind.MANUAL,
+            Kind.PROMPT,
+            Kind.WALKING,
+            Kind.OTHER,
+            Kind.LOADING,
+            Kind.EXIT_MENU,
+        ):
             self.assertFalse(story.player_step_over(kind, "拉动魔法装置", "拉动魔法装置"), kind)
 
     def test_an_unread_line_is_no_change(self):
@@ -420,7 +474,11 @@ class PlayerStepTest(unittest.TestCase):
 
     def test_done_when_another_quest_is_read_twice(self):
         self.assertFalse(story.player_step_over(Kind.GUIDE, "继续追踪黑魔法师", "拉动魔法装置"))
-        self.assertTrue(story.player_step_over(Kind.GUIDE, "继续追踪黑魔法师", "拉动魔法装置", "继续追踪黑魔法师"))
+        self.assertTrue(
+            story.player_step_over(
+                Kind.GUIDE, "继续追踪黑魔法师", "拉动魔法装置", "继续追踪黑魔法师"
+            )
+        )
 
     def test_the_banner_never_ends_it(self):
         self.assertFalse(story.player_step_over(Kind.MANUAL, "别的", "拉动魔法装置", "别的"))
@@ -432,7 +490,15 @@ class PlayerStepTest(unittest.TestCase):
         self.assertIn(Kind.MANUAL, story.WAITS)
 
     def test_done_when_a_story_battle_or_list_shows(self):
-        for kind in (Kind.SKIP, Kind.SKIP_DIALOG, Kind.DIALOG, Kind.BATTLE, Kind.RESULT, Kind.LIST_AUTO, Kind.LIST_BATTLE):
+        for kind in (
+            Kind.SKIP,
+            Kind.SKIP_DIALOG,
+            Kind.DIALOG,
+            Kind.BATTLE,
+            Kind.RESULT,
+            Kind.LIST_AUTO,
+            Kind.LIST_BATTLE,
+        ):
             self.assertTrue(story.player_step_over(kind, "", "拉动魔法装置"), kind)
 
 
@@ -452,20 +518,27 @@ class BorrowTest(unittest.TestCase):
     def test_press_then_the_front_goes_back(self):
         state, front, set_front = self.desk(self.BROWSER)
         seen = []
-        result = borrow.borrow_foreground(self.GAME, lambda: seen.append(front()), front, set_front, lambda s: None)
+        result = borrow.borrow_foreground(
+            self.GAME, lambda: seen.append(front()), front, set_front, lambda s: None
+        )
         self.assertEqual((True, True), result)
         self.assertEqual([self.GAME], seen)
         self.assertEqual(self.BROWSER, state["front"])
 
     def test_game_already_in_front_is_left_alone(self):
         state, front, set_front = self.desk(self.GAME)
-        self.assertEqual((True, True), borrow.borrow_foreground(self.GAME, lambda: None, front, set_front, lambda s: None))
+        self.assertEqual(
+            (True, True),
+            borrow.borrow_foreground(self.GAME, lambda: None, front, set_front, lambda s: None),
+        )
         self.assertEqual([], state["calls"])
 
     def test_no_press_when_the_game_never_comes_to_the_front(self):
         state, front, set_front = self.desk(self.BROWSER, refuse=(self.GAME,))
         pressed = []
-        result = borrow.borrow_foreground(self.GAME, lambda: pressed.append(1), front, set_front, lambda s: None)
+        result = borrow.borrow_foreground(
+            self.GAME, lambda: pressed.append(1), front, set_front, lambda s: None
+        )
         self.assertEqual((False, True), result)
         self.assertEqual([], pressed)
 
@@ -495,7 +568,14 @@ class BorrowTest(unittest.TestCase):
     def test_the_front_window_is_pinned_for_the_press_only(self):
         state, front, set_front = self.desk(self.BROWSER)
         log = []
-        borrow.borrow_foreground(self.GAME, lambda: log.append("press"), front, set_front, lambda s: None, self.pinned(log))
+        borrow.borrow_foreground(
+            self.GAME,
+            lambda: log.append("press"),
+            front,
+            set_front,
+            lambda s: None,
+            self.pinned(log),
+        )
         self.assertEqual([("pin", self.BROWSER), "press", ("unpin", self.BROWSER)], log)
 
     def test_unpinned_even_if_the_press_fails(self):
@@ -506,28 +586,40 @@ class BorrowTest(unittest.TestCase):
             raise RuntimeError
 
         with self.assertRaises(RuntimeError):
-            borrow.borrow_foreground(self.GAME, boom, front, set_front, lambda s: None, self.pinned(log))
+            borrow.borrow_foreground(
+                self.GAME, boom, front, set_front, lambda s: None, self.pinned(log)
+            )
         self.assertEqual(("unpin", self.BROWSER), log[-1])
 
     def test_unpinned_when_the_game_never_comes(self):
         state, front, set_front = self.desk(self.BROWSER, refuse=(self.GAME,))
         log = []
-        borrow.borrow_foreground(self.GAME, lambda: None, front, set_front, lambda s: None, self.pinned(log))
+        borrow.borrow_foreground(
+            self.GAME, lambda: None, front, set_front, lambda s: None, self.pinned(log)
+        )
         self.assertEqual([("pin", self.BROWSER), ("unpin", self.BROWSER)], log)
 
     def test_nothing_pinned_with_the_game_in_front(self):
         state, front, set_front = self.desk(self.GAME)
         log = []
-        borrow.borrow_foreground(self.GAME, lambda: None, front, set_front, lambda s: None, self.pinned(log))
+        borrow.borrow_foreground(
+            self.GAME, lambda: None, front, set_front, lambda s: None, self.pinned(log)
+        )
         self.assertEqual([], log)
 
     def test_a_window_already_on_top_is_left_on_top(self):
-        with mock.patch("win32gui.GetWindowLong", return_value=0x8), mock.patch("win32gui.SetWindowPos") as moved:
+        with (
+            mock.patch("win32gui.GetWindowLong", return_value=0x8),
+            mock.patch("win32gui.SetWindowPos") as moved,
+        ):
             borrow.pin_on_top(5)()
         moved.assert_not_called()
 
     def test_pin_and_unpin_a_normal_window(self):
-        with mock.patch("win32gui.GetWindowLong", return_value=0), mock.patch("win32gui.SetWindowPos") as moved:
+        with (
+            mock.patch("win32gui.GetWindowLong", return_value=0),
+            mock.patch("win32gui.SetWindowPos") as moved,
+        ):
             borrow.pin_on_top(5)()
         self.assertEqual([-1, -2], [call.args[1] for call in moved.call_args_list])
 
@@ -578,17 +670,26 @@ class WaitPressesNothingTest(unittest.TestCase):
             return screen.Reading(kinds_after_banner[at % len(kinds_after_banner)], (100, 100), "")
 
         for name, value in {
-            "capture_frame": frame, "sleep": sleep, "_reference_boxes": lambda *a: boxes, "info_set": lambda *a: None,
-            "log_info": lambda *a, **k: None, "log_warning": lambda *a, **k: None, "_test_shot": lambda *a: None,
-            "_home_confirmation_ok": lambda *a: False, "pause": lambda: pressed.append("pause"),
+            "capture_frame": frame,
+            "sleep": sleep,
+            "_reference_boxes": lambda *a: boxes,
+            "info_set": lambda *a: None,
+            "log_info": lambda *a, **k: None,
+            "log_warning": lambda *a, **k: None,
+            "_test_shot": lambda *a: None,
+            "_home_confirmation_ok": lambda *a: False,
+            "pause": lambda: pressed.append("pause"),
             "tap_key": lambda key, *a: pressed.append(key) or True,
             "_key": lambda code, label: pressed.append(label) or True,
             "_click_reference": lambda *a, **k: pressed.append("click"),
         }.items():
             setattr(task, name, value)
-        with mock.patch.object(screen, "read_pictures", return_value=None), mock.patch.object(screen, "read", read), \
-                mock.patch.object(story.time, "monotonic", lambda: clock["t"]), \
-                mock.patch.object(screen, "moved", return_value=False):
+        with (
+            mock.patch.object(screen, "read_pictures", return_value=None),
+            mock.patch.object(screen, "read", read),
+            mock.patch.object(story.time, "monotonic", lambda: clock["t"]),
+            mock.patch.object(screen, "moved", return_value=False),
+        ):
             with self.assertRaises(Stop):
                 task.run_state()
         return pressed, clock["t"]
@@ -651,7 +752,9 @@ class WaitPressesNothingTest(unittest.TestCase):
 class StartTest(unittest.TestCase):
     def test_start_does_not_raise_the_game(self):
         self.assertTrue(story.MainStoryTask.stays_behind)
-        source = (Path(__file__).resolve().parents[1] / "src/ui/shell/actions.py").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "src/ui/shell/actions.py").read_text(
+            encoding="utf-8"
+        )
         self.assertEqual(source.count("bring_game_to_front()") - 1, source.count('"stays_behind"'))
 
 
@@ -663,7 +766,9 @@ class ArrivedTest(unittest.TestCase):
 
     def test_the_third_e_after_the_banner_hands_over(self):
         watch = story.ArrivedWatch()
-        self.assertEqual([False, False, True], [self.press_after_banner(watch, "解除魔力屏障") for _ in range(3)])
+        self.assertEqual(
+            [False, False, True], [self.press_after_banner(watch, "解除魔力屏障") for _ in range(3)]
+        )
 
     def test_six_plain_e_on_one_quest_hand_over(self):
         watch = story.ArrivedWatch()
@@ -736,13 +841,20 @@ class EscTest(unittest.TestCase):
         self.assertEqual((("key", story.ESC), ("key", story.ESC)), story.LADDERS[Kind.EXIT_MENU])
 
     def test_talent_menu_gets_esc_only(self):
-        boxes = [box("天赋技能", 105, 690, 110, 26), box("偷窃", 190, 920, 60, 26), box("对话", 980, 395, 50, 24)]
+        boxes = [
+            box("天赋技能", 105, 690, 110, 26),
+            box("偷窃", 190, 920, 60, 26),
+            box("对话", 980, 395, 50, 24),
+        ]
         reading = screen.read(live("talent_menu_live.jpg"), boxes)
         self.assertEqual(Kind.EXIT_MENU, reading.kind)
         self.assertNotIn(("key", story.ENTER), story.LADDERS[reading.kind])
 
     def test_talent_words_in_a_story_line_are_no_menu(self):
-        self.assertNotEqual(Kind.EXIT_MENU, screen.read(BLACK, [box("使用旅行者的天赋技能", 700, 200, 300, 28)]).kind)
+        self.assertNotEqual(
+            Kind.EXIT_MENU,
+            screen.read(BLACK, [box("使用旅行者的天赋技能", 700, 200, 300, 28)]).kind,
+        )
 
     def test_leaving_words_hold_enter(self):
         self.assertTrue(story.spend_words_on([box("退出游戏", 900, 500)]))
@@ -752,8 +864,12 @@ class ManualStepTest(unittest.TestCase):
     BANNER = box("无法自动进行的探索。", 850, 240, 300, 28)
 
     def test_banner_on_the_field_is_the_players_step(self):
-        self.assertEqual(Kind.MANUAL, screen.read(BLACK, [box("主线", 1640, 130), self.BANNER]).kind)
-        self.assertEqual(Kind.MANUAL, screen.read(BLACK, [box("无法自动进行的探索。", 850, 240, 300, 28)]).kind)
+        self.assertEqual(
+            Kind.MANUAL, screen.read(BLACK, [box("主线", 1640, 130), self.BANNER]).kind
+        )
+        self.assertEqual(
+            Kind.MANUAL, screen.read(BLACK, [box("无法自动进行的探索。", 850, 240, 300, 28)]).kind
+        )
 
     def test_quick_still_comes_first(self):
         boxes = [box("进行快速探索", 1650, 195), self.BANNER]
@@ -762,7 +878,9 @@ class ManualStepTest(unittest.TestCase):
     def test_no_quick_test_run_stops_there_too(self):
         boxes = [box("进行快速探索", 1650, 195), self.BANNER]
         with mock.patch.dict(os.environ, {story.NO_QUICK_ENV: "1"}):
-            self.assertEqual(Kind.MANUAL, story.without_quick(screen.read(BLACK, boxes), boxes).kind)
+            self.assertEqual(
+                Kind.MANUAL, story.without_quick(screen.read(BLACK, boxes), boxes).kind
+            )
 
     def test_it_is_never_pressed(self):
         self.assertNotIn(Kind.MANUAL, story.LADDERS)
@@ -771,7 +889,9 @@ class ManualStepTest(unittest.TestCase):
 class BattleWaitTest(unittest.TestCase):
     def test_turn_one_by_picture_or_text(self):
         self.assertTrue(screen.turn_one(frame_with("turn1_corner_live.jpg", (1550, 930)), []))
-        self.assertTrue(screen.turn_one(BLACK, [box("TURN.1", 1620, 970), box("BATTLE", 1740, 970)]))
+        self.assertTrue(
+            screen.turn_one(BLACK, [box("TURN.1", 1620, 970), box("BATTLE", 1740, 970)])
+        )
         self.assertFalse(screen.turn_one(BLACK, [box("TURN.2", 1620, 970)]))
         self.assertFalse(screen.turn_one(BLACK, [box("TURN.12", 1620, 970)]))
 
@@ -781,7 +901,9 @@ class BattleWaitTest(unittest.TestCase):
         self.assertEqual("", screen.sp_text([box("35,460/35,460", 1100, 90)]))
 
     def test_turn_one_alone_is_a_battle(self):
-        self.assertEqual(Kind.BATTLE, screen.read(frame_with("turn1_corner_live.jpg", (1550, 930)), []).kind)
+        self.assertEqual(
+            Kind.BATTLE, screen.read(frame_with("turn1_corner_live.jpg", (1550, 930)), []).kind
+        )
 
     def test_pressed_once_after_ten_seconds(self):
         # Leo 11-30 「过剧情1分钟自动战斗改成10秒」.
@@ -839,10 +961,17 @@ class TextTest(unittest.TestCase):
     def test_quick_first_then_e(self):
         # 「如果有 就优先按这个」: 快速进行任务 before the E guide.
         self.assertEqual(
-            Kind.QUICK, self.kind(box("主线", 1650, 135), box("E", 1620, 165, 20), box("快速进行任务", 1700, 200, 150))
+            Kind.QUICK,
+            self.kind(
+                box("主线", 1650, 135), box("E", 1620, 165, 20), box("快速进行任务", 1700, 200, 150)
+            ),
         )
-        self.assertEqual(Kind.GUIDE, self.kind(box("主线", 1650, 135), box("前往赌场入口", 1650, 165, 150)))
-        self.assertEqual(Kind.GUIDE, self.kind(box("E", 1620, 165, 20), box("往赌场入", 1650, 165, 150)))
+        self.assertEqual(
+            Kind.GUIDE, self.kind(box("主线", 1650, 135), box("前往赌场入口", 1650, 165, 150))
+        )
+        self.assertEqual(
+            Kind.GUIDE, self.kind(box("E", 1620, 165, 20), box("往赌场入", 1650, 165, 150))
+        )
 
     def test_skip_dialog_text(self):
         reading = screen.read(BLACK, [box("跳过对话", 900, 300, 150), box("确认", 1020, 770, 50)])
@@ -856,24 +985,43 @@ class TextTest(unittest.TestCase):
         listing = box("前往当前任务", 200, 1035, 130)
         self.assertEqual(Kind.LIST_AUTO, self.kind(listing, box("自动进行", 1680, 1035, 100)))
         self.assertEqual(Kind.LIST_BATTLE, self.kind(listing, box("战斗", 1700, 1035, 50)))
-        self.assertEqual(Kind.REWARD, self.kind(box("REWARD", 900, 330), box("点击画面将回到上一个画面。", 830, 1020, 260)))
+        self.assertEqual(
+            Kind.REWARD,
+            self.kind(box("REWARD", 900, 330), box("点击画面将回到上一个画面。", 830, 1020, 260)),
+        )
 
     def test_battle_result_defeat(self):
-        self.assertEqual(Kind.BATTLE, self.kind(box("自动战斗中", 90, 970), box("SP 3/20 ?", 680, 1090)))
-        self.assertEqual(Kind.BATTLE, self.kind(box("SP 0/20 ?", 680, 1050)))  # by hand: no 自动 words
-        self.assertEqual(Kind.RESULT, self.kind(box("MISSION COMPLETED", 1400, 90), box("离开", 1700, 1040, 50)))
+        self.assertEqual(
+            Kind.BATTLE, self.kind(box("自动战斗中", 90, 970), box("SP 3/20 ?", 680, 1090))
+        )
+        self.assertEqual(
+            Kind.BATTLE, self.kind(box("SP 0/20 ?", 680, 1050))
+        )  # by hand: no 自动 words
+        self.assertEqual(
+            Kind.RESULT, self.kind(box("MISSION COMPLETED", 1400, 90), box("离开", 1700, 1040, 50))
+        )
         self.assertEqual(Kind.DEFEAT, self.kind(box("DEFEAT", 800, 500)))
 
     def test_walking_loading_field_other(self):
         self.assertEqual(Kind.WALKING, self.kind(box("自动移动中：主线任务", 900, 950, 200)))
-        self.assertEqual(Kind.LOADING, self.kind(box("NOW", 1800, 1030), box("LOADING", 1850, 1030)))
+        self.assertEqual(
+            Kind.LOADING, self.kind(box("NOW", 1800, 1030), box("LOADING", 1850, 1030))
+        )
         self.assertEqual(Kind.FIELD, self.kind(box("SPACE", 1730, 1000), box("TAB", 1770, 1085)))
         # Black narration (Leo's frame): Enter, line after line (player 2026-12-04).
-        self.assertEqual(Kind.DIALOG, self.kind(box("黎维塔凭著神乎其技的赌技，接连", 780, 520, 450)))
+        self.assertEqual(
+            Kind.DIALOG, self.kind(box("黎维塔凭著神乎其技的赌技，接连", 780, 520, 450))
+        )
 
 
-NARRATION_TW = (box("黎维塔凭著神乎其技的赌技，接连", 742, 496, 436, 34), box("拿下胜利。", 886, 546, 148, 32))
-NARRATION_CN = (box("本剧情发生在剧情游戏卡8「血之狂想曲」和剧情", 646, 498, 626, 34), box("游戏卡9「铁假面」之间。", 790, 546, 340, 32))
+NARRATION_TW = (
+    box("黎维塔凭著神乎其技的赌技，接连", 742, 496, 436, 34),
+    box("拿下胜利。", 886, 546, 148, 32),
+)
+NARRATION_CN = (
+    box("本剧情发生在剧情游戏卡8「血之狂想曲」和剧情", 646, 498, 626, 34),
+    box("游戏卡9「铁假面」之间。", 790, 546, 340, 32),
+)
 
 
 def narration(name="tw", bright=1.0, chevron=True) -> np.ndarray:
@@ -914,18 +1062,28 @@ class BlackNarrationTest(unittest.TestCase):
     def test_a_dark_dialog_with_buttons_is_no_narration(self):
         # The 重新挑战 dialog over a lost battle (live 2K 2026-11-07, dimmed).
         boxes = [
-            box("重新挑战时·将重置我军和敌军的生命力及阶", 740, 465, 440, 30), box("段，且战斗会重新开始。", 840, 500, 240, 30),
-            box("确定要重新挑战吗？", 860, 536, 200, 30), box("读取角色行动", 900, 602, 130, 28),
-            box("取消", 740, 690, 60, 28), box("从上一回合开始", 900, 690, 140, 28), box("从最初开始", 1120, 690, 110, 28),
+            box("重新挑战时·将重置我军和敌军的生命力及阶", 740, 465, 440, 30),
+            box("段，且战斗会重新开始。", 840, 500, 240, 30),
+            box("确定要重新挑战吗？", 860, 536, 200, 30),
+            box("读取角色行动", 900, 602, 130, 28),
+            box("取消", 740, 690, 60, 28),
+            box("从上一回合开始", 900, 690, 140, 28),
+            box("从最初开始", 1120, 690, 110, 28),
         ]
         self.assertEqual(Kind.OTHER, screen.read(narration(chevron=False), boxes).kind)
-        self.assertEqual(Kind.OTHER, screen.read(narration(chevron=False), [box("取消", 900, 690, 60, 28)]).kind)
+        self.assertEqual(
+            Kind.OTHER, screen.read(narration(chevron=False), [box("取消", 900, 690, 60, 28)]).kind
+        )
 
     def test_loading_and_the_logo_are_no_narration(self):
         dark = narration(chevron=False)
         dark[:] = 0
-        self.assertEqual(Kind.LOADING, screen.read(dark, [box("BROWNDUSII", 817, 490, 280, 60)]).kind)
-        self.assertEqual(Kind.LOADING, screen.read(dark, [box("NOW", 1590, 929), box("LOADING", 1590, 979)]).kind)
+        self.assertEqual(
+            Kind.LOADING, screen.read(dark, [box("BROWNDUSII", 817, 490, 280, 60)]).kind
+        )
+        self.assertEqual(
+            Kind.LOADING, screen.read(dark, [box("NOW", 1590, 929), box("LOADING", 1590, 979)]).kind
+        )
         self.assertIsNone(screen.read_narration(dark, [box("BROWN DUST II", 820, 496, 280, 60)]))
 
     def test_lines_on_a_bright_screen_are_no_narration(self):
@@ -933,7 +1091,9 @@ class BlackNarrationTest(unittest.TestCase):
         self.assertIsNone(screen.read_narration(bright, list(NARRATION_TW)))
 
     def test_lines_off_the_middle_are_no_narration(self):
-        self.assertIsNone(screen.read_narration(narration(chevron=False), [box("背叛之夜", 100, 500, 200, 30)]))
+        self.assertIsNone(
+            screen.read_narration(narration(chevron=False), [box("背叛之夜", 100, 500, 200, 30)])
+        )
 
     def test_a_short_new_line_is_a_new_line(self):
         # 「拿下胜利。」 alone moves the small copy 0.37: no change for moved(…, 1.0).
@@ -948,7 +1108,11 @@ class BlackNarrationTest(unittest.TestCase):
 
     def test_words_on_black_are_no_loading(self):
         self.assertTrue(screen.has_words(list(NARRATION_CN)))
-        self.assertFalse(screen.has_words([box("NOW", 1590, 929), box("LOADING", 1590, 979), box("BROWNDUSII", 817, 490)]))
+        self.assertFalse(
+            screen.has_words(
+                [box("NOW", 1590, 929), box("LOADING", 1590, 979), box("BROWNDUSII", 817, 490)]
+            )
+        )
 
 
 class DarkOtherLoopTest(unittest.TestCase):
@@ -972,10 +1136,17 @@ class DarkOtherLoopTest(unittest.TestCase):
             return dark
 
         for name, value in {
-            "capture_frame": frame, "sleep": sleep, "_reference_boxes": lambda *a: list(boxes), "info_set": lambda *a: None,
-            "log_info": lambda *a, **k: None, "log_warning": lambda *a, **k: None, "_test_shot": lambda *a: None,
-            "_home_confirmation_ok": lambda *a: False, "pause": lambda: pressed.append("pause"),
-            "_call_player": lambda *a: None, "_in_clone": lambda: False,
+            "capture_frame": frame,
+            "sleep": sleep,
+            "_reference_boxes": lambda *a: list(boxes),
+            "info_set": lambda *a: None,
+            "log_info": lambda *a, **k: None,
+            "log_warning": lambda *a, **k: None,
+            "_test_shot": lambda *a: None,
+            "_home_confirmation_ok": lambda *a: False,
+            "pause": lambda: pressed.append("pause"),
+            "_call_player": lambda *a: None,
+            "_in_clone": lambda: False,
             "tap_key": lambda key, *a: pressed.append(key) or True,
             "_key": lambda code, label: pressed.append(label) or True,
             "_click_reference": lambda *a, **k: pressed.append("click"),
@@ -1087,17 +1258,30 @@ class LetterboxTest(unittest.TestCase):
             return screen.Reading(Kind.BATTLE, None, "")
 
         for name, value in {
-            "capture_frame": capture, "sleep": lambda s: None, "_reference_boxes": lambda f, *a: read_sizes.append(f.shape[:2]) or [],
-            "info_set": lambda *a: None, "log_info": lambda *a, **k: None, "log_warning": lambda *a, **k: None,
-            "_test_shot": lambda *a: None, "_home_confirmation_ok": lambda *a: False, "_mouse_quiet": lambda: None,
-            "_call_player": lambda *a: None, "_in_clone": lambda: False,
+            "capture_frame": capture,
+            "sleep": lambda s: None,
+            "_reference_boxes": lambda f, *a: read_sizes.append(f.shape[:2]) or [],
+            "info_set": lambda *a: None,
+            "log_info": lambda *a, **k: None,
+            "log_warning": lambda *a, **k: None,
+            "_test_shot": lambda *a: None,
+            "_home_confirmation_ok": lambda *a: False,
+            "_mouse_quiet": lambda: None,
+            "_call_player": lambda *a: None,
+            "_in_clone": lambda: False,
         }.items():
             setattr(task, name, value)
-        with mock.patch.object(screen, "read_pictures", return_value=None), mock.patch.object(screen, "read", read), \
-                mock.patch.object(screen, "turn_one", return_value=True), mock.patch.object(screen, "sp_text", return_value=""), \
-                mock.patch.object(story.time, "monotonic", lambda: clock["t"]), \
-                mock.patch("src.tasks.task_vision_mixin.TaskVisionMixin._click_reference",
-                           lambda self, x, y, after_sleep=0.0: clicks.append((x, y))):
+        with (
+            mock.patch.object(screen, "read_pictures", return_value=None),
+            mock.patch.object(screen, "read", read),
+            mock.patch.object(screen, "turn_one", return_value=True),
+            mock.patch.object(screen, "sp_text", return_value=""),
+            mock.patch.object(story.time, "monotonic", lambda: clock["t"]),
+            mock.patch(
+                "src.tasks.task_vision_mixin.TaskVisionMixin._click_reference",
+                lambda self, x, y, after_sleep=0.0: clicks.append((x, y)),
+            ),
+        ):
             with self.assertRaises(Stop):
                 task.run_state()
         return clicks, read_sizes
@@ -1110,9 +1294,13 @@ class LetterboxTest(unittest.TestCase):
 
     def test_16x9_and_a_filled_window_are_left_alone(self):
         self.assertIsNone(story.letterbox.content_rect(cv2.imread(str(self.BATTLE))))
-        grey_pad = cv2.copyMakeBorder(cv2.imread(str(self.BATTLE)), 60, 60, 0, 0, cv2.BORDER_CONSTANT, value=(90, 90, 90))
+        grey_pad = cv2.copyMakeBorder(
+            cv2.imread(str(self.BATTLE)), 60, 60, 0, 0, cv2.BORDER_CONSTANT, value=(90, 90, 90)
+        )
         self.assertIsNone(story.letterbox.content_rect(grey_pad))
-        self.assertIsNone(story.letterbox.content_rect(np.zeros((1081, 1920, 3), np.uint8)))  # a seam
+        self.assertIsNone(
+            story.letterbox.content_rect(np.zeros((1081, 1920, 3), np.uint8))
+        )  # a seam
 
     def test_the_old_point_lands_in_the_top_bar(self):
         frame = self.battle_in(top=60)  # 1920x1200, 16:10
@@ -1156,7 +1344,15 @@ class TwoButtonBookTest(unittest.TestCase):
     ESC = box("ESC", 1630, 1020, 38, 24)
 
     def boxes(self, *leave_out):
-        every = [self.TAB, box("苍蓝魔女", 752, 276, 108, 28), self.GO, self.KEYS, self.OTHER, self.STAY, self.ESC]
+        every = [
+            self.TAB,
+            box("苍蓝魔女", 752, 276, 108, 28),
+            self.GO,
+            self.KEYS,
+            self.OTHER,
+            self.STAY,
+            self.ESC,
+        ]
         return [b for b in every if b not in leave_out]
 
     def test_player_frame_is_the_book_not_the_field(self):
@@ -1187,7 +1383,9 @@ class TwoButtonBookTest(unittest.TestCase):
         self.assertNotEqual(Kind.BOOK, screen.read(BLACK, [self.STAY]).kind)
 
     def test_one_button_book_unchanged(self):
-        reading = screen.read(live("book_live.jpg"), [box("前往游戏卡带收藏集", 1540, 975, 260, 30)])
+        reading = screen.read(
+            live("book_live.jpg"), [box("前往游戏卡带收藏集", 1540, 975, 260, 30)]
+        )
         self.assertEqual(Kind.BOOK, reading.kind)
         self.assertLess(abs(reading.point[1] - 990), 20)
 
@@ -1247,7 +1445,9 @@ class NextCartridgeScreenTest(unittest.TestCase):
         """A cartridge with no difficulty done yet (推测: no icon)."""
         cx, cy = 831 + screen.ICON_FROM_CARTRIDGE[0], STORY_ROW_Y + screen.ICON_FROM_CARTRIDGE[1]
         self.frame[cy - 18 : cy + 18, cx - 18 : cx + 18] = 60
-        self.assertEqual((831, STORY_ROW_Y), screen.next_cartridge(self.frame, (271, STORY_ROW_Y)).point)
+        self.assertEqual(
+            (831, STORY_ROW_Y), screen.next_cartridge(self.frame, (271, STORY_ROW_Y)).point
+        )
 
     def test_all_done_up_to_the_edge_asks_for_a_scroll(self):
         pick = screen.next_cartridge(self.frame, (271, STORY_ROW_Y))
@@ -1263,13 +1463,29 @@ class NextCartridgeScreenTest(unittest.TestCase):
         for words in ("重新进行主线任务", "重新进行主线任务！"):
             self.assertTrue(screen.replay_quest([box(words, 1580, 152, 160, 26)]), words)
         self.assertFalse(screen.replay_quest([box("开始超困难难度", 1580, 152, 160, 26)]))
-        self.assertFalse(screen.replay_quest([box("重新进行主线任务", 300, 600, 160, 26)]))  # not the quest line
+        self.assertFalse(
+            screen.replay_quest([box("重新进行主线任务", 300, 600, 160, 26)])
+        )  # not the quest line
+
+
+class StoryHomeRecognitionTest(unittest.TestCase):
+    def test_home_probe_uses_story_context_without_naming_another_task(self):
+        task = object.__new__(story.MainStoryTask)
+        vision = mock.Mock()
+        vision.ocr_text.side_effect = ["我的小屋", "抽抽乐"]
+        task._quick_vision = lambda: vision
+        task._status_set = mock.Mock()
+        task._home_p95_threshold = lambda: 185
+        frame = np.full((1080, 1920, 3), 255, dtype=np.uint8)
+        self.assertTrue(task._home_confirmation_ok(frame, story.LABEL))
+        names = [call.args[1] for call in vision.ocr_text.call_args_list]
+        self.assertEqual(names, ["推剧情 主页确认 左列", "推剧情 主页确认 x1"])
 
 
 class NextCartridgeLoopTest(unittest.TestCase):
     """The state with the two #119 choices, screen after screen."""
 
-    def run_on(self, looks, next_on=True, stay_on=False):
+    def run_on(self, looks, next_on=True, stay_on=False, home_ok=True):
         """``looks``: (frame, Reading, boxes) per look; returns (presses, logs, ended)."""
         task = story.MainStoryTask.__new__(story.MainStoryTask)
         clock = {"t": 0.0}
@@ -1284,19 +1500,30 @@ class NextCartridgeLoopTest(unittest.TestCase):
             return looks[seen["n"] - 1][0]
 
         for name, value in {
-            "capture_frame": capture, "sleep": lambda s: None,
-            "_reference_boxes": lambda *a: looks[seen["n"] - 1][2], "info_set": lambda *a: None,
-            "log_info": lambda message, **k: logs.append(message), "log_warning": lambda *a, **k: None,
-            "_test_shot": lambda *a: None, "_home_confirmation_ok": lambda *a: False, "_mouse_quiet": lambda: None,
-            "_call_player": lambda *a: None, "_in_clone": lambda: False,
-            "tap_key": lambda key, *a: pressed.append(key) or True,
+            "capture_frame": capture,
+            "sleep": lambda s: None,
+            "_reference_boxes": lambda *a: looks[seen["n"] - 1][2],
+            "info_set": lambda *a: None,
+            "log_info": lambda message, **k: logs.append(message),
+            "log_warning": lambda message, **k: logs.append(message),
+            "_test_shot": lambda *a: None,
+            "_home_confirmation_ok": lambda *a: False,
+            "_mouse_quiet": lambda: None,
+            "_call_player": logs.append,
+            "pause": lambda: pressed.append("pause"),
+            "_wait_for_home_confirmation": lambda label: home_ok,
+            "_in_clone": lambda: False,
+            "tap_key": lambda key, *a, **kw: pressed.append(key) or True,
             "_key": lambda code, label: pressed.append(label) or True,
             "_click_reference": lambda x, y, after_sleep=0.0: pressed.append((x, y)),
             "drag_client": lambda start, end, **k: pressed.append(("drag", start, end)) or True,
         }.items():
             setattr(task, name, value)
         task._bars = None
-        with mock.patch.object(screen, "read_pictures", return_value=None), \
+        with mock.patch(
+            "src.tasks.home_cartridge_guard._open_collection",
+            side_effect=lambda *_: pressed.append("collection") or True,
+        ), mock.patch.object(screen, "read_pictures", return_value=None), \
                 mock.patch.object(screen, "read", lambda small, boxes: looks[seen["n"] - 1][1]), \
                 mock.patch.object(story.time, "monotonic", lambda: clock["t"]), \
                 mock.patch.object(story.options, "next_cartridge", return_value=next_on), \
@@ -1310,7 +1537,8 @@ class NextCartridgeLoopTest(unittest.TestCase):
     BOOK_DONE = screen.Reading(Kind.BOOK, (1648, 866), screen.ALL_DONE, (1649, 991))
 
     def test_all_done_book_ends_without_the_choice(self):
-        pressed, _logs, ended = self.run_on([(BLACK, self.BOOK_DONE, [])], next_on=False)
+        pressed, logs, ended = self.run_on([(BLACK, self.BOOK_DONE, [])], next_on=False)
+        self.assertTrue(any("自动推进下一张卡带」未开启" in line for line in logs))
         self.assertTrue(ended)
         self.assertEqual([], pressed)
 
@@ -1318,7 +1546,9 @@ class NextCartridgeLoopTest(unittest.TestCase):
         for stay_on in (False, True):
             pressed, logs, ended = self.run_on([(BLACK, self.BOOK_DONE, [])], stay_on=stay_on)
             self.assertIsNone(ended)
-            self.assertEqual(["Enter"], pressed, stay_on)  # the shelf button's key, never 继续进行's Esc
+            self.assertEqual(
+                ["Enter"], pressed, stay_on
+            )  # the shelf button's key, never 继续进行's Esc
             self.assertTrue(any("下一张卡带" in line for line in logs))
 
     def test_stay_choice_on_a_book_not_done(self):
@@ -1328,13 +1558,17 @@ class NextCartridgeLoopTest(unittest.TestCase):
 
     def test_shelf_with_the_playing_cartridge_not_done_presses_it(self):
         reading = screen.Reading(Kind.SHELF, PLAYING_SHELF, "")
-        pressed, _logs, _ended = self.run_on([(shelf(), reading, [])] * 2)  # one look to see it stand still
+        pressed, _logs, _ended = self.run_on(
+            [(shelf(), reading, [])] * 2
+        )  # one look to see it stand still
         self.assertEqual([PLAYING_SHELF], pressed)
 
     def test_shelf_without_the_choice_presses_the_playing_one_even_done(self):
         frame = shelf()
         put_icon(frame, icon_from(frame, 271, 270), *PLAYING_SHELF)
-        pressed, _logs, _ended = self.run_on([(frame, screen.Reading(Kind.SHELF, PLAYING_SHELF, ""), [])], next_on=False)
+        pressed, _logs, _ended = self.run_on(
+            [(frame, screen.Reading(Kind.SHELF, PLAYING_SHELF, ""), [])], next_on=False
+        )
         self.assertEqual([PLAYING_SHELF], pressed)
 
     def test_shelf_presses_the_next_not_done(self):
@@ -1348,10 +1582,21 @@ class NextCartridgeLoopTest(unittest.TestCase):
     def test_shelf_row_done_to_its_end_stops(self):
         frame = shelf()
         put_icon(frame, icon_from(frame, 271, 270), *PLAYING_SHELF)
-        pressed, logs, ended = self.run_on([(frame, screen.Reading(Kind.SHELF, PLAYING_SHELF, ""), [])] * 2)
+        pressed, logs, ended = self.run_on(
+            [(frame, screen.Reading(Kind.SHELF, PLAYING_SHELF, ""), [])] * 2
+        )
         self.assertTrue(ended)
         self.assertEqual([], pressed)
         self.assertTrue(any("后面没有卡带" in line for line in logs))
+
+    def test_search_limit_does_not_claim_the_row_is_complete(self):
+        reading = screen.Reading(Kind.SHELF, (551, STORY_ROW_Y), "")
+        with mock.patch.object(story, "SHELF_SCROLLS", 0):
+            pressed, logs, ended = self.run_on([(shelf(), reading, [])] * 2)
+        self.assertTrue(ended)
+        self.assertEqual([], pressed)
+        self.assertTrue(any("查找次数上限" in line for line in logs))
+        self.assertFalse(any("后面没有卡带" in line for line in logs))
 
     def test_shelf_scrolls_then_finds_the_next_out_of_sight(self):
         before = shelf()
@@ -1362,17 +1607,58 @@ class NextCartridgeLoopTest(unittest.TestCase):
         playing = screen.Reading(Kind.SHELF, (551, STORY_ROW_Y), "")
         gone = screen.Reading(Kind.SHELF, None, "")  # 游戏中 scrolled out of sight
         glide = np.roll(after, 60, axis=1)  # still sliding the first look after the drag
-        pressed, logs, _ended = self.run_on([(before, playing, [])] * 2 + [(glide, gone, []), (after, gone, []), (after, gone, [])])
+        pressed, logs, _ended = self.run_on(
+            [(before, playing, [])] * 2 + [(glide, gone, []), (after, gone, []), (after, gone, [])]
+        )
         self.assertEqual("drag", pressed[0][0])
         self.assertGreater(pressed[0][1][0], pressed[0][2][0])  # right to left
         self.assertEqual((1391, STORY_ROW_Y), pressed[1] if len(pressed) > 1 else logs)
 
-    def test_replay_field_stops_with_the_choice_only(self):
+    def test_defeat_resume_replay_quest_advances_from_completed_card(self):
+        frame = shelf()
+        put_icon(frame, icon_from(frame, *PLAYING_SHELF), 1391, STORY_ROW_Y)
+        playing = screen.Reading(Kind.SHELF, (551, STORY_ROW_Y), "")
+        quest = [box("再次挑战主线任务", 1640, 165)]
+        done = screen.read(BLACK, quest)
+        self.assertEqual(Kind.CHAPTER_DONE, done.kind)
+        pressed, logs, ended = self.run_on([
+            (BLACK, screen.Reading(Kind.DEFEAT, None, "DEFEAT"), []),
+            (BLACK, done, quest),
+            (BLACK, screen.Reading(Kind.OTHER, None, ""), []),
+            (frame, playing, []),
+            (frame, playing, []),
+        ])
+        self.assertIsNone(ended)
+        self.assertEqual(["pause", "H", "collection", (1391, STORY_ROW_Y)], pressed, logs)
+
+    def test_replay_dialog_cancel_then_field_and_unconfirmed_home(self):
+        quest = [box("再次挑战主线任务", 1640, 165)]
+        prompt = [*quest, box("再次挑战任务", 860, 300), box("同意", 1060, 715)]
+        looks = [(BLACK, screen.read(BLACK, boxes), boxes) for boxes in (prompt, quest)]
+        pressed, logs, _ = self.run_on(looks, home_ok=False)
+        self.assertEqual(["Esc", "H", "pause"], pressed)
+        self.assertIn("未能确认游戏主页", logs[-1])
+        pressed, logs, ended = self.run_on(looks, next_on=False)
+        self.assertTrue(ended)
+        self.assertEqual([], pressed)
+        self.assertIn("未开启", logs[-1])
+
+    def test_no_replay_when_current_card_is_not_proven_complete(self):
+        quest = [box("再次挑战主线任务", 1640, 165)]
+        playing = screen.Reading(Kind.SHELF, PLAYING_SHELF, "")
+        pressed, logs, _ = self.run_on(
+            [(BLACK, screen.read(BLACK, quest), quest)]
+            + [(shelf(), playing, [])] * (story.SHELF_SETTLE_LOOKS * 2)
+        )
+        self.assertEqual(["H", "collection", "pause"], pressed)
+        self.assertIn("Ⅲ", logs[-1])
+
+    def test_replay_field_returns_to_collection_with_the_choice(self):
         quest = [box("重新进行主线任务", 1580, 152, 160, 26)]
         guide = screen.Reading(Kind.GUIDE, (1600, 165), "E")
         pressed, logs, ended = self.run_on([(BLACK, guide, quest)])
-        self.assertTrue(ended)
-        self.assertEqual([], pressed)
+        self.assertIsNone(ended)
+        self.assertEqual(["H", "collection"], pressed)
         self.assertTrue(any("不重复挑战" in line for line in logs))
         pressed, _logs, ended = self.run_on([(BLACK, guide, quest)] * 3, next_on=False)
         self.assertIn("E", pressed)  # unchanged without the choice
@@ -1380,7 +1666,9 @@ class NextCartridgeLoopTest(unittest.TestCase):
     def test_a_row_not_found_again_after_the_drag_stops_without_a_press(self):
         playing = screen.Reading(Kind.SHELF, (551, STORY_ROW_Y), "")
         gone = screen.Reading(Kind.SHELF, None, "")
-        pressed, logs, ended = self.run_on([(shelf(), playing, [])] * 2 + [(BLACK, gone, [])] * (story.SHELF_SETTLE_LOOKS + 1))
+        pressed, logs, ended = self.run_on(
+            [(shelf(), playing, [])] * 2 + [(BLACK, gone, [])] * (story.SHELF_SETTLE_LOOKS + 1)
+        )
         self.assertTrue(ended)
         self.assertEqual(["drag"], [each[0] for each in pressed])
         self.assertTrue(any("为避免误选已停止" in line for line in logs))
@@ -1392,7 +1680,9 @@ class NextCartridgeLoopTest(unittest.TestCase):
         playing = screen.Reading(Kind.SHELF, (551, STORY_ROW_Y), "")
         pressed, logs, ended = self.run_on([(frame, playing, [])] * 4)
         self.assertTrue(ended)
-        self.assertEqual(["drag", "drag"], [each[0] for each in pressed])  # one drag the game let pass is no end
+        self.assertEqual(
+            ["drag", "drag"], [each[0] for each in pressed]
+        )  # one drag the game let pass is no end
         self.assertTrue(any("滚动到本排末尾" in line for line in logs), logs)
 
     def test_done_ones_scrolled_out_count_as_passed(self):

@@ -200,7 +200,15 @@ NARRATION_NEW_PIXELS = 300
 
 # The chapter's step list (quick mode): 「前往当前任务」 bottom left,
 # 「可获得的奖励」 right; the bottom-right pill says 自动进行 or 战斗.
-LIST_WORDS = ("前往当前任务", "可获得的奖励", "建议战斗力", "目前战斗力", "前往当前探索", "当前战斗力", "推荐战斗力")
+LIST_WORDS = (
+    "前往当前任务",
+    "可获得的奖励",
+    "建议战斗力",
+    "目前战斗力",
+    "前往当前探索",
+    "当前战斗力",
+    "推荐战斗力",
+)
 LIST_PILL_BOX = (1520, 980, 1920, 1080)
 # 繁中 「自动进行」 reaches the task as 自动战斗: the 繁中 word table maps it to
 # the 简中 battle toggle's word (11-19 check).  Only read inside the pill.
@@ -476,7 +484,11 @@ def _gold(part: np.ndarray) -> np.ndarray:
 def playing_point(frame_1080: np.ndarray, boxes) -> tuple[int, int] | None:
     """The cartridge marked 游戏中 on the shelf, None when it is not seen."""
     label = _find(boxes, PLAYING_WORDS, SHELF_BOX)
-    centre = _centre(label) if label is not None else _gold_centre(frame_1080, PLAYING_PICTURE, PLAYING_MIN)
+    centre = (
+        _centre(label)
+        if label is not None
+        else _gold_centre(frame_1080, PLAYING_PICTURE, PLAYING_MIN)
+    )
     if centre is not None:
         return centre[0] + CARTRIDGE_FROM_PLAYING[0], centre[1] + CARTRIDGE_FROM_PLAYING[1]
     centre = _gold_centre(frame_1080, PLAYING_BAR_PICTURE, PLAYING_BAR_MIN)
@@ -536,12 +548,22 @@ def _near(frame_1080: np.ndarray, name: str, x: int, y: int) -> float:
 
 def cartridge_done(frame_1080: np.ndarray, point: tuple[int, int]) -> tuple[bool, float]:
     """(all three difficulties done, Ⅲ score) for the cartridge pressed at ``point``."""
-    score = _near(frame_1080, DONE_PICTURE, point[0] + ICON_FROM_CARTRIDGE[0], point[1] + ICON_FROM_CARTRIDGE[1])
+    score = _near(
+        frame_1080,
+        DONE_PICTURE,
+        point[0] + ICON_FROM_CARTRIDGE[0],
+        point[1] + ICON_FROM_CARTRIDGE[1],
+    )
     return score >= DONE_MIN, score
 
 
 def cartridge_there(frame_1080: np.ndarray, point: tuple[int, int]) -> bool:
-    plus = _near(frame_1080, CARTRIDGE_PLUS_PICTURE, point[0] + PLUS_FROM_CARTRIDGE[0], point[1] + PLUS_FROM_CARTRIDGE[1])
+    plus = _near(
+        frame_1080,
+        CARTRIDGE_PLUS_PICTURE,
+        point[0] + PLUS_FROM_CARTRIDGE[0],
+        point[1] + PLUS_FROM_CARTRIDGE[1],
+    )
     return plus >= CARTRIDGE_PLUS_MIN
 
 
@@ -565,9 +587,16 @@ def next_cartridge(frame_1080: np.ndarray, playing: tuple[int, int]) -> NextCart
             skipped += 1  # scrolled out on the left: passed already, done
             continue
         if x > SHELF_RIGHT:
-            return NextCartridge(None, f"右侧还有未显示的卡带（已跳过 {skipped} 张已通关卡带）", past_edge=True, skipped=skipped)
+            return NextCartridge(
+                None,
+                f"右侧还有未显示的卡带（已跳过 {skipped} 张已通关卡带）",
+                past_edge=True,
+                skipped=skipped,
+            )
         if not cartridge_there(frame_1080, (x, y)):
-            return NextCartridge(None, f"本排后面没有卡带了（已跳过 {skipped} 张已通关卡带）", skipped=skipped)
+            return NextCartridge(
+                None, f"本排后面没有卡带了（已跳过 {skipped} 张已通关卡带）", skipped=skipped
+            )
         done, score = cartridge_done(frame_1080, (x, y))
         if not done:
             return NextCartridge((x, y), f"右边第 {skipped + 1} 张，Ⅲ {score:.2f}", skipped=skipped)
@@ -584,6 +613,12 @@ def row_shift(before: np.ndarray, after: np.ndarray, y: int) -> int | None:
         return None
     _low, score, _at, (x, _y) = cv2.minMaxLoc(template_match_response(row, piece))
     return x - ROW_PIECE[0] if score >= ROW_SHIFT_MIN else None
+
+
+def replay_on_field(boxes) -> bool:
+    """任务栏和居中确认弹窗可能同时显示重挑战文字，弹窗优先。"""
+    prompts = [box for box in boxes if _find([box], CHAPTER_DONE_WORDS) is not None]
+    return bool(prompts) and all(_inside(box, QUEST_BOX) for box in prompts)
 
 
 def replay_quest(boxes) -> bool:
@@ -611,10 +646,15 @@ def _quest_icon_beside(frame_1080: np.ndarray, x: int, y: int) -> bool:
     """A gold icon on the pill right of the key at (x, y), and none past it."""
     left, right, tall = PROMPT_ICON_CELL
     icon = frame_1080[max(0, y - tall) : y + tall, x + left : x + right]
-    words = frame_1080[max(0, y - tall) : y + tall, x + PROMPT_WORDS_CELL[0] : x + PROMPT_WORDS_CELL[1]]
+    words = frame_1080[
+        max(0, y - tall) : y + tall, x + PROMPT_WORDS_CELL[0] : x + PROMPT_WORDS_CELL[1]
+    ]
     if not icon.size or not words.size:
         return False
-    return float((_gold(icon) > 0).mean()) >= PROMPT_ICON_GOLD and float((_gold(words) > 0).mean()) < PROMPT_WORDS_GOLD
+    return (
+        float((_gold(icon) > 0).mean()) >= PROMPT_ICON_GOLD
+        and float((_gold(words) > 0).mean()) < PROMPT_WORDS_GOLD
+    )
 
 
 def prompt_point(frame_1080: np.ndarray, boxes) -> tuple[tuple[int, int], str] | None:
@@ -629,7 +669,10 @@ def prompt_point(frame_1080: np.ndarray, boxes) -> tuple[tuple[int, int], str] |
         for box in boxes:
             if box is key or not _name(box):
                 continue
-            if 0 <= float(box.x) - right <= PROMPT_TEXT_GAP and abs(_centre(box)[1] - ky) <= PROMPT_LINE:
+            if (
+                0 <= float(box.x) - right <= PROMPT_TEXT_GAP
+                and abs(_centre(box)[1] - ky) <= PROMPT_LINE
+            ):
                 if _quest_icon_beside(frame_1080, _kx, ky):
                     return _centre(box), "F 和金色图标"
     score = _score(frame_1080, F_BUTTON_PICTURE)[0]
@@ -642,7 +685,10 @@ def prompt_point(frame_1080: np.ndarray, boxes) -> tuple[tuple[int, int], str] |
         _low, score, _at, (x, y) = cv2.minMaxLoc(template_match_response(scene, _gold(gold)))
         if score >= PROMPT_PICTURE_MIN:
             height, width = gold.shape[:2]
-            return (x1 + x + width // 2 + PROMPT_PILL_FROM_GOLD, y1 + y + height // 2), f"F 提示金菱形 {score:.2f}"
+            return (
+                x1 + x + width // 2 + PROMPT_PILL_FROM_GOLD,
+                y1 + y + height // 2,
+            ), f"F 提示金菱形 {score:.2f}"
     cap = _picture("prompt_f_cap.png", False)
     if cap is None:
         return None
@@ -667,7 +713,13 @@ def _cream(frame_1080: np.ndarray, x1: int, y1: int, x2: int, y2: int) -> bool:
     if part.size == 0:
         return False
     blue, green, red = part.mean(axis=0)
-    return red > 200 and green > 195 and blue > 175 and red - blue < 40 and float(part.std(axis=0).max()) < 6
+    return (
+        red > 200
+        and green > 195
+        and blue > 175
+        and red - blue < 40
+        and float(part.std(axis=0).max()) < 6
+    )
 
 
 def _name_and_line(boxes) -> tuple:
@@ -679,7 +731,12 @@ def _name_and_line(boxes) -> tuple:
         nx, ny = _centre(name)
         for line in boxes:
             lx, ly = _centre(line)
-            if line is not name and 20 <= ly - ny <= 70 and abs(lx - nx) <= 600 and len(_name(line)) > len(words):
+            if (
+                line is not name
+                and 20 <= ly - ny <= 70
+                and abs(lx - nx) <= 600
+                and len(_name(line)) > len(words)
+            ):
                 return name, line
     return None, None
 
@@ -701,13 +758,19 @@ def _read_dialog(frame_1080: np.ndarray, boxes) -> Reading | None:
 
 def dark(frame: np.ndarray) -> bool:
     """A black screen (loading, or narration on black)."""
-    return frame is not None and frame.size > 0 and float(np.percentile(frame[..., :3], 95)) < LOADING_DARK_P95
+    return (
+        frame is not None
+        and frame.size > 0
+        and float(np.percentile(frame[..., :3], 95)) < LOADING_DARK_P95
+    )
 
 
 def _narration_lines(boxes) -> list:
     """The lines read on a black narration screen, [] when it is not one."""
     lines = [box for box in boxes if len(_name(box)) >= 2]
-    if not 1 <= len(lines) <= NARRATION_MAX_LINES or not any(NARRATION_WORD.search(_name(line)) for line in lines):
+    if not 1 <= len(lines) <= NARRATION_MAX_LINES or not any(
+        NARRATION_WORD.search(_name(line)) for line in lines
+    ):
         return []
     for line in lines:
         x, _y = _centre(line)
@@ -791,7 +854,11 @@ def _book_stay_button(boxes):
         return None
     _x, y = _centre(stay)
     for box in boxes:
-        if _inside(box, BOOK_BUTTONS_BOX) and _name(box) == ESC_WORD and 0 < _centre(box)[1] - y < 90:
+        if (
+            _inside(box, BOOK_BUTTONS_BOX)
+            and _name(box) == ESC_WORD
+            and 0 < _centre(box)[1] - y < 90
+        ):
             return stay
     return None
 
@@ -812,8 +879,14 @@ def _read_book(frame_1080: np.ndarray, boxes, text: str) -> Reading | None:
     finished = text.count(BOOK_DONE_WORD) >= DIFFICULTIES and not any(
         normalize_ocr_text(word) in text for word in BOOK_NEXT_WORDS
     )
-    cue = go.name if go else (title.name if title else (stay.name if stay else f"冒险指南 {score:.2f}"))
-    return Reading(Kind.BOOK, where, ALL_DONE if finished else cue, _centre(stay) if stay is not None else None)
+    cue = (
+        go.name
+        if go
+        else (title.name if title else (stay.name if stay else f"冒险指南 {score:.2f}"))
+    )
+    return Reading(
+        Kind.BOOK, where, ALL_DONE if finished else cue, _centre(stay) if stay is not None else None
+    )
 
 
 def _read_shelf(frame_1080: np.ndarray, boxes) -> Reading | None:
@@ -821,7 +894,11 @@ def _read_shelf(frame_1080: np.ndarray, boxes) -> Reading | None:
     seen, _point, score = picture_seen(frame_1080, Kind.SHELF)
     if title is None and not seen:
         return None
-    return Reading(Kind.SHELF, playing_point(frame_1080, boxes), title.name if title else f"收藏集标题 {score:.2f}")
+    return Reading(
+        Kind.SHELF,
+        playing_point(frame_1080, boxes),
+        title.name if title else f"收藏集标题 {score:.2f}",
+    )
 
 
 # The 跳过对话 dialog's 确认 sits right of its ENTER OR SPACE cap's centre
@@ -845,7 +922,9 @@ def read_pictures(frame_1080: np.ndarray) -> Reading | None:
     if seen:
         return Reading(Kind.DIALOG, DIALOG_POINT, f"对话下一句图 {score:.2f}")
     score, point = _score(frame_1080, DIALOG_CREAM_PICTURE)
-    if score >= DIALOG_CREAM_PICTURE[3] and _cream(frame_1080, point[0] - 130, point[1] - 12, point[0] - 25, point[1] + 12):
+    if score >= DIALOG_CREAM_PICTURE[3] and _cream(
+        frame_1080, point[0] - 130, point[1] - 12, point[0] - 25, point[1] + 12
+    ):
         return Reading(Kind.DIALOG, point, f"对话框下一句图 {score:.2f}")
     return None
 
@@ -1003,7 +1082,11 @@ def read(frame_1080: np.ndarray, boxes) -> Reading:
         return Reading(Kind.MANUAL, None, no_auto.name)
 
     seen, point, score = picture_seen(frame_1080, Kind.GUIDE)
-    line = (point[0] + QUEST_LINE_FROM_E[0], point[1] + QUEST_LINE_FROM_E[1]) if seen else QUEST_LINE_POINT
+    line = (
+        (point[0] + QUEST_LINE_FROM_E[0], point[1] + QUEST_LINE_FROM_E[1])
+        if seen
+        else QUEST_LINE_POINT
+    )
     quest = [box for box in boxes if _inside(box, QUEST_BOX)]
     if any(MAIN_MARK in getattr(box, "name", "") for box in quest) or any(
         _name(box) == E_KEY for box in quest
@@ -1034,7 +1117,9 @@ def quest_text(boxes) -> str:
         name = _name(box)
         if not _inside(box, QUEST_BOX) or not name or name == E_KEY:
             continue
-        if MAIN_MARK in getattr(box, "name", "") or any(normalize_ocr_text(word) in name for word in QUICK_WORDS):
+        if MAIN_MARK in getattr(box, "name", "") or any(
+            normalize_ocr_text(word) in name for word in QUICK_WORDS
+        ):
             continue
         words.append(name)
     return "".join(words)
@@ -1086,10 +1171,18 @@ def tiles_changed(before: np.ndarray, after: np.ndarray) -> float:
     columns, rows = TILE_GRID
     side = 30
     grey = [
-        cv2.cvtColor(cv2.resize(image, (columns * side, rows * side), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+        cv2.cvtColor(
+            cv2.resize(image, (columns * side, rows * side), interpolation=cv2.INTER_AREA),
+            cv2.COLOR_BGR2GRAY,
+        )
         for image in (before, after)
     ]
-    change = cv2.absdiff(grey[0], grey[1]).astype(np.float32).reshape(rows, side, columns, side).mean(axis=(1, 3))
+    change = (
+        cv2.absdiff(grey[0], grey[1])
+        .astype(np.float32)
+        .reshape(rows, side, columns, side)
+        .mean(axis=(1, 3))
+    )
     return float((change[_map_tiles()] >= TILE_DIFF).mean())
 
 
@@ -1097,7 +1190,10 @@ def party_walking(before: np.ndarray | None, after: np.ndarray) -> bool:
     """Either cue is enough: only both quiet can call a walk stuck."""
     if before is None:
         return True
-    return minimap_change(before, after) >= MINIMAP_WALKING or tiles_changed(before, after) >= TILES_WALKING
+    return (
+        minimap_change(before, after) >= MINIMAP_WALKING
+        or tiles_changed(before, after) >= TILES_WALKING
+    )
 
 
 def moved(before: np.ndarray | None, after: np.ndarray, at_least: float = 2.0) -> bool:
