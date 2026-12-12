@@ -732,199 +732,28 @@ class HomeRunningLayoutTest(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_timeline_width_scales_compactly_without_eliding_task_names(self):
+    def test_home_keeps_full_width_at_each_font_scale_during_story(self):
         from src.tasks import run_report
         from src.ui.shell import home, theme
 
-        original_scale = theme.font_scale()
-        original_split = theme.run_timeline_width()
-        self.addCleanup(lambda: theme.set_font_scale(original_scale))
-        self.addCleanup(lambda: theme.set_run_timeline_width(original_split))
-        theme.set_run_timeline_width(None)
-
-        rows = [
-            {"key": "a", "name": "快速狩猎", "state": "done", "duration": 27},
-            {"key": "b", "name": "公会、小屋、酒馆", "state": "done", "duration": 6},
-            {"key": "c", "name": "镜中之战", "state": "done", "duration": 38, "note": "后台战斗 0/1"},
-            {"key": "d", "name": "活动每日战斗", "state": "done", "duration": 51},
-            {
-                "key": "e",
-                "name": "救赎之塔",
-                "state": "done",
-                "duration": 80,
-                "note": "已扫荡救赎之塔LV5 9场",
-            },
-            {"key": "f", "name": "低星装备强化分解", "state": "run", "started": 0},
-            {"key": "g", "name": "每周制作装备", "state": "wait"},
-            {"key": "h", "name": "领取人气投票", "state": "wait"},
-        ]
-        active_report = {"label": "一键完成日常", "started": 0, "current": "f", "rows": rows}
-
-        with mock.patch.object(run_report, "active", return_value=active_report):
-            page = home.HomePage(open_task=lambda *_: None, navigate=lambda *_: None)
-            self.addCleanup(page.close)
-            page.resize(1200, 740)
-            page.show()
-
-            for scale, expected_width in (("small", 252), ("medium", 276), ("large", 320)):
-                theme.set_font_scale(scale)
-                page.setStyleSheet(theme.style_sheet())
-                page.running.layout().activate()
-                for _ in range(4):
-                    self.app.sendPostedEvents()
-                    self.app.processEvents()
-                self.assertEqual(expected_width, page.run_timeline.width(), scale)
-                for win_width in (1024, 1200):
-                    page.resize(win_width, 740)
-                    page.view.resize(win_width, page.view.height())
-                    page.running.layout().activate()
-                    for _ in range(6):
-                        self.app.sendPostedEvents()
-                        self.app.processEvents()
-                    self.assertGreater(
-                        page.live_card.width(),
-                        page.run_timeline.width(),
-                        (scale, win_width),
-                    )
-                    if win_width >= 1200:
-                        self.assertGreaterEqual(
-                            page.live_card.width(),
-                            page.run_timeline.width() * 2,
-                            (scale, win_width),
-                        )
-                    for row_widget in page.run_timeline._rows.values():
-                        self.assertEqual(
-                            row_widget.name.full_text(),
-                            row_widget.name.text(),
-                            (scale, win_width, row_widget.name.full_text()),
-                        )
-
-    def test_home_board_stretches_to_bottom_and_splitter_persists_and_resets(self):
-        from src.tasks import run_report
-        from src.ui.shell import home, settings, theme
-
-        original_scale = theme.font_scale()
-        original_split = theme.run_timeline_width()
-        self.addCleanup(lambda: theme.set_font_scale(original_scale))
-        self.addCleanup(lambda: theme.set_run_timeline_width(original_split))
-        theme.set_font_scale("medium")
-        theme.set_run_timeline_width(None)
-
-        active_report = {
-            "label": "单独运行",
-            "started": 0,
-            "current": "story",
-            "rows": [{"key": "story", "name": "推剧情", "state": "run", "started": 0}],
-        }
-
-        with mock.patch.object(run_report, "active", return_value=active_report):
-            page = home.HomePage(open_task=lambda *_: None, navigate=lambda *_: None)
-            self.addCleanup(page.close)
-            page.resize(1200, 740)
-            page.show()
-            for _ in range(4):
-                self.app.sendPostedEvents()
-                self.app.processEvents()
-            height_740 = page.live_card.height()
-
-            page.resize(1200, 960)
-            for _ in range(6):
-                self.app.sendPostedEvents()
-                self.app.processEvents()
-            height_960 = page.live_card.height()
-            self.assertGreater(height_960, height_740 + 150)
-            self.assertGreater(page.board_scroll.height(), 520)
-
-            # Customizing width via splitter persists and enables reset controls
-            self.assertFalse(page.reset_width_button.isEnabled())
-            page.run_splitter.set_custom_timeline_width(360)
-            for _ in range(4):
-                self.app.sendPostedEvents()
-                self.app.processEvents()
-            self.assertEqual(360, theme.run_timeline_width())
-            self.assertEqual(360, page.run_timeline.width())
-            self.assertTrue(page.reset_width_button.isEnabled())
-
-            # Reset button on Home restores default width
-            page.reset_width_button.click()
-            for _ in range(4):
-                self.app.sendPostedEvents()
-                self.app.processEvents()
-            self.assertIsNone(theme.run_timeline_width())
-            self.assertEqual(home.Timeline.target_width(), page.run_timeline.width())
-            self.assertFalse(page.reset_width_button.isEnabled())
-
-            # Settings page also exposes reset and syncs HomePage
-            page.run_splitter.set_custom_timeline_width(340)
-            spage = settings.SettingsPage(SimpleNamespace())
-            self.addCleanup(spage.close)
-            spage.refresh()
-            self.assertTrue(spage.reset_split_button.isEnabled())
-            spage.reset_split_button.click()
-            self.assertIsNone(theme.run_timeline_width())
-            self.assertFalse(spage.reset_split_button.isEnabled())
-            page.run_splitter.sync_from_prefs()
-            self.assertEqual(home.Timeline.target_width(), page.run_timeline.width())
-
-        # Persistence round-trip with isolated app_dir
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            self.assertIsNone(theme.run_timeline_width(root))
-            theme.set_run_timeline_width(310, app_dir=root)
-            self.assertEqual(310, theme.run_timeline_width(root))
-            theme.set_run_timeline_width(None, app_dir=root)
-            self.assertIsNone(theme.run_timeline_width(root))
-
-    def test_home_board_bottom_aligns_with_sidebar_border(self):
-        from qfluentwidgets import FluentWindow
-
-        from src.tasks import run_report
-        from src.ui.shell import home, sidebar, theme
-        from src.ui.shell import page as page_mod
-        from src.ui.shell.widgets import SHADOW_MARGINS
-
         self.addCleanup(theme.set_font_scale, theme.font_scale())
-        theme.set_font_scale(theme.DEFAULT_FONT_SCALE)
-        active_report = {
-            "label": "单独运行",
-            "started": 0,
-            "current": "story",
-            "rows": [{"key": "story", "name": "推剧情", "state": "run", "started": 0}],
-        }
-
-        win = FluentWindow()
-        self.addCleanup(win.close)
-        sb = sidebar.Sidebar()
-        hp = home.HomePage(open_task=lambda *_: None, navigate=lambda *_: None)
-        win.stackedWidget.addWidget(hp)
-        win.hBoxLayout.insertWidget(0, sb)
-        win.switchTo(hp)
-
-        with mock.patch.object(run_report, "active", return_value=active_report):
-            win.show()
-            for width, height in ((1040, 760), (940, 600)):
-                with self.subTest(size=(width, height)):
-                    win.resize(width, height)
-                    hp.refresh()
-                    for _ in range(6):
-                        self.app.sendPostedEvents()
+        with mock.patch.object(run_report, "active", return_value={"label": "单独运行", "current": "推剧情"}):
+            page = home.HomePage(mock.Mock(), mock.Mock())
+            self.addCleanup(page.close)
+            page.show()
+            for scale in ("small", "medium", "large"):
+                theme.set_font_scale(scale)
+                for width in (900, 1200, 1500):
+                    with self.subTest(scale=scale, width=width):
+                        page.resize(width, 900)
+                        page.refresh()
                         self.app.processEvents()
-                    self.assertEqual((width, height), (win.width(), win.height()))
-                    self.assertEqual(0, hp.verticalScrollBar().maximum())
-                    sb_bottom = sb.mapTo(win, sb.rect().bottomLeft()).y() - int(
-                        theme.shape("side_inset")
-                    )
-                    card_bottom = (
-                        hp.live_card.mapTo(win, hp.live_card.rect().bottomLeft()).y()
-                        - SHADOW_MARGINS[3]
-                    )
-                    self.assertEqual(sb_bottom, card_bottom)
-        with mock.patch.object(run_report, "active", return_value=None):
-            hp.refresh()
-            for _ in range(4):
-                self.app.sendPostedEvents()
-                self.app.processEvents()
-            self.assertEqual(page_mod.PAGE_MARGINS[3], hp.body.contentsMargins().bottom())
+                        self.assertEqual(page.title.text(), "今天")
+                        self.assertEqual(page.board.width(), page.hero.width())
+                        self.assertTrue(page.hero.isVisible())
+                        self.assertTrue(page.map_card.isVisible())
+                        self.assertTrue(page.schedule_card.isVisible())
+                        self.assertIs(page.board.parentWidget(), page.idle)
 
     def test_story_start_reminder_fits_each_note_on_one_line(self):
         from PySide6.QtGui import QFontMetrics

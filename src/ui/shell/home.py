@@ -1,4 +1,4 @@
-"""首页: today at a glance; while a run goes, the run; after it, the 结算."""
+"""首页固定展示今日和本周任务，运行进度与日志由总览负责。"""
 
 from __future__ import annotations
 
@@ -26,11 +26,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QAbstractButton,
     QDialog,
-    QFrame,
-    QScrollArea,
     QSizePolicy,
-    QSplitter,
-    QSplitterHandle,
     QWidget,
 )
 
@@ -44,14 +40,13 @@ from src.ui.shell import (
     clone_flow,
     cover,
     data,
-    hotkeys,
     icons,
     motion,
     run_confirm,
     schedule_ui,
     theme,
 )
-from src.ui.shell.page import PAGE_MARGINS, Page
+from src.ui.shell.page import Page
 from src.ui.shell.problem_page import ProblemCard
 from src.ui.shell.safe import guarded
 from src.ui.shell.trade_line import TradeLine
@@ -65,7 +60,6 @@ from src.ui.shell.widgets import (
     IconTile,
     Picture,
     Ring,
-    SegBar,
     Segmented,
     Separator,
     StateIcon,
@@ -512,162 +506,6 @@ class PictureDialog(QDialog):
         self.accept()
 
 
-class _RunSplitterHandle(QSplitterHandle):
-    """Subtle draggable divider between the task board and task list; highlights on hover."""
-
-    def __init__(self, orientation: Qt.Orientation, parent: RunSplitter):
-        super().__init__(orientation, parent)
-        self.setMouseTracking(True)
-        self.setCursor(Qt.SplitHCursor)
-        self.setToolTip(t("拖动调整看板与任务列表宽度，双击恢复默认宽度"))
-        self._dragging = False
-        self._hover = motion.HoverFade(self, self.update)
-
-    def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.LeftButton:
-            self._dragging = True
-            self.update()
-        super().mousePressEvent(event)
-
-    def mouseReleaseEvent(self, event) -> None:
-        if self._dragging:
-            self._dragging = False
-            self.update()
-        super().mouseReleaseEvent(event)
-
-    def mouseDoubleClickEvent(self, event) -> None:
-        if event.button() == Qt.LeftButton:
-            parent = self.splitter()
-            if isinstance(parent, RunSplitter):
-                parent.reset_default_widths()
-            event.accept()
-            return
-        super().mouseDoubleClickEvent(event)
-
-    def paintEvent(self, _event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(Qt.NoPen)
-        active = 1.0 if self._dragging else float(self._hover.value)
-        cx = self.width() / 2.0
-        full_h = max(36.0, self.height() - 28.0)
-        bar_h = 36.0 + (full_h - 36.0) * active
-        bar_w = 2.0 + 1.0 * active
-        y = (self.height() - bar_h) / 2.0
-        colour = mix(theme.color("line2", 0.7), theme.color("primary"), active)
-        painter.setBrush(colour)
-        painter.drawRoundedRect(QRectF(cx - bar_w / 2.0, y, bar_w, bar_h), bar_w / 2.0, bar_w / 2.0)
-
-
-class RunSplitter(QSplitter):
-    """Horizontal splitter for the task board (left) and task timeline (right)."""
-
-    MIN_BOARD_WIDTH = 340
-    MIN_TIMELINE_WIDTH = Timeline.MIN_WIDTH
-    HANDLE_WIDTH = 12
-
-    def __init__(
-        self,
-        live_card: QWidget,
-        timeline: Timeline,
-        on_customized_changed: Callable[[bool], None] | None = None,
-        parent=None,
-    ):
-        super().__init__(Qt.Horizontal, parent)
-        self._live_card = live_card
-        self._timeline = timeline
-        self._on_customized_changed = on_customized_changed
-        self._applying = False
-        self._last_saved_pref: int | None = theme.run_timeline_width()
-
-        self.setChildrenCollapsible(False)
-        self.setHandleWidth(self.HANDLE_WIDTH)
-        self.setOpaqueResize(True)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-
-        live_card.setMinimumWidth(self.MIN_BOARD_WIDTH)
-        self.addWidget(live_card)
-
-        self.timeline_pane = QWidget(self)
-        self.timeline_pane.setMinimumWidth(self.MIN_TIMELINE_WIDTH)
-        self.timeline_pane.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        pane_layout = vbox(self.timeline_pane, (0, 0, 0, 0), 0)
-        pane_layout.addWidget(timeline)
-        pane_layout.addStretch(1)
-        self.addWidget(self.timeline_pane)
-
-        self.setStretchFactor(0, 1)
-        self.setStretchFactor(1, 0)
-        self.splitterMoved.connect(self._on_splitter_moved)
-        theme.on_theme_changed(self, self.apply_preferred_widths)
-
-    def createHandle(self) -> QSplitterHandle:
-        return _RunSplitterHandle(self.orientation(), self)
-
-    def _notify_customized(self) -> None:
-        if self._on_customized_changed is not None:
-            self._on_customized_changed(theme.run_timeline_width() is not None)
-
-    def _clamp_right_width(self, desired: int, available: int) -> int:
-        max_right = max(self.MIN_TIMELINE_WIDTH, available - self.MIN_BOARD_WIDTH)
-        return max(self.MIN_TIMELINE_WIDTH, min(int(desired), max_right))
-
-    def apply_preferred_widths(self) -> None:
-        available = self.width() - self.handleWidth()
-        custom = theme.run_timeline_width()
-        self._last_saved_pref = custom
-        self._notify_customized()
-        if available <= self.MIN_TIMELINE_WIDTH:
-            return
-        desired = custom if custom is not None else Timeline.target_width()
-        right_w = self._clamp_right_width(desired, available)
-        left_w = max(1, available - right_w)
-        self._applying = True
-        try:
-            self.setSizes([left_w, right_w])
-        finally:
-            self._applying = False
-        self._timeline._sync_rows_layout()
-
-    def sync_from_prefs(self) -> None:
-        current = theme.run_timeline_width()
-        if current != self._last_saved_pref:
-            self.apply_preferred_widths()
-
-    def set_custom_timeline_width(self, width: int) -> None:
-        available = self.width() - self.handleWidth()
-        clamped = (
-            self._clamp_right_width(width, available)
-            if available > self.MIN_TIMELINE_WIDTH
-            else max(self.MIN_TIMELINE_WIDTH, int(width))
-        )
-        theme.set_run_timeline_width(clamped)
-        self.apply_preferred_widths()
-
-    def reset_default_widths(self) -> None:
-        theme.set_run_timeline_width(None)
-        self.apply_preferred_widths()
-
-    def _on_splitter_moved(self, _pos: int, _index: int) -> None:
-        if self._applying:
-            return
-        sizes = self.sizes()
-        if len(sizes) < 2:
-            return
-        right_w = max(self.MIN_TIMELINE_WIDTH, int(sizes[1]))
-        self._last_saved_pref = theme.set_run_timeline_width(right_w)
-        self._notify_customized()
-        self._timeline._sync_rows_layout()
-
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        self.apply_preferred_widths()
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        self.apply_preferred_widths()
-
-
 # How long a 「调整」 result stays before the live window size shows again.
 MESSAGE_SECONDS = 8.0
 GAME_SIZES = {(1920, 1080): "1080p", (2560, 1440): "2K", (3840, 2160): "4K"}
@@ -894,18 +732,10 @@ class HomePage(Page):
         super().__init__("shellHome", "今天")
         self._open_task = open_task
         self._navigate = navigate
-        self._mode = ""
         self._summary: dict | None = None
-        self._watching_label: str | None = None
-        self._watching_started: float | None = None
         # GitHub issue #4: which game account the records and ticks belong to.
         self.account_chip = self.add_action(accounts_ui.AccountChip(self._account_switched))
         self._asking_account = False
-        self.pause_button = self.add_action(
-            Button("暂停", "secondary", "pause", on_click=self._pause)
-        )
-        self.stop_button = self.add_action(Button("停止", "danger", "square", on_click=self._stop))
-        # Leo 2026-10-10: a press shows at once, or the player keeps pressing.
         self._stop_pressed_at: float | None = None
         self.logs_button = self.add_action(
             Button("查看日志", "secondary", "scroll-text", on_click=actions.open_logs)
@@ -919,24 +749,14 @@ class HomePage(Page):
         )
 
         self.idle = QWidget(self.view)
-        self.running = QWidget(self.view)
-        self.summary = QWidget(self.view)
-        for view in (self.idle, self.running, self.summary):
-            self.body.addWidget(view, 1)
-            view.hide()
+        self.body.addWidget(self.idle, 1)
         self._build_idle()
-        self._build_running()
+        self.summary = QWidget(self.view)
+        self.body.addWidget(self.summary, 1)
+        self.summary.hide()
         self._build_summary()
-        theme.on_theme_changed(self, lambda: self._sync_body_margins(self._mode))
-
-    def _sync_body_margins(self, mode: str) -> None:
-        """Align the running task board's visible bottom edge with the sidebar panel."""
-        left, top, right, bottom = PAGE_MARGINS
-        if mode == "run":
-            bottom = max(0, int(theme.shape("side_inset")) - SHADOW_MARGINS[3])
-        self.body.setContentsMargins(left, top, right, bottom)
-
-    # ================================================================ idle
+        for action in (self.logs_button, self.home_button, self.resume_summary_button):
+            action.hide()
 
     def _build_idle(self) -> None:
         layout = vbox(self.idle, (0, 0, 0, 0), 16)
@@ -1016,8 +836,6 @@ class HomePage(Page):
             grid.addWidget(card)
         layout.addWidget(stats)
 
-        # Reuse the home board while a task is running. Only the overview owns a log.
-        self.board_index = layout.count()
         self.board = QWidget()
         layout.addWidget(self.board)
         board = vbox(self.board, (0, 0, 0, 0), 16)
@@ -1104,7 +922,7 @@ class HomePage(Page):
             tile._state_text.set_text(label)
             tile._state_text.set_role("ok" if tone == "ok" else "muted")
 
-    def _refresh_idle(self) -> None:
+    def _refresh_idle(self, busy: bool | None = None) -> None:
         self.set_eyebrow("")
         self.set_title("今天")
         self.set_sub(
@@ -1120,7 +938,8 @@ class HomePage(Page):
         done = [child for child in included if data.child_done(child)]
         remaining = [child for child in included if not data.child_done(child)]
         self.ring.set_progress(len(done), len(included))
-        busy = data.busy()
+        if busy is None:
+            busy = data.busy() or clone_flow.busy_in_clone()
         if not included:
             self.hero_title.set_text("一键日常暂无已选项目")
             self.hero_sub.set_text("请前往「任务设置」勾选需要执行的项目")
@@ -1146,14 +965,9 @@ class HomePage(Page):
             name = stopped_name(stopped)
             self.hero_sub.set_text(tf("上次在「{name}」处手动停止，已完成项不会重复执行", name=name))
             self.resume.set_label(tf("从「{name}」继续", name=name))
-        if clone_flow.busy_in_clone():
-            # The tool on the 桌面分身 is running; this one shows its progress.
-            self.hero_sub.set_text("正在桌面分身中运行，进度将实时同步至此")
-            busy = True
         self.start_all.setEnabled(not busy and batch is not None)
         self.resume.setEnabled(not busy and batch is not None)
-        # Still usable then: the tool in the clone takes the run when it is free.
-        self.start_clone.setEnabled(not data.busy())
+        self.start_clone.setEnabled(not busy and batch is not None)
         self.autorun_box.set_checked_quietly(autorun.enabled())
         self.autorun_clone.set_checked_quietly(autorun.in_clone_chosen())
         self._show_autorun_clone(autorun.enabled())
@@ -1184,8 +998,6 @@ class HomePage(Page):
         self._refresh_board(children, busy)
 
     def _refresh_board(self, children, busy: bool) -> None:
-        self.legend.setVisible(self._mode != "run")
-        self.week_note.setVisible(self._mode != "run")
         keys = [child.key for child in children]
         if keys != self._tile_keys:
             for tile in self._tiles.values():
@@ -1393,7 +1205,6 @@ class HomePage(Page):
     def _account_switched(self) -> None:
         # Another account's day: its own done items, ticks and last report.
         self._summary = None
-        self._mode = ""
         self.refresh()
 
     def _ask_account(self) -> None:
@@ -1418,174 +1229,6 @@ class HomePage(Page):
 
     # ================================================================ running
 
-    def _build_running(self) -> None:
-        self.running.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        # Keep the task board within the running page at the shell's minimum height.
-        layout = vbox(self.running, (0, 0, 0, 0), 8)
-        progress = Card()
-        column = vbox(progress, (18, 16, 18, 14), 10)
-        self.segs = SegBar(height=10)
-        column.addWidget(self.segs)
-        line = hbox(None, (0, 0, 0, 0), 10)
-        self.run_count = Text("", "sub")
-        self.run_time = Text("", "sub")
-        line.addWidget(self.run_count, 1)
-        line.addWidget(self.run_time)
-        column.addLayout(line)
-        layout.addWidget(progress, 0)
-
-        live = Card()
-        live.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        live_layout = vbox(live, (16, 16, 16, 16), 12)
-        now = hbox(None, (2, 0, 2, 0), 12)
-        self.now_icon = IconTile("circle-dashed", 40, 21)
-        now.addWidget(self.now_icon)
-        now_texts = vbox(None, (0, 0, 0, 0), 2)
-        self.now_name = Text("", "h2", elide=True)
-        self.now_stage = Text("", "sub", elide=True)
-        now_texts.addWidget(self.now_name)
-        now_texts.addWidget(self.now_stage)
-        now.addLayout(now_texts, 1)
-        self.now_clock = Text("", "big")
-        self.now_clock.setProperty("tone", "run")
-        now.addWidget(self.now_clock)
-        live_layout.addLayout(now)
-        live_layout.addWidget(Separator())
-        self.board_scroll = QScrollArea()
-        self.board_scroll.setFrameShape(QFrame.NoFrame)
-        self.board_scroll.setWidgetResizable(True)
-        self.board_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.board_scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
-        live_layout.addWidget(self.board_scroll, 1)
-        footer = hbox(None, (0, 0, 0, 0), 8)
-        self.reset_width_button = Button("恢复默认宽度", "flat", size="sm", on_click=self._reset_run_split)
-        self.reset_width_button.setEnabled(False)
-        footer.addWidget(self.reset_width_button)
-        footer.addStretch(1)
-        footer.addWidget(Button("查看总览日志", "ghost", "scroll-text", size="sm",
-                                on_click=lambda: self._navigate("overview")))
-        live_layout.addLayout(footer)
-        self.live_card = live
-        self.run_timeline = Timeline()
-        self.run_splitter = RunSplitter(
-            live,
-            self.run_timeline,
-            on_customized_changed=self.reset_width_button.setEnabled,
-            parent=self.running,
-        )
-        layout.addWidget(self.run_splitter, 1)
-
-    def _reset_run_split(self) -> None:
-        self.run_splitter.reset_default_widths()
-
-    def _refresh_running(self, report: dict | None, task) -> None:
-        self.run_splitter.sync_from_prefs()
-        now = time.time()
-        if report is not None:
-            rows = report.get("rows") or []
-            current_key = report.get("current")
-            current_row = next((row for row in rows if row.get("key") == current_key), None)
-            child_task = self._child_task(report.get("label"), current_key)
-            name = current_row.get("name") if current_row else ""
-            self.set_eyebrow(report.get("label") or "")
-            self.segs.set_states([row.get("state") or "wait" for row in rows])
-            self.segs.show()
-            done = sum(1 for row in rows if row.get("state") == run_report.DONE)
-            skipped = sum(1 for row in rows if row.get("state") == run_report.SKIP)
-            failed = sum(1 for row in rows if row.get("state") == run_report.FAIL)
-            parts = [tf("{done} / {total} 完成", done=done, total=len(rows))]
-            if skipped:
-                parts.append(tf("{n} 项跳过", n=skipped))
-            if failed:
-                parts.append(tf("{n} 项失败", n=failed))
-            self.run_count.set_text(" · ".join(parts))
-            left = self._remaining_estimate(rows, now)
-            elapsed = tf("已运行 {time}", time=fmt_clock(now - (report.get("started") or now)))
-            self.run_time.set_text(
-                tf("{elapsed} · 预计还要 {time}", elapsed=elapsed, time=fmt_minutes(left))
-                if left
-                else elapsed
-            )
-            self.run_timeline.set_rows(rows, now)
-            started = current_row.get("started") if current_row else None
-            _short, icon, kind = data.CHILD_META.get(
-                current_key or "", ("", "loader-circle", "plain")
-            )
-        else:
-            child_task = task
-            name = data.tr(str(getattr(task, "name", "")))
-            self.set_eyebrow("单独运行")
-            self.segs.hide()
-            started = getattr(task, "start_time", 0) or None
-            self.run_count.set_text(name)
-            self.run_time.set_text(
-                tf("已运行 {time}", time=fmt_clock(now - started)) if started else ""
-            )
-            self.run_timeline.set_rows(
-                [{"key": name, "name": name, "state": "run", "started": started}], now
-            )
-            icon, kind = data.task_look(task)
-        runner = data.current_task()
-        if getattr(task, "remote", False):
-            # Stage details come from the tool in the clone.
-            runner = child_task = task
-        paused = bool(getattr(runner, "paused", False))
-        stopping = self.stopping()
-        self._show_stopping(stopping)
-        if stopping:
-            self.set_title(tf("正在停止：{name}", name=name) if name else "正在停止…")
-            self.set_sub("正在收尾，请稍等")
-        else:
-            self.set_title(
-                tf("已暂停：{name}" if paused else "正在运行：{name}", name=name)
-                if name
-                else "正在准备"
-            )
-            # Leo 2026-10-09: say the keys, and that 设置 changes them.
-            self.set_sub(hotkeys.hint())
-        self.pause_button.set_label("继续" if paused else "暂停")
-        self.pause_button.set_icon_name("play" if paused else "pause")
-        self.now_icon.set_icon(icon, kind)
-        self.now_name.set_text(name or "正在准备")
-        self.now_clock.set_text(fmt_clock(now - started) if started else "")
-        self.now_stage.set_text(self._stage_text(child_task))
-        batch = data.task_by_name(data.DAILY_BATCH)
-        self._refresh_board(data.batch_cards(batch), busy=True)
-
-    @staticmethod
-    def _child_task(label: str | None, key: str | None):
-        if not key:
-            return None
-        for child in data.batch_children(data.task_by_name(label or "")):
-            if child.key == key:
-                return child.task
-        return None
-
-    @staticmethod
-    def _stage_text(task) -> str:
-        from src.ui.shell import game_status
-
-        return game_status.stage_text(task)
-
-    @staticmethod
-    def _remaining_estimate(rows: list[dict], now: float) -> float | None:
-        total = 0.0
-        known = False
-        for row in rows:
-            state = row.get("state")
-            if state not in (run_report.WAIT, run_report.RUN):
-                continue
-            record = data.last_run(str(row.get("name") or "")) or {}
-            duration = record.get("duration")
-            if not isinstance(duration, (int, float)) or duration <= 0:
-                continue
-            known = True
-            if state == run_report.RUN and row.get("started"):
-                total += max(0.0, duration - (now - row["started"]))
-            else:
-                total += duration
-        return total if known else None
-
     def _pause(self, source: str = "button") -> None:
         remote = None if data.busy() else clone_flow.remote_task()
         if remote is not None:
@@ -1597,15 +1240,9 @@ class HomePage(Page):
         self.refresh()
 
     def _stop(self, source: str = "button") -> None:
-        """The 停止 button and the hotkey.  The button turns into a greyed
-        「正在停止…」 before the stop is sent; more presses do nothing until
-        the run has ended (or the press got nowhere, see ``stopping``)."""
         if self.stopping():
             return
-        if self._mode == "run":
-            self._stop_pressed_at = time.monotonic()
-            self._show_stopping(True)
-            self.stop_button.repaint()  # before the stop, which may take a moment
+        self._stop_pressed_at = time.monotonic()
         if not data.busy() and clone_flow.remote_task() is not None:
             clone_flow.log_remote_press("stop", source)
             clone_flow.remote_control("stop")
@@ -1614,26 +1251,13 @@ class HomePage(Page):
         self.refresh()
 
     def stopping(self) -> bool:
-        """停止 was pressed and the run has not ended yet.
-
-        A task here that is still running but no longer enabled is finishing
-        its step.  A press with nothing to see (a run in the 桌面分身, or
-        waiting for the login) counts for STOP_GRACE_SECONDS: if the run still
-        goes on after that, the button can be pressed again."""
-        if self._mode != "run":
-            return False
+        """任务结束前避免重复发送停止快捷键。"""
         task = data.current_task()
         if task is not None and not getattr(task, "remote", False):
             if not getattr(task, "enabled", True):
                 return True
         pressed = self._stop_pressed_at
         return pressed is not None and time.monotonic() - pressed < STOP_GRACE_SECONDS
-
-    def _show_stopping(self, on: bool) -> None:
-        self.stop_button.set_label("正在停止…" if on else "停止")
-        self.stop_button.set_icon_name("loader-circle" if on else "square")
-        self.stop_button.setEnabled(not on)
-        self.pause_button.setEnabled(not on)
 
     # ================================================================ summary
 
@@ -1845,69 +1469,36 @@ class HomePage(Page):
         self.refresh()
 
     def leave_summary(self) -> None:
-        """Back to the home page proper; a run in progress stays on screen."""
+        """返回今日任务面板。"""
         if self._summary is not None:
             self._close_summary()
 
     # ================================================================ state
 
     def refresh(self) -> None:
-        report = run_report.active()
-        task = data.current_task()
-        if any(task is trigger for trigger in data.trigger_tasks()):
-            task = None
-        if report is None and task is None:
-            # Leo (2026-10-03 13:17): a run on the 桌面分身 is watched and
-            # operated here, as if it ran in this tool.
-            remote = clone_flow.remote_task()
-            if remote is not None:
-                report, task = remote.status.get("report"), remote
-        self._remote = getattr(task, "remote", False)
-        if report is not None:
-            self._watching_label = report.get("label")
-            self._watching_started = report.get("started")
-        elif self._watching_label is not None:
-            # The batch just ended: open its 结算 once, never an older run's.
-            finished = run_report.load_run(
-                self._watching_label, getattr(self, "_watching_started", None)
-            )
-            # Not saved (closed or crashed mid-run): the home page, not the
-            # summary from before.
-            self._summary = finished
-            self._watching_label = None
-            self._watching_started = None
-        if report is not None or task is not None:
-            mode = "run"
-        elif self._summary is not None:
-            mode = "summary"
+        # 任务状态只决定哪些操作可用，不决定首页布局或自动打开结算。
+        busy = (
+            data.busy()
+            or data.waiting_for_login()
+            or run_report.active() is not None
+            or clone_flow.busy_in_clone()
+        )
+        if busy:
+            self._summary = None
         else:
-            mode = "idle"
-        if mode != self._mode:
-            self._mode = mode
-            self._sync_body_margins(mode)
             self._stop_pressed_at = None
-            self.idle.setVisible(mode == "idle")
-            self.running.setVisible(mode == "run")
-            self.summary.setVisible(mode == "summary")
-            self.pause_button.setVisible(mode == "run")
-            self.stop_button.setVisible(mode == "run")
-            self.logs_button.setVisible(mode == "summary")
-            self.home_button.setVisible(mode == "summary")
-            self.resume_summary_button.setVisible(False)
-            if mode == "run":
-                self.board_scroll.setWidget(self.board)
-            elif self.board_scroll.widget() is self.board:
-                self.board_scroll.takeWidget()
-                self.idle.layout().insertWidget(self.board_index, self.board)
-                self.board.show()
         self.account_chip.refresh()
-        self.account_chip.set_switchable(mode != "run" and not clone_flow.busy_in_clone())
-        if mode == "idle":
-            self._refresh_idle()
-        elif mode == "run":
-            self._refresh_running(report, task)
-        else:
+        self.account_chip.set_switchable(not busy)
+        show_summary = self._summary is not None
+        self.idle.setVisible(not show_summary)
+        self.summary.setVisible(show_summary)
+        self.logs_button.setVisible(show_summary)
+        self.home_button.setVisible(show_summary)
+        if show_summary:
             self._refresh_summary()
-        if mode != "run" and not self._asking_account and account_check.pending_flag():
+        else:
+            self.resume_summary_button.hide()
+            self._refresh_idle(busy)
+        if not busy and not self._asking_account and account_check.pending_flag():
             self._asking_account = True
             QTimer.singleShot(0, guarded("ask account", self._ask_account))

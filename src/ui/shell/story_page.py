@@ -592,7 +592,7 @@ class StoryPage(Page):
 
     def toggle_pause(self) -> None:
         # The page's 继续 reaches the run in the 桌面分身 too (#567 + #569),
-        # the same way 首页's 暂停 does.
+        # the same way 总览's 暂停 does.
         remote = self.remote()
         if remote is not None:
             command = "resume" if remote.paused else "pause"

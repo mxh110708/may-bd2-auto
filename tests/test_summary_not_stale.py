@@ -41,36 +41,23 @@ class LoadRunTest(unittest.TestCase):
 
 
 class HomeAfterRunTest(unittest.TestCase):
-    def _page(self, loaded):
+    def test_finish_does_not_replace_today_with_a_saved_report(self):
         from src.ui.shell import home
 
         page = mock.MagicMock()
-        page._mode = "run"
-        page._summary = {"label": "一键完成日常", "started": 10.0}  # the run before
-        page._watching_label = "一键完成日常"
-        page._watching_started = 2000.5
+        page._summary = None
         page._asking_account = True
         with (
-            mock.patch.object(home.run_report, "active", return_value=None),
-            mock.patch.object(home.run_report, "load_run", return_value=loaded) as load_run,
-            mock.patch.object(home.data, "current_task", return_value=None),
-            mock.patch.object(home.clone_flow, "remote_task", return_value=None),
+            mock.patch.object(home.run_report, "active", side_effect=[{"label": "一键完成日常"}, None]),
+            mock.patch.object(home.run_report, "load_run") as load_run,
+            mock.patch.object(home.data, "busy", return_value=False),
             mock.patch.object(home.clone_flow, "busy_in_clone", return_value=False),
         ):
             home.HomePage.refresh(page)
-        load_run.assert_called_once_with("一键完成日常", 2000.5)
-        return page
-
-    def test_an_unsaved_run_leaves_the_home_page(self):
-        page = self._page(None)
-        self.assertIsNone(page._summary)
-        self.assertEqual("idle", page._mode)
-
-    def test_a_saved_run_opens_its_summary(self):
-        finished = {"label": "一键完成日常", "started": 2000.5}
-        page = self._page(finished)
-        self.assertIs(finished, page._summary)
-        self.assertEqual("summary", page._mode)
+            home.HomePage.refresh(page)
+        load_run.assert_not_called()
+        page._refresh_summary.assert_not_called()
+        self.assertEqual(page._refresh_idle.call_args_list, [mock.call(True), mock.call(False)])
 
 
 if __name__ == "__main__":

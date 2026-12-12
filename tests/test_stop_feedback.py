@@ -70,19 +70,17 @@ class HomeStopTest(unittest.TestCase):
             self.addCleanup(patch.stop)
         from src.ui.shell.home import HomePage
 
+        patch = mock.patch.object(clone_flow, "busy_in_clone", lambda: self.remote is not None)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.page = HomePage(lambda *_a: None, lambda *_a: None)
         self.page.refresh()
-        self.assertEqual("run", self.page._mode)
+        self.assertEqual("今天", self.page.title.text())
 
-    def _button(self):
-        return self.page.stop_button
-
-    def test_first_press_turns_the_button_grey_at_once(self):
+    def test_stop_keeps_today_visible(self):
         self.page._stop()
-        self.assertFalse(self._button().isEnabled())
-        self.assertEqual("正在停止…", self._button().text())
-        self.assertFalse(self.page.pause_button.isEnabled())
-        self.assertEqual("正在停止：领取邮件", self.page.title.text())
+        self.assertTrue(self.page.stopping())
+        self.assertEqual("今天", self.page.title.text())
 
     def test_more_presses_do_nothing(self):
         for _ in range(5):
@@ -94,7 +92,7 @@ class HomeStopTest(unittest.TestCase):
         with mock.patch("src.ui.shell.home.time.monotonic", return_value=10**9):
             # Long after the press: the task is still the running one.
             self.page.refresh()
-            self.assertEqual("正在停止…", self._button().text())
+            self.assertTrue(self.page.stopping())
             self.page._stop()
         self.assertEqual(1, len(self.stops))
 
@@ -102,12 +100,11 @@ class HomeStopTest(unittest.TestCase):
         self.page._stop()
         self.current = None
         self.page.refresh()
-        self.assertNotEqual("run", self.page._mode)
+        self.assertFalse(self.page.stopping())
         self.task = self.current = _Task(name="领取邮件", enabled=True, paused=False, info={})
         self.page.refresh()
-        self.assertTrue(self._button().isEnabled())
-        self.assertEqual("停止", self._button().text())
-        self.assertTrue(self.page.pause_button.isEnabled())
+        self.page._stop()
+        self.assertEqual(2, len(self.stops))
 
     def test_hotkey_stop_shows_the_same(self):
         from src.ui.shell.install import Shell
@@ -115,7 +112,7 @@ class HomeStopTest(unittest.TestCase):
         shell = SimpleNamespace(pages={"home": self.page})
         Shell._on_hotkey(shell, hotkeys.STOP)
         Shell._on_hotkey(shell, hotkeys.STOP)
-        self.assertEqual("正在停止…", self._button().text())
+        self.assertTrue(self.page.stopping())
         self.assertEqual(1, len(self.stops))
 
     def test_clone_run_press_counts_for_a_while_then_can_be_pressed_again(self):
@@ -124,18 +121,18 @@ class HomeStopTest(unittest.TestCase):
             name="一键完成日常", enabled=True, paused=False, remote=True, status={}, info={}
         )
         self.page.refresh()
-        self.assertEqual("run", self.page._mode)
+        self.assertEqual("今天", self.page.title.text())
         self.page._stop()
         self.page._stop()
         self.assertEqual(["stop"], self.sent)
-        self.assertEqual("正在停止…", self._button().text())
+        self.assertTrue(self.page.stopping())
         from src.ui.shell import home
 
         later = home.time.monotonic() + home.STOP_GRACE_SECONDS + 1
         with mock.patch("src.ui.shell.home.time.monotonic", return_value=later):
             # The clone never ended the run: the button works again.
             self.page.refresh()
-            self.assertTrue(self._button().isEnabled())
+            self.assertFalse(self.page.stopping())
             self.page._stop()
         self.assertEqual(["stop", "stop"], self.sent)
 

@@ -885,7 +885,7 @@ class TradePage(Page):
 
         stop = hotkeys.keys()[hotkeys.STOP]
         if stop == hotkeys.NONE:  # Leo 2026-10-20: the stop key can be off
-            return t("停止键已关闭，可在首页按「停止」")
+            return t("停止键已关闭，可在总览按「停止」")
         return tf("按 {stop} 可随时停止（可在设置中修改快捷键）", stop=stop)
 
     def _stop_bargain(self) -> None:
