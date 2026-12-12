@@ -46,14 +46,19 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-// Read-only slideshow status on the parent session. Unused vtable slots are
-// deliberately not exposed as callable wallpaper setters.
+// IDesktopWallpaper, in native vtable order. No setters for files or slideshow settings.
 [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IWallpaperStatus
 {
-    void Slot03(); void Slot04(); void Slot05(); void Slot06(); void Slot07();
-    void Slot08(); void Slot09(); void Slot10(); void Slot11(); void Slot12();
-    void Slot13(); void Slot14(); void Slot15(); void Slot16();
+    void Slot03();
+    [PreserveSig] int GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitor,
+        [MarshalAs(UnmanagedType.LPWStr)] out string image);
+    void GetMonitorDevicePathAt(uint index, [MarshalAs(UnmanagedType.LPWStr)] out string monitor);
+    void GetMonitorDevicePathCount(out uint count);
+    void Slot07(); void Slot08(); void Slot09(); void Slot10();
+    void Slot11(); void Slot12(); void Slot13(); void Slot14();
+    void GetSlideshowOptions(out uint options, out uint interval);
+    [PreserveSig] int AdvanceSlideshow([MarshalAs(UnmanagedType.LPWStr)] string monitor, int direction);
     void GetStatus(out uint flags);
 }
 
@@ -233,6 +238,9 @@ static class Program
         string original, preference, lastState;
         DateTime nextCheck, nextRepair, cacheTime;
         bool redraw, managed;
+        readonly RotationCheck rotation = new RotationCheck();
+        string lastBinding;
+        DateTime nextBindingCheck;
         static readonly string Cache = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             @"Microsoft\Windows\Themes\TranscodedWallpaper");
@@ -255,8 +263,95 @@ static class Program
             catch (COMException) { return -1; }
         }
 
+        // Only one attempt per observed gap. A cache replacement, user setting
+        // change or transient missing binding invalidates the first observation.
+        internal sealed class RotationCheck
+        {
+            DateTime missingSince, missingStamp, lastAttempt;
+            bool attempted;
+
+            public bool ShouldAdvance(DateTime now, DateTime stamp, bool eligible, bool bound)
+            {
+                if (bound) attempted = false;
+                if (!eligible || bound || attempted)
+                {
+                    missingSince = DateTime.MinValue;
+                    return false;
+                }
+                if (missingSince == DateTime.MinValue || missingStamp != stamp)
+                {
+                    missingSince = now;
+                    missingStamp = stamp;
+                    return false;
+                }
+                if ((now - missingSince).TotalSeconds < 10 || (now - lastAttempt).TotalMinutes < 5)
+                    return false;
+                attempted = true;
+                lastAttempt = now;
+                return true;
+            }
+        }
+
+        static bool LenovoRotation()
+        {
+            // The user's OLED preset delegates rotation to Windows. The cache
+            // metadata names the real source after the 24-byte header.
+            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"))
+            {
+                var bytes = key == null ? null : key.GetValue("TranscodedImageCache") as byte[];
+                if (bytes == null || bytes.Length <= 24) return false;
+                string file = Encoding.Unicode.GetString(bytes, 24, bytes.Length - 24).Split('\0')[0];
+                string folder = Path.Combine(Environment.GetFolderPath(
+                    Environment.SpecialFolder.CommonApplicationData), @"Lenovo\Themes");
+                return String.Equals(Path.GetDirectoryName(file), folder, StringComparison.OrdinalIgnoreCase)
+                    && Path.GetFileName(file).StartsWith("lenovo", StringComparison.OrdinalIgnoreCase)
+                    && String.Equals(Path.GetExtension(file), ".png", StringComparison.OrdinalIgnoreCase)
+                    && File.Exists(file);
+            }
+        }
+
+        void CheckRotation(DateTime now, DateTime stamp, string live, int mode)
+        {
+            if (now < nextBindingCheck) return;
+            nextBindingCheck = now.AddSeconds(10);
+            if (mode != 2 || SystemInformation.HighContrast ||
+                !String.Equals(live, Cache, StringComparison.OrdinalIgnoreCase) ||
+                !File.Exists(Cache) || new FileInfo(Cache).Length == 0 || !LenovoRotation())
+            {
+                rotation.ShouldAdvance(now, stamp, false, false);
+                return;
+            }
+            var desktop = (IWallpaperStatus)new DesktopWallpaperClass();
+            try
+            {
+                uint flags, count, options, interval;
+                desktop.GetStatus(out flags);
+                desktop.GetMonitorDevicePathCount(out count);
+                desktop.GetSlideshowOptions(out options, out interval);
+                if (flags != 3 || count != 1 || interval != 1800000)
+                {
+                    rotation.ShouldAdvance(now, stamp, false, false);
+                    return;
+                }
+                string monitor, image;
+                desktop.GetMonitorDevicePathAt(0, out monitor);
+                bool valid = !String.IsNullOrEmpty(monitor);
+                image = null;
+                valid = valid && desktop.GetWallpaper(monitor, out image) == 0;
+                string binding = !valid ? "unknown" : String.IsNullOrEmpty(image) ? "empty" : "bound";
+                if (binding != lastBinding) Log("wallpaper: Lenovo slideshow monitor=" + binding);
+                lastBinding = binding;
+                if (!rotation.ShouldAdvance(now, stamp, valid, binding == "bound")) return;
+                // A specific monitor returns E_NOTIMPL for the span layout.
+                // Let Windows advance the active slideshow without replacing it.
+                int result = desktop.AdvanceSlideshow(null, 0);
+                Log("wallpaper: persistent empty binding, advance result=0x" + result.ToString("X8"));
+            }
+            finally { Marshal.ReleaseComObject(desktop); }
+        }
+
         // A slideshow (including Lenovo OLED protection) owns a rotating cache.
-        // Treat unknown, managed or changing backgrounds as read-only for this session.
+        // Never reapply a cached file to a managed or changing background.
         public static bool IsStatic(int mode, int flags, string live, string configured)
         {
             return mode == 0 && flags >= 0 && (flags & 6) == 0
@@ -287,7 +382,7 @@ static class Program
                 int mode = BackgroundType(), flags = SlideshowStatus();
                 managed = !IsStatic(mode, flags, original, preference) || !File.Exists(original);
                 cacheTime = File.GetLastWriteTimeUtc(Cache);
-                Log("wallpaper before connection: mode=" + mode + ", slideshow=" + flags + ", readOnly=" + managed);
+                Log("wallpaper before connection: mode=" + mode + ", slideshow=" + flags + ", noStaticRestore=" + managed);
             }
             catch (Exception ex) { managed = true; Log("wallpaper snapshot: " + ex.GetType().Name); }
         }
@@ -316,7 +411,7 @@ static class Program
                 {
                     int flags = SlideshowStatus();
                     if (mode != 0 || flags < 0 || (flags & 6) != 0) managed = true;
-                    Log("wallpaper: " + state + ", slideshow=" + flags + ", rotated=" + rotated + ", readOnly=" + managed);
+                    Log("wallpaper: " + state + ", slideshow=" + flags + ", rotated=" + rotated + ", noStaticRestore=" + managed);
                     lastState = state;
                 }
                 // Invalidate the parent shell after the rotating cache changes.
@@ -327,6 +422,8 @@ static class Program
                     IntPtr shell = GetShellWindow();
                     if (shell != IntPtr.Zero) RedrawWindow(shell, IntPtr.Zero, IntPtr.Zero, 0x85);
                 }
+                if (!closing && mode == 2) CheckRotation(now, stamp, live, mode);
+                else rotation.ShouldAdvance(now, stamp, false, false);
                 if (managed || live == null || (!closing && now < nextRepair)) return;
                 if (live.Length != 0)
                 {
@@ -344,7 +441,12 @@ static class Program
                 bool ok = SystemParametersInfo(SpiSetDeskWallpaper, 0, original, SpifSendChange);
                 Log("wallpaper guard: blank desktop, restore=" + ok + ", closing=" + closing);
             }
-            catch (Exception ex) { Log("wallpaper guard: " + ex.GetType().Name); }
+            catch (Exception ex)
+            {
+                rotation.ShouldAdvance(now, cacheTime, false, false);
+                nextBindingCheck = now.AddMinutes(2);
+                Log("wallpaper guard: " + ex.GetType().Name);
+            }
         }
     }
 

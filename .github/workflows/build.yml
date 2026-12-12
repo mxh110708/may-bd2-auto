@@ -102,6 +102,10 @@ jobs:
             tests.test_dependency_management `
             tests.test_build_workflow -q
 
+      - name: Verify clone wallpaper rotation policy
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe scripts/check_clone_wallpaper.py
+
       - name: Build portable package
         shell: pwsh
         run: |

@@ -228,6 +228,18 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertLess(check.index("if (managed || live == null"), check.index("SystemParametersInfo(SpiSet"))
         self.assertIn("!IsStatic(BackgroundType(), SlideshowStatus(), original, ConfiguredPath())", check)
 
+    def test_rotation_guard_waits_for_stable_missing_binding_and_rearms_only_after_recovery(self):
+        source = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encoding="utf-8")
+        self.assertIn("desktop.GetWallpaper(monitor, out image) == 0", source)
+        self.assertIn("desktop.AdvanceSlideshow(null, 0)", source)
+        self.assertIn("flags != 3 || count != 1 || interval != 1800000", source)
+        self.assertIn("!LenovoRotation()", source)
+        self.assertIn("if (!closing && mode == 2)", source)
+        self.assertIn("missingStamp != stamp", source)
+        self.assertIn("if (bound) attempted = false", source)
+        self.assertIn("(now - missingSince).TotalSeconds < 10", source)
+        self.assertIn("(now - lastAttempt).TotalMinutes < 5", source)
+
     def test_clone_desktop_icon_wiring(self):
         setup_ps1 = (REPO / "tools" / "clone_desktop" / "setup.ps1").read_text(encoding="utf-8")
         viewer_cs = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(
