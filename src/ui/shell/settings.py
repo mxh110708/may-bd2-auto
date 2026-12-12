@@ -31,7 +31,7 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.utils import game_sound, game_status_bar, tray_mode, wait_settings
+from src.utils import click_jitter, game_sound, game_status_bar, tray_mode, wait_settings
 
 # Supported UI languages: Simplified Chinese, English, or follow system.
 LANGUAGE_LABELS = {
@@ -346,6 +346,19 @@ class SettingsPage(Page):
                 "运行时静音游戏",
                 "任务开始时自动静音游戏，结束后恢复音量",
                 control=self.mute_toggle,
+            )
+        )
+        game.addWidget(Separator(indent=ROW_INDENT))
+        # Leo 2026-12-11: the player chooses; off unless turned on here
+        # (src/utils/click_jitter.py).
+        self.jitter_toggle = Toggle(click_jitter.enabled())
+        self.jitter_toggle.toggled.connect(click_jitter.set_enabled)
+        game.addWidget(
+            HubRow(
+                "crosshair",
+                "点击随机偏移和延迟",
+                "普通点击随机偏移 3～5 像素，延迟浮动 10～30 毫秒。抽抽乐、救赎之塔、跑商和天赋技能练习保持原位",
+                control=self.jitter_toggle,
             )
         )
         game.addWidget(Separator(indent=ROW_INDENT))
@@ -690,6 +703,7 @@ class SettingsPage(Page):
         self._show_language()
         self.notify_toggle.set_checked_quietly(system_notification_on())
         self.mute_toggle.set_checked_quietly(game_sound.enabled())
+        self.jitter_toggle.set_checked_quietly(click_jitter.enabled())
         self.tray_toggle.set_checked_quietly(tray_mode.enabled())
         self.status_bar_toggle.set_checked_quietly(game_status_bar.enabled())
         self.move_switch.set_value(move_mode(), quiet=True)

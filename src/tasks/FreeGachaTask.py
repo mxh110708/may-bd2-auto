@@ -67,6 +67,9 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
     vision_threshold_key = "加载页面阈值"
     ocr_threshold_key = "抽卡 OCR 阈值"
 
+    # 付费选项附近的点击始终使用已校验的原始位置。
+    _click_jitter_exact = True
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "免费抽抽乐"

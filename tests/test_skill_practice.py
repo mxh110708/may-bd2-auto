@@ -27,6 +27,7 @@ from src.tasks.map_trade.navigator_trade import (
     BARGAIN_LEGEND_MESSAGE,
     BARGAIN_PAID_MESSAGE,
     BARGAIN_PILLS_MESSAGE,
+    NO_BARGAIN_TALENT_MESSAGE,
     BARGAIN_POINT,
     TradeNavigationMixin,
 )
@@ -463,6 +464,17 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         self.assertFalse(runner._confirm_upgrade_dialog("探查")[0])
         self.assertEqual(task.clicks, [])
         self.assertEqual(task.keys, ["esc"])
+
+    def test_missing_bargain_talent_stops_without_second_escape(self):
+        nav = _FakeNavigator()
+        nav.enter_q_sp6_buy_flow = mock.Mock(return_value=NavigationResult(
+            False, ScreenState.SANDBOX, NO_BARGAIN_TALENT_MESSAGE,
+        ))
+        runner = SkillPracticeRunner(_FakeTask(), None, nav, selected_skills=["bargain"])
+        runner._press_escape = mock.Mock()
+        self.assertEqual(runner._run_bargain(), (False, NO_BARGAIN_TALENT_MESSAGE))
+        nav.enter_q_sp6_buy_flow.assert_called_once()
+        runner._press_escape.assert_not_called()
 
     def test_bargain_stops_on_purchase_or_shortage_before_retry(self):
         cases = (

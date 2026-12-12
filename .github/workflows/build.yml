@@ -67,6 +67,12 @@ jobs:
             tests.test_clone_flow `
             tests.test_story_page `
             tests.test_skill_practice `
+            tests.test_click_jitter `
+            tests.test_run_hang_guards `
+            tests.test_wait_tally `
+            tests.test_trade_no_sibia_1212 `
+            tests.test_classify_presence_reads `
+            tests.test_no_interrupt_outside_game `
             tests.test_stage2_refactor `
             tests.test_redemption_tower_count `
             tests.test_minimized_guard `

@@ -246,6 +246,9 @@ class InfiniteGachaTask(TaskVisionMixin, BaseBD2Task):
     status_bar_key = "gacha_shown"  # game_status_bar.GACHA_KEY
     status_bar_linger = 1800.0
 
+    # 付费选项附近的点击始终使用已校验的原始位置。
+    _click_jitter_exact = True
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = LABEL

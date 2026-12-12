@@ -365,3 +365,55 @@ class CoveredWheelTest(unittest.TestCase):
         task.scroll_client((0.5, 0.5), -3)
         self.assertEqual([True], interaction.activated)
         self.assertEqual([(960, 540, -3)], interaction.scrolled)
+
+
+class _Clock:
+    """time.monotonic for the wait loop: each sleep moves it on."""
+
+    def __init__(self, task, step):
+        self.now = 1000.0
+        self.step = step
+        task.sleep = self.sleep
+        task.slept = []
+        self.task = task
+
+    def sleep(self, seconds):
+        self.task.slept.append(seconds)
+        self.now += self.step
+
+    def monotonic(self):
+        return self.now
+
+
+class MouseWaitNoticeTest(unittest.TestCase):
+    def setUp(self):
+        _reset()
+        self.addCleanup(_reset)
+        mouse_guard.set_hooked(True)
+
+    def _wait(self, task, step, quiet):
+        clock = _Clock(task, step)
+        with (
+            mock.patch.object(base_module.time, "monotonic", clock.monotonic),
+            mock.patch.object(mouse_guard, "mouse_quiet", side_effect=quiet),
+        ):
+            task._wait_player_mouse()
+        return clock
+
+    def _logged(self, task):
+        return [(call.args[0], call.kwargs) for call in task.log_info.call_args_list]
+
+    def test_a_long_wait_is_told_once_and_still_waited(self):
+        task = _task()
+        answers = iter([False] * 200 + [True])
+        self._wait(task, 1.0, lambda *_a, **_k: next(answers))
+        told = [(text, kw) for text, kw in self._logged(task) if "已等待鼠标空闲" in text]
+        self.assertEqual(1, len(told))
+        self.assertTrue(told[0][1].get("notify"))
+        self.assertGreaterEqual(len(task.slept), 199)  # a manual run keeps waiting: the player uses the PC
+
+    def test_a_manual_run_is_not_cut_short(self):
+        task = _task()
+        answers = iter([False] * 400 + [True])
+        clock = self._wait(task, 1.0, lambda *_a, **_k: next(answers))
+        self.assertGreater(clock.now - 1000.0, 300.0)

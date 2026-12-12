@@ -347,6 +347,8 @@ class MapTradeTask(MapAutomationTaskBase):
         "Error",
     ]
 
+    _click_jitter_exact = True
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "每日跑商"

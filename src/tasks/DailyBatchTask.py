@@ -156,6 +156,19 @@ class DailyBatchChild:
     weekly: bool = False
 
 
+# 暂停和等待鼠标的时间不计入单项运行时限。
+ITEM_LIMIT_MINUTES = 45
+ITEM_LIMIT_MINUTES_BY_KEY = {
+    "跑商": 90,
+    "每周跑图": 150,  # 7 character cards + event cards, also steals on its way
+    "偷窃": 120,
+}
+
+
+def item_limit_seconds(config_key: str) -> float:
+    return 60.0 * ITEM_LIMIT_MINUTES_BY_KEY.get(config_key, ITEM_LIMIT_MINUTES)
+
+
 # The item whose 一键进行 does the free 抽抽乐 (Leo 12-03 「我用了新帐号测试了
 # 点一键进行 也会抽抽乐 所以抽抽乐也可以移除了」): 低星装备 after it looks at the
 # new 「!」 gear first.
@@ -846,6 +859,7 @@ class ChildBatchTask(BaseTask):
                     overlay["执行公会签到"] = True
                     overlay.update({key: False for key in GUILD_SETTLE_STEPS})
                 task.config = ChainMap(overlay, original_config or {})
+                task._item_limit_seconds = item_limit_seconds(child.config_key)
                 task.info_clear()
                 task.done_already_note = ""
                 with suppress_task_completion_notifications(task):
@@ -913,6 +927,7 @@ class ChildBatchTask(BaseTask):
                 stop_remaining = self._after_child_failed(task, child, schedule_store, crashed)
             finally:
                 task.config = original_config
+                task._item_limit_seconds = 0  # the same task run on its own has no limit
                 self.executor.reset_scene(check_enabled=False)
 
         self.info_set("当前子任务", "-")

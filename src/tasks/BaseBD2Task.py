@@ -1,6 +1,7 @@
 import contextlib
 import json
 import re
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -19,7 +20,7 @@ from PIL import Image
 
 from src.scene.BD2Scene import BD2Scene
 from src.scene.ScreenPosition import ScreenPosition
-from src.tasks import failure_reason, problem_report
+from src.tasks import failure_reason, hang_watch, problem_report
 from src.tasks.task_notifications import log_task_completion
 from src.utils import (
     field_battle,
@@ -29,16 +30,19 @@ from src.utils import (
     keep_awake,
     known_popups,
     ocr_reread,
+    wait_tally,
 )
 from src.utils.frozen_screen import (
     FROZEN_SCREEN_SECONDS,
     INEFFECTIVE_PRESSES,
     FrozenScreen,
     FrozenWatch,
+    ItemClock,
     loading_sign,
     ring_crop,
     ring_percent,
 )
+from src.utils import click_jitter
 from src.utils.game_day import DAILY_REFRESH_HOUR
 from src.utils.home_confirmation import (
     HOME_ANNOUNCEMENT_CLEAR_RELATIVE_POINT,
@@ -118,6 +122,7 @@ KEY_PRESS_OPERATE = {"block": False, "restore_cursor": False, "cursor": False}
 MOUSE_LOOK_SECONDS = 0.1
 # A wait this long goes to the log (shorter ones only show on the task card).
 MOUSE_WAIT_LOG_SECONDS = 3.0
+MOUSE_WAIT_NOTICE_SECONDS = 60.0
 # A front change shows within this long when Windows allowed it.
 FOREGROUND_SHOW_SECONDS = 0.15
 # A shortcut tap: long enough for the PC client to read it (WASD holds work live).
@@ -231,6 +236,25 @@ def _run_watched(task, run, args, kwargs, stepped_in=False, watched=False):
     """
     if not watched:
         return _run_again_after_step_in(task, run, args, kwargs, stepped_in)
+    limit = float(getattr(task, "_item_limit_seconds", 0) or 0)
+    task._item_clock = ItemClock(limit, getattr(task, "name", "")) if limit > 0 else None
+    hang_watch.start(task)
+    try:
+        return _run_watched_tries(task, run, args, kwargs, stepped_in)
+    finally:
+        task._item_clock = None
+        hang_watch.stop(task)
+
+
+def _item_ran_too_long(task) -> bool:
+    clock = getattr(task, "_item_clock", None)
+    if clock is None or not clock.fired:
+        return False
+    clock.off = True  # going home afterwards must not fire it again
+    return True
+
+
+def _run_watched_tries(task, run, args, kwargs, stepped_in):
     from src.tasks.recovery import recover_to_home
 
     name = getattr(task, "name", "")
@@ -249,6 +273,13 @@ def _run_watched(task, run, args, kwargs, stepped_in=False, watched=False):
                 # thing (player v0.3.20 2026-11-17: a window kept in front of
                 # the game, 每日跑商 round and round for 23 minutes).
                 task.log_warning(f"{name}：{no_redo}，回主页重做也一样，不再重做。")
+                return result
+            if result is False and _item_ran_too_long(task):
+                # It caught the time limit itself and gave up: no second try.
+                clock = task._item_clock
+                if clock.why() not in str(getattr(task, "_why", "") or ""):
+                    task._why = clock.why()
+                task.log_warning(f"{name}：{clock.why()}，不再重做，换下一项。")
                 return result
             if result is not False or attempt == 2 or not redo_failed:
                 if result is False and attempt == 2 and first_why:
@@ -275,7 +306,7 @@ def _run_watched(task, run, args, kwargs, stepped_in=False, watched=False):
         finally:
             task._frozen_watch = None
         stepped_in = False
-        again = attempt == 1 and safe_again
+        again = attempt == 1 and safe_again and not _item_ran_too_long(task)
         if _escape_when_stuck(task):
             why += "，已按 Esc"
         if attempt == 2 and first_why and first_why != why:
@@ -308,6 +339,25 @@ def _keep_first_why(task, first_why: str) -> None:
         task._why = f"{second}（回主页再做一次还是一样）"
     else:
         task._why = f"{second}（第一次：{first_why}）" if second else f"第一次：{first_why}"
+
+
+def _run_tallied(task, run, args, kwargs, stepped_in, watched):
+    """``_run_watched``; a daily task's run then logs how long it slept a
+    fixed time and where (wait_tally, Leo 2026-12-12 優化 4: measured before
+    any wait changes)."""
+    if not watched:
+        return _run_watched(task, run, args, kwargs, stepped_in, watched)
+    wait_tally.begin()
+    try:
+        return _run_watched(task, run, args, kwargs, stepped_in, watched)
+    finally:
+        tally = wait_tally.end()
+        try:
+            # The module log, not log_info: never the run's last step.
+            logger.info(f"{getattr(task, 'name', '')}：{wait_tally.summary(tally)}")
+        except Exception:
+            reraise_if_stopping()
+            pass  # a measurement must never change how the run ends
 
 
 # How much of what the last check read goes into a stuck reason, and how
@@ -931,7 +981,7 @@ class BaseBD2Task(BaseTask):
                 # Daily and weekly tasks are watched for a frozen screen.
                 watched = constructed and (wanted or getattr(type(self), "start_from_home", False))
                 try:
-                    result = _run_watched(self, run, args, run_kwargs, stepped_in, watched)
+                    result = _run_tallied(self, run, args, run_kwargs, stepped_in, watched)
                 except TaskDisabledException:
                     problem_report.note_problem(self, "stop")
                     raise
@@ -972,6 +1022,7 @@ class BaseBD2Task(BaseTask):
         cls.run = guarded_run
 
     def sleep(self, timeout):
+        wait_tally.note(timeout, sys._getframe(1))
         super().sleep(timeout)
         # A pause holds the run inside a sleep: after 继续, nothing more is
         # pressed when the player used the game meanwhile (takeover.py).
@@ -1181,6 +1232,9 @@ class BaseBD2Task(BaseTask):
                     raise
                 watch.hold_for_loading(word)
                 self.log_info(f"画面停着但写着「{word}」，当成加载继续等。")
+        item_clock = getattr(self, "_item_clock", None)
+        if item_clock is not None:
+            item_clock.look()  # 一键日常 item past its time limit: ItemTooLong
         self._last_scene = scene(frame)
         height, width = frame.shape[:2]
         self.info_set("截图方式", self.capture_method_name)
@@ -1235,6 +1289,7 @@ class BaseBD2Task(BaseTask):
         a frame shrunk to 720 high read 战斗 as 战门.
         """
         kwargs["target_height"] = ocr_size.READ_HEIGHT
+        hang_watch.note_ocr()
         boxes = super().ocr(*args, **kwargs)
         if not reread or args or ocr_reread.trusted(boxes):
             return boxes
@@ -1250,6 +1305,7 @@ class BaseBD2Task(BaseTask):
         shorter = None  # a sure read shorter than the first one: last resort
         for attempt in ocr_reread.reread_images(frame):
             retry = dict(kwargs, frame=attempt.image, target_height=0, screenshot=False)
+            hang_watch.note_ocr()
             found = ocr_reread.trusted(super().ocr(**retry))
             if found and not ocr_reread.keeps_first_read(boxes, found):
                 shorter = shorter or (found, attempt)
@@ -1314,19 +1370,100 @@ class BaseBD2Task(BaseTask):
         if move_back is None:
             move_back = move
 
-        return super().click(
-            x,
-            y,
-            move_back=move_back,
-            name=name,
-            interval=interval,
-            move=move,
-            down_time=down_time,
-            after_sleep=after_sleep,
-            key=key,
-            hcenter=hcenter,
-            vcenter=vcenter,
-        )
+        if not getattr(self, "_click_jitter_inside", False):
+            x, y, after_sleep = self._jitter_click(x, y, after_sleep)
+        self._click_jitter_inside = True
+        try:
+            return super().click(
+                x,
+                y,
+                move_back=move_back,
+                name=name,
+                interval=interval,
+                move=move,
+                down_time=down_time,
+                after_sleep=after_sleep,
+                key=key,
+                hcenter=hcenter,
+                vcenter=vcenter,
+            )
+        finally:
+            self._click_jitter_inside = False
+
+    def _jitter_click(self, x, y, after_sleep):
+        """点击随机偏移和延迟（设置里玩家自己开，src/utils/click_jitter.py）：
+        the point moved 3~5 pixels inside the known button area (else the
+        original point), 10~30 ms more before the press, the wait after it
+        ± 10~30 ms.  Off, ``click_jitter.exact`` or a 补按 of the same point:
+        the press goes where it was going."""
+        try:
+            if not click_jitter.enabled() or getattr(self, click_jitter.EXACT_ATTR, False):
+                return x, y, after_sleep
+            width = float(self.width or 0)
+            height = float(self.height or 0)
+            if width <= 0 or height <= 0:
+                return x, y, after_sleep
+            area = getattr(self, click_jitter.AREA_ATTR, None)
+            if isinstance(x, list):
+                x = x[0] if x else None
+                if x is None:
+                    return [], y, after_sleep
+            if isinstance(x, Box):
+                area = click_jitter.relative_box(x, width, height)
+                if area is None:
+                    return x, y, after_sleep
+                x = area[0] + area[2] / 2
+                y = area[1] + area[3] / 2
+                relative = True
+            elif isinstance(x, (int, float)) and isinstance(y, (int, float)):
+                if x < 0 and y < 0:
+                    return x, y, after_sleep  # the picture's centre (ok's -1)
+                relative = 0 < x < 1 or 0 < y < 1
+            else:
+                return x, y, after_sleep
+            # The pixel ok really presses: it cuts a relative point down to
+            # a whole pixel (click_relative's int()).
+            if relative:
+                px, py = float(int(width * float(x))), float(int(height * float(y)))
+            else:
+                px, py = float(round(float(x))), float(round(float(y)))
+            pixel_area = None
+            if area is not None:
+                ax, ay, aw, ah = area
+                pixel_area = (ax * width, ay * height, aw * width, ah * height)  # area is relative
+            memory = getattr(self, "_click_jitter_memory", None)
+            if memory is None:
+                memory = self._click_jitter_memory = click_jitter.PressMemory()
+            moved = None
+            if memory.offset_allowed(px, py):
+                moved = click_jitter.offset_point(px, py, width, height, pixel_area)
+            memory.remember(px, py, moved is not None)
+            time.sleep(click_jitter.delay_before())
+            after_sleep = click_jitter.vary_after(after_sleep)
+            if moved is None:
+                self._click_jitter_note = "原位"
+                logger.debug(f"点击偏移：原位 {px:.0f},{py:.0f}")
+                return x, y, after_sleep
+            self._click_jitter_note = f"偏移{moved[0] - px:+.0f},{moved[1] - py:+.0f}"
+            logger.debug(f"点击偏移：{px:.0f},{py:.0f} {self._click_jitter_note}")
+            if not getattr(self, "_click_jitter_logged", False):
+                # Once per task: the log shows the setting was on.
+                self._click_jitter_logged = True
+                logger.info(
+                    f"点击随机偏移和延迟已开启：{getattr(self, 'name', '')} 第一下"
+                    f"{self._click_jitter_note}（{px:.0f},{py:.0f}）"
+                )
+            if relative:
+                # The pixel's middle, so ok's int() lands on that pixel.
+                return (moved[0] + 0.5) / width, (moved[1] + 0.5) / height, after_sleep
+            return int(moved[0]), int(moved[1]), after_sleep
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as exc:
+            reraise_if_stopping()
+            # Never let the offset stop a press: the original point it is.
+            logger.debug(f"click jitter skipped: {exc!r}")
+            return x, y, after_sleep
 
     def note_progress(self) -> None:
         """A wait recognised its target: the stuck-screen watch counts again
@@ -1358,9 +1495,18 @@ class BaseBD2Task(BaseTask):
             return 0.0
         started = time.monotonic()
         self.info_set("鼠标", "等待鼠标静止后继续")
+        told = False
         try:
             while not mouse_guard.mouse_quiet(self._mouse_button_held()):
                 self.sleep(MOUSE_LOOK_SECONDS)
+                waited = time.monotonic() - started
+                if not told and waited >= MOUSE_WAIT_NOTICE_SECONDS:
+                    told = True
+                    self.log_info(
+                        f"已等待鼠标空闲 {waited:.0f} 秒。请松开鼠标按键，"
+                        f"鼠标静止 {mouse_guard.QUIET_SECONDS:g} 秒后将自动继续。",
+                        notify=True,
+                    )
         finally:
             waited = time.monotonic() - started
             mouse_guard.add_waited(waited)
@@ -1497,7 +1643,10 @@ class BaseBD2Task(BaseTask):
             block=not background_click,
             restore_cursor=restore_cursor and not background_click,
         )
-        self.info_set("鼠标点击", click_log)
+        note, self._click_jitter_note = getattr(self, "_click_jitter_note", ""), ""
+        self.info_set("鼠标点击", f"{click_log} {note}" if note else click_log)
+        if note and not getattr(self, click_jitter.EXACT_ATTR, False):
+            after_sleep = click_jitter.vary_after(after_sleep)
         self.sleep(after_sleep)
         return result
 
@@ -1834,7 +1983,8 @@ class BaseBD2Task(BaseTask):
             return False
         frame = self.capture_frame()
         height, width = frame.shape[:2]
-        self.operate_click(center[0] / width, center[1] / height, after_sleep=after_sleep)  # 不用确认：调用方接着看画面
+        with click_jitter.area(self, click_jitter.relative_box(box, width, height)):
+            self.operate_click(center[0] / width, center[1] / height, after_sleep=after_sleep)  # 不用确认：调用方接着看画面
         return True
 
     def _press_battle_leave(self, label: str, button) -> str:  # 会补点：离开还在再按一次

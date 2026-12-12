@@ -15,6 +15,7 @@ from src.tasks.map_trade.navigator_trade import (
     BARGAIN_LEGEND_MESSAGE,
     BARGAIN_PAID_MESSAGE,
     BARGAIN_PILLS_MESSAGE,
+    NO_BARGAIN_TALENT_MESSAGE,
     BARGAIN_UPGRADE_MESSAGE,
 )
 from src.tasks.skill_practice.detector import (
@@ -396,6 +397,10 @@ class SkillPracticeRunner:
                 entered = self.navigator.enter_q_sp6_buy_flow(
                     bargain=True, refuse_paid=True, stop_at_legend=self.max_level, **guard,
                 )
+            if not entered.success and entered.message == NO_BARGAIN_TALENT_MESSAGE:
+                # 导航已关闭商人菜单，不能再按一次返回。
+                self.progress.stop_reason = entered.message
+                return False, entered.message
             if not entered.success and entered.message == BARGAIN_PAID_MESSAGE:
                 self._press_escape()
                 reason = f"第 {round_no} 次砍价触发付费保护：{entered.message}"

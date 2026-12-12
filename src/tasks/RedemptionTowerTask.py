@@ -390,6 +390,9 @@ class RedemptionTowerTask(CartridgeFieldTask):
     # a failed or frozen run goes home and runs once more, like the others.
     frozen_retry = True
 
+    # 付费选项附近的点击始终使用已校验的原始位置。
+    _click_jitter_exact = True
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "救赎之塔"
