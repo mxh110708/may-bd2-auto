@@ -17,8 +17,8 @@ import numpy as np
 
 from src.tasks import BaseBD2Task as base_module
 from src.tasks.BaseBD2Task import BaseBD2Task
-from src.tasks.MapTradeTask import MapTradeTask
 from src.tasks.map_trade.trader_sell import SellFlowMixin
+from src.tasks.MapTradeTask import MapTradeTask
 
 
 class _Swipes:
@@ -56,7 +56,10 @@ def _task(interaction, *, front=False, on_game=True, foreground_why=""):
 class RefusedDragFallsBackToPostedDragTest(unittest.TestCase):
     def test_game_kept_from_the_front_is_dragged_by_posted_messages(self):
         swipes = _Swipes()
-        task = _task(swipes, foreground_why="最前面是 chrome.exe（Chrome_WidgetWin_1），Windows 拒绝把游戏换到前面")
+        task = _task(
+            swipes,
+            foreground_why="最前面是 chrome.exe（Chrome_WidgetWin_1），Windows 拒绝把游戏换到前面",
+        )
         with (
             mock.patch("win32api.mouse_event") as mouse,
             mock.patch("win32api.SetCursorPos"),
@@ -81,7 +84,9 @@ class RefusedDragFallsBackToPostedDragTest(unittest.TestCase):
             mock.patch("win32gui.IsIconic", return_value=False),
             mock.patch("time.sleep"),
             mock.patch.object(
-                base_module, "_window_at_words", return_value=" StickyNotes.exe（ApplicationFrameWindow）的窗口"
+                base_module,
+                "_window_at_words",
+                return_value=" StickyNotes.exe（ApplicationFrameWindow）的窗口",
             ),
         ):
             self.assertTrue(task.drag_client((620, 330), (620, 870)))

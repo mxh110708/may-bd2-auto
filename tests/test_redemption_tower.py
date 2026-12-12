@@ -15,17 +15,17 @@ import numpy as np
 from src.tasks.DoomBookTask import card_cover_match, playing_mark_slot
 from src.tasks.RedemptionTowerTask import (
     BATTLE_BUTTON_POINT,
+    CARD_SIDE_WIDTH,
+    CARD_TEMPLATE,
     CLICK_UP_POINT,
+    DRY_RUN_KEY,
+    FALLBACK_TEST_KEY,
+    KEYS_ROI,
     LEVEL_BADGE_ROI,
     LEVEL_FIRST_TICK_Y,
     LEVEL_ROW_LABEL_DY,
     LEVEL_ROW_LABEL_X,
     LEVEL_ROW_PITCH,
-    CARD_SIDE_WIDTH,
-    CARD_TEMPLATE,
-    DRY_RUN_KEY,
-    FALLBACK_TEST_KEY,
-    KEYS_ROI,
     MAX_POINT,
     MINUS_POINT,
     NO_AVAILABLE_KEYS_NOTE,
@@ -38,9 +38,9 @@ from src.tasks.RedemptionTowerTask import (
     RedemptionTowerTask,
     find_castle_marker,
     highest_cleared,
-    parse_free_keys,
     level_tick_points,
     level_ticks,
+    parse_free_keys,
     parse_level,
     parse_reward_count,
     picked_row,
@@ -230,7 +230,10 @@ class WalkTest(unittest.TestCase):
         task._wait_for = mock.Mock(side_effect=[False, True])
         with mock.patch(f"{MODULE}.find_castle_marker", side_effect=[(995, 149), (995, 160)]):
             self.assertTrue(task._click_up())
-        self.assertEqual([call.args for call in task._click_reference.call_args_list], [CLICK_UP_POINT, (995, 160)])
+        self.assertEqual(
+            [call.args for call in task._click_reference.call_args_list],
+            [CLICK_UP_POINT, (995, 160)],
+        )
 
     def test_walk_dismisses_popup_once_and_resumes_when_field_returns(self):
         task = self.task(["popup"])
@@ -388,7 +391,9 @@ class QuickBattleTest(unittest.TestCase):
             QUICK_BATTLE_USE_PAID_KEYS_KEY: True,
         })
         del task._free_keys
-        task._roi_boxes = mock.Mock(return_value=[SimpleNamespace(name=text) for text in ("08:42", "0/10")])
+        task._roi_boxes = mock.Mock(
+            return_value=[SimpleNamespace(name=text) for text in ("08:42", "0/10")]
+        )
         task._dialog_count = lambda: 1
         with mock.patch(f"{MODULE}.run_report.add_current_note") as note:
             self.assertTrue(task._quick_battle())
@@ -572,7 +577,10 @@ class PickLevelTest(unittest.TestCase):
         self.assertEqual(7, picked_row(frame))
         self.assertFalse(quick_battle_lit(frame))
         task = self.task([grey, grey, frame], badge=7)
-        task.config = {QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL, QUICK_BATTLE_USE_PAID_KEYS_KEY: True}
+        task.config = {
+            QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+            QUICK_BATTLE_USE_PAID_KEYS_KEY: True,
+        }
         task._open_tower = lambda: True
         task.look_again = lambda look: look()
         task._free_keys = lambda: 0

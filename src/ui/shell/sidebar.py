@@ -313,7 +313,9 @@ class _NavGroup(QWidget):
 class NavItem(QAbstractButton):
     """Layer-2 tree leaf row: icon + label + optional right badge + active left accent bar."""
 
-    def __init__(self, key: str, label: str, icon_name: str, parent=None, strong=False, muted=False):
+    def __init__(
+        self, key: str, label: str, icon_name: str, parent=None, strong=False, muted=False
+    ):
         super().__init__(parent)
         self.key = key
         self._label = t(label)
@@ -465,7 +467,7 @@ class NavItem(QAbstractButton):
 
 
 class Sidebar(QWidget):
-    """3-layer sidebar: Layer 1 orthogonal 2-workspace rail + Layer 2 concrete task tree + footer."""
+    """侧边栏包含工作区、任务树和底栏。"""
 
     navigate = Signal(str)
 
@@ -544,9 +546,11 @@ class Sidebar(QWidget):
         self.tree_scroll.viewport().setStyleSheet("background: transparent;")
         self.tree_scroll.verticalScrollBar().setStyleSheet(
             f"QScrollBar:vertical {{ background: transparent; width: 6px; margin: 2px 0; }}"
-            f"QScrollBar::handle:vertical {{ background: {theme.rgba('ink', 0.18)}; border-radius: 3px; min-height: 24px; }}"
+            "QScrollBar::handle:vertical "
+            f"{{ background: {theme.rgba('ink', 0.18)}; border-radius: 3px; min-height: 24px; }}"
             f"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}"
-            f"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}"
+            "QScrollBar::add-page:vertical, "
+            f"QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
 
         self.tree_stack = QStackedWidget(self.tree_scroll)
@@ -589,7 +593,9 @@ class Sidebar(QWidget):
         container.setStyleSheet("background: transparent;")
         layout = vbox(container, (0, 0, 2, 0), 2)
 
-        layout.addWidget(self._register_item("overview", "总览", "file-text", "tasks", None, container))
+        layout.addWidget(
+            self._register_item("overview", "总览", "file-text", "tasks", None, container)
+        )
         layout.addWidget(self._register_item("home", "首页", "house", "tasks", None, container))
 
         daily_group = _NavGroup("每日任务", expanded=False, parent=container)
@@ -722,9 +728,11 @@ class Sidebar(QWidget):
         self.setStyleSheet(theme.style_sheet())
         self.tree_scroll.verticalScrollBar().setStyleSheet(
             f"QScrollBar:vertical {{ background: transparent; width: 6px; margin: 2px 0; }}"
-            f"QScrollBar::handle:vertical {{ background: {theme.rgba('ink', 0.18)}; border-radius: 3px; min-height: 24px; }}"
+            "QScrollBar::handle:vertical "
+            f"{{ background: {theme.rgba('ink', 0.18)}; border-radius: 3px; min-height: 24px; }}"
             f"QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}"
-            f"QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}"
+            "QScrollBar::add-page:vertical, "
+            f"QScrollBar::sub-page:vertical {{ background: transparent; }}"
         )
         self.theme_switch.set_value(self._theme_now())
         inset = int(theme.shape("side_inset"))

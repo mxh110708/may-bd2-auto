@@ -18,7 +18,6 @@ from ok.task.exceptions import TaskDisabledException
 from PySide6.QtWidgets import QApplication
 
 from src.tasks.BaseBD2Task import BaseBD2Task
-from src.tasks.SkillPracticeTask import SkillPracticeTask
 from src.tasks.map_trade import other_skills
 from src.tasks.map_trade.action_icons import ACTION_SLOT_CENTERS_REFERENCE, SEARCH_ICON
 from src.tasks.map_trade.models import NavigationResult, ScreenState
@@ -27,13 +26,14 @@ from src.tasks.map_trade.navigator_trade import (
     BARGAIN_LEGEND_MESSAGE,
     BARGAIN_PAID_MESSAGE,
     BARGAIN_PILLS_MESSAGE,
-    NO_BARGAIN_TALENT_MESSAGE,
     BARGAIN_POINT,
+    NO_BARGAIN_TALENT_MESSAGE,
     TradeNavigationMixin,
 )
 from src.tasks.map_trade.vision import TEMPLATE_DIR, Vision
 from src.tasks.skill_practice import detector, models
 from src.tasks.skill_practice.runner import SkillPracticeRunner
+from src.tasks.SkillPracticeTask import SkillPracticeTask
 from src.ui.shell.skill_practice_page import SkillPracticePage
 from src.utils import image_io, mouse_guard
 from src.utils.image_utils import green_mask_from_template
@@ -88,7 +88,9 @@ class _FakeNavigator:
         self.cards.append(card_id)
         return NavigationResult(True, ScreenState.SANDBOX, "ok")
 
-    def enter_q_sp6_buy_flow(self, *, bargain=True, refuse_paid=True, stop_at_legend=False, guard_practice=False):
+    def enter_q_sp6_buy_flow(
+        self, *, bargain=True, refuse_paid=True, stop_at_legend=False, guard_practice=False
+    ):
         self.bargains.append("enter")
         if self.fail_paid:
             return NavigationResult(False, ScreenState.UNKNOWN, BARGAIN_PAID_MESSAGE)
@@ -154,10 +156,18 @@ class SkillPracticeModelAndDetectorTests(unittest.TestCase):
 
     def test_read_slot_countdown_accepts_only_one_to_three_digits(self):
         task = _FakeTask()
-        for text, expected in ((" 29 ", 29), ("0", 0), ("240", 240), ("29秒", None), ("1000", None)):
+        for text, expected in (
+            (" 29 ", 29),
+            ("0", 0),
+            ("240", 240),
+            ("29秒", None),
+            ("1000", None),
+        ):
             with self.subTest(text=text):
                 task.ocr = mock.Mock(return_value=[SimpleNamespace(name=text)])
-                self.assertEqual(detector.read_slot_countdown(task, task.frame, "teleport"), expected)
+                self.assertEqual(
+                    detector.read_slot_countdown(task, task.frame, "teleport"), expected
+                )
                 task.ocr.assert_called_once_with(
                     box=(1754 / 1920, 758 / 1080, 1836 / 1920, 818 / 1080), frame=task.frame,
                 )
@@ -179,7 +189,9 @@ class FieldSkillTemplateTests(unittest.TestCase):
         sx, sy = frame_width / 1920, frame_height / 1080
         height, width = image.shape[:2]
         size = (round(width * sx * reference_scale), round(height * sy * reference_scale))
-        mask = cv2.resize(green_mask_from_template(image), size, interpolation=cv2.INTER_NEAREST) != 0
+        mask = (
+            cv2.resize(green_mask_from_template(image), size, interpolation=cv2.INTER_NEAREST) != 0
+        )
         interpolation = cv2.INTER_LINEAR if size[0] > width else cv2.INTER_AREA
         image = cv2.resize(image, size, interpolation=interpolation)
         x, y = ACTION_SLOT_CENTERS_REFERENCE[slot]
@@ -191,9 +203,16 @@ class FieldSkillTemplateTests(unittest.TestCase):
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
         vision = Vision(None)
         templates = {"search": TEMPLATE_DIR / SEARCH_ICON.template.file_name}
-        for skill, asset in (("sprint", "dash"), ("swift", "swift"), ("danger", "danger"), ("stealth", "hide")):
+        for skill, asset in (
+            ("sprint", "dash"),
+            ("swift", "swift"),
+            ("danger", "danger"),
+            ("stealth", "hide"),
+        ):
             templates[skill] = other_skills.TEMPLATE_DIR / f"{asset}.png"
-        self.assertEqual(detector.detect_field_skill_slots(frame, set(templates), vision=vision), {})
+        self.assertEqual(
+            detector.detect_field_skill_slots(frame, set(templates), vision=vision), {}
+        )
 
         slots = ("search", *(slot for slot in ACTION_SLOT_CENTERS_REFERENCE if slot != "search"))
         expected = dict(zip(templates, slots, strict=True))
@@ -202,8 +221,13 @@ class FieldSkillTemplateTests(unittest.TestCase):
 
         hits = detector.detect_field_skill_slots(frame, set(templates), vision=vision)
         self.assertEqual({key: hit.slot for key, hit in hits.items()}, expected)
-        self.assertEqual(detector.detect_field_skill_slots(frame, {"search"})["search"].slot, "search")
-        self.assertEqual(detector.detect_field_skill_slots(frame, {"dash"}, vision=vision)["dash"].slot, expected["sprint"])
+        self.assertEqual(
+            detector.detect_field_skill_slots(frame, {"search"})["search"].slot, "search"
+        )
+        self.assertEqual(
+            detector.detect_field_skill_slots(frame, {"dash"}, vision=vision)["dash"].slot,
+            expected["sprint"],
+        )
 
     def test_search_detection_in_every_slot_at_supported_resolutions(self):
         vision = Vision(None)
@@ -228,15 +252,20 @@ class FieldSkillTemplateTests(unittest.TestCase):
                 with self.subTest(slot=slot, asset=asset):
                     self._place_template(frame, slot, other_skills.TEMPLATE_DIR / f"{asset}.png")
                     self.assertLess(
-                        detector._search_score_at(frame, slot, vision=vision), detector._SEARCH_MATCH_MIN_SCORE,
+                        detector._search_score_at(frame, slot, vision=vision),
+                        detector._SEARCH_MATCH_MIN_SCORE,
                     )
-            self.assertEqual(detector.detect_field_skill_slots(frame, {"search"}, vision=vision), {})
+            self.assertEqual(
+                detector.detect_field_skill_slots(frame, {"search"}, vision=vision), {}
+            )
 
 
 class SkillPracticeRunnerTests(unittest.TestCase):
     def test_max_level_without_books_finishes_each_skill_at_full_experience_or_legend(self):
         task, nav = _FakeTask(), _FakeNavigator()
-        runner = SkillPracticeRunner(task, None, nav, selected_skills=["search", "sprint", "bargain"])
+        runner = SkillPracticeRunner(
+            task, None, nav, selected_skills=["search", "sprint", "bargain"]
+        )
         runner._locate_field_skills = mock.Mock(return_value={
             key: SimpleNamespace(skill_key=key, group=1, slot=slot)
             for key, slot in (("search", "a"), ("sprint", "b"))
@@ -254,7 +283,14 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         ok, summary = runner.run()
 
         log_text = "\n".join(task.logs)
-        for text in ("满级目标", "进入第 1 章", "切换至第 2 章", "施放成功", "经验已满", "砍价结束"):
+        for text in (
+            "满级目标",
+            "进入第 1 章",
+            "切换至第 2 章",
+            "施放成功",
+            "经验已满",
+            "砍价结束",
+        ):
             self.assertIn(text, log_text)
         self.assertTrue(ok)
         self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
@@ -265,12 +301,16 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         self.assertIn("飞奔 已施放 0 次（已满级）", summary)
         self.assertEqual(task.keys, [])
         runner._try_auto_upgrade_field_skill.assert_not_called()
-        nav.enter_q_sp6_buy_flow.assert_called_once_with(bargain=True, refuse_paid=True, stop_at_legend=True)
+        nav.enter_q_sp6_buy_flow.assert_called_once_with(
+            bargain=True, refuse_paid=True, stop_at_legend=True
+        )
         nav.bargain_in_menu.assert_called_once_with(refuse_paid=True, stop_at_legend=True)
 
     def test_safety_cap_counts_upgrade_prompts_even_if_no_cast_is_confirmed(self):
         task, nav = _FakeTask(), _FakeNavigator()
-        runner = SkillPracticeRunner(task, None, nav, selected_skills=["search"], auto_use_book=True)
+        runner = SkillPracticeRunner(
+            task, None, nav, selected_skills=["search"], auto_use_book=True
+        )
         runner._locate_field_skills = mock.Mock(return_value={
             "search": SimpleNamespace(skill_key="search", group=1, slot="a"),
         })
@@ -299,7 +339,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             "search": detector.FieldSlotHit("search", "search", (0.82, 0.92), 0.95, 1.0),
             "dash": detector.FieldSlotHit("dash", "absorb", (0.80, 0.81), 0.94, 1.0),
         }
-        next_chapter_hits = {"search": detector.FieldSlotHit("search", "search", (0.83, 0.90), 0.96, 1.0)}
+        next_chapter_hits = {
+            "search": detector.FieldSlotHit("search", "search", (0.83, 0.90), 0.96, 1.0)
+        }
         with (
             mock.patch(
                 "src.tasks.skill_practice.runner.selected_skill_group", return_value=1
@@ -338,7 +380,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         hits = {"dash": detector.FieldSlotHit("dash", "absorb", (0.80, 0.81), 0.94, 1.0)}
         with (
             mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1),
-            mock.patch("src.tasks.skill_practice.runner.detect_field_skill_slots", return_value=hits),
+            mock.patch(
+                "src.tasks.skill_practice.runner.detect_field_skill_slots", return_value=hits
+            ),
             mock.patch("src.tasks.skill_practice.runner.measure_slot_brightness", return_value=1.0),
             mock.patch(
                 "src.tasks.skill_practice.runner.read_practice_feedback",
@@ -360,7 +404,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         hits = {"hide": detector.FieldSlotHit("hide", "absorb", (0.80, 0.81), 0.94, 1.0)}
         with (
             mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1),
-            mock.patch("src.tasks.skill_practice.runner.detect_field_skill_slots", return_value=hits),
+            mock.patch(
+                "src.tasks.skill_practice.runner.detect_field_skill_slots", return_value=hits
+            ),
             mock.patch("src.tasks.skill_practice.runner.measure_slot_brightness", return_value=1.0),
             mock.patch(
                 "src.tasks.skill_practice.runner.read_practice_feedback",
@@ -378,9 +424,18 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 task = _FakeTask()
                 task.ocr = lambda box, frame: (
-                    [SimpleNamespace(name="是否购买天赋特效药")] if box == detector.POPUP_RELATIVE_ROI else []
+                    [SimpleNamespace(name="是否购买天赋特效药")]
+                    if box == detector.POPUP_RELATIVE_ROI
+                    else []
                 )
-                runner = SkillPracticeRunner(task, None, _FakeNavigator(), {"search": 1}, mode=mode, selected_skills=["search"])
+                runner = SkillPracticeRunner(
+                    task,
+                    None,
+                    _FakeNavigator(),
+                    {"search": 1},
+                    mode=mode,
+                    selected_skills=["search"],
+                )
                 item = SimpleNamespace(slot="search", center_relative=(0.82, 0.92))
                 with mock.patch("src.tasks.skill_practice.runner.read_slot_countdown") as countdown:
                     self.assertEqual(runner._cast_field_skill(item)[0], "paid_blocked")
@@ -405,7 +460,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         runner._frame = mock.Mock(side_effect=[None, task.frame, task.frame])
         self.assertEqual(runner._cast_field_skill(item)[0], "miss")
         self.assertEqual(task.clicks, [])
-        with mock.patch("src.tasks.skill_practice.runner.measure_slot_brightness", return_value=0.6):
+        with mock.patch(
+            "src.tasks.skill_practice.runner.measure_slot_brightness", return_value=0.6
+        ):
             self.assertEqual(runner._cast_field_skill(item)[0], "miss")
         self.assertEqual(task.clicks, [(0.82, 0.92)])
 
@@ -447,7 +504,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             SimpleNamespace(name="购买天赋书", x=800, y=350, width=160, height=40),
             SimpleNamespace(name="确认", x=1100, y=550, width=60, height=40),
         ]
-        runner = SkillPracticeRunner(task, None, _FakeNavigator(), selected_skills=["search"], auto_use_book=True)
+        runner = SkillPracticeRunner(
+            task, None, _FakeNavigator(), selected_skills=["search"], auto_use_book=True
+        )
         ok, reason = runner._confirm_upgrade_dialog("探查")
         self.assertFalse(ok)
         self.assertIn("已取消升星", reason)
@@ -460,7 +519,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             SimpleNamespace(name="天赋技能书", x=800, y=350, width=160, height=40),
             SimpleNamespace(name="确认", x=1100, y=550, width=60, height=40),
         ]
-        runner = SkillPracticeRunner(task, None, _FakeNavigator(), selected_skills=["search"], auto_use_book=True)
+        runner = SkillPracticeRunner(
+            task, None, _FakeNavigator(), selected_skills=["search"], auto_use_book=True
+        )
         self.assertFalse(runner._confirm_upgrade_dialog("探查")[0])
         self.assertEqual(task.clicks, [])
         self.assertEqual(task.keys, ["esc"])
@@ -482,7 +543,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             ("天赋特效药不足", BARGAIN_PILLS_MESSAGE, False),
             ("是否使用钻石补足", BARGAIN_PAID_MESSAGE, True),
         )
-        for (phrase, reason, after_confirm), mode in product(cases, (models.MAX_LEVEL_MODE, models.CUSTOM_COUNT_MODE)):
+        for (phrase, reason, after_confirm), mode in product(
+            cases, (models.MAX_LEVEL_MODE, models.CUSTOM_COUNT_MODE)
+        ):
             with self.subTest(phrase=phrase, mode=mode):
                 task = _FakeTask()
                 task.operate_click = mock.Mock()
@@ -496,22 +559,39 @@ class SkillPracticeRunnerTests(unittest.TestCase):
                     *([(True, "使用砍价技能后可享受商店折扣价")] if after_confirm else []),
                     (False, phrase),
                 ])
-                runner = SkillPracticeRunner(task, None, nav, {"bargain": 2}, mode=mode, selected_skills=["bargain"])
+                runner = SkillPracticeRunner(
+                    task, None, nav, {"bargain": 2}, mode=mode, selected_skills=["bargain"]
+                )
                 ok, message = runner.run()
                 self.assertFalse(ok)
                 self.assertIn(reason, message)
                 self.assertEqual(task.keys, ["esc"])
-                self.assertEqual(task.operate_click.call_args_list, [
-                    mock.call(*BARGAIN_POINT, after_sleep=0.0),
-                    *([mock.call(*BARGAIN_CONFIRM_POINT, after_sleep=0.0)] if after_confirm else []),
-                ])
+                self.assertEqual(
+                    task.operate_click.call_args_list,
+                    [
+                        mock.call(*BARGAIN_POINT, after_sleep=0.0),
+                        *(
+                            [mock.call(*BARGAIN_CONFIRM_POINT, after_sleep=0.0)]
+                            if after_confirm
+                            else []
+                        ),
+                    ],
+                )
 
     def test_custom_count_cancels_purchase_prompt_after_book_confirmation(self):
         task = _FakeTask()
-        runner = SkillPracticeRunner(task, None, _FakeNavigator(), {"search": 2}, auto_use_book=True)
+        runner = SkillPracticeRunner(
+            task, None, _FakeNavigator(), {"search": 2}, auto_use_book=True
+        )
         with (
-            mock.patch("src.tasks.skill_practice.runner.inspect_upgrade_dialog", return_value=("safe_confirm", (0.6, 0.5), "")),
-            mock.patch("src.tasks.skill_practice.runner.read_practice_feedback", return_value=detector.PracticeFeedback("paid_blocked", "钻石购买")),
+            mock.patch(
+                "src.tasks.skill_practice.runner.inspect_upgrade_dialog",
+                return_value=("safe_confirm", (0.6, 0.5), ""),
+            ),
+            mock.patch(
+                "src.tasks.skill_practice.runner.read_practice_feedback",
+                return_value=detector.PracticeFeedback("paid_blocked", "钻石购买"),
+            ),
         ):
             ok, reason = runner._confirm_upgrade_dialog("探查")
         self.assertFalse(ok)
@@ -536,8 +616,12 @@ class SkillPracticePageTests(unittest.TestCase):
         )
         fake_task.config[models.SKILL_INTERVAL_KEY] = 1.2
         with (
-            mock.patch("src.ui.shell.skill_practice_page.data.task_by_name", return_value=fake_task),
-            mock.patch("src.ui.shell.skill_practice_page.clone_flow.active_run", return_value=(None, None)),
+            mock.patch(
+                "src.ui.shell.skill_practice_page.data.task_by_name", return_value=fake_task
+            ),
+            mock.patch(
+                "src.ui.shell.skill_practice_page.clone_flow.active_run", return_value=(None, None)
+            ),
             mock.patch("src.ui.shell.skill_practice_page.actions.can_start", return_value=True),
         ):
             page = SkillPracticePage()
@@ -563,7 +647,9 @@ class SkillPracticePageTests(unittest.TestCase):
         task = SimpleNamespace(name="天赋技能练习", enabled=False, paused=False, config={}, info={})
         with (
             mock.patch("src.ui.shell.skill_practice_page.data.task_by_name", return_value=task),
-            mock.patch("src.ui.shell.skill_practice_page.clone_flow.active_run", return_value=(None, None)),
+            mock.patch(
+                "src.ui.shell.skill_practice_page.clone_flow.active_run", return_value=(None, None)
+            ),
             mock.patch("src.ui.shell.skill_practice_page.actions.can_start", return_value=True),
             mock.patch("src.ui.shell.skill_practice_page.actions.start") as start,
         ):
@@ -608,11 +694,16 @@ class SkillPracticeTaskStartupTests(unittest.TestCase):
                 task.executor = SimpleNamespace(device_manager=SimpleNamespace(hwnd_window=window))
                 with (
                     mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=False),
-                    mock.patch("src.tasks.SkillPracticeTask.time.monotonic", side_effect=[0.0, 0.01, 0.06, 0.25]),
+                    mock.patch(
+                        "src.tasks.SkillPracticeTask.time.monotonic",
+                        side_effect=[0.0, 0.01, 0.06, 0.25],
+                    ),
                     mock.patch("win32gui.IsWindow", return_value=valid),
                     mock.patch("win32gui.IsIconic", return_value=minimized),
                 ):
-                    self.assertEqual(SkillPracticeTask.ensure_practice_window(task), valid and not minimized)
+                    self.assertEqual(
+                        SkillPracticeTask.ensure_practice_window(task), valid and not minimized
+                    )
                 self.assertEqual(task.sleeps, [0.05, 0.05])
 
     def test_background_window_is_brought_forward_before_home_navigation(self):

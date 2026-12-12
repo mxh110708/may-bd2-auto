@@ -20,13 +20,16 @@ def git(folder, *args):
     subprocess.run(
         ["git", "-C", str(folder), *args],
         check=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         env={
             "GIT_AUTHOR_NAME": "t",
             "GIT_AUTHOR_EMAIL": "t@example.com",
             "GIT_COMMITTER_NAME": "t",
             "GIT_COMMITTER_EMAIL": "t@example.com",
-            "PATH": __import__("os").environ["PATH"],
+            **{key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "TEMP", "TMP")
+               if key in os.environ},
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
             "HOME": str(folder),
         },
     )
@@ -63,7 +66,7 @@ class RefreshTest(unittest.TestCase):
         git(self.github, "add", ".")
         git(self.github, "commit", "-q", "-m", "first")
         self.pc = self.folder / "pc"
-        git(self.folder, "clone", "-q", str(self.github), str(self.pc))
+        git(self.folder, "clone", "--no-hardlinks", "-q", str(self.github), str(self.pc))
         data = self.pc / REPO_PATH
         update = self.pc / "configs" / "characters"
         patches = {
@@ -103,7 +106,7 @@ class RefreshTest(unittest.TestCase):
         # the checkout itself is untouched: a pull later goes through
         status = subprocess.run(
             ["git", "-C", str(self.pc), "status", "--porcelain", "--", REPO_PATH],
-            capture_output=True,
+            stdout=subprocess.PIPE,
             text=True,
         ).stdout
         self.assertEqual("", status)

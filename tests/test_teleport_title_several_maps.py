@@ -58,7 +58,11 @@ class TitleNamingSeveralMapsTest(unittest.TestCase):
 
     def test_the_centred_label_decides(self):
         navigator = _navigator(
-            [_box("战斗Ｉ洞穴神殿", 520), _box("安全", MIDDLE - 70, 60), _box("拉勒凯镇", MIDDLE + 40)]
+            [
+                _box("战斗Ｉ洞穴神殿", 520),
+                _box("安全", MIDDLE - 70, 60),
+                _box("拉勒凯镇", MIDDLE + 40),
+            ]
         )
 
         context = navigator._area_map_context(self.frame, CARD)
@@ -356,8 +360,9 @@ class PlayerFrameReadsTheTownTest(unittest.TestCase):
 
     def test_title_names_the_town(self):
         try:
-            import src  # noqa: F401  (v6 recognizer, as the app)
             from onnxocr.onnx_paddleocr import ONNXPaddleOcr
+
+            import src  # noqa: F401  (v6 recognizer, as the app)
         except ImportError:  # pragma: no cover
             self.skipTest("onnxocr not installed")
         from src.tasks.map_trade.navigator_constants import TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI
@@ -383,7 +388,9 @@ class PlayerFrameReadsTheTownTest(unittest.TestCase):
         self.assertIsNotNone(frame)
         frame = cv2.resize(frame, (2560, 1440), interpolation=cv2.INTER_CUBIC)
         vision = Vision(SimpleNamespace(config={}, ocr=ocr, info_set=lambda *_a: None))
-        text = vision.ocr_text(frame, "传送阵地图名", relative_roi=TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI)
+        text = vision.ocr_text(
+            frame, "传送阵地图名", relative_roi=TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI
+        )
 
         self.assertEqual(("main_area",), Navigator._target_keys_in_text(CARD, normalize_text(text)))
 
@@ -395,8 +402,9 @@ class PlayerFloor3FrameTest(unittest.TestCase):
 
     def test_floor_3_is_not_the_town(self):
         try:
-            import src  # noqa: F401  (v6 recognizer, as the app)
             from onnxocr.onnx_paddleocr import ONNXPaddleOcr
+
+            import src  # noqa: F401  (v6 recognizer, as the app)
         except ImportError:  # pragma: no cover
             self.skipTest("onnxocr not installed")
         from src.tasks.map_trade.navigator_constants import TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI
@@ -422,7 +430,9 @@ class PlayerFloor3FrameTest(unittest.TestCase):
         self.assertIsNotNone(frame)
         frame = cv2.resize(frame, (2560, 1440), interpolation=cv2.INTER_CUBIC)
         vision = Vision(SimpleNamespace(config={}, ocr=ocr, info_set=lambda *_a: None))
-        text = vision.ocr_text(frame, "传送阵地图名", relative_roi=TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI)
+        text = vision.ocr_text(
+            frame, "传送阵地图名", relative_roi=TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI
+        )
         card = CARD_BY_ID["Q_cp1"]
 
         self.assertIn("学校3楼", normalize_text(text))

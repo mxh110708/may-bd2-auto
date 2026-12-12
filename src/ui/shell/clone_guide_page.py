@@ -17,7 +17,18 @@ from PySide6.QtWidgets import QWidget
 
 from src.ui.shell.guide_page import StepNumber
 from src.ui.shell.page import Page
-from src.ui.shell.widgets import Button, Card, IconLabel, Segmented, Separator, Text, hbox, t, tf, vbox
+from src.ui.shell.widgets import (
+    Button,
+    Card,
+    IconLabel,
+    Segmented,
+    Separator,
+    Text,
+    hbox,
+    t,
+    tf,
+    vbox,
+)
 from src.utils import clone_desktop, clone_quality
 
 OK, WARN, BAD = "ok", "warn", "bad"
@@ -75,7 +86,11 @@ def checks(
         rows.append(Check("登录账户", WARN, "无法识别账户类型"))
     rows.append(Check("登录密码", OK, password_text(microsoft)))
     if hello_only:
-        rows.append(Check("Windows Hello", WARN, "当前仅允许 Windows Hello 登录，需开启密码登录", "一键关闭"))
+        rows.append(
+            Check(
+                "Windows Hello", WARN, "当前仅允许 Windows Hello 登录，需开启密码登录", "一键关闭"
+            )
+        )
     else:
         rows.append(Check("Windows Hello", OK, "已允许密码登录"))
     return rows
@@ -105,7 +120,8 @@ QUESTIONS = (
         "提示「登录失败」",
         (
             "请确认输入的是上方「登录密码」对应的账户密码，而非开机 PIN 码",
-            "若平时仅使用 PIN 或人脸识别登录，请按 Win+L 锁屏并切换钥匙图标，使用账户密码登录系统一次",
+            "若平时仅使用 PIN 或人脸识别登录，请按 Win+L "
+            "锁屏并切换钥匙图标，使用账户密码登录系统一次",
             "完成后返回首页再次点击「桌面分身运行」",
         ),
         False,
@@ -124,7 +140,8 @@ QUESTIONS = (
         (
             "请确认输入的是微软账户密码（登录 account.microsoft.com 所用密码），而非 PIN 码",
             "按 Win+R 打开运行框，输入 runas /u:MicrosoftAccount\\你的微软邮箱 winver 后点击确定",
-            "在弹出的命令行窗口中输入微软账户密码（输入时不显示字符）并按 Enter，成功弹出系统版本窗口即可",
+            "在弹出的命令行窗口中输入微软账户密码"
+            "（输入时不显示字符）并按 Enter，成功弹出系统版本窗口即可",
             "返回首页再次点击「桌面分身运行」",
         ),
         False,
@@ -217,7 +234,12 @@ class CloneGuidePage(Page):
     interval = 60000
 
     def __init__(self, parent=None):
-        super().__init__("shellCloneGuide", "桌面分身", "独立后台桌面运行，不占用当前键鼠；异常时可按本页排查", parent)
+        super().__init__(
+            "shellCloneGuide",
+            "桌面分身",
+            "独立后台桌面运行，不占用当前键鼠；异常时可按本页排查",
+            parent,
+        )
         self._shown: list[Check] | None = None
         self._last_check_at: float = 0.0
         self.body.addWidget(Text("本机环境检查", "h2"))
@@ -270,7 +292,8 @@ class CloneGuidePage(Page):
         btexts = vbox(None, (0, 0, 0, 0), 2)
         btexts.addWidget(Text("系统级流畅度优化", "h3"))
         self.boost_desc = Text(
-            "按当前档位与目标帧率写入 Windows 远程桌面 GPU 硬件编码与帧率上限（需管理员权限，还原分身时自动恢复）",
+            "按当前档位与目标帧率写入 Windows 远程桌面 GPU "
+            "硬件编码与帧率上限（需管理员权限，还原分身时自动恢复）",
             "muted",
             wrap=True,
         )
@@ -320,7 +343,9 @@ class CloneGuidePage(Page):
         saved = clone_quality.set_tier(tier)
         fps = clone_quality.current_fps(saved)
         self._sync_fps_switch(saved, fps)
-        self.quality_desc.set_text(f"{clone_quality.tier_summary(saved, fps)}（重开桌面分身窗口后生效）")
+        self.quality_desc.set_text(
+            f"{clone_quality.tier_summary(saved, fps)}（重开桌面分身窗口后生效）"
+        )
         self.fps_desc.set_text(clone_quality.fps_hint(saved, fps))
 
     def _on_fps_changed(self, fps_text: str) -> None:
@@ -335,7 +360,9 @@ class CloneGuidePage(Page):
         ok = clone_quality.apply_system_optimization(tier, fps)
         spec = clone_quality.tier_spec(tier)
         if ok:
-            self.boost_desc.set_text(f"已应用「{spec.label} · {fps} FPS」系统优化，重启桌面分身窗口后生效")
+            self.boost_desc.set_text(
+                f"已应用「{spec.label} · {fps} FPS」系统优化，重启桌面分身窗口后生效"
+            )
         else:
             self.boost_desc.set_text("未完成系统优化（已取消权限确认或写入失败）")
 

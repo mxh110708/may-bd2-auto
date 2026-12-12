@@ -19,7 +19,6 @@ Safety rules:
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from time import monotonic
@@ -27,8 +26,6 @@ from types import SimpleNamespace
 
 import cv2
 import numpy as np
-from ok import Config
-from ok.util.file import get_relative_path
 from qfluentwidgets import FluentIcon
 
 from src.tasks import run_report
@@ -43,8 +40,8 @@ from src.utils.frozen_screen import FrozenScreen
 from src.utils.image_utils import template_match_response
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, wait_for
-from src.utils.wait_limits import LOADING_MAX_SECONDS, ProgressWait, StillTimer, is_loading_dark
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import LOADING_MAX_SECONDS, ProgressWait, StillTimer, is_loading_dark
 
 # 1920x1080 reference coordinates / ROIs.
 HOME_BANNER_ROI = (1400, 480, 520, 420)
@@ -93,7 +90,18 @@ DEFEAT_WORDS = tuple(word for word in DEFEAT_KEYWORDS if word != DEFEAT_RETRY_TE
 DEFEAT_LEAVE_TEXTS = ("返回", "确认", "确定", "关闭")
 # Leo 2026-10-14 「不会导致战斗到一半被终止吧」: nothing that could end a battle
 # (a pause menu's 放弃/退出/撤退) or start one is ever pressed here.
-DEFEAT_NEVER_PRESS = ("重新", "再次", "重试", "再战", "补充", "放弃", "退出", "撤退", "离开", "RETRY")
+DEFEAT_NEVER_PRESS = (
+    "重新",
+    "再次",
+    "重试",
+    "再战",
+    "补充",
+    "放弃",
+    "退出",
+    "撤退",
+    "离开",
+    "RETRY",
+)
 DEFEAT_LEAVE_ATTEMPTS = 3
 DEFEAT_BLANK_POINT = (960, 140)
 # Out of battle, with neither result screen read, this long: a screen the
@@ -309,7 +317,7 @@ def parse_ap(text: str) -> tuple[int | None, int]:
 
 def parse_battle_cost(text: str) -> int | None:
     """Return N from the dialog start button text '战斗 N' (OCR may add noise)."""
-    cleaned = re.sub(r"[^\d战斗]", " ", str(text))
+    cleaned = re.sub(r"[^\d战斗]", " ", str(text).replace("战门", "战斗"))
     if "战斗" not in cleaned:
         return None
     match = COST_PATTERN.search(cleaned.strip())
@@ -360,8 +368,14 @@ class EventBattleTask(_ClaimTaskBase):
             {
                 "仅使用免费活动AP": "只用每日免费活动AP（顶部 a/5），不动用额外的 +AP。",
                 "每次最多战斗场数": "一次运行最多进行的战斗场数（0 表示用完可用AP）。",
-                NORMAL_ONLY_KEY: "完全不打挑战战斗；普通战斗通关后，剩下的AP用快速战斗刷普通战斗15。",
-                CHALLENGE_CAP_KEY: "挑战战斗只推到这一关（快速战斗只有第5、10、15关）；到了之后剩下的AP用快速战斗刷这一关。",
+                NORMAL_ONLY_KEY: (
+                    "完全不打挑战战斗；普通战斗通关后，"
+                    "剩下的AP用快速战斗刷普通战斗15。"
+                ),
+                CHALLENGE_CAP_KEY: (
+                    "挑战战斗只推到这一关（快速战斗只有第5、10、"
+                    "15关）；到了之后剩下的AP用快速战斗刷这一关。"
+                ),
                 "横幅轮播等待秒数": "横幅轮播到别的活动时，最多等待多久让它转回来。",
                 "单场战斗超时秒数": "自动战斗每一场允许的最长时间，超时视为失败。",
             }
@@ -424,7 +438,9 @@ class EventBattleTask(_ClaimTaskBase):
         「10 秒没走到下一步」, which hid the step's own reason and remedy
         (player v0.3.5 2026-11-09, Leo 「报告要写出真正卡在哪」)."""
         self._hold_guard(timeout)
-        return ProgressWait(monotonic(), stuck=max(0.0, timeout), cap=max(timeout, LOADING_MAX_SECONDS))
+        return ProgressWait(
+            monotonic(), stuck=max(0.0, timeout), cap=max(timeout, LOADING_MAX_SECONDS)
+        )
 
     @staticmethod
     def _page_wait_over(wait: ProgressWait, frame) -> bool:
@@ -449,7 +465,8 @@ class EventBattleTask(_ClaimTaskBase):
         while looking at its 仅使用免费活动AP switch: reading the big dialog
         area (the 活动AP不足 check, then the dialog check) took that PC about
         9 s, and the dialog showing never counted, so the 10 s ran from the
-        press (replayed in tests/test_event_quick_dialog_slow_pc.py).  Leo 2026-10-15 「我说的10秒是卡死 或者辨识
+        press (replayed in tests/test_event_quick_dialog_slow_pc.py).
+        Leo 2026-10-15 「我说的10秒是卡死 或者辨识
         不到」: a page that is being read is not stuck.  Not called on a press
         (operate): the still-screen watch's 「点了几次都没变化」 count must keep
         going there.
@@ -459,7 +476,9 @@ class EventBattleTask(_ClaimTaskBase):
         if callable(note):
             note()
 
-    def look_again(self, look, label: str = "", grace: float = SLOW_PC_GRACE_SECONDS, popups: bool = True):
+    def look_again(
+        self, look, label: str = "", grace: float = SLOW_PC_GRACE_SECONDS, popups: bool = True
+    ):
         """BaseBD2Task.look_again with the page guard held while it looks.
 
         Its ``grace`` counts only the sleeps between looks (0.25 s each), not
@@ -481,7 +500,9 @@ class EventBattleTask(_ClaimTaskBase):
         """A step's own wait of ``seconds`` is running: the guard does not end it."""
         deadline = getattr(self, "_page_deadline", None)
         if deadline is not None:
-            self._page_deadline = max(deadline, monotonic() + max(0.0, seconds) + GUARD_MARGIN_SECONDS)
+            self._page_deadline = max(
+                deadline, monotonic() + max(0.0, seconds) + GUARD_MARGIN_SECONDS
+            )
 
     def _unguarded(self, step):
         """``step`` has its own limits (going home, a load): no page guard meanwhile."""
@@ -576,7 +597,8 @@ class EventBattleTask(_ClaimTaskBase):
                 # Each short round must make progress. The next round checks AP
                 # again before opening the dialog.
                 self.log_info(
-                    f"活动每日战斗：快速战斗后，本次还可打 {self._battle_budget()} 场，将重新确认活动 AP。"
+                    "活动每日战斗：快速战斗后，本次还可打 "
+                    f"{self._battle_budget()} 场，将重新确认活动 AP。"
                 )
                 before_quick = self._battles_done
                 again = self._run_quick_battle(mode, stage)
@@ -665,10 +687,16 @@ class EventBattleTask(_ClaimTaskBase):
             return False
         self.info_set("当前阶段", "活动：按返回回主页")
         if where != "hub":
-            self._click_reference(*BACK_BUTTON_POINT, after_sleep=1.0)  # 不用确认：下一行等活动首页，没等到交给一般恢复
-            if not self._wait_for_hub(timeout=HUB_RETRY_SECONDS):  # 有备案：一般恢复（recover_to_home）接手
+            self._click_reference(
+                *BACK_BUTTON_POINT, after_sleep=1.0
+            )  # 不用确认：下一行等活动首页，没等到交给一般恢复
+            if not self._wait_for_hub(  # 有备案：一般恢复（recover_to_home）接手
+                timeout=HUB_RETRY_SECONDS
+            ):
                 return False
-        self._click_reference(*BACK_BUTTON_POINT, after_sleep=1.0)  # 不用确认：下一行等主页（含加载），没等到交给一般恢复
+        self._click_reference(
+            *BACK_BUTTON_POINT, after_sleep=1.0
+        )  # 不用确认：下一行等主页（含加载），没等到交给一般恢复
         return self._wait_for_home_confirmation("活动返回主页")
 
     def _failed(self, why: str) -> str:
@@ -769,7 +797,9 @@ class EventBattleTask(_ClaimTaskBase):
             if where == "hub":
                 return "ok"
             if where:
-                self._click_reference(*BACK_BUTTON_POINT, after_sleep=1.0)  # 不用确认：下面等活动首页，没等到就回主页
+                self._click_reference(
+                    *BACK_BUTTON_POINT, after_sleep=1.0
+                )  # 不用确认：下面等活动首页，没等到就回主页
                 if self._wait_for_hub(timeout=HUB_RETRY_SECONDS):
                     return "ok"
             self.info_set("当前阶段", "回主页去点活动横幅")
@@ -826,7 +856,11 @@ class EventBattleTask(_ClaimTaskBase):
             if self._wait_for_hub(timeout=0.0):
                 return "hub"
             return next(
-                (mode for mode in MODES if self._wait_for_stage_page(mode, timeout=0.0, quiet=True)),
+                (
+                    mode
+                    for mode in MODES
+                    if self._wait_for_stage_page(mode, timeout=0.0, quiet=True)
+                ),
                 None,
             )
 
@@ -887,7 +921,9 @@ class EventBattleTask(_ClaimTaskBase):
             seen = self._after_mode_press(mode)
             if seen == "stage":
                 return "ok"
-            if seen == "left" and self._wait_for_stage_page(mode, timeout=HUB_RETRY_SECONDS, quiet=True):
+            if seen == "left" and self._wait_for_stage_page(
+                mode, timeout=HUB_RETRY_SECONDS, quiet=True
+            ):
                 return "ok"
             if usual:
                 return self._failed(f"{missed}，照平常位置点了一下也没进关卡页")
@@ -1092,7 +1128,9 @@ class EventBattleTask(_ClaimTaskBase):
                 found_numbers.append((len(text), int(text), centre))
         rows: dict[int, tuple[float, float]] = {}
         for _digits, number, centre in sorted(found_numbers, key=lambda item: -item[0]):
-            same_row = any(abs(centre[1] - kept[1]) <= STAGE_LIST_ROW_TOLERANCE for kept in rows.values())
+            same_row = any(
+                abs(centre[1] - kept[1]) <= STAGE_LIST_ROW_TOLERANCE for kept in rows.values()
+            )
             if number not in rows and not same_row:
                 rows[number] = centre
         self.info_set("关卡列表", " ".join(str(number) for number in sorted(rows)) or "-")
@@ -1374,7 +1412,9 @@ class EventBattleTask(_ClaimTaskBase):
                 return "progressed"
         return "progressed"
 
-    def _battles_really_fought(self, counted: int, before: dict, after: dict, lost: bool = False) -> int:
+    def _battles_really_fought(
+        self, counted: int, before: dict, after: dict, lost: bool = False
+    ) -> int:
         """Fewer battles than counted when the chain stopped early.
 
         The watch counts at least the planned battles (see
@@ -1419,7 +1459,8 @@ class EventBattleTask(_ClaimTaskBase):
         won = max(0, min(counted, won))
         if won != counted:
             self.log_info(
-                f"活动每日战斗：连战打输了，打赢 {won} 场（活动AP {before.get('free_ap')}→{after.get('free_ap')}，"
+                f"活动每日战斗：连战打输了，打赢 {won} 场（活动AP "
+                f"{before.get('free_ap')}→{after.get('free_ap')}，"
                 f"关卡 {before.get('stage')}→{after.get('stage')}），按 {won} 场记。"
             )
         return won
@@ -1429,7 +1470,9 @@ class EventBattleTask(_ClaimTaskBase):
         self._sleep_after_recognition()
         opened = False
         for _attempt in range(2):
-            self._click_reference(*AUTO_TOGGLE_POINT, after_sleep=1.2)  # 不用确认：循环两次，窗口没出来再按
+            self._click_reference(
+                *AUTO_TOGGLE_POINT, after_sleep=1.2
+            )  # 不用确认：循环两次，窗口没出来再按
             if self._dismiss_ap_shortage():
                 return 0
             if self._wait_for_dialog():
@@ -1445,7 +1488,9 @@ class EventBattleTask(_ClaimTaskBase):
             return None
         cost = self._set_dialog_count(wanted, state)
         if cost is None:
-            self._click_reference(*DIALOG_CANCEL_POINT, after_sleep=1.0)  # 不用确认：失败了，回主页会再确认
+            self._click_reference(
+                *DIALOG_CANCEL_POINT, after_sleep=1.0
+            )  # 不用确认：失败了，回主页会再确认
             return None
         if cost == 0:
             self.log_info(
@@ -1493,7 +1538,9 @@ class EventBattleTask(_ClaimTaskBase):
                 return "started" if self._wait_in_battle(START_CONFIRM_SECONDS) else "failed"
             self.log_info(f"活动每日战斗：第{attempt}次点击战斗后未开始，重试。")
         if self._dialog_open():
-            self._click_reference(*DIALOG_CANCEL_POINT, after_sleep=1.0)  # 不用确认：失败了，回主页会再确认
+            self._click_reference(
+                *DIALOG_CANCEL_POINT, after_sleep=1.0
+            )  # 不用确认：失败了，回主页会再确认
         self.log_info("活动每日战斗：自动战斗未能开始。")
         return "failed"
 
@@ -1585,7 +1632,9 @@ class EventBattleTask(_ClaimTaskBase):
             return cost
         read_after = self._count_from_min(min_point, plus_point, target, read)
         if read_after != target:
-            self.log_info(f"活动每日战斗：场数读到 {read_after}，免费AP开关开着，按 {target} 场打。")
+            self.log_info(
+                f"活动每日战斗：场数读到 {read_after}，免费AP开关开着，按 {target} 场打。"
+            )
         return target
 
     def _settled_cost(self, read, timeout: float = 3.0) -> int | None:
@@ -1617,7 +1666,9 @@ class EventBattleTask(_ClaimTaskBase):
             return None
         cost = self._max_count(DIALOG_MAX_POINT, self._dialog_cost)
         if cost is not None and cost > wanted:
-            cost = self._count_from_min(DIALOG_MIN_POINT, DIALOG_PLUS_POINT, wanted, self._dialog_cost)
+            cost = self._count_from_min(
+                DIALOG_MIN_POINT, DIALOG_PLUS_POINT, wanted, self._dialog_cost
+            )
         cost = self._fill_short_count(
             cost, wanted, free is not None,
             DIALOG_MAX_POINT, DIALOG_MIN_POINT, DIALOG_PLUS_POINT, self._dialog_cost,
@@ -1660,7 +1711,8 @@ class EventBattleTask(_ClaimTaskBase):
             return cost
         self.log_info(
             f"活动每日战斗：点击 MAX 后，战斗场数为 {cost} 场，"
-            f"{'低于本次计划的 ' + str(wanted) + ' 场' if ap_read else 'MAX 可能未生效'}，重新点击 MAX。"
+            f"{'低于本次计划的 ' + str(wanted) + ' 场' if ap_read else 'MAX 可能未生效'}，"
+            "重新点击 MAX。"
         )
         self.sleep(0.5)
         cost = self._max_count(max_point, read)
@@ -1684,7 +1736,9 @@ class EventBattleTask(_ClaimTaskBase):
         """
         cost = None
         for attempt in range(2):
-            self._click_reference(*min_point, after_sleep=0.6)  # 不用确认：下面读场数，比要的多再设一次
+            self._click_reference(
+                *min_point, after_sleep=0.6
+            )  # 不用确认：下面读场数，比要的多再设一次
             for _ in range(wanted - 1):
                 self._click_reference(*plus_point, after_sleep=0.3)  # 不用确认：下面读场数
             cost = self._settled_cost(read)
@@ -1733,7 +1787,9 @@ class EventBattleTask(_ClaimTaskBase):
         if ensure_free_switch_on(
             "活动每日战斗：仅用免费活动AP",
             lambda: self._free_ap_switch_ratio(roi),
-            lambda: self._click_reference(*point, after_sleep=0.5),  # 不用确认：只按一次，再按会把认不出亮色的开关关掉（review #28）
+            lambda: self._click_reference(
+                *point, after_sleep=0.5
+            ),  # 不用确认：只按一次，再按会把认不出亮色的开关关掉（review #28）
             on_above=FREE_AP_SWITCH_YELLOW_RATIO,
             settle=FREE_AP_SWITCH_SETTLE_SECONDS,
             sleep=self.sleep,
@@ -1830,7 +1886,8 @@ class EventBattleTask(_ClaimTaskBase):
                         )
                         return None
                     self.log_info(
-                        f"活动每日战斗：{UNKNOWN_END_SECONDS:g} 秒不在战斗中也未识别出结果画面，点空白处。"
+                        f"活动每日战斗：{UNKNOWN_END_SECONDS:g} "
+                        "秒不在战斗中也未识别出结果画面，点空白处。"
                     )
                     self._click_reference(  # 不用确认：接着照常看画面
                         *DEFEAT_BLANK_POINT, after_sleep=1.0
@@ -1958,7 +2015,9 @@ class EventBattleTask(_ClaimTaskBase):
         for _read in range(AP_SHORT_CANCEL_READS):
             cancel = self._box_with(boxes, (CANCEL_TEXT,))
             if cancel is not None:
-                self._click_box(cancel, after_sleep=1.0)  # 不用确认：调用处循环，弹窗还在下一轮再按读到的取消；旁边是补充，不点固定位置
+                self._click_box(
+                    cancel, after_sleep=1.0
+                )  # 不用确认：调用处循环，弹窗还在下一轮再按读到的取消；旁边是补充，不点固定位置
                 return True
             self.sleep(0.5)
             boxes = self._roi_boxes(self.capture_frame(), DIALOG_ROI, "AP不足")
@@ -2014,7 +2073,9 @@ class EventBattleTask(_ClaimTaskBase):
             return self._failed("按了「快速战斗」，窗口没打开")
         cost = self._set_quick_count(wanted, state)
         if cost is None:
-            self._click_reference(*QUICK_DIALOG_CANCEL_POINT, after_sleep=1.0)  # 不用确认：失败了，回主页会再确认
+            self._click_reference(
+                *QUICK_DIALOG_CANCEL_POINT, after_sleep=1.0
+            )  # 不用确认：失败了，回主页会再确认
             return "failed"
         if cost == 0:
             self.log_info(
@@ -2034,7 +2095,9 @@ class EventBattleTask(_ClaimTaskBase):
             "活动每日战斗：快速战斗窗口找「战斗」",
         )
         if start is None:
-            self._click_reference(*QUICK_DIALOG_CANCEL_POINT, after_sleep=1.0)  # 不用确认：失败了，回主页会再确认
+            self._click_reference(
+                *QUICK_DIALOG_CANCEL_POINT, after_sleep=1.0
+            )  # 不用确认：失败了，回主页会再确认
             return self._failed("快速战斗窗口里没找到「战斗」")
         self._pause_guard()
         try:
@@ -2136,7 +2199,9 @@ class EventBattleTask(_ClaimTaskBase):
         be made."""
         down = side == "below"
         notches = (
-            self._rows_to_show(target, side, before) if target is not None else STAGE_LIST_MAX_NOTCHES
+            self._rows_to_show(target, side, before)
+            if target is not None
+            else STAGE_LIST_MAX_NOTCHES
         )
         try:
             self.scroll_client(
@@ -2243,14 +2308,24 @@ class EventBattleTask(_ClaimTaskBase):
                 QUICK_DIALOG_MIN_POINT, QUICK_DIALOG_PLUS_POINT, wanted, self._quick_cost
             )
         cost = self._fill_short_count(
-            cost, wanted, free is not None,
-            QUICK_DIALOG_MAX_POINT, QUICK_DIALOG_MIN_POINT, QUICK_DIALOG_PLUS_POINT, self._quick_cost,
+            cost,
+            wanted,
+            free is not None,
+            QUICK_DIALOG_MAX_POINT,
+            QUICK_DIALOG_MIN_POINT,
+            QUICK_DIALOG_PLUS_POINT,
+            self._quick_cost,
         )
         if cost == 0:
             return 0
         if free_only:
             cost = self._count_by_presses(
-                cost, wanted, free, QUICK_DIALOG_MIN_POINT, QUICK_DIALOG_PLUS_POINT, self._quick_cost
+                cost,
+                wanted,
+                free,
+                QUICK_DIALOG_MIN_POINT,
+                QUICK_DIALOG_PLUS_POINT,
+                self._quick_cost,
             )
         over_free = free_only and free is not None and cost is not None and cost > free
         if cost is None or cost <= 0 or cost > wanted or over_free:
@@ -2261,7 +2336,9 @@ class EventBattleTask(_ClaimTaskBase):
             self._failed(f"场数对不上（读到 {cost}，要打 {wanted}，免费AP {shown}），所以没开打")
             return None
         if free is None:
-            self.log_info(f"活动每日战斗：免费AP开关开着，快速战斗窗口场数 {cost}，按当前场数执行。")
+            self.log_info(
+                f"活动每日战斗：免费AP开关开着，快速战斗窗口场数 {cost}，按当前场数执行。"
+            )
         return cost
 
     def _quick_result_still_shown(self) -> bool:
@@ -2283,14 +2360,20 @@ class EventBattleTask(_ClaimTaskBase):
             )
             if keyword_match_count(text, QUICK_RESULT_KEYWORDS) >= 2:
                 self.info_set("快速战斗结果", text)
-                self._click_reference(*QUICK_RESULT_DISMISS_POINT, after_sleep=1.0)  # 不用确认：下面看奖励画面还在就再点
+                self._click_reference(
+                    *QUICK_RESULT_DISMISS_POINT, after_sleep=1.0
+                )  # 不用确认：下面看奖励画面还在就再点
                 if self._quick_result_still_shown():
                     self.log_info("活动每日战斗：点了奖励画面还在，再点一次。")
-                    self._click_reference(*QUICK_RESULT_DISMISS_POINT, after_sleep=1.0)  # 不用确认：这就是补点，下一步会再确认画面
+                    self._click_reference(
+                        *QUICK_RESULT_DISMISS_POINT, after_sleep=1.0
+                    )  # 不用确认：这就是补点，下一步会再确认画面
                 return "done"
             self.sleep(0.5)
         if self._quick_dialog_open():
-            self._click_reference(*QUICK_DIALOG_CANCEL_POINT, after_sleep=1.0)  # 不用确认：失败了，回主页会再确认
+            self._click_reference(
+                *QUICK_DIALOG_CANCEL_POINT, after_sleep=1.0
+            )  # 不用确认：失败了，回主页会再确认
         self.log_info("活动每日战斗：快速战斗后没有看到奖励画面。")
         return "failed"
 

@@ -52,7 +52,9 @@ class PlayerFrameTest(unittest.TestCase):
         self.assertEqual((), panel.unread)
 
     def test_cards_without_title_are_the_panel(self):
-        self.assertTrue(screen.read_panel([box for box in PLAYER_PANEL if box.text != "天赋技能"]).shown)
+        self.assertTrue(
+            screen.read_panel([box for box in PLAYER_PANEL if box.text != "天赋技能"]).shown
+        )
         only_star = [box for box in PLAYER_PANEL if box.text in ("6天", "升星")]
         self.assertTrue(screen.read_panel(only_star).shown)
 

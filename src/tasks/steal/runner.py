@@ -129,7 +129,8 @@ class StealResult:
 def _columns(panel: screen.Panel) -> tuple:
     """Each card's column and what it is (steal, 砍价, used, unread)."""
     return tuple(
-        (round(card.x / 40), card.is_steal, card.is_bargain, card.used, card.unread) for card in panel.cards
+        (round(card.x / 40), card.is_steal, card.is_bargain, card.used, card.unread)
+        for card in panel.cards
     )
 
 
@@ -157,11 +158,15 @@ class StealRunner:
         return screen.read_popup(self.boxes(screen.POPUP_RECT, "偷窃弹窗", frame))
 
     def prompt(self, target: StealTarget, frame=None):
-        return screen.prompt_names(self.boxes(screen.PROMPT_RECT, "偷窃NPC名字", frame), target.regex)
+        return screen.prompt_names(
+            self.boxes(screen.PROMPT_RECT, "偷窃NPC名字", frame), target.regex
+        )
 
     def click(self, point, after_sleep: float = 0.0) -> None:
         x, y = point
-        self.task.operate_click(x / screen.REF_W, y / screen.REF_H, after_sleep=after_sleep)  # 不用确认：每个调用处自己看结果
+        self.task.operate_click(
+            x / screen.REF_W, y / screen.REF_H, after_sleep=after_sleep
+        )  # 不用确认：每个调用处自己看结果
 
     def status(self, value: str) -> None:
         self.task.info_set("当前阶段", value)
@@ -254,7 +259,9 @@ class StealRunner:
             self.steal_all(target, outcome)
         finally:
             if not self.close_panel():
-                self.task.log_info(f"{LOG}：无法关闭 {target.label} 的天赋技能面板，交由后续流程返回主页。")
+                self.task.log_info(
+                    f"{LOG}：无法关闭 {target.label} 的天赋技能面板，交由后续流程返回主页。"
+                )
         return outcome
 
     def _keep_failure_frame(self, target: StealTarget) -> None:
@@ -329,7 +336,10 @@ class StealRunner:
                 if refused and not self._hold(SHOP_STEP_OUT[0], SHOP_STEP_OUT[1]):
                     break
             entry = self.nav._travel_via_nav_menu(SHOP_NAV_ENTRY)
-            if entry is not None and self.wait(PROMPT_WAIT, lambda: self.prompt(target)) is not None:
+            if (
+                entry is not None
+                and self.wait(PROMPT_WAIT, lambda: self.prompt(target)) is not None
+            ):
                 return True
             if entry is not None and target.walk and self._walk_to(target):
                 return True
@@ -345,14 +355,22 @@ class StealRunner:
             if entry is None or target.walk:
                 break
         # Second way (Leo 「每個辨識都要有備案」): the area map's shop icon, as 跑商.
-        self.task.log_info(f"{LOG}：通过导航菜单前往商店后未识别到 {target.name}，改用区域地图商店图标。")
+        self.task.log_info(
+            f"{LOG}：通过导航菜单前往商店后未识别到 {target.name}，改用区域地图商店图标。"
+        )
         walk = getattr(self.nav, "_walk_via_area_map", None)
-        if callable(walk) and walk() and self.wait(PROMPT_WAIT, lambda: self.prompt(target)) is not None:
+        if (
+            callable(walk)
+            and walk()
+            and self.wait(PROMPT_WAIT, lambda: self.prompt(target)) is not None
+        ):
             return True
         if entry is not None and self._in_field():
             # Beside him but his name unread (another player's name over it):
             # F decides (跑商 does the same).
-            self.task.log_info(f"{LOG}：已到达商店但未识别到 {target.name} 名称，尝试直接按 F 交互。")
+            self.task.log_info(
+                f"{LOG}：已到达商店但未识别到 {target.name} 名称，尝试直接按 F 交互。"
+            )
             self._reach_unconfirmed = True
             return True
         why = getattr(self.nav, "_nav_failure", "") or "导航菜单与区域地图均未能到达商店"
@@ -375,7 +393,9 @@ class StealRunner:
             if attempt < NAV_TRIES - 1:
                 # Something on the way stopped the walk (a passer-by, a
                 # follower): the ≡ trip puts him back on the anchor.
-                self.task.log_info(f"{LOG}：从 {entry} 出发未识别到 {target.name}，重新从 {entry} 出发。")
+                self.task.log_info(
+                    f"{LOG}：从 {entry} 出发未识别到 {target.name}，重新从 {entry} 出发。"
+                )
         self._reach_why = f"从导航菜单「{wanted}」出发后未识别到 {target.name}"
         return False
 
@@ -388,7 +408,9 @@ class StealRunner:
         if not main.success:
             self._reach_why = f"返回主城魔法阵失败（{main.message}）"
             return False
-        self.task.sleep(CIRCLE_ARRIVAL_SETTLE)  # 自己等：传送刚到就按键，第一步只走一半（见 CIRCLE_ARRIVAL_SETTLE）
+        self.task.sleep(
+            CIRCLE_ARRIVAL_SETTLE
+        )  # 自己等：传送刚到就按键，第一步只走一半（见 CIRCLE_ARRIVAL_SETTLE）
         if self._walk_to(target):
             return True
         # Not on the circle after all: walk to it on the area map, walk again.
@@ -492,7 +514,9 @@ class StealRunner:
         for leg in legs:
             loaded = map_walk.load_map(leg.map_id)
             if loaded is None:
-                self.task.log_warning(f"{LOG}：缺少小地图底图 {leg.map_id}，{target.name} 改用预设路线。")
+                self.task.log_warning(
+                    f"{LOG}：缺少小地图底图 {leg.map_id}，{target.name} 改用预设路线。"
+                )
                 return None
             locators.append(nav.MinimapLocator(loaded[0], map_walk.MAP_SCALES.get(leg.map_id)))
         return locators
@@ -509,7 +533,9 @@ class StealRunner:
         best_scores = [0.0] * len(legs)
         picked = self._pick_leg_looks(target, legs, locators, best_scores, MINIMAP_LOOKS)
         if picked is not None or max(best_scores) >= MINIMAP_ABSENT_SCORE:
-            return picked if picked is not None else self._pick_leg_failed(target, legs, best_scores)
+            return (
+                picked if picked is not None else self._pick_leg_failed(target, legs, best_scores)
+            )
         # No minimap on any look (score 0.00): not a weak match but nothing
         # to match, no round frame or only the town circle by 丝路's stall
         # under a talk (2K 桌面分身 2026-12-08: rim 0.61, score 0).  Player
@@ -585,7 +611,8 @@ class StealRunner:
                     locator.last = fix if other == index else None
                 if len(legs) > 1 or legs[index].start is not None:
                     self.task.log_info(
-                        f"{LOG}：{target.name}：已定位至 {legs[index].map_id}（匹配置信度 {fix.score:.2f}）。"
+                        f"{LOG}：{target.name}：已定位至 {legs[index].map_id}"
+                        f"（匹配置信度 {fix.score:.2f}）。"
                     )
                 return index, fix.point
             if look < looks - 1:
@@ -602,7 +629,8 @@ class StealRunner:
         if not any(keys == DOOR_STEP for keys, _ in target.walk):
             return False
         self.task.log_info(
-            f"{LOG}：当前位于 {legs[0].map_id} 商店室内，按预设路线前往门口，出门后再启用小地图导航。"
+            f"{LOG}：当前位于 {legs[0].map_id} 商店室内，"
+            "按预设路线前往门口，出门后再启用小地图导航。"
         )
         self.status(f"前往 {target.label} 附近门口")
         for keys, seconds in target.walk:
@@ -634,7 +662,9 @@ class StealRunner:
             return True
         hold_keys = getattr(self.task, "hold_keys", None)
         if callable(hold_keys):
-            return bool(hold_keys([WalkStep(key, seconds) for key, seconds in steps], after_sleep=0.05))
+            return bool(
+                hold_keys([WalkStep(key, seconds) for key, seconds in steps], after_sleep=0.05)
+            )
         return all(self.task.hold_key(key, seconds, after_sleep=0.05) for key, seconds in steps)
 
     def _leg_start(self, leg: map_walk.Leg, locator: nav.MinimapLocator):
@@ -648,7 +678,9 @@ class StealRunner:
                 self.task.sleep(MINIMAP_LOOK_GAP)  # 自己等：读图后小地图过一下才画出来
         return None
 
-    def _placed_on(self, leg: map_walk.Leg, locator: nav.MinimapLocator, frame, anywhere: bool = True):
+    def _placed_on(
+        self, leg: map_walk.Leg, locator: nav.MinimapLocator, frame, anywhere: bool = True
+    ):
         """His place on ``leg``'s map in ``frame`` when sure, else None:
         around the known arrival point first (a sure score still needed,
         not the tracking one: a wrong map scores 0.5 somewhere near any
@@ -689,7 +721,14 @@ class StealRunner:
         locator.last, locator.misses = kept_last, kept_misses
         return fix.point
 
-    def _walk_leg(self, target: StealTarget, leg: map_walk.Leg, locator: nav.MinimapLocator, start, behind=None):
+    def _walk_leg(
+        self,
+        target: StealTarget,
+        leg: map_walk.Leg,
+        locator: nav.MinimapLocator,
+        start,
+        behind=None,
+    ):
         """One map of his way from ``start`` (None: look first).  True there
         (beside him, or through the door), False when the walk failed.
         ``behind``: (leg, locator) of the map behind this leg's door."""
@@ -701,18 +740,22 @@ class StealRunner:
                 start = self._leg_start(leg, locator) if attempt == 0 else locate(leg.map_id, None)
             if start is None:
                 self._reach_why = (
-                    f"前往 {target.name} 时小地图定位失败（{leg.map_id}，最高匹配分数 {locator.base.last_best:.2f}）"
+                    f"前往 {target.name} 时小地图定位失败（{leg.map_id}，"
+                    f"最高匹配分数 {locator.base.last_best:.2f}）"
                 )
                 self.task.log_info(f"{LOG}：{self._reach_why}。")
                 return False
             path = map_walk.plan_leg(leg, start)
             if not path:
-                self._reach_why = f"在 {leg.map_id} 无法规划从 ({start[0]:.0f},{start[1]:.0f}) 前往{what}的路径"
+                self._reach_why = (
+                    f"在 {leg.map_id} 无法规划从 ({start[0]:.0f},{start[1]:.0f}) 前往{what}的路径"
+                )
                 self.task.log_info(f"{LOG}：{self._reach_why}。")
                 return False
             self.status(f"通过小地图前往 {target.label}{'门口' if leg.door else ''}")
             self.task.log_info(
-                f"{LOG}：{leg.map_id} 从 ({start[0]:.0f},{start[1]:.0f}) 前往{what} ({goal_x:.0f},{goal_y:.0f})，"
+                f"{LOG}：{leg.map_id} 从 ({start[0]:.0f},{start[1]:.0f}) "
+                f"前往{what} ({goal_x:.0f},{goal_y:.0f})，"
                 f"路径拐点 {len(path) - 1} 个，比例 {locator.scale:.2f}。"
             )
             if leg.door:
@@ -729,7 +772,8 @@ class StealRunner:
                     leg.map_id,
                 )
                 self.task.log_info(
-                    f"{LOG}：{target.name}：{result.reason}（移动 {result.pulses} 次，定位 {len(result.looks)} 次）。"
+                    f"{LOG}：{target.name}：{result.reason}（移动 "
+                    f"{result.pulses} 次，定位 {len(result.looks)} 次）。"
                 )
                 if result.arrived or self._talk_confirms(target, locator):
                     return True
@@ -741,7 +785,10 @@ class StealRunner:
 
     def _near_and_named(self, target: StealTarget, locator: nav.MinimapLocator, goal) -> bool:
         last = locator.last
-        if last is not None and ((last.x - goal[0]) ** 2 + (last.y - goal[1]) ** 2) ** 0.5 > NAME_LOOK_RADIUS:
+        if (
+            last is not None
+            and ((last.x - goal[0]) ** 2 + (last.y - goal[1]) ** 2) ** 0.5 > NAME_LOOK_RADIUS
+        ):
             return False
         return self.prompt(target) is not None
 
@@ -755,9 +802,15 @@ class StealRunner:
         street place, «走到门口但没进门»; in 罗戴夫's shop the minimap was
         lost, taken for the loading screen, and he was still in the shop)."""
         door = leg.goal
-        route = [nav.Waypoint(x, y) for x, y in path[:-1]] + [nav.Waypoint(door[0], door[1], radius=DOOR_NEAR)]
+        route = [nav.Waypoint(x, y) for x, y in path[:-1]] + [
+            nav.Waypoint(door[0], door[1], radius=DOOR_NEAR)
+        ]
         result = nav.walk_route(
-            route, locate, self._hold_steps, lambda: self._door_passed(leg, locator, behind), leg.map_id
+            route,
+            locate,
+            self._hold_steps,
+            lambda: self._door_passed(leg, locator, behind),
+            leg.map_id,
         )
         if result.arrived and self._door_arrival is not None:
             return True
@@ -768,7 +821,9 @@ class StealRunner:
                 point = self._behind_door(leg, locator, behind, frame)
                 if point is not None:
                     self._door_arrival = point
-                    self.task.log_info(f"{LOG}：已通过门进入 {behind[0].map_id} ({point[0]:.0f},{point[1]:.0f})。")
+                    self.task.log_info(
+                        f"{LOG}：已通过门进入 {behind[0].map_id} ({point[0]:.0f},{point[1]:.0f})。"
+                    )
                     return True
             if nav.find_minimap(frame) is None:
                 # The loading screen: the map behind the door checks after it.
@@ -804,14 +859,18 @@ class StealRunner:
         if behind is None:
             return False
         last = locator.last
-        by_door = last is not None and hypot(last.x - leg.goal[0], last.y - leg.goal[1]) <= DOOR_NEAR * 3
+        by_door = (
+            last is not None and hypot(last.x - leg.goal[0], last.y - leg.goal[1]) <= DOOR_NEAR * 3
+        )
         if locator.misses == 0 and not by_door:
             return False
         point = self._behind_door(leg, locator, behind, self.vision.capture())
         if point is None:
             return False
         self._door_arrival = point
-        self.task.log_info(f"{LOG}：已通过门进入 {behind[0].map_id} ({point[0]:.0f},{point[1]:.0f})。")
+        self.task.log_info(
+            f"{LOG}：已通过门进入 {behind[0].map_id} ({point[0]:.0f},{point[1]:.0f})。"
+        )
         return True
 
     def _close_page_left_open(self, target: StealTarget) -> None:
@@ -821,12 +880,16 @@ class StealRunner:
         (a/d even turned its area) while the character stood still."""
         close = getattr(self.nav, "_close_teleport_page_left_open", None)
         if callable(close) and close():
-            self.task.log_info(f"{LOG}：前往 {target.name} 前检测到传送界面未关闭，先关闭后再移动。")
+            self.task.log_info(
+                f"{LOG}：前往 {target.name} 前检测到传送界面未关闭，先关闭后再移动。"
+            )
 
     def _through_door(self, target: StealTarget, seconds: float) -> bool:
         """After walking into a door: the loading screen, then the map."""
         self.status(f"进门前往 {target.label}")
-        self.task.sleep(DOOR_SETTLE_SECONDS)  # 自己等：门的黑幕在走进去后约半秒才开始，下面等地图画面
+        self.task.sleep(
+            DOOR_SETTLE_SECONDS
+        )  # 自己等：门的黑幕在走进去后约半秒才开始，下面等地图画面
         arrived = self.nav._wait_for_field_hud(
             timeout=seconds,
             interval=0.5,
@@ -838,17 +901,21 @@ class StealRunner:
         self._reach_why = f"进门前往 {target.label} 后未识别到地图界面（可能未成功进门）"
         return False
 
-    def _talk_confirms(self, target: StealTarget, locator: nav.MinimapLocator | None = None) -> bool:
+    def _talk_confirms(
+        self, target: StealTarget, locator: nav.MinimapLocator | None = None
+    ) -> bool:
         """F where the walk ended; True when a 天赋技能 panel opened."""
         if not self._in_field():
             fix = locator(self.vision.capture()) if locator is not None else None
             if fix is None:
                 self.task.log_info(
-                    f"{LOG}：已到达位置但未识别到 {target.name} 名称，且箱庭按键与小地图均未确认，跳过按 F。"
+                    f"{LOG}：已到达位置但未识别到 {target.name} "
+                    "名称，且箱庭按键与小地图均未确认，跳过按 F。"
                 )
                 return False
             self.task.log_info(
-                f"{LOG}：未识别到箱庭按键，但小地图定位至 ({fix.point[0]:.0f},{fix.point[1]:.0f})，确认处于地图内。"
+                f"{LOG}：未识别到箱庭按键，但小地图定位至 ("
+                f"{fix.point[0]:.0f},{fix.point[1]:.0f})，确认处于地图内。"
             )
         self.task.log_info(f"{LOG}：已到达 {target.name} 附近，按 F 核对天赋技能面板。")
         if not self.task.tap_key(TALK_KEY, after_sleep=0.3):
@@ -859,7 +926,9 @@ class StealRunner:
         other = self._other_npc_on_header(target)
         if other is None:
             return True
-        self.task.log_info(f"{LOG}：按 F 打开的是 {other} 的天赋技能面板，并非 {target.name}，关闭后继续。")
+        self.task.log_info(
+            f"{LOG}：按 F 打开的是 {other} 的天赋技能面板，并非 {target.name}，关闭后继续。"
+        )
         if not self.close_panel():
             self.task.log_info(f"{LOG}：{other}的天赋技能面板仍开着，下一次打开地图菜单前会再试一次。")
         return False
@@ -872,7 +941,10 @@ class StealRunner:
             if screen.prompt_names(boxes, target.regex) is not None:
                 return target.name
             for other in known_targets():
-                if other.name != target.name and screen.prompt_names(boxes, other.regex) is not None:
+                if (
+                    other.name != target.name
+                    and screen.prompt_names(boxes, other.regex) is not None
+                ):
                     return other.name
             return None
 
@@ -927,14 +999,18 @@ class StealRunner:
                 # Second way: press his prompt instead of the key.
                 box = self.prompt(target)
                 if box is not None:
-                    self.click((box.x, box.y), after_sleep=0.5)  # 不用确认：下面等天赋技能，没出来再按 F
+                    self.click(
+                        (box.x, box.y), after_sleep=0.5
+                    )  # 不用确认：下面等天赋技能，没出来再按 F
                 elif not self.task.tap_key(TALK_KEY, after_sleep=0.5):
                     return False
             elif not self.task.tap_key(TALK_KEY, after_sleep=0.5):
                 return False
             if self.wait(PANEL_WAIT, lambda: self.look_panel().shown):
                 return True
-            self.task.log_info(f"{LOG}：与 {target.name} 交互后未识别到天赋技能面板（第 {attempt + 1} 次）。")
+            self.task.log_info(
+                f"{LOG}：与 {target.name} 交互后未识别到天赋技能面板（第 {attempt + 1} 次）。"
+            )
         return False
 
     def close_panel(self) -> bool:
@@ -948,7 +1024,9 @@ class StealRunner:
         if self._panel_gone():
             return True
         for press in (
-            lambda: self.task.tap_escape(after_sleep=0.6),  # 不用确认：下面看面板关了没，没关改按返回箭头
+            lambda: self.task.tap_escape(
+                after_sleep=0.6
+            ),  # 不用确认：下面看面板关了没，没关改按返回箭头
             lambda: self.click(PANEL_BACK_POINT, 0.6),  # 不用确认：下面看面板关了没
             lambda: self.task.tap_escape(after_sleep=0.6),  # 不用确认：下面看面板关了没
         ):
@@ -1062,7 +1140,9 @@ class StealRunner:
         talk), "other" when another popup came (closed with 取消), "paid", or
         "refused" when 偷窃 did nothing twice."""
         self.status("选择偷窃天赋卡")
-        self.click(card.press_point, after_sleep=0.3)  # 不用确认：下面等偷窃窗，没出来这张卡再按（每张最多 CARD_TRIES 次）
+        self.click(
+            card.press_point, after_sleep=0.3
+        )  # 不用确认：下面等偷窃窗，没出来这张卡再按（每张最多 CARD_TRIES 次）
         found: dict = {}
 
         def look():
@@ -1125,7 +1205,9 @@ class StealRunner:
 
         def card_used():
             after = self.look_panel()
-            same = [other for other in after.cards if abs(other.x - card.x) < screen.COLUMN_HALF_WIDTH]
+            same = [
+                other for other in after.cards if abs(other.x - card.x) < screen.COLUMN_HALF_WIDTH
+            ]
             return any(other.used for other in same)
 
         return 0 if self.wait(AFTER_STEAL_WAIT, card_used) else "unconfirmed"
@@ -1135,7 +1217,9 @@ class StealRunner:
         return bool(
             press_and_confirm(
                 "偷窃取消按钮",
-                lambda: self.click(popup.cancel_button or screen.CANCEL_BUTTON_POINT, after_sleep=0.4),
+                lambda: self.click(
+                    popup.cancel_button or screen.CANCEL_BUTTON_POINT, after_sleep=0.4
+                ),
                 lambda: not (self.look_popup().shown or self.look_popup().other),
                 sleep=self.task.sleep,
                 log=self.task.log_info,
@@ -1167,7 +1251,11 @@ class StealRunner:
         stolen = sum(outcome.stolen for outcome in outcomes)
         gold = sum(outcome.gold for outcome in outcomes)
         failed = [outcome for outcome in outcomes if not outcome.ok]
-        head = f"共偷窃 {stolen} 次，金币 +{gold:,}" if stolen else "本次未获得金币（可能本周已偷完或未能到达）"
+        head = (
+            f"共偷窃 {stolen} 次，金币 +{gold:,}"
+            if stolen
+            else "本次未获得金币（可能本周已偷完或未能到达）"
+        )
         self.task.info_set("偷窃次数", str(stolen))
         self.task.info_set("偷到金币", f"{gold:,}")
         if failed:

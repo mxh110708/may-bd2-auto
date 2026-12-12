@@ -68,7 +68,9 @@ class FlowTest(unittest.TestCase):
         task._wait_for_home_confirmation = lambda *_args, **_kw: True
         reads = {VOTE_ENTRY_ROI: home_boxes, VOTE_PAGE_BUTTONS_ROI: boxes(VOTE_BUTTONS, False)}
         task._wait_boxes = lambda roi, *_args, **_kw: reads.get(roi, [])
-        task._open_page_from_home = lambda label, point, _keys: task.calls.append(("open", label, point)) or True
+        task._open_page_from_home = lambda label, point, _keys: (
+            task.calls.append(("open", label, point)) or True
+        )
         popup = {"open": False}
         task._popup_open = lambda: popup["open"]
 
@@ -103,7 +105,10 @@ class FlowTest(unittest.TestCase):
 
     def test_unread_missions_word_presses_the_measured_point(self):
         task, _popup = self.task(boxes(HOME_RIGHT))
-        reads = {VOTE_ENTRY_ROI: boxes(HOME_RIGHT), VOTE_PAGE_BUTTONS_ROI: boxes(VOTE_BUTTONS[:3], False)}
+        reads = {
+            VOTE_ENTRY_ROI: boxes(HOME_RIGHT),
+            VOTE_PAGE_BUTTONS_ROI: boxes(VOTE_BUTTONS[:3], False),
+        }
         task._wait_boxes = lambda roi, *_args, **_kw: reads.get(roi, [])
         pressed = []
 

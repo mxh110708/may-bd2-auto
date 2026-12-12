@@ -33,7 +33,10 @@ class UnifiedLogTests(unittest.TestCase):
         self.assertIsNone(unified_log.emit(" \n "))
         self.assertEqual(first.at, 0)
         self.assertEqual(received, [first, second, third])
-        self.assertEqual(unified_log.entries(after_seq=first.seq, category="system", min_level=logging.WARNING), [second])
+        self.assertEqual(
+            unified_log.entries(after_seq=first.seq, category="system", min_level=logging.WARNING),
+            [second],
+        )
         self.assertEqual(unified_log.entries(limit=1), [third])
         self.assertEqual(unified_log.entries(limit=0), [])
         unsubscribe()
@@ -52,7 +55,11 @@ class UnifiedLogTests(unittest.TestCase):
         expected = "天赋技能练习 exception stopped: AttributeError: template is missing"
         self.assertEqual(problem_report._clean(raw), expected)
         ring = problem_report._Ring()
-        ring.emit(logging.LogRecord("src.tasks.SkillPracticeTask", logging.ERROR, __file__, 1, raw, (), None))
+        ring.emit(
+            logging.LogRecord(
+                "src.tasks.SkillPracticeTask", logging.ERROR, __file__, 1, raw, (), None
+            )
+        )
         self.assertEqual(unified_log.entries()[-1].text, expected)
 
     def test_threaded_emit_keeps_a_bounded_ordered_ring(self):
@@ -60,7 +67,9 @@ class UnifiedLogTests(unittest.TestCase):
             items = list(pool.map(lambda index: unified_log.emit(str(index)), range(1600)))
         entries = unified_log.entries(limit=2000)
         self.assertEqual(len(entries), unified_log.MAX_ENTRIES)
-        self.assertEqual(entries, sorted(items, key=lambda entry: entry.seq)[-unified_log.MAX_ENTRIES:])
+        self.assertEqual(
+            entries, sorted(items, key=lambda entry: entry.seq)[-unified_log.MAX_ENTRIES :]
+        )
         self.assertEqual(len({item.seq for item in items}), 1600)
 
     def test_report_ring_bridges_cleaned_info_and_infers_source(self):
@@ -70,18 +79,39 @@ class UnifiedLogTests(unittest.TestCase):
         with mock.patch.object(problem_report, "_live_executor", return_value=executor):
             ring.emit(logging.LogRecord("ok", logging.DEBUG, here, 1, "debug", (), None))
             ring.emit(logging.LogRecord("ok", logging.INFO, here, 1, "  ", (), None))
-            ring.emit(logging.LogRecord("ok", logging.INFO, here, 1, "Tool:初始状态\n细节", (), None))
-            ring.emit(logging.LogRecord("src.tasks.sample", logging.INFO, here, 1, "任务日志", (), None))
+            ring.emit(
+                logging.LogRecord("ok", logging.INFO, here, 1, "Tool:初始状态\n细节", (), None)
+            )
+            ring.emit(
+                logging.LogRecord("src.tasks.sample", logging.INFO, here, 1, "任务日志", (), None)
+            )
             executor.current_task = SimpleNamespace(name="天赋技能练习")
             with mock.patch.object(problem_report, "_current", {
                 "label": executor.current_task.name, "thread": threading.get_ident(), "started": 0,
             }):
-                ring.emit(logging.LogRecord("ok", logging.WARNING, here, 1, r"Task:读到 C:\Users\private-name\files", (), None))
-            ring.emit(logging.LogRecord("ok", logging.INFO, here, 1, "Task:info_set 内容", (), None))
+                ring.emit(
+                    logging.LogRecord(
+                        "ok",
+                        logging.WARNING,
+                        here,
+                        1,
+                        r"Task:读到 C:\Users\private-name\files",
+                        (),
+                        None,
+                    )
+                )
+            ring.emit(
+                logging.LogRecord("ok", logging.INFO, here, 1, "Task:info_set 内容", (), None)
+            )
         system, vision, active = unified_log.entries()
-        self.assertEqual((system.category, system.source, system.text), ("system", "系统", "初始状态"))
+        self.assertEqual(
+            (system.category, system.source, system.text), ("system", "系统", "初始状态")
+        )
         self.assertEqual((vision.category, vision.source), ("vision", "sample"))
-        self.assertEqual((active.category, active.source, active.level), ("vision", "天赋技能练习", logging.WARNING))
+        self.assertEqual(
+            (active.category, active.source, active.level),
+            ("vision", "天赋技能练习", logging.WARNING),
+        )
         self.assertIn(r"Users\<用户>", active.text)
         self.assertNotIn("private-name", active.text)
 
@@ -95,7 +125,9 @@ class ExternalFeedbackTests(unittest.TestCase):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         self.root = Path(folder)
         self.enterContext(mock.patch.object(problem_report, "_root_override", folder))
-        self.enterContext(mock.patch.object(problem_report, "environment", return_value={"version": "1.2.3"}))
+        self.enterContext(
+            mock.patch.object(problem_report, "environment", return_value={"version": "1.2.3"})
+        )
         unified_log.clear()
         self.addCleanup(unified_log.clear)
 
@@ -110,7 +142,9 @@ class ExternalFeedbackTests(unittest.TestCase):
         with (
             mock.patch.object(problem_report, "_ring", ring),
             mock.patch.object(problem_report, "_attach"),
-            mock.patch.object(problem_report, "_live_executor", return_value=SimpleNamespace(current_task=parent)),
+            mock.patch.object(
+                problem_report, "_live_executor", return_value=SimpleNamespace(current_task=parent)
+            ),
             problem_report.run_scope(parent),
         ):
             active = problem_report.active_log_id()
@@ -125,7 +159,9 @@ class ExternalFeedbackTests(unittest.TestCase):
         self.assertTrue(active)
         self.assertEqual([e.source for e in entries],
                          [parent.name, child.name, child.name, parent.name, parent.name])
-        self.assertEqual([e.text for e in entries], ["开始执行", "准备采购", "出售", "收尾", "全部完成"])
+        self.assertEqual(
+            [e.text for e in entries], ["开始执行", "准备采购", "出售", "收尾", "全部完成"]
+        )
         self.assertEqual([e.text for e in unified_log.entries(run_id="")], ["后台检查"])
         self.assertFalse(problem_report.active_log_id())
 
@@ -167,7 +203,9 @@ class ExternalFeedbackTests(unittest.TestCase):
 
     def test_external_records_allow_same_finish_time_and_successful_steps(self):
         at = time.time()
-        first = problem_report.record_external_run("推剧情", "done", steps=[(at, "连接完成")], finished=at)
+        first = problem_report.record_external_run(
+            "推剧情", "done", steps=[(at, "连接完成")], finished=at
+        )
         second = problem_report.record_external_run("每日跑商", "done", finished=at)
         self.assertNotEqual(first, second)
         records = {record["label"]: record for record in problem_report.records()}

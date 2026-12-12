@@ -13,6 +13,7 @@ from src.tasks.map_trade.action_icons import (
     SKILL_GROUP_CENTERS_REFERENCE,
     read_skill_group_waiting,
 )
+from src.tasks.map_trade.calendar import sale_price_calendar_date
 from src.tasks.map_trade.models import (
     COOKING_RECIPE_TEMPLATES,
     DEFAULT_COOKING_RECIPES,
@@ -23,7 +24,6 @@ from src.tasks.map_trade.models import (
     MatchResult,
     TemplateSpec,
 )
-from src.tasks.map_trade.calendar import sale_price_calendar_date
 from src.tasks.map_trade.sale_days import NEXT_TABLE, table_for
 from src.tasks.map_trade.trader_constants import (
     COOK_SUBMENU_TEMPLATE,
@@ -31,11 +31,11 @@ from src.tasks.map_trade.trader_constants import (
     split_items,
 )
 from src.tasks.map_trade.vision import normalize_text
+from src.utils import ocr_size
 from src.utils.calibration import FHD_1080
 from src.utils.image_utils import to_gray
-from src.utils.wait_limits import STUCK_SECONDS, StillTimer
-from src.utils import ocr_size
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import STUCK_SECONDS, StillTimer
 
 # The supplied 1920x1080 PC recording shows the complete recipe grid on one
 # page.  Every fixed control below is stored as a ratio; recipe and action
@@ -641,7 +641,9 @@ class CookingFlowMixin:
 
         ready = self._select_max_cooking_quantity(recipe)
         if ready is None:
-            self.task.log_warning(f"料理：{recipe} 读不到 MAX，按固定位置后也没回到可制作的详情页，停止制作。")
+            self.task.log_warning(
+                f"料理：{recipe} 读不到 MAX，按固定位置后也没回到可制作的详情页，停止制作。"
+            )
             self._recover_cooking_list()
             return CookingRecipeOutcome.FAILED
         self._status(
@@ -692,7 +694,9 @@ class CookingFlowMixin:
                 return None
             self.task.sleep(COOKING_POLL_INTERVAL)
 
-    def _cooking_list_snapshot(self, frame=None, *, quick: bool = False) -> CookingListSnapshot | None:
+    def _cooking_list_snapshot(
+        self, frame=None, *, quick: bool = False
+    ) -> CookingListSnapshot | None:
         frame = self.vision.capture() if frame is None else frame
         # The cheap header read first, then stop at the first recipe card
         # that matches: matching all 15 recipes on every read froze each dish
@@ -781,7 +785,9 @@ class CookingFlowMixin:
 
     def _select_max_cooking_quantity(self, recipe: str) -> CookingDetailSnapshot | None:
         for attempt in range(1, COOKING_QUANTITY_ATTEMPTS + 1):
-            if self._click_quantity_choice(recipe, COOKING_MAX_CHOICE):  # 不用确认：循环里没按到 MAX 再按，最后按固定位置
+            if self._click_quantity_choice(
+                recipe, COOKING_MAX_CHOICE
+            ):  # 不用确认：循环里没按到 MAX 再按，最后按固定位置
                 ready = self._wait_for_cooking_detail(recipe, COOKING_QUANTITY_VERIFY_SECONDS)
                 if ready is not None and ready.enabled:
                     return ready
@@ -798,7 +804,9 @@ class CookingFlowMixin:
             return None
         self._status(f"料理-{recipe}数量点击中心", f"MAX 固定位置 {COOKING_MAX_FIXED_POINT}")
         self.task.log_info(f"料理：{recipe} 读不到 MAX，改按固定位置。")
-        self.vision.click_reference(*COOKING_MAX_FIXED_POINT, after_sleep=0.0)  # 不用确认：已是 MAX 时画面不变，下一步读详情页
+        self.vision.click_reference(
+            *COOKING_MAX_FIXED_POINT, after_sleep=0.0
+        )  # 不用确认：已是 MAX 时画面不变，下一步读详情页
         self.task.sleep(COOKING_QUANTITY_CLICK_SETTLE_SECONDS)
         ready = self._wait_for_cooking_detail(recipe, COOKING_QUANTITY_VERIFY_SECONDS)
         if ready is not None and ready.enabled:
@@ -993,7 +1001,9 @@ class CookingFlowMixin:
                 progress = self._cooking_progress(frame, recipe)
                 if progress and progress != last_progress:
                     if not last_progress:
-                        self._status("料理状态", f"{recipe} 还在制作中（{progress}），画面少动，继续等")
+                        self._status(
+                            "料理状态", f"{recipe} 还在制作中（{progress}），画面少动，继续等"
+                        )
                     last_progress = progress
                     still.reset()
                     stuck = False
@@ -1021,7 +1031,8 @@ class CookingFlowMixin:
                 return frame
             if monotonic() >= end_at or stuck:
                 self.task.log_warning(
-                    f"料理：{recipe} 未识别到含料理名和数量的结果条，OCR={last_text or raw_bar or '-'}"
+                    f"料理：{recipe} 未识别到含料理名和数量的结果条，"
+                    f"OCR={last_text or raw_bar or '-'}"
                     + ("（只看到上一批的结果条）" if "earlier" in noted else "")
                     + ("（还显示制作中）" if "cooking" in noted else "")
                     + (f"（最后看到{last_progress}）" if last_progress else "")
@@ -1090,7 +1101,9 @@ class CookingFlowMixin:
         2026-12-04, 08:38:05-08:38:10), so the field was seen late."""
         end_at = monotonic() + seconds
         while True:
-            if self._cooking_list_snapshot(quick=True) is None and self.navigator.wait_for_q_sp6_sandbox(0.0):
+            if self._cooking_list_snapshot(
+                quick=True
+            ) is None and self.navigator.wait_for_q_sp6_sandbox(0.0):
                 return True
             if monotonic() >= end_at:
                 return False
@@ -1150,7 +1163,9 @@ class CookingFlowMixin:
             list_snapshot = self._wait_for_cooking_list(1.0)
             if list_snapshot is None:
                 return False
-        self._click_cooking_back(list_snapshot.frame, context="料理列表")  # 不用确认：列表还在再按返回，再 Esc
+        self._click_cooking_back(
+            list_snapshot.frame, context="料理列表"
+        )  # 不用确认：列表还在再按返回，再 Esc
         # A swallowed 返回 leaves the list up for the whole wait, as on the
         # detail page (YES-BD2 #13); press it once more while the list shows
         # (player v0.2.11 2026-10-24: 「退出后未确认回到商人旁的箱庭」).

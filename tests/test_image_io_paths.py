@@ -56,7 +56,9 @@ class ImageIoPathTests(unittest.TestCase):
             empty = Path(tmp) / "空.png"
             empty.write_bytes(b"")
             self.assertIsNone(image_io.read(empty))
-            self.assertFalse(image_io.write(Path(tmp) / "没有" / "a.png", np.zeros((2, 2), np.uint8)))
+            self.assertFalse(
+                image_io.write(Path(tmp) / "没有" / "a.png", np.zeros((2, 2), np.uint8))
+            )
 
 
 if __name__ == "__main__":

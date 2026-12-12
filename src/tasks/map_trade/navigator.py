@@ -9,8 +9,6 @@ import numpy as np
 from src.tasks.map_trade.card_status import CardStatusDetector
 from src.tasks.map_trade.models import COLLECTABLE_CARDS, MapPageMode, ScreenState
 from src.tasks.map_trade.navigator_constants import (
-    area_map_header_named,
-    teleport_map_header_read,
     BARGAIN_CONFIRM_POINT,
     BARGAIN_POINT,
     CHAPTER_HOME_POINT,
@@ -26,6 +24,9 @@ from src.tasks.map_trade.navigator_constants import (
     DISCOUNT_SHOP_CLOSE_KEYWORDS,
     DISCOUNT_SHOP_CLOSE_POINT,
     DISCOUNT_SHOP_CLOSE_TIMEOUT,
+    FIELD_ALL_KEYCAP_TEMPLATES,
+    FIELD_KEYCAP_H_NAME,
+    FIELD_KEYCAP_MIN_PASSES,
     FIRST_CARD_CONFIRM_REGION,
     FIRST_CARD_INSERT_REGION,
     FIRST_CARD_SKIP_TEMPLATE,
@@ -33,6 +34,8 @@ from src.tasks.map_trade.navigator_constants import (
     LOADING_TEMPLATE,
     MERCHANT_PROMPT_FAILURE_MESSAGE,
     MERCHANT_PROMPT_PATTERN,
+    PAGE_COVERED_TOP_BAR,
+    PAGE_COVERED_TOP_P99,
     PROBE_QUICK_SWITCH_SCROLL_AMOUNT,
     PROBE_QUICK_SWITCH_SCROLL_COUNT,
     PROBE_QUICK_SWITCH_SCROLL_INTERVAL_SECONDS,
@@ -64,6 +67,7 @@ from src.tasks.map_trade.navigator_constants import (
     SANDBOX_LARGE_MAP_FOOTER_OCR_RELATIVE_ROI,
     SANDBOX_LARGE_MAP_LEFT_TEMPLATE,
     SANDBOX_LARGE_MAP_RIGHT_TEMPLATE,
+    SANDBOX_MINIMAP_TEMPLATE_NAME,
     SANDBOX_NAVIGATION_PAGE_KEYWORDS,
     SANDBOX_SKILL_GROUP_PIXEL_SCORE,
     SANDBOX_SKILL_GROUP_TEMPLATE_SCORE,
@@ -80,21 +84,15 @@ from src.tasks.map_trade.navigator_constants import (
     SANDBOX_SKILL_UNSELECTED_YELLOW_MAX_RATIO,
     SANDBOX_TELEPORT_SKILL_TEMPLATE,
     SANDBOX_TEMPLATES,
-    SANDBOX_MINIMAP_TEMPLATE_NAME,
-    PAGE_COVERED_TOP_BAR,
-    PAGE_COVERED_TOP_P99,
-    FIELD_ALL_KEYCAP_TEMPLATES,
-    FIELD_KEYCAP_H_NAME,
-    FIELD_KEYCAP_MIN_PASSES,
     SHOP_PAGE_OCR_KEYWORDS,
     STORY_BADGE_CANDIDATE_ZNCC_SCORE,
     STORY_BADGE_ENCODED_MIN_MARGIN,
     STORY_BADGE_ENCODED_OCR_MARGIN,
-    STORY_BADGE_NATIVE_RUNNER_MAX_GAP,
     STORY_BADGE_ENCODED_PIXEL_SCORE,
     STORY_BADGE_ENCODED_TEMPLATE_SCORE,
     STORY_BADGE_ENCODED_ZNCC_SCORE,
     STORY_BADGE_MIN_MARGIN,
+    STORY_BADGE_NATIVE_RUNNER_MAX_GAP,
     STORY_BADGE_OCR_MIN_CONFIDENCE,
     STORY_BADGE_PIXEL_SCORE,
     STORY_BADGE_SPECS,
@@ -111,8 +109,8 @@ from src.tasks.map_trade.navigator_constants import (
     TELEPORT_MAP_HEADER_OCR_RELATIVE_ROI,
     TELEPORT_MAP_RETURN_RELATIVE_POINT,
     TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI,
-    TRADE_MERCHANT_OPTIONS_REGION,
     TRADE_MERCHANT_KEYCAPS_REGION,
+    TRADE_MERCHANT_OPTIONS_REGION,
     TRADE_MERCHANT_TALENTS_REGION,
     TRADE_STORY_NUMBER,
     LocatedStoryCard,
@@ -121,6 +119,8 @@ from src.tasks.map_trade.navigator_constants import (
     SandboxConfirmation,
     StoryBadgeCandidate,
     StoryBadgeDetection,
+    area_map_header_named,
+    teleport_map_header_read,
 )
 from src.tasks.map_trade.navigator_sandbox import SandboxNavigationMixin
 from src.tasks.map_trade.navigator_story import StoryCardNavigationMixin
@@ -135,12 +135,18 @@ from src.utils.home_confirmation import (
     HOME_LEFT_COLUMN_REQUIRED_HITS,
     home_confirmation_passes,
     home_gacha_ocr_with_fallback,
-    home_left_column_hits,
     home_left_column_brightness,
+    home_left_column_hits,
 )
 from src.utils.ocr_utils import keyword_read
-from src.utils.wait_limits import LOADING_MAX_SECONDS, STUCK_SECONDS, is_loading_dark, load_wait, scene_at_press
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import (
+    LOADING_MAX_SECONDS,
+    STUCK_SECONDS,
+    is_loading_dark,
+    load_wait,
+    scene_at_press,
+)
 
 __all__ = [
     "BARGAIN_CONFIRM_POINT",
@@ -412,7 +418,12 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         field map).  Only measured and logged for now; no press depends on
         it (Leo 2026-11-05: change nothing before it is proven better).
         """
-        if state not in (ScreenState.SHOP, ScreenState.AREA_MAP, ScreenState.SANDBOX_MAP, ScreenState.CARD_MENU):
+        if state not in (
+            ScreenState.SHOP,
+            ScreenState.AREA_MAP,
+            ScreenState.SANDBOX_MAP,
+            ScreenState.CARD_MENU,
+        ):
             return False
         height, width = frame.shape[:2]
         x0, y0, x1, y1 = PAGE_COVERED_TOP_BAR
@@ -420,7 +431,9 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         grey = bar.mean(axis=2) if bar.ndim == 3 else bar
         top = float(np.percentile(grey, 99))
         covered = top < PAGE_COVERED_TOP_P99
-        self._status("页面被遮挡", f"{state.value} 顶栏亮度p99={top:.0f} {'被遮挡' if covered else '未遮挡'}")
+        self._status(
+            "页面被遮挡", f"{state.value} 顶栏亮度p99={top:.0f} {'被遮挡' if covered else '未遮挡'}"
+        )
         return covered
 
     def sandbox_cues_shown(self, frame) -> bool:
@@ -451,7 +464,9 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         # so beside the button one of C / M / Q must show (every field,
         # square and PVP-hub frame of the library has one; while walking M
         # stays).
-        field_only_caps = sum(passed for name, passed in cap_passes.items() if name != FIELD_KEYCAP_H_NAME)
+        field_only_caps = sum(
+            passed for name, passed in cap_passes.items() if name != FIELD_KEYCAP_H_NAME
+        )
         sandbox_confirmed = (
             template_passes.get(SANDBOX_MINIMAP_TEMPLATE_NAME, False)
             or (template_passes.get(QUICK_SWITCH_TEMPLATE.name, False) and field_only_caps >= 1)
@@ -685,7 +700,11 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         # A full-length wait spans a loading screen: a load wait (Leo
         # 2026-10-15 「你单纯等载入怎么可以改成只等10秒」).  A shorter one is a
         # quick look and stays as given.
-        wait = load_wait(monotonic(), timeout, before=scene_at_press(self.task)) if timeout >= STUCK_SECONDS else None
+        wait = (
+            load_wait(monotonic(), timeout, before=scene_at_press(self.task))
+            if timeout >= STUCK_SECONDS
+            else None
+        )
         last = ScreenState.UNKNOWN
         announcement_clicks = 0
         while True:
@@ -756,7 +775,11 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         end_at = monotonic() + max(0.0, timeout)
         # Leaving a field for home passes the loading screen: a full-length
         # wait is a load wait (Leo 2026-10-15 「一定会超过10秒甚至15秒」).
-        wait = load_wait(monotonic(), timeout, before=scene_at_press(self.task)) if timeout >= STUCK_SECONDS else None
+        wait = (
+            load_wait(monotonic(), timeout, before=scene_at_press(self.task))
+            if timeout >= STUCK_SECONDS
+            else None
+        )
         last_left_hits = 0
         last_p95 = 0.0
         last_gacha_text = ""
@@ -818,7 +841,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
                     continue
             self.task.sleep(interval)
         self.task.log_warning(
-            "跑商：未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），"
+            "跑商：未确认主页（左侧按钮、画面亮度与主页入口文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}/{HOME_DIMMED_P95_THRESHOLD:.0f}, ocr={last_gacha_text or '-'}。"
         )
@@ -892,7 +915,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
             gacha_text = home_gacha_ocr_with_fallback(
                 lambda scale: self.vision.ocr_text(
                     frame,
-                    f"主页抽抽乐 x{scale:g}",
+                    f"主页确认 x{scale:g}",
                     relative_roi=HOME_GACHA_OCR_RELATIVE_ROI,
                     ocr_scale=scale,
                 )
@@ -902,7 +925,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
             f"{left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}",
         )
         self._status("主页亮度p95", f"{p95_brightness:.0f}")
-        self._status("主页抽抽乐 OCR", gacha_text or "-")
+        self._status("主页确认 OCR", gacha_text or "-")
         confirmed = home_confirmation_passes(
             left_hits=left_hits,
             required_left_hits=HOME_LEFT_COLUMN_REQUIRED_HITS,

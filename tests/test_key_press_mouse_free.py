@@ -87,7 +87,9 @@ class KeyPressesLeaveTheMouseAloneTest(unittest.TestCase):
         self.assertEqual(4, len(keys))
 
     def test_the_constant_says_no_hold(self):
-        self.assertEqual({"block": False, "restore_cursor": False, "cursor": False}, base.KEY_PRESS_OPERATE)
+        self.assertEqual(
+            {"block": False, "restore_cursor": False, "cursor": False}, base.KEY_PRESS_OPERATE
+        )
 
     def test_a_press_that_lost_the_front_waits_for_the_player_before_taking_it_again(self):
         # The player clicked their own window during the step (their mouse is
@@ -172,7 +174,9 @@ class InteractionHoldTest(unittest.TestCase):
             mock.patch.object(module, "SetCursorPos") as put_back,
             mock.patch.object(module, "_in_clone", return_value=False, create=True),
         ):
-            interaction.operate(lambda: held.append(mouse_guard.active()), block=False, restore_cursor=False)
+            interaction.operate(
+                lambda: held.append(mouse_guard.active()), block=False, restore_cursor=False
+            )
         self.assertEqual([False], held)
         put_back.assert_not_called()
         interaction.user32.BlockInput.assert_not_called()
@@ -187,12 +191,22 @@ class InteractionHoldTest(unittest.TestCase):
             mock.patch.object(module, "SetCursorPos") as put_back,
             mock.patch.object(module, "_in_clone", return_value=False, create=True),
         ):
-            interaction.operate(lambda: held.append(mouse_guard.active()), block=True, restore_cursor=True)
+            interaction.operate(
+                lambda: held.append(mouse_guard.active()), block=True, restore_cursor=True
+            )
         self.assertEqual([True], held)
         put_back.assert_called_once()
 
 
-_MOUSE_WORDS = ("SetCursorPos", "mouse_event", ".click(", ".scroll(", "swipe", "mouse_down", "SendInput")
+_MOUSE_WORDS = (
+    "SetCursorPos",
+    "mouse_event",
+    ".click(",
+    ".scroll(",
+    "swipe",
+    "mouse_down",
+    "SendInput",
+)
 
 
 class NoKeyPressHoldsTheMouseTest(unittest.TestCase):

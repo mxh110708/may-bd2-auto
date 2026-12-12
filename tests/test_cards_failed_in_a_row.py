@@ -94,7 +94,18 @@ class CardsFailedInARowTest(unittest.TestCase):
     def test_second_tries_come_back_once_a_map_is_done(self):
         ran = self._runs(done_after="Q_sp11")
         self.assertEqual(
-            ["Q_sp8", "Q_sp8", "Q_sp9", "Q_sp9", "Q_sp10", "Q_sp11", "Q_sp12", "Q_sp12", "Q_sp13", "Q_sp13"],
+            [
+                "Q_sp8",
+                "Q_sp8",
+                "Q_sp9",
+                "Q_sp9",
+                "Q_sp10",
+                "Q_sp11",
+                "Q_sp12",
+                "Q_sp12",
+                "Q_sp13",
+                "Q_sp13",
+            ],
             ran,
         )
 

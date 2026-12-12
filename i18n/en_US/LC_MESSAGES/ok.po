@@ -5641,3 +5641,9 @@ msgstr "Advance to the next cartridge after clearing all difficulties"
 
 msgid "点击商品图标调整今日出售清单，与出售日历同步"
 msgstr "Select items to sell today. Changes are synced with the sales calendar."
+
+msgid "富余可取消"
+msgstr "Optional if well stocked"
+
+msgid "斜线标记为高价食材（蘑菇、虾、袋装鸡胸肉），若料理制作后库存充裕，可取消收藏以节省金币"
+msgstr "Striped cells mark costly ingredients (mushrooms, shrimp and packaged chicken breast). If you have enough left after cooking, remove them from favorites to save gold."

@@ -19,7 +19,7 @@ from src.tasks.map_trade.navigator_constants import (
     AUTO_MOVE_CANCEL_REFERENCE_POINT,
     AUTO_MOVE_IDLE_READS,
 )
-from src.utils import day_record, task_vision
+from src.utils import day_record, ocr_size, task_vision
 from src.utils.calibration import FHD_1080, HD_720
 from src.utils.cartridge_quick_switch import (
     CHARACTER_CATEGORY_LABEL,
@@ -39,7 +39,6 @@ from src.utils.fantasia_square import (
     FANTASIA_SQUARE_TEMPLATE,
     LIFE_SLOT_NUMBERS,
     LIFE_SLOT_POINTS,
-    SQUARE_CARTRIDGE_SLOT_POINT,
     square_card_point,
 )
 from src.utils.field_followers import FOLLOWERS_ABSENT, FOLLOWERS_DONE_TODAY
@@ -55,14 +54,15 @@ from src.utils.home_confirmation import (
     HOME_LEFT_COLUMN_REQUIRED_HITS,
     home_confirmation_passes,
     home_gacha_ocr_with_fallback,
-    home_left_column_hits,
     home_left_column_brightness,
+    home_left_column_hits,
 )
 from src.utils.image_utils import (
     reference_roi_frame,
     stabilize_template_match,
 )
 from src.utils.ocr_utils import keyword_read, normalize_ocr_text
+from src.utils.stop_exc import reraise_if_stopping
 from src.utils.wait_limits import (
     STUCK_SECONDS,
     MotionWatch,
@@ -72,8 +72,6 @@ from src.utils.wait_limits import (
     load_wait,
     scene_at_press,
 )
-from src.utils import ocr_size
-from src.utils.stop_exc import reraise_if_stopping
 
 REFERENCE_WIDTH = FHD_1080.width
 REFERENCE_HEIGHT = FHD_1080.height
@@ -139,9 +137,9 @@ class SquareGoddessTask(BaseBD2Task):
     status_keys = [
         "状态",
         "当前阶段",
-        "主页抽抽乐 OCR 尝试",
+        "主页确认 OCR 尝试",
         "主页亮度p95",
-        "主页抽抽乐 OCR",
+        "主页确认 OCR",
         "广场主页点击次数",
         "快速切换按钮",
         "卡带选择页 OCR",
@@ -261,7 +259,9 @@ class SquareGoddessTask(BaseBD2Task):
             self.info_set("状态", "今天已许愿，跳过。")
             self._status_set("女神像许愿结果", "今天已许愿")
             if not self._return_home_from_square():
-                self.info_set("状态", f"广场女神像失败：今天已许愿，但未能返回主页{home_fail_why(self)}。")
+                self.info_set(
+                    "状态", f"广场女神像失败：今天已许愿，但未能返回主页{home_fail_why(self)}。"
+                )
                 return False
             self.info_set("状态", "今天已许愿，跳过并返回主页。")
             self.log_completion("广场女神像：今天已经许愿过，跳过并返回主页。")
@@ -269,7 +269,9 @@ class SquareGoddessTask(BaseBD2Task):
         self.info_set("状态", "女神像许愿完成。")
         self._status_set("女神像许愿结果", "完成")
         if not self._return_home_from_square():
-            self.info_set("状态", f"广场女神像失败：许愿完成，但未能返回主页{home_fail_why(self)}。")
+            self.info_set(
+                "状态", f"广场女神像失败：许愿完成，但未能返回主页{home_fail_why(self)}。"
+            )
             return False
         self.info_set("状态", "女神像许愿完成并返回主页。")
         self.log_completion("广场女神像：许愿完成并返回主页。")
@@ -337,12 +339,14 @@ class SquareGoddessTask(BaseBD2Task):
         self.info_set("当前阶段", "打开卡带快速切换")
         if not self.open_cartridge_quick_switcher(
             ensure_home=self._wait_for_cartridge_home,
-            click_quick_switch=lambda: self._click_template_until(  # 不用确认：open_cartridge_quick_switcher 页面没出来会用下面的 repress 重按
-                QUICK_SWITCH_TEMPLATE,
-                timeout=float(self.config.get("快速卡带等待秒数", 10.0)),
-                name="快速切换按钮",
-                after_sleep=0.0,
-                stabilize=True,
+            click_quick_switch=lambda: (
+                self._click_template_until(  # 不用确认：后续等待会补点
+                    QUICK_SWITCH_TEMPLATE,
+                    timeout=float(self.config.get("快速卡带等待秒数", 10.0)),
+                    name="快速切换按钮",
+                    after_sleep=0.0,
+                    stabilize=True,
+                )
             ),
             confirm_quick_switch_page=self._wait_for_quick_switch_page,
             quick_switch_page_shown=lambda seconds: self._wait_for_quick_switch_page(
@@ -443,7 +447,11 @@ class SquareGoddessTask(BaseBD2Task):
         end_at = monotonic() + wait_seconds
         # Leaving the square loads (Leo 2026-10-15 「你单纯等载入怎么可以改成只等
         # 10秒」): a full wait does not end while the screen is loading.
-        wait = load_wait(monotonic(), wait_seconds, before=scene_at_press(self)) if wait_seconds >= STUCK_SECONDS else None
+        wait = (
+            load_wait(monotonic(), wait_seconds, before=scene_at_press(self))
+            if wait_seconds >= STUCK_SECONDS
+            else None
+        )
         last_left_hits = 0
         last_p95 = 0.0
         last_gacha_text = ""
@@ -471,13 +479,13 @@ class SquareGoddessTask(BaseBD2Task):
             gacha_result = home_gacha_ocr_with_fallback(
                 lambda scale: self._ocr_text(
                     frame,
-                    name=f"主页抽抽乐 x{scale:g}",
+                    name=f"主页确认 x{scale:g}",
                     roi=HOME_GACHA_OCR_REFERENCE_ROI,
                     ocr_scale=scale,
                 )
             )
             last_gacha_text = gacha_result.text
-            self.info_set("主页抽抽乐 OCR 尝试", gacha_result.trace)
+            self.info_set("主页确认 OCR 尝试", gacha_result.trace)
             self.info_set(
                 "主页左列关键词",
                 f"{last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}",
@@ -486,7 +494,7 @@ class SquareGoddessTask(BaseBD2Task):
                 "主页亮度p95",
                 f"{last_p95:.0f}/{self._home_p95_threshold():.0f}",
             )
-            self.info_set("主页抽抽乐 OCR", last_gacha_text or "-")
+            self.info_set("主页确认 OCR", last_gacha_text or "-")
             if home_confirmation_passes(
                 left_hits=last_left_hits,
                 required_left_hits=HOME_LEFT_COLUMN_REQUIRED_HITS,
@@ -542,7 +550,9 @@ class SquareGoddessTask(BaseBD2Task):
                             "广场女神像：未识别出主页，但认到右上角主页按钮，"
                             f"第{completed_home_clicks}次用鼠标点它。"
                         )
-                        vision.click_client(house.center, frame.shape, after_sleep=1.0)  # 不用确认：外层循环接着看主页
+                        vision.click_client(
+                            house.center, frame.shape, after_sleep=1.0
+                        )  # 不用确认：外层循环接着看主页
                     else:
                         self.log_info(
                             "广场女神像：未识别出主页，也未识别出广场按钮，"
@@ -556,7 +566,7 @@ class SquareGoddessTask(BaseBD2Task):
             self.sleep(interval)
 
         self.log_info(
-            "广场女神像：未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），"
+            "广场女神像：未确认主页（左侧按钮、画面亮度与主页入口文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}, ocr={last_gacha_text or '-'}。"
         )
@@ -676,7 +686,7 @@ class SquareGoddessTask(BaseBD2Task):
         self._click_square_notice_if_present()
 
         self.info_set("当前阶段", "检查女神像每日导航")
-        navigation_result = self._click_goddess_daily_navigation_until(  # 不用确认：下面许愿等待里提示不出来会重点导航、按 E
+        navigation_result = self._click_goddess_daily_navigation_until(  # 不用确认：后续等待会补点
             timeout=float(self.config.get("女神像导航入口等待秒数", 8.0))
         )
         if navigation_result != GODDESS_NAVIGATION_CLICKED and self._prayer_prompt_steady():
@@ -800,7 +810,9 @@ class SquareGoddessTask(BaseBD2Task):
         height, width = frame.shape[:2]
         x, y = GODDESS_ROW_USUAL_POINT
         self.log_info("广场女神像：每日导航读不到，照它平常的位置点一下。")
-        self._click_client(round(x * width), round(y * height), width, height, after_sleep=1.0)  # 不用确认：helper 本身就是补救
+        self._click_client(
+            round(x * width), round(y * height), width, height, after_sleep=1.0
+        )  # 不用确认：helper 本身就是补救
         if self._walk_or_prompt_within(GODDESS_ROW_PRESS_CONFIRM_SECONDS):
             self.log_info("广场女神像：点了以后开始走向女神像了。")
             return True
@@ -830,7 +842,9 @@ class SquareGoddessTask(BaseBD2Task):
             if nav is not None and previous is not None:
                 tolerance = max(nav.height, previous.height)
                 if all(abs(a - b) <= tolerance for a, b in zip(nav.center, previous.center)):
-                    self._click_client(*nav.center, frame.shape[1], frame.shape[0], after_sleep=2.0)  # 不用确认：helper 本身，调用处检查
+                    self._click_client(
+                        *nav.center, frame.shape[1], frame.shape[0], after_sleep=2.0
+                    )  # 不用确认：helper 本身，调用处检查
                     return GODDESS_NAVIGATION_CLICKED
             previous = nav
             self.sleep(interval)
@@ -1128,7 +1142,9 @@ class SquareGoddessTask(BaseBD2Task):
                 )
                 x = center_x + offset_x
                 y = center_y + offset_y
-                self._click_client(x, y, frame_width, frame_height, after_sleep=after_sleep)  # 不用确认：helper 本身，调用处检查
+                self._click_client(
+                    x, y, frame_width, frame_height, after_sleep=after_sleep
+                )  # 不用确认：helper 本身，调用处检查
                 return True
             self.sleep(interval)
 

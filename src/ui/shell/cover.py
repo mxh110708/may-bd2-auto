@@ -46,7 +46,7 @@ class _Follow(QObject):
         return True
 
     def eventFilter(self, watched, event):
-        if watched is self._window and event.type() in _EVENTS:
+        if watched is getattr(self, "_window", None) and event.type() in _EVENTS:
             self.sync()
             if event.type() == QEvent.WindowStateChange:
                 # Windows gives the maximized size a moment after the change.

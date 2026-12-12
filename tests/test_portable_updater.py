@@ -47,7 +47,9 @@ class _FakeResponse:
 class ProxyAndConfigTest(unittest.TestCase):
     def test_normalize_and_parse_windows_proxy_server(self):
         self.assertEqual("", portable_updater.normalize_proxy_url("  "))
-        self.assertEqual("http://127.0.0.1:7890", portable_updater.normalize_proxy_url("127.0.0.1:7890"))
+        self.assertEqual(
+            "http://127.0.0.1:7890", portable_updater.normalize_proxy_url("127.0.0.1:7890")
+        )
         self.assertEqual(
             "http://127.0.0.1:7897",
             portable_updater.normalize_proxy_url("http://127.0.0.1:7897/"),
@@ -189,7 +191,9 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
             (root / "runtime").mkdir()
             (root / "runtime" / "python.exe").write_bytes(b"py")
             (root / "configs").mkdir()
-            (root / "configs" / "updater.json").write_text('{"proxy_mode":"manual"}', encoding="utf-8")
+            (root / "configs" / "updater.json").write_text(
+                '{"proxy_mode":"manual"}', encoding="utf-8"
+            )
             (root / "logs").mkdir()
             (root / "logs" / "app.log").write_text("keep", encoding="utf-8")
             (root / "MayBD2Auto.exe").write_bytes(b"exe")
@@ -265,7 +269,16 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
                 "recognition-assets/template-assets/home.png",
             )
             out = subprocess.check_output(
-                ["git", "-C", str(repo_root), "check-attr", "export-ignore", "--", *excluded, *included],
+                [
+                    "git",
+                    "-C",
+                    str(repo_root),
+                    "check-attr",
+                    "export-ignore",
+                    "--",
+                    *excluded,
+                    *included,
+                ],
                 text=True,
                 encoding="utf-8",
             )
@@ -324,10 +337,11 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
                 {"filename": "tests/ignored.py", "status": "modified"},
             ],
         }
+        raw = f"https://raw.githubusercontent.com/mxh110708/may-bd2-auto/{target_sha}"
         raw_files = {
-            f"https://raw.githubusercontent.com/mxh110708/may-bd2-auto/{target_sha}/recognition-assets/template-assets/image/%2B9.png": b"PNG+9",
-            f"https://raw.githubusercontent.com/mxh110708/may-bd2-auto/{target_sha}/src/mod.py": b"MOD = 2\n",
-            f"https://raw.githubusercontent.com/mxh110708/may-bd2-auto/{target_sha}/src/rename_new.py": b"RENAMED = True\n",
+            f"{raw}/recognition-assets/template-assets/image/%2B9.png": b"PNG+9",
+            f"{raw}/src/mod.py": b"MOD = 2\n",
+            f"{raw}/src/rename_new.py": b"RENAMED = True\n",
         }
         requested_urls: list[str] = []
 
@@ -342,7 +356,9 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / portable_updater.VERSION_META_FILE).write_text(
-                json.dumps({"repo": portable_updater.DEFAULT_REPO, "branch": "main", "sha": base_sha}),
+                json.dumps(
+                    {"repo": portable_updater.DEFAULT_REPO, "branch": "main", "sha": base_sha}
+                ),
                 encoding="utf-8",
             )
             (root / "src" / "sub" / "__pycache__").mkdir(parents=True)
@@ -354,7 +370,9 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
             (root / "runtime").mkdir()
             (root / "runtime" / "python.exe").write_bytes(b"py")
             (root / "configs").mkdir()
-            (root / "configs" / "updater.json").write_text('{"proxy_mode":"system"}', encoding="utf-8")
+            (root / "configs" / "updater.json").write_text(
+                '{"proxy_mode":"system"}', encoding="utf-8"
+            )
             (root / "logs").mkdir()
             (root / "logs" / "app.log").write_text("log", encoding="utf-8")
             (root / "MayBD2Auto.exe").write_bytes(b"exe")
@@ -382,7 +400,9 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
             self.assertFalse(any("codeload.github.com" in u for u in requested_urls))
             self.assertFalse(any("tests/ignored.py" in u for u in requested_urls))
             self.assertTrue(any("%2B9.png" in u for u in requested_urls))
-            manifest = json.loads((staging / portable_updater.UPDATE_MANIFEST_FILE).read_text(encoding="utf-8"))
+            manifest = json.loads(
+                (staging / portable_updater.UPDATE_MANIFEST_FILE).read_text(encoding="utf-8")
+            )
             self.assertEqual("incremental", manifest["mode"])
             self.assertTrue(progress)
             self.assertTrue(statuses)
@@ -390,13 +410,17 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
             portable_updater.apply_staged_files(root, staging)
             self.assertEqual("KEEP = 1\n", (root / "src" / "keep.py").read_text(encoding="utf-8"))
             self.assertEqual("MOD = 2\n", (root / "src" / "mod.py").read_text(encoding="utf-8"))
-            self.assertEqual("RENAMED = True\n", (root / "src" / "rename_new.py").read_text(encoding="utf-8"))
+            self.assertEqual(
+                "RENAMED = True\n", (root / "src" / "rename_new.py").read_text(encoding="utf-8")
+            )
             self.assertEqual(
                 b"PNG+9",
                 (root / "recognition-assets" / "template-assets" / "image" / "+9.png").read_bytes(),
             )
             self.assertFalse((root / "src" / "sub" / "old.py").exists())
-            self.assertFalse((root / "src" / "sub" / "__pycache__" / "old.cpython-312.pyc").exists())
+            self.assertFalse(
+                (root / "src" / "sub" / "__pycache__" / "old.cpython-312.pyc").exists()
+            )
             self.assertFalse((root / "src" / "sub").exists())
             self.assertFalse((root / "src" / "rename_old.py").exists())
             self.assertFalse((root / "_update_staging").exists())
@@ -424,16 +448,22 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / portable_updater.VERSION_META_FILE).write_text(
-                json.dumps({"repo": portable_updater.DEFAULT_REPO, "branch": "main", "sha": base_sha}),
+                json.dumps(
+                    {"repo": portable_updater.DEFAULT_REPO, "branch": "main", "sha": base_sha}
+                ),
                 encoding="utf-8",
             )
             (root / "main.py").write_text("print('keep')\n", encoding="utf-8")
 
-            target = portable_updater.CommitInfo(target_sha, "2222222", "mxh", "2026-12-06 16:00:00", "tests only")
+            target = portable_updater.CommitInfo(
+                target_sha, "2222222", "mxh", "2026-12-06 16:00:00", "tests only"
+            )
             fake_session = mock.MagicMock()
             fake_session.get.side_effect = fake_get
 
-            staging = portable_updater.download_and_stage_update(target=target, root=root, session=fake_session)
+            staging = portable_updater.download_and_stage_update(
+                target=target, root=root, session=fake_session
+            )
             self.assertEqual(1, len(requested_urls))
             self.assertIn("/compare/", requested_urls[0])
             portable_updater.apply_staged_files(root, staging)
@@ -464,7 +494,9 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
                     200,
                     json_data={
                         "status": "ahead",
-                        "files": [{"filename": f"src/f{i}.py", "status": "modified"} for i in range(300)],
+                        "files": [
+                            {"filename": f"src/f{i}.py", "status": "modified"} for i in range(300)
+                        ],
                     },
                 ),
             ),
@@ -520,21 +552,29 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
                     (root / "src").mkdir()
                     (root / "src" / "stale.py").write_text("STALE = 1\n", encoding="utf-8")
 
-                    target = portable_updater.CommitInfo(target_sha, "2222222", "mxh", "2026-12-06 16:00:00", "full")
+                    target = portable_updater.CommitInfo(
+                        target_sha, "2222222", "mxh", "2026-12-06 16:00:00", "full"
+                    )
                     fake_session = mock.MagicMock()
                     fake_session.get.side_effect = fake_get
 
-                    staging = portable_updater.download_and_stage_update(target=target, root=root, session=fake_session)
+                    staging = portable_updater.download_and_stage_update(
+                        target=target, root=root, session=fake_session
+                    )
                     self.assertTrue(any("codeload.github.com" in u for u in requested_urls))
                     if label == "different_repo_in_meta":
                         self.assertFalse(any("/compare/" in u for u in requested_urls))
                     manifest = json.loads(
-                        (staging / portable_updater.UPDATE_MANIFEST_FILE).read_text(encoding="utf-8")
+                        (staging / portable_updater.UPDATE_MANIFEST_FILE).read_text(
+                            encoding="utf-8"
+                        )
                     )
                     self.assertEqual("full", manifest["mode"])
 
                     portable_updater.apply_staged_files(root, staging)
-                    self.assertEqual("print('full')\n", (root / "main.py").read_text(encoding="utf-8"))
+                    self.assertEqual(
+                        "print('full')\n", (root / "main.py").read_text(encoding="utf-8")
+                    )
                     self.assertTrue((root / "src" / "app.py").is_file())
                     self.assertFalse((root / "src" / "stale.py").exists())
 
@@ -568,7 +608,9 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
                 encoding="utf-8",
             )
             (inc_staging / portable_updater.VERSION_META_FILE).write_text(
-                json.dumps({"sha": "aaaaaaa111111111111111111111111111111111", "short_sha": "aaaaaaa"}),
+                json.dumps(
+                    {"sha": "aaaaaaa111111111111111111111111111111111", "short_sha": "aaaaaaa"}
+                ),
                 encoding="utf-8",
             )
             apply_update(inc_root, inc_staging)
@@ -588,7 +630,9 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
                 json.dumps({"mode": "full"}), encoding="utf-8"
             )
             apply_update(full_root, full_staging)
-            self.assertEqual("FRESH\n", (full_root / "src" / "fresh.py").read_text(encoding="utf-8"))
+            self.assertEqual(
+                "FRESH\n", (full_root / "src" / "fresh.py").read_text(encoding="utf-8")
+            )
             self.assertFalse((full_root / "src" / "old.py").exists())
             self.assertFalse((full_root / "_update_staging").exists())
 
@@ -626,12 +670,16 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
 
             # Incremental path cancel
             (root / portable_updater.VERSION_META_FILE).write_text(
-                json.dumps({"repo": portable_updater.DEFAULT_REPO, "branch": "main", "sha": base_sha}),
+                json.dumps(
+                    {"repo": portable_updater.DEFAULT_REPO, "branch": "main", "sha": base_sha}
+                ),
                 encoding="utf-8",
             )
             cancel = threading.Event()
             cancel.set()
-            target = portable_updater.CommitInfo(target_sha, "2222222", "mxh", "2026-12-06 16:00:00", "cancel")
+            target = portable_updater.CommitInfo(
+                target_sha, "2222222", "mxh", "2026-12-06 16:00:00", "cancel"
+            )
             with self.assertRaises(portable_updater.UpdateCancelledError):
                 portable_updater.download_and_stage_update(
                     target=target,
@@ -707,8 +755,12 @@ class PortableUpdaterUiTest(unittest.TestCase):
             self.assertTrue(panel.proxy_input.isHidden())
             self.assertIn("直连", panel.proxy_hint.text())
 
-            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-05 10:00:00", "old")
-            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-05 12:00:00", "new")
+            local = portable_updater.CommitInfo(
+                "aaa", "aaaaaaa", "mxh", "2026-12-05 10:00:00", "old"
+            )
+            remote = portable_updater.CommitInfo(
+                "bbb", "bbbbbbb", "mxh", "2026-12-05 12:00:00", "new"
+            )
             self.assertFalse(hasattr(panel, "compare_table"))
             self.assertFalse(hasattr(panel, "history_table"))
             panel.apply_check_result(
@@ -796,14 +848,20 @@ class PortableUpdaterUiTest(unittest.TestCase):
     def test_about_page_schedule_reflects_prelaunch_skip_and_never_auto_restarts(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            item = SimpleNamespace(badge="", set_badge=lambda text, _kind="": setattr(item, "badge", text))
+            item = SimpleNamespace(
+                badge="", set_badge=lambda text, _kind="": setattr(item, "badge", text)
+            )
             sidebar = SimpleNamespace(items={"about": item})
             page = AboutPage(SimpleNamespace(about_tab=None), sidebar=sidebar)
             page.portable_updater._app_dir = root
             page.portable_updater.set_auto_update_on_start(True)
 
-            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
-            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
+            local = portable_updater.CommitInfo(
+                "aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old"
+            )
+            remote = portable_updater.CommitInfo(
+                "bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new"
+            )
             result = {
                 "local": local,
                 "remote": remote,
@@ -830,7 +888,8 @@ class PortableUpdaterUiTest(unittest.TestCase):
                 self.assertEqual("新", item.badge)
                 self.assertFalse(page.portable_update_button.isHidden())
 
-            # When relaunched right after applying an update (--skip-startup-update), skip scheduling
+            # When relaunched right after applying an update (--skip-startup-
+            # update), skip scheduling
             with (
                 mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False),
                 mock.patch.object(portable_updater, "can_apply_in_place", return_value=True),
@@ -841,7 +900,8 @@ class PortableUpdaterUiTest(unittest.TestCase):
                 page.schedule_portable_check()
                 timer_mock.assert_not_called()
 
-            # When auto_update_on_start is False and auto_check_on_start is True, schedule check-only
+            # When auto_update_on_start is False and auto_check_on_start is True,
+            # schedule check-only
             page.portable_updater.set_auto_update_on_start(False)
             with (
                 mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False),
@@ -931,8 +991,12 @@ class PrelaunchAutoUpdateTest(unittest.TestCase):
             staging = root / "_update_staging" / "patch"
             staging.mkdir(parents=True)
 
-            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
-            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
+            local = portable_updater.CommitInfo(
+                "aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old"
+            )
+            remote = portable_updater.CommitInfo(
+                "bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new"
+            )
             check_result = {
                 "local": local,
                 "remote": remote,
@@ -961,8 +1025,12 @@ class PrelaunchAutoUpdateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             portable_updater.save_updater_config({"auto_update_on_start": True}, root)
-            local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old")
-            remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new")
+            local = portable_updater.CommitInfo(
+                "aaa", "aaaaaaa", "mxh", "2026-12-06 10:00:00", "old"
+            )
+            remote = portable_updater.CommitInfo(
+                "bbb", "bbbbbbb", "mxh", "2026-12-06 12:00:00", "new"
+            )
 
             # User skips in dialog -> cleans staging, records result, continues opening app
             (root / "_update_staging" / "partial").mkdir(parents=True)
@@ -970,7 +1038,12 @@ class PrelaunchAutoUpdateTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
                 outcome = startup_update.run_prelaunch_update(
                     root=root,
-                    check_fn=lambda **_kw: {"local": local, "remote": remote, "has_update": True, "behind_count": 1},
+                    check_fn=lambda **_kw: {
+                        "local": local,
+                        "remote": remote,
+                        "has_update": True,
+                        "behind_count": 1,
+                    },
                     dialog_runner=lambda _app_dir, _cfg, _res: ("skip", None),
                     launch_apply=launch_mock,
                 )
@@ -985,7 +1058,12 @@ class PrelaunchAutoUpdateTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"QT_QPA_PLATFORM": "windows"}, clear=False):
                 outcome = startup_update.run_prelaunch_update(
                     root=root,
-                    check_fn=lambda **_kw: {"local": remote, "remote": remote, "has_update": False, "behind_count": 0},
+                    check_fn=lambda **_kw: {
+                        "local": remote,
+                        "remote": remote,
+                        "has_update": False,
+                        "behind_count": 0,
+                    },
                     dialog_runner=dialog_mock,
                     launch_apply=launch_mock,
                 )
@@ -1008,8 +1086,12 @@ class PrelaunchAutoUpdateTest(unittest.TestCase):
     def test_startup_update_dialog_progress_apply_skip_and_retry(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            local = portable_updater.CommitInfo("1111111", "1111111", "mxh", "2026-12-06 10:00:00", "old")
-            remote = portable_updater.CommitInfo("2222222", "2222222", "mxh", "2026-12-06 12:00:00", "fix startup")
+            local = portable_updater.CommitInfo(
+                "1111111", "1111111", "mxh", "2026-12-06 10:00:00", "old"
+            )
+            remote = portable_updater.CommitInfo(
+                "2222222", "2222222", "mxh", "2026-12-06 12:00:00", "fix startup"
+            )
             cfg = portable_updater.load_updater_config(root)
 
             dialog = StartupUpdateDialog(

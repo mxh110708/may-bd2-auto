@@ -42,8 +42,8 @@ from src.tasks.fiend_hunt.fight import ListGlance, ScreenReadError
 from src.tasks.fiend_hunt.names import settle_name, snap_name
 from src.tasks.fiend_hunt.planner import Cell, Drag
 from src.tasks.fiend_hunt.record import FightRecord, TurnState, TurnStateError
-from src.utils.wait_limits import STUCK_SECONDS, HeldFor
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import STUCK_SECONDS, HeldFor
 
 # Timings measured on the 4K PC (2026-09-30, speed probe): a 0.15 s hold
 # selected 20/20 and the brackets were on the first capture after release
@@ -770,7 +770,8 @@ class GameFightScreen:
     def fix_like(self, turn: int, slot: int, burst: int | None = None) -> str | None:
         """Light list slot ``slot``'s card that turn ``turn``'s screenshot shows, in
         one go: attack when the entry has no icon, 击退 when it shows the arrow,
-        else the skill card with the same icon; on a skill, also step its 爆发 to ``burst`` while it is
+        else the skill card with the same icon;
+        on a skill, also step its 爆发 to ``burst`` while it is
         selected.  The unit is left selected, so the next unit is selected
         straight from it (no ⇅ tap and wait between units); clear_selection
         when done.  The card's label, or None when that can't be told."""

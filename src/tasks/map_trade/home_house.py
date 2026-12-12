@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.tasks.map_trade.navigator_constants import CHAPTER_HOME_POINT, CHAPTER_HOME_TEMPLATES
-from src.utils.vision_models import TemplateSpec
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.vision_models import TemplateSpec
 
 HOUSE_KEY_RELATIVE_ROI = (0.86, 0.0, 1.0, 0.2)
 HOUSE_KEY_TEMPLATE = TemplateSpec(
@@ -64,5 +64,7 @@ def find_house(vision, frame) -> HouseHit | None:
     if result is not None:
         x, y = result.center
         height = frame.shape[0]
-        return HouseHit((int(x), max(0, round(y - HOUSE_ABOVE_KEY * height))), float(result.score), "H")
+        return HouseHit(
+            (int(x), max(0, round(y - HOUSE_ABOVE_KEY * height))), float(result.score), "H"
+        )
     return None

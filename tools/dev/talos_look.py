@@ -31,7 +31,10 @@ def game() -> int:
     found = []
 
     def each(hwnd, _):
-        if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowText(hwnd).strip() in ("BrownDust II", "BrownDust2"):
+        if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowText(hwnd).strip() in (
+            "BrownDust II",
+            "BrownDust2",
+        ):
             found.append(hwnd)
 
     win32gui.EnumWindows(each, None)

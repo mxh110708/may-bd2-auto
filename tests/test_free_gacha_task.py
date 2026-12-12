@@ -151,7 +151,9 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
                 partial(press_next.press_next, clock=lambda: next(clock)),
             )
         )
-        stack.enter_context(patch("src.tasks.task_vision_mixin.is_loading_dark", return_value=False))
+        stack.enter_context(
+            patch("src.tasks.task_vision_mixin.is_loading_dark", return_value=False)
+        )
         return stack
 
     def _return_home_task(self, screens):
@@ -289,7 +291,9 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         with self._fake_clock():
             task, presses, waits, _logs = self._return_home_task(["popup"])
             results = iter([False, True])
-            task._wait_for_home_confirmation = lambda name, **_kw: waits.append(name) or next(results)
+            task._wait_for_home_confirmation = lambda name, **_kw: (
+                waits.append(name) or next(results)
+            )
             self.assertTrue(FreeGachaTask._return_home(task, "抽抽乐返回主页"))
         self.assertEqual([("click", 105, 51), ("click", 105, 51)], presses)
         self.assertEqual(2, len(waits))
@@ -690,7 +694,9 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         self.assertFalse(free_gacha_module.result_page_text(""))
         # The 通行证 page over a dimmed 主页 (player 4K 2026-11-19): the pass
         # level 「20/24」 and the home button 「付费商店」.
-        self.assertFalse(free_gacha_module.result_page_text("Lv.02 20/24 全部获得 抽抽乐 任务 商店 付费商店"))
+        self.assertFalse(
+            free_gacha_module.result_page_text("Lv.02 20/24 全部获得 抽抽乐 任务 商店 付费商店")
+        )
 
     def _entry_task(self, waits, home, home_again=False):
         task = object.__new__(FreeGachaTask)

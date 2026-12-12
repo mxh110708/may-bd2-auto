@@ -383,7 +383,9 @@ def dismiss_field_followers(
             presses += 1
             sleep(settle_seconds)
             if _gone_on_two_frames(observe, sleep, interval):
-                if crowd is not None and not _crowd_leaves(crowd, sleep, clock, crowd_leave_seconds, interval):
+                if crowd is not None and not _crowd_leaves(
+                    crowd, sleep, clock, crowd_leave_seconds, interval
+                ):
                     if tap_interact is not None and not key_used:
                         key_used = True
                         tap_interact()

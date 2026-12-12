@@ -61,7 +61,11 @@ class GameVersionSettingTest(unittest.TestCase):
     def test_row_always_there_and_says_the_version(self):
         from src.ui.shell.settings import SettingsPage
 
-        for installs, chosen, text in (([], "", "选择"), (TWO[:1], "", "原版"), (TWO, "10000002", "独立客户端")):
+        for installs, chosen, text in (
+            ([], "", "选择"),
+            (TWO[:1], "", "原版"),
+            (TWO, "10000002", "独立客户端"),
+        ):
             with self.subTest(count=len(installs)):
                 with (
                     mock.patch.object(settings, "game_versions", return_value=installs),

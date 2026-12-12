@@ -107,7 +107,9 @@ class MicrosoftAccountPasswordTest(unittest.TestCase):
 
     def test_retry_comes_after_connect_failures(self):
         flow = SOURCE[SOURCE.index("first logon failed, not retrying") :]
-        self.assertLess(flow.index("IsConnectFailure(reason)"), flow.index("RefreshMicrosoftPassword("))
+        self.assertLess(
+            flow.index("IsConnectFailure(reason)"), flow.index("RefreshMicrosoftPassword(")
+        )
 
     def test_right_password_is_kept_and_explained(self):
         flow = SOURCE[SOURCE.index("first logon failed, not retrying") :]
@@ -120,17 +122,25 @@ class MicrosoftAccountPasswordTest(unittest.TestCase):
         self.assertIn("if (microsoftCheck == 1326) check = 1326;", flow)
 
     def test_microsoft_account_detection(self):
-        self.assertIn('StartsWith("MicrosoftAccount\\\\", StringComparison.OrdinalIgnoreCase)', _method("IsMicrosoftAccount"))
+        self.assertIn(
+            'StartsWith("MicrosoftAccount\\\\", StringComparison.OrdinalIgnoreCase)',
+            _method("IsMicrosoftAccount"),
+        )
 
     def test_checked_before_the_first_sign_in(self):
         # Leo 2026-11-30 「不能直接修好？」: the player should never see the
         # box.  Since 2026-12-03 the check runs right after the sign-in box,
         # before the clone window opens (CheckBeforeSignIn).
-        self.assertIn("IsMicrosoftAccount(account) ? RefreshMicrosoftPassword(account, password)", _method("CheckBeforeSignIn"))
+        self.assertIn(
+            "IsMicrosoftAccount(account) ? RefreshMicrosoftPassword(account, password)",
+            _method("CheckBeforeSignIn"),
+        )
         run = _method("Run")
         self.assertLess(run.index("CheckBeforeSignIn("), run.index("new Form"))
         # the runas retry after a refusal only when the check accepted it
-        self.assertIn("bool microsoftRetried = !(IsMicrosoftAccount(account) && preCheck == 0);", run)
+        self.assertIn(
+            "bool microsoftRetried = !(IsMicrosoftAccount(account) && preCheck == 0);", run
+        )
 
     def test_guide_page_has_the_runas_steps(self):
         found = {q: steps for q, steps, _f in clone_guide_page.QUESTIONS}

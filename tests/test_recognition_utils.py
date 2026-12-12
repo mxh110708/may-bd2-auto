@@ -261,23 +261,11 @@ class OcrUtilsTest(unittest.TestCase):
         )
 
     def test_keyword_count_matches_simplified_only(self):
-        # 2026-08-29 取消繁体识别：关键字按简体精确匹配，繁体/混简繁读数不再归一命中。
-        self.assertEqual(
-            keyword_match_count("取消 一键获得", ("一键获得", "取消")),
-            2,
-        )
-        self.assertEqual(
-            keyword_match_count("取消 一键获得", ("一键获得", "取消")),
-            1,
-        )
-        self.assertEqual(
-            keyword_match_count("餐厅营业额现状", ("餐厅营业额现状",)),
-            0,
-        )
-        self.assertEqual(
-            keyword_match_count("一键获得", ("一键获得",)),
-            0,
-        )
+        words = ("一键获得", "取消")
+        self.assertEqual(keyword_match_count("取消 一键获得", words), 2)
+        self.assertEqual(keyword_match_count("取消 一鍵獲得", words), 1)
+        self.assertEqual(keyword_match_count("餐廳營業額現狀", ("餐厅营业额现状",)), 0)
+        self.assertEqual(keyword_match_count("一鍵獲得", ("一键获得",)), 0)
 
     def test_fuzzy_match_rejects_empty_values(self):
         self.assertFalse(fuzzy_substring_match("", "确认", 0.9))

@@ -89,7 +89,9 @@ class QuietMouseTest(unittest.TestCase):
     def test_press_confirm_waits_count_on_the_same_clock(self):
         times = iter([10.0, 10.0, 12.0, 14.0])
         looks = []
-        result = wait_for(lambda: looks.append(1) or False, 3.0, sleep=lambda _s: None, clock=lambda: next(times))
+        result = wait_for(
+            lambda: looks.append(1) or False, 3.0, sleep=lambda _s: None, clock=lambda: next(times)
+        )
         self.assertIsNone(result)
         self.assertEqual(3, len(looks))
 
@@ -128,7 +130,9 @@ class PressWaitsForTheMouseTest(unittest.TestCase):
         task = _task()
         quiet = iter([False, False, False, True])
         before = mouse_guard.waited_total()
-        with mock.patch.object(mouse_guard, "mouse_quiet", side_effect=lambda *_a, **_k: next(quiet)):
+        with mock.patch.object(
+            mouse_guard, "mouse_quiet", side_effect=lambda *_a, **_k: next(quiet)
+        ):
             task._wait_player_mouse()
         self.assertEqual(2, len(task.slept))
         self.assertGreaterEqual(mouse_guard.waited_total(), before)
@@ -188,7 +192,10 @@ class FrontGivenBackTest(unittest.TestCase):
 
         with (
             mock.patch("win32gui.GetForegroundWindow", side_effect=lambda: foreground[0]),
-            mock.patch("src.tasks.main_story.borrow.pin_on_top", side_effect=lambda w: pinned.append(w) or (lambda: pinned.append(-w))),
+            mock.patch(
+                "src.tasks.main_story.borrow.pin_on_top",
+                side_effect=lambda w: pinned.append(w) or (lambda: pinned.append(-w)),
+            ),
             mock.patch("src.tasks.main_story.borrow.hand_back", side_effect=hand_back),
         ):
             result = base_module._front_given_back(task, action, pin=pin)()
@@ -252,7 +259,9 @@ class TakeoverOutsideTheGameTest(unittest.TestCase):
         executor = SimpleNamespace(
             current_task=task,
             onetime_tasks=[task],
-            interaction=SimpleNamespace(hwnd_window=SimpleNamespace(hwnd=GAME, top_hwnd=GAME, hwnds=[])),
+            interaction=SimpleNamespace(
+                hwnd_window=SimpleNamespace(hwnd=GAME, top_hwnd=GAME, hwnds=[])
+            ),
         )
         executor.stop_current_task = mock.Mock()
         monitor = TakeoverMonitor(executor)
@@ -287,7 +296,8 @@ class TakeoverOutsideTheGameTest(unittest.TestCase):
             mock.patch("win32gui.GetAncestor", side_effect=lambda h, _flag: h),
             mock.patch("win32gui.GetClientRect", return_value=client),
             mock.patch(
-                "win32gui.ClientToScreen", side_effect=lambda _h, p: (p[0] + origin[0], p[1] + origin[1])
+                "win32gui.ClientToScreen",
+                side_effect=lambda _h, p: (p[0] + origin[0], p[1] + origin[1]),
             ),
         ):
             self.assertIs(False, monitor.on_mouse(LBUTTONDOWN, data))
@@ -308,7 +318,9 @@ class TakeoverOutsideTheGameTest(unittest.TestCase):
         from src.tasks import takeover
 
         monitor, executor = self._monitor()
-        data = SimpleNamespace(flags=takeover.LLKHF_INJECTED, vkCode=ord("A"), dwExtraInfo=takeover.SIMULATED_PLAYER)
+        data = SimpleNamespace(
+            flags=takeover.LLKHF_INJECTED, vkCode=ord("A"), dwExtraInfo=takeover.SIMULATED_PLAYER
+        )
         with (
             mock.patch("win32gui.GetForegroundWindow", return_value=GAME),
             mock.patch("win32gui.GetAncestor", side_effect=lambda h, _flag: h),
@@ -410,7 +422,9 @@ class MouseWaitNoticeTest(unittest.TestCase):
         told = [(text, kw) for text, kw in self._logged(task) if "已等待鼠标空闲" in text]
         self.assertEqual(1, len(told))
         self.assertTrue(told[0][1].get("notify"))
-        self.assertGreaterEqual(len(task.slept), 199)  # a manual run keeps waiting: the player uses the PC
+        self.assertGreaterEqual(
+            len(task.slept), 199
+        )  # a manual run keeps waiting: the player uses the PC
 
     def test_a_manual_run_is_not_cut_short(self):
         task = _task()

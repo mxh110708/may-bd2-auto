@@ -64,7 +64,9 @@ class RepeatState:
 
     def words(self) -> str:
         count = self.count_words()
-        return ("后台战斗已打完" if self.done else "后台战斗进行中") + (f" {count}" if count else "")
+        return ("后台战斗已打完" if self.done else "后台战斗进行中") + (
+            f" {count}" if count else ""
+        )
 
 
 def _compact(text: object) -> str:

@@ -269,9 +269,9 @@ class UsedSkillIconTest(unittest.TestCase):
     def test_used_icons_stay_used_at_every_brightness(self):
         from src.tasks.map_trade.action_icons import (
             ABSORB_ICON,
+            SUMMON_ICON,
             ActionIconDetector,
             ActionIconState,
-            SUMMON_ICON,
         )
         from src.tasks.map_trade.vision import Vision
         from tests.test_map_trade_video_regression import _VideoFixtureTask
@@ -283,17 +283,19 @@ class UsedSkillIconTest(unittest.TestCase):
             for kind, value in VARIANTS:
                 frame = shifted(base, kind, value)
                 for icon_name in used:
-                    with self.subTest(picture=name, icon=icon_name, variant=variant_name(kind, value)):
+                    with self.subTest(
+                        picture=name, icon=icon_name, variant=variant_name(kind, value)
+                    ):
                         found = detector.detect(frame, icons[icon_name])
                         self.assertEqual(ActionIconState.USED, found.state, found.reason)
 
     def test_an_empty_bar_has_no_icon_at_any_brightness(self):
         from src.tasks.map_trade.action_icons import (
             ABSORB_ICON,
-            ActionIconDetector,
-            ActionIconState,
             SUBDUE_ICON,
             SUMMON_ICON,
+            ActionIconDetector,
+            ActionIconState,
         )
         from src.tasks.map_trade.vision import Vision
         from tests.test_map_trade_video_regression import _VideoFixtureTask

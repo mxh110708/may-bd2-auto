@@ -16,7 +16,6 @@ top bar.  The window presses never spend AP; the game caps the count itself.
 """
 
 import unittest
-from unittest import mock
 
 from src.tasks import EventBattleTask as event_module
 from src.tasks.EventBattleTask import CHALLENGE_MODE, NORMAL_MODE, PROGRESS_ROI, RESULT_BUTTONS_ROI

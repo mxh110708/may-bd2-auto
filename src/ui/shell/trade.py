@@ -415,7 +415,11 @@ def _cartridge_icon(code: str, size: QSize, ratio: float) -> QIcon:
         scaled.setDevicePixelRatio(ratio)
         left = (scaled.width() / ratio - size.width()) / 2
         top = (scaled.height() / ratio - size.height()) / 2
-        painter.drawPixmap(QRectF(-left, -top, scaled.width() / ratio, scaled.height() / ratio), scaled, QRectF(scaled.rect()))
+        painter.drawPixmap(
+            QRectF(-left, -top, scaled.width() / ratio, scaled.height() / ratio),
+            scaled,
+            QRectF(scaled.rect()),
+        )
         painter.end()
     return QIcon(canvas)
 
@@ -572,7 +576,9 @@ class TradePage(Page):
         running.addWidget(IconLabel("loader-circle", 15, "primary"))
         self.bargain_state = Text("砍价执行中", "sub")
         running.addWidget(self.bargain_state, 1)
-        self.bargain_stop = Button("停止", "danger", "square", size="sm", on_click=self._stop_bargain)
+        self.bargain_stop = Button(
+            "停止", "danger", "square", size="sm", on_click=self._stop_bargain
+        )
         running.addWidget(self.bargain_stop)
         self.bargain_running.hide()
         column.addWidget(self.bargain_running)
@@ -1129,7 +1135,6 @@ class TradePage(Page):
                 column.addWidget(
                     ConfigForm(batch, keys=[BATCH_KEY], labels={BATCH_KEY: "加入一键完成日常"})
                 )
-            task = self.task()
             self._more_built = True
         self.more.setVisible(not self.more.isVisible())
 
@@ -1271,7 +1276,9 @@ class TradePage(Page):
             tf("今日出售 {n} 件", n=len(selling)) if selling else "今日无待售商品"
         )
         self.sell_sub.set_text(
-            "点击商品图标调整今日出售清单，与出售日历同步" if goods and can_tick else "按下方出售日历执行"
+            "点击商品图标调整今日出售清单，与出售日历同步"
+            if goods and can_tick
+            else "按下方出售日历执行"
         )
         picked_day = self._picked_day or today.day
         lines = tuple(assets.get(picked_day, ()))

@@ -152,7 +152,9 @@ class TitleWakeTapTest(unittest.TestCase):
         self.assertTrue(title_screen.shown(misread, FRAME.shape))
         self.assertTrue(title_screen.shown(slash, FRAME.shape))
         # Other digits after 「UID」: still exact digits, at least five.
-        self.assertFalse(title_screen.shown([box("2.38.11", 274, 50), box("UID:12", 278, 73)], FRAME.shape))
+        self.assertFalse(
+            title_screen.shown([box("2.38.11", 274, 50), box("UID:12", 278, 73)], FRAME.shape)
+        )
 
     def test_a_tap_that_did_not_log_in_goes_back_to_waking(self):
         self.look()

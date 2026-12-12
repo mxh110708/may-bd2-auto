@@ -33,7 +33,9 @@ class CloneLogRelayTest(unittest.TestCase):
         self.assertEqual((10.2, logging.WARNING), (entries[1].at, entries[1].level))
 
     def test_log_identity_round_trip_and_legacy_missing_source(self):
-        unified_log.emit("进入关卡", source="塔洛斯教材", category="vision", run_id="s1", starts_run=True)
+        unified_log.emit(
+            "进入关卡", source="塔洛斯教材", category="vision", run_id="s1", starts_run=True
+        )
         lines = clone_flow._published_logs("vision")
         unified_log.clear()
         status = {"pid": 1, "session": 2, "task": "每日跑商", "logs": lines}
@@ -89,15 +91,32 @@ class CloneStartRoutingTest(unittest.TestCase):
                     open_clone.assert_called_once_with(window, task, None)
 
     def test_visual_page_buttons_all_hand_off_to_the_free_clone(self):
-        from src.ui.shell import gacha_page, home, map_page, skill_practice_page
-        from src.ui.shell import story_page, talos_page, task_page, trade
+        from src.ui.shell import (
+            gacha_page,
+            home,
+            map_page,
+            skill_practice_page,
+            story_page,
+            talos_page,
+            task_page,
+            trade,
+        )
 
         task = SimpleNamespace(name="视觉任务", enabled=False, config={})
         window = object()
         page = SimpleNamespace(
-            task=lambda: task, _task=lambda: task, batch=lambda: task, window=lambda: window,
-            remote=lambda: None, _busy=lambda: False, running=lambda: False, _ready=lambda: True,
-            _has_selection=lambda: True, picked=lambda: {2}, _ticks=lambda: [2], refresh=mock.Mock(),
+            task=lambda: task,
+            _task=lambda: task,
+            batch=lambda: task,
+            window=lambda: window,
+            remote=lambda: None,
+            _busy=lambda: False,
+            running=lambda: False,
+            _ready=lambda: True,
+            _has_selection=lambda: True,
+            picked=lambda: {2},
+            _ticks=lambda: [2],
+            refresh=mock.Mock(),
         )
         calls = (
             (home.HomePage._start_batch, ("一键完成日常", True)),
@@ -136,7 +155,9 @@ class CloneStartRoutingTest(unittest.TestCase):
         window = object()
         self.enterContext(mock.patch.object(scheduled_start, "_run_tasks", ["快速狩猎"]))
         with mock.patch.object(clone_desktop, "request_job") as request:
-            clone_flow._request_job(window, SimpleNamespace(name="塔洛斯战术教材", chosen_stages=[2, 4]), None)
+            clone_flow._request_job(
+                window, SimpleNamespace(name="塔洛斯战术教材", chosen_stages=[2, 4]), None
+            )
             clone_flow._request_job(window, SimpleNamespace(name="一键完成日常"), "all")
         self.assertEqual([
             mock.call("塔洛斯战术教材", None, stages=[2, 4]),

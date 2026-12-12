@@ -48,12 +48,14 @@ const tables = (module) => {
   const found = [];
   for (const value of Object.values(module)) {
     found.push(value);
-    if (value && typeof value === "object" && !Array.isArray(value)) found.push(...Object.values(value));
+    if (value && typeof value === "object" && !Array.isArray(value))
+      found.push(...Object.values(value));
   }
   return found;
 };
 const entries = (table) =>
-  (Array.isArray(table) ? table : Object.values(table)).filter((entry) => entry && typeof entry === "object").slice(0, 50);
+  (Array.isArray(table) ? table : Object.values(table))
+      .filter((entry) => entry && typeof entry === "object").slice(0, 50);
 const firstEntry = (table) => (table && typeof table === "object" ? entries(table)[0] : undefined);
 const pick = (module, label, wantArray, keys) => {
   const hit = tables(module).find((table) => {
@@ -66,7 +68,8 @@ const pick = (module, label, wantArray, keys) => {
       const kind = Array.isArray(value) ? "array" : typeof value;
       return `${name}:${kind}` + (entry ? `[${Object.keys(entry).slice(0, 8).join(",")}]` : "");
     });
-    console.error(`souseha changed its data: no ${label} table (${keys.join(", ")}); exports ${seen.join(" ")}`);
+    console.error(
+    `souseha changed its data: no ${label} table (${keys.join(", ")}); exports ${seen.join(" ")}`);
     process.exit(2);
   }
   return hit;
@@ -170,7 +173,10 @@ def snapshot(raw: dict) -> dict:
     return {
         "source": SITE,
         "fetched": date.today().isoformat(),
-        "note": "names, skills and SP; portraits in costumes/; refresh with tools/fetch_souseha_characters.py",
+        "note": (
+            "names, skills and SP; portraits in costumes/; "
+            "refresh with tools/fetch_souseha_characters.py"
+        ),
         "characters": characters,
         "summons": summons,
     }

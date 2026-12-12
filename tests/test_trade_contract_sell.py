@@ -197,7 +197,9 @@ class CountThenPlanTest(unittest.TestCase):
         (top, middle, low), logs, _note = self._entries(_counts(top=5, low=30))
         self.assertEqual((3, 3, 3, 5), (top.reserve, top.keep_low, top.keep_high, top.expect_owned))
         self.assertIsNone(middle)  # none owned
-        self.assertEqual((0, 0, 0, 30), (low.reserve, low.keep_low, low.keep_high, low.expect_owned))
+        self.assertEqual(
+            (0, 0, 0, 30), (low.reserve, low.keep_low, low.keep_high, low.expect_owned)
+        )
         self.assertTrue(any("留顶级3本，卖顶级2本、普通30本" in line for line in logs))
 
     def test_leos_second_example_plans_no_sale_and_says_why(self):

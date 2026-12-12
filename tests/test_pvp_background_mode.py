@@ -63,8 +63,12 @@ class RepeatStateWordsTest(unittest.TestCase):
         self.assertEqual(DONE, parse_repeat_state(cn("反复战斗 3/3")).state)
 
     def test_plain_home_has_no_repeat_battle(self):
-        self.assertIsNone(parse_repeat_state(tw("我的小屋 好友 公会 每日结算 格鲁Talk 亲密度 街机游戏")))
-        self.assertIsNone(parse_repeat_state(cn("我的小屋 好友 公会 每日结算 格鲁Talk 亲密度 街机游戏")))
+        self.assertIsNone(
+            parse_repeat_state(tw("我的小屋 好友 公会 每日结算 格鲁Talk 亲密度 街机游戏"))
+        )
+        self.assertIsNone(
+            parse_repeat_state(cn("我的小屋 好友 公会 每日结算 格鲁Talk 亲密度 街机游戏"))
+        )
         self.assertIsNone(parse_repeat_state(""))
 
     def test_done_on_either_place_wins(self):
@@ -352,13 +356,19 @@ class ResultPopupWordsTest(unittest.TestCase):
 
     def test_cn_popup_from_the_live_test(self):
         hits, need = self._hits(
-            cn("X 反复战斗结果 胜利分2667 已完成3次的战斗。 攻击战绩 3胜0负胜率100% 积分变化 +积分28 斗魂奖牌总获得量 57")
+            cn(
+                "X 反复战斗结果 胜利分2667 已完成3次的战斗。 攻击战绩 "
+                "3胜0负胜率100% 积分变化 +积分28 斗魂奖牌总获得量 57"
+            )
         )
         self.assertGreaterEqual(hits, need)
 
     def test_tw_popup_from_leo_screenshot(self):
         hits, need = self._hits(
-            tw("重复战斗结果 积分2610 已完成3次的战斗。 攻击战绩 3胜0负・胜率100% 积分变化 +积分29 斗志的奖牌总获得量 57")
+            tw(
+                "重复战斗结果 积分2610 已完成3次的战斗。 攻击战绩 "
+                "3胜0负・胜率100% 积分变化 +积分29 斗志的奖牌总获得量 57"
+            )
         )
         self.assertGreaterEqual(hits, need)
 

@@ -12,8 +12,8 @@ from src.utils.stage_walk import (
     WalkStep,
     find_stage,
     find_stages,
-    predict_after_step,
     plan_step,
+    predict_after_step,
 )
 
 
@@ -129,7 +129,9 @@ class WalkLoopLostStageTest(unittest.TestCase):
 
     def test_the_red_carpet_far_from_the_stage_is_not_walked_to(self):
         # Stage far below -> S; then only the carpet at the top right.
-        task = self._task([(925, 1000), (1360, 366), (925, 1000), (925, 870), (925, 740), (925, 610), (925, 535)])
+        task = self._task(
+            [(925, 1000), (1360, 366), (925, 1000), (925, 870), (925, 740), (925, 610), (925, 535)]
+        )
         self.assertTrue(task._walk_onto_stage())
         self.assertEqual(["s", "w"], self.keys(task)[:2])  # walked back, not toward the carpet
         self.assertNotIn("d", self.keys(task))
@@ -207,9 +209,19 @@ class StageShapeTest(unittest.TestCase):
         from src.utils.stage_walk import stage_shaped
 
         # Six PVP hall frames (1080p/2K/4K): stage parts, then carpet parts.
-        for area, width, height in ((24966, 259, 133), (13295, 217, 103), (15950, 259, 147), (13852, 185, 112)):
+        for area, width, height in (
+            (24966, 259, 133),
+            (13295, 217, 103),
+            (15950, 259, 147),
+            (13852, 185, 112),
+        ):
             self.assertTrue(stage_shaped(area, width, height))
-        for area, width, height in ((67080, 525, 315), (59288, 444, 299), (4091, 94, 78), (3081, 168, 81)):
+        for area, width, height in (
+            (67080, 525, 315),
+            (59288, 444, 299),
+            (4091, 94, 78),
+            (3081, 168, 81),
+        ):
             self.assertFalse(stage_shaped(area, width, height))
 
 
@@ -228,7 +240,9 @@ class MouseStageClickTest(unittest.TestCase):
         task._pre_battle_visible = lambda: False
         task._click_template_until = lambda *_a, **_k: template_found
         task._stage_in_view = lambda *_a: stage
-        task.operate_click = lambda x, y, after_sleep=0.0: task.clicks.append((round(x, 3), round(y, 3)))
+        task.operate_click = lambda x, y, after_sleep=0.0: task.clicks.append(
+            (round(x, 3), round(y, 3))
+        )
         return task
 
     def test_the_stage_picture_first(self):
@@ -258,7 +272,9 @@ MARKER_ICON = (
     Path(__file__).resolve().parents[1]
     / "recognition-assets" / "template-assets" / "evil_castle" / "castle_marker.png"
 )
-PLAYER_PILLAR_FRAME = Path(__file__).parent / "fixtures" / "pvp" / "stage_pillar_cover_player_thumb_1080.jpg"
+PLAYER_PILLAR_FRAME = (
+    Path(__file__).parent / "fixtures" / "pvp" / "stage_pillar_cover_player_thumb_1080.jpg"
+)
 
 
 def hall_with_curtain(stage_center):
@@ -295,11 +311,15 @@ class CurtainNotStageTest(unittest.TestCase):
         # 254 x 88, flatter than the full shape allows.
         frame = cv2.imread(str(PLAYER_PILLAR_FRAME))
         self.assertLess(_distance(find_stage(frame, near=(1268, 446)), (1243, 445)), 15)
-        self.assertLess(_distance(find_stage(frame), (1243, 445)), 15)  # the curtain is still not taken
+        self.assertLess(
+            _distance(find_stage(frame), (1243, 445)), 15
+        )  # the curtain is still not taken
 
     def test_the_full_shape_comes_before_a_covered_one(self):
         frame = np.full((1080, 1920, 3), (60, 20, 40), dtype=np.uint8)
-        cv2.ellipse(frame, (500, 700), (140, 40), 0, 0, 360, (30, 20, 200), -1)  # flat: covered shape only
+        cv2.ellipse(
+            frame, (500, 700), (140, 40), 0, 0, 360, (30, 20, 200), -1
+        )  # flat: covered shape only
         cv2.ellipse(frame, (1200, 600), (110, 55), 0, 0, 360, (30, 20, 200), -1)
         self.assertLess(_distance(find_stage(frame), (1200, 600)), 8)
         self.assertLess(_distance(find_stage(frame, near=(520, 690)), (500, 700)), 8)
@@ -328,7 +348,9 @@ class CurtainNotStageTest(unittest.TestCase):
             return True
 
         task.hold_key = hold_key
-        task.hold_keys = lambda steps, after_sleep=0.0: all(hold_key(s.key, s.seconds) for s in steps)
+        task.hold_keys = lambda steps, after_sleep=0.0: all(
+            hold_key(s.key, s.seconds) for s in steps
+        )
         self.assertTrue(task._walk_onto_stage())
         self.assertLessEqual(len(task.keys), 6)
         self.assertNotIn("s", task.keys)  # never stepped back from it
@@ -381,7 +403,15 @@ class HallSim:
     """A PVP hall the camera moves over: a textured floor, the stage on it,
     the red curtain fixed at the top-right corner (player 11-18)."""
 
-    def __init__(self, stage_screen, diagonal=True, wall_key=None, marker=False, carpet=None, edge_minimap=False):
+    def __init__(
+        self,
+        stage_screen,
+        diagonal=True,
+        wall_key=None,
+        marker=False,
+        carpet=None,
+        edge_minimap=False,
+    ):
         from src.utils.stage_walk import PIXELS_PER_SECOND
 
         rng = np.random.default_rng(7)
@@ -400,7 +430,10 @@ class HallSim:
         self.carpet_world = None if carpet is None else (carpet[0] + 1000.0, carpet[1] + 1000.0)
 
     def stage_screen(self):
-        return (int(self.stage_world[0] - self.camera[0]), int(self.stage_world[1] - self.camera[1]))
+        return (
+            int(self.stage_world[0] - self.camera[0]),
+            int(self.stage_world[1] - self.camera[1]),
+        )
 
     def frame(self):
         x, y = int(self.camera[0]), int(self.camera[1])
@@ -410,15 +443,27 @@ class HallSim:
         if -200 < sx < 2120 and -200 < sy < 1280:
             cv2.ellipse(frame, (sx, sy), (125, 58), 0, 0, 360, (30, 20, 200), -1)
         if self.carpet_world is not None:
-            cx, cy = int(self.carpet_world[0] - self.camera[0]), int(self.carpet_world[1] - self.camera[1])
+            cx, cy = (
+                int(self.carpet_world[0] - self.camera[0]),
+                int(self.carpet_world[1] - self.camera[1]),
+            )
             cv2.ellipse(frame, (cx, cy), (120, 55), 0, 0, 360, (30, 20, 200), -1)
         if self.edge_minimap:
             from src.utils.stage_walk import MINIMAP_CENTRE, MINIMAP_RADIUS
 
             cv2.circle(frame, MINIMAP_CENTRE, MINIMAP_RADIUS, (20, 20, 20), -1)
-            cv2.ellipse(frame, MINIMAP_CENTRE, (MINIMAP_RADIUS, MINIMAP_RADIUS), 0, 45, 225, (200, 200, 200), -1)
+            cv2.ellipse(
+                frame,
+                MINIMAP_CENTRE,
+                (MINIMAP_RADIUS, MINIMAP_RADIUS),
+                0,
+                45,
+                225,
+                (200, 200, 200),
+                -1,
+            )
         if self.marker:
-            from src.utils.stage_walk import STAGE_BELOW_MARKER, _marker_shape
+            from src.utils.stage_walk import STAGE_BELOW_MARKER
 
             icon = cv2.imdecode(np.fromfile(str(MARKER_ICON), np.uint8), cv2.IMREAD_UNCHANGED)
             h, w = icon.shape[:2]
@@ -452,7 +497,9 @@ class HallSim:
             return False
         cx = self.carpet_world[0] - self.camera[0]
         cy = self.carpet_world[1] - self.camera[1]
-        return _distance((cx, cy), STAGE_TARGET) < 260 and any(step.key in ("d", "w") for step in steps)
+        return _distance((cx, cy), STAGE_TARGET) < 260 and any(
+            step.key in ("d", "w") for step in steps
+        )
 
     def on_stage(self):
         return _distance(self.stage_screen(), STAGE_TARGET) <= 40

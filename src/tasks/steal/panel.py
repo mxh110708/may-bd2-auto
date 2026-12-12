@@ -67,7 +67,12 @@ SELECT_BELOW_LABEL = 25
 SELECT_BELOW_COOLDOWN = 44
 SELECT_ABOVE_LEVEL = 45
 UNUSABLE_WORDS = ("无法使用", "無法使用", "不能使用")
-POPUP_TITLE_WORDS = ("物清单", "拥有物", "持有物", "物列表")  # 繁中 擁有物清單; 简中 live 「…持有物列表」
+POPUP_TITLE_WORDS = (
+    "物清单",
+    "拥有物",
+    "持有物",
+    "物列表",
+)  # 繁中 擁有物清單; 简中 live 「…持有物列表」
 # The 偷窃 line or button; 「成功率」 alone is not enough: 砍价's popup says
 # 「砍价成功率」 too, and its confirm sits where 偷窃 does.
 POPUP_STEAL_WORDS = ("偷窃", "偷竊")
@@ -144,7 +149,9 @@ class Panel:
         """Cards that are (or were, before this week's use) steal cards.
         A used card's word is greyed under its time and may not read: a card
         with a time that is not 砍价 counts as a used steal card."""
-        return tuple(card for card in self.cards if card.is_steal or (card.used and not card.is_bargain))
+        return tuple(
+            card for card in self.cards if card.is_steal or (card.used and not card.is_bargain)
+        )
 
     @property
     def usable(self) -> tuple[Card, ...]:
@@ -247,7 +254,10 @@ def _column_select(column: list[Box]) -> tuple[float, float]:
     if selects:
         return selects[0].x, selects[0].y
     for test, offset in (
-        (lambda text: is_steal_word(text) or any(word in text for word in BARGAIN_WORDS), SELECT_BELOW_LABEL),
+        (
+            lambda text: is_steal_word(text) or any(word in text for word in BARGAIN_WORDS),
+            SELECT_BELOW_LABEL,
+        ),
         (_is_cooldown, SELECT_BELOW_COOLDOWN),
         (lambda text: any(word in text for word in LEVEL_WORDS), -SELECT_ABOVE_LEVEL),
     ):
@@ -258,8 +268,14 @@ def _column_select(column: list[Box]) -> tuple[float, float]:
 
 
 def _is_cooldown(text: str) -> bool:
-    return bool(COOLDOWN_RE.search(text)) or text.strip() in BARE_UNITS or (
-        len(text) <= 3 and any(unit in text for unit in COOLDOWN_UNITS) and any(ch.isdigit() for ch in text)
+    return (
+        bool(COOLDOWN_RE.search(text))
+        or text.strip() in BARE_UNITS
+        or (
+            len(text) <= 3
+            and any(unit in text for unit in COOLDOWN_UNITS)
+            and any(ch.isdigit() for ch in text)
+        )
     )
 
 
@@ -293,7 +309,8 @@ def read_popup(boxes: list[Box]) -> Popup:
         elif any(word in box.text for word in POPUP_CANCEL_WORDS):
             cancel_button = (round(box.x), round(box.y))
     shown = (
-        any(word in text for word in POPUP_TITLE_WORDS) or any(word in text for word in POPUP_STEAL_WORDS)
+        any(word in text for word in POPUP_TITLE_WORDS)
+        or any(word in text for word in POPUP_STEAL_WORDS)
     ) and not any(word in text for word in BARGAIN_WORDS)
     if not shown:
         return Popup(False, cancel_button=cancel_button, text=text)

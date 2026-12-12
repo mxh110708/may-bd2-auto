@@ -108,7 +108,10 @@ class Page:
         return sum(1 for card in self.cards if card.ur)
 
     def stars_line(self) -> str:
-        return " ".join(f"{card.stars}★" + ("彩" if card.rainbow and card.stars < 5 else "") for card in self.cards)
+        return " ".join(
+            f"{card.stars}★" + ("彩" if card.rainbow and card.stars < 5 else "")
+            for card in self.cards
+        )
 
     def same_cards(self, other: "Page | None") -> bool:
         """The same stars on the same places (the page stopped moving)."""
@@ -157,15 +160,24 @@ def star_bars(small: np.ndarray) -> list[tuple[float, float, float]]:
     for piece in pieces:
         if joined and piece[0] - joined[-1][2] <= gap and abs(piece[1] - joined[-1][1]) <= 4:
             last = joined[-1]
-            last[1], last[2], last[3] = min(last[1], piece[1]), max(last[2], piece[2]), max(last[3], piece[3])
+            last[1], last[2], last[3] = (
+                min(last[1], piece[1]),
+                max(last[2], piece[2]),
+                max(last[3], piece[3]),
+            )
         else:
             joined.append(list(piece))
     bars = []
     for x0, y0, x1, y1 in joined:
         width, height = (x1 - x0) / WORK_SCALE, (y1 - y0) / WORK_SCALE
-        if not (STAR_MIN_WIDTH <= width <= STAR_MAX_WIDTH and STAR_MIN_HEIGHT <= height <= STAR_MAX_HEIGHT):
+        if not (
+            STAR_MIN_WIDTH <= width <= STAR_MAX_WIDTH
+            and STAR_MIN_HEIGHT <= height <= STAR_MAX_HEIGHT
+        ):
             continue
-        bars.append(((x0 + x1) / 2 / WORK_SCALE, top / WORK_SCALE + (y0 + y1) / 2 / WORK_SCALE, width))
+        bars.append(
+            ((x0 + x1) / 2 / WORK_SCALE, top / WORK_SCALE + (y0 + y1) / 2 / WORK_SCALE, width)
+        )
     return bars
 
 
@@ -248,7 +260,11 @@ def score(art, costume_id: str, sizes: Iterable[int] | None = None, load=_detail
         lines = one if one.dtype == np.float32 else detail(one)
         for size in sizes or portrait_sizes():
             picture = load(costume_id, size)
-            if picture is None or picture.shape[0] < lines.shape[0] or picture.shape[1] < lines.shape[1]:
+            if (
+                picture is None
+                or picture.shape[0] < lines.shape[0]
+                or picture.shape[1] < lines.shape[1]
+            ):
                 continue
             best = max(best, float(template_match_response(picture, lines, zero_mean=True).max()))
     return best
@@ -270,7 +286,9 @@ class Found:
     maybe: bool = False  # close, not sure: look again / ask the player
     runner_up: str = ""
     runner_up_score: float = -1.0
-    strict: bool = True  # False: close, but not checked against every costume (another wanted one is far)
+    strict: bool = (
+        True  # False: close, but not checked against every costume (another wanted one is far)
+    )
 
 
 def find_costume(
@@ -307,7 +325,15 @@ def find_costume(
         if value > rival_score:
             rival, rival_score = other, value
     sure = best >= MATCH_MIN and best - rival_score >= MATCH_MARGIN
-    return Found(costume_id, best_card, best, sure, maybe=not sure and best >= rival_score, runner_up=rival, runner_up_score=rival_score)
+    return Found(
+        costume_id,
+        best_card,
+        best,
+        sure,
+        maybe=not sure and best >= rival_score,
+        runner_up=rival,
+        runner_up_score=rival_score,
+    )
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication, QScrollArea
 
 from src.compat import startup_speed
@@ -21,7 +22,7 @@ class TouchGuardTest(unittest.TestCase):
     def setUp(self):
         _app()
         startup_speed.install_touch_guard_skip()
-        self.addCleanup(setattr, startup_speed, "_building", True)
+        self.addCleanup(setattr, startup_speed, "_building", startup_speed._building)
 
     def test_no_app_wide_guard_while_the_window_is_built(self):
         import ok.ui.qt.util.touch_scroll as touch_scroll
@@ -40,6 +41,10 @@ class TouchGuardTest(unittest.TestCase):
         guard = getattr(area, "_touch_scroll_click_guard", None)
         self.assertIsNotNone(guard)
         QApplication.instance().removeEventFilter(guard)
+        # 在 Python 槽仍存活时销毁 Qt 父控件，避免循环引用延迟到后续用例才释放。
+        area.deleteLater()
+        QCoreApplication.sendPostedEvents(area, QEvent.DeferredDelete)
+        self.assertFalse(guard._active)
 
     def test_ok_modules_that_imported_the_name_get_it_too(self):
         import ok.ui.qt.MainWindow as main_window

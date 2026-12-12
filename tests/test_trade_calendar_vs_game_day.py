@@ -166,7 +166,10 @@ class ReportSaysTheCalendarDiffersTest(unittest.TestCase):
             kept = trader._keep_owned_at_max_rate([CalendarEntry("牛奶", "S7")])
         self.assertEqual(["牛奶"], [entry.item for entry in kept])  # selling unchanged
         self.assertEqual(
-            ["卖：出售日历与游戏价目表不一致：游戏内显示土豆汤每月11日 ↑120%，程序日历为8号，请通过「问题反馈」反馈核对"],
+            [
+                "卖：出售日历与游戏价目表不一致：游戏内显示土豆汤每月11日 "
+                "↑120%，程序日历为8号，请通过「问题反馈」反馈核对"
+            ],
             self.notes,
         )
         self.assertTrue(any("出售日历与游戏价目表不一致" in line for line in logs))
@@ -178,7 +181,8 @@ class ReportSaysTheCalendarDiffersTest(unittest.TestCase):
             kept = trader._keep_owned_at_max_rate([CalendarEntry("土豆汤", "S8")])
         self.assertEqual([], kept)
         self.assertIn(
-            "卖：出售日历与游戏价目表不一致：游戏内显示土豆汤每月11日 ↑120%，程序日历为8号，请通过「问题反馈」反馈核对",
+            "卖：出售日历与游戏价目表不一致：游戏内显示土豆汤每月11日 "
+            "↑120%，程序日历为8号，请通过「问题反馈」反馈核对",
             self.notes,
         )
 

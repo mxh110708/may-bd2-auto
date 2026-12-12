@@ -11,9 +11,9 @@ from src.tasks.map_trade.data import (
     SHOP_CARTRIDGE_PAGE_INDEX,
     SHOP_CARTRIDGE_PAGES,
     SHOP_CARTRIDGE_ROW_INDEX,
+    SHOP_CHARACTER_EVENT_IDS,
     SHOP_FAVORITE_POINTS,
     SHOP_PURCHASE_REFERENCES,
-    SHOP_CHARACTER_EVENT_IDS,
     ShopCartridgePage,
     shop_purchase_reference,
 )
@@ -22,8 +22,8 @@ from src.tasks.map_trade.models import (
     TemplateSpec,
 )
 from src.tasks.map_trade.trader_constants import (
-    SHOP_CARTRIDGE_CANDIDATE_SCORE,
     SHOP_CARTRIDGE_BARE_CATEGORY_PATTERN,
+    SHOP_CARTRIDGE_CANDIDATE_SCORE,
     SHOP_CARTRIDGE_CATEGORY_PATTERN,
     SHOP_CARTRIDGE_CATEGORY_PREFIX,
     SHOP_CARTRIDGE_CONFIRM_SCORE,
@@ -448,7 +448,10 @@ class ShopCartridgeNavigationMixin:
                 shop_ids = [
                     shop_id
                     for shop_id in SHOP_PURCHASE_REFERENCES
-                    if (shop_id[0] == prefix or (prefix == "R" and shop_id in SHOP_CHARACTER_EVENT_IDS.values()))
+                    if (
+                        shop_id[0] == prefix
+                        or (prefix == "R" and shop_id in SHOP_CHARACTER_EVENT_IDS.values())
+                    )
                     and shop_id[1:].isdigit()
                 ]
             shop_ids = [shop_id for shop_id in shop_ids if shop_id in SHOP_PURCHASE_REFERENCES]

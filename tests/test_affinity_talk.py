@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import unittest
-
-from tests.fixture_cn import fixture_text
 import unittest.mock
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -13,6 +11,7 @@ from types import SimpleNamespace
 import cv2
 
 from src.tasks.affinity import answers, plan, record, screen
+from tests.fixture_cn import fixture_text
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "affinity"
 
@@ -111,7 +110,12 @@ class ListNameMisreadTest(unittest.TestCase):
         import tempfile
 
         entries = [
-            {"character_zh_cn": "甲", "character_zh_tw": "甲", "costume_zh_cn": name, "costume_zh_tw": name}
+            {
+                "character_zh_cn": "甲",
+                "character_zh_tw": "甲",
+                "costume_zh_cn": name,
+                "costume_zh_tw": name,
+            }
             for name in ("学校1楼", "学校3楼")
         ]
         with tempfile.TemporaryDirectory() as folder:
@@ -378,7 +382,9 @@ class LockedOrderRunTest(unittest.TestCase):
 
         task._open_card = open_card
         task._talk_once = talk_once
-        task._settled_detail = lambda key, label: detail(screen.Card(key.split("/")[0], "某人", 1, (0, 0)))
+        task._settled_detail = lambda key, label: detail(
+            screen.Card(key.split("/")[0], "某人", 1, (0, 0))
+        )
         task._back_to_list = lambda: True
         task.capture_frame = lambda: None  # no 故事 badge after the talks
         task._report_keys = lambda: None
@@ -686,7 +692,11 @@ class ChoiceLayoutTest(unittest.TestCase):
         from src.tasks.AffinityTalkTask import choice_line, stacked_choices
 
         known = answers.short_answers(answers.find_costume("回归偶像", "尤里"))
-        lines = [box("冬天", 932, 472, 56, 30), box("夏天", 932, 576, 56, 30), box("Q", 1500, 300, 20, 20)]
+        lines = [
+            box("冬天", 932, 472, 56, 30),
+            box("夏天", 932, 576, 56, 30),
+            box("Q", 1500, 300, 20, 20),
+        ]
         found = stacked_choices([b for b in lines if choice_line(b, known)])
         self.assertEqual([b.name for b in found], ["冬天", "夏天"])
 
@@ -772,14 +782,18 @@ class ShortAnswerTest(unittest.TestCase):
                     prompt = question["prompt"].get(lang, "")
                     pick = answers.pick_answer([b.name for b in found], costume, "谈心 " + prompt)
                     if len(found) != len(texts) or exps[pick.index] != max(exps):
-                        misses.append(f"{entry['costume_zh_cn']} 第{question['id']}题 {lang} {texts}")
+                        misses.append(
+                            f"{entry['costume_zh_cn']} 第{question['id']}题 {lang} {texts}"
+                        )
         self.assertEqual(misses, [])
 
     def test_swapped_answers_go_by_the_question_on_screen(self):
         # 暗黑圣女 6 「有捉弄过朋友吗」 有=100; 7 「愿望真的实现了」 没有=100.
         saint = answers.find_costume("暗黑圣女", "")
         q6 = answers.pick_answer(["有。", "没有。"], saint, "店长有捉弄过朋友吗？")
-        q7 = answers.pick_answer(["没有。", "有。"], saint, "店长，你有没有过那种虔诚祈祷之后，愿望真的实现了的经历？")
+        q7 = answers.pick_answer(
+            ["没有。", "有。"], saint, "店长，你有没有过那种虔诚祈祷之后，愿望真的实现了的经历？"
+        )
         self.assertEqual((q6.index, q7.index), (0, 0))
 
     def talk(self, lines, keys_answer=True):
@@ -827,7 +841,9 @@ class ShortAnswerTest(unittest.TestCase):
         return done, task, clock["t"]
 
     def test_tyr_question_one_is_answered(self):
-        done, task, spent = self.talk([box("山莓", 935, 470, 50, 30), box("葡萄。", 925, 576, 70, 30)])
+        done, task, spent = self.talk(
+            [box("山莓", 935, 470, 50, 30), box("葡萄。", 925, 576, 70, 30)]
+        )
         self.assertTrue(done)
         self.assertEqual(task.sent, [0x31])  # 「山莓」 is the 100 answer: key 1
         self.assertLess(spent, 5)

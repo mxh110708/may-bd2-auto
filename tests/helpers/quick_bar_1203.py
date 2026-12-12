@@ -30,7 +30,9 @@ LIT_TAB = {
     "life": "life",
 }
 # Tab names as the tool reads them (real OCR of these pictures, 繁中 to 简中).
-TAB_ROW_TEXT = "最近 每周奖励 店长游戏卡带 剧情游戏卡带 角色游戏卡带 战斗玩法游戏卡带 生活玩法游戏卡带"
+TAB_ROW_TEXT = (
+    "最近 每周奖励 店长游戏卡带 剧情游戏卡带 角色游戏卡带 战斗玩法游戏卡带 生活玩法游戏卡带"
+)
 
 
 def frame(name: str, height: int = 1080) -> np.ndarray:

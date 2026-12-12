@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-
 from dataclasses import dataclass
 
 import numpy as np
@@ -597,7 +596,9 @@ SANDBOX_SKILL_STATE_TEMPLATES = (
 # The BROWN DUST logo of the loading screen comes in two sizes: the larger
 # one is 1.2x as wide (258 vs 215 px at 1080p; 4K PC 1080p clone 2026-11-05,
 # two of three live loading frames were not recognised before).
-LOADING_TEMPLATE = TemplateSpec("加载页面", "image/UI_loading_black.png", 0.70, scale_ratios=(1.0, 1.2))
+LOADING_TEMPLATE = TemplateSpec(
+    "加载页面", "image/UI_loading_black.png", 0.70, scale_ratios=(1.0, 1.2)
+)
 # 商人交互菜单：右侧对话/商店选项与左下天赋技能卡（1920×1080 参考像素，
 # 实机截图标定）。
 TRADE_MERCHANT_OPTIONS_REFERENCE_ROI = (860, 370, 210, 100)

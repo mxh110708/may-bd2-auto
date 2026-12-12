@@ -87,8 +87,19 @@ class BattleMenuTest(unittest.TestCase):
         self.assertFalse(known_popups.is_battle_menu(_boxes("点击继续")))
 
     TW_MENU = (  # Leo's 4K 2026-11-19 22:11, 繁中 client, after the word table
-        "暂停", "简易技能诠释动画", "技能诠释动画", "诠释动画个别设定", "每次参观",
-        "1天参观1次", "仅参观新技能", "关闭", "整体音量", "背景音乐音量", "离开", "重新挑战", "继续",
+        "暂停",
+        "简易技能诠释动画",
+        "技能诠释动画",
+        "诠释动画个别设定",
+        "每次参观",
+        "1天参观1次",
+        "仅参观新技能",
+        "关闭",
+        "整体音量",
+        "背景音乐音量",
+        "离开",
+        "重新挑战",
+        "继续",
     )
 
     def test_the_tw_menu_says_only_continue(self):
@@ -245,7 +256,9 @@ class NoButtonPopupsTest(unittest.TestCase):
             SimpleNamespace(name="活动还剩13天", x=720, y=450, width=300, height=52),
             SimpleNamespace(name="签到成功", x=1652, y=1048, width=232, height=68),
             SimpleNamespace(name="午夜装扮之选通行证", x=688, y=1155, width=696, height=80),
-            SimpleNamespace(name="活动期间，连续3天签到可获得奖励", x=688, y=1255, width=900, height=50),
+            SimpleNamespace(
+                name="活动期间，连续3天签到可获得奖励", x=688, y=1255, width=900, height=50
+            ),
             SimpleNamespace(name="购买后可获得额外奖励！", x=688, y=1322, width=620, height=50),
             SimpleNamespace(name="各账号可购买0/1次", x=832, y=1469, width=380, height=48),
             SimpleNamespace(name="购买JP¥1,140", x=856, y=1552, width=416, height=80),

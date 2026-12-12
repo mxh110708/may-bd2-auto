@@ -7,6 +7,7 @@ from time import monotonic
 
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
+from src.tasks.map_trade import other_skills, skill_layout
 from src.tasks.map_trade.action_icons import (
     ABSORB_ICON,
     SEARCH_ICON,
@@ -17,9 +18,6 @@ from src.tasks.map_trade.action_icons import (
 )
 from src.tasks.map_trade.collector_constants import (
     ABSORB_ACTION,
-    BATTLE_ACTIONS,
-    SUMMON_ACTION,
-    SUPPRESS_ACTION,
     ACTION_AFTER_CLICK_SECONDS,
     ACTION_FAILURE_FEEDBACK,
     ACTION_FAILURE_MARKERS,
@@ -28,24 +26,27 @@ from src.tasks.map_trade.collector_constants import (
     ACTION_FEEDBACK_SUCCESS_DELAY_SECONDS,
     ACTION_FEEDBACK_TIMEOUT,
     ACTION_ICON_DETECTION_INTERVAL,
-    ACTION_USED_RECHECK_SECONDS,
-    ACTION_USED_RECHECKS,
-    OTHER_SKILL_TOAST_RATIO,
-    DIM_WAIT_VALID_SECONDS,
     ACTION_ICON_DETECTION_SAMPLES,
     ACTION_OCR_WINDOW_INTERVAL,
     ACTION_OCR_WINDOW_SAMPLES,
     ACTION_SUCCESS_FEEDBACK,
+    ACTION_USED_RECHECK_SECONDS,
+    ACTION_USED_RECHECKS,
+    BATTLE_ACTIONS,
+    DIM_WAIT_VALID_SECONDS,
+    OTHER_SKILL_TOAST_RATIO,
     SEARCH_ACTION,
     SEARCH_COUNTDOWN_INTERVAL,
-    SEARCH_MISSED_FEEDBACK_COUNTDOWN_SECONDS,
     SEARCH_COUNTDOWN_PATTERN,
     SEARCH_COUNTDOWN_RELATIVE_ROI,
     SEARCH_COUNTDOWN_TIMEOUT,
+    SEARCH_MISSED_FEEDBACK_COUNTDOWN_SECONDS,
     SKILL_FAILURE_TEXT_LIMIT,
     SKILL_GROUP_RELATIVE_POINTS,
     SKILL_GROUP_SWITCH_SETTLE_SECONDS,
     SKILL_OCR_UPSCALE,
+    SUMMON_ACTION,
+    SUPPRESS_ACTION,
     SearchCountdownSession,
     SkillAction,
     SkillExecutionResult,
@@ -59,13 +60,11 @@ from src.tasks.map_trade.models import (
     CollectionMapRole,
     MatchResult,
 )
-from src.tasks.map_trade import other_skills, skill_layout
-from src.utils import ocr_count
+from src.utils import ocr_count, ocr_size
 from src.utils.plain_text import DIAGNOSTIC_PREFIX
-from src.utils import ocr_size
 from src.utils.press_confirm import wait_for
-from src.utils.wait_limits import STUCK_SECONDS
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import STUCK_SECONDS
 
 # Used to split a count read without its slash ("7180" -> 7/80) until the
 # HUD has shown today's limit (see ``_known_limit``).
@@ -1895,7 +1894,11 @@ class SkillExecutionMixin:
             self.progress.mark_action_clicked(card_id, map_role, action.name)
             self._note_click_point(action, detection.match.center, frame)
             feedback = self._read_action_feedback(action)
-            left = self._left_field_after_blind_press(action) if detection.reason == SLOT_REASON else ""
+            left = (
+                self._left_field_after_blind_press(action)
+                if detection.reason == SLOT_REASON
+                else ""
+            )
             if left == "battle":
                 # Nothing more is pressed on a battle screen; every press of
                 # this map is done again after the run-away (the collector's
@@ -2017,7 +2020,11 @@ class SkillExecutionMixin:
         # A press seen taken keeps its click time: Leo's 1.2 s runs press to
         # press, not from the moment it read grey (that made it ~2 s, live
         # 4K 2026-10-14).
-        if not taken and seen.state is ActionIconState.AVAILABLE and action.name not in pressed_again:
+        if (
+            not taken
+            and seen.state is ActionIconState.AVAILABLE
+            and action.name not in pressed_again
+        ):
             # Still bright: the press was dropped.  Press it again now
             # (Leo 2026-10-13 「按东西没反应一定要补按吧」), once.
             self._status(f"{action.name}状态", "按了没反应，补按一次再按下一个")
@@ -2531,7 +2538,9 @@ class SkillExecutionMixin:
         if cached is not None:
             before = cached
             self._last_count_window_stable = True
-            self._status(f"{action.name}次数窗口", f"沿用本图刚读到的稳定次数={before[0]}/{before[1]}")
+            self._status(
+                f"{action.name}次数窗口", f"沿用本图刚读到的稳定次数={before[0]}/{before[1]}"
+            )
         else:
             self._last_count_window_stable = False
             before = self._read_count_window(action, detection)

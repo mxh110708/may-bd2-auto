@@ -31,7 +31,6 @@ from src.tasks.map_trade.navigator import (
     DISCOUNT_SHOP_CLOSE_POINT,
     DISCOUNT_SHOP_CLOSE_TIMEOUT,
     MERCHANT_PROMPT_FAILURE_MESSAGE,
-    MERCHANT_PROMPT_PATTERN,
     Q_SP6_BARGAIN_CLICK_DELAY,
     Q_SP6_BARGAIN_OCR_TIMEOUT,
     Q_SP6_BARGAIN_RECHECK_DELAY,
@@ -56,8 +55,6 @@ from src.tasks.map_trade.navigator import (
     StoryBadgeDetection,
 )
 from src.tasks.map_trade.navigator_constants import (
-    SQUARE_STEP_OUT_KEYS,
-    SQUARE_STEP_OUT_SECONDS,
     AREA_MAP_BACK_TEMPLATE,
     CHAPTER_HOME_RELATIVE_ROI,
     CHAPTER_HOME_TEMPLATES,
@@ -94,8 +91,11 @@ from src.tasks.map_trade.navigator_constants import (
     MINIMAP_CENTER_REFERENCE,
     SQUARE_MAP_MERCHANT_ICON_TEMPLATE,
     SQUARE_MAP_MERCHANT_POINT,
+    SQUARE_STEP_OUT_KEYS,
+    SQUARE_STEP_OUT_SECONDS,
     TRADE_CARD_SANDBOX_HITS,
 )
+from src.tasks.map_trade.navigator_trade import MERCHANT_BACK_LOOK_SECONDS
 from src.tasks.map_trade.progress import UTC_PLUS_8
 from src.tasks.map_trade.trader import (
     Trader,
@@ -131,7 +131,6 @@ from src.tasks.map_trade.trader_constants import (
     SELL_MODE_POINT,
     SHOP_MODE_TITLE_REGION,
 )
-from src.tasks.map_trade.navigator_trade import MERCHANT_BACK_LOOK_SECONDS
 from src.tasks.map_trade.vision import Vision, normalize_text
 from src.tasks.MapTradeTask import MapTradeTask
 from src.utils.calibration import FHD_1080, reference_rect_to_relative_roi
@@ -3210,7 +3209,9 @@ class TradeMerchantNavigationTest(unittest.TestCase):
         navigator = Navigator(task, vision if vision is not None else SimpleNamespace())
         navigator.ensure_small_minimap = lambda: True
         # The story-card tests below: the square cannot be entered.
-        navigator._enter_square = lambda: NavigationResult(False, ScreenState.HOME, "测试：不进广场")
+        navigator._enter_square = lambda: NavigationResult(
+            False, ScreenState.HOME, "测试：不进广场"
+        )
         return navigator
 
     @staticmethod
@@ -3541,7 +3542,12 @@ class TradeMerchantNavigationTest(unittest.TestCase):
         from src.tasks.map_trade.navigator_trade import SQUARE_ARRIVED
 
         row = cv2.imread(
-            str(Path(__file__).resolve().parent / "fixtures" / "quick_switch" / "life_gameplay_selected_fhd.png")
+            str(
+                Path(__file__).resolve().parent
+                / "fixtures"
+                / "quick_switch"
+                / "life_gameplay_selected_fhd.png"
+            )
         )
         swapped = row.copy()
         swapped[920:1030, 80:220] = row[920:1030, 260:400]
@@ -3673,7 +3679,9 @@ class TradeMerchantNavigationTest(unittest.TestCase):
     def test_enter_trade_card_presses_again_while_the_card_page_stays(self):
         # A dropped press leaves the card page up (Leo 2026-10-31 「补点」).
         result, _now = self._timed_trade_card_entry(
-            lambda t: ScreenState.CARD_MENU if not self.trade_card_clicks[1:] else ScreenState.SANDBOX
+            lambda t: (
+                ScreenState.CARD_MENU if not self.trade_card_clicks[1:] else ScreenState.SANDBOX
+            )
         )
         self.assertTrue(result.success)
         self.assertEqual(2, len(self.trade_card_clicks))
@@ -3962,9 +3970,15 @@ class TradeMerchantNavigationTest(unittest.TestCase):
     def test_square_a_step_off_roz_steps_out_and_goes_again(self):
         # 4K clone 2026-12-07: S 0.3 s off him = refusal + F opens nothing;
         # a step of >= 0.6 s, then 立即前往, walked to him every time.
-        navigator = self._roz_square_navigator(menus=(False,), outcomes=("moving",), prompts=(True,))
+        navigator = self._roz_square_navigator(
+            menus=(False,), outcomes=("moving",), prompts=(True,)
+        )
         self.assertTrue(navigator._walk_to_merchant())
-        events = [e for e in self.events if e == "F" or e == "travel" or (isinstance(e, tuple) and e[0] == "hold")]
+        events = [
+            e
+            for e in self.events
+            if e == "F" or e == "travel" or (isinstance(e, tuple) and e[0] == "hold")
+        ]
         self.assertEqual(["travel", "F", ("hold", "s", SQUARE_STEP_OUT_SECONDS), "travel"], events)
 
     def test_square_still_in_shop_area_after_one_step_steps_out_again(self):
@@ -5168,7 +5182,7 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         def ocr_text(frame, name, **_kwargs):
             if name == "返回主页公告":
                 return "更新 抢先看 7天内不再显示 前往查看"
-            if name == "主页抽抽乐" and frame == "home":
+            if name == "主页确认" and frame == "home":
                 return "抽抽乐"
             return ""
 
@@ -5432,13 +5446,17 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         # While walking only M stays (navigator_constants); on sand C hides.
         for cap in ("箱庭按键C", "箱庭按键M", "箱庭按键Q"):
             with self.subTest(cap=cap):
-                self.assertEqual(ScreenState.SANDBOX, self._classify_with({QUICK_SWITCH_TEMPLATE.name, cap}))
+                self.assertEqual(
+                    ScreenState.SANDBOX, self._classify_with({QUICK_SWITCH_TEMPLATE.name, cap})
+                )
 
     def test_quick_switch_button_with_only_the_h_cap_is_not_the_field(self):
         # The restaurant's business screen: quick-switch button and H, no
         # other cap (3 player frames, screen library 2026-11-05).  It used to
         # be read as the field.
-        self.assertEqual(ScreenState.UNKNOWN, self._classify_with({QUICK_SWITCH_TEMPLATE.name, "箱庭按键H"}))
+        self.assertEqual(
+            ScreenState.UNKNOWN, self._classify_with({QUICK_SWITCH_TEMPLATE.name, "箱庭按键H"})
+        )
         self.assertEqual(ScreenState.UNKNOWN, self._classify_with({QUICK_SWITCH_TEMPLATE.name}))
 
     def _classify_loading(self, frame, corner_text="", ring_text=""):
@@ -5468,7 +5486,9 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         # BROWN DUST logo; it read as unknown.
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
         frame[930:1025, 1590:1730] = 255
-        self.assertEqual(ScreenState.LOADING, self._classify_loading(frame, corner_text="NOW LOADING"))
+        self.assertEqual(
+            ScreenState.LOADING, self._classify_loading(frame, corner_text="NOW LOADING")
+        )
 
     def test_the_loading_ring_percent_on_a_scene_picture_is_loading(self):
         # 镜中之战 / 餐厅 / 广场 entry: a lit scene picture, the ring bottom
@@ -5483,7 +5503,9 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         frame = np.full((1080, 1920, 3), 180, dtype=np.uint8)
         for text in ("4112%", "+112%", "+5%"):
             with self.subTest(text=text):
-                self.assertNotEqual(ScreenState.LOADING, self._classify_loading(frame, ring_text=text))
+                self.assertNotEqual(
+                    ScreenState.LOADING, self._classify_loading(frame, ring_text=text)
+                )
 
     def test_a_dark_screen_without_any_loading_sign_is_not_loading(self):
         # Dark teleport map pages, a black screen with only the resource bar.
@@ -5501,7 +5523,9 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         self.assertEqual("箱庭小地图缩放按钮", SANDBOX_MINIMAP_TEMPLATE_NAME)
 
     def test_a_dimmed_top_bar_marks_the_page_as_covered(self):
-        navigator = Navigator(SimpleNamespace(config={}, info_set=lambda *_args: None), SimpleNamespace())
+        navigator = Navigator(
+            SimpleNamespace(config={}, info_set=lambda *_args: None), SimpleNamespace()
+        )
         page = np.full((1080, 1920, 3), 30, dtype=np.uint8)
         page[10:50, 40:400] = 220  # white back button and title
         covered = page.copy()
@@ -5513,15 +5537,27 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
 
     def test_story_card_word_alone_is_not_the_card_menu(self):
         # The trade shop lists 剧情游戏卡1..10 down its left side.
-        self.assertFalse(Navigator._card_menu_text("购买 洛兹 剧情游戏卡9 铁假面 剧情游戏卡10 初始化"))
+        self.assertFalse(
+            Navigator._card_menu_text("购买 洛兹 剧情游戏卡9 铁假面 剧情游戏卡10 初始化")
+        )
         self.assertTrue(Navigator._card_menu_text("最近 店长游戏卡 剧情游戏卡 角色"))
         self.assertTrue(Navigator._card_menu_text("游戏卡珍藏集"))
 
     def test_quick_bar_since_1203_is_the_card_menu_on_both_clients(self):
         # Tab row read live 12-03 (简中 解放版 4K and 繁中 2K, 1080p boxes).
         tabs = {
-            False: (("最近", 92, 52), ("每周奖励", 280, 88), ("店长游戏卡", 478, 106), ("剧情游戏卡", 684, 108)),
-            True: (("最近", 92, 52), ("每周奖励", 276, 94), ("店长游戏卡带", 470, 122), ("故事游戏卡带", 674, 130)),
+            False: (
+                ("最近", 92, 52),
+                ("每周奖励", 280, 88),
+                ("店长游戏卡", 478, 106),
+                ("剧情游戏卡", 684, 108),
+            ),
+            True: (
+                ("最近", 92, 52),
+                ("每周奖励", 276, 94),
+                ("店长游戏卡带", 470, 122),
+                ("故事游戏卡带", 674, 130),
+            ),
         }
         x, _y, width, _h = CLASSIFY_CARD_MENU_CATEGORY_REFERENCE_ROI
         for traditional, row in tabs.items():
@@ -5942,7 +5978,10 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
                 self.assertTrue(result.success)
                 self.assertEqual(
                     [
-                        ("close", {"timeout": 45.0}),  # a saved 45 s stays: loading (Leo 2026-10-15)
+                        (
+                            "close",
+                            {"timeout": 45.0},
+                        ),  # a saved 45 s stays: loading (Leo 2026-10-15)
                         ("click", *CHAPTER_HOME_POINT, 0.0),
                         (
                             "home",
@@ -6022,7 +6061,10 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         self.assertTrue(result.success)
         self.assertEqual(
             [
-                ({ScreenState.HOME, ScreenState.SANDBOX}, 45.0),  # loading: saved 45 s stays (Leo 2026-10-15)
+                (
+                    {ScreenState.HOME, ScreenState.SANDBOX},
+                    45.0,
+                ),  # loading: saved 45 s stays (Leo 2026-10-15)
                 (*CHAPTER_HOME_POINT, 0.0),
                 (
                     "wait_home",

@@ -143,7 +143,9 @@ class SkillPracticePage(Page):
         # Card 1: Field skills (Ch1 <-> Ch2 safe zone batching)
         field_card = Card(self.vision_panel)
         field_layout = vbox(field_card, (18, 16, 18, 16), 10)
-        field_layout.addWidget(Text("野外天赋技能（第 1、2 章安全区切图同图批放）", "h2", field_card))
+        field_layout.addWidget(
+            Text("野外天赋技能（第 1、2 章安全区切图同图批放）", "h2", field_card)
+        )
         field_layout.addWidget(
             Text(
                 "勾选多项野外技能时，会在同一张安全区地图内依次施放后再切图重置，减少切图次数。",
@@ -206,7 +208,8 @@ class SkillPracticePage(Page):
         notice_layout = vbox(notice, (14, 12, 14, 12), 6)
         notice_layout.addWidget(
             Text(
-                "使用前提：请提前解锁剧情第 1、2 章，并将待练野外技能放入右下角快捷技能栏（第 1–3 组任意格）。",
+                "使用前提：请提前解锁剧情第 1、2 章，"
+                "并将待练野外技能放入右下角快捷技能栏（第 1–3 组任意格）。",
                 "body",
                 notice,
                 wrap=True,
@@ -274,7 +277,9 @@ class SkillPracticePage(Page):
             for spec in PRACTICE_SKILLS:
                 count = clamp_count(config.get(spec.config_key, 0))
                 self._steppers[spec.key].setValue(count)
-                self._skill_toggles[spec.key].set_checked_quietly(config.get(spec.enable_key) is True)
+                self._skill_toggles[spec.key].set_checked_quietly(
+                    config.get(spec.enable_key) is True
+                )
             interval = clamp_interval(config.get(SKILL_INTERVAL_KEY, SKILL_INTERVAL_DEFAULT))
             closest = min(INTERVAL_CHOICES, key=lambda item: abs(float(item) - interval))
             self.interval_switch.set_value(closest)
@@ -351,7 +356,9 @@ class SkillPracticePage(Page):
 
     def _update_summary(self) -> None:
         if self.mode_switch.value() == MAX_LEVEL_MODE:
-            skills = "、".join(t(PRACTICE_SKILLS_BY_KEY[key].label) for key in self._selected_skills())
+            skills = "、".join(
+                t(PRACTICE_SKILLS_BY_KEY[key].label) for key in self._selected_skills()
+            )
             self.summary_text.set_text(
                 tf("本次练习技能：{skills}", skills=skills) if skills else "请勾选要练习的技能。"
             )
@@ -438,7 +445,10 @@ class SkillPracticePage(Page):
         self.start_button.setEnabled(not running and has_selection and actions.can_start())
         self.clone_button.setVisible(clone_flow.available() and not running)
         self.clone_button.setEnabled(
-            task is not None and has_selection and actions.can_start() and not clone_flow.busy_in_clone()
+            task is not None
+            and has_selection
+            and actions.can_start()
+            and not clone_flow.busy_in_clone()
         )
         self.stop_button.setEnabled(running)
         self.reset_button.setEnabled(not running)

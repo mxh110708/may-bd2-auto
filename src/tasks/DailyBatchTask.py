@@ -25,7 +25,12 @@ from src.tasks.MapTradeTask import MapTradeTask
 from src.tasks.PVPTask import PVPTask
 from src.tasks.QuickHuntTask import QuickHuntTask
 from src.tasks.RedemptionTowerTask import RedemptionTowerTask
-from src.tasks.RewardClaimTasks import MailRewardTask, MissionRewardTask, PassRewardTask, VoteRewardTask
+from src.tasks.RewardClaimTasks import (
+    MailRewardTask,
+    MissionRewardTask,
+    PassRewardTask,
+    VoteRewardTask,
+)
 from src.tasks.run_history import day_start_ts
 from src.tasks.steal import with_map_run
 from src.tasks.StealTask import StealTask
@@ -139,7 +144,9 @@ def failure_note(task) -> str:
         if text.startswith(prefix):
             text = text[len(prefix):]
     text = text.strip()
-    if text in {"", "失败", "结束", "完成", "中止", "启动"} or failure_reason.started_only(text, name):
+    if text in {"", "失败", "结束", "完成", "中止", "启动"} or failure_reason.started_only(
+        text, name
+    ):
         # 状态 still says only that it started (a stuck watch ended the run,
         # player v0.3.23 2026-11-17 「启动活动每日战斗，已回主页」): the reason
         # the run noted is what the summary needs.
@@ -1434,7 +1441,8 @@ class ChildBatchTask(BaseTask):
         if self._others_in_line("自动关机"):
             return
         self._shutdown_now(
-            f"{self.batch_label}已完成，有几项失败，{SHUTDOWN_COUNTDOWN_SECONDS} 秒后已按设置自动关机。"
+            f"{self.batch_label}已完成，有几项失败，"
+            f"{SHUTDOWN_COUNTDOWN_SECONDS} 秒后已按设置自动关机。"
         )
 
     def _shutdown_now(self, status: str) -> None:

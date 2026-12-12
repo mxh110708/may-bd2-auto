@@ -15,7 +15,9 @@ from src.ui.shell import data
 TAIWAN_0116 = 1791220560.0
 
 
-@unittest.skipUnless(hasattr(time, "tzset"), "switching time zones needs time.tzset (not on Windows)")
+@unittest.skipUnless(
+    hasattr(time, "tzset"), "switching time zones needs time.tzset (not on Windows)"
+)
 class PlayerClockTest(unittest.TestCase):
     def setUp(self):
         self._tz = os.environ.get("TZ")

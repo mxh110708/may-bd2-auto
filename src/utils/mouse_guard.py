@@ -117,7 +117,9 @@ def tool_pressing(on: bool) -> None:
             _tool_busy += 1
         else:
             _tool_busy = max(0, _tool_busy - 1)
-            _tool_until = time.monotonic() + TOOL_ECHO_SECONDS  # 自己等：不是等待，只记下光标回声到何时为止
+            _tool_until = (  # 自己等：记录鼠标回声截止时间
+                time.monotonic() + TOOL_ECHO_SECONDS
+            )
 
 
 def mouse_quiet(button_held: bool = False, now: float | None = None) -> bool:

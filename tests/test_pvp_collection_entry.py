@@ -253,7 +253,9 @@ class KeycapTest(unittest.TestCase):
         self.assertEqual({HOME_KEYCAP_P_TEMPLATE.name}, {spec.name for spec in task.seen})
 
     def test_a_gap_starts_the_count_again(self):
-        self.assertFalse(PVPTask._home_machine_keycaps_steady(self._task([True, False, True, False])))
+        self.assertFalse(
+            PVPTask._home_machine_keycaps_steady(self._task([True, False, True, False]))
+        )
         self.assertTrue(PVPTask._home_machine_keycaps_steady(self._task([True, False, True, True])))
 
     def test_the_key_cap_template_ships(self):

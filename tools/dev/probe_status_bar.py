@@ -56,7 +56,11 @@ def grab(rect):
 
 bar = g.StatusBar()
 ok = bar.prepare()
-bar.set_status(g.Status(g.RUN, "每日跑图 · 第 13 章", "战斗区域 2：压制", "12:48", "第 14 / 16 项", 13 / 16, "map"))
+bar.set_status(
+    g.Status(
+        g.RUN, "每日跑图 · 第 13 章", "战斗区域 2：压制", "12:48", "第 14 / 16 项", 13 / 16, "map"
+    )
+)
 bar.place(area, g.font_px(area))
 hwnd = int(bar.winId())
 bar_rect = win32gui.GetWindowRect(hwnd)  # before show: where it will be
@@ -67,9 +71,9 @@ for _ in range(20):
     time.sleep(0.05)
 bar_rect = win32gui.GetWindowRect(hwnd)
 with_bar = grab(bar_rect)
-ImageGrab.grab(bbox=(native.x(), native.y(), native.right() + 1, native.bottom() + 1), all_screens=True).save(
-    f"{out}/screen-with-bar.png"
-)
+ImageGrab.grab(
+    bbox=(native.x(), native.y(), native.right() + 1, native.bottom() + 1), all_screens=True
+).save(f"{out}/screen-with-bar.png")
 middle = ((bar_rect[0] + bar_rect[2]) // 2, (bar_rect[1] + bar_rect[3]) // 2)
 under = win32gui.WindowFromPoint(middle)
 affinity = ctypes.c_uint(0)
@@ -84,8 +88,11 @@ look = QImage(f"{out}/screen-with-bar.png")
 painter = QPainter(look)
 ratio = (native.width() / area.width()) if area.width() else 1
 painter.drawPixmap(
-    round(bar_rect[0] - native.x()), round(bar_rect[1] - native.y()),
-    picture.scaled(round(picture.width() * ratio), round(picture.height() * ratio)) if ratio != 1 else picture,
+    round(bar_rect[0] - native.x()),
+    round(bar_rect[1] - native.y()),
+    picture.scaled(round(picture.width() * ratio), round(picture.height() * ratio))
+    if ratio != 1
+    else picture,
 )
 painter.end()
 look.save(f"{out}/look.png")
@@ -103,7 +110,9 @@ result = {
     "under_bar_root_is_game": win32gui.GetAncestor(under, 2) == game,
     "window_at_is_game": win32gui.GetAncestor(game_status_bar.window_at(middle), 2) == game,
     "foreground_unchanged": front_before == front_after,
-    "screenshot_diff_mean": float(np.abs(with_bar - before).mean()) if with_bar.shape == before.shape else None,
+    "screenshot_diff_mean": float(np.abs(with_bar - before).mean())
+    if with_bar.shape == before.shape
+    else None,
 }
 with open(f"{out}/probe.json", "w", encoding="utf-8") as file:
     json.dump(result, file, ensure_ascii=False, indent=1)

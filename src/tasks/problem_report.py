@@ -372,7 +372,9 @@ def _readings(current: dict, task_name: str, until: float) -> list[dict]:
     return found[-READ_LINES:]
 
 
-def last_check(task, within: float = READ_WINDOW, now: float | None = None) -> tuple[str, str] | None:
+def last_check(
+    task, within: float = READ_WINDOW, now: float | None = None
+) -> tuple[str, str] | None:
     """(check, what it read) of the last check this task made on this thread.
 
     Where a run really stopped (Leo 2026-11-09 「报告要写出真正卡在哪」): a
@@ -859,7 +861,12 @@ def record_external_run(
     ]
     clean_logs = [(at, level, plain(_clean(text))) for at, level, text in whole]
     log_rows = [
-        {"at": item["at"], "level": item["level"], "text": item["text"][:NOTE_CHARS], "count": item["count"]}
+        {
+            "at": item["at"],
+            "level": item["level"],
+            "text": item["text"][:NOTE_CHARS],
+            "count": item["count"],
+        }
         for item in fold([line for line in clean_logs if line[2]])[-PROBLEM_LOG_LINES:]
     ]
     problem = None
@@ -1146,7 +1153,9 @@ def active_log_id() -> str:
 def log_control(task, action: str) -> None:
     current = _current
     if current and current.get("run_id") and _task_name(task) == current["label"]:
-        unified_log.emit(action, source=current["label"], category="vision", run_id=current["run_id"])
+        unified_log.emit(
+            action, source=current["label"], category="vision", run_id=current["run_id"]
+        )
 
 
 def begin(task) -> None:
@@ -1353,7 +1362,13 @@ def _end(task, current: dict, ended: str | None, error: str, ok: bool) -> dict:
     result = ENDED_TEXT.get(ended, "运行结束")
     if error:
         result += "：" + plain(scrub(error))[:NOTE_CHARS]
-    level = logging.ERROR if ended == ERROR else logging.WARNING if ended in (FAILED, ABORTED, SETUP) else logging.INFO
+    level = (
+        logging.ERROR
+        if ended == ERROR
+        else logging.WARNING
+        if ended in (FAILED, ABORTED, SETUP)
+        else logging.INFO
+    )
     unified_log.emit(result, source=current["label"], category="vision", level=level,
                      run_id=current.get("run_id", ""), at=now)
     if ended in PROBLEM_ENDS and record["problem"] is None:

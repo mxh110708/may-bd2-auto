@@ -22,8 +22,8 @@ import random
 import time
 from pathlib import Path
 
-from src.utils.stop_exc import reraise_if_stopping
 from src.compat.safe_json import write_text_atomic
+from src.utils.stop_exc import reraise_if_stopping
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_FILE = ROOT / "configs" / "click_jitter.json"

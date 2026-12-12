@@ -315,8 +315,8 @@ class CountUpUnderAnotherToastTest(unittest.TestCase):
     def test_absorb_count_up_by_one_is_success_with_the_search_toast_showing(self):
         # Live 4K 2026-11-09: 吸收 6/21 -> 7/21, the toast area still showing
         # 探查's line, the icon not read after the press.
-        from src.tasks.map_trade.collector_constants import ABSORB_ACTION, SkillFeedbackObservation
         from src.tasks.map_trade.action_icons import ActionIconDetection
+        from src.tasks.map_trade.collector_constants import ABSORB_ACTION, SkillFeedbackObservation
         from src.utils.vision_models import MatchResult
 
         game = _Game({"吸收": AVAILABLE}, {"吸收": [(7, 21)]}, {})

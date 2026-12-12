@@ -16,11 +16,16 @@ import numpy as np
 from src.tasks import TalosTask as talos_module
 from src.tasks import recovery
 from src.tasks.map_trade.models import ScreenState
+from src.tasks.talos import stages
 from src.tasks.TalosTask import NO_LIST, PAUSE_POINT, PAUSE_PRESSES, TalosTask
 from tests.helpers.recognition_fixtures import load_fhd_bgr
-from src.tasks.talos import stages
-from tests.test_talos_task import bare_task, needs_ocr, real_reference_boxes
-from tests.test_talos_task import setUpModule, tearDownModule  # noqa: F401  nine stages
+from tests.test_talos_task import (  # noqa: F401  nine stages
+    bare_task,
+    needs_ocr,
+    real_reference_boxes,
+    setUpModule,
+    tearDownModule,
+)
 
 
 def run_task_with(play):
@@ -44,9 +49,13 @@ def run_task_with(play):
             mock.patch.object(TalosTask, "_other_period", lambda self, progress: ""),
             mock.patch.object(TalosTask, "_play_stage", play_stage),
             mock.patch.object(TalosTask, "_claim_missions", lambda self: self.fail_claim()),
-            mock.patch.object(TalosTask, "_leave_to_home", lambda self, *a: task.lines.append("home")),
+            mock.patch.object(
+                TalosTask, "_leave_to_home", lambda self, *a: task.lines.append("home")
+            ),
         ):
-            task.fail_claim = lambda: (_ for _ in ()).throw(AssertionError("no claim after a lost list"))
+            task.fail_claim = lambda: (_ for _ in ()).throw(
+                AssertionError("no claim after a lost list")
+            )
             result = task.run_claim()
         kept = stages.Progress.load(path, stages.edition()).cleared
     return task, result, played, kept
@@ -83,11 +92,13 @@ class PausePressedAgainTest(unittest.TestCase):
         return task, task._leave_by_pause(), presses
 
     def test_pause_not_taken_at_once_is_pressed_again(self):
-        # before: one ‖, no menu → 「按了右上角暂停，没出现暂停画面」, gave up
+        # before: one ‖, no menu → 「按了右上角暂停，未出现暂停画面」, gave up
         task, left, presses = self.leave(menu_after=2)
         self.assertTrue(left)
         self.assertEqual([PAUSE_POINT, PAUSE_POINT, "离开", "确认"], presses)
-        self.assertIn(f"{talos_module.LABEL}：按了右上角暂停，没出现暂停画面（第 1 次）", task.lines)
+        self.assertIn(
+            f"{talos_module.LABEL}：按了右上角暂停，未出现暂停画面（第 1 次）", task.lines
+        )
 
     def test_pause_presses_are_capped(self):
         _, left, presses = self.leave(menu_after=None)
@@ -129,7 +140,9 @@ class OwnFightSeenTest(unittest.TestCase):
 
     @needs_ocr
     def test_the_leave_question_is_a_fight(self):
-        self.assertEqual("left", self.task_on("leave_confirm_tw_4k_720p_as_1080.jpg").leave_own_fight())
+        self.assertEqual(
+            "left", self.task_on("leave_confirm_tw_4k_720p_as_1080.jpg").leave_own_fight()
+        )
 
     def test_the_planning_screen_is_a_fight(self):
         task = bare_task()
@@ -197,10 +210,14 @@ class RecoveryLeavesTheFightFirstTest(unittest.TestCase):
         )
         with (
             mock.patch.object(recovery, "Navigator", FakeNavigator),
-            mock.patch.object(recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])),
+            mock.patch.object(
+                recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])
+            ),
             mock.patch.object(recovery, "_handle_dialog", dialog),
             mock.patch.object(recovery, "_keep_failure_picture", lambda *_a: None),
-            mock.patch.object(recovery, "_press_top_right_home", lambda *a, **k: pressed.append("house")),
+            mock.patch.object(
+                recovery, "_press_top_right_home", lambda *a, **k: pressed.append("house")
+            ),
             mock.patch.object(recovery, "channel_button_at_back", lambda *_a: False),
             mock.patch.object(recovery, "monotonic", iter(range(0, 100000)).__next__),
         ):

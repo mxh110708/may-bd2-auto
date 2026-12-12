@@ -10,6 +10,7 @@ from src.tasks.BaseBD2Task import (
     QUICK_SWITCH_HOME_LOOK_SECONDS,
     RECENT_CARTRIDGE_BUSY,
 )
+from src.tasks.map_trade.home_house import find_house
 from src.tasks.map_trade.models import (
     MAP_TRADE_REFERENCE,
     MERCHANT_CARD_ID,
@@ -58,9 +59,6 @@ from src.tasks.map_trade.navigator_constants import (
     MERCHANT_TALK_KEY,
     MERCHANT_TRAVEL_DIALOG_KEYWORDS,
     MERCHANT_TRAVEL_DIALOG_OCR_ROI,
-    SQUARE_STEP_OUT_KEYS,
-    SQUARE_STEP_OUT_SECONDS,
-    SQUARE_TALK_MENU_SECONDS,
     MINIMAP_CENTER_REFERENCE,
     PLAIN_SHOP_OPTION_TIMEOUT,
     Q_SP6_BARGAIN_CLICK_DELAY,
@@ -80,6 +78,9 @@ from src.tasks.map_trade.navigator_constants import (
     SHOP_ENTRY_RECLICK_HITS,
     SQUARE_MAP_MERCHANT_ICON_TEMPLATE,
     SQUARE_MAP_MERCHANT_POINT,
+    SQUARE_STEP_OUT_KEYS,
+    SQUARE_STEP_OUT_SECONDS,
+    SQUARE_TALK_MENU_SECONDS,
     TRADE_CARD_SANDBOX_HITS,
     TRADE_MERCHANT_OPTIONS_REGION,
     TRADE_MERCHANT_TALENTS_REGION,
@@ -96,7 +97,6 @@ from src.tasks.map_trade.trader_constants import (
     SALE_OCR_INTERVAL,
     SALE_OWNED_PATTERN,
 )
-from src.tasks.map_trade.home_house import find_house
 from src.tasks.map_trade.vision import normalize_text
 from src.utils.cartridge_quick_switch import FIXED_CARTRIDGE_SLOT_PRE_CLICK_DELAY_SECONDS
 from src.utils.fantasia_square import (
@@ -105,12 +105,19 @@ from src.utils.fantasia_square import (
     square_shown,
 )
 from src.utils.field_followers import dismiss_once_per_run
+from src.utils.frozen_screen import FrozenScreen
 from src.utils.press_confirm import wait_for
 from src.utils.press_next import Next, per_frame, press_next
-from src.utils.frozen_screen import FrozenScreen
 from src.utils.screen_unchanged import screen_changed, small_screen
-from src.utils.wait_limits import STUCK_SECONDS, HeldFor, is_loading_dark, ProgressWait, StillTimer, scene_at_press
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import (
+    STUCK_SECONDS,
+    HeldFor,
+    ProgressWait,
+    StillTimer,
+    is_loading_dark,
+    scene_at_press,
+)
 
 # After closing a shop with no discount-close dialog, how long the merchant
 # menu (or the field) is looked for.
@@ -131,7 +138,9 @@ BARGAIN_PAID_MESSAGE = "砍价弹窗提到付费货币，为了不花钱没有�
 BARGAIN_PILLS_MESSAGE = "砍价所需天赋特效药不足，已停止练习"
 BARGAIN_PURCHASE_HINTS = ("是否购买", "购买天赋")
 BARGAIN_SHORTAGE_HINTS = ("不足", "特效药不够", "道具不够", "材料不够")
-NO_BARGAIN_TALENT_MESSAGE = "未检测到砍价入口，请确认已获得角色「席比雅」。本次跳过砍价，不按原价购买。"
+NO_BARGAIN_TALENT_MESSAGE = (
+    "未检测到砍价入口，请确认已获得角色「席比雅」。本次跳过砍价，不按原价购买。"
+)
 NO_BARGAIN_MENU_READS = 3
 # 循环砍价 trains the skill up to 传说 (Leo 2026-10-11: the best buying
 # discount comes at 传说); once the 砍价 card reads 传说 it stops pressing.
@@ -216,7 +225,9 @@ class TradeNavigationMixin:
         # does not wait for that dialog.
         self.shop_bargained = bargain
         if not bargain:
-            if not self._click_plain_shop_option():  # 不用确认：下面等商店页时 reclick_plain_option 会再点
+            if (
+                not self._click_plain_shop_option()  # 不用确认：后续复查商店
+            ):
                 return NavigationResult(False, self.classify(), "商人菜单未找到「商店」选项")
             if not self._wait_for_bargain_shop_confirmation(reclick_plain_option=True):
                 return NavigationResult(False, self.classify(), "进入商店后未通过OCR确认商店页面")
@@ -226,7 +237,11 @@ class TradeNavigationMixin:
         )
 
     def bargain_in_menu(
-        self, *, refuse_paid: bool = False, stop_at_legend: bool = False, guard_practice: bool = False,
+        self,
+        *,
+        refuse_paid: bool = False,
+        stop_at_legend: bool = False,
+        guard_practice: bool = False,
     ) -> NavigationResult:
         """From the open merchant menu: press 砍价, confirm, reach the discount shop."""
 
@@ -259,7 +274,9 @@ class TradeNavigationMixin:
         )
         if not confirmed:
             if self.bargain_practice_block:
-                return NavigationResult(False, ScreenState.MERCHANT_DIALOG, self.bargain_practice_block)
+                return NavigationResult(
+                    False, ScreenState.MERCHANT_DIALOG, self.bargain_practice_block
+                )
             if getattr(self, "bargain_popup_stayed", False):
                 return NavigationResult(False, self.classify(), BARGAIN_POPUP_STAYED_MESSAGE)
             return NavigationResult(
@@ -329,7 +346,7 @@ class TradeNavigationMixin:
         log_timeout: bool,
         interval: float = 0.5,
     ) -> bool:
-        if not self._click_merchant_interaction(  # 不用确认：读不到改按 F，_confirm_merchant_menu 菜单没开会补点
+        if not self._click_merchant_interaction(  # 不用确认：菜单未打开会补点
             timeout,
             after_sleep=0.0,
             interval=interval,
@@ -349,10 +366,14 @@ class TradeNavigationMixin:
                 # that never came and failed 买 again.  No menu: the flag is
                 # dropped and the caller walks to him (go_to_trade_merchant).
                 if self._talk_key_reaches_roz("未识别到商人名字，上次通过 F 键打开过菜单"):
-                    self._status("商店进入", f"未识别到商人互动按钮，已按 {MERCHANT_TALK_KEY} 打开菜单")
+                    self._status(
+                        "商店进入", f"未识别到商人互动按钮，已按 {MERCHANT_TALK_KEY} 打开菜单"
+                    )
                     return True
                 self._merchant_prompt_unread = False
-                self.task.log_info(f"跑商：按 {MERCHANT_TALK_KEY} 后未打开商人菜单，重新导航至商人。")
+                self.task.log_info(
+                    f"跑商：按 {MERCHANT_TALK_KEY} 后未打开商人菜单，重新导航至商人。"
+                )
             if log_timeout:
                 self.task.log_warning(f"跑商：{MERCHANT_PROMPT_FAILURE_MESSAGE}。")
             return False
@@ -473,8 +494,11 @@ class TradeNavigationMixin:
             self.task.sleep(MERCHANT_MENU_RECHECK_SECONDS)
             if bare_reads:
                 continue
-            if presses < MERCHANT_MENU_REPRESSES and self._click_merchant_interaction(  # 不用确认：这就是补点
-                0.0, after_sleep=0.0
+            if (
+                presses < MERCHANT_MENU_REPRESSES
+                and self._click_merchant_interaction(  # 不用确认：这就是补点
+                    0.0, after_sleep=0.0
+                )
             ):
                 presses += 1
                 self._status("商店进入", f"菜单未打开，第{presses}次补点商人互动按钮")
@@ -810,7 +834,9 @@ class TradeNavigationMixin:
             )
         badge_frame, badge = confirmed
         def press_badge() -> None:
-            self.vision.click_client(badge.best.result.center, badge_frame.shape, after_sleep=1.0)  # 不用确认：下面等地图，还在卡带页补点
+            self.vision.click_client(
+                badge.best.result.center, badge_frame.shape, after_sleep=1.0
+            )  # 不用确认：下面等地图，还在卡带页补点
 
         press_badge()  # 不用确认：还在卡带页会补点一次
         # Loading does not count as stuck (Leo 2026-10-15 「我说的10秒是卡死
@@ -871,7 +897,9 @@ class TradeNavigationMixin:
                 self.task.log_warning("跑商：小地图导航按钮和地图商人图标都没找到，无法前往商店。")
                 return False
             outcome = "walked"
-        elif not self._click_merchant_nav_destination():  # 不用确认：前往后没到商人旁改点地图商人图标、按 F
+        elif (
+            not self._click_merchant_nav_destination()  # 不用确认：改用地图
+        ):
             # 商店 unread in the ≡ list (Leo 2026-10-20 「读不到也要有备案」).
             self._status("导航状态", "导航菜单读不到商店，改点地图商人图标")
             if not self._walk_via_area_map():
@@ -941,15 +969,22 @@ class TradeNavigationMixin:
         ):
             return True
         for key in SQUARE_STEP_OUT_KEYS:
-            self._status("导航状态", f"按 F 后未打开洛兹的菜单，先按 {key.upper()} 离开商店区域再重试")
+            self._status(
+                "导航状态", f"按 F 后未打开洛兹的菜单，先按 {key.upper()} 离开商店区域再重试"
+            )
             self.task.log_info(
                 f"跑商：按 F 后未打开洛兹的菜单，当前位置可能超出互动范围。"
                 f"按住 {key.upper()} {SQUARE_STEP_OUT_SECONDS:g} 秒离开商店区域，再重新导航。"
             )
             hold_key = getattr(self.task, "hold_key", None)
-            if not callable(hold_key) or not hold_key(key, SQUARE_STEP_OUT_SECONDS, after_sleep=0.5):
+            if not callable(hold_key) or not hold_key(
+                key, SQUARE_STEP_OUT_SECONDS, after_sleep=0.5
+            ):
                 break
-            if not self._open_minimap_nav_menu() or not self._click_merchant_nav_destination():  # 不用确认：下面看前往的结果
+            if (
+                not self._open_minimap_nav_menu()
+                or not self._click_merchant_nav_destination()  # 不用确认：下方确认前往
+            ):
                 break
             outcome = self._confirm_travel()
             if outcome == "stuck":
@@ -998,7 +1033,9 @@ class TradeNavigationMixin:
         key F below decides instead."""
 
         self._status("导航状态", "地图上没有商人图标，在原地找他的名字或按 F")
-        self.task.log_info("跑商：已在商店区域但地图上没找到商人图标，在原地认商人或按 F 和他说话。")
+        self.task.log_info(
+            "跑商：已在商店区域但地图上没找到商人图标，在原地认商人或按 F 和他说话。"
+        )
 
     def _in_square_now(self) -> bool:
         return square_shown(
@@ -1379,8 +1416,12 @@ class TradeNavigationMixin:
             if house is not None and house.cue == "H":
                 # The see-through house unread (things walking behind it);
                 # its solid 「H」 badge reads (#518 4K live test 2026-11-09).
-                self._status("箱庭主页按钮", f"认到 H 字，center=({house.center[0]},{house.center[1]})")
-                self.vision.click_client(house.center, frame.shape, after_sleep=after_sleep)  # 不用确认：调用处等主页
+                self._status(
+                    "箱庭主页按钮", f"认到 H 字，center=({house.center[0]},{house.center[1]})"
+                )
+                self.vision.click_client(
+                    house.center, frame.shape, after_sleep=after_sleep
+                )  # 不用确认：调用处等主页
                 return
             for spec in CHAPTER_HOME_TEMPLATES:
                 result = self.vision.match(frame, spec)
@@ -1540,7 +1581,9 @@ class TradeNavigationMixin:
             if state == ScreenState.MERCHANT_DIALOG:
                 # The merchant's 对话/商店 menu closes with the shop's
                 # top-left control, back to the field.
-                self._click_shop_close_control(after_sleep=0.8)  # 不用确认：回主页会跑多轮，没离开下一轮再按
+                self._click_shop_close_control(
+                    after_sleep=0.8
+                )  # 不用确认：回主页会跑多轮，没离开下一轮再按
             else:
                 # Confirmed cooking page: its back arrow goes from the detail
                 # to the list, and from the list to the field.
@@ -1627,7 +1670,9 @@ class TradeNavigationMixin:
 
         if not self._close_sale_dialog_before_return():
             return NavigationResult(False, ScreenState.SHOP, "返回前未确认出售弹窗已关闭")
-        if self._press_shop_back(self._shop_close_answered, self._back_at_merchant_after_close):  # 不用确认：_press_shop_back 自己补按、再按 Esc
+        if self._press_shop_back(
+            self._shop_close_answered, self._back_at_merchant_after_close
+        ):  # 不用确认：_press_shop_back 自己补按、再按 Esc
             self._click_shop_close_control(after_sleep=0.8)
             return NavigationResult(True, ScreenState.SANDBOX, "已关闭商店")
         return NavigationResult(
@@ -1658,7 +1703,9 @@ class TradeNavigationMixin:
                 if self._discount_close_dialog_shown():
                     # The earlier press opened it late: answer it, never
                     # press beside it (a click outside could cancel it).
-                    self.task.operate_click(*DISCOUNT_SHOP_CLOSE_POINT, after_sleep=0.8)  # 不用确认：下一行看去了哪
+                    self.task.operate_click(
+                        *DISCOUNT_SHOP_CLOSE_POINT, after_sleep=0.8
+                    )  # 不用确认：下一行看去了哪
                     # Answered and nothing came: press no more here.
                     return bool(arrived())
                 if self.classify_trade() != ScreenState.SHOP:
@@ -1753,7 +1800,9 @@ class TradeNavigationMixin:
                 relative_roi=DISCOUNT_SHOP_CLOSE_DIALOG_REGION,
                 quiet=True,
             ):
-                self.task.operate_click(*DISCOUNT_SHOP_CLOSE_POINT, after_sleep=0.8)  # 不用确认：下一行读商人菜单
+                self.task.operate_click(
+                    *DISCOUNT_SHOP_CLOSE_POINT, after_sleep=0.8
+                )  # 不用确认：下一行读商人菜单
                 # None: the shop was answered closed, so no back again.
                 return True if self._menu_bargain_readable() else None
             # No dialog: a short look, the shop page may still be there (a
@@ -1762,7 +1811,9 @@ class TradeNavigationMixin:
 
         # The same back press as leaving the shop: pressed once more, then
         # Esc, while the shop page stays (循环砍价 gave up after one).
-        if self._press_shop_back(answered, self._menu_bargain_readable):  # 不用确认：_press_shop_back 自己补按、再按 Esc
+        if self._press_shop_back(
+            answered, self._menu_bargain_readable
+        ):  # 不用确认：_press_shop_back 自己补按、再按 Esc
             return NavigationResult(True, ScreenState.MERCHANT_DIALOG, "已回到商人菜单")
         return NavigationResult(
             False, self.classify(), "点击返回后没回到商人菜单（砍价），也没看到折扣商店关闭确认"
@@ -1779,7 +1830,9 @@ class TradeNavigationMixin:
         """
 
         if self._discount_close_dialog_shown():
-            self.task.operate_click(*DISCOUNT_SHOP_CLOSE_POINT, after_sleep=0.8)  # 不用确认：下面读商人菜单
+            self.task.operate_click(
+                *DISCOUNT_SHOP_CLOSE_POINT, after_sleep=0.8
+            )  # 不用确认：下面读商人菜单
             if self._menu_bargain_readable(MERCHANT_BACK_LOOK_SECONDS):
                 return True
         if self.classify_trade() == ScreenState.SHOP:

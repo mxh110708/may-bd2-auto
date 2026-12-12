@@ -337,7 +337,11 @@ def cover_clone_screen(executor) -> str:
     if size is None or not supported(*size):
         return "未能识别游戏画面尺寸"
     target = next(
-        ((w, h) for w, h in SUPPORTED_SIZES if abs(size[0] - w) <= TOLERANCE and abs(size[1] - h) <= TOLERANCE),
+        (
+            (w, h)
+            for w, h in SUPPORTED_SIZES
+            if abs(size[0] - w) <= TOLERANCE and abs(size[1] - h) <= TOLERANCE
+        ),
         FIX_SIZE,
     )
     return resize_to_fix(executor, target, fit_screen=True, remember_restore=False)
@@ -483,7 +487,11 @@ def fix_or_warn(
     else:
         before = _to_restore.get("id")
         reason = (resize or resize_to_fix)(executor)
-        if _to_restore.get("id") != before and hwnd and getattr(_to_restore.get("result"), "hwnd", 0) == hwnd:
+        if (
+            _to_restore.get("id") != before
+            and hwnd
+            and getattr(_to_restore.get("result"), "hwnd", 0) == hwnd
+        ):
             _to_restore["temporary_small_window"] = hwnd
     if not reason:
         if _wait_for_supported(executor, sleep, monotonic, target):

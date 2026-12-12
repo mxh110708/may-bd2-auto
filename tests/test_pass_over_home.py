@@ -110,7 +110,9 @@ class RecoveryNoticeTapsCappedTest(unittest.TestCase):
         )
         with (
             mock.patch.object(recovery, "Navigator", FakeNavigator),
-            mock.patch.object(recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])),
+            mock.patch.object(
+                recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])
+            ),
             mock.patch.object(recovery, "_handle_dialog", lambda *_a: "none"),
             mock.patch.object(recovery, "_keep_failure_picture", lambda *_a: None),
             mock.patch.object(recovery, "_press_top_right_home", lambda *a, **k: None),

@@ -20,7 +20,7 @@ class MissReasonTest(unittest.TestCase):
     def test_nothing_read_on_a_full_size_window(self):
         frame = np.zeros((1080, 1920, 3), np.uint8)
         reason = _miss_reason("选择金币航线", "", frame)
-        self.assertEqual("「选择金币航线」没按：那一区一个字都没读到", reason)
+        self.assertEqual("「选择金币航线」没按：那一区一个字都未识别到", reason)
 
 
 if __name__ == "__main__":

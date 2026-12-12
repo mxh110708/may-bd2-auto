@@ -16,8 +16,8 @@ What only grew, and is trimmed here:
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 DAY = 86400

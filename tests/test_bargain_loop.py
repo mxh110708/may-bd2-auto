@@ -17,12 +17,12 @@ from src.tasks.map_trade.navigator_constants import (
     BARGAIN_POINT,
     DISCOUNT_SHOP_CLOSE_POINT,
 )
-from src.utils.image_utils import relative_roi_frame
 from src.tasks.map_trade.navigator_trade import (
     BARGAIN_LEGEND_MESSAGE,
     BARGAIN_PAID_MESSAGE,
     BARGAIN_UPGRADE_MESSAGE,
 )
+from src.utils.image_utils import relative_roi_frame
 
 FIXTURES = Path(__file__).parent / "fixtures" / "map_trade"
 
@@ -540,7 +540,9 @@ class BargainTipCuesTest(unittest.TestCase):
 
 
 class BackToBargainMenuTest(unittest.TestCase):
-    def _navigator(self, *, dialog=False, state=ScreenState.MERCHANT_DIALOG, popup=False, menu=True):
+    def _navigator(
+        self, *, dialog=False, state=ScreenState.MERCHANT_DIALOG, popup=False, menu=True
+    ):
         presses = []
         task = SimpleNamespace(
             config={},
@@ -675,7 +677,7 @@ class StuckWatchInsideRoundTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertEqual(1, task._done)
         self.assertIn("第 2/4 次", message)
-        self.assertIn("10 秒没有变化", message)
+        self.assertIn("10 秒无变化", message)
         self.assertNotIn("返回章节主页", message)
         self.assertEqual(2, calls["n"])
 

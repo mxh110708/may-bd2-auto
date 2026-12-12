@@ -48,7 +48,9 @@ class HomeAfterRunTest(unittest.TestCase):
         page._summary = None
         page._asking_account = True
         with (
-            mock.patch.object(home.run_report, "active", side_effect=[{"label": "一键完成日常"}, None]),
+            mock.patch.object(
+                home.run_report, "active", side_effect=[{"label": "一键完成日常"}, None]
+            ),
             mock.patch.object(home.run_report, "load_run") as load_run,
             mock.patch.object(home.data, "busy", return_value=False),
             mock.patch.object(home.clone_flow, "busy_in_clone", return_value=False),

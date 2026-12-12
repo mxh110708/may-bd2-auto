@@ -65,7 +65,9 @@ class ReadLayoutTest(unittest.TestCase):
         self.assertIn("这组技能栏没找到召集", text)
         self.assertIn("第3格是压制", text)
         self.assertNotIn("要放", text)
-        self.assertIn("探查、吸收、召集、压制四个技能放在右下角同一组技能栏里（哪一格都可以）", text)
+        self.assertIn(
+            "探查、吸收、召集、压制四个技能放在右下角同一组技能栏里（哪一格都可以）", text
+        )
 
     def test_a_right_bar_has_no_wrong_slot(self):
         for path in RIGHT:
@@ -141,7 +143,7 @@ class MessageTest(unittest.TestCase):
     def test_no_toast(self):
         host, _infos = self.host()
         text = host._not_started_message(SEARCH_ACTION, SkillFeedbackObservation("", None))
-        self.assertEqual("按了探查，游戏没有显示探查开始，也没出现倒计时", text)
+        self.assertEqual("按了探查，游戏没有显示探查开始，也未出现倒计时", text)
 
 
 class PlainTest(unittest.TestCase):

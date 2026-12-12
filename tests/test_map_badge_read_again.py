@@ -117,7 +117,7 @@ class BadgeReadAgainTest(unittest.TestCase):
         # Monday 09:39: the game still shows last week's done badges.
         monday = _run(self.path, MONDAY, {"Q_sp1": DONE, "Q_sp2": DONE})
         self.assertTrue(monday.result.success)
-        self.assertIn("之后的游戏日会再看一次图示", monday.result.message)
+        self.assertIn("之后的游戏日会再看一次图标", monday.result.message)
         state = monday.progress.state
         self.assertTrue(state.card_verified("Q_sp1"))
         self.assertEqual({"Q_sp1": "2026-11-23", "Q_sp2": "2026-11-23"}, state.badge_days)
@@ -134,7 +134,7 @@ class BadgeReadAgainTest(unittest.TestCase):
         self.assertEqual(["Q_sp1"], tuesday.selected)
         state = ProgressStore(self.path, lambda: TUESDAY).load()
         self.assertEqual(set(), state.completed_targets("Q_sp1"))
-        self.assertTrue(any("今天图示显示还没完成" in line for line in tuesday.warnings))
+        self.assertTrue(any("今天图标显示还没完成" in line for line in tuesday.warnings))
 
     def test_still_done_next_day_stays_done_for_the_week(self):
         _run(self.path, MONDAY, {"Q_sp1": DONE, "Q_sp2": DONE})
@@ -212,8 +212,8 @@ class PlayerWordsTest(unittest.TestCase):
         collector = Collector.__new__(Collector)
         collector._badge_only = ["Q_sp1", "Q_sp2"]
         note = collector._badge_only_note()
-        self.assertIn("2张卡带游戏图示显示本周已完成", note)
-        self.assertIn("之后的游戏日会再看一次图示，还没完成就会跑", note)
+        self.assertIn("2张卡带游戏图标显示本周已完成", note)
+        self.assertIn("之后的游戏日会再看一次图标，还没完成就会跑", note)
         collector._badge_only = []
         self.assertEqual("", collector._badge_only_note())
 

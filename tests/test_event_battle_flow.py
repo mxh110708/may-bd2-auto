@@ -477,8 +477,8 @@ class FailReasonTest(unittest.TestCase):
         task.capture_frame = lambda *a, **k: None
         self.assertFalse(task.run_claim())
         self.assertEqual(
-            "挑战战斗失败：普通战斗：点了活动横幅后没认出活动页，照样试了：活动页里没找到「普通战斗」"
-            "（下方读到：-）；挑战战斗：点了活动横幅后没认出活动页，照样试了：活动页里没找到「挑战战斗」"
+            "挑战战斗失败：普通战斗：点了活动横幅后未识别出活动页，照样试了：活动页里没找到「普通战斗」"
+            "（下方读到：-）；挑战战斗：点了活动横幅后未识别出活动页，照样试了：活动页里没找到「挑战战斗」"
             "（下方读到：-）"[:60],
             self._summary_stage(task),
         )

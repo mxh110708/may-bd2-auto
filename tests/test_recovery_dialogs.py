@@ -413,7 +413,9 @@ class ChannelButtonTest(unittest.TestCase):
         )
         with (
             mock.patch.object(recovery, "Navigator", FakeNavigator),
-            mock.patch.object(recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=ocr_boxes)),
+            mock.patch.object(
+                recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=ocr_boxes)
+            ),
             mock.patch.object(recovery, "_handle_dialog", lambda *_a: "none"),
             mock.patch.object(recovery, "_keep_failure_picture", lambda *_a: None),
             mock.patch.object(recovery, "monotonic", iter(range(0, 10000)).__next__),
@@ -452,7 +454,9 @@ class ChannelButtonTest(unittest.TestCase):
         self.assertEqual(["移动键", "H"], keys)
         self.assertEqual(recovery.ESCAPE_STEPS_MAX, len(escapes))
         self.assertNotIn("没有出现", task._recovery_why)
-        self.assertIn(f"右上角主页按钮点了 {recovery.TOP_RIGHT_HOME_PRESSES_MAX} 次", task._recovery_why)
+        self.assertIn(
+            f"右上角主页按钮点了 {recovery.TOP_RIGHT_HOME_PRESSES_MAX} 次", task._recovery_why
+        )
         self.assertIn("Windows 那边看到：前景是游戏", task._recovery_why)
         self.assertEqual(1, len(warnings))
 
@@ -522,7 +526,9 @@ class ChannelDialogCueTest(unittest.TestCase):
         )
         with (
             mock.patch.object(recovery, "Navigator", FakeNavigator),
-            mock.patch.object(recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=ocr_boxes)),
+            mock.patch.object(
+                recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=ocr_boxes)
+            ),
             mock.patch.object(recovery, "_handle_dialog", handle_dialog),
             mock.patch.object(recovery, "_keep_failure_picture", lambda *_a: None),
             mock.patch.object(recovery, "_frames_differ", lambda *_a: True),
@@ -582,7 +588,10 @@ class ChannelDialogCueTest(unittest.TestCase):
         )
         vision = SimpleNamespace(
             ocr_boxes=lambda *_a, **_k: [
-                _box("选择频道", 590, 290), _box("Ch.1", 607, 360), _box("取消", 830, 748), _box("确认", 1060, 748)
+                _box("选择频道", 590, 290),
+                _box("Ch.1", 607, 360),
+                _box("取消", 830, 748),
+                _box("确认", 1060, 748),
             ]
         )
         self.assertEqual("channel", recovery._handle_dialog(task, vision))

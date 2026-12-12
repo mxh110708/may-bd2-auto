@@ -43,7 +43,9 @@ GAME_VERSION_IDS = ("10000001", "10000002")
 # BD2StarterSetup.exe, 4,195,880 bytes, signed by NeoWiz Corporation, sha256
 # 8a0ac9af…1ddb); the official site only when that file is missing or will
 # not open.
-LIBERATED_INSTALLER = Path(__file__).resolve().parents[1] / "assets" / "installers" / "BD2StarterSetup.exe"
+LIBERATED_INSTALLER = (
+    Path(__file__).resolve().parents[1] / "assets" / "installers" / "BD2StarterSetup.exe"
+)
 LIBERATED_DOWNLOAD_URL = "https://www.browndust2.com/"
 
 REGISTRY_MATCH_TOKENS = ("browndust", "brown dust", "neowiz")
@@ -180,7 +182,10 @@ def version_choices(settings_file: Path | None = None) -> list[VersionChoice]:
             continue
         folder = game_folder(registered.get(game_id, ""))
         if not folder:
-            usual = [drive / "Neowiz" / "Browndust2" / DEFAULT_INSTALL_FOLDERS[index] for drive in _windows_drive_roots()]
+            usual = [
+                drive / "Neowiz" / "Browndust2" / DEFAULT_INSTALL_FOLDERS[index]
+                for drive in _windows_drive_roots()
+            ]
             folder = next((found for found in map(game_folder, usual) if found), "")
         choices.append(VersionChoice(game_id, folder, "found" if folder else ""))
     return choices

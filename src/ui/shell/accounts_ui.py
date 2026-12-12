@@ -456,7 +456,9 @@ class ManageDialog(Floating):
         head.addWidget(HeroIcon("users-round"))
         titles = vbox(None, (0, 0, 0, 0), 2)
         titles.addWidget(Text("账号", "h1"))
-        titles.addWidget(Text("各账号独立保存日常、周常、跑图、跑商进度与勾选配置", "sub", wrap=True))
+        titles.addWidget(
+            Text("各账号独立保存日常、周常、跑图、跑商进度与勾选配置", "sub", wrap=True)
+        )
         head.addLayout(titles, 1)
         close = Button("", "ghost", "x", on_click=self.accept)
         close.setFixedSize(34, 34)
@@ -541,7 +543,9 @@ class MismatchDialog(Floating):
             label.setStyleSheet(f"color: {theme.tokens()['warn']};")
             warn_box.addWidget(label)
         self.column.addWidget(warn)
-        same = Button("确认是此账号，重新检测画面", "secondary", parent=self.panel, on_click=self._same)
+        same = Button(
+            "确认是此账号，重新检测画面", "secondary", parent=self.panel, on_click=self._same
+        )
         switch = Button(
             "切换账号", "primary", "users-round", parent=self.panel, on_click=self._switch
         )

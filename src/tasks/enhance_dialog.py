@@ -8,9 +8,8 @@ layout with an item-count row once 自动分解 is on — 已选择装备 in the
 
 from __future__ import annotations
 
-from time import monotonic
-
 import re
+from time import monotonic
 
 import cv2
 from ok.task.exceptions import FinishedException, TaskDisabledException
@@ -104,7 +103,9 @@ def lone_number(text: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def dialog_row_value(label_seen: bool, row_value: int | None, digit_value: int | None) -> int | None:
+def dialog_row_value(
+    label_seen: bool, row_value: int | None, digit_value: int | None
+) -> int | None:
     """One dialog row's number from its two reads of the same frame.
 
     The label must be seen: it proves the dialog row is where the digit was
@@ -154,7 +155,9 @@ class EnhanceDialogMixin:
             cv2.BORDER_REPLICATE,
         )
         try:
-            boxes = self.ocr(frame=padded, threshold=0.5, target_height=0, log=False, name=name, reread=False)
+            boxes = self.ocr(
+                frame=padded, threshold=0.5, target_height=0, log=False, name=name, reread=False
+            )
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:

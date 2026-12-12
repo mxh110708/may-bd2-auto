@@ -27,6 +27,7 @@ from src.ui.quest_theme import apply_app_font
 from src.ui.quest_ui import install_quest_ui
 from src.utils.keep_awake import install_clone_display_cap
 
+
 def runtime_version(project_file: Path | None = None) -> str:
     """Return the project version from pyproject.toml."""
     project_file = project_file or Path(__file__).resolve().parents[1] / "pyproject.toml"

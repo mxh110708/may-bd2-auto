@@ -93,11 +93,15 @@ class CharacterMapTitleTest(unittest.TestCase):
 
         self.assertEqual(
             ("battle_area_1",),
-            Navigator._target_keys_in_text(card, normalize_text("战斗废墟地道道前段s出现风属性怪物")),
+            Navigator._target_keys_in_text(
+                card, normalize_text("战斗废墟地道道前段s出现风属性怪物")
+            ),
         )
         self.assertEqual(
             ("battle_area_2",),
-            Navigator._target_keys_in_text(card, normalize_text("战斗废墟地道直后段s出现风属性怪物")),
+            Navigator._target_keys_in_text(
+                card, normalize_text("战斗废墟地道直后段s出现风属性怪物")
+            ),
         )
 
 

@@ -539,7 +539,7 @@ def task_xml(
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Author>May BD2 Auto</Author>
-    <Description>May BD2 Auto 定时启动：自动打开程序并执行今日尚未完成的日常任务。可在首页「定时启动」中关闭并删除。</Description>
+    <Description>May BD2 Auto 定时执行未完成的日常任务，可在首页关闭。</Description>
   </RegistrationInfo>
   <Triggers>{triggers}</Triggers>
   <Principals>

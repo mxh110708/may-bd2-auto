@@ -123,7 +123,9 @@ _scaled: dict[tuple, QPixmap] = {}
 _faces: dict[tuple, QPixmap] = {}
 
 
-def _face(painter: QPainter, rect: QRectF, pixmap: QPixmap, radius: float, dim: bool, back: QColor) -> None:
+def _face(
+    painter: QPainter, rect: QRectF, pixmap: QPixmap, radius: float, dim: bool, back: QColor
+) -> None:
     """The portrait on its wash in a rounded square, made once per look.
 
     Leo 2026-12-04 「选服装视窗弹出滑动都很卡」: every tile clipped, filled and
@@ -131,7 +133,15 @@ def _face(painter: QPainter, rect: QRectF, pixmap: QPixmap, radius: float, dim: 
     at 2x).  Now the finished square is kept and a paint is one drawPixmap."""
     device = painter.device()
     ratio = device.devicePixelRatioF() if device is not None else 1.0
-    key = (pixmap.cacheKey(), round(rect.width(), 2), round(rect.height(), 2), round(radius, 2), ratio, dim, back.rgba())
+    key = (
+        pixmap.cacheKey(),
+        round(rect.width(), 2),
+        round(rect.height(), 2),
+        round(radius, 2),
+        ratio,
+        dim,
+        back.rgba(),
+    )
     face = _faces.get(key)
     if face is None:
         face = _make_face(rect.size(), ratio, pixmap, radius, dim, back)
@@ -139,7 +149,9 @@ def _face(painter: QPainter, rect: QRectF, pixmap: QPixmap, radius: float, dim: 
     painter.drawPixmap(rect.topLeft(), face)
 
 
-def _make_face(size: QSizeF, ratio: float, pixmap: QPixmap, radius: float, dim: bool, back: QColor) -> QPixmap:
+def _make_face(
+    size: QSizeF, ratio: float, pixmap: QPixmap, radius: float, dim: bool, back: QColor
+) -> QPixmap:
     face = QPixmap((size * ratio).toSize())
     face.setDevicePixelRatio(ratio)
     face.fill(Qt.transparent)
@@ -222,7 +234,9 @@ class ChosenSlot(QAbstractButton):
         painter.drawText(
             QRectF(-6, self.SIZE + 2, self.SIZE + 12, 18),
             Qt.AlignCenter,
-            painter.fontMetrics().elidedText(t(self.entry.costume.name), Qt.ElideRight, self.SIZE + 12),
+            painter.fontMetrics().elidedText(
+                t(self.entry.costume.name), Qt.ElideRight, self.SIZE + 12
+            ),
         )
 
 
@@ -304,7 +318,9 @@ class CostumeTile(QAbstractButton):
         painter.drawText(
             QRectF(-4, self.SIZE, self.SIZE + 8, 18),
             Qt.AlignCenter,
-            painter.fontMetrics().elidedText(t(self.entry.costume.name), Qt.ElideRight, self.SIZE + 8),
+            painter.fontMetrics().elidedText(
+                t(self.entry.costume.name), Qt.ElideRight, self.SIZE + 8
+            ),
         )
 
 
@@ -480,7 +496,9 @@ class CostumePicker(QWidget):
         self.count = Text("", "muted")
         line.addWidget(self.count, 1)
         if limit is None:
-            line.addWidget(Button("全选这些", "ghost", "list-checks", size="sm", on_click=self.add_shown))
+            line.addWidget(
+                Button("全选这些", "ghost", "list-checks", size="sm", on_click=self.add_shown)
+            )
         line.addWidget(Button("清空", "ghost", "trash-2", size="sm", on_click=self.clear))
         line.addWidget(Button("还原", "ghost", "rotate-ccw", size="sm", on_click=self._reset))
         slots_column.addLayout(line)
@@ -574,15 +592,25 @@ class CostumePicker(QWidget):
         self.row.show_chosen(self.chosen)
         if self.limit is None:
             self.count.set_text(
-                tf("已选 {n} 套 · 点击服装加入或移出；命中指定数量范围服装时停止", n=len(self.chosen))
+                tf(
+                    "已选 {n} 套 · 点击服装加入或移出；命中指定数量范围服装时停止",
+                    n=len(self.chosen),
+                )
             )
             set_prop(self.count, "tone", "")
         elif getattr(self, "full_hint", False):
-            self.count.set_text(tf("最多选择 {max} 套：请先点击上方头像移除一套后再添加", max=MAX_CHOSEN))
+            self.count.set_text(
+                tf("最多选择 {max} 套：请先点击上方头像移除一套后再添加", max=MAX_CHOSEN)
+            )
             set_prop(self.count, "tone", "bad")
         else:
             self.count.set_text(
-                tf("已选 {n}/{max} 套 · 点击上方头像可移除，点击下方列表可添加；同时抽中全部目标时停止", n=len(self.chosen), max=MAX_CHOSEN)
+                tf(
+                    "已选 {n}/{max} 套 · 点击上方头像可移除，"
+                    "点击下方列表可添加；同时抽中全部目标时停止",
+                    n=len(self.chosen),
+                    max=MAX_CHOSEN,
+                )
             )
             set_prop(self.count, "tone", "")
         chosen = set(self.chosen)

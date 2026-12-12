@@ -1,8 +1,8 @@
 """The 价目表 (owned only) tells which planned items are worth a shop visit."""
 
 import unittest
-from unittest import mock
 from types import SimpleNamespace
+from unittest import mock
 
 from src.tasks.map_trade.models import CalendarEntry
 from src.tasks.map_trade.trader_price_list import owned_rates
@@ -245,4 +245,4 @@ class PagingTest(unittest.TestCase):
         reader, state, logs = self._reader(forward_rows=3)
         reader._settled_rows = lambda: [] if state.drags else list(self.ROWS[:4])
         self.assertIsNone(reader.owned_items_at_max_rate())
-        self.assertTrue(any("没读到内容" in message for message in logs))
+        self.assertTrue(any("未识别到内容" in message for message in logs))

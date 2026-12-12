@@ -345,7 +345,8 @@ class SettingsPage(Page):
             HubRow(
                 "crosshair",
                 "点击随机偏移和延迟",
-                "普通点击随机偏移 3～5 像素，延迟浮动 10～30 毫秒。抽抽乐、救赎之塔、跑商和天赋技能练习保持原位",
+                "普通点击随机偏移 3～5 像素，延迟浮动 10～30 "
+                "毫秒。抽抽乐、救赎之塔、跑商和天赋技能练习保持原位",
                 control=self.jitter_toggle,
             )
         )
@@ -505,7 +506,8 @@ class SettingsPage(Page):
         self.clone_boost_row = HubRow(
             "zap",
             "系统级流畅度优化",
-            "可选：按当前档位与目标帧率写入 Windows 远程桌面 GPU 硬件编码与帧率上限（需管理员权限，还原分身时自动恢复）",
+            "可选：按当前档位与目标帧率写入 Windows 远程桌面 GPU "
+            "硬件编码与帧率上限（需管理员权限，还原分身时自动恢复）",
             control=self.clone_boost_button,
         )
         column.addWidget(self.clone_boost_row)
@@ -536,7 +538,9 @@ class SettingsPage(Page):
         fps = self._clone_quality.current_fps(saved)
         self._shown_clone_profile = (saved, fps)
         self._sync_clone_fps_switch(saved, fps)
-        self.clone_quality_row.set_sub(f"{self._clone_quality.tier_summary(saved, fps)}（重开桌面分身窗口后生效）")
+        self.clone_quality_row.set_sub(
+            f"{self._clone_quality.tier_summary(saved, fps)}（重开桌面分身窗口后生效）"
+        )
         self.clone_fps_row.set_sub(self._clone_quality.fps_hint(saved, fps))
 
     def _set_clone_fps(self, fps_text: str) -> None:
@@ -552,7 +556,9 @@ class SettingsPage(Page):
         ok = self._clone_quality.apply_system_optimization(tier, fps)
         spec = self._clone_quality.tier_spec(tier)
         if ok:
-            self.clone_boost_row.set_sub(f"已应用「{spec.label} · {fps} FPS」系统优化，重启桌面分身窗口后生效")
+            self.clone_boost_row.set_sub(
+                f"已应用「{spec.label} · {fps} FPS」系统优化，重启桌面分身窗口后生效"
+            )
         else:
             self.clone_boost_row.set_sub("未完成系统优化（已取消权限确认或写入失败）")
 

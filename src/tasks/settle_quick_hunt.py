@@ -36,15 +36,19 @@ import cv2
 import numpy as np
 
 from src.tasks import daily_settle
+from src.tasks.daily_settle import one_click_lit
 from src.tasks.quick_hunt import (
     QUICK_HUNT_DIFFICULTIES as DIFFICULTIES,
+)
+from src.tasks.quick_hunt import (
     QUICK_HUNT_DIFFICULTY_DEFAULT as DIFFICULTY_DEFAULT,
+)
+from src.tasks.quick_hunt import (
     QUICK_HUNT_DIFFICULTY_KEYS,
     QUICK_HUNT_TARGET_DEFAULTS,
     QUICK_HUNT_TARGET_KEYS,
     QUICK_HUNT_TARGETS,
 )
-from src.tasks.daily_settle import one_click_lit
 from src.utils.list_end import ListEnd
 from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.stop_exc import reraise_if_stopping
@@ -213,7 +217,9 @@ def anchored_titles(frame, titles: dict[str, float]) -> dict[str, float]:
 
 def difficulty_index(value: object) -> int:
     text = str(value or "")
-    return DIFFICULTIES.index(text) if text in DIFFICULTIES else DIFFICULTIES.index(DIFFICULTY_DEFAULT)
+    return (
+        DIFFICULTIES.index(text) if text in DIFFICULTIES else DIFFICULTIES.index(DIFFICULTY_DEFAULT)
+    )
 
 
 def up_ribbon(frame, title_y: float) -> bool:
@@ -245,7 +251,9 @@ def up_ribbon(frame, title_y: float) -> bool:
 
 def rows_doubled(frame, titles: dict[str, float]) -> dict[str, bool]:
     """Each row's ↑ ribbon (today's double)."""
-    return {label: frame is not None and up_ribbon(frame, title_y) for label, title_y in titles.items()}
+    return {
+        label: frame is not None and up_ribbon(frame, title_y) for label, title_y in titles.items()
+    }
 
 
 @dataclass(frozen=True)
@@ -340,7 +348,8 @@ def settings_title(boxes: list, titles: tuple[str, ...] = ()):
         line = " ".join(
             normalize_ocr_text(getattr(other, "name", ""))
             for other in boxes
-            if abs(float(getattr(other, "y", 0)) + float(getattr(other, "height", 0) or 0) / 2 - y) <= 15
+            if abs(float(getattr(other, "y", 0)) + float(getattr(other, "height", 0) or 0) / 2 - y)
+            <= 15
         )
         if any(normalize_ocr_text(word) in line for word in titles):
             return box
@@ -381,7 +390,11 @@ def lit_tab(frame, window: SettingsWindow = TALL) -> int | None:
     for index, x in enumerate(TAB_XS):
         patch = ref[tab_top:tab_bottom, x - TAB_HALF_WIDTH : x + TAB_HALF_WIDTH].reshape(-1, 3)
         blue, _green, red = (float(v) for v in patch.mean(0))
-        if blue >= TAB_LIT_MIN_BLUE and blue - red >= TAB_LIT_MIN_BLUE_OVER_RED and blue > best_blue:
+        if (
+            blue >= TAB_LIT_MIN_BLUE
+            and blue - red >= TAB_LIT_MIN_BLUE_OVER_RED
+            and blue > best_blue
+        ):
             best, best_blue = index, blue
     return best
 
@@ -389,7 +402,9 @@ def lit_tab(frame, window: SettingsWindow = TALL) -> int | None:
 def radio_chosen(frame, y: float) -> bool:
     ref = reference_frame(frame)
     cy = round(y)
-    patch = ref[cy - RADIO_HALF : cy + RADIO_HALF + 1, RADIO_X - RADIO_HALF : RADIO_X + RADIO_HALF + 1]
+    patch = ref[
+        cy - RADIO_HALF : cy + RADIO_HALF + 1, RADIO_X - RADIO_HALF : RADIO_X + RADIO_HALF + 1
+    ]
     return patch.size > 0 and float(patch.mean()) >= RADIO_LIT_MIN
 
 
@@ -422,7 +437,11 @@ def row_done_read(boxes: list, title_y: float) -> bool:
             continue
         if float(getattr(box, "x", 0)) < DONE_BUTTON_LEFT:
             continue
-        if title_y - DONE_ABOVE_TITLE <= float(getattr(box, "y", -1e9)) <= title_y + DONE_BELOW_TITLE:
+        if (
+            title_y - DONE_ABOVE_TITLE
+            <= float(getattr(box, "y", -1e9))
+            <= title_y + DONE_BELOW_TITLE
+        ):
             return True
     return False
 
@@ -462,7 +481,10 @@ def hunt_rows_locked(boxes: list, titles: dict[str, float]) -> set[str]:
         for box in boxes:
             text = normalize_ocr_text(getattr(box, "name", ""))
             y = float(getattr(box, "y", -1e9))
-            if any(word in text for word in UNLOCK_WORDS) and title_y < y <= title_y + UNLOCK_BELOW_TITLE:
+            if (
+                any(word in text for word in UNLOCK_WORDS)
+                and title_y < y <= title_y + UNLOCK_BELOW_TITLE
+            ):
                 locked.add(label)
     return locked
 
@@ -570,7 +592,9 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
             self.log_info(f"快速狩猎：找☰图标出错（{exc}），用标题位置。")
             return titles
         moved = {
-            label: round(anchored[label] - y) for label, y in titles.items() if abs(anchored[label] - y) >= 3
+            label: round(anchored[label] - y)
+            for label, y in titles.items()
+            if abs(anchored[label] - y) >= 3
         }
         if moved:
             self.log_info(f"快速狩猎：照☰图标修正行位置 {moved}。")
@@ -765,7 +789,9 @@ class SettleQuickHuntMixin(daily_settle.DailySettleMixin):
                 timeout=2.0,
             )
             if not picked:
-                return self._settle_hunt_give_up(label, f"{row.label}的难度「{DIFFICULTIES[want]}」没选上")
+                return self._settle_hunt_give_up(
+                    label, f"{row.label}的难度「{DIFFICULTIES[want]}」没选上"
+                )
 
         if row is CRYSTAL:
             cave_problem = self._settle_pick_cave(label)

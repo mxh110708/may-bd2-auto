@@ -134,7 +134,7 @@ class UnfoldThenReadTest(unittest.TestCase):
         self.assertIsNone(task._quick_hunt_stone_counts())
         # Pressed once more only while the ∨ still shows and nothing was read.
         self.assertEqual(2, len(task.presses))
-        self.assertIn("原本收起来了，点开后还是没读到", task.logs[-1])
+        self.assertIn("原本收起来了，点开后还是未识别到", task.logs[-1])
         self.assertEqual(["quick_hunt_stone_count_failed"], task.diagnostics)
 
     def test_no_digits_and_no_button_names_the_likely_cause(self):

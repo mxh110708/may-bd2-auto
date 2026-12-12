@@ -67,7 +67,7 @@ class LightningTest(unittest.TestCase):
         self.assertEqual("refined", task._refine_on_page())
         (box,) = pressed
         self.assertAlmostEqual(LIGHTNING[0] * 2, box.x + box.width / 2, delta=8)
-        self.assertTrue(any("雷电图示" in line for line in task.logs))
+        self.assertTrue(any("雷电图标" in line for line in task.logs))
 
 
 if __name__ == "__main__":

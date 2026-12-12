@@ -114,7 +114,9 @@ class NothingToSellNoteTest(unittest.TestCase):
         return run_report.finish(run_report.ENDED_DONE)["rows"][0]["note"]
 
     def test_the_bundled_table_has_nothing_on_days_29_to_31(self):
-        table = Path(__file__).resolve().parents[1] / "assets" / "map_trade" / "price_calendar.v1.json"
+        table = (
+            Path(__file__).resolve().parents[1] / "assets" / "map_trade" / "price_calendar.v1.json"
+        )
         days = json.loads(table.read_text(encoding="utf-8"))["days"]
         self.assertEqual([[], [], []], [days[str(day)] for day in (29, 30, 31)])
 

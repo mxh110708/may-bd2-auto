@@ -42,7 +42,15 @@ class CardsTest(unittest.TestCase):
         cards = data.cards_of(_children())
         # Leo 12-03 「里面的 公会酒馆 常客 已经可以都拿掉了」: 公会签到 its own card.
         self.assertEqual(
-            ["每日结算", "公会、小屋、酒馆", "领取常客圣石", "自动PVP", "低星装备强化分解", "跑商", "领取通行证"],
+            [
+                "每日结算",
+                "公会、小屋、酒馆",
+                "领取常客圣石",
+                "自动PVP",
+                "低星装备强化分解",
+                "跑商",
+                "领取通行证",
+            ],
             [card.key for card in cards],
         )
         card = cards[0]
@@ -135,7 +143,15 @@ class TaskPageTest(unittest.TestCase):
         self.tasks["快速狩猎"] = self._task("快速狩猎", {"狩猎场难度": "极难"})
         self.batch = SimpleNamespace(config={}, name=data.DAILY_BATCH)
         children = lambda batch: [  # noqa: E731
-            data.Child(key, self.tasks[key], key, key, "mail", "claim", bool(self.batch.config.get(key, True)))
+            data.Child(
+                key,
+                self.tasks[key],
+                key,
+                key,
+                "mail",
+                "claim",
+                bool(self.batch.config.get(key, True)),
+            )
             for key in ORDER
         ]
         for patch in (
@@ -250,7 +266,9 @@ class VoteEventOverTest(unittest.TestCase):
         ):
             batch = SimpleNamespace(
                 config={},
-                child_tasks=(SimpleNamespace(config_key="领取人气投票", task_class=SimpleNamespace),),
+                child_tasks=(
+                    SimpleNamespace(config_key="领取人气投票", task_class=SimpleNamespace),
+                ),
             )
             # type(candidate) is child.task_class: match the stand-in's class.
             batch.child_tasks[0].task_class = SimpleNamespace

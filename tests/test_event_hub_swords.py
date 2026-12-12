@@ -99,7 +99,7 @@ class SwordIconTest(unittest.TestCase):
         x, y = centre(pressed)
         self.assertAlmostEqual(LABELS[CHALLENGE_MODE][0] * 2, x, delta=16)
         self.assertAlmostEqual(LABELS[CHALLENGE_MODE][1] * 2, y, delta=24)
-        self.assertTrue(any("双剑图示" in line for line in task.logs))
+        self.assertTrue(any("双剑图标" in line for line in task.logs))
 
     def test_hub_counts_one_name_with_both_swords(self):
         self.assertTrue(EventBattleTask._hub_shown(hub_frame(), "剧情普通战斗魔兽追踪者"))

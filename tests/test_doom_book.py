@@ -37,7 +37,9 @@ class MarkerTest(unittest.TestCase):
         # Player 2560x1440 frame, 11-09: a red skirt beside the character
         # (907, 521) was 3 px bigger than the marker (1443, 337); the walk went
         # for the skirt, which moves with the character, and never arrived.
-        frame = load(Path(__file__).parent / "fixtures" / "doom" / "field_red_costume_1440_as_1080.png")
+        frame = load(
+            Path(__file__).parent / "fixtures" / "doom" / "field_red_costume_1440_as_1080.png"
+        )
         found = find_marker(frame)
         self.assertIsNotNone(found)
         self.assertLess(abs(found[0] - 1443) + abs(found[1] - 337), 6)
@@ -49,7 +51,9 @@ class MarkerTest(unittest.TestCase):
         self.assertIsNone(find_marker(frame))
 
     def test_marker_shape_wins_over_a_bigger_red_patch(self):
-        frame = load(Path(__file__).parent / "fixtures" / "doom" / "field_red_costume_1440_as_1080.png")
+        frame = load(
+            Path(__file__).parent / "fixtures" / "doom" / "field_red_costume_1440_as_1080.png"
+        )
         cv2.rectangle(frame, (300, 700), (334, 728), (20, 20, 220), -1)  # bigger red box
         found = find_marker(frame)
         self.assertLess(abs(found[0] - 1443) + abs(found[1] - 337), 6)
@@ -496,13 +500,17 @@ class NewRecordScreenTest(unittest.TestCase):
         from src.tasks.DoomBookTask import NEW_RECORD_ICON_MIN_SCORE, new_record_icon_score
 
         def score(shot):
-            return new_record_icon_score(cv2.resize(shot, (1920, 1080), interpolation=cv2.INTER_AREA))
+            return new_record_icon_score(
+                cv2.resize(shot, (1920, 1080), interpolation=cv2.INTER_AREA)
+            )
 
         record = load(FIXTURES / "doom" / "new_record_2k.jpg")
         for size in ((1920, 1080), (2560, 1440), (3840, 2160)):
             native = cv2.resize(record, size, interpolation=cv2.INTER_AREA)
             w, h = size
-            shifted = cv2.warpAffine(native, np.float32([[1, 0, 8 * w / 1920], [0, 1, -6 * h / 1080]]), size)
+            shifted = cv2.warpAffine(
+                native, np.float32([[1, 0, 8 * w / 1920], [0, 1, -6 * h / 1080]]), size
+            )
             for name, shot in (
                 ("plain", native),
                 ("brighter", cv2.convertScaleAbs(native, alpha=1.0, beta=40)),
@@ -546,7 +554,10 @@ class NewRecordScreenTest(unittest.TestCase):
         record = load(FIXTURES / "doom" / "new_record_2k.jpg")
         for size in ((1920, 1080), (2560, 1440), (3840, 2160)):
             self.assertTrue(task._new_record_visible(cv2.resize(record, size)), size)
-        others = [FIXTURES / "doom_collection_rewards_on.jpg", *sorted((FIXTURES / "field").glob("*.png"))]
+        others = [
+            FIXTURES / "doom_collection_rewards_on.jpg",
+            *sorted((FIXTURES / "field").glob("*.png")),
+        ]
         for path in others:
             frame = load(path)
             if frame is None or abs(frame.shape[1] / frame.shape[0] - 16 / 9) > 0.02:
@@ -559,7 +570,6 @@ class NewRecordFlowTest(unittest.TestCase):
 
     def _run(self, screens, cleanup=False):
         from types import SimpleNamespace
-        from unittest import mock
 
         from src.tasks.DoomBookTask import DoomBookTask
 
@@ -584,7 +594,8 @@ class NewRecordFlowTest(unittest.TestCase):
             clicks.append(screens[min(state["i"], len(screens) - 1)])
             state["i"] += 1
 
-        name = lambda shot: names[int(shot[0, 0, 0])]
+        def name(shot):
+            return names[int(shot[0, 0, 0])]
         task.capture_frame = capture
         task._click_reference = click
         task._click_reference_box = click
@@ -834,7 +845,9 @@ class QuickSlotRemedyTest(unittest.TestCase):
         stack = ExitStack()
         stack.enter_context(mock.patch.object(module, "is_loading_dark", lambda _f: False))
         stack.enter_context(
-            mock.patch.object(module, "press_next", partial(press_next.press_next, clock=lambda: next(clock)))
+            mock.patch.object(
+                module, "press_next", partial(press_next.press_next, clock=lambda: next(clock))
+            )
         )
         self.addCleanup(stack.close)
         return task, presses, waits

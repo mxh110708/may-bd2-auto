@@ -2,8 +2,6 @@
 
 import tempfile
 import unittest
-
-from src.utils.image_utils import STABLE_MATCH_WINDOW_SAMPLES as STABLE_WINDOW
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -34,6 +32,7 @@ from src.tasks.map_trade.vision import (
     Vision,
     parse_used_limit,
 )
+from src.utils.image_utils import STABLE_MATCH_WINDOW_SAMPLES as STABLE_WINDOW
 from src.utils.template_resolution import offline_template_scale
 from tests.helpers.map_trade import FakeTask
 

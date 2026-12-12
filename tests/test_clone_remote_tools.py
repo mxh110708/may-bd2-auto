@@ -102,8 +102,16 @@ class _CloseBase(unittest.TestCase):
 class CloseRemoteToolsTest(_CloseBase):
     def test_remote_tool_in_the_clone_is_closed(self):
         todesk = _Process(10, "ToDesk.exe", r"C:\Program Files\ToDesk\ToDesk.exe")
-        uu = _Process(12, "GameViewerServer.exe", r"C:\Program Files\Netease\GameViewer\bin\GameViewerServer.exe")
-        sun = _Process(11, "SunloginClient.exe", r"C:\Program Files\Oray\SunLogin\SunloginClient\SunloginClient.exe")
+        uu = _Process(
+            12,
+            "GameViewerServer.exe",
+            r"C:\Program Files\Netease\GameViewer\bin\GameViewerServer.exe",
+        )
+        sun = _Process(
+            11,
+            "SunloginClient.exe",
+            r"C:\Program Files\Oray\SunLogin\SunloginClient\SunloginClient.exe",
+        )
         closed = self._close([todesk, sun, uu], {10: CLONE, 11: CLONE, 12: CLONE})
         self.assertEqual(["todesk.exe", "sunloginclient.exe", "gameviewerserver.exe"], closed)
         self.assertTrue(uu.terminated)
@@ -173,7 +181,9 @@ class RemoteToolServiceRestartsItTest(_CloseBase):
     def test_every_program_of_that_tool_is_left_open(self):
         for at, pid in ((1000.0, 70), (1005.0, 71), (1010.0, 72)):
             self._look(at, pid)
-        ui = _Process(73, "GameViewer.exe", r"C:\Program Files\Netease\GameViewer\bin\GameViewer.exe")
+        ui = _Process(
+            73, "GameViewer.exe", r"C:\Program Files\Netease\GameViewer\bin\GameViewer.exe"
+        )
         todesk = _Process(74, "ToDesk.exe", r"C:\Program Files\ToDesk\ToDesk.exe")
         closed = self._close([ui, todesk], {73: CLONE, 74: CLONE}, now=1020.0)
         self.assertFalse(ui.terminated)
@@ -190,7 +200,11 @@ class RemoteToolServiceRestartsItTest(_CloseBase):
 
     def test_two_programs_on_one_look_count_once(self):
         server = _Process(90, "GameViewerServer.exe", UU_SERVER)
-        health = _Process(91, "GameViewerHealthd.exe", r"C:\Program Files\Netease\GameViewer\bin\GameViewerHealthd.exe")
+        health = _Process(
+            91,
+            "GameViewerHealthd.exe",
+            r"C:\Program Files\Netease\GameViewer\bin\GameViewerHealthd.exe",
+        )
         closed = self._close([server, health], {90: CLONE, 91: CLONE}, now=1000.0)
         self.assertEqual(["gameviewerserver.exe", "gameviewerhealthd.exe"], closed)
         self.assertEqual([1000.0], clone_desktop._remote_closed_at["gameviewer"])
@@ -201,7 +215,11 @@ class RemoteToolServiceRestartsItTest(_CloseBase):
         told = []
         clone_flow._remote_tool_check["at"] = 0.0
         with (
-            mock.patch.object(clone_flow.clone_desktop, "close_remote_tools", lambda left: left.append("gameviewerserver.exe") or []),
+            mock.patch.object(
+                clone_flow.clone_desktop,
+                "close_remote_tools",
+                lambda left: left.append("gameviewerserver.exe") or [],
+            ),
             mock.patch.object(clone_flow, "remember_notice", lambda *args: told.append(args)),
         ):
             clone_flow._close_remote_tools()
@@ -215,7 +233,9 @@ class RemoteToolServiceRestartsItTest(_CloseBase):
 
 class CloneLooksForRemoteToolsTest(unittest.TestCase):
     def test_clone_publish_loop_closes_remote_tools(self):
-        source = (Path(__file__).resolve().parents[1] / "src/ui/shell/clone_flow.py").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "src/ui/shell/clone_flow.py").read_text(
+            encoding="utf-8"
+        )
         publish = source.split("def _publish() -> None:", 1)[1].split("\ndef ", 1)[0]
         self.assertIn("_close_remote_tools()", publish)
 
@@ -225,9 +245,13 @@ class ViewerSweepRetryTest(unittest.TestCase):
     first connected tick, so the startup sweep never started."""
 
     def test_viewer_looks_for_the_clone_session_again(self):
-        source = (Path(__file__).resolve().parents[1] / "tools/clone_desktop/CloneDesktop.cs").read_text(encoding="utf-8")
+        source = (
+            Path(__file__).resolve().parents[1] / "tools/clone_desktop/CloneDesktop.cs"
+        ).read_text(encoding="utf-8")
         self.assertIn("sweepStarted", source)
-        block = source.split("if (!sweepStarted", 1)[1].split("StartStartupSweep(sweepSession)", 1)[0]
+        block = source.split("if (!sweepStarted", 1)[1].split("StartStartupSweep(sweepSession)", 1)[
+            0
+        ]
         self.assertIn("WTSGetChildSessionId(out sweepSession)", block)
         self.assertIn("TotalSeconds < 60", block)
 

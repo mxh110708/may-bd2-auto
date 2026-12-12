@@ -56,7 +56,9 @@ class VersionCard(QFrame):
     ``raised`` fill with a violet edge.
     """
 
-    def __init__(self, choice: game_path.VersionChoice, on_pick: Callable[[str], None], parent=None):
+    def __init__(
+        self, choice: game_path.VersionChoice, on_pick: Callable[[str], None], parent=None
+    ):
         super().__init__(parent)
         self.game_id = choice.game_id
         self.path = choice.path
@@ -92,7 +94,9 @@ class VersionCard(QFrame):
         buttons.addWidget(self.pick_button)
         self.download_button = None
         if choice.game_id == game_path.GAME_VERSION_IDS[1]:
-            self.download_button = Button(DOWNLOAD, "ghost", "download", on_click=open_download_page)
+            self.download_button = Button(
+                DOWNLOAD, "ghost", "download", on_click=open_download_page
+            )
             buttons.addWidget(self.download_button)
         buttons.addStretch(1)
         column.addLayout(buttons)
@@ -145,8 +149,16 @@ class VersionCard(QFrame):
         # A clear edge on both looks (Leo 12-03 「深色也不好看 框太不明显」):
         # 1.5 px well2 line on the other side, 2.5 px accent on the picked one.
         width = 1.5 + 1.0 * picked
-        edge = mix(mix(theme.color("well2"), theme.color("accent"), 0.55 * hover), theme.color("accent"), picked)
-        fill = mix(mix(theme.color("well"), theme.color("accent_soft"), 0.45 * hover), theme.color("accent_soft"), picked)
+        edge = mix(
+            mix(theme.color("well2"), theme.color("accent"), 0.55 * hover),
+            theme.color("accent"),
+            picked,
+        )
+        fill = mix(
+            mix(theme.color("well"), theme.color("accent_soft"), 0.45 * hover),
+            theme.color("accent_soft"),
+            picked,
+        )
         whole = QRectF(self.rect())
         painter.translate(whole.center())
         painter.scale(dip, dip)
@@ -164,7 +176,9 @@ class VersionCard(QFrame):
             painter.setBrush(theme.color("accent"))
             painter.drawEllipse(disc)
             pad = side * 0.24
-            icons.paint(painter, disc.adjusted(pad, pad, -pad, -pad), "check", theme.color("card"), 2.6)
+            icons.paint(
+                painter, disc.adjusted(pad, pad, -pad, -pad), "check", theme.color("card"), 2.6
+            )
 
     def mouseReleaseEvent(self, event):
         self._press.go(0.0)
@@ -206,7 +220,9 @@ def open_download_page() -> None:
 class GameVersionPicker(Floating):
     PANEL_WIDTH = PANEL_WIDTH - 2 * Panel.SHADOW
 
-    def __init__(self, parent: QWidget | None = None, choices: list[game_path.VersionChoice] | None = None):
+    def __init__(
+        self, parent: QWidget | None = None, choices: list[game_path.VersionChoice] | None = None
+    ):
         super().__init__(parent)
         choices = game_path.version_choices() if choices is None else choices
         column = self.column
@@ -262,7 +278,9 @@ class GameVersionPicker(Floating):
         self.accept()
 
 
-def ask(window: QWidget | None, on_done: Callable[[bool], None] | None = None) -> GameVersionPicker | None:
+def ask(
+    window: QWidget | None, on_done: Callable[[bool], None] | None = None
+) -> GameVersionPicker | None:
     """Open the card (not blocking); ``on_done(saved)`` when it closes."""
     if window is None:
         return None

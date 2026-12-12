@@ -18,12 +18,27 @@ class ToolEntry:
 
 
 VISION_TOOLS: tuple[ToolEntry, ...] = (
-    ToolEntry("story", "推剧情", "scroll-text", "自动跳过剧情、快速探索与寻路推进主线", "vision", "fight"),
-    ToolEntry("talos", "塔洛斯教材", "sword", "按勾选顺序自动挑战本月塔洛斯关卡并领奖", "vision", "fight"),
-    ToolEntry("gacha", "无限抽抽乐", "roulette", "按目标服装或 UR 条件自动重抽，绝不自动购买", "vision", "claim"),
     ToolEntry(
-        "skill_practice", "天赋技能练习", "flame",
-        "纯视觉练习 6 类天赋技能，可选使用背包天赋书", "vision", "grow",
+        "story", "推剧情", "scroll-text", "自动跳过剧情、快速探索与寻路推进主线", "vision", "fight"
+    ),
+    ToolEntry(
+        "talos", "塔洛斯教材", "sword", "按勾选顺序自动挑战本月塔洛斯关卡并领奖", "vision", "fight"
+    ),
+    ToolEntry(
+        "gacha",
+        "无限抽抽乐",
+        "roulette",
+        "按目标服装或 UR 条件自动重抽，绝不自动购买",
+        "vision",
+        "claim",
+    ),
+    ToolEntry(
+        "skill_practice",
+        "天赋技能练习",
+        "flame",
+        "纯视觉练习 6 类天赋技能，可选使用背包天赋书",
+        "vision",
+        "grow",
     ),
 )
 

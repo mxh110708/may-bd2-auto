@@ -40,17 +40,18 @@ from src.utils.image_utils import template_match_response
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.press_next import Next, press_next
 from src.utils.stage_walk import (
+    MARKER_SHAPE_SCORE,
     MARKER_TARGET,
     NUDGE_SEQUENCE,
-    find_marker,
-    MARKER_SHAPE_SCORE,
     VIEW_MOVED_PIXELS,
+    find_marker,
     follows_character,
     marker_shape_score,
     plan_step,
     predict_after_step,
     view_shift,
 )
+from src.utils.stop_exc import reraise_if_stopping
 from src.utils.wait_limits import (
     STUCK_SECONDS,
     StillTimer,
@@ -58,7 +59,6 @@ from src.utils.wait_limits import (
     load_wait,
     scene_at_press,
 )
-from src.utils.stop_exc import reraise_if_stopping
 
 # Click-to-move: clicks on the marker, each followed by a wait for the
 # character to walk onto it and the 末日之书 page to open.
@@ -344,7 +344,11 @@ class CartridgeFieldTask(_ClaimTaskBase):
         # field after 离开, 主页): a load wait (Leo 2026-10-15 「你单纯等载入
         # 怎么可以改成只等10秒」).  A shorter one is a quick look.
         end_at = monotonic() + timeout
-        wait = load_wait(monotonic(), timeout, before=scene_at_press(self)) if timeout >= STUCK_SECONDS else None
+        wait = (
+            load_wait(monotonic(), timeout, before=scene_at_press(self))
+            if timeout >= STUCK_SECONDS
+            else None
+        )
         while True:
             frame = self.capture_frame()
             if check(frame):
@@ -434,7 +438,11 @@ class CartridgeFieldTask(_ClaimTaskBase):
             if index:
                 first_still = first == STAGE_MOVE_CLICK and clicks_moved_nothing(self)
                 self.log_info(f"{self.label}：{ways[0]}没走到战斗标记，改用{way}再试。")
-            arrived = self._click_to_marker() if way == STAGE_MOVE_CLICK else self._walk_to_marker()  # 不用确认：没走到会换另一种走法
+            arrived = (
+                self._click_to_marker()  # 不用确认：未到达则换走法
+                if way == STAGE_MOVE_CLICK
+                else self._walk_to_marker()
+            )
             if arrived:
                 if index:
                     move_mode_note(self, way, first_still)
@@ -560,11 +568,18 @@ class CartridgeFieldTask(_ClaimTaskBase):
         ):
             self.log_info(f"{self.label}：不在{self.label}地图上，不点卡带切换。")
             return False
-        self._click_reference(*FIELD_QUICK_SWITCH_POINT, after_sleep=1.5)  # 不用确认：下面看快速切换栏，没开补点、按 P
+        self._click_reference(
+            *FIELD_QUICK_SWITCH_POINT, after_sleep=1.5
+        )  # 不用确认：下面看快速切换栏，没开补点、按 P
         # A press the game dropped leaves the field up: press the icon once
         # more, then the key P (Leo 2026-10-31 「点了没反应 … 补点」).
         remedies = [
-            ("补点卡带切换图标", lambda: self._click_reference(*FIELD_QUICK_SWITCH_POINT, after_sleep=1.5)),  # 不用确认：接着看快速切换栏
+            (
+                "补点卡带切换图标",
+                lambda: self._click_reference(  # 不用确认：后续检查快捷栏
+                    *FIELD_QUICK_SWITCH_POINT, after_sleep=1.5
+                ),
+            ),
             ("按 P", lambda: self.tap_key("P", after_sleep=1.5)),
         ]
         while True:
@@ -726,7 +741,9 @@ class CartridgeFieldTask(_ClaimTaskBase):
             leave = self._box_with(buttons, (LEAVE_TEXT,))
             if leave is not None:
                 self.info_set("当前阶段", "离开结算")
-                self._click_reference_box(leave, after_sleep=2.0)  # 不用确认：循环里结算还在就再按离开
+                self._click_reference_box(
+                    leave, after_sleep=2.0
+                )  # 不用确认：循环里结算还在就再按离开
                 # Stop waiting as soon as the 末日之书 page shows instead of
                 # the field; the next loop presses its back arrow.
                 if self._wait_for(
@@ -795,7 +812,9 @@ class CartridgeFieldTask(_ClaimTaskBase):
         while monotonic() <= end_at:
             frame = self.capture_frame()
             if still.still_for(frame, monotonic()) >= STUCK_SECONDS:
-                self.log_info(f"{self.label}：画面 {STUCK_SECONDS:.0f} 秒没动，不再等结算，交给回主页。")
+                self.log_info(
+                    f"{self.label}：画面 {STUCK_SECONDS:.0f} 秒没动，不再等结算，交给回主页。"
+                )
                 return
             if self._field_visible(frame):
                 self._field_to_home()
@@ -803,7 +822,9 @@ class CartridgeFieldTask(_ClaimTaskBase):
             buttons = self._reference_boxes(frame, RESULT_BUTTONS_ROI, "结算按钮")
             leave = self._box_with(buttons, (LEAVE_TEXT,))
             if leave is not None:
-                self._click_reference_box(leave, after_sleep=2.0)  # 不用确认：循环里结算还在就再按离开
+                self._click_reference_box(
+                    leave, after_sleep=2.0
+                )  # 不用确认：循环里结算还在就再按离开
                 if self._wait_for(
                     self._field_or_doom_page, timeout=PAGE_WAIT_SECONDS
                 ) and self._field_visible(
@@ -836,7 +857,9 @@ class CartridgeFieldTask(_ClaimTaskBase):
         if self._wait_for_home_confirmation(f"{self.label}返回主页", timeout=10.0):
             return True
         return self.home_by_key(
-            lambda seconds: self._wait_for_home_confirmation(f"{self.label}返回主页", timeout=seconds),
+            lambda seconds: self._wait_for_home_confirmation(
+                f"{self.label}返回主页", timeout=seconds
+            ),
             f"{self.label}返回主页",
         )
 

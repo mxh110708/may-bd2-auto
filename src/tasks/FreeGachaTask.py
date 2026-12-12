@@ -4,15 +4,26 @@ from time import monotonic
 from qfluentwidgets import FluentIcon
 
 from src.tasks.BaseBD2Task import BaseBD2Task
-from src.tasks.task_vision_mixin import BACK_LOOK_SECONDS, LOADING_TEMPLATE, TaskVisionMixin, loading_gone_seconds
-from src.utils import day_record
+from src.tasks.task_vision_mixin import (
+    BACK_LOOK_SECONDS,
+    LOADING_TEMPLATE,
+    TaskVisionMixin,
+    loading_gone_seconds,
+)
+from src.utils import day_record, ocr_size
 from src.utils.ocr_count import count_values
 from src.utils.ocr_utils import keyword_match_count
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS
 from src.utils.press_next import Next, per_frame, press_next
-from src.utils.wait_limits import LOADING_MAX_SECONDS, STUCK_SECONDS, StillTimer, is_loading_dark, load_wait, scene_at_press
-from src.utils import ocr_size
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import (
+    LOADING_MAX_SECONDS,
+    STUCK_SECONDS,
+    StillTimer,
+    is_loading_dark,
+    load_wait,
+    scene_at_press,
+)
 
 KEYWORD_MATCH_RATIO = 0.9
 
@@ -192,7 +203,9 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         while attempt <= ENTRY_REPRESSES:
             if attempt:
                 self.log_info(f"{name}：点了抽抽乐入口还在主页，补点一次（{attempt}/{ENTRY_REPRESSES}）。")
-            self._click_reference(*GACHA_ENTRY_REFERENCE_POINT, after_sleep=0.5)  # 不用确认：下面等抽卡页，还在主页补点，别的画面回主页再点
+            self._click_reference(
+                *GACHA_ENTRY_REFERENCE_POINT, after_sleep=0.5
+            )  # 不用确认：下面等抽卡页，还在主页补点，别的画面回主页再点
             attempt += 1
             loading_state, gacha_found, _ = self._wait_loading_or_gacha_page(name)
             if loading_state == "stuck":
@@ -220,7 +233,9 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
     def _home_for_entry_retry(self, name: str) -> bool:
         from src.tasks.recovery import recover_to_home
 
-        return bool(recover_to_home(self)) and self._home_confirmation_ok(self.capture_frame(), name)
+        return bool(recover_to_home(self)) and self._home_confirmation_ok(
+            self.capture_frame(), name
+        )
 
     def _pool_seen(self, frame, keywords: list[str], name: str) -> bool:
         return self._ocr_keywords_in_frame(frame, keywords, 1, name)[0]
@@ -250,9 +265,17 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
             name,
             lambda: self._click_reference(*CLOTHING_TAB_REFERENCE_POINT, after_sleep=0.8),
             [
-                Next("服装抽抽乐", lambda f: self._pool_seen(f, CLOTHING_POOL_KEYWORDS, f"{name}_clothing_pool"), goal=True),
+                Next(
+                    "服装抽抽乐",
+                    lambda f: self._pool_seen(f, CLOTHING_POOL_KEYWORDS, f"{name}_clothing_pool"),
+                    goal=True,
+                ),
                 Next("加载画面", is_loading_dark, loading=True),
-                Next("装备抽抽乐", lambda f: self._pool_seen(f, EQUIPMENT_POOL_KEYWORDS, f"{name}_equipment_pool"), before=True),
+                Next(
+                    "装备抽抽乐",
+                    lambda f: self._pool_seen(f, EQUIPMENT_POOL_KEYWORDS, f"{name}_equipment_pool"),
+                    before=True,
+                ),
             ],
             capture=self.capture_frame,
             sleep=self.sleep,
@@ -270,7 +293,9 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
             return True
         # Leo 2026-10-31 「总之最少都要补按」: one more press on any screen.
         self.log_info(f"{name}：点了服装页签没看到服装抽抽乐（{outcome.screen}），补点一次。")
-        self._click_reference(*CLOTHING_TAB_REFERENCE_POINT, after_sleep=0.8)  # 不用确认：下面等服装抽抽乐标题
+        self._click_reference(
+            *CLOTHING_TAB_REFERENCE_POINT, after_sleep=0.8
+        )  # 不用确认：下面等服装抽抽乐标题
         return self._wait_for_clothing_pool_page(name)
 
     def _switch_to_equipment_pool(self, name: str) -> bool:
@@ -284,9 +309,17 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
             name,
             lambda: self._click_reference(*EQUIPMENT_TAB_REFERENCE_POINT, after_sleep=0.8),
             [
-                Next("装备抽抽乐", lambda f: self._pool_seen(f, EQUIPMENT_POOL_KEYWORDS, f"{name}_equipment_pool"), goal=True),
+                Next(
+                    "装备抽抽乐",
+                    lambda f: self._pool_seen(f, EQUIPMENT_POOL_KEYWORDS, f"{name}_equipment_pool"),
+                    goal=True,
+                ),
                 Next("加载画面", is_loading_dark, loading=True),
-                Next("服装抽抽乐", lambda f: self._pool_seen(f, CLOTHING_POOL_KEYWORDS, f"{name}_clothing_pool"), before=True),
+                Next(
+                    "服装抽抽乐",
+                    lambda f: self._pool_seen(f, CLOTHING_POOL_KEYWORDS, f"{name}_clothing_pool"),
+                    before=True,
+                ),
             ],
             capture=self.capture_frame,
             sleep=self.sleep,
@@ -695,7 +728,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         return False
 
     def _handle_result_until_back(self, section_name: str) -> bool:
-        found, text = self._click_skip_until_back_page(section_name)
+        found, text = self._click_skip_until_back_page(section_name)  # 不用确认：内部循环确认详情页
         self.info_set(f"{section_name} 结果 OCR", text or "-")
         if not found:
             self.log_info(f"{section_name}：连续点击跳过并持续 OCR 后未检测到抽抽乐券详情页。")
@@ -755,7 +788,9 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
 
         run_report.save_picture(frame, "gacha")
 
-    def _click_skip_until_back_page(self, section_name: str) -> tuple[bool, str]:  # 会补点：连续点跳过
+    def _click_skip_until_back_page(
+        self, section_name: str
+    ) -> tuple[bool, str]:  # 会补点：连续点跳过
         duration = max(
             0.0, float(self.config.get(RESULT_SKIP_BURST_KEY, RESULT_SKIP_BURST_SECONDS))
         )
@@ -834,7 +869,11 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
         """``loading_extends``: the page comes after the gacha loading (Leo
         2026-10-15 「你单纯等载入怎么可以改成只等10秒」): see load_wait."""
         end_at = monotonic() + max(0.0, timeout)
-        wait = load_wait(monotonic(), timeout, before=scene_at_press(self)) if loading_extends else None
+        wait = (
+            load_wait(monotonic(), timeout, before=scene_at_press(self))
+            if loading_extends
+            else None
+        )
         last_text = ""
         while True:
             frame = self.capture_frame()
@@ -941,5 +980,6 @@ def gacha_result_page(text: str) -> bool:
     return (
         result_page_text(text)
         and keyword_match_count(text, GACHA_PAGE_KEYWORDS, fuzzy_ratio=KEYWORD_MATCH_RATIO) < 3
-        and keyword_match_count(text, BACK_PAGE_KEYWORDS, fuzzy_ratio=KEYWORD_MATCH_RATIO) < TICKET_POPUP_MIN_HITS
+        and keyword_match_count(text, BACK_PAGE_KEYWORDS, fuzzy_ratio=KEYWORD_MATCH_RATIO)
+        < TICKET_POPUP_MIN_HITS
     )

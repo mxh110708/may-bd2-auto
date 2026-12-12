@@ -29,7 +29,9 @@ class CloneSideTest(unittest.TestCase):
         self.addCleanup(_clear)
 
     def test_tray_notices_are_kept_in_order(self):
-        clone_flow.remember_notice("推剧情：游戏说这一步无法自动进行，要你自己做。", None, False, True)
+        clone_flow.remember_notice(
+            "推剧情：游戏说这一步无法自动进行，要你自己做。", None, False, True
+        )
         clone_flow.remember_notice("推剧情：战斗输了", "", True, True)
         notices = clone_flow.recent_notices()
         self.assertEqual([n["message"][:4] for n in notices], ["推剧情：", "推剧情："])
@@ -57,9 +59,12 @@ class CloneSideTest(unittest.TestCase):
         clone_flow._notices_hooked["on"] = False
         self.addCleanup(lambda: communicate.notification.disconnect(clone_flow.remember_notice))
         clone_flow._hook_notices()
-        communicate.notification.emit("推剧情：卡住了，停在：主线引导。", None, False, True, None, None, [])
+        communicate.notification.emit(
+            "推剧情：卡住了，停在：主线引导。", None, False, True, None, None, []
+        )
         self.assertEqual(
-            [n["message"] for n in clone_flow.recent_notices()], ["推剧情：卡住了，停在：主线引导。"]
+            [n["message"] for n in clone_flow.recent_notices()],
+            ["推剧情：卡住了，停在：主线引导。"],
         )
 
 
@@ -72,13 +77,20 @@ class OutsideTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         self.status = {"at": time.time(), "running": True, "notices": []}
-        patch = mock.patch.object(clone_flow.clone_desktop, "read_status", side_effect=lambda _age: self.status)
+        patch = mock.patch.object(
+            clone_flow.clone_desktop, "read_status", side_effect=lambda _age: self.status
+        )
         patch.start()
         self.addCleanup(patch.stop)
         self.window = mock.Mock()
 
     def _notice(self, message, at=None, error=False):
-        notice = {"at": time.time() if at is None else at, "message": message, "title": "", "error": error}
+        notice = {
+            "at": time.time() if at is None else at,
+            "message": message,
+            "title": "",
+            "error": error,
+        }
         self.status["notices"].append(notice)
         return notice
 

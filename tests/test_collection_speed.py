@@ -44,8 +44,8 @@ def _navigator(texts, reads, *, sandbox):
     task = SimpleNamespace(config={}, info_set=lambda *_args: None, sleep=lambda *_args: None)
     navigator = Navigator(task, vision)
     navigator._auto_moving = lambda _frame: False
-    navigator._detect_map_page_mode = lambda _frame: reads.append("地图页面模式") or SimpleNamespace(
-        mode=SimpleNamespace(is_teleport_map=False)
+    navigator._detect_map_page_mode = lambda _frame: (
+        reads.append("地图页面模式") or SimpleNamespace(mode=SimpleNamespace(is_teleport_map=False))
     )
     return navigator
 

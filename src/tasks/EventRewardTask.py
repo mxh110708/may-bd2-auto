@@ -124,7 +124,8 @@ MAX_PAGE_ACTIONS = 25
 # 骰子活动 (Leo 10-04 「骰子按自动进行」, 11-19 「他骰子没有按自动运行」):
 # the 「自动进行」 switch sits under its own label, on the 掷骰子 row (4K
 # 简中 10-03 and 繁中 11-19 alike: label centre (1545, 722), switch
-# (1545, 765), about 108 x 40, knob on the left = off).  The switch is turned on, then the dice roll by
+# (1545, 765), about 108 x 40, knob on the left = off).  The switch is turned on, then the dice
+# roll by
 # themselves until none are left.
 # 「自动进行」 reaches the task as 自动战斗: the 繁中 word table maps it to
 # the 简中 battle word (Leo's 4K log 11-19 18:33); only counts next to a dice
@@ -390,7 +391,9 @@ class EventRewardTask(_ClaimTaskBase):
                     skipped[key] = STILL_BADGED
                     continue
                 self.info_set("当前阶段", f"打开活动：{key}")
-                self._click_reference(LIST_CARD_X, badge_y + BADGE_TO_CARD_CENTER, after_sleep=1.2)  # 不用确认：没打开就红点还在，下一轮再点（最多两次）
+                self._click_reference(
+                    LIST_CARD_X, badge_y + BADGE_TO_CARD_CENTER, after_sleep=1.2
+                )  # 不用确认：没打开就红点还在，下一轮再点（最多两次）
                 self._page_skip_why = ""
                 if self._handle_page(caption):
                     handled += 1
@@ -559,7 +562,9 @@ class EventRewardTask(_ClaimTaskBase):
                 continue
             if word == SPIN_WORD:
                 for count, box in spin_buttons(panel):
-                    found.append((f"转{count}次", box, button_lit(frame, self._to_frame(frame, box))))
+                    found.append(
+                        (f"转{count}次", box, button_lit(frame, self._to_frame(frame, box)))
+                    )
                 continue
             box = self._button(panel, word)
             if box is not None:
@@ -654,7 +659,10 @@ class EventRewardTask(_ClaimTaskBase):
             if dice is None:
                 return None
             label = SimpleNamespace(
-                x=dice.x + dice.width / 2 + AUTO_SWITCH_RIGHT_OF_DICE, y=dice.y - 60, width=0, height=20
+                x=dice.x + dice.width / 2 + AUTO_SWITCH_RIGHT_OF_DICE,
+                y=dice.y - 60,
+                width=0,
+                height=20,
             )
         x = label.x + label.width / 2
         if dice is not None and dice.y > label.y + label.height:
@@ -695,7 +703,9 @@ class EventRewardTask(_ClaimTaskBase):
             for attempt in (1, 2):
                 before = self._reference(self.capture_frame())
                 self.log_info(f"活动「{label}」：打开自动进行（第{attempt}次）。")
-                self._click_reference_box(switch, after_sleep=1.0)  # 不用确认：下一行看开关有没有动，没动就再按一次（最多两次）
+                self._click_reference_box(
+                    switch, after_sleep=1.0
+                )  # 不用确认：下一行看开关有没有动，没动就再按一次（最多两次）
                 after = self._reference(self.capture_frame())
                 if auto_switch_state(after, switch) or switch_changed(before, after, switch):
                     state = True
@@ -745,7 +755,8 @@ class EventRewardTask(_ClaimTaskBase):
                 break
             if monotonic() - last_change >= DICE_STILL_SECONDS:
                 self.log_info(
-                    f"活动「{label}」：{DICE_STILL_SECONDS:.0f} 秒骰子数和自动进行开关都没变，不再等。"
+                    f"活动「{label}」：{DICE_STILL_SECONDS:.0f} "
+                    "秒骰子数和自动进行开关都没变，不再等。"
                 )
                 break
         self._settle(label, frame)
@@ -861,11 +872,15 @@ class EventRewardTask(_ClaimTaskBase):
                 self.log_info(f"活动「{label}」：确认框有付费字样，取消。")
                 cancel = self._box_with(boxes, ("取消",))
                 if cancel is not None:
-                    self._click_reference_box(cancel, after_sleep=0.8)  # 不用确认：有付费的确认框只按读到的取消，不碰别处；没关掉留给回主页
+                    self._click_reference_box(
+                        cancel, after_sleep=0.8
+                    )  # 不用确认：有付费的确认框只按读到的取消，不碰别处；没关掉留给回主页
                 return False
             confirm = self._box_with(boxes, ("确认",))
             if confirm is not None and previous is not None and _same_place(previous, confirm):
-                self._click_reference_box(confirm, after_sleep=1.5)  # 不用确认：确认会花活动代币，不重按
+                self._click_reference_box(
+                    confirm, after_sleep=1.5
+                )  # 不用确认：确认会花活动代币，不重按
                 return True
             previous = confirm
             self.sleep(0.4)

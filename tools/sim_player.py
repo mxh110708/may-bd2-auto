@@ -117,7 +117,10 @@ def _window_of_pid(pid: int, timeout: float = 10.0) -> int:
         found = []
 
         def each(hwnd, _):
-            if win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1] == pid:
+            if (
+                win32gui.IsWindowVisible(hwnd)
+                and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
+            ):
                 found.append(hwnd)
 
         win32gui.EnumWindows(each, None)
@@ -203,7 +206,10 @@ def run(minutes: float, out: Path, stop_file: Path | None, seed: int) -> dict:
                 if action < 0.5:
                     # A smooth move inside the test window, like a hand.
                     x0, y0 = _cursor()
-                    if last_put is not None and max(abs(x0 - last_put[0]), abs(y0 - last_put[1])) > 3:
+                    if (
+                        last_put is not None
+                        and max(abs(x0 - last_put[0]), abs(y0 - last_put[1])) > 3
+                    ):
                         stats["cursor_moved_by_other"] += 1
                     x1 = rng.randint(left + 30, right - 30)
                     y1 = rng.randint(top + 60, bottom - 30)

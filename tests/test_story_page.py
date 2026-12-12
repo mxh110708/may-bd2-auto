@@ -33,10 +33,14 @@ class StoryPageTest(unittest.TestCase):
     def test_running_lights_the_card_and_turns_the_switch_into_stop(self):
         task = mock.Mock(paused=False)
         page = StoryPage()
-        with mock.patch.object(story_page.data, "task_by_class_name", return_value=task), \
-                mock.patch.object(story_page.data, "busy", return_value=True), \
-                mock.patch.object(story_page.data, "current_task", return_value=task), \
-                mock.patch("src.tasks.BaseBD2Task.task_info_snapshot", return_value={"状态": "主线引导"}):
+        with (
+            mock.patch.object(story_page.data, "task_by_class_name", return_value=task),
+            mock.patch.object(story_page.data, "busy", return_value=True),
+            mock.patch.object(story_page.data, "current_task", return_value=task),
+            mock.patch(
+                "src.tasks.BaseBD2Task.task_info_snapshot", return_value={"状态": "主线引导"}
+            ),
+        ):
             page.refresh()
             self.assertTrue(page.resume.isVisibleTo(page))
             self.assertIn("暂停", page.resume.text())
@@ -92,10 +96,12 @@ class StoryBarCardTest(unittest.TestCase):
         page = StoryPage()
         page.show()
         self.addCleanup(page.close)
-        with mock.patch.object(story_page.data, "task_by_class_name", return_value=task), \
-                mock.patch.object(story_page.data, "busy", return_value=True), \
-                mock.patch.object(story_page.data, "current_task", return_value=task), \
-                mock.patch("src.tasks.BaseBD2Task.task_info_snapshot", return_value={"状态": "已暂停"}):
+        with (
+            mock.patch.object(story_page.data, "task_by_class_name", return_value=task),
+            mock.patch.object(story_page.data, "busy", return_value=True),
+            mock.patch.object(story_page.data, "current_task", return_value=task),
+            mock.patch("src.tasks.BaseBD2Task.task_info_snapshot", return_value={"状态": "已暂停"}),
+        ):
             page.refresh()
             self.assertTrue(page.resume.isVisible())
             page.resume.click()

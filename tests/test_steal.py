@@ -46,17 +46,33 @@ def inside(boxes, rect):
 
 def cn_live(frame: str, area: str) -> list[screen.Box]:
     """A live 简中 frame's boxes in one area (panel/popup/banner/toast/prompt/header)."""
-    return [screen.Box(text, float(x), float(y)) for x, y, text in CN_FRAMES.get(f"{frame}@{area}", [])]
+    return [
+        screen.Box(text, float(x), float(y)) for x, y, text in CN_FRAMES.get(f"{frame}@{area}", [])
+    ]
 
 
 # Live 简中 frames per NPC: F, popup, banner after the first steal, all used.
 CN_NPC_FRAMES = (
     ("达雷普高利贷业主", "c2_003_F", "c2_004_popup", "c2_004_res0", "c2_005_all_used", 24720),
-    ("从容自若的佣兵", "c3_012_merc_F", "c3_013_merc_popup", "c3_013_merc_res0", "c3_014_all_used", 12020),
+    (
+        "从容自若的佣兵",
+        "c3_012_merc_F",
+        "c3_013_merc_popup",
+        "c3_013_merc_res0",
+        "c3_014_all_used",
+        12020,
+    ),
     ("客栈客人", "c4_006_guest_F", "c4_007_guest_popup", None, "c4_008_all_used", 12020),
     ("吹风的青年", "c4_018_youth_F", "c4_019_youth_popup", None, "c4_020_all_used", 12020),
     ("坠入爱河的青年", "c5_012_love_F", "c5_013_love_popup", None, "c5_014_all_used", 12020),
-    ("魔塔见习魔法师", "c6_008_mage_F", "c6_009_mage_popup", "c6_009_mage_res0", "c6_010_all_used", 12020),
+    (
+        "魔塔见习魔法师",
+        "c6_008_mage_F",
+        "c6_009_mage_popup",
+        "c6_009_mage_res0",
+        "c6_010_all_used",
+        12020,
+    ),
     ("悠闲的渡船船夫", "c7_F", "c7_popup", "c7_res0", "c7_all_used", 12020),
     ("罗戴夫征税官", "c8_F", "c8_popup", "c8_res0", "c8_all_used", 24720),
 )
@@ -94,7 +110,11 @@ class PanelCnTest(unittest.TestCase):
 
     def test_last_day_clock_time_is_a_used_card(self):
         """4K 桌面分身 2026-12-06: 「16:27」 over 偷窃, or one box 「16:34 偷窃」."""
-        for top in (cn((189, 909, "16:27")), cn((189, 920, "16:34 偷窃")), cn((189, 909, "16：27"))):
+        for top in (
+            cn((189, 909, "16:27")),
+            cn((189, 920, "16:34 偷窃")),
+            cn((189, 909, "16：27")),
+        ):
             boxes = [box for box in CN_PANEL if box.x != 189 or box.y != 929] + top
             panel = screen.read_panel(boxes)
             self.assertEqual(2, len(panel.usable), top)
@@ -116,7 +136,9 @@ class PanelCnLiveTest(unittest.TestCase):
         for name, f_frame, *_ in CN_NPC_FRAMES:
             panel = screen.read_panel(cn_live(f_frame, "panel"))
             self.assertTrue(panel.shown, name)
-            self.assertEqual([4, 7, 10], [round(card.x / 45) for card in panel.usable], name)  # x 188/312/436
+            self.assertEqual(
+                [4, 7, 10], [round(card.x / 45) for card in panel.usable], name
+            )  # x 188/312/436
 
     def test_one_day_on_the_used_card(self):
         for frame in ("c2_004_res0", "c7_after", "c8_after", "c6_009_mage_res0"):
@@ -174,7 +196,12 @@ class PopupTest(unittest.TestCase):
 
     def test_paid_currency_is_refused(self):
         popup = screen.read_popup(
-            cn((960, 390, "好奇青年拥有物清单"), (960, 600, "消耗钻石"), (819, 679, "取消"), (1052, 679, "偷窃"))
+            cn(
+                (960, 390, "好奇青年拥有物清单"),
+                (960, 600, "消耗钻石"),
+                (819, 679, "取消"),
+                (1052, 679, "偷窃"),
+            )
         )
         self.assertTrue(popup.paid)
 
@@ -184,7 +211,9 @@ class ToastBannerTest(unittest.TestCase):
         self.assertTrue(screen.unusable_toast(cn((952, 236, "目前无法使用的技能"))))
 
     def test_cn_live_toast_and_banner(self):
-        self.assertTrue(screen.unusable_toast(cn_live("c2_006_toast", "toast")))  # 「该技能目前无法使用。」
+        self.assertTrue(
+            screen.unusable_toast(cn_live("c2_006_toast", "toast"))
+        )  # 「该技能目前无法使用。」
         self.assertFalse(screen.unusable_toast(cn_live("c2_004_res0", "toast")))
         for name, f_frame, _popup, result, _all, gold in CN_NPC_FRAMES:
             if result:
@@ -207,7 +236,11 @@ class PromptTest(unittest.TestCase):
             ("c7r3_reached", "悠闲的渡船船夫"),
             ("c8r3_reached", "罗戴夫征税官"),
         ):
-            found = [each.name for each in TARGETS if screen.prompt_names(cn_live(frame, "prompt"), each.regex)]
+            found = [
+                each.name
+                for each in TARGETS
+                if screen.prompt_names(cn_live(frame, "prompt"), each.regex)
+            ]
             self.assertEqual([name], found, frame)
 
     def test_cn_live_no_prompt_beside_the_moneylender(self):
@@ -215,18 +248,26 @@ class PromptTest(unittest.TestCase):
         # presses F and reads the header, below).
         for frame in ("c2_002_walk", "c2_r317_reached"):
             for each in TARGETS:
-                self.assertIsNone(screen.prompt_names(cn_live(frame, "prompt"), each.regex), (frame, each.name))
+                self.assertIsNone(
+                    screen.prompt_names(cn_live(frame, "prompt"), each.regex), (frame, each.name)
+                )
         # A misread 「达需普高利贷业主」 in the panel header still names him.
-        self.assertIsNotNone(screen.prompt_names(cn_live("c2_006_toast", "header"), target("达雷普高利贷业主").regex))
+        self.assertIsNotNone(
+            screen.prompt_names(cn_live("c2_006_toast", "header"), target("达雷普高利贷业主").regex)
+        )
 
     def test_cn_live_stolen_goods_dealer_is_not_the_tax_officer(self):
         # ≡商店 in 第8章 lands beside 「罗戴夫赃物商人」.
         for each in TARGETS:
-            self.assertIsNone(screen.prompt_names(cn_live("c8_001", "prompt"), each.regex), each.name)
+            self.assertIsNone(
+                screen.prompt_names(cn_live("c8_001", "prompt"), each.regex), each.name
+            )
 
     def test_cn_names_from_the_table(self):
         for each in TARGETS:
-            self.assertIsNotNone(screen.prompt_names(cn((1140, 330, each.name)), each.regex), each.name)
+            self.assertIsNotNone(
+                screen.prompt_names(cn((1140, 330, each.name)), each.regex), each.name
+            )
 
 
 class TargetsTest(unittest.TestCase):
@@ -236,7 +277,9 @@ class TargetsTest(unittest.TestCase):
         groups = dict(targets_by_card())
         self.assertEqual([f"Q_sp{n}" for n in range(1, 9)], list(groups))
         self.assertEqual(["无聊收集狂大叔", "好奇青年"], [each.name for each in groups["Q_sp1"]])
-        self.assertEqual(["坠入爱河的青年", "丝路商团商人"], [each.name for each in groups["Q_sp5"]])
+        self.assertEqual(
+            ["坠入爱河的青年", "丝路商团商人"], [each.name for each in groups["Q_sp5"]]
+        )
 
     def test_all_thirteen_npcs_of_the_table(self):
         self.assertEqual(13, len(TARGETS))
@@ -298,13 +341,21 @@ class Scripted:
                     rows.append((card["x"], 929, card["label"]))
                 rows.append((card["x"], 955, "选择"))
         if self.popup_for is not None:
-            rows += [(960, 390, "好奇的青年拥有物清单"), (960, 428, "偷窃成功机率100%"), (819, 679, "取消"), (1052, 679, "偷窃4")]
+            rows += [
+                (960, 390, "好奇的青年拥有物清单"),
+                (960, 428, "偷窃成功机率100%"),
+                (819, 679, "取消"),
+                (1052, 679, "偷窃4"),
+            ]
         if self.other_popup:
             rows += [(960, 400, "砍价成功率"), (819, 679, "取消"), (1052, 679, "砍价")]
         if self.banner:
             rows.append((322, 497, f"金币×{self.banner}"))
             self.banner = 0  # one look shows it
-        return [SimpleNamespace(name=text, x=x - 20, y=y - 10, width=40, height=20) for x, y, text in rows]
+        return [
+            SimpleNamespace(name=text, x=x - 20, y=y - 10, width=40, height=20)
+            for x, y, text in rows
+        ]
 
     def key(self, key):
         self.keys.append(key)
@@ -365,7 +416,9 @@ def make_runner(scripted: Scripted) -> StealRunner:
             and top * 1080 <= box.y + box.height / 2 <= bottom * 1080
         ]
 
-    vision = SimpleNamespace(capture=lambda: np.zeros((1080, 1920, 3), np.uint8), ocr_boxes=ocr_boxes)
+    vision = SimpleNamespace(
+        capture=lambda: np.zeros((1080, 1920, 3), np.uint8), ocr_boxes=ocr_boxes
+    )
     return StealRunner(task, vision, SimpleNamespace())
 
 
@@ -385,7 +438,9 @@ class LoopTest(unittest.TestCase):
         return outcome
 
     def test_every_unused_steal_card_is_pressed_once(self):
-        scripted = Scripted([(189, "砍价", False), (313, "偷窃", False), (437, "偷窃", True), (560, "偷窃", False)])
+        scripted = Scripted(
+            [(189, "砍价", False), (313, "偷窃", False), (437, "偷窃", True), (560, "偷窃", False)]
+        )
         outcome = self.run_npc(scripted)
         self.assertTrue(outcome.ok, outcome.why)
         self.assertEqual(2, outcome.stolen)
@@ -437,7 +492,9 @@ class TownCircleTest(unittest.TestCase):
             return True
 
         runner.task.hold_key = hold
-        runner.task.hold_keys = lambda steps, after_sleep=0.0: all(hold(step.key, step.seconds) for step in steps)
+        runner.task.hold_keys = lambda steps, after_sleep=0.0: all(
+            hold(step.key, step.seconds) for step in steps
+        )
 
         def walk_back():
             events.append("walk to circle")
@@ -464,7 +521,11 @@ class TownCircleTest(unittest.TestCase):
 
         def prompt(target, frame=None):
             done = sum(1 for e in events if isinstance(e, tuple) and e[0] == "walk")
-            return screen.Box("悠闲的渡船船夫", 900, 300) if done >= walks_needed * len(target.walk) else None
+            return (
+                screen.Box("悠闲的渡船船夫", 900, 300)
+                if done >= walks_needed * len(target.walk)
+                else None
+            )
 
         runner.prompt = prompt
         runner._talk_confirms = lambda target: False
@@ -500,13 +561,19 @@ class WalkTest(unittest.TestCase):
     def make(self, scripted, *, door_ok=True, prompt_after=None):
         runner = make_runner(scripted)
         held = []
-        runner.task.hold_key = lambda key, seconds, after_sleep=0.0: held.append((key, seconds)) or True
+        runner.task.hold_key = lambda key, seconds, after_sleep=0.0: (
+            held.append((key, seconds)) or True
+        )
         hud = mock.Mock(return_value=SimpleNamespace(success=door_ok))
-        runner.nav = SimpleNamespace(_wait_for_field_hud=lambda **kw: held.append(("door", kw["timeout"])) or hud(**kw),
-                                     _field_keycaps_shown=lambda: not scripted.panel_open)
+        runner.nav = SimpleNamespace(
+            _wait_for_field_hud=lambda **kw: held.append(("door", kw["timeout"])) or hud(**kw),
+            _field_keycaps_shown=lambda: not scripted.panel_open,
+        )
         # No 「F <name>」 until ``prompt_after`` keys were held.
         box = screen.Box("好奇的青年", 1140, 330)
-        runner.prompt = lambda target, frame=None: box if prompt_after is not None and len(held) >= prompt_after else None
+        runner.prompt = lambda target, frame=None: (
+            box if prompt_after is not None and len(held) >= prompt_after else None
+        )
         return runner, held
 
     def walk(self, runner, who):
@@ -518,14 +585,18 @@ class WalkTest(unittest.TestCase):
     def test_door_step_waits_for_the_map_then_walks_on(self):
         scripted = Scripted([(189, "偷窃", False)])
         runner, held = self.make(scripted, prompt_after=3)
-        self.assertTrue(self.walk(runner, dataclasses.replace(target("好奇青年"), walk=self.DOOR_WALK)))
+        self.assertTrue(
+            self.walk(runner, dataclasses.replace(target("好奇青年"), walk=self.DOOR_WALK))
+        )
         self.assertEqual([("a", 1.0), ("door", 15.0), ("s", 0.5)], held)
         self.assertEqual([], scripted.keys)
 
     def test_door_without_the_map_stops_the_walk(self):
         scripted = Scripted([(189, "偷窃", False)])
         runner, held = self.make(scripted, door_ok=False)
-        self.assertFalse(self.walk(runner, dataclasses.replace(target("好奇青年"), walk=self.DOOR_WALK)))
+        self.assertFalse(
+            self.walk(runner, dataclasses.replace(target("好奇青年"), walk=self.DOOR_WALK))
+        )
         self.assertEqual([("a", 1.0), ("door", 15.0)], held)
         self.assertIn("进门", runner._reach_why)
 
@@ -545,8 +616,10 @@ class WalkTest(unittest.TestCase):
         self.assertEqual(["F", "esc", "F", "esc"], scripted.keys)
         self.assertFalse(scripted.panel_open)
         # One short step more the last way between the two F presses.
-        self.assertEqual(list(moneylender.walk) + [(moneylender.walk[-1][0], steal_runner.WALK_MORE_SECONDS)],
-                         [step for step in held])
+        self.assertEqual(
+            list(moneylender.walk) + [(moneylender.walk[-1][0], steal_runner.WALK_MORE_SECONDS)],
+            [step for step in held],
+        )
 
 
 if __name__ == "__main__":

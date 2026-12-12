@@ -17,8 +17,8 @@ gone); the pictures are the 12-03 ones (tests/helpers/quick_bar_1203.py).
 """
 
 import unittest
-from types import SimpleNamespace
 from time import monotonic
+from types import SimpleNamespace
 
 import numpy as np
 

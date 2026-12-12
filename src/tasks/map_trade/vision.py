@@ -14,13 +14,12 @@ import cv2
 import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
-from src.utils import click_jitter
 from src.tasks.map_trade.models import (
     MAP_TRADE_REFERENCE,
     MatchResult,
     TemplateSpec,
 )
-from src.utils import ocr_count, task_vision
+from src.utils import click_jitter, ocr_count, ocr_size, task_vision
 from src.utils.calibration import FHD_1080
 from src.utils.home_confirmation import grey_picture_gain, screen_whitest
 from src.utils.image_utils import (
@@ -38,14 +37,13 @@ from src.utils.image_utils import (
     template_match_response,
     to_gray,
 )
+from src.utils.stop_exc import reraise_if_stopping
 from src.utils.template_resolution import (
     offline_template_scale,
     offline_template_search_region,
     offline_template_uses_main_region,
 )
 from src.utils.vision_models import FrameGeometry, MatchCandidateEvidence
-from src.utils import ocr_size
-from src.utils.stop_exc import reraise_if_stopping
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
@@ -1398,7 +1396,9 @@ class Vision:
                 continue
             x, y, width, height = (float(value) for value in attrs)
             frame_height, frame_width = frame.shape[:2]
-            with click_jitter.area(self.task, click_jitter.relative_box(box, frame_width, frame_height)):
+            with click_jitter.area(
+                self.task, click_jitter.relative_box(box, frame_width, frame_height)
+            ):
                 self.click_client(
                     (round(x + width / 2), round(y + height / 2)), frame.shape, after_sleep
                 )

@@ -55,7 +55,7 @@ class OpenDialogTest(unittest.TestCase):
         self.assertFalse(task._quick_hunt_open_dialog("狩猎场"))
         self.assertEqual(2, len(task.clicks))
         self.assertEqual(1, len(task.warnings))
-        self.assertIn("没看到快速狩猎视窗", task.warnings[0])
+        self.assertIn("没看到快速狩猎窗口", task.warnings[0])
         self.assertIn("所在地图「狩猎场」", task.warnings[0])
 
     def test_no_second_press_once_the_screen_moved_on(self):

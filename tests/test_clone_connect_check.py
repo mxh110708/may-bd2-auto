@@ -92,7 +92,9 @@ class EnableRemoteDesktopServiceTest(unittest.TestCase):
             mock.patch.object(clone_desktop, "remote_desktop_service", return_value="ok"),
         ):
             self.assertTrue(clone_desktop.enable_remote_desktop_service())
-        self.assertEqual(["sc.exe", "config", "TermService", "start=", "demand"], run.call_args.args[0])
+        self.assertEqual(
+            ["sc.exe", "config", "TermService", "start=", "demand"], run.call_args.args[0]
+        )
 
 
 class LaunchFailureTest(unittest.TestCase):
@@ -161,7 +163,9 @@ class AskAndStartTest(unittest.TestCase):
             mock.patch.object(clone_desktop, "ready", return_value=True),
             mock.patch.object(clone_desktop, "hello_only", return_value=hello),
             mock.patch.object(clone_desktop, "remote_desktop_service", return_value=service),
-            mock.patch.object(clone_desktop, "enable_remote_desktop_service", return_value=fixed) as enable,
+            mock.patch.object(
+                clone_desktop, "enable_remote_desktop_service", return_value=fixed
+            ) as enable,
             mock.patch.object(clone_desktop, "turn_off_hello_only", return_value=True),
             mock.patch.object(clone_flow, "open_clone", return_value=True) as open_clone,
             mock.patch.object(clone_flow, "message") as message,
@@ -213,7 +217,9 @@ class AskAndStartTest(unittest.TestCase):
             mock.patch.object(clone_desktop, "viewer_removed", return_value=False),
             mock.patch.object(clone_desktop, "ready", return_value=True),
             mock.patch.object(clone_desktop, "hello_only", return_value=False),
-            mock.patch.object(clone_desktop, "remote_desktop_service", side_effect=["disabled", "missing", "ok"]),
+            mock.patch.object(
+                clone_desktop, "remote_desktop_service", side_effect=["disabled", "missing", "ok"]
+            ),
         ):
             self.assertFalse(clone_flow.ready_to_go())
             self.assertFalse(clone_flow.ready_to_go())

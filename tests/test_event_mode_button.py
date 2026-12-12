@@ -7,8 +7,8 @@ whole word in one box and looked at one frame only.
 """
 
 import unittest
-from unittest import mock
 from types import SimpleNamespace
+from unittest import mock
 
 from src.tasks import EventBattleTask as event_module
 from src.tasks.EventBattleTask import HUB_KEYWORDS, EventBattleTask
@@ -124,8 +124,8 @@ class DroppedPressTest(unittest.TestCase):
 
     def test_an_untouched_hub_is_pressed_again_without_the_long_wait(self):
         # 繁中 OCR text reaches the task through to_tool_text (claim_page._roi_boxes).
-        tw_row = [box("一般战斗", 500), box("挑战战斗", 1100)]
-        for row in (CUT_ROW, tw_row):  # 简中, 繁中
+        whole_row = [box("普通战斗", 500), box("挑战战斗", 1100)]
+        for row in (CUT_ROW, whole_row):  # 分段和完整识别
             with self.subTest(row=row[0].name):
                 task = self._task(row, opens_on_click=2)
                 self.assertEqual("ok", task._open_mode("普通战斗"))

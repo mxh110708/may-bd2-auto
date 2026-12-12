@@ -163,7 +163,9 @@ class ManualResolutionTest(unittest.TestCase):
             with (
                 patch.object(card, "_live_hwnd", return_value=hwnd),
                 patch.object(card, "_live_size", return_value=(1920, 1080)),
-                patch.object(Win32WindowBackend, "get_client_size", return_value=(1536, 864)) as size,
+                patch.object(
+                    Win32WindowBackend, "get_client_size", return_value=(1536, 864)
+                ) as size,
                 patch.object(card, "_fullscreen", return_value=False),
                 patch.object(card, "_idle", return_value=True) as idle,
                 patch("win32gui.IsIconic", return_value=True) as minimized,
@@ -190,7 +192,10 @@ class ManualResolutionTest(unittest.TestCase):
     def test_resize_uses_physical_pixels_and_restores_thread_dpi_context(self):
         backend = _FakeBackend(rect=(100, 100, 1636, 964), monitor_area=(0, 0, 2560, 1600))
         set_context = Mock(side_effect=[1234, 1])
-        with patch("src.ui.manual_resolution.ctypes.windll.user32.SetThreadDpiAwarenessContext", set_context):
+        with patch(
+            "src.ui.manual_resolution.ctypes.windll.user32.SetThreadDpiAwarenessContext",
+            set_context,
+        ):
             result = resize_game_window(None, (1920, 1080), hwnd=101, backend=backend)
         self.assertTrue(result.changed)
         self.assertEqual(backend.client_size, (1920, 1080))

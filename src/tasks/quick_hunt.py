@@ -21,13 +21,14 @@ from src.utils.free_switch import ensure_free_switch_on
 from src.utils.home_confirmation import HOME_LEFT_COLUMN_REQUIRED_HITS
 from src.utils.ocr_numbers import pool_amount
 from src.utils.press_confirm import wait_for
-from src.utils.wait_limits import LOADING_MAX_SECONDS, is_loading_dark, load_wait, scene_at_press
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import LOADING_MAX_SECONDS, is_loading_dark, load_wait, scene_at_press
 
 # Where the free rice goes (all of it, MAX), one setting per double case
 # (Leo 2026-10-12: 「金币双倍时 / 史莱姆双倍时 / 皆双倍时: [金币][史莱姆][狩猎场]
 # 用滑动切换开关 都直接max」).  Value: one of QUICK_HUNT_TARGETS, always one
-# (Leo: 「没有那种整行都关掉都不打的状况 一定要选一个」).  One of the routes is always doubled (Leo 2026-10-12:
+# (Leo: 「没有那种整行都关掉都不打的状况 一定要选一个」).  One
+# of the routes is always doubled (Leo 2026-10-12:
 # 「不会没有双倍」), so no badge read means the screen was not read right.
 QUICK_HUNT_TARGETS = ("金币", "史莱姆", "狩猎场")
 QUICK_HUNT_TARGET_KEYS = {
@@ -343,26 +344,29 @@ class QuickHuntConfigMixin:
     }
 
     quick_hunt_config_description = {
-        '执行快速狩猎': "消耗免费米饭和火把：米饭全部（MAX）打设定的地方，火把打圣石洞穴。",
-        '金币双倍时': "只有金币航线双倍时，免费米饭全部打这里。",
-        '史莱姆双倍时': "只有史莱姆航线双倍时，免费米饭全部打这里。",
-        '都双倍时': "金币和史莱姆航线都双倍时，免费米饭全部打这里。",
+        "执行快速狩猎": "消耗免费米饭和火把：米饭全部（MAX）打设定的地方，火把打圣石洞穴。",
+        "金币双倍时": "只有金币航线双倍时，免费米饭全部打这里。",
+        "史莱姆双倍时": "只有史莱姆航线双倍时，免费米饭全部打这里。",
+        "都双倍时": "金币和史莱姆航线都双倍时，免费米饭全部打这里。",
         QUICK_HUNT_STONE_KEY: "火把全部打这个属性的圣石洞穴；「最少」是每次自动挑目前最少的属性。",
-        '狩猎场难度': "每日结算里狩猎场用的难度（关卡不动，这个难度还没选关卡时选最后一个能打的）。",
-        '哥布林遗迹难度': "每日结算里哥布林遗迹（金币）用的难度。",
-        '史莱姆王国难度': "每日结算里史莱姆王国用的难度。",
-        '圣石洞穴难度': "每日结算里圣石洞穴用的难度。",
-        '快速狩猎模板阈值': "快速狩猎模板匹配最低分数。",
-        '快速狩猎像素相似度阈值': "快速狩猎模板还必须达到的像素相似度。",
-        '快速狩猎界面等待秒数': "等待狩猎菜单、地图和按钮出现的最长时间。",
-        '快速狩猎结算等待秒数': "点击狩猎后等待奖励页或资源不足提示的最长时间。",
-        '快速狩猎入口测试': "只读检查不会点击；打开菜单会先确认首页，再检查并点击"
+        "狩猎场难度": (
+            "每日结算里狩猎场用的难度（关卡不动，"
+            "这个难度还没选关卡时选最后一个能打的）。"
+        ),
+        "哥布林遗迹难度": "每日结算里哥布林遗迹（金币）用的难度。",
+        "史莱姆王国难度": "每日结算里史莱姆王国用的难度。",
+        "圣石洞穴难度": "每日结算里圣石洞穴用的难度。",
+        "快速狩猎模板阈值": "快速狩猎模板匹配最低分数。",
+        "快速狩猎像素相似度阈值": "快速狩猎模板还必须达到的像素相似度。",
+        "快速狩猎界面等待秒数": "等待狩猎菜单、地图和按钮出现的最长时间。",
+        "快速狩猎结算等待秒数": "点击狩猎后等待奖励页或资源不足提示的最长时间。",
+        "快速狩猎入口测试": "只读检查不会点击；打开菜单会先确认首页，再检查并点击"
         "1920×1080参考点(1782,237)。测试前停留在首页。",
-        '快速狩猎菜单测试': "只读检查不会点击；执行米饭会按当前配置实际消耗米饭。"
+        "快速狩猎菜单测试": "只读检查不会点击；执行米饭会按当前配置实际消耗米饭。"
         "测试前需要已经打开快速狩猎菜单。",
-        '快速狩猎圣石测试': "执行圣石会按当前配置实际消耗火把；返回主页仅测试返回流程。"
+        "快速狩猎圣石测试": "执行圣石会按当前配置实际消耗火把；返回主页仅测试返回流程。"
         "测试前需要已经打开快速狩猎菜单。",
-        '快速狩猎完整测试': "从首页执行完整快速狩猎流程，会实际消耗米饭和火把。",
+        "快速狩猎完整测试": "从首页执行完整快速狩猎流程，会实际消耗米饭和火把。",
     }
 
     def _quick_hunt_type_config(self) -> dict:
@@ -593,7 +597,7 @@ class QuickHuntFeatureMixin:
             "快速狩猎主页亮度",
             f"p95={p95_brightness:.0f}/{self._home_p95_threshold():.0f}",
         )
-        self._status_set("快速狩猎主页抽抽乐 OCR", gacha_text or "-")
+        self._status_set("快速狩猎主页确认 OCR", gacha_text or "-")
         return True
 
     def _quick_hunt_inspect_menu(self) -> bool:
@@ -656,7 +660,7 @@ class QuickHuntFeatureMixin:
         self,
         frame,
     ) -> tuple[bool, int, float, str]:
-        return self._home_confirmation_signals(frame, "快速狩猎主页抽抽乐")
+        return self._home_confirmation_signals(frame, "快速狩猎主页确认")
 
     def _wait_for_quick_hunt_home(self, interval: float = 0.35) -> bool:
         end_at = monotonic() + float(self.config.get("主页确认等待秒数", 10.0))
@@ -679,7 +683,7 @@ class QuickHuntFeatureMixin:
                 f"p95={last_p95:.0f}/{self._home_p95_threshold():.0f}",
             )
             self._status_set(
-                "快速狩猎主页抽抽乐 OCR",
+                "快速狩猎主页确认 OCR",
                 last_gacha_text or "-",
             )
             if home_ok:
@@ -695,7 +699,7 @@ class QuickHuntFeatureMixin:
             self.sleep(interval)
 
         self.log_info(
-            "快速狩猎：未确认主页（左侧按钮、画面亮度与抽抽乐文字未同时匹配），"
+            "快速狩猎：未确认主页（左侧按钮、画面亮度与主页入口文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}/{self._home_p95_threshold():.0f}, "
             f"ocr={last_gacha_text or '-'}。"
@@ -755,7 +759,9 @@ class QuickHuntFeatureMixin:
             if clicked_by_ocr:
                 self._status_set("快速狩猎入口", "已点击 OCR 文字框中心")
             else:
-                self.operate_click(*QUICK_HUNT_ENTRY_POINT, after_sleep=1.0)  # 不用确认：循环三次，菜单没出来再点
+                self.operate_click(
+                    *QUICK_HUNT_ENTRY_POINT, after_sleep=1.0
+                )  # 不用确认：循环三次，菜单没出来再点
                 self._status_set("快速狩猎入口", "OCR 未命中，已点击固定入口中心")
 
             # User requirement: external coordinates must not be inferred or converted.
@@ -861,7 +867,9 @@ class QuickHuntFeatureMixin:
             self._quick_hunt_log_screen("没看到狩猎菜单，没按狩猎场")
             return False
         self.log_info("快速狩猎：未识别出狩猎场字样，按它的固定位置。")
-        self._click_reference(*QUICK_HUNT_HUNTING_GROUND_POINT, after_sleep=0.8)  # 不用确认：视窗读地图
+        self._click_reference(
+            *QUICK_HUNT_HUNTING_GROUND_POINT, after_sleep=0.8
+        )  # 不用确认：视窗读地图
         return True
 
     def _quick_hunt_double_case(self) -> str | None:
@@ -1015,7 +1023,9 @@ class QuickHuntFeatureMixin:
             if not menu.search(self._normalize_text(whole)):
                 self.log_info("快速狩猎：画面上没有狩猎菜单，没按圣石洞穴。")
                 return False
-        self._click_reference(*QUICK_HUNT_CRYSTAL_POINT, after_sleep=0.8)  # 不用确认：调用处没见洞穴列表就再点（三次）
+        self._click_reference(
+            *QUICK_HUNT_CRYSTAL_POINT, after_sleep=0.8
+        )  # 不用确认：调用处没见洞穴列表就再点（三次）
         return True
 
     def _quick_hunt_clear_crystal_cover(self) -> None:
@@ -1035,7 +1045,9 @@ class QuickHuntFeatureMixin:
         if any(word in self._normalize_text(popup) for word in ("不足", "无法", "耗尽")):
             # The same tap that puts the shortage popup away after a hunt.
             self.log_info("快速狩猎：资源不足提示还在，先点掉再找圣石洞穴。")
-            self._click_mf_reference(1, 1, after_sleep=0.5)  # 不用确认：下一步找圣石洞穴前会再看，提示还在会再点
+            self._click_mf_reference(
+                1, 1, after_sleep=0.5
+            )  # 不用确认：下一步找圣石洞穴前会再看，提示还在会再点
 
     def _quick_hunt_log_screen(self, what: str) -> None:
         """One log line with the words on screen, so a 问题摘要 shows where it was."""
@@ -1261,7 +1273,9 @@ class QuickHuntFeatureMixin:
         if ensure_free_switch_on(
             f"快速狩猎：{stage}「仅使用免费」",
             self._quick_hunt_free_switch_ratio,
-            lambda: self._click_reference(*QUICK_HUNT_FREE_SWITCH_POINT, after_sleep=0.5),  # 不用确认：只按一次，再按会把认不出亮色的开关关掉（review #28）
+            lambda: self._click_reference(
+                *QUICK_HUNT_FREE_SWITCH_POINT, after_sleep=0.5
+            ),  # 不用确认：只按一次，再按会把认不出亮色的开关关掉（review #28）
             on_above=QUICK_HUNT_FREE_SWITCH_MIN_RATIO,
             settle=QUICK_HUNT_FREE_SWITCH_SETTLE_SECONDS,
             sleep=self.sleep,
@@ -1333,7 +1347,9 @@ class QuickHuntFeatureMixin:
                 keyword in self._normalize_text(dialog_text)
                 for keyword in ("不足", "无法", "耗尽")
             ):
-                self._click_mf_reference(1, 1, after_sleep=0.5)  # 不用确认：资源用完就结束，提示留给回主页关
+                self._click_mf_reference(
+                    1, 1, after_sleep=0.5
+                )  # 不用确认：资源用完就结束，提示留给回主页关
                 return "depleted"
             if wait.over(frame, monotonic(), loading=is_loading_dark(frame)):
                 break
@@ -1659,7 +1675,9 @@ class QuickHuntFeatureMixin:
                 point = self._quick_hunt_box_center(box)
                 if point is None:
                     continue
-                vision.click_client(point, frame.shape, after_sleep=0.8)  # 不用确认：helper 本身，调用处检查
+                vision.click_client(
+                    point, frame.shape, after_sleep=0.8
+                )  # 不用确认：helper 本身，调用处检查
                 return True
             self.sleep(0.4)
         self.log_info(f"快速狩猎：{_miss_reason(name, seen, frame)}")
@@ -1716,7 +1734,7 @@ class QuickHuntFeatureMixin:
                 "快速狩猎主页亮度",
                 f"p95={p95_brightness:.0f}/{self._home_p95_threshold():.0f}",
             )
-            self._status_set("快速狩猎主页抽抽乐 OCR", gacha_text or "-")
+            self._status_set("快速狩猎主页确认 OCR", gacha_text or "-")
             if home_ok:
                 return True
             if self.clear_temporary_home_announcement_if_needed(
@@ -1729,7 +1747,9 @@ class QuickHuntFeatureMixin:
             ):
                 self.sleep(0.35)
                 continue
-            self._click_reference(*QUICK_HUNT_RETURN_POINT, after_sleep=2.0)  # 不用确认：循环里没回主页再点
+            self._click_reference(
+                *QUICK_HUNT_RETURN_POINT, after_sleep=2.0
+            )  # 不用确认：循环里没回主页再点
         # A slow last transition: give home a few seconds before failing.
         end_at = monotonic() + QUICK_HUNT_HOME_LAST_WAIT_SECONDS
         while True:

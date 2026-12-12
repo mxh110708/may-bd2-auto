@@ -81,7 +81,8 @@ class TimesTest(unittest.TestCase):
         settings = Settings(True, True, [Slot(KIND_TIME, 21, 0)])
         slot = datetime(2026, 10, 22, 21, 0, tzinfo=TAIPEI)
         self.assertEqual(
-            ss.due_between(settings, slot - timedelta(seconds=20), slot + timedelta(seconds=1)), slot
+            ss.due_between(settings, slot - timedelta(seconds=20), slot + timedelta(seconds=1)),
+            slot,
         )
         # The next tick does not start it again.
         self.assertIsNone(
@@ -94,7 +95,7 @@ class TimesTest(unittest.TestCase):
 
 
 class SlotAccountTest(unittest.TestCase):
-    """YES-BD2 #64: each slot its own 帐号 (and its own items, Leo 2026-10-29)."""
+    """MayBD2Auto #64: each slot its own 帐号 (and its own items, Leo 2026-10-29)."""
 
     def setUp(self):
         self.settings = Settings(True, True, [
@@ -107,14 +108,17 @@ class SlotAccountTest(unittest.TestCase):
         again = Settings.from_json(self.settings.to_json())
         self.assertEqual(["1", "2", ""], [slot.account for slot in again.slots])
         self.assertFalse(again.migrated)
-        old = Settings.from_json({"enabled": True, "slots": [{"kind": "time", "time": "08:00", "days": [0], "on": True}]})
+        old = Settings.from_json(
+            {"enabled": True, "slots": [{"kind": "time", "time": "08:00", "days": [0], "on": True}]}
+        )
         self.assertEqual("", old.slots[0].account)
         self.assertNotIn("account", old.slots[0].to_json())
         self.assertFalse(old.migrated)
 
     def test_the_slot_that_fired_gives_the_account(self):
         thursday = datetime(2026, 10, 22, tzinfo=TAIPEI)
-        at = lambda h, m=0: thursday.replace(hour=h, minute=m)
+        def at(h, m=0):
+            return thursday.replace(hour=h, minute=m)
         self.assertEqual("1", ss.account_at(self.settings, at(8, 0)))
         # Opened late after an update: still the slot that fired.
         self.assertEqual("1", ss.account_at(self.settings, at(8, 50)))
@@ -143,7 +147,9 @@ class SharedTimeTest(unittest.TestCase):
         self.assertTrue(a.clashes_with(Slot(KIND_TIME, 21, 30, [0]), current="1"))
         self.assertFalse(a.clashes_with(Slot(KIND_TIME, 21, 30, [0]), current="2"))
         with mock.patch.object(ss, "_current_account", lambda: "1"):
-            self.assertEqual(["", ""], ss.slot_problems([a, Slot(KIND_TIME, 21, 30, [0], account="2")]))
+            self.assertEqual(
+                ["", ""], ss.slot_problems([a, Slot(KIND_TIME, 21, 30, [0], account="2")])
+            )
             problems = ss.slot_problems([a, Slot(KIND_TIME, 21, 0, [0], account="2")])
             self.assertIn("半小时", problems[0])
             problems = ss.slot_problems([a, Slot(KIND_TIME, 21, 45, [0], account="1")])
@@ -228,11 +234,13 @@ class TaskXmlTest(unittest.TestCase):
         self.assertIn("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>", xml)
         self.assertIn("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>", xml)
         self.assertIn("&quot;C:\\yes\\main.py&quot; --scheduled-start", xml.replace('"', "&quot;"))
-        self.assertIn("<WakeToRun>false</WakeToRun>", self.xml(Settings(True, False, [Slot(KIND_RESET)])))
+        self.assertIn(
+            "<WakeToRun>false</WakeToRun>", self.xml(Settings(True, False, [Slot(KIND_RESET)]))
+        )
 
     def test_task_name_per_folder(self):
         self.assertNotEqual(ss.task_name("C:\\a"), ss.task_name("C:\\b"))
-        self.assertTrue(ss.task_name("C:\\a").startswith("\\YES-BD2\\"))
+        self.assertTrue(ss.task_name("C:\\a").startswith("\\MayBD2Auto\\"))
 
 
 class ApplyTest(unittest.TestCase):
@@ -535,7 +543,7 @@ class FailureReportTest(UiTest):
     def test_not_started(self):
         ss.mark_run_pending()
         self.ui.after_start(False)
-        self.assertIn("没能开始", self.finished[-1]["notice"])
+        self.assertIn("未能启动", self.finished[-1]["notice"])
         self.assertFalse(ss.take_run_pending())
 
     def test_game_never_logged_in(self):
@@ -545,10 +553,10 @@ class FailureReportTest(UiTest):
             self.ui.after_start(True)
         with mock.patch.object(data, "busy", return_value=False):
             self.ui._check_begun()
-        self.assertIn("没登录进去", self.finished[-1]["notice"])
+        self.assertIn("未完成登录", self.finished[-1]["notice"])
 
     def test_game_never_logged_in_cancels_the_waiting_run(self):
-        # YES-BD2 #70: reported as not run, it must not start when the game
+        # MayBD2Auto #70: reported as not run, it must not start when the game
         # is opened later.
         from src.ui.shell import actions, data
 

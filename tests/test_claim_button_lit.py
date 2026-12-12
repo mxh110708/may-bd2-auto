@@ -45,7 +45,9 @@ class ClaimButtonLitTest(unittest.TestCase):
                     self.assertTrue(claim_button_dimmed(_frame(round(look(grey))), BOX))
 
     def test_unreadable_box_counts_as_lit(self):
-        self.assertFalse(claim_button_dimmed(_frame(127), SimpleNamespace(x=0, y=0, width=2, height=2)))
+        self.assertFalse(
+            claim_button_dimmed(_frame(127), SimpleNamespace(x=0, y=0, width=2, height=2))
+        )
         self.assertFalse(claim_button_dimmed(None, BOX))
 
 

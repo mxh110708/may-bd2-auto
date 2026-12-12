@@ -463,8 +463,10 @@ class AboutPage(Page):
 
         cfg = portable_updater.load_updater_config(app_dir)
         if (
-            not startup_update.skipped_by_flag and not startup_update.prelaunch_checked
-            and portable_updater.can_apply_in_place(app_dir) and cfg.get("auto_check_on_start", True)
+            not startup_update.skipped_by_flag
+            and not startup_update.prelaunch_checked
+            and portable_updater.can_apply_in_place(app_dir)
+            and cfg.get("auto_check_on_start", True)
         ):
             QTimer.singleShot(2500, self.start_startup_check)
     def start_startup_check(self) -> None:

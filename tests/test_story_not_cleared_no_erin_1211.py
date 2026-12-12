@@ -109,7 +109,9 @@ class NavMenuWithoutErinTest(unittest.TestCase):
         navigator, presses, clock = _navigator(PLAYER_MENU_CN)
 
         self.assertIsNone(_travel(navigator, clock, "狩猎场", "艾琳"))
-        self.assertTrue(navigator._nav_failure.startswith(STORY_NOT_CLEARED), navigator._nav_failure)
+        self.assertTrue(
+            navigator._nav_failure.startswith(STORY_NOT_CLEARED), navigator._nav_failure
+        )
         self.assertIn("没有艾琳", navigator._nav_failure)
         self.assertIn("读到：7000 旅馆", navigator._nav_failure)
         self.assertEqual(["≡"], presses)  # an open menu is not pressed again
@@ -118,7 +120,9 @@ class NavMenuWithoutErinTest(unittest.TestCase):
         navigator, _presses, clock = _navigator(("旅馆", "商店", "酒馆", "招募"))
 
         self.assertIsNone(_travel(navigator, clock, "狩猎场", "艾琳"))
-        self.assertTrue(navigator._nav_failure.startswith(STORY_NOT_CLEARED), navigator._nav_failure)
+        self.assertTrue(
+            navigator._nav_failure.startswith(STORY_NOT_CLEARED), navigator._nav_failure
+        )
         self.assertIn("旅馆", navigator._nav_failure)  # rows read in the tool's words
 
     def test_erin_alone_wanted_says_it_too(self):
@@ -211,7 +215,9 @@ class FailureMessageLeadsTest(unittest.TestCase):
         self.assertTrue(result.message.startswith(STORY_NOT_CLEARED), result.message)
         self.assertIn("人不在可用的传送阵上", result.message)
         # Other NPC failures stay in brackets after the later failure.
-        other = navigator._with_npc_trip_failure(later, "经≡选单的艾琳没传出去：点了≡菜单的艾琳没有反应")
+        other = navigator._with_npc_trip_failure(
+            later, "经≡选单的艾琳没传出去：点了≡菜单的艾琳没有反应"
+        )
         self.assertTrue(other.message.startswith("人不在可用的传送阵上"), other.message)
 
 

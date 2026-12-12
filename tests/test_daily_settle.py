@@ -514,7 +514,11 @@ class SettleRowTest(unittest.TestCase):
 
         with (
             mock.patch.object(daily_settle, "one_click_lit", lambda _f: True),
-            mock.patch.object(run_report, "save_picture", side_effect=lambda f, kind: order.append((kind, int(f[700, 5, 0])))),
+            mock.patch.object(
+                run_report,
+                "save_picture",
+                side_effect=lambda f, kind: order.append((kind, int(f[700, 5, 0]))),
+            ),
         ):
             return task._settle_one_click([], who="任务奖励")
 
@@ -531,7 +535,11 @@ class SettleRowTest(unittest.TestCase):
         cases = (
             ([("REWARD", 900, 320, 180, 60), ("获得24种", 950, 380, 100, 30)], True, (True, False)),
             ([("点击画面将回到上一个画面。", 860, 1010, 280, 30)], True, (True, False)),
-            ([("REWARD", 900, 320, 180, 60), ("获得15种", 950, 380, 100, 30)], False, (True, False)),
+            (
+                [("REWARD", 900, 320, 180, 60), ("获得15种", 950, 380, 100, 30)],
+                False,
+                (True, False),
+            ),
             ([("点击画面即可返回。", 860, 1010, 280, 30)], False, (True, False)),
             ([("正在进行每日结算。进行中（2/5）", 760, 500, 400, 30)], True, (False, False)),
             ([("正在进行每日结算。进行中（2/5）", 760, 500, 400, 30)], False, (False, False)),
@@ -578,7 +586,8 @@ class SettleRowTest(unittest.TestCase):
         # 40 kinds here so the row's own end (not the count) stops the drags.
         pages = [self._row(40), self._row(90), self._row(90)]
         task, order = self._reward_task(
-            [pages[0], pages[0]] + pages + [pages[2]] * 3, reward=lambda: (True, False, "REWARD 获得40种")
+            [pages[0], pages[0]] + pages + [pages[2]] * 3,
+            reward=lambda: (True, False, "REWARD 获得40种"),
         )
         self.assertTrue(self._run_reward(task, order))
         saved = [item for item in order if isinstance(item, tuple) and item[0] == "settle"]
@@ -625,7 +634,12 @@ class SettleRowTest(unittest.TestCase):
     def test_reward_kinds_cap_the_pictures_on_both_clients(self):
         for traditional in (True, False):
             for word, kinds in (("获得3种", 3), ("获得24种", 24), ("获得 15 种", 15)):
-                text = "".join(box.name for box in read([("REWARD", 900, 320, 180, 60), (word, 950, 380, 100, 30)], traditional))
+                text = "".join(
+                    box.name
+                    for box in read(
+                        [("REWARD", 900, 320, 180, 60), (word, 950, 380, 100, 30)], traditional
+                    )
+                )
                 self.assertEqual(kinds, daily_settle.reward_kinds(text), (word, traditional))
         self.assertIsNone(daily_settle.reward_kinds("REWARD"))
         self.assertIsNone(daily_settle.reward_kinds(""))
@@ -639,7 +653,9 @@ class SettleRowTest(unittest.TestCase):
         frames = [self._chevron_row(offset) for offset in (0, 0, 37, 81, 120, 3, 50, 90)]
         task, order = self._reward_task(frames, reward=lambda: (True, False, "REWARD 获得3种"))
         self.assertTrue(self._run_reward(task, order))
-        self.assertEqual(1, sum(1 for item in order if isinstance(item, tuple) and item[0] == "settle"))
+        self.assertEqual(
+            1, sum(1 for item in order if isinstance(item, tuple) and item[0] == "settle")
+        )
         self.assertEqual(0, sum(1 for item in order if item[0] == "drag"))
         self.assertEqual("任务奖励·一键进行：关掉奖励", order[-1])
 
@@ -648,14 +664,18 @@ class SettleRowTest(unittest.TestCase):
         frames = [self._chevron_row(offset) for offset in (0, 0, 37, 81, 120, 3, 50, 90)]
         task, order = self._reward_task(frames, reward=lambda: (True, False, "REWARD"))
         self.assertTrue(self._run_reward(task, order))
-        self.assertEqual(1, sum(1 for item in order if isinstance(item, tuple) and item[0] == "settle"))
+        self.assertEqual(
+            1, sum(1 for item in order if isinstance(item, tuple) and item[0] == "settle")
+        )
         self.assertEqual(1, sum(1 for item in order if item[0] == "drag"))
 
     def test_a_drag_that_closed_the_reward_stops_and_presses_nothing_more(self):
         seen = iter([(True, False, "REWARD")] * 2 + [(False, False, "")] * 5)
         task, order = self._reward_task([self._row(40)] * 6, reward=lambda: next(seen))
         self.assertTrue(self._run_reward(task, order))
-        self.assertEqual(["任务奖励·一键进行", ("settle", 40), ("drag", (2267, 733), (347, 733))], order)
+        self.assertEqual(
+            ["任务奖励·一键进行", ("settle", 40), ("drag", (2267, 733), (347, 733))], order
+        )
 
     def test_a_failed_capture_still_closes_the_reward(self):
         frame = self._row(40)
@@ -676,7 +696,9 @@ class SettleRowTest(unittest.TestCase):
         flash = daily_settle.reward_row(self._fixture("reward_1210_cn_reveal_flash.jpg"))
         self.assertTrue(daily_settle.reward_flashing(flash))
         for name in ("reward_1210_cn_dragged.jpg", "reward_1210_cn_mail.jpg"):
-            self.assertFalse(daily_settle.reward_flashing(daily_settle.reward_row(self._fixture(name))), name)
+            self.assertFalse(
+                daily_settle.reward_flashing(daily_settle.reward_row(self._fixture(name))), name
+            )
         for frame in (self._row(40), self._chevron_row(37), np.zeros((1080, 1920, 3), np.uint8)):
             self.assertFalse(daily_settle.reward_flashing(daily_settle.reward_row(frame)))
 
@@ -690,13 +712,18 @@ class SettleRowTest(unittest.TestCase):
                 [done, flash, flash, done, done, done], reward=lambda w=words: (True, False, w)
             )
             saved = []
-            with mock.patch("src.tasks.run_report.save_picture", side_effect=lambda f, kind: saved.append(f)):
+            with mock.patch(
+                "src.tasks.run_report.save_picture", side_effect=lambda f, kind: saved.append(f)
+            ):
                 with mock.patch.object(daily_settle, "one_click_lit", lambda _f: True):
                     self.assertTrue(task._settle_one_click([], who="任务奖励"))
             self.assertEqual(1, len(saved), words)
             self.assertFalse(daily_settle.reward_flashing(daily_settle.reward_row(saved[0])), words)
-            self.assertEqual(daily_settle.REWARD_REVEAL_MIN_SECONDS, task.sleep.call_args_list[0].args[0])
-            # lit check, 2 flashing, 2 still (+1 after a drag when 「获得N种」 is not converted here)
+            self.assertEqual(
+                daily_settle.REWARD_REVEAL_MIN_SECONDS, task.sleep.call_args_list[0].args[0]
+            )
+            # lit check, 2 flashing, 2 still (+1 after a drag when 「获得N种」 is not
+            # converted here)
             self.assertGreaterEqual(task.capture_frame.call_count, 5, words)
 
     def test_a_reveal_that_never_settles_is_saved_at_the_cap(self):
@@ -707,7 +734,10 @@ class SettleRowTest(unittest.TestCase):
         with mock.patch.object(daily_settle, "monotonic", clock):
             frame = daily_settle.wait_reward_revealed(task, "任务奖励·一键进行")
         self.assertIs(flash, frame)
-        self.assertLessEqual(clock.now, daily_settle.REWARD_REVEAL_MAX_SECONDS + daily_settle.REWARD_REVEAL_LOOK_SECONDS)
+        self.assertLessEqual(
+            clock.now,
+            daily_settle.REWARD_REVEAL_MAX_SECONDS + daily_settle.REWARD_REVEAL_LOOK_SECONDS,
+        )
         self.assertIn("闪白光", task.log_info.call_args.args[0])
 
     def test_mail_reward_picture_waits_for_the_reveal_too(self):
@@ -722,7 +752,9 @@ class SettleRowTest(unittest.TestCase):
         task.sleep = mock.Mock()
         task.log_info = mock.Mock()
         saved = []
-        with mock.patch("src.tasks.run_report.save_picture", side_effect=lambda f, kind: saved.append((f, kind))):
+        with mock.patch(
+            "src.tasks.run_report.save_picture", side_effect=lambda f, kind: saved.append((f, kind))
+        ):
             task._save_reward_picture(flash, reveal_label="领取邮件")
             self.assertIs(done, saved[-1][0])
             # Other reward pictures (no REWARD row) are saved as they are.

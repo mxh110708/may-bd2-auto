@@ -30,7 +30,7 @@ def make_shell(current):
         shown=[],
     )
     window.switchTo = window.shown.append
-    pages = {"home": object(), "settings": object(), "about": object()}
+    pages = {"overview": object(), "home": object(), "settings": object(), "about": object()}
     shell = SimpleNamespace(
         window=window,
         pages=pages,
@@ -48,10 +48,10 @@ class OldPageTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_the_old_start_page_goes_to_home(self):
+    def test_the_old_start_page_goes_to_overview(self):
         shell, window, pages = make_shell(_StartTab())
         Shell._on_page_changed(shell, 0)
-        self.assertEqual([pages["home"]], window.shown)
+        self.assertEqual([pages["overview"]], window.shown)
         shell.sidebar.select.assert_not_called()
 
     def test_the_old_about_page_still_goes_to_the_new_one(self):

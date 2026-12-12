@@ -83,7 +83,12 @@ class BattleExitNeverPressedTest(unittest.TestCase):
         self.assertTrue(navigator._battle_exit_icon(port, self._icon_at((719, 433))))
         self.assertTrue(navigator._battle_exit_icon(ground, self._icon_at((333, 742))))
         # The inn, the tavern, an NPC, a circle.
-        for frame, centre in ((port, INN), (port, (577, 468)), (port, (609, 356)), (ground, (347, 533))):
+        for frame, centre in (
+            (port, INN),
+            (port, (577, 468)),
+            (port, (609, 356)),
+            (ground, (347, 533)),
+        ):
             self.assertFalse(navigator._battle_exit_icon(frame, self._icon_at(centre)), centre)
 
     def test_a_cut_label_counts_but_the_shared_prefix_does_not(self):

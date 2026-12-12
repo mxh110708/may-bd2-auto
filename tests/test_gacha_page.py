@@ -25,7 +25,9 @@ def app():
 
 def slots(row):
     items = [row.grid.itemAt(i).widget() for i in range(row.grid.count())]
-    return [w for w in items if isinstance(w, ChosenSlot)], [w for w in items if isinstance(w, EmptySlot)]
+    return [w for w in items if isinstance(w, ChosenSlot)], [
+        w for w in items if isinstance(w, EmptySlot)
+    ]
 
 
 class PickerTest(unittest.TestCase):
@@ -83,7 +85,9 @@ class PickerSpeedTest(unittest.TestCase):
         tile.grab()
         made = len(costume_picker._faces)
         self.assertGreaterEqual(made, 1)
-        with mock.patch.object(costume_picker, "_make_face", wraps=costume_picker._make_face) as make:
+        with mock.patch.object(
+            costume_picker, "_make_face", wraps=costume_picker._make_face
+        ) as make:
             tile.grab()
             tile.grab()
         make.assert_not_called()
@@ -107,7 +111,11 @@ class PickerSpeedTest(unittest.TestCase):
 class PageTest(unittest.TestCase):
     def setUp(self):
         app()
-        self.config = {"想要的服装": FIVE_STARS + ["SacredJustia_2"], "最少UR数量": 3, "最多重抽次数": 500}
+        self.config = {
+            "想要的服装": FIVE_STARS + ["SacredJustia_2"],
+            "最少UR数量": 3,
+            "最多重抽次数": 500,
+        }
         self.task = SimpleNamespace(config=self.config, info={})
         patches = [
             mock.patch.object(gacha_page.data, "task_by_class_name", return_value=self.task),
@@ -136,9 +144,10 @@ class PageTest(unittest.TestCase):
 
     def test_start_button_stops_while_drawing(self):
         page = gacha_page.GachaPage()
-        with mock.patch.object(gacha_page.data, "current_task", return_value=self.task), mock.patch.object(
-            gacha_page.actions, "stop"
-        ) as stop:
+        with (
+            mock.patch.object(gacha_page.data, "current_task", return_value=self.task),
+            mock.patch.object(gacha_page.actions, "stop") as stop,
+        ):
             page.refresh()
             self.assertEqual("停止抽取", page.start_button.text())
             page.toggle()
@@ -154,9 +163,11 @@ class PageTest(unittest.TestCase):
 
     def test_clone_button_hands_to_a_free_clone(self):
         page = gacha_page.GachaPage()
-        with mock.patch.object(gacha_page.clone_flow, "busy_in_clone", return_value=False), mock.patch.object(
-            gacha_page.clone_flow, "hand_to_clone", return_value=True
-        ) as hand, mock.patch.object(gacha_page.clone_flow, "open_clone") as open_clone:
+        with (
+            mock.patch.object(gacha_page.clone_flow, "busy_in_clone", return_value=False),
+            mock.patch.object(gacha_page.clone_flow, "hand_to_clone", return_value=True) as hand,
+            mock.patch.object(gacha_page.clone_flow, "open_clone") as open_clone,
+        ):
             page.start_in_clone()
         hand.assert_called_once()
         open_clone.assert_not_called()
@@ -164,11 +175,13 @@ class PageTest(unittest.TestCase):
     def test_clone_button_opens_the_clone_without_starting(self):
         # The game in a new clone is on 主页: the player goes to the result page first.
         page = gacha_page.GachaPage()
-        with mock.patch.object(gacha_page.clone_flow, "busy_in_clone", return_value=False), mock.patch.object(
-            gacha_page.clone_flow, "hand_to_clone", return_value=False
-        ), mock.patch.object(gacha_page.clone_flow, "ready_to_go", return_value=True), mock.patch.object(
-            gacha_page.clone_flow, "open_clone", return_value=True
-        ) as open_clone, mock.patch.object(gacha_page.clone_flow, "message"):
+        with (
+            mock.patch.object(gacha_page.clone_flow, "busy_in_clone", return_value=False),
+            mock.patch.object(gacha_page.clone_flow, "hand_to_clone", return_value=False),
+            mock.patch.object(gacha_page.clone_flow, "ready_to_go", return_value=True),
+            mock.patch.object(gacha_page.clone_flow, "open_clone", return_value=True) as open_clone,
+            mock.patch.object(gacha_page.clone_flow, "message"),
+        ):
             page.start_in_clone()
         open_clone.assert_called_once_with(page.window())
 
@@ -176,10 +189,14 @@ class PageTest(unittest.TestCase):
         # Leo 2026-12-04 「设定页要提醒哪个键中止」.
         from src.ui.shell import hotkeys
 
-        with mock.patch.object(hotkeys, "keys", return_value={hotkeys.PAUSE: "F9", hotkeys.STOP: "F10"}):
+        with mock.patch.object(
+            hotkeys, "keys", return_value={hotkeys.PAUSE: "F9", hotkeys.STOP: "F10"}
+        ):
             page = gacha_page.GachaPage()
             self.assertIn("F10", page.stop_chip.text())
-        with mock.patch.object(hotkeys, "keys", return_value={hotkeys.PAUSE: "F9", hotkeys.STOP: hotkeys.NONE}):
+        with mock.patch.object(
+            hotkeys, "keys", return_value={hotkeys.PAUSE: "F9", hotkeys.STOP: hotkeys.NONE}
+        ):
             page.refresh()
             self.assertNotIn("F10", page.stop_chip.text())
 
@@ -206,7 +223,10 @@ class PageTest(unittest.TestCase):
         from src.ui.shell import icons, sidebar
 
         self.assertTrue((icons.ICON_DIR / "roulette.svg").exists())
-        self.assertIn('("gacha", "无限抽抽乐", "roulette")', Path(sidebar.__file__).read_text(encoding="utf-8"))
+        self.assertIn(
+            '("gacha", "无限抽抽乐", "roulette")',
+            Path(sidebar.__file__).read_text(encoding="utf-8"),
+        )
 
     def test_stepper_change_saves(self):
         page = gacha_page.GachaPage()
@@ -226,13 +246,20 @@ class HereStartTest(unittest.TestCase):
 
         task = SimpleNamespace(name="无限抽抽乐", enabled=False, paused=False, config={})
         started, handed = [], []
-        og = SimpleNamespace(app=SimpleNamespace(start_controller=SimpleNamespace(start=started.append)))
+        og = SimpleNamespace(
+            app=SimpleNamespace(start_controller=SimpleNamespace(start=started.append))
+        )
         with (
             mock.patch.object(data, "busy", lambda: False),
             mock.patch.object(data, "og", lambda: og),
             mock.patch("src.ui.shell.clone_flow.busy_in_clone", lambda: False),
-            mock.patch("src.ui.shell.clone_flow.restart_outdated_clone", lambda *a: handed.append("restart") or True),
-            mock.patch("src.ui.shell.clone_flow.hand_to_clone", lambda *a: handed.append("hand") or True),
+            mock.patch(
+                "src.ui.shell.clone_flow.restart_outdated_clone",
+                lambda *a: handed.append("restart") or True,
+            ),
+            mock.patch(
+                "src.ui.shell.clone_flow.hand_to_clone", lambda *a: handed.append("hand") or True
+            ),
             mock.patch("src.ui.shell.clone_flow.end_idle_clone", lambda *a: True),
             mock.patch.object(actions, "rearm_login_for_closed_game", lambda: None),
             mock.patch.object(actions, "bring_game_to_front", lambda: True),

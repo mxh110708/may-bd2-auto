@@ -101,7 +101,9 @@ class AccountsTest(_InFolder):
 
     def test_progress_follows_the_account(self):
         now = lambda: datetime(2026, 10, 9, 12, tzinfo=UTC_PLUS_8)  # noqa: E731
-        card = next(c for c in COLLECTABLE_CARDS if c.number not in UNSUPPORTED_COLLECTION_CARD_NUMBERS)
+        card = next(
+            c for c in COLLECTABLE_CARDS if c.number not in UNSUPPORTED_COLLECTION_CARD_NUMBERS
+        )
         store = ProgressStore(now_provider=now)
         store.load()
         for target in card.targets:
@@ -117,7 +119,9 @@ class AccountsTest(_InFolder):
 
     def test_forget_collection_week_keeps_a_copy(self):
         now = lambda: datetime(2026, 10, 9, 12, tzinfo=UTC_PLUS_8)  # noqa: E731
-        card = next(c for c in COLLECTABLE_CARDS if c.number not in UNSUPPORTED_COLLECTION_CARD_NUMBERS)
+        card = next(
+            c for c in COLLECTABLE_CARDS if c.number not in UNSUPPORTED_COLLECTION_CARD_NUMBERS
+        )
         store = ProgressStore(now_provider=now)
         store.load()
         store.state.cards[card.card_id] = [t.key for t in card.targets]

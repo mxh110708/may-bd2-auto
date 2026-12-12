@@ -72,7 +72,10 @@ TIER_SPECS: dict[str, TierSpec] = {
     "high": TierSpec(
         key="high",
         label="高清流畅",
-        summary="2560×1440 点对点 · 32 位色 · ~60 FPS · GPU 硬件编码 + AVC444（最高清晰度与流畅度）",
+        summary=(
+            "2560×1440 点对点 · 32 位色 · ~60 FPS · "
+            "GPU 硬件编码 + AVC444（最高清晰度与流畅度）"
+        ),
         desktop_width=2560,
         desktop_height=1440,
         window_width=2560,
@@ -151,19 +154,26 @@ def current_fps(tier: str | None = None, app_dir: Path | None = None) -> int:
     return TIER_SPECS[target_tier].default_fps
 
 
-def fps_interval_ms(tier: str | None = None, fps: int | None = None, app_dir: Path | None = None) -> int:
+def fps_interval_ms(
+    tier: str | None = None, fps: int | None = None, app_dir: Path | None = None
+) -> int:
     key = current_tier(app_dir) if tier is None else normalize_tier(tier)
     eff_fps = current_fps(key, app_dir) if fps is None else normalize_fps(key, fps)
     return FPS_INTERVAL_MS[eff_fps]
 
 
-def tier_summary(tier: str | None = None, fps: int | None = None, app_dir: Path | None = None) -> str:
+def tier_summary(
+    tier: str | None = None, fps: int | None = None, app_dir: Path | None = None
+) -> str:
     key = current_tier(app_dir) if tier is None else normalize_tier(tier)
     eff_fps = current_fps(key, app_dir) if fps is None else normalize_fps(key, fps)
     if key == "eco":
         return f"1280×720 窗口 · 16 位色 · ~{eff_fps} FPS · 开启压缩（最低资源占用，适合纯挂机）"
     if key == "high":
-        return f"2560×1440 点对点 · 32 位色 · ~{eff_fps} FPS · GPU 硬件编码 + AVC444（最高清晰度与流畅度）"
+        return (
+            f"2560×1440 点对点 · 32 位色 · ~{eff_fps} FPS "
+            "· GPU 硬件编码 + AVC444（最高清晰度与流畅度）"
+        )
     return f"1920×1080 点对点 · 32 位色 · ~{eff_fps} FPS · 无压缩回环 + 硬件视频加速（推荐）"
 
 
@@ -174,12 +184,18 @@ def fps_hint(tier: str | None = None, fps: int | None = None, app_dir: Path | No
     if eff_fps > 60:
         return (
             f"当前上限 {eff_fps} FPS（DWMFRAMEINTERVAL={interval} ms；"
-            "超过 60 FPS 受 Windows 远程桌面实际刷新上限与显卡能力影响，需点击「应用到系统」并重开分身生效）"
+            "超过 60 FPS 受 Windows 远程桌面实际刷新上限与显卡能力影响，"
+            "需点击「应用到系统」并重开分身生效）"
         )
-    return f"当前上限 {eff_fps} FPS（DWMFRAMEINTERVAL={interval} ms；需点击「应用到系统」并重开桌面分身窗口后生效）"
+    return (
+        f"当前上限 {eff_fps} FPS（DWMFRAMEINTERVAL={interval} "
+        "ms；需点击「应用到系统」并重开桌面分身窗口后生效）"
+    )
 
 
-def set_tier(tier: str, app_dir: Path | None = None, sync: bool = True, fps: int | None = None) -> str:
+def set_tier(
+    tier: str, app_dir: Path | None = None, sync: bool = True, fps: int | None = None
+) -> str:
     key = normalize_tier(tier)
     base = Path(app_dir) if app_dir is not None else app_root()
     data = _read_profile(base)
@@ -204,7 +220,9 @@ def set_tier(tier: str, app_dir: Path | None = None, sync: bool = True, fps: int
     return key
 
 
-def set_fps(fps: int | str, tier: str | None = None, app_dir: Path | None = None, sync: bool = True) -> int:
+def set_fps(
+    fps: int | str, tier: str | None = None, app_dir: Path | None = None, sync: bool = True
+) -> int:
     key = current_tier(app_dir) if tier is None else normalize_tier(tier)
     eff_fps = normalize_fps(key, fps)
     set_tier(key, app_dir=app_dir, sync=sync, fps=eff_fps)

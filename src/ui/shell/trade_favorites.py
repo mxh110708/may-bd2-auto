@@ -46,7 +46,9 @@ SHEET = (
 )
 
 
-SPARE_FAVORITES_NOTE = "斜线标记为高价食材（蘑菇、虾、袋装鸡胸肉），若料理制作后库存充裕，可取消收藏以节省金币"
+SPARE_FAVORITES_NOTE = (
+    "斜线标记为高价食材（蘑菇、虾、袋装鸡胸肉），若料理制作后库存充裕，可取消收藏以节省金币"
+)
 # Leo's video on the 2026-11-19 跑商 changes (Leo 2026-11-19 「收藏清单 加个
 # 超连结连到我的新影片」).  Opens in the player's browser; nothing is fetched.
 TRADE_VIDEO_URL = "https://www.bilibili.com/video/BV1qQst6BE4e/"

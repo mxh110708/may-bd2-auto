@@ -115,7 +115,11 @@ class KeycapReadTest(unittest.TestCase):
         task = task_stub()
         navigator = Navigator(task, SimpleNamespace(capture=lambda: None))
         navigator._status = lambda *_a: None
-        reads = {"跑商商人交互选项": options, "跑商商人天赋技能": talents, "跑商商人菜单F1F2": keycaps}
+        reads = {
+            "跑商商人交互选项": options,
+            "跑商商人天赋技能": talents,
+            "跑商商人菜单F1F2": keycaps,
+        }
 
         def ocr_text(_frame, name, **_kwargs):
             return reads.get(name, "")
@@ -140,7 +144,9 @@ class KeycapReadTest(unittest.TestCase):
         self.assertTrue(self._navigator("F1 F2", options=options)._merchant_menu_in_frame(None))
 
     def test_simplified_and_traditional_talent_cards_still_count(self):
-        self.assertTrue(self._navigator("", talents="天赋技能 砍价 选择")._merchant_menu_in_frame(None))
+        self.assertTrue(
+            self._navigator("", talents="天赋技能 砍价 选择")._merchant_menu_in_frame(None)
+        )
         talents = fixture_text("天賦技能 討價還價 選擇")
         self.assertTrue(self._navigator("", talents=talents)._merchant_menu_in_frame(None))
 

@@ -56,7 +56,9 @@ class RealFrameTest(unittest.TestCase):
         popup = grid.copy()
         popup[280:900, 450:1600] = whole_popup()[280:900, 450:1600]
         self.assertTrue(grid_covered(grid, popup))
-        self.assertTrue(grid_covered(cv2.resize(grid, (3840, 2160)), cv2.resize(popup, (3840, 2160))))
+        self.assertTrue(
+            grid_covered(cv2.resize(grid, (3840, 2160)), cv2.resize(popup, (3840, 2160)))
+        )
         self.assertFalse(grid_covered(grid, grid.copy()))
         # The character art on the left moving does not count.
         moved = grid.copy()
@@ -108,7 +110,9 @@ class PopupNotOpenedTest(unittest.TestCase):
         # 开源前检查 2026-10-14: a popup that opened but read as nothing must
         # not get a second press (it could land on its 强化).
         task = _task([GRID_READ] * CELL_PRESS_ATTEMPTS)
-        frames = iter([np.zeros((1080, 1920, 3), np.uint8)] + [np.full((1080, 1920, 3), 200, np.uint8)] * 9)
+        frames = iter(
+            [np.zeros((1080, 1920, 3), np.uint8)] + [np.full((1080, 1920, 3), 200, np.uint8)] * 9
+        )
         task.capture_frame = lambda: next(frames)
         self.assertEqual("failed", task._refine_cell(3, 4))
         self.assertEqual([(GRID_COLUMNS[4], GRID_ROWS[3])], task.presses)

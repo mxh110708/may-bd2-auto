@@ -35,7 +35,9 @@ class HomeDuringRunTest(unittest.TestCase):
             mock.patch.object(data, "current_task", return_value=None) as current,
             mock.patch.object(clone_flow, "remote_task") as remote,
             mock.patch.object(home.run_report, "load_run", return_value=None),
-            mock.patch.object(clone_flow, "busy_in_clone", side_effect=lambda: remote.return_value is not None),
+            mock.patch.object(
+                clone_flow, "busy_in_clone", side_effect=lambda: remote.return_value is not None
+            ),
             mock.patch.object(home.problem_report, "recent_log_entries") as read,
         ):
             page.show()
@@ -57,7 +59,13 @@ class HomeDuringRunTest(unittest.TestCase):
                             self.app.processEvents()
                             self.assertEqual(page.title.text(), "今天")
                             self.assertIs(page.board.parentWidget(), page.idle)
-                            for widget in (page.board, page.hero, page.map_card, page.schedule_card, page.legend):
+                            for widget in (
+                                page.board,
+                                page.hero,
+                                page.map_card,
+                                page.schedule_card,
+                                page.legend,
+                            ):
                                 self.assertTrue(widget.isVisible())
                             self.assertFalse(page.start_all.isEnabled())
                             self.assertFalse(page.start_clone.isEnabled())

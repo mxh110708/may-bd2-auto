@@ -186,7 +186,9 @@ class StuckRunReasonReachesTheSummaryTest(unittest.TestCase):
     held run()'s start line 「启动活动每日战斗。」, which was taken for a reason;
     the real one (「10 秒没走到下一步」) never reached the summary."""
 
-    WHY = "在活动页（挑战战斗15：准备快速战斗） 10 秒没走到下一步（点了没反应或认不出画面），已按 Esc"
+    WHY = (
+        "在活动页（挑战战斗15：准备快速战斗） 10 秒没走到下一步（点了没反应或认不出画面），已按 Esc"
+    )
 
     def test_the_start_line_is_no_reason(self):
         self.assertTrue(failure_reason.started_only("启动活动每日战斗。", "活动每日战斗"))
@@ -195,7 +197,9 @@ class StuckRunReasonReachesTheSummaryTest(unittest.TestCase):
         self.assertFalse(failure_reason.started_only("活动每日战斗：领取失败", "活动每日战斗"))
 
     def test_ensure_gives_the_noted_reason_not_the_start_line(self):
-        task = SimpleNamespace(name="活动每日战斗", _why=self.WHY, info={"状态": "启动活动每日战斗。"})
+        task = SimpleNamespace(
+            name="活动每日战斗", _why=self.WHY, info={"状态": "启动活动每日战斗。"}
+        )
         task.info_set = lambda key, value: task.info.__setitem__(key, value)
         task.log_warning = mock.Mock()
         with mock.patch.object(problem_report, "recent_lines", return_value=[]):
@@ -206,7 +210,9 @@ class StuckRunReasonReachesTheSummaryTest(unittest.TestCase):
     def test_the_batch_row_note_is_the_reason(self):
         from src.tasks.DailyBatchTask import failure_note
 
-        task = SimpleNamespace(name="活动每日战斗", _why=self.WHY, info={"状态": "启动活动每日战斗。"})
+        task = SimpleNamespace(
+            name="活动每日战斗", _why=self.WHY, info={"状态": "启动活动每日战斗。"}
+        )
         task.info_snapshot = lambda: dict(task.info)
         note = failure_note(task)
         self.assertIn("10 秒没走到下一步", note)

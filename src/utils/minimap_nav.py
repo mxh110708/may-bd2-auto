@@ -308,7 +308,9 @@ class BaseMap:
         half = size // 2
         # The minimap reaches past the map's edge near the edge of town:
         # dark ground (no floor) all round.
-        floor = cv2.copyMakeBorder(self._floor, half, half, half, half, cv2.BORDER_CONSTANT, value=0)
+        floor = cv2.copyMakeBorder(
+            self._floor, half, half, half, half, cv2.BORDER_CONSTANT, value=0
+        )
         h, w = floor.shape
         if near is None:
             x0, y0, x1, y1 = 0, 0, w, h
@@ -359,7 +361,9 @@ class BaseMap:
             return None
         # Finer around the best.
         coarse = best[0]
-        for scale in np.arange(coarse - SCALE_STEP / 2, coarse + SCALE_STEP / 2 + 1e-6, SCALE_STEP / 4):
+        for scale in np.arange(
+            coarse - SCALE_STEP / 2, coarse + SCALE_STEP / 2 + 1e-6, SCALE_STEP / 4
+        ):
             fix = self._match(crop, None, None, float(scale), frame_k)
             if fix is not None and fix.score > best[1].score:
                 best = (float(scale), fix)
@@ -407,7 +411,8 @@ class MinimapLocator:
             scales = ()
             if self.known_scale is not None:
                 scales = tuple(
-                    round(self.known_scale + SCALE_STEP * i, 3) for i in range(-SCALE_NEAR_STEPS, SCALE_NEAR_STEPS + 1)
+                    round(self.known_scale + SCALE_STEP * i, 3)
+                    for i in range(-SCALE_NEAR_STEPS, SCALE_NEAR_STEPS + 1)
                 )
             found = self.base.find_scale(crop, frame_k, scales)
             if found is not None:
@@ -529,7 +534,11 @@ def walk_route(
         while True:
             if pulses >= PULSES_MAX:
                 return WalkResult(
-                    False, f"移动 {pulses} 次后仍未到达第 {index + 1} 个路标", position, pulses, looks
+                    False,
+                    f"移动 {pulses} 次后仍未到达第 {index + 1} 个路标",
+                    position,
+                    pulses,
+                    looks,
                 )
             found = locate(current_map, position)
             if found is None:
@@ -576,7 +585,8 @@ def walk_route(
                 if side_steps >= SIDE_STEPS_MAX:
                     return WalkResult(
                         False,
-                        f"前往第 {index + 1} 个路标受阻，无法继续移动（停在 {position[0]:.0f},{position[1]:.0f}）",
+                        f"前往第 {index + 1} 个路标受阻，无法继续移动"
+                        f"（停在 {position[0]:.0f},{position[1]:.0f}）",
                         position,
                         pulses,
                         looks,
@@ -662,7 +672,9 @@ def _nearest_free(free: np.ndarray, point: tuple[float, float]) -> tuple[int, in
 JOIN_RADIUS = 12
 
 
-def _nearest_joined(free: np.ndarray, s: tuple[int, int], g: tuple[int, int]) -> tuple[int, int] | None:
+def _nearest_joined(
+    free: np.ndarray, s: tuple[int, int], g: tuple[int, int]
+) -> tuple[int, int] | None:
     """``s`` itself when it joins ``g`` over ``free``; else the nearest point
     within JOIN_RADIUS that does; None when none does."""
     count, labels = cv2.connectedComponents(free.astype(np.uint8), connectivity=8)

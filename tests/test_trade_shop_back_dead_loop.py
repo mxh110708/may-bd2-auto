@@ -100,7 +100,9 @@ class ReturnHomeOnDeadShopTest(unittest.TestCase):
 
     def test_a_pass_that_moved_the_screen_still_gets_its_retry(self):
         # Something did change (a page on its way): the old three passes stay.
-        frames = iter([np.full((1080, 1920, 3), value, np.uint8) for value in range(0, 250, 40)] * 4)
+        frames = iter(
+            [np.full((1080, 1920, 3), value, np.uint8) for value in range(0, 250, 40)] * 4
+        )
         navigator, presses, _logs = _dead_shop_navigator(self, None)
         navigator.vision.capture = lambda: next(frames)
         result = navigator.return_home()
@@ -125,7 +127,9 @@ class RecoveryOnDeadShopTest(unittest.TestCase):
 
         class FakeNavigator:
             def __init__(self, _task, _vision):
-                self.vision = SimpleNamespace(capture=lambda: frame, click_client=lambda *a, **k: None)
+                self.vision = SimpleNamespace(
+                    capture=lambda: frame, click_client=lambda *a, **k: None
+                )
                 self.return_home_changed_nothing = False
 
             def _home_confirmation_signals(self, _frame):
@@ -144,7 +148,9 @@ class RecoveryOnDeadShopTest(unittest.TestCase):
 
         with (
             mock.patch.object(recovery, "Navigator", FakeNavigator),
-            mock.patch.object(recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])),
+            mock.patch.object(
+                recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])
+            ),
             mock.patch.object(recovery, "_handle_dialog", lambda *_a: "none"),
             mock.patch.object(recovery, "_keep_failure_picture", lambda *_a: None),
             mock.patch.object(recovery, "top_right_home_button", lambda *_a: None),
@@ -256,7 +262,9 @@ class SayWhyTest(unittest.TestCase):
     def test_shop_back_says_why_after_all_presses(self):
         navigator, _presses, _logs = _dead_shop_navigator(self, _player_frame())
         asked = []
-        navigator.task.say_why_presses_did_nothing = lambda label, point=None: asked.append((label, point))
+        navigator.task.say_why_presses_did_nothing = lambda label, point=None: asked.append(
+            (label, point)
+        )
         navigator._close_shop_to_field()
         self.assertEqual(1, len(asked))
         label, point = asked[0]

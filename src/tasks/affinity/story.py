@@ -123,4 +123,6 @@ def is_reward(title_text: str, line_text: str) -> bool:
     line telling to tap the screen to go back."""
     title = title_text.replace(" ", "").lower()
     line = line_text.replace(" ", "")
-    return any(word in title for word in REWARD_WORDS) or any(word in line for word in REWARD_LINE_WORDS)
+    return any(word in title for word in REWARD_WORDS) or any(
+        word in line for word in REWARD_LINE_WORDS
+    )

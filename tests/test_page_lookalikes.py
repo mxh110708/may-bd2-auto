@@ -12,12 +12,12 @@ check, add it to CHECKS (or a page to TRADE_STATES).
 import hashlib
 import json
 import unittest
-
-from tests.fixture_cn import fixture_text
 from pathlib import Path
 from types import SimpleNamespace
 
 import cv2
+
+from tests.fixture_cn import fixture_text
 
 try:
     from onnxocr.onnx_paddleocr import ONNXPaddleOcr
@@ -213,21 +213,30 @@ def _settle_window(nav, frame, by_tabs=False):
     boxes = []
     for box in nav.task.ocr(frame=frame):
         x, y = float(box.x) * sx, float(box.y) * sy
-        if x0 <= x and x + float(box.width) * sx <= x0 + w and y0 <= y and y + float(box.height) * sy <= y0 + h:
-            boxes.append(SimpleNamespace(name=box.name, x=x, y=y, width=box.width * sx, height=box.height * sy))
+        if (
+            x0 <= x
+            and x + float(box.width) * sx <= x0 + w
+            and y0 <= y
+            and y + float(box.height) * sy <= y0 + h
+        ):
+            boxes.append(
+                SimpleNamespace(
+                    name=box.name, x=x, y=y, width=box.width * sx, height=box.height * sy
+                )
+            )
     if by_tabs:
         return sqh.settings_window_by_tabs(frame, boxes) is not None
     return sqh.settings_title(boxes) is not None
 
 
 def _notice_over_home(nav, frame):
+    from src.tasks.map_trade.navigator import HOME_DIMMED_P95_THRESHOLD
     from src.utils.home_confirmation import (
         HOME_LEFT_COLUMN_REQUIRED_HITS,
         PAGE_TITLE_RELATIVE_ROI,
         home_temporary_announcement_detected,
         page_title_over_home,
     )
-    from src.tasks.map_trade.navigator import HOME_DIMMED_P95_THRESHOLD
 
     _confirmed, left_hits, p95, gacha = nav._home_confirmation_signals(frame)
     if not home_temporary_announcement_detected(

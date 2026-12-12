@@ -209,7 +209,9 @@ class TwFightTest(unittest.TestCase):
             with self.subTest(words=words):
                 task = bare_task()
                 task.capture_frame = lambda: None
-                task._reference_boxes = lambda frame, roi, label, words=words: [SimpleNamespace(name=words)]
+                task._reference_boxes = lambda frame, roi, label, words=words: [
+                    SimpleNamespace(name=words)
+                ]
                 self.assertTrue(task._leave_dialog_visible())
 
     @needs_ocr
@@ -534,7 +536,9 @@ class PeriodLockTest(unittest.TestCase):
         self.assertEqual(date(2026, 11, 18), progress.period_end)  # remembered for next time
 
     def test_sixteen_stages_with_last_period_records(self):
-        why, progress = self.check("list_4x4_1080_cleared_1_2_3_4.png", "活动还剩27天", date(2026, 11, 19))
+        why, progress = self.check(
+            "list_4x4_1080_cleared_1_2_3_4.png", "活动还剩27天", date(2026, 11, 19)
+        )
         self.assertIn("4x4", why)
         self.assertIsNone(progress.period_end)
 

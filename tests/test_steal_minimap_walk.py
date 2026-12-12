@@ -53,7 +53,10 @@ class MinimapFrameTest(unittest.TestCase):
 
     def test_big_minimap_found_on_4k(self):
         # Leo 2026-12-06: the minimap made big (⊖ beside it) on his 4K.
-        for name in ("kailuo_big_minimap_leo_4k_topleft.jpg", "lugo_big_minimap_leo_4k_topleft.jpg"):
+        for name in (
+            "kailuo_big_minimap_leo_4k_topleft.jpg",
+            "lugo_big_minimap_leo_4k_topleft.jpg",
+        ):
             with self.subTest(name):
                 circle = nav.find_minimap(frame_from(name, 2160, 3840))
                 self.assertIsNotNone(circle)
@@ -82,13 +85,17 @@ class MinimapFrameTest(unittest.TestCase):
         ):
             with self.subTest(map_id):
                 base, _walk = map_walk.load_map(map_id)
-                fix = nav.MinimapLocator(base, map_walk.MAP_SCALES[map_id])(frame_from(name, 2160, 3840))
+                fix = nav.MinimapLocator(base, map_walk.MAP_SCALES[map_id])(
+                    frame_from(name, 2160, 3840)
+                )
                 self.assertIsNotNone(fix)
                 self.assertLess(hypot(fix.x - circle[0], fix.y - circle[1]), 8)
 
     def test_wrong_map_is_not_a_place(self):
         base, _walk = map_walk.load_map("s08_01")
-        fix = nav.MinimapLocator(base, map_walk.MAP_SCALES["s08_01"])(frame_from("07_s04_1_cn_1080_topleft.jpg"))
+        fix = nav.MinimapLocator(base, map_walk.MAP_SCALES["s08_01"])(
+            frame_from("07_s04_1_cn_1080_topleft.jpg")
+        )
         self.assertIsNone(fix)
 
 
@@ -138,7 +145,9 @@ class PlannedWayTest(unittest.TestCase):
                         self.assertTrue(walk[int(round(y)), int(round(x))], (who, x, y))
                         for dx, dy in leg.avoid:
                             if hypot(dx - start[0], dy - start[1]) > map_walk.DOOR_KEEP_OFF:
-                                self.assertGreater(hypot(x - dx, y - dy), map_walk.DOOR_KEEP_OFF - 1.5)
+                                self.assertGreater(
+                                    hypot(x - dx, y - dy), map_walk.DOOR_KEEP_OFF - 1.5
+                                )
 
 
 class _Task:
@@ -184,7 +193,9 @@ class LegPickTest(unittest.TestCase):
         # 4K 2026-12-05 c3_r271_start: in the guild's south-east end.
         runner = self.runner(frame_from("merc_board_arrival_s03_6_cn_1080_topleft.jpg"))
         legs = map_walk.LEGS["从容自若的佣兵"]
-        picked = runner._pick_leg(_target("从容自若的佣兵"), legs, runner._leg_locators(_target("从容自若的佣兵"), legs))
+        picked = runner._pick_leg(
+            _target("从容自若的佣兵"), legs, runner._leg_locators(_target("从容自若的佣兵"), legs)
+        )
         self.assertIsNotNone(picked)
         index, point = picked
         self.assertEqual("s03_6", legs[index].map_id)
@@ -193,7 +204,9 @@ class LegPickTest(unittest.TestCase):
     def test_beside_the_mercenary_is_the_guild_too(self):
         runner = self.runner(frame_from("05_s03_6_cn_1080_topleft.jpg"))
         legs = map_walk.LEGS["从容自若的佣兵"]
-        index, point = runner._pick_leg(_target("从容自若的佣兵"), legs, runner._leg_locators(_target("从容自若的佣兵"), legs))
+        index, point = runner._pick_leg(
+            _target("从容自若的佣兵"), legs, runner._leg_locators(_target("从容自若的佣兵"), legs)
+        )
         self.assertEqual("s03_6", legs[index].map_id)
         self.assertLess(hypot(point[0] - 277, point[1] - 296), 25)
 
@@ -210,7 +223,13 @@ class LegPickTest(unittest.TestCase):
     def test_nothing_placed_gives_the_scores_in_the_log(self):
         runner = self.runner(np.zeros((1080, 1920, 3), np.uint8))
         legs = map_walk.LEGS["从容自若的佣兵"]
-        self.assertIsNone(runner._pick_leg(_target("从容自若的佣兵"), legs, runner._leg_locators(_target("从容自若的佣兵"), legs)))
+        self.assertIsNone(
+            runner._pick_leg(
+                _target("从容自若的佣兵"),
+                legs,
+                runner._leg_locators(_target("从容自若的佣兵"), legs),
+            )
+        )
         self.assertIn("最高匹配分数", runner.task.logs[-1])
 
 
@@ -277,7 +296,9 @@ class DoorTest(unittest.TestCase):
         locators[0].last = nav.Fix(305, 140, 0.8, 0.2)
         path = map_walk.plan_leg(street, (268, 122))
         locate = runner._minimap_locate(locators[0])
-        self.assertTrue(runner._walk_into_door(target, street, path, locate, locators[0], (guild, locators[1])))
+        self.assertTrue(
+            runner._walk_into_door(target, street, path, locate, locators[0], (guild, locators[1]))
+        )
         # 桌面分身 2026-12-06 00ba553 unknown_010044: just inside the guild.
         self.assertLess(hypot(runner._door_arrival[0] - 253, runner._door_arrival[1] - 248), 12)
 
@@ -364,7 +385,9 @@ class DoorTest(unittest.TestCase):
         locators[0].last = nav.Fix(305, 140, 0.8, 0.2)
         path = map_walk.plan_leg(street, (268, 122))
         locate = runner._minimap_locate(locators[0])
-        self.assertFalse(runner._walk_into_door(target, street, path, locate, locators[0], (guild, locators[1])))
+        self.assertFalse(
+            runner._walk_into_door(target, street, path, locate, locators[0], (guild, locators[1]))
+        )
         self.assertEqual([], runner.pushes)
         self.assertTrue(runner._reach_why.startswith("门口定位失败"))
 
@@ -594,7 +617,10 @@ class TownCircleRetryTest(unittest.TestCase):
     def test_second_trip_after_a_failed_one(self):
         from types import SimpleNamespace
 
-        runner = self.runner(SimpleNamespace(success=False, message="没认出交互手势"), SimpleNamespace(success=True, message=""))
+        runner = self.runner(
+            SimpleNamespace(success=False, message="没认出交互手势"),
+            SimpleNamespace(success=True, message=""),
+        )
         self.assertTrue(runner._reach_by_town_circle(_target("好奇青年")))
         self.assertEqual(2, runner.nav.prepared)
 

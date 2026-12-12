@@ -21,7 +21,6 @@ run is paused the in-game status bar can pick another stage (stage_picker).
 
 from __future__ import annotations
 
-import json
 import re
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -29,8 +28,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from ok import Config
-from ok.util.file import get_relative_path
 from qfluentwidgets import FluentIcon
 
 from src.tasks.claim_page import ClaimButton
@@ -45,8 +42,8 @@ from src.utils import accounts
 from src.utils.image_utils import template_match_response
 from src.utils.ocr_utils import keyword_match_count
 from src.utils.press_confirm import wait_for
-from src.utils.wait_limits import STUCK_SECONDS
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import STUCK_SECONDS
 
 LABEL = "塔洛斯战术教材"
 TITLE_KEYWORDS = ("塔洛斯战术教材", "战术教材")
@@ -643,7 +640,9 @@ class TalosTask(_ClaimTaskBase):
         frame = self.capture_frame()
         if not self._fight_screen(frame) and not self._leave_dialog_visible(frame):
             return "none"
-        self.log_info(f"恢复主页：还在{LABEL}的战斗里（右上角是暂停，不是主页），按暂停 → 离开退出这关")
+        self.log_info(
+            f"恢复主页：还在{LABEL}的战斗里（右上角是暂停，不是主页），按暂停 → 离开退出这关"
+        )
         self._fighting = None
         return "left" if self._leave_by_pause() else "stuck"
 
@@ -671,7 +670,9 @@ class TalosTask(_ClaimTaskBase):
         (by the way home) did open the menu.  Pressed again only while the
         fight is still there (not on the list, no 离开 question up)."""
         for press in range(1, PAUSE_PRESSES + 1):
-            self._click_reference(*PAUSE_POINT, after_sleep=1.0)  # 不用确认：下面等暂停画面，没出现最多再按两次
+            self._click_reference(
+                *PAUSE_POINT, after_sleep=1.0
+            )  # 不用确认：下面等暂停画面，没出现最多再按两次
             if self._wait_for(self._pause_visible, timeout=4.0):
                 return True
             self.log_info(f"{LABEL}：按了右上角暂停，未出现暂停画面（第 {press} 次）")
@@ -686,25 +687,33 @@ class TalosTask(_ClaimTaskBase):
             return self._confirm_leave()
         if not self._pause_visible() and not self._open_pause():
             return self._leave_dialog_visible() and self._confirm_leave()
-        self._press_text("离开", PAUSE_LEAVE_ROI, LEAVE_WORDS, PAUSE_LEAVE_POINT)  # 不用确认：暂停画面还在会再按一次
+        self._press_text(
+            "离开", PAUSE_LEAVE_ROI, LEAVE_WORDS, PAUSE_LEAVE_POINT
+        )  # 不用确认：暂停画面还在会再按一次
         if not self._wait_for(self._leave_dialog_visible, timeout=4.0):
             if not self._pause_visible():
                 self.log_info(f"{LABEL}：按了离开，未出现离开确认框（是否中断/确定要停止当前战斗）")
                 return False
             self.log_info(f"{LABEL}：按了离开还在暂停画面，再按一次")
-            self._press_text("离开", PAUSE_LEAVE_ROI, LEAVE_WORDS, PAUSE_LEAVE_POINT)  # 不用确认：只补这一次
+            self._press_text(
+                "离开", PAUSE_LEAVE_ROI, LEAVE_WORDS, PAUSE_LEAVE_POINT
+            )  # 不用确认：只补这一次
             if not self._wait_for(self._leave_dialog_visible, timeout=4.0):
                 self.log_info(f"{LABEL}：按了两次离开，未出现离开确认框（是否中断/确定要停止当前战斗）")
                 return False
         return self._confirm_leave()
 
     def _confirm_leave(self) -> bool:
-        self._press_text("确认", LEAVE_DIALOG_ROI, CONFIRM_WORDS, LEAVE_CONFIRM_POINT)  # 不用确认：「是否中断」还在会再按一次
+        self._press_text(
+            "确认", LEAVE_DIALOG_ROI, CONFIRM_WORDS, LEAVE_CONFIRM_POINT
+        )  # 不用确认：「是否中断」还在会再按一次
         if self._wait_for(self._list_visible, timeout=PLANNING_WAIT):
             return True
         if self._leave_dialog_visible():
             self.log_info(f"{LABEL}：按了确认，离开确认框还在，再按一次")
-            self._press_text("确认", LEAVE_DIALOG_ROI, CONFIRM_WORDS, LEAVE_CONFIRM_POINT)  # 不用确认：只补这一次
+            self._press_text(
+                "确认", LEAVE_DIALOG_ROI, CONFIRM_WORDS, LEAVE_CONFIRM_POINT
+            )  # 不用确认：只补这一次
             if self._wait_for(self._list_visible, timeout=PLANNING_WAIT):
                 return True
         self.log_info(f"{LABEL}：确认离开后没回到关卡列表")
@@ -805,14 +814,23 @@ def list_columns(frame: np.ndarray) -> int | None:
     reference = cv2.resize(frame[:, :, :3], (1920, 1080), interpolation=cv2.INTER_AREA)
     gray = cv2.medianBlur(cv2.cvtColor(reference, cv2.COLOR_BGR2GRAY), 5)
     found = cv2.HoughCircles(
-        gray, cv2.HOUGH_GRADIENT, dp=1.2, minDist=90, param1=100, param2=40, minRadius=40, maxRadius=85
+        gray,
+        cv2.HOUGH_GRADIENT,
+        dp=1.2,
+        minDist=90,
+        param1=100,
+        param2=40,
+        minRadius=40,
+        maxRadius=85,
     )
     circles = [] if found is None else found[0]
     scores = {}
     for columns, (xs, ys, half) in TILE_LAYOUTS.items():
         near = half * 0.4
         hits = sum(
-            any(abs(cx - x) < near and abs(cy - y) < near for cx, cy, _ in circles) for y in ys for x in xs
+            any(abs(cx - x) < near and abs(cy - y) < near for cx, cy, _ in circles)
+            for y in ys
+            for x in xs
         )
         scores[columns] = hits / (len(xs) * len(ys))
     best = max(scores, key=scores.get)

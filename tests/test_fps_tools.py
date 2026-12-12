@@ -45,7 +45,9 @@ class NamesTest(unittest.TestCase):
         # On most PCs whether the counter is on or not: warning would warn everyone.
         self.assertEqual(
             [],
-            fps_tools.names_of(["NVIDIA Share.exe", "GameBar.exe", "RadeonSoftware.exe", "steam.exe"]),
+            fps_tools.names_of(
+                ["NVIDIA Share.exe", "GameBar.exe", "RadeonSoftware.exe", "steam.exe"]
+            ),
         )
 
     def test_running_reads_this_session(self):
@@ -57,9 +59,14 @@ class NamesTest(unittest.TestCase):
             return 1
 
         kernel32 = SimpleNamespace(ProcessIdToSessionId=session_of)
-        with mock.patch.dict(
-            "sys.modules", {"psutil": _fake_psutil(["RTSS.exe", "bdcam.exe", "explorer.exe"])}
-        ), mock.patch.object(fps_tools.ctypes, "windll", SimpleNamespace(kernel32=kernel32), create=True):
+        with (
+            mock.patch.dict(
+                "sys.modules", {"psutil": _fake_psutil(["RTSS.exe", "bdcam.exe", "explorer.exe"])}
+            ),
+            mock.patch.object(
+                fps_tools.ctypes, "windll", SimpleNamespace(kernel32=kernel32), create=True
+            ),
+        ):
             self.assertEqual(["RivaTuner (RTSS)"], fps_tools.running())
 
     def test_running_never_raises(self):
@@ -145,6 +152,7 @@ class StartTest(unittest.TestCase):
             mock.patch("src.ui.shell.clone_flow.busy_in_clone", lambda: False),
             mock.patch("src.ui.shell.clone_flow.restart_outdated_clone", lambda *a: False),
             mock.patch("src.ui.shell.clone_flow.hand_to_clone", lambda *a: False),
+            mock.patch("src.ui.shell.clone_flow.clone_viewer_open", return_value=False),
             mock.patch("src.ui.shell.clone_flow.end_idle_clone", lambda *a: True),
             mock.patch("src.ui.shell.fps_notice.go_ahead", note),
             mock.patch.object(actions, "rearm_login_for_closed_game", lambda: None),
@@ -185,8 +193,12 @@ class ReportTest(unittest.TestCase):
 
         now = time.time()
         with mock.patch.object(fps_tools, "running", lambda: ["RivaTuner (RTSS)"]):
-            run_log.add("跑图", run_log.FAIL, started=now - 60, finished=now, folder=self.folder.name)
-            run_log.add("跑商", run_log.DONE, started=now - 30, finished=now, folder=self.folder.name)
+            run_log.add(
+                "跑图", run_log.FAIL, started=now - 60, finished=now, folder=self.folder.name
+            )
+            run_log.add(
+                "跑商", run_log.DONE, started=now - 30, finished=now, folder=self.folder.name
+            )
         runs = {entry["name"]: entry for entry in run_log.entries(folder=self.folder.name)}
         self.assertEqual(["RivaTuner (RTSS)"], runs["跑图"]["fps_tools"])
         self.assertNotIn("fps_tools", runs["跑商"])

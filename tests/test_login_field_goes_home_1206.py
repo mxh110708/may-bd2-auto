@@ -21,7 +21,15 @@ FIXTURES = Path(__file__).parent / "fixtures"
 # Pages where the field cues may show: the field itself, and a menu opened
 # over it (still in the game: in_game_page says so too).
 FIELD_PAGES = {"field", "field_nav_menu"}
-NEVER = {"title", "title_starting", "loading", "home", "home_notice", "home_notice_dimmed", "no_picture"}
+NEVER = {
+    "title",
+    "title_starting",
+    "loading",
+    "home",
+    "home_notice",
+    "home_notice_dimmed",
+    "no_picture",
+}
 
 
 def _task(frame):

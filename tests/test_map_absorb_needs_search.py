@@ -9,9 +9,9 @@ otherwise 探查 is started again first.
 
 import unittest
 
+from src.tasks.map_trade import collector_skills
 from src.tasks.map_trade.action_icons import ActionIconState
 from src.tasks.map_trade.collector_constants import BATTLE_ACTIONS, SkillExecutionResult
-from src.tasks.map_trade import collector_skills
 from src.tasks.map_trade.models import CollectionMapRole
 from tests import test_map_trade_collector
 
@@ -31,8 +31,8 @@ COUNTS = {
 
 class AbsorbNeedsSearchTest(unittest.TestCase):
     def _collector(self, seconds_left, *, search_starts=True):
-        collector, clicks, _statuses, progress = test_map_trade_collector.CollectorSkillTest._skill_collector(
-            STATES, COUNTS
+        collector, clicks, _statuses, progress = (
+            test_map_trade_collector.CollectorSkillTest._skill_collector(STATES, COUNTS)
         )
         looks = iter(seconds_left)
         last = [None]
@@ -43,8 +43,8 @@ class AbsorbNeedsSearchTest(unittest.TestCase):
 
         collector._search_seconds_left = left
         order = []
-        collector.vision.click_client = (
-            lambda center, shape, after_sleep=0, _c=clicks: order.append("click") or _c.append(center)
+        collector.vision.click_client = lambda center, shape, after_sleep=0, _c=clicks: (
+            order.append("click") or _c.append(center)
         )
 
         def ensure(**_kwargs):

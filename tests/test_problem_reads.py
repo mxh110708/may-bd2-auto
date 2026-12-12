@@ -14,7 +14,6 @@ from src.ui.shell import problem_image
 from tests.test_problem_report import Task
 
 
-
 def setUpModule():
     # The picture is drawn with Qt fonts: a QApplication must exist.
     from PySide6.QtWidgets import QApplication

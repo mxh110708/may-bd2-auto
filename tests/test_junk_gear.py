@@ -1301,9 +1301,9 @@ class AfterGachaNewMarkedTest(unittest.TestCase):
         _filter_stubs(task)
         task._read_bag_filter = mock.Mock(return_value={"grade": None, "worn": True})
         task.judged = []
-        task._classify_cells = lambda cells, stars, frame, grade="R", fresh=False: task.judged.append(
-            (grade, list(cells))
-        ) or list(cells)
+        task._classify_cells = lambda cells, stars, frame, grade="R", fresh=False: (
+            task.judged.append((grade, list(cells))) or list(cells)
+        )
         task._enhance_and_dismantle = mock.Mock(return_value=dismantle_ok)
         task._dismantle_crafted_n = lambda: True
         task._leave_to_home = lambda *a: True
@@ -1365,7 +1365,8 @@ class AfterGachaNewMarkedTest(unittest.TestCase):
         with mock.patch("src.tasks.JunkGearTask.run_report.add_current_note") as note:
             self.assertTrue(task.run_claim())
         self.assertEqual(
-            "新装备 1 件都没拆；识别出 1 件低星装备，一键强化没选成，未分解", note.call_args_list[0].args[0]
+            "新装备 1 件都没拆；识别出 1 件低星装备，一键强化没选成，未分解",
+            note.call_args_list[0].args[0],
         )
 
     def test_new_items_dismantled_add_no_note(self):

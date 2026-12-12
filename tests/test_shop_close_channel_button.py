@@ -4,11 +4,9 @@ once the menu is closed: on the field that spot is the channel button
 
 import unittest
 from types import SimpleNamespace
-from unittest import mock
 
 import numpy as np
 
-from src.tasks import recovery
 from src.tasks.map_trade.navigator import Navigator
 
 

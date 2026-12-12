@@ -10,18 +10,16 @@ Proven on Leo's 2K 桌面分身 (繁中, v0.5.38, diag/home-stuck-1210):
 """
 
 import unittest
-
-from tests.fixture_cn import fixture_text
 from pathlib import Path
 from types import SimpleNamespace
 
 import cv2
-import numpy as np
 
 from src.tasks import home_cartridge_guard as guard
 from src.tasks.map_trade.models import NavigationResult, ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.utils import known_popups, pvp_repeat
+from tests.fixture_cn import fixture_text
 
 try:
     from onnxocr.onnx_paddleocr import ONNXPaddleOcr
@@ -39,12 +37,31 @@ def _box(name, x=0, y=0, width=80, height=30):
 # Alternate OCR wordings, including the mainland dialog (
 # 2026-12-09).
 INTERRUPT_WORDS = {
-    True: ("重复战斗中断", "确定要中止镜中之战的重复战斗吗？", "重复战斗进度（1/3）", "取消", "确认"),
-    False: ("停止自动战斗", "是否要停止镜中之战自动战斗？", "自动战斗进度（18/40）", "取消", "确认"),
+    True: (
+        "重复战斗中断",
+        "确定要中止镜中之战的重复战斗吗？",
+        "重复战斗进度（1/3）",
+        "取消",
+        "确认",
+    ),
+    False: (
+        "停止自动战斗",
+        "是否要停止镜中之战自动战斗？",
+        "自动战斗进度（18/40）",
+        "取消",
+        "确认",
+    ),
 }
 RESULT_WORDS = {
     True: ("反复战斗结果", "积分2460", "已完成3次战斗。", "攻击成绩", "积分变化", "斗志奖牌获得量"),
-    False: ("重复战斗结果", "积分2460", "已完成3次的战斗。", "攻击战绩", "积分变化", "斗魂奖牌获得量"),
+    False: (
+        "重复战斗结果",
+        "积分2460",
+        "已完成3次的战斗。",
+        "攻击战绩",
+        "积分变化",
+        "斗魂奖牌获得量",
+    ),
 }
 
 

@@ -170,7 +170,10 @@ class OliveOilRowTest(unittest.TestCase):
         trader, _ = _trader({"橄榄油意面": True, "能量粉末": True}, {"橄榄油意面": 9})
         trader._keep_owned_at_max_rate([CalendarEntry("能量粉末", "S11")])
         self.assertEqual(
-            ["卖：出售日历与游戏价目表不一致：游戏内显示橄榄油意面每月9日 ↑120%，程序日历为3号，请通过「问题反馈」反馈核对"],
+            [
+                "卖：出售日历与游戏价目表不一致：游戏内显示橄榄油意面每月9日 "
+                "↑120%，程序日历为3号，请通过「问题反馈」反馈核对"
+            ],
             self.notes,
         )
 

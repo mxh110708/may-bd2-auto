@@ -116,7 +116,9 @@ class ItemLimitInTheRunTest(unittest.TestCase):
     def test_without_a_limit_there_is_no_clock(self):
         task = _task()
         seen = []
-        base_module._run_watched(task, lambda t: seen.append(t._item_clock) or True, (), {}, watched=True)
+        base_module._run_watched(
+            task, lambda t: seen.append(t._item_clock) or True, (), {}, watched=True
+        )
         self.assertEqual([None], seen)
 
     def test_the_batch_gives_every_item_a_limit(self):
@@ -142,7 +144,9 @@ class HangWatchTest(unittest.TestCase):
     def setUp(self):
         hang_watch._entries.clear()
         self.addCleanup(hang_watch._entries.clear)
-        self.task = SimpleNamespace(name="跑商", paused=False, executor=SimpleNamespace(paused=False))
+        self.task = SimpleNamespace(
+            name="跑商", paused=False, executor=SimpleNamespace(paused=False)
+        )
         self.task.log_warning = mock.Mock()
         self.thread_id = threading.get_ident()
         hang_watch._entries[self.thread_id] = hang_watch._Entry(self.task, self.thread_id)
@@ -189,7 +193,11 @@ class HangWatchTest(unittest.TestCase):
         task = _task()
         seen = []
         base_module._run_watched(
-            task, lambda t: seen.append(threading.get_ident() in hang_watch._entries) or True, (), {}, watched=True
+            task,
+            lambda t: seen.append(threading.get_ident() in hang_watch._entries) or True,
+            (),
+            {},
+            watched=True,
         )
         self.assertEqual([True], seen)
         self.assertNotIn(threading.get_ident(), hang_watch._entries)

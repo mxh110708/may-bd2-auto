@@ -594,7 +594,11 @@ class TaskPickDialog(Floating):
         titles.addWidget(Text("这个时段要跑什么", "h2"))
         when = f"{slot.hour:02d}:{slot.minute:02d}"
         titles.addWidget(
-            Text(tf("到达 {time} 后仅执行已勾选任务，今日已完成项不会重复执行", time=when), "sub", wrap=True)
+            Text(
+                tf("到达 {time} 后仅执行已勾选任务，今日已完成项不会重复执行", time=when),
+                "sub",
+                wrap=True,
+            )
         )
         head.addLayout(titles, 1)
         column.addLayout(head)

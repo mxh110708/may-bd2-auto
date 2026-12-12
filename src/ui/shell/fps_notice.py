@@ -57,7 +57,9 @@ class FpsNotice(Floating):
     MARGIN = 64
     PAD = (24, 20)
 
-    def __init__(self, labels: list[str], parent: QWidget | None = None, seconds: int = COUNT_DOWN_S):
+    def __init__(
+        self, labels: list[str], parent: QWidget | None = None, seconds: int = COUNT_DOWN_S
+    ):
         super().__init__(parent)
         self._left = max(0, int(seconds))
         self._total = max(1, int(seconds))
@@ -126,7 +128,9 @@ def go_ahead(window: QWidget | None, labels: list[str] | None = None) -> bool:
             return True
         from ok import Logger
 
-        Logger.get_logger(__name__).info(f"FPS tool running before start: {fps_tools.joined(labels)}")
+        Logger.get_logger(__name__).info(
+            f"FPS tool running before start: {fps_tools.joined(labels)}"
+        )
         return bool(FpsNotice(labels, window).exec())
     except Exception:
         return True

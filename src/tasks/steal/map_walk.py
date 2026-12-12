@@ -124,5 +124,9 @@ def plan_leg(leg: Leg, start: tuple[float, float]) -> list[tuple[float, float]] 
     if loaded is None:
         return None
     _base, walk = loaded
-    avoid = tuple((x, y, DOOR_KEEP_OFF) for x, y in leg.avoid if hypot(x - start[0], y - start[1]) > DOOR_KEEP_OFF)
+    avoid = tuple(
+        (x, y, DOOR_KEEP_OFF)
+        for x, y in leg.avoid
+        if hypot(x - start[0], y - start[1]) > DOOR_KEEP_OFF
+    )
     return nav.plan_path(walk, start, leg.goal, avoid=avoid)

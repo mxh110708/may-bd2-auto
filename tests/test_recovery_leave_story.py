@@ -70,7 +70,11 @@ class RecoveryLeavesTheStoryTest(unittest.TestCase):
                 return False
 
         def now():
-            return next(name for name, frame in list(frames.items()) + [("home", home)] if frame is state["frame"])
+            return next(
+                name
+                for name, frame in list(frames.items()) + [("home", home)]
+                if frame is state["frame"]
+            )
 
         def operate_click(x, y, **_k):
             point = (round(x * 1920), round(y * 1080))
@@ -105,7 +109,9 @@ class RecoveryLeavesTheStoryTest(unittest.TestCase):
         )
         with (
             mock.patch.object(recovery, "Navigator", FakeNavigator),
-            mock.patch.object(recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])),
+            mock.patch.object(
+                recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])
+            ),
             mock.patch.object(recovery, "_handle_dialog", lambda *_a: "none"),
             mock.patch.object(recovery, "_keep_failure_picture", lambda *_a: None),
             mock.patch.object(recovery, "_press_top_right_home", lambda *a, **k: None),
@@ -144,7 +150,9 @@ class RecoveryLeavesTheStoryTest(unittest.TestCase):
 
     def test_story_never_leaves_falls_back_to_the_old_ways(self):
         with mock.patch.object(recovery.story_screen, "read_pictures") as read:
-            read.return_value = recovery.story_screen.Reading(recovery.story_screen.Kind.SKIP, None, "test")
+            read.return_value = recovery.story_screen.Reading(
+                recovery.story_screen.Kind.SKIP, None, "test"
+            )
             reached, pressed = self.recover()
         self.assertFalse(reached)
         self.assertEqual(sum(1 for p in pressed if p == ("key", "F2")), recovery.STORY_SKIP_ROUNDS)

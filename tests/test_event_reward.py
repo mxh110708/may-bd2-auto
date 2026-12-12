@@ -8,15 +8,13 @@ import numpy as np
 
 from src.tasks.EventRewardTask import (
     BADGE_STRIP,
-    CURRENCY_ROI,
-    DIALOG_ROI,
     PANEL_ROI,
     button_lit,
     find_badges,
     list_view,
-    views_match,
     parse_token_count,
     red_share,
+    views_match,
 )
 from tests.badge_drawing import draw_badge
 
@@ -226,7 +224,11 @@ class PressWhatIsLitTest(unittest.TestCase):
         self.assertEqual(pressed, ["即刻刷新", "全部解锁"])
 
     def test_grey_page_presses_nothing(self):
-        boxes = [_box("即刻刷新", 1290, 760), _box("全部解锁", 1500, 750), _box("旋转1次", 1100, 740)]
+        boxes = [
+            _box("即刻刷新", 1290, 760),
+            _box("全部解锁", 1500, 750),
+            _box("旋转1次", 1100, 740),
+        ]
         pressed = []
         self._task([_frame(color=(128, 128, 128))], boxes, pressed)._press_what_is_lit("x")
         self.assertEqual(pressed, [])

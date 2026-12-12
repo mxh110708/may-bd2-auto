@@ -22,13 +22,13 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
-from src.utils import click_jitter
 from src.tasks.task_vision_mixin import (
     LOADING_TEMPLATE,
     REFERENCE_HEIGHT,
     REFERENCE_WIDTH,
     TaskVisionMixin,
 )
+from src.utils import click_jitter
 from src.utils.home_confirmation import HOME_ANNOUNCEMENT_CLEAR_REFERENCE_POINT
 from src.utils.known_popups import (  # noqa: F401 - re-exported for the tasks
     CONFIRM_TEXT,
@@ -447,7 +447,9 @@ class ClaimPageMixin(TaskVisionMixin):
         for attempt in range(1, ENTRY_CLICK_ATTEMPTS + 1):
             self.info_set("当前阶段", f"打开{label}（第{attempt}次点击）")
             point = entry_point() if callable(entry_point) else entry_point
-            self._click_reference(*point, after_sleep=0.8)  # 不用确认：循环里没见标题、还在主页就再点
+            self._click_reference(
+                *point, after_sleep=0.8
+            )  # 不用确认：循环里没见标题、还在主页就再点
             if self._wait_for_title(label, title_keywords, timeout=ENTRY_RETRY_SECONDS, quiet=True):
                 return True
             # The game sometimes swallows a click on a confirmed home screen;
@@ -470,7 +472,9 @@ class ClaimPageMixin(TaskVisionMixin):
         # (BaseBD2Task.close_popup_or_tap_blank).
         self.close_popup_or_tap_blank(
             label,
-            lambda: self._click_reference(*blank, after_sleep=1.0),  # 不用确认：主页空白处，接着重点入口
+            lambda: self._click_reference(
+                *blank, after_sleep=1.0
+            ),  # 不用确认：主页空白处，接着重点入口
         )
 
     def _switch_tab(
@@ -692,7 +696,9 @@ class ClaimPageMixin(TaskVisionMixin):
                 if confirm is not None:
                     self._save_reward_picture(frame)
                     self.log_info(f"{label}：确认奖励弹窗。")
-                    self._click_box(confirm, after_sleep=0.8)  # 不用确认：循环里弹窗还在下一轮再按确认
+                    self._click_box(
+                        confirm, after_sleep=0.8
+                    )  # 不用确认：循环里弹窗还在下一轮再按确认
                     stable_frames = unknown_frames = 0
                     handled += 1
                     acted()
@@ -742,7 +748,9 @@ class ClaimPageMixin(TaskVisionMixin):
                     # Unrecognised overlay: tap the empty top bar to close it.
                     self.log_info(f"{label}：出现未识别弹窗，点击空白处关闭。")
                     tapped_brightness = brightness
-                    self._click_reference(*OVERLAY_TAP_POINT, after_sleep=0.8)  # 不用确认：循环里弹窗还在再点，三次不行按 Esc
+                    self._click_reference(
+                        *OVERLAY_TAP_POINT, after_sleep=0.8
+                    )  # 不用确认：循环里弹窗还在再点，三次不行按 Esc
                     blind_taps += 1
                     handled += 1
                     unknown_frames = 0
@@ -769,7 +777,9 @@ class ClaimPageMixin(TaskVisionMixin):
     def _leave_to_home(self, label: str, title_keywords: tuple[str, ...]) -> bool:
         for attempt in range(1, 4):
             self.info_set("当前阶段", f"{label}：返回主页")
-            self._click_reference(*BACK_BUTTON_POINT, after_sleep=1.0)  # 不用确认：循环三次，没回主页再按
+            self._click_reference(
+                *BACK_BUTTON_POINT, after_sleep=1.0
+            )  # 不用确认：循环三次，没回主页再按
             if self._wait_for_home_confirmation(f"{label}返回主页", timeout=5.0):
                 return True
             if not self._title_visible(self.capture_frame(), title_keywords, label):

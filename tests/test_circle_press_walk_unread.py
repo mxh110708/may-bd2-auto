@@ -39,7 +39,9 @@ class UnreadWalkAfterCirclePressTest(unittest.TestCase):
             match=lambda *_a, **_k: "hand",
             passes=lambda *_a, **_k: hand,
         )
-        navigator = Navigator(SimpleNamespace(sleep=lambda *_a: None, log_info=lambda *_a: None), vision)
+        navigator = Navigator(
+            SimpleNamespace(sleep=lambda *_a: None, log_info=lambda *_a: None), vision
+        )
         navigator._status = lambda *_a: None
         navigator._log_info = lambda *_a: None
         navigator._walk_text = lambda _frame: next(texts, "")

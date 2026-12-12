@@ -34,7 +34,11 @@ def corner(name: str) -> np.ndarray:
 
 def scaled(name: str) -> np.ndarray:
     """A whole frame fixture (720p) at 1080p."""
-    return cv2.resize(cv2.imread(str(FIXTURES / "hud_covered_1208" / name)), (1920, 1080), interpolation=cv2.INTER_CUBIC)
+    return cv2.resize(
+        cv2.imread(str(FIXTURES / "hud_covered_1208" / name)),
+        (1920, 1080),
+        interpolation=cv2.INTER_CUBIC,
+    )
 
 
 # The player's frame at the stop (问题摘要, 21:03:38): beside 丝路's tent.
@@ -128,7 +132,12 @@ class AbsentMinimapTest(unittest.TestCase):
                 runner, picked = pick(vision, nav)
                 self.assertIsNotNone(picked)
                 self.assertEqual(1, len(nav.clears))
-                self.assertTrue(any("画面上找不到小地图（画面 1920×1080，地图按键提示看到 0 个）" in line for line in runner.task.logs))
+                self.assertTrue(
+                    any(
+                        "画面上找不到小地图（画面 1920×1080，地图按键提示看到 0 个）" in line
+                        for line in runner.task.logs
+                    )
+                )
 
     def test_a_minimap_drawn_a_moment_later_is_waited_for(self):
         black = np.zeros((1080, 1920, 3), np.uint8)
@@ -141,14 +150,20 @@ class AbsentMinimapTest(unittest.TestCase):
         vision = _Vision(np.zeros((1080, 1920, 3), np.uint8))
         runner, picked = pick(vision, _Nav(vision))
         self.assertIsNone(picked)
-        self.assertTrue(any("再等了一下还是画面上找不到小地图" in line for line in runner.task.logs))
+        self.assertTrue(
+            any("再等了一下还是画面上找不到小地图" in line for line in runner.task.logs)
+        )
         self.assertIn("最高匹配分数：s05_1 0.00", runner.task.logs[-1])
         # The first looks, the frame for the log twice, the longer looks.
-        self.assertEqual(runner_module.MINIMAP_LOOKS + runner_module.MINIMAP_ABSENT_LOOKS + 2, vision.captures)
+        self.assertEqual(
+            runner_module.MINIMAP_LOOKS + runner_module.MINIMAP_ABSENT_LOOKS + 2, vision.captures
+        )
 
     def test_a_panel_that_stays_is_said_and_no_longer_looks(self):
         vision = _Vision(scaled(PANEL_CN))
-        nav = _Nav(vision, cleared_to=scaled(PANEL_CN), answer="NPC 的天赋技能面板开着，按 Esc 也关不掉")
+        nav = _Nav(
+            vision, cleared_to=scaled(PANEL_CN), answer="NPC 的天赋技能面板开着，按 Esc 也关不掉"
+        )
         runner, picked = pick(vision, nav)
         self.assertIsNone(picked)
         self.assertTrue(any("按 Esc 也关不掉，小地图看不到" in line for line in runner.task.logs))
@@ -164,13 +179,17 @@ class AbsentMinimapTest(unittest.TestCase):
         self.assertIsNone(picked)
         self.assertEqual([], nav.clears)
         self.assertEqual(runner_module.MINIMAP_LOOKS, vision.captures)
-        self.assertGreaterEqual(float(runner.task.logs[-1].split("s05_1 ")[1][:4]), runner_module.MINIMAP_ABSENT_SCORE)
+        self.assertGreaterEqual(
+            float(runner.task.logs[-1].split("s05_1 ")[1][:4]), runner_module.MINIMAP_ABSENT_SCORE
+        )
 
     def test_old_navigators_without_the_helpers_still_work(self):
         vision = _Vision(np.zeros((1080, 1920, 3), np.uint8))
         runner, picked = pick(vision, None)
         self.assertIsNone(picked)
-        self.assertTrue(any("画面上找不到小地图（画面 1920×1080）" in line for line in runner.task.logs))
+        self.assertTrue(
+            any("画面上找不到小地图（画面 1920×1080）" in line for line in runner.task.logs)
+        )
 
 
 if __name__ == "__main__":

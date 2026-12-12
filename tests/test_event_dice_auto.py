@@ -79,7 +79,9 @@ class AutoSwitchTest(unittest.TestCase):
 
     def test_the_traditional_page_reads_off(self):
         task = object.__new__(EventRewardTask)
-        switch = task._auto_switch_box([_box("自动进行", 1508, 711, 76, 22), _box("丢骰子", 1345, 754, 70, 26)])
+        switch = task._auto_switch_box(
+            [_box("自动进行", 1508, 711, 76, 22), _box("丢骰子", 1345, 754, 70, 26)]
+        )
         page = _dice_page(fixture=FIXTURE_TW)
         self.assertIs(False, auto_switch_state(page, switch))
         mirrored = page.copy()
@@ -161,7 +163,9 @@ class DicePageTest(unittest.TestCase):
     def test_switch_off_is_turned_on_and_the_dice_roll_by_themselves(self):
         # v0.4.3 (Leo 11-19): 「丢骰子」 and 「自动进行」 (read as 自动战斗)
         # were no known button, so the page was skipped with 3 dice left.
-        task, state = self._task([_dice_page(), _dice_page(on=True)], ["7"] * 3 + ["5", "3", "1", "0", "0", "0"])
+        task, state = self._task(
+            [_dice_page(), _dice_page(on=True)], ["7"] * 3 + ["5", "3", "1", "0", "0", "0"]
+        )
         self.assertTrue(task._press_what_is_lit("骰子游戏"))
         self.assertEqual(["自动进行开关"], state["pressed"])
 
@@ -212,7 +216,9 @@ class DicePageTest(unittest.TestCase):
         self.assertEqual([], state["pressed"])
 
     def test_label_not_read_still_turns_auto_on(self):
-        task, state = self._task([_dice_page(), _dice_page(on=True)], ["2", "1", "0", "0", "0"], label_word="DICEGAME")
+        task, state = self._task(
+            [_dice_page(), _dice_page(on=True)], ["2", "1", "0", "0", "0"], label_word="DICEGAME"
+        )
         task._press_what_is_lit("骰子游戏")
         self.assertEqual(["自动进行开关"], state["pressed"])
 
@@ -223,7 +229,11 @@ class DicePageTest(unittest.TestCase):
         task, state = self._task([_dice_page(), _dice_page(on=True)], ["8l"])
         looks = {"n": 0}
         on, off = _dice_page(on=True), _dice_page()
-        task.capture_frame = lambda: off if state["page"] == 0 else (looks.__setitem__("n", looks["n"] + 1) or (on if looks["n"] < 9 else off))
+        task.capture_frame = lambda: (
+            off
+            if state["page"] == 0
+            else (looks.__setitem__("n", looks["n"] + 1) or (on if looks["n"] < 9 else off))
+        )
         task._press_what_is_lit("骰子游戏")
         self.assertEqual(["自动进行开关"], state["pressed"])
         self.assertGreaterEqual(looks["n"], 10)

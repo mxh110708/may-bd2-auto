@@ -11,7 +11,8 @@ The library lives outside the repository (frames show player names):
 ``<library>/raw/<file>`` plus ``<library>/labels.json`` mapping each file to
 its true screen.  ``<library>/index.json`` lists where each frame came from
 (``repo:`` = a path in this repository), so ``build`` can lay out raw/ again
-in a fresh session; a frame's name is the start of its SHA-1.  Screen names follow ``SCREENS`` below; anything else is
+in a fresh session; a frame's name is the
+start of its SHA-1.  Screen names follow ``SCREENS`` below; anything else is
 written as ``other:<what it is>``.
 
     build    copy the frames named in <library>/index.json into <library>/raw
@@ -74,7 +75,10 @@ def cmd_build(args) -> None:
         target = raw / entry["file"]
         if target.exists():
             continue
-        if not path.exists() or hashlib.sha1(path.read_bytes()).hexdigest()[:12] != Path(entry["file"]).stem:
+        if (
+            not path.exists()
+            or hashlib.sha1(path.read_bytes()).hexdigest()[:12] != Path(entry["file"]).stem
+        ):
             missing.append(source)
             continue
         shutil.copyfile(path, target)
@@ -84,9 +88,10 @@ def cmd_build(args) -> None:
 
 
 def _ocr_engine():
-    import src  # noqa: F401  (installs the app's v6 recognizer)
     from ok.feature.Box import Box, sort_boxes
     from onnxocr.onnx_paddleocr import ONNXPaddleOcr
+
+    import src  # noqa: F401  (installs the app's v6 recognizer)
 
     engine = ONNXPaddleOcr(use_angle_cls=False, use_openvino=True, use_npu=False)
 
@@ -153,7 +158,12 @@ def classifiers():
     def home(frame):
         vision.capture = lambda: frame
         passed, hits, brightness, gacha = navigator._home_confirmation_signals(frame)
-        return {"home": bool(passed), "left_hits": hits, "p95": round(float(brightness)), "gacha": gacha}
+        return {
+            "home": bool(passed),
+            "left_hits": hits,
+            "p95": round(float(brightness)),
+            "gacha": gacha,
+        }
 
     def where(frame):
         """classify, with a page under a popup answered "unknown"."""
@@ -197,12 +207,24 @@ def cmd_sheet(args) -> None:
         rows = (len(chunk) + cols - 1) // cols
         sheet = np.full((rows * (th + 24), cols * tw, 3), 255, np.uint8)
         for i, name in enumerate(chunk):
-            thumb = cv2.resize(load_frame(library / "raw" / name), (tw, th), interpolation=cv2.INTER_AREA)
+            thumb = cv2.resize(
+                load_frame(library / "raw" / name), (tw, th), interpolation=cv2.INTER_AREA
+            )
             y, x = (i // cols) * (th + 24), (i % cols) * tw
             sheet[y + 24 : y + 24 + th, x : x + tw] = thumb
-            cv2.putText(sheet, str(start + i), (x + 4, y + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 200), 2)
+            cv2.putText(
+                sheet,
+                str(start + i),
+                (x + 4, y + 18),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 0, 200),
+                2,
+            )
         cv2.imwrite(str(out / f"sheet_{start:04d}.jpg"), sheet, [cv2.IMWRITE_JPEG_QUALITY, 80])
-    (out / "order.json").write_text(json.dumps(names, ensure_ascii=False, indent=0), encoding="utf-8")
+    (out / "order.json").write_text(
+        json.dumps(names, ensure_ascii=False, indent=0), encoding="utf-8"
+    )
 
 
 # Library labels that are not one of SCREENS but that a recognizer may
@@ -290,7 +312,9 @@ def cmd_compare(args) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
     build = sub.add_parser("build")
     build.add_argument("library")
@@ -309,14 +333,18 @@ def main() -> None:
     report = sub.add_parser("report")
     report.add_argument("labels")
     report.add_argument("results")
-    report.add_argument("--check", default="classify", help="which answer to score (classify, where)")
+    report.add_argument(
+        "--check", default="classify", help="which answer to score (classify, where)"
+    )
     report.add_argument("-v", "--verbose", action="store_true", help="also list missed frames")
     report.set_defaults(fn=cmd_report)
     compare = sub.add_parser("compare")
     compare.add_argument("labels")
     compare.add_argument("old")
     compare.add_argument("new")
-    compare.add_argument("--check", default="classify", help="which answer to score (classify, where)")
+    compare.add_argument(
+        "--check", default="classify", help="which answer to score (classify, where)"
+    )
     compare.set_defaults(fn=cmd_compare)
     args = parser.parse_args()
     args.fn(args)

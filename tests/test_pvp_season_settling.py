@@ -77,7 +77,9 @@ class SettlingCueTest(unittest.TestCase):
     def test_battle_start_reads_the_toast(self):
         task, _infos, _logs = _task({"PVP 赛季结算提示": "赛季结算时无法确认。"})
         self.assertEqual("season_settling", task._battle_start_state(1))
-        task, _infos, _logs = _task({"PVP 战斗中": "正在进行", "PVP 赛季结算提示": "赛季结算时无法确认。"})
+        task, _infos, _logs = _task(
+            {"PVP 战斗中": "正在进行", "PVP 赛季结算提示": "赛季结算时无法确认。"}
+        )
         self.assertEqual("started", task._battle_start_state(1))
 
 

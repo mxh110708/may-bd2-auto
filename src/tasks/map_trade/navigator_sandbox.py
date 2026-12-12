@@ -21,11 +21,12 @@ from src.tasks.map_trade.action_icons import (
     ActionIconState,
 )
 from src.tasks.map_trade.collector_constants import SEARCH_COUNTDOWN_RELATIVE_ROI
+from src.tasks.map_trade.field_circle import find_field_circle
 from src.tasks.map_trade.models import (
-    COVERED_CIRCLE_ICONS,
-    COVERED_CIRCLE_NAV_ENTRIES,
     CARD_BY_ID,
     CIRCLE_EXIT_WALKS,
+    COVERED_CIRCLE_ICONS,
+    COVERED_CIRCLE_NAV_ENTRIES,
     EVENT_WALK_EDGES,
     NPC_TRIP_IS_TOWN_CARD_IDS,
     RESTART_NAV_ENTRIES,
@@ -46,79 +47,80 @@ from src.tasks.map_trade.models import (
     TemplateSpec,
 )
 from src.tasks.map_trade.navigator_constants import (
-    FIELD_CIRCLE_MOVED_PIXELS,
-    FIELD_CIRCLE_STILL_SECONDS,
-    FIELD_CIRCLE_HAND_LOOK_SECONDS,
-    FIELD_CIRCLE_KEY_STEPS,
-    FIELD_CIRCLE_NO_PROGRESS_STEPS,
-    FIELD_CIRCLE_STEP_SETTLE_SECONDS,
-    FIELD_CIRCLE_TARGET,
-    area_map_header_named,
-    teleport_map_header_read,
     AREA_MAP_BACK_TEMPLATE,
-    AREA_MAP_FOOTER_KEYWORDS,
-    AREA_MAP_FOOTER_RELATIVE_ROI,
     AREA_MAP_CHANGE_INTERVAL,
     AREA_MAP_CHANGE_TIMEOUT,
     AREA_MAP_CLICK_SETTLE_SECONDS,
     AREA_MAP_EXIT_ICON_OFFSETS,
-    AREA_MAP_KEY,
-    AUTO_MOVE_CANCEL_ATTEMPTS,
-    AUTO_MOVE_CANCEL_REFERENCE_POINT,
-    AUTO_MOVE_IDLE_READS,
     AREA_MAP_EXIT_LABEL_RELATIVE_ROI,
-    BATTLE_RESULT_BUTTONS_RELATIVE_ROI,
-    BATTLE_RESULT_LEAVE_TEXT,
-    EXIT_PICKER_BATTLE,
-    EXIT_PICKER_SAFE,
-    FIRST_CARD_PAID_DIALOG_MESSAGE,
+    AREA_MAP_FOOTER_KEYWORDS,
+    AREA_MAP_FOOTER_RELATIVE_ROI,
+    AREA_MAP_HEADER_TAIL,
+    AREA_MAP_KEY,
+    AREA_MAP_LABELS_RELATIVE_ROI,
     AREA_MAP_TELEPORT_BRIGHT_MAXIMUM_SPREAD,
     AREA_MAP_TELEPORT_BRIGHT_MINIMUM_GRAY,
     AREA_MAP_TELEPORT_BRIGHT_NEUTRAL_RATIO,
     AREA_MAP_TELEPORT_BRIGHT_RADIUS_RATIO,
     AREA_MAP_TELEPORT_CLUSTER_RADIUS,
+    AUTO_MOVE_CANCEL_ATTEMPTS,
+    AUTO_MOVE_CANCEL_REFERENCE_POINT,
+    AUTO_MOVE_IDLE_READS,
+    BATTLE_RESULT_BUTTONS_RELATIVE_ROI,
+    BATTLE_RESULT_LEAVE_TEXT,
+    EXIT_PICKER_BATTLE,
+    EXIT_PICKER_SAFE,
     FIELD_ALL_KEYCAP_TEMPLATES,
-    TALK_DIALOG_CAP_TEMPLATES,
-    TALK_DIALOG_SKIP_KEY,
-    TALK_DIALOG_SKIP_PRESSES,
+    FIELD_CIRCLE_HAND_LOOK_SECONDS,
+    FIELD_CIRCLE_KEY_STEPS,
+    FIELD_CIRCLE_MOVED_PIXELS,
+    FIELD_CIRCLE_NO_PROGRESS_STEPS,
+    FIELD_CIRCLE_STEP_SETTLE_SECONDS,
+    FIELD_CIRCLE_STILL_SECONDS,
+    FIELD_CIRCLE_TARGET,
     FIELD_KEYCAP_MIN_PASSES,
+    FIELD_MAP_CLOSE_TIMEOUT,
+    FIRST_CARD_PAID_DIALOG_MESSAGE,
     HAND_TEMPLATE,
+    HUNTING_GROUND_MUST_STAND_ON_CIRCLE,
+    HUNTING_GROUND_NAV_ENTRY,
+    HUNTING_GROUND_PANEL_PAIR,
+    HUNTING_GROUND_PANEL_WORD,
+    LOOSE_PAGE_NAME_MIN_RATIO,
+    MAP_NAME_TAG_PREFIX,
+    MAP_NAME_TELLING_CHARS,
     MAP_PAGE_MODE_STABLE_HITS,
     MERCHANT_NAV_GUIDE_REFERENCE_POINT,
     MERCHANT_NAV_GUIDE_TEMPLATE,
-    HUNTING_GROUND_NAV_ENTRY,
-    HUNTING_GROUND_PANEL_PAIR,
-    HUNTING_GROUND_MUST_STAND_ON_CIRCLE,
-    HUNTING_GROUND_PANEL_WORD,
-    MERCHANT_NAV_TOAST_OCR_ROI,
-    MERCHANT_NAV_UNREACHABLE_KEYWORD,
-    MERCHANT_TRAVEL_DIALOG_KEYWORDS,
-    MERCHANT_TRAVEL_DIALOG_OCR_ROI,
     MERCHANT_NAV_GUIDE_TIMEOUT,
     MERCHANT_NAV_MENU_OCR_INTERVAL,
     MERCHANT_NAV_MENU_OCR_ROI,
     MERCHANT_NAV_MENU_OCR_TIMEOUT,
+    MERCHANT_NAV_TOAST_OCR_ROI,
+    MERCHANT_NAV_UNREACHABLE_KEYWORD,
+    MERCHANT_TRAVEL_DIALOG_KEYWORDS,
+    MERCHANT_TRAVEL_DIALOG_OCR_ROI,
     MINIMAP_CENTER_REFERENCE,
     MINIMAP_LARGE_TEMPLATE,
     MINIMAP_SHRINK_ATTEMPTS,
     MINIMAP_SMALL_TEMPLATE,
     OVERLAP_ARROW_TEMPLATE,
+    POSITION_MAP_LOOKS,
     SANDBOX_CONFIRM_ACTION_TEMPLATES,
     SANDBOX_EMPTY_SLOT_TEMPLATES,
     SANDBOX_INTERACTION_PROBE_INTERVAL,
     SANDBOX_INTERACTION_PROBE_TIMEOUT,
     SANDBOX_LARGE_MAP_RETURN_REFERENCE_POINT,
     SANDBOX_LARGE_MAP_RETURN_RELATIVE_POINT,
+    SANDBOX_MAP_BATTLE_EXIT_MIN_RED,
     SANDBOX_MAP_EVIDENCE_MIN_COMPOSITE,
     SANDBOX_MAP_EVIDENCE_MIN_EDGE,
     SANDBOX_MAP_EVIDENCE_MIN_GRADIENT,
     SANDBOX_MAP_EVIDENCE_MIN_PIXEL,
     SANDBOX_MAP_EVIDENCE_MIN_SCORE,
     SANDBOX_MAP_EVIDENCE_MIN_ZNCC,
-    SANDBOX_MAP_SETTLE_SECONDS,
-    SANDBOX_MAP_BATTLE_EXIT_MIN_RED,
-    AREA_MAP_LABELS_RELATIVE_ROI,
     SANDBOX_MAP_LABEL_ICON_REACH,
+    SANDBOX_MAP_SETTLE_SECONDS,
     SANDBOX_MAP_TELEPORT_GLYPH_RADIUS,
     SANDBOX_MAP_TELEPORT_HALF_PRESS_SHIFT,
     SANDBOX_MAP_TELEPORT_MARKER_ASYMMETRY,
@@ -150,39 +152,37 @@ from src.tasks.map_trade.navigator_constants import (
     STORY_SANDBOX_STABLE_HITS,
     STORY_SANDBOX_SWITCH_WINDOW,
     STORY_SANDBOX_SWITCH_WINDOW_HITS,
+    TALK_DIALOG_CAP_TEMPLATES,
+    TALK_DIALOG_SKIP_KEY,
+    TALK_DIALOG_SKIP_PRESSES,
+    TELEPORT_CIRCLE_GOLD_HUE,
+    TELEPORT_CIRCLE_GOLD_MIN_PIXEL,
+    TELEPORT_CIRCLE_GOLD_MIN_SATURATION,
+    TELEPORT_CIRCLE_GOLD_MIN_SHARE,
+    TELEPORT_CIRCLE_GOLD_MIN_VALUE,
+    TELEPORT_CIRCLE_GOLD_RING_RADII,
+    TELEPORT_CIRCLE_RECHECK_FRAMES,
+    TELEPORT_CIRCLE_RECHECK_GAP_SECONDS,
     TELEPORT_GENERATION_OCR_INTERVAL,
     TELEPORT_GENERATION_OCR_TIMEOUT,
     TELEPORT_INTERACTION_CLICK_DELAY,
     TELEPORT_INTERACTION_PRESSES,
     TELEPORT_INTERACTION_RECLICK_AFTER,
+    TELEPORT_LOADING_DARK_P95,
     TELEPORT_MAP_BACKWARD_TEMPLATE,
     TELEPORT_MAP_DIRECT_HEADER_TEMPLATE,
-    TELEPORT_MAP_GENERATE_HEADER_TEMPLATE,
     TELEPORT_MAP_FIRST_PAGE_LIMIT,
     TELEPORT_MAP_FORWARD_TEMPLATE,
+    TELEPORT_MAP_GENERATE_HEADER_TEMPLATE,
     TELEPORT_MAP_HEADER_OCR_RELATIVE_ROI,
     TELEPORT_MAP_OPEN_TIMEOUT,
     TELEPORT_MAP_RETURN_REFERENCE_POINT,
     TELEPORT_MAP_RETURN_RELATIVE_POINT,
     TELEPORT_MAP_SEEK_LIMIT,
-    LOOSE_PAGE_NAME_MIN_RATIO,
-    POSITION_MAP_LOOKS,
-    AREA_MAP_HEADER_TAIL,
-    MAP_NAME_TAG_PREFIX,
-    MAP_NAME_TELLING_CHARS,
-    TELEPORT_MAP_TITLE_REREAD_MIN_RATIO,
-    TELEPORT_MAP_TITLE_REREAD_SCALES,
-    TELEPORT_CIRCLE_GOLD_HUE,
-    TELEPORT_CIRCLE_GOLD_MIN_PIXEL,
-    TELEPORT_CIRCLE_GOLD_MIN_SATURATION,
-    TELEPORT_CIRCLE_GOLD_MIN_SHARE,
-    TELEPORT_CIRCLE_RECHECK_FRAMES,
-    TELEPORT_CIRCLE_RECHECK_GAP_SECONDS,
-    TELEPORT_CIRCLE_GOLD_MIN_VALUE,
-    TELEPORT_CIRCLE_GOLD_RING_RADII,
     TELEPORT_MAP_TELEPORT_CIRCLE_TEMPLATES,
     TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI,
-    TELEPORT_LOADING_DARK_P95,
+    TELEPORT_MAP_TITLE_REREAD_MIN_RATIO,
+    TELEPORT_MAP_TITLE_REREAD_SCALES,
     TELEPORT_MAP_TRAVEL_SETTLE_SECONDS,
     TELEPORT_PAGE_END_READS,
     TELEPORT_PAGE_ORDER,
@@ -194,19 +194,19 @@ from src.tasks.map_trade.navigator_constants import (
     WALK_LABEL_KNOWN_READ_TIMEOUT,
     WALK_LABEL_READ_INTERVAL,
     WALK_LABEL_READ_TIMEOUT,
-    FIELD_MAP_CLOSE_TIMEOUT,
     WALK_MAP_OPEN_TIMEOUT,
     AreaMapContext,
     SandboxConfirmation,
+    area_map_header_named,
+    teleport_map_header_read,
 )
 from src.tasks.map_trade.vision import normalize_text
-from src.utils.calibration import FHD_1080
 from src.utils import field_battle
+from src.utils.calibration import FHD_1080
 from src.utils.press_confirm import press_and_confirm, wait_for
-from src.tasks.map_trade.field_circle import find_field_circle
 from src.utils.stage_walk import STAGE_PROGRESS_PIXELS, plan_step
-from src.utils.wait_limits import STUCK_SECONDS, MotionWatch, StillTimer
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import STUCK_SECONDS, MotionWatch, StillTimer
 
 
 def _title_words(target: CollectionMapTarget) -> tuple[str, ...]:
@@ -1481,7 +1481,10 @@ class SandboxNavigationMixin:
     _SIDE_WORDS = {"top": "上", "bottom": "下", "left": "左", "right": "右"}
 
     def _glyph_halves(self, frame: np.ndarray, result: MatchResult) -> dict[str, float]:
-        return {side: self._teleport_glyph_score(frame, result, half=side) for side in self._GLYPH_HALVES}
+        return {
+            side: self._teleport_glyph_score(frame, result, half=side)
+            for side in self._GLYPH_HALVES
+        }
 
     def _circle_half_under_marker(
         self, frame: np.ndarray, candidates: list[MatchResult], *, rim: bool = False
@@ -1597,7 +1600,9 @@ class SandboxNavigationMixin:
         """The field's walk banner area ("自动移动中" / "已完成自动移动", a
         patrol's words), normalized; "" when unreadable."""
         try:
-            text = self.vision.ocr_text(frame, "箱庭自动移动", relative_roi=AUTO_MOVE_TEXT_RELATIVE_ROI)
+            text = self.vision.ocr_text(
+                frame, "箱庭自动移动", relative_roi=AUTO_MOVE_TEXT_RELATIVE_ROI
+            )
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
@@ -1776,7 +1781,9 @@ class SandboxNavigationMixin:
         self._status("导航状态", f"路上撞到怪进了战斗，{left}")
         return "timeout"
 
-    def leave_field_battle_first(self, step: str, *, stop_after_flee: bool = False) -> NavigationResult | None:
+    def leave_field_battle_first(
+        self, step: str, *, stop_after_flee: bool = False
+    ) -> NavigationResult | None:
         """Before a map step: a field battle on screen is run from first.
 
         Player summary v0.3.20 2026-11-17 (第14章): a monster met the
@@ -2069,7 +2076,9 @@ class SandboxNavigationMixin:
                 return battle
             if getattr(self, "fled_battles", 0) > fled_before:
                 opened_map = self._open_field_map()
-        if opened_map is None and not self._click_sandbox_navigation_map():  # 不用确认：先点小地图，这是第二条路
+        if (
+            opened_map is None and not self._click_sandbox_navigation_map()  # 不用确认：小地图补救
+        ):
             return NavigationResult(
                 False,
                 ScreenState.SANDBOX,
@@ -2095,7 +2104,11 @@ class SandboxNavigationMixin:
             # inn's icon covers it, player report 2026-10-29): pressing that
             # icon lists 「魔法阵 / 旅馆」.
             under = self._circle_under_other_icon(frame) if ever_confirmed else None
-            if under is None and ever_confirmed and getattr(self, "covered_circle_menu_route", False):
+            if (
+                under is None
+                and ever_confirmed
+                and getattr(self, "covered_circle_menu_route", False)
+            ):
                 # Second way when the covering icon's label did not read
                 # (Leo's 4K 1080p window 2026-11-11: 「地图上没读到「迪尔索特旅馆」」
                 # on every try, 第16章 skipped after ~4 min): the ≡ menu's
@@ -2202,7 +2215,9 @@ class SandboxNavigationMixin:
             )
         if self._map_page_marks(self.vision.capture()):
             return self._use_page_opened_by_itself("徒步回退")
-        if not self._click_sandbox_teleport_interaction(timeout=self._loading_timeout()):  # 不用确认：读不到改按 F，再取消走路
+        if not self._click_sandbox_teleport_interaction(
+            timeout=self._loading_timeout()
+        ):  # 不用确认：读不到改按 F，再取消走路
             if self._map_page_marks(self.vision.capture()):
                 return self._use_page_opened_by_itself("徒步回退")
             if walked == "done" and self._press_interact_key_on_circle():
@@ -2253,11 +2268,15 @@ class SandboxNavigationMixin:
                 # One click on the map icon already started the walk: no
                 # menu and no confirm button follow.
                 return True, False
-            pressed_row = self._click_sandbox_navigation_menu_teleport(menu_frame)  # 不用确认：下一行看游戏有没有理这一下
+            pressed_row = self._click_sandbox_navigation_menu_teleport(
+                menu_frame
+            )  # 不用确认：下一行看游戏有没有理这一下
             if pressed_row is not None:
                 if self._circle_menu_press_ignored(pressed_row):
                     self._circle_menu_ignored = True
-                    self._status("导航状态", "点击菜单中的「魔法阵」后未开始移动，关闭地图并重新打开")
+                    self._status(
+                        "导航状态", "点击菜单中的「魔法阵」后未开始移动，关闭地图并重新打开"
+                    )
                     self.task.log_info(
                         "跑图：点击区域地图菜单中的「魔法阵」后未开始移动，"
                         "关闭并重新打开地图后重试。"
@@ -2410,7 +2429,9 @@ class SandboxNavigationMixin:
             self._status("导航状态", f"≡菜单的「{entry}」没走成（{why}）")
             self.task.log_info(f"跑图：≡菜单的「{entry}」没走成（{why}）。")
             return None
-        if self._click_sandbox_teleport_interaction():  # 不用确认：_open_circle_page 没打开会再按交互
+        if (
+            self._click_sandbox_teleport_interaction()  # 不用确认：后续确认传送页
+        ):
             return self._open_circle_page(f"≡菜单{entry}后传送阵交互按钮")
         # The trip ends by the inn's keeper; its circle is upstairs, plain on
         # the inn's own area map (live 4K 2026-11-11: 0.959, walk + hand +
@@ -2578,7 +2599,9 @@ class SandboxNavigationMixin:
         """Open the teleport map through the circle's 交互 button."""
 
         self._status("导航状态", "优先识别箱庭传送阵交互按钮")
-        if self._click_sandbox_teleport_interaction():  # 不用确认：_open_circle_page 没打开会再按交互、按 F
+        if (
+            self._click_sandbox_teleport_interaction()  # 不用确认：后续确认传送页
+        ):
             opened = self._open_circle_page("传送阵交互按钮")
             if opened.success:
                 return opened
@@ -2612,7 +2635,9 @@ class SandboxNavigationMixin:
             walked = self._walk_to_sandbox_teleport_interaction()
             if walked.success:
                 return walked
-            self._status("导航状态", f"走去狩猎场传送阵没成功（{walked.message}），改按 {INTERACT_KEY}")
+            self._status(
+                "导航状态", f"走去狩猎场传送阵没成功（{walked.message}），改按 {INTERACT_KEY}"
+            )
         tap_key = getattr(self.task, "tap_key", None)
         if tap_key is None:
             return opened
@@ -2785,7 +2810,9 @@ class SandboxNavigationMixin:
                 # The page is still up: the game dropped the press (Leo
                 # 2026-11-02 「说了10次以上」).  Once more.
                 self._status("传送阵地图传送阵", "点了传送页还在，再点一次")
-            self.vision.click_client(teleport.center, frame_shape, after_sleep=0.0)  # 不用确认：下面看传送页和读取画面，没走再点一次
+            self.vision.click_client(
+                teleport.center, frame_shape, after_sleep=0.0
+            )  # 不用确认：下面看传送页和读取画面，没走再点一次
             state = self._after_destination_press(page_seen, TELEPORT_MAP_TRAVEL_SETTLE_SECONDS)
             if state != "still":
                 break
@@ -3264,7 +3291,9 @@ class SandboxNavigationMixin:
             return keys
         try:
             boxes = list(
-                ocr_boxes(frame, "传送阵地图名分框", relative_roi=TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI)
+                ocr_boxes(
+                    frame, "传送阵地图名分框", relative_roi=TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI
+                )
                 or []
             )
         except (TaskDisabledException, FinishedException):
@@ -3904,7 +3933,9 @@ class SandboxNavigationMixin:
             ):
                 return False
             self._status("导航状态", "传送页还开着（未识别出是哪一种），按 Esc 关掉")
-            self.task.log_info("跑图：传送页还开着挡住了场景（未识别出是哪一种传送页），按 Esc 关掉。")
+            self.task.log_info(
+                "跑图：传送页还开着挡住了场景（未识别出是哪一种传送页），按 Esc 关掉。"
+            )
             tap_escape(after_sleep=SANDBOX_MAP_SETTLE_SECONDS)
             return True
         self._status("导航状态", "传送页还开着挡住了场景，先关掉")
@@ -4101,7 +4132,9 @@ class SandboxNavigationMixin:
             f"画面上看得到传送阵（{circle.center}，{circle.size[0]}x{circle.size[1]}），直接走过去",
         )
         self._log_info("跑图：画面上看得到传送阵，点它走过去。")
-        self.vision.click_client(circle.center, frame.shape, after_sleep=0.3)  # 不用确认：下一行等手势，没出现改用方向键
+        self.vision.click_client(
+            circle.center, frame.shape, after_sleep=0.3
+        )  # 不用确认：下一行等手势，没出现改用方向键
         walked = self._follow_click_walk_to_circle(frame, circle)
         if walked == "hand":
             return self._open_circle_page("点画面上的传送阵走过去")
@@ -4150,7 +4183,8 @@ class SandboxNavigationMixin:
 
     def _follow_click_walk_to_circle(self, frame: np.ndarray, circle) -> str:
         """After the click on the circle: "hand" once its hand showed and was
-        pressed; "page" once the teleport page opened by itself; "still" when the screen never moved (the player moves by
+        pressed; "page" once the teleport page
+        opened by itself; "still" when the screen never moved (the player moves by
         keys: a click on the ground does nothing; Leo 2026-11-10 「画面没有
         移动 那就是」); "stopped" when it moved and came to rest without the
         hand.  Moving is the circle's place shifting on screen (the camera
@@ -4162,7 +4196,9 @@ class SandboxNavigationMixin:
         began = last_move = monotonic()
         moved = False
         while monotonic() - began <= STUCK_SECONDS:
-            if self._click_sandbox_teleport_interaction(timeout=FIELD_CIRCLE_HAND_LOOK_SECONDS):  # 不用确认：没手势继续看画面动不动
+            if self._click_sandbox_teleport_interaction(
+                timeout=FIELD_CIRCLE_HAND_LOOK_SECONDS
+            ):  # 不用确认：没手势继续看画面动不动
                 return "hand"
             look = self.vision.capture()
             if self._map_page_marks(look):
@@ -4195,7 +4231,9 @@ class SandboxNavigationMixin:
         best = None
         since_best = 0
         for _step in range(FIELD_CIRCLE_KEY_STEPS):
-            if self._click_sandbox_teleport_interaction(timeout=FIELD_CIRCLE_HAND_LOOK_SECONDS):  # 不用确认：没手势就再走一步
+            if self._click_sandbox_teleport_interaction(
+                timeout=FIELD_CIRCLE_HAND_LOOK_SECONDS
+            ):  # 不用确认：没手势就再走一步
                 return True
             frame = self.vision.capture()
             if self._map_page_marks(frame):
@@ -4209,7 +4247,9 @@ class SandboxNavigationMixin:
             self._status("导航状态", f"传送阵在画面 {place}，下一步 {step}")
             if step is None:
                 break
-            distance = float(np.hypot(place[0] - FIELD_CIRCLE_TARGET[0], place[1] - FIELD_CIRCLE_TARGET[1]))
+            distance = float(
+                np.hypot(place[0] - FIELD_CIRCLE_TARGET[0], place[1] - FIELD_CIRCLE_TARGET[1])
+            )
             if best is None or distance < best - STAGE_PROGRESS_PIXELS:
                 best, since_best = distance, 0
             else:
@@ -4330,7 +4370,8 @@ class SandboxNavigationMixin:
     def _field_keycap_count(self, frame) -> int:
         """How many of the HUD's C/H/M/Q key caps show on ``frame``."""
         return sum(
-            bool(self.vision.passes(self.vision.match(frame, spec), spec)) for spec in FIELD_ALL_KEYCAP_TEMPLATES
+            bool(self.vision.passes(self.vision.match(frame, spec), spec))
+            for spec in FIELD_ALL_KEYCAP_TEMPLATES
         )
 
     def _talk_dialog_shown(self, frame=None) -> bool:
@@ -4357,7 +4398,9 @@ class SandboxNavigationMixin:
         for press in range(TALK_DIALOG_SKIP_PRESSES):
             self._status("小地图导航", "对话框挡住了地图按键，按 F2 跳过")
             self.task.log_info(f"{step}：画面上是 NPC 对话，按 F2 跳过（第 {press + 1} 次）。")
-            if not tap_key(TALK_DIALOG_SKIP_KEY, after_sleep=1.0):  # 不用确认：下一行看对话框还在不在
+            if not tap_key(
+                TALK_DIALOG_SKIP_KEY, after_sleep=1.0
+            ):  # 不用确认：下一行看对话框还在不在
                 return "stuck"
             if not self._talk_dialog_shown():
                 return "skipped"
@@ -4442,7 +4485,9 @@ class SandboxNavigationMixin:
                 break
         if choice is None:
             seen = getattr(self, "_nav_menu_seen", "")
-            self._nav_failure = f"≡菜单里未识别到{wanted}" + (f"，读到：{seen}" if seen else "，未识别到任何文字")
+            self._nav_failure = f"≡菜单里未识别到{wanted}" + (
+                f"，读到：{seen}" if seen else "，未识别到任何文字"
+            )
             if TOWN_NPC_NAV_ENTRY in entries and self._nav_menu_listed(
                 getattr(self, "_nav_menu_texts", ())
             ):
@@ -4828,7 +4873,9 @@ class SandboxNavigationMixin:
             # Still on this map with its area map open: a patrol expelled the
             # walk (ch14's 光明监视者 puts the character back at the entrance,
             # Leo: 万一被抓要应对，避免卡死) or it stopped short.  Click again.
-            self._status("导航状态", f"仍在{current.title}（可能被巡逻驱逐），再点一次{target.title}出口")
+            self._status(
+                "导航状态", f"仍在{current.title}（可能被巡逻驱逐），再点一次{target.title}出口"
+            )
         if header is not None:
             self._close_field_map()
         return NavigationResult(
@@ -5225,7 +5272,10 @@ class SandboxNavigationMixin:
         the ≡ menu's 艾琳 (she stands in the town) before the card is skipped
         (Leo 2026-10-31 「还有没有办法不会再出错」)."""
         town = card.targets[0]
-        self._status("导航状态", f"{failed.message}，关掉传送阵地图，改用≡菜单的{TOWN_NPC_NAV_ENTRY}回{town.title}")
+        self._status(
+            "导航状态",
+            f"{failed.message}，关掉传送阵地图，改用≡菜单的{TOWN_NPC_NAV_ENTRY}回{town.title}",
+        )
         self.task.log_info(
             f"跑图：传送阵地图未识别出{town.title}，改用小地图≡菜单找{TOWN_NPC_NAV_ENTRY}回主城。"
         )
@@ -5254,7 +5304,11 @@ class SandboxNavigationMixin:
         try (Leo 2026-11-18 「撞怪后 逃跑 然后清怪」)."""
         before = getattr(self, "fled_battles", 0)
         result = self._advance_collection_map(card_id, current_target, next_target)
-        if not result.success and not result.fled_battle and getattr(self, "fled_battles", 0) > before:
+        if (
+            not result.success
+            and not result.fled_battle
+            and getattr(self, "fled_battles", 0) > before
+        ):
             return replace(result, fled_battle=True)
         return result
 

@@ -51,7 +51,9 @@ def _navigator(clock, logs=None, clicks=None):
     frame = np.zeros((1080, 1920, 3), np.uint8)
     vision = SimpleNamespace(
         capture=lambda: frame,
-        click_client=lambda point, shape, after_sleep=0: (clicks if clicks is not None else []).append(point),
+        click_client=lambda point, shape, after_sleep=0: (
+            clicks if clicks is not None else []
+        ).append(point),
         simplify=lambda text: text,
     )
     task = SimpleNamespace(

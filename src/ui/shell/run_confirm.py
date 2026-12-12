@@ -286,13 +286,21 @@ class RunConfirm(Floating):
         else:
             hint_text.addWidget(Text("运行期间请勿移动鼠标或按键", "h3", wrap=True))
             hint_text.addWidget(
-                Text("检测到键鼠操作将自动暂停；如需同时使用电脑，请使用桌面分身", "muted", wrap=True)
+                Text(
+                    "检测到键鼠操作将自动暂停；如需同时使用电脑，请使用桌面分身", "muted", wrap=True
+                )
             )
         hint_row.addLayout(hint_text, 1)
         if clone and open_guide is not None:
             # Leo 2026-10-14 「这里要可以引导到教学」: the 桌面分身 page.
             hint_row.addWidget(
-                Button("无法进入？查看排查指南", "secondary", "book-open", "sm", on_click=self._to_guide),
+                Button(
+                    "无法进入？查看排查指南",
+                    "secondary",
+                    "book-open",
+                    "sm",
+                    on_click=self._to_guide,
+                ),
                 0,
                 Qt.AlignVCenter,
             )

@@ -1,4 +1,5 @@
-"""活动游戏卡 in 每周跑图 (Leo 2026-10-09): cards, maps, routes; since 12-03\nthey sit in the character tab."""
+"""活动游戏卡 in 每周跑图 (Leo 2026-10-09): cards, maps, routes; since 12-03
+they sit in the character tab."""
 
 import unittest
 from types import SimpleNamespace
@@ -48,14 +49,23 @@ class EventCardModelTest(unittest.TestCase):
     def test_area_map_headers_name_one_map(self):
         # Headers as OCR read them on the live frames.
         cases = {
-            "Q_ep1": {"安全泳池派对场普通": "main_area", "战斗Ⅰ派对会场角落出现水属性怪物": "battle_area_1"},
+            "Q_ep1": {
+                "安全泳池派对场普通": "main_area",
+                "战斗Ⅰ派对会场角落出现水属性怪物": "battle_area_1",
+            },
             "Q_ep2": {
                 "安全雷瓦汀据点普通": "main_area",
                 "战斗Ⅰ恶梦之城1出现暗属性怪物": "battle_area_1",
                 "战斗Ⅱ恶梦之城2出现暗属性怪物": "battle_area_2",
             },
-            "Q_ep3": {"安全海岸沙滩普通": "main_area", "战斗Ⅰ海岸椰林出现暗属性怪物": "battle_area_1"},
-            "Q_ep5": {"安全底层居住区普通": "main_area", "战斗Ⅰ第4区出现暗属性怪物": "battle_area_1"},
+            "Q_ep3": {
+                "安全海岸沙滩普通": "main_area",
+                "战斗Ⅰ海岸椰林出现暗属性怪物": "battle_area_1",
+            },
+            "Q_ep5": {
+                "安全底层居住区普通": "main_area",
+                "战斗Ⅰ第4区出现暗属性怪物": "battle_area_1",
+            },
             "Q_ep7": {
                 "安全水上乐园室内泳池普通": "main_area",
                 "战斗｜泼水音乐节活动现场出现水属性怪物": "battle_area_1",
@@ -191,9 +201,13 @@ class EventWalkTest(unittest.TestCase):
         # question; the header stays readable above it.
         card = CARD_BY_ID["Q_ep7"]
         here = card.targets[0].title
-        navigator, clicks = self._navigator([here, "战斗Ⅰ" + card.targets[1].title], [here, here, ""])
+        navigator, clicks = self._navigator(
+            [here, "战斗Ⅰ" + card.targets[1].title], [here, here, ""]
+        )
         asked = iter([True, False])
-        navigator._walk_text = lambda frame: "是否自动移动前往所选目的地" if next(asked, False) else ""
+        navigator._walk_text = lambda frame: (
+            "是否自动移动前往所选目的地" if next(asked, False) else ""
+        )
         pressed, cancelled = [], []
         navigator._click_sandbox_navigation_destination_confirmation = (
             lambda frame: pressed.append(1) or confirmed

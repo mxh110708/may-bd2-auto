@@ -15,7 +15,9 @@ def _navigator(offsets, wheels, looks, found_on=None):
     navigator.vision = SimpleNamespace(capture=lambda: np.zeros((1080, 1920, 3), np.uint8))
     reads = iter(offsets)
     navigator._story_bar_offset = lambda _frame: next(reads)
-    navigator._wheel_story_bar = lambda toward_larger, notches: wheels.append((toward_larger, notches))
+    navigator._wheel_story_bar = lambda toward_larger, notches: wheels.append(
+        (toward_larger, notches)
+    )
 
     def look():
         looks.append(1)
@@ -47,7 +49,9 @@ class BarOffsetTest(unittest.TestCase):
     def test_lost_leading_one(self):
         # End of the bar (live 2K): 13, 16, 19 read as 3, 6, 9 beside 12 and 15.
         x = {12: 319, 13: 499, 15: 859, 16: 1038, 19: 1579}
-        offset = _reads((3, x[13]), (6, x[16]), (9, x[19]), (12, x[12]), (15, x[15]))._story_bar_offset(None)
+        offset = _reads(
+            (3, x[13]), (6, x[16]), (9, x[19]), (12, x[12]), (15, x[15])
+        )._story_bar_offset(None)
         self.assertAlmostEqual(859, _reads()._story_card_x(offset, 15), delta=5)
 
     def test_too_few_reads(self):

@@ -9,6 +9,7 @@ from src.tasks.map_trade.calendar import (
     PURCHASE_STOCK_REFRESH_HOUR,
     purchase_stock_date,
 )
+from src.tasks.map_trade.data import SHOP_FAVORITE_POINTS
 from src.tasks.map_trade.models import (
     ScreenState,
 )
@@ -17,7 +18,6 @@ from src.tasks.map_trade.navigator_trade import (
     BARGAIN_UPGRADE_MESSAGE,
     NO_BARGAIN_TALENT_MESSAGE,
 )
-from src.tasks.map_trade.data import SHOP_FAVORITE_POINTS
 from src.tasks.map_trade.phase_ledger import PhaseDeferred
 from src.tasks.map_trade.trader_constants import (
     BUY_ALL_FAVORITES_INTERVAL,
@@ -286,7 +286,9 @@ class BuyFlowMixin:
         sold-out labels on the bought favourites say whether it worked."""
         self.task.log_info("买：读不到购买确认弹窗，按确认的固定位置，再看商品是否售罄。")
         self.task.sleep(BUY_CONFIRM_PRE_CLICK_DELAY)
-        self.task.operate_click(*BUY_CONFIRM_POINT, after_sleep=BUY_CONFIRM_POST_CLICK_DELAY)  # 不用确认：售罄 is checked below
+        self.task.operate_click(
+            *BUY_CONFIRM_POINT, after_sleep=BUY_CONFIRM_POST_CLICK_DELAY
+        )  # 不用确认：售罄 is checked below
         return self._sold_out_after_buy()
 
     def _press_purchase_confirm(self) -> bool:

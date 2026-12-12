@@ -50,15 +50,25 @@ class PickerTest(unittest.TestCase):
         self.assertEqual([card.game_id for card in dialog.cards], ["10000001", "10000002"])
         self.assertIsNone(dialog.cards[0].download_button)
         self.assertIsNotNone(dialog.cards[1].download_button)
-        self.assertIn("下载安装", dialog.cards[1].download_button.text().replace("载", "载").replace("装", "装"))
+        self.assertIn(
+            "下载安装",
+            dialog.cards[1].download_button.text().replace("载", "载").replace("装", "装"),
+        )
         # Leo 12-03: the bundled installer, not the website.
         self.assertTrue(game_path.LIBERATED_INSTALLER.is_file())
-        with mock.patch("src.ui.shell.game_version_picker.QDesktopServices.openUrl", return_value=True) as open_url:
+        with mock.patch(
+            "src.ui.shell.game_version_picker.QDesktopServices.openUrl", return_value=True
+        ) as open_url:
             dialog.cards[1].download_button.click()
         self.assertEqual(1, open_url.call_count)
-        self.assertEqual(open_url.call_args[0][0].toLocalFile().replace("\\", "/"), str(game_path.LIBERATED_INSTALLER).replace("\\", "/"))
+        self.assertEqual(
+            open_url.call_args[0][0].toLocalFile().replace("\\", "/"),
+            str(game_path.LIBERATED_INSTALLER).replace("\\", "/"),
+        )
         # Windows would not open it: the official site instead.
-        with mock.patch("src.ui.shell.game_version_picker.QDesktopServices.openUrl", side_effect=[False, True]) as open_url:
+        with mock.patch(
+            "src.ui.shell.game_version_picker.QDesktopServices.openUrl", side_effect=[False, True]
+        ) as open_url:
             dialog.cards[1].download_button.click()
         self.assertEqual(open_url.call_args[0][0].toString(), game_path.LIBERATED_DOWNLOAD_URL)
 
@@ -107,9 +117,13 @@ class ShownBeforeTheWalkThroughsTest(unittest.TestCase):
         done = []
         with (
             mock.patch.object(picker, "needs_asking", return_value=True),
-            mock.patch.object(picker, "ask", side_effect=lambda window, cb: cb(True) or object()) as ask,
+            mock.patch.object(
+                picker, "ask", side_effect=lambda window, cb: cb(True) or object()
+            ) as ask,
         ):
-            self.assertTrue(new_setting_notice.show_game_version_card(mock.Mock(), lambda: done.append(1)))
+            self.assertTrue(
+                new_setting_notice.show_game_version_card(mock.Mock(), lambda: done.append(1))
+            )
         ask.assert_called_once()
         self.assertEqual(done, [1])
         with mock.patch.object(picker, "needs_asking", return_value=False):

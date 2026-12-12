@@ -97,7 +97,8 @@ HOME_LEFT_COLUMN_KEYWORD_GROUPS = (
 )
 HOME_LEFT_COLUMN_REQUIRED_HITS = 2
 
-# 左列灰度（每行 p99，见 home_left_column_brightness）：未压暗 255、0.5x 公告压暗约 126，阈值 185 分离，
+# 左列灰度（每行 p99，见 home_left_column_brightness）：未压暗
+# 255、0.5x 公告压暗约 126，阈值 185 分离，
 # 且不随主页背景场景变化（旧模板相对亮度比值依赖采集场景，已废弃）。
 HOME_DIMMED_P95_THRESHOLD_DEFAULT = 185.0
 # Below this the picture is a loading screen, not a grey one: no rescaling.

@@ -229,7 +229,9 @@ class KeyNotSentLogTest(unittest.TestCase):
         logs = []
         task = SimpleNamespace(
             _wait_unlocked=lambda: True,
-            _bring_game_to_foreground=lambda: (setattr(task, "_foreground_why", "电脑锁屏了") or False),
+            _bring_game_to_foreground=lambda: (
+                setattr(task, "_foreground_why", "电脑锁屏了") or False
+            ),
             operate=lambda action, **_kwargs: action(),
             log_info=lambda text, **_k: logs.append(text),
         )

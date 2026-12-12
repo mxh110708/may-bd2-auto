@@ -98,7 +98,9 @@ class TalkIconRecognitionTest(unittest.TestCase):
                             continue
                         x, y = result.position
                         w, h = result.size
-                        self.assertEqual(expected, is_exclamation_glyph(frame[y : y + h, x : x + w]))
+                        self.assertEqual(
+                            expected, is_exclamation_glyph(frame[y : y + h, x : x + w])
+                        )
 
     def test_empty_f_slot_over_white_stairs_is_not_the_icon(self):
         # 4K PC live daily 2026-11-08 (2560x1440 game): beside the goddess the
@@ -128,7 +130,9 @@ class TalkIconRecognitionTest(unittest.TestCase):
                         continue
                     left, top = result.position
                     w, h = result.size
-                    self.assertFalse(is_exclamation_glyph(frame[top : top + h, left : left + w]), result)
+                    self.assertFalse(
+                        is_exclamation_glyph(frame[top : top + h, left : left + w]), result
+                    )
 
     def test_dimmed_icon_is_not_pressed(self):
         frame = _frame("f_slot_followers_4k.png", (1920, 1080))

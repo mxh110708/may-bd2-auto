@@ -19,6 +19,10 @@ import json
 import os
 import sys
 import traceback
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PySide6.QtGui import QPixmap
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("WINDIR", "/nonexistent-windir")  # ok-script looks for Windows fonts
@@ -127,7 +131,9 @@ def audit(root: QWidget, name: str) -> None:
         elif isinstance(widget, QAbstractButton) and widget.text():
             hint = widget.sizeHint()
             if hint.width() > widget.width() + 1:
-                found.append({**item, "kind": "button-text-cut", "text": widget.text(), "need": hint.width()})
+                found.append(
+                    {**item, "kind": "button-text-cut", "text": widget.text(), "need": hint.width()}
+                )
         parent = widget.parentWidget()
         if (parent is not None and widget is not root and not widget.isWindow()
                 and not isinstance(parent, (QStackedWidget,))
@@ -140,8 +146,15 @@ def audit(root: QWidget, name: str) -> None:
                              area.top() - box.top(), box.bottom() - area.bottom())
                 if out_by > 1:
                     text = getattr(widget, "text", lambda: "")()
-                    found.append({**item, "kind": "sticks-out", "by": out_by,
-                                  "parent": type(parent).__name__, "text": text if isinstance(text, str) else ""})
+                    found.append(
+                        {
+                            **item,
+                            "kind": "sticks-out",
+                            "by": out_by,
+                            "parent": type(parent).__name__,
+                            "text": text if isinstance(text, str) else "",
+                        }
+                    )
     with open(os.path.join(out, "audit.jsonl"), "a", encoding="utf-8") as file:
         for problem in found:
             file.write(json.dumps({"screen": name, **problem}, ensure_ascii=False) + "\n")
@@ -171,7 +184,9 @@ def _composite(window, dialog) -> "QPixmap":
     picture = window.grab()
     if dialog is not None and dialog.isWindow() and dialog is not window:
         painter = QPainter(picture)
-        offset = dialog.mapToGlobal(dialog.rect().topLeft()) - window.mapToGlobal(window.rect().topLeft())
+        offset = dialog.mapToGlobal(dialog.rect().topLeft()) - window.mapToGlobal(
+            window.rect().topLeft()
+        )
         painter.drawPixmap(offset, dialog.grab())
         painter.end()
     return picture
@@ -209,9 +224,16 @@ def dialogs(shell):
     """(name, open it) pairs; each either exec()s a dialog or returns an overlay."""
     from qfluentwidgets import MessageBox
 
-    from src.ui.shell import accounts_ui, actions, clone_flow, data
-    from src.ui.shell import map_week_reset, run_confirm, skill_interval_dialog
-    from src.ui.shell import wait_settings_dialog
+    from src.ui.shell import (
+        accounts_ui,
+        actions,
+        clone_flow,
+        data,
+        map_week_reset,
+        run_confirm,
+        skill_interval_dialog,
+        wait_settings_dialog,
+    )
 
     window = shell.window
     batch = data.task_by_name(data.DAILY_BATCH)
@@ -246,7 +268,13 @@ def dialogs(shell):
         dialog.master.setChecked(True)
         dialog.working.slots = [
             Slot(hour=21, account="1"),
-            Slot(hour=21, minute=30, days=[0, 1, 2, 3, 4], account="2", tasks=["快速狩猎", "自动PVP", "领取邮件"]),
+            Slot(
+                hour=21,
+                minute=30,
+                days=[0, 1, 2, 3, 4],
+                account="2",
+                tasks=["快速狩猎", "自动PVP", "领取邮件"],
+            ),
             Slot(hour=9, days=[5, 6], account="3", settings={"自动PVP": {"竞技场战斗倍数": 2}}),
             Slot(hour=12, days=[2], account="2"),
         ]
@@ -274,46 +302,73 @@ def dialogs(shell):
     def fiend_error(box):
         from qfluentwidgets import CaptionLabel
 
-        box.findChildren(CaptionLabel)[0].setText(data.tr('名字不能空白，也不能有 \\ / : * ? " < > |'))
+        box.findChildren(CaptionLabel)[0].setText(
+            data.tr('名字不能空白，也不能有 \\ / : * ? " < > |')
+        )
 
     _steps.clear()
-    _steps.update({
-        "accounts-5": [
-            ("picture-error", lambda d: d.say("看不懂这张图片，换一张 PNG 或 JPG 试试")),
-            ("delete-ask", lambda d: last_row(d)._delete()),
-            ("deleted", lambda d: last_row(d)._delete()),
-            ("error-gone", lambda d: d.say("")),
-        ],
-        "schedule": [
-            ("week", week),
-            ("clash", clash),
-            ("paused", pause_third),
-            ("save-error", lambda d: set_message(d, "Windows 不让建立定时：请重新打开 May BD2 Auto 再试，还是不行就重开电脑")),
-            ("off", lambda d: d.master.setChecked(False)),
-        ],
-        "run-confirm": [
-            ("other-mode", lambda d: d._set_mode([m for m in (run_confirm.MODE_LEFT, run_confirm.MODE_TICKED) if m != d.mode][0])),
-            ("none", lambda d: d._select_all(False)),
-            ("all", lambda d: d._select_all(True)),
-            # 做完关闭游戏 ticked shows 什么时候关 beside it (2026-11-02).
-            ("close-game", lambda d: d.close_game and d.close_game.setChecked(True)),
-            ("close-always", lambda d: d.close_when and d.close_when.set_value(d.close_when_options[-1])),
-        ],
-        # The 桌面分身 window: 做完 关闭游戏 / 在桌面重开 (2026-11-08).
-        "run-confirm-clone": [
-            ("close-game", lambda d: d.close_clone and d.close_clone._buttons["关闭游戏"].click()),
-            ("close-move", lambda d: d.close_clone and d.close_clone._buttons["在桌面重开"].click()),
-        ],
-        "skill-interval": [
-            ("max", lambda d: d.slider.setValue(d.slider.maximum())),
-            ("min", lambda d: d.slider.setValue(d.slider.minimum())),
-        ],
-        "wait-settings": [
-            ("max", lambda d: [spin.setValue(spin.maximum()) for spin in d.spins.values()]),
-            ("reset", lambda d: d._reset()),
-        ],
-        "fiend-new-save": [("error", fiend_error)],
-    })
+    _steps.update(
+        {
+            "accounts-5": [
+                ("picture-error", lambda d: d.say("看不懂这张图片，换一张 PNG 或 JPG 试试")),
+                ("delete-ask", lambda d: last_row(d)._delete()),
+                ("deleted", lambda d: last_row(d)._delete()),
+                ("error-gone", lambda d: d.say("")),
+            ],
+            "schedule": [
+                ("week", week),
+                ("clash", clash),
+                ("paused", pause_third),
+                (
+                    "save-error",
+                    lambda d: set_message(
+                        d, "Windows 不让建立定时：请重新打开 May BD2 Auto 再试，还是不行就重开电脑"
+                    ),
+                ),
+                ("off", lambda d: d.master.setChecked(False)),
+            ],
+            "run-confirm": [
+                (
+                    "other-mode",
+                    lambda d: d._set_mode(
+                        [
+                            m
+                            for m in (run_confirm.MODE_LEFT, run_confirm.MODE_TICKED)
+                            if m != d.mode
+                        ][0]
+                    ),
+                ),
+                ("none", lambda d: d._select_all(False)),
+                ("all", lambda d: d._select_all(True)),
+                # 做完关闭游戏 ticked shows 什么时候关 beside it (2026-11-02).
+                ("close-game", lambda d: d.close_game and d.close_game.setChecked(True)),
+                (
+                    "close-always",
+                    lambda d: d.close_when and d.close_when.set_value(d.close_when_options[-1]),
+                ),
+            ],
+            # The 桌面分身 window: 做完 关闭游戏 / 在桌面重开 (2026-11-08).
+            "run-confirm-clone": [
+                (
+                    "close-game",
+                    lambda d: d.close_clone and d.close_clone._buttons["关闭游戏"].click(),
+                ),
+                (
+                    "close-move",
+                    lambda d: d.close_clone and d.close_clone._buttons["在桌面重开"].click(),
+                ),
+            ],
+            "skill-interval": [
+                ("max", lambda d: d.slider.setValue(d.slider.maximum())),
+                ("min", lambda d: d.slider.setValue(d.slider.minimum())),
+            ],
+            "wait-settings": [
+                ("max", lambda d: [spin.setValue(spin.maximum()) for spin in d.spins.values()]),
+                ("reset", lambda d: d._reset()),
+            ],
+            "fiend-new-save": [("error", fiend_error)],
+        }
+    )
 
     items = [
         ("game-not-open", lambda: actions._ask_to_open_game(window)),
@@ -325,16 +380,34 @@ def dialogs(shell):
         ("accounts", lambda: accounts_ui.ManageDialog(window).exec()),
         ("accounts-5", five_accounts),
         ("schedule", lambda: schedule_ui.ScheduleDialog(window).exec()),
-        ("schedule-edit", lambda: schedule_week.SlotEditor(own_slot(), [], accounts.accounts(), window).exec()),
+        (
+            "schedule-edit",
+            lambda: schedule_week.SlotEditor(own_slot(), [], accounts.accounts(), window).exec(),
+        ),
         ("schedule-tasks", lambda: schedule_ui.TaskPickDialog(own_slot(), window).exec()),
-        ("schedule-item-settings", lambda: schedule_ui.ItemSettingsDialog(pvp_item(), {"竞技场战斗倍数": 2}, window).exec()),
-        ("fps-notice", lambda: fps_notice.FpsNotice(["RivaTuner (RTSS)", "Bandicam"], window).exec()),
+        (
+            "schedule-item-settings",
+            lambda: schedule_ui.ItemSettingsDialog(
+                pvp_item(), {"竞技场战斗倍数": 2}, window
+            ).exec(),
+        ),
+        (
+            "fps-notice",
+            lambda: fps_notice.FpsNotice(["RivaTuner (RTSS)", "Bandicam"], window).exec(),
+        ),
         ("account-mismatch", lambda: accounts_ui.MismatchDialog(window).exec()),
         ("clone-ask", lambda: clone_flow.ask_and_start(window, batch)),
         ("language-relaunch", lambda: shell.pages["settings"]._offer_relaunch()),
         ("clone-undo", lambda: shell.pages["settings"]._clone_undo()),
         ("fiend-new-save", lambda: shell.pages["fiend"].new_save()),
-        ("bargain", lambda: shell.pages["trade"]._bargain_dialog(data.task_by_class_name("BargainLoopTask"))[0].exec()),
+        (
+            "bargain",
+            lambda: (
+                shell.pages["trade"]
+                ._bargain_dialog(data.task_by_class_name("BargainLoopTask"))[0]
+                .exec()
+            ),
+        ),
         ("message", message),
     ]
     return items

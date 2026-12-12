@@ -14,7 +14,10 @@ def main():
     begin = source.index("internal sealed class RotationCheck")
     end = source.index("static bool LenovoRotation()", begin)
     guard = source[begin:end]
-    compiler = Path(os.environ.get("SystemRoot", "C:/Windows")) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    compiler = (
+        Path(os.environ.get("SystemRoot", "C:/Windows"))
+        / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    )
     if not compiler.exists():
         raise FileNotFoundError(compiler)
     program = """using System;

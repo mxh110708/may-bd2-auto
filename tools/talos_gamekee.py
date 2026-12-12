@@ -276,7 +276,14 @@ def apply_notes(turns: list[dict], note: str) -> list[str]:
                 continue
             words = clause[: level.start()]
             seat = _SEAT.search(clause)
-            if not _place_burst(turns, by_number, numbers, words, seat.group(1) if seat else None, int(level.group(1))):
+            if not _place_burst(
+                turns,
+                by_number,
+                numbers,
+                words,
+                seat.group(1) if seat else None,
+                int(level.group(1)),
+            ):
                 unsure.append(line)
         for words in _PREEMPT.findall(line):
             if not _place_preempt(turns, by_number, numbers, words):
@@ -372,10 +379,14 @@ def write(
         "season": season,
         "stages": max([count] + [item.stage for item in converted]),
         "made": min(dates).isoformat() if dates else None,
-        "charts": {str(item.stage): item.chart for item in sorted(converted, key=lambda i: i.stage)},
+        "charts": {
+            str(item.stage): item.chart for item in sorted(converted, key=lambda i: i.stage)
+        },
         "unsure": {str(item.stage): item.unsure for item in converted if item.unsure},
     }
-    (root / SOURCE_FILE).write_text(json.dumps(source, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (root / SOURCE_FILE).write_text(
+        json.dumps(source, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
 
 
 def report(converted: list[Converted], season: str, missing: list[int]) -> str:
@@ -389,7 +400,9 @@ def report(converted: list[Converted], season: str, missing: list[int]) -> str:
             if level
         ]
         preempt = [
-            f"T{turn['turn']} {unit}" for turn in item.record["turns"] for unit in turn.get("preempt", {})
+            f"T{turn['turn']} {unit}"
+            for turn in item.record["turns"]
+            for unit in turn.get("preempt", {})
         ]
         extra = (f"，爆发 {'、'.join(bursts)}" if bursts else "") + (
             f"，先发制人 {'、'.join(preempt)}" if preempt else ""
@@ -457,7 +470,9 @@ def fetch_page_in_browser() -> list:
                 cdn = str((_get(DETAIL_URL).get("data") or {}).get("content_cdn") or "")
                 if cdn:
                     url = ("https:" + cdn) if cdn.startswith("//") else cdn
-                    found["page"] = json.loads(page.evaluate("url => fetch(url).then(r => r.text())", url))
+                    found["page"] = json.loads(
+                        page.evaluate("url => fetch(url).then(r => r.text())", url)
+                    )
         finally:
             browser.close()
     if "page" not in found:
@@ -522,7 +537,9 @@ def main(argv: list[str] | None = None, root: Path = stages.RECORDS_DIR) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="report only, write nothing")
     parser.add_argument("--message", type=Path, help="write the commit message here")
-    parser.add_argument("--dump", type=Path, help="save the page and charts read (to look at a note)")
+    parser.add_argument(
+        "--dump", type=Path, help="save the page and charts read (to look at a note)"
+    )
     args = parser.parse_args(argv)
     try:
         content = fetch_page()
@@ -531,7 +548,11 @@ def main(argv: list[str] | None = None, root: Path = stages.RECORDS_DIR) -> int:
         content = fetch_page_in_browser()
     season, charts = season_stages(content)
     shipped = shipped_source(root)
-    if season and season_name(season) == season_name(str(shipped.get("season") or "")) and not shipped.get("charts"):
+    if (
+        season
+        and season_name(season) == season_name(str(shipped.get("season") or ""))
+        and not shipped.get("charts")
+    ):
         # the shipped records were made by hand for this very season (10-22)
         print(f"{season}：工具里这期的轴是手工做的，网站还是同一期，不动")
         return 0

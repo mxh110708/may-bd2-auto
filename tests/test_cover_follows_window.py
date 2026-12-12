@@ -1,6 +1,4 @@
-"""Overlays over the whole tool window keep covering it at any size (Leo
-2026-10-21 「以后这种通知 全萤幕也要做适配」: after 最大化 the 救赎之塔 walk-through
-dimmed only the top-left part, the size the window had when it opened)."""
+"""验证子遮罩和独立对话框在窗口缩放或最大化时跟随窗口。"""
 
 import os
 import unittest
@@ -11,7 +9,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QDialog, QLabel, QWidget
 
-from src.ui.shell import cover, new_setting_notice
+from src.ui.shell import cover
 
 app = QApplication.instance() or QApplication([])
 
@@ -42,50 +40,50 @@ def _dimmed(window, point: QPoint) -> bool:
     return colour.lightness() < QColor("#f4f4f8").lightness() - 30
 
 
-class CoachMarksFollowWindowTest(unittest.TestCase):
-    def _tour(self, window, target):
-        steps = [new_setting_notice.Step(lambda: target, "救赎之塔", "每天到恶魔城")]
-        tour = new_setting_notice.CoachMarks(window, steps, lambda: None)
-        tour.start()
+class ChildOverlayFollowWindowTest(unittest.TestCase):
+    def _overlay(self, window):
+        overlay = QWidget(window)
+        overlay.setStyleSheet("background: rgba(0, 0, 0, 150);")
+        follower = cover.follow(overlay, window)
+        overlay.show()
         _settle()
-        return tour
+        self.addCleanup(window.close)
+        return overlay, follower
 
     def test_dims_whole_window_after_each_resize(self):
         window, target = _window()
-        tour = self._tour(window, target)
+        overlay, follower = self._overlay(window)
         for size in SIZES:
             with self.subTest(size=size):
                 window.resize(*size)
                 _settle()
-                self.assertEqual(window.rect(), tour.geometry())
+                self.assertEqual(window.rect(), overlay.geometry())
                 corner = QPoint(window.width() - 5, window.height() - 5)
                 self.assertTrue(_dimmed(window, corner), "far corner is not dimmed")
-                self.assertTrue(tour.mask().contains(corner))
-                # The lit control stays clickable and the card stays inside.
-                self.assertFalse(tour.mask().contains(target.geometry().center()))
-                self.assertTrue(window.rect().contains(tour.card.geometry()))
-        tour.finish()
+                self.assertTrue(overlay.rect().contains(corner))
+                self.assertFalse(follower.sync())
+        overlay.close()
 
     def test_maximize_state_change_resyncs(self):
         window, target = _window()
-        tour = self._tour(window, target)
+        overlay, follower = self._overlay(window)
         window.setWindowState(Qt.WindowMaximized)
         window.resize(2560, 1380)
         _settle()
-        self.assertEqual(window.rect(), tour.geometry())
+        self.assertEqual(window.rect(), overlay.geometry())
         self.assertTrue(_dimmed(window, QPoint(window.width() - 5, window.height() - 5)))
-        tour.finish()
+        overlay.close()
 
-    def test_timer_catches_a_missed_resize(self):
+    def test_explicit_sync_catches_a_missed_resize(self):
         window, target = _window()
-        tour = self._tour(window, target)
-        window.removeEventFilter(tour._cover)
+        overlay, follower = self._overlay(window)
+        window.removeEventFilter(follower)
         window.resize(1920, 1080)
-        tour._tick()
+        self.assertTrue(follower.sync())
         _settle()
-        self.assertEqual(window.rect(), tour.geometry())
-        self.assertTrue(tour.mask().contains(QPoint(1915, 1075)))
-        tour.finish()
+        self.assertEqual(window.rect(), overlay.geometry())
+        self.assertTrue(overlay.rect().contains(QPoint(1915, 1075)))
+        overlay.close()
 
 
 class DialogFollowsWindowTest(unittest.TestCase):

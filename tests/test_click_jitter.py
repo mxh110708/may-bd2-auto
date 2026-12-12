@@ -21,7 +21,9 @@ class SettingTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        patch = mock.patch.object(click_jitter, "SETTINGS_FILE", Path(folder.name) / "configs" / "click_jitter.json")
+        patch = mock.patch.object(
+            click_jitter, "SETTINGS_FILE", Path(folder.name) / "configs" / "click_jitter.json"
+        )
         patch.start()
         self.addCleanup(patch.stop)
         click_jitter._cache["at"] = -1e9
@@ -80,7 +82,9 @@ class OffsetPointTest(unittest.TestCase):
     def test_button_too_small_keeps_the_original_point(self):
         rng = random.Random(4)
         for _ in range(200):
-            self.assertIsNone(click_jitter.offset_point(960, 540, WIDTH, HEIGHT, (957, 537, 6, 6), rng=rng))
+            self.assertIsNone(
+                click_jitter.offset_point(960, 540, WIDTH, HEIGHT, (957, 537, 6, 6), rng=rng)
+            )
 
     def test_never_leaves_the_picture(self):
         rng = random.Random(5)
@@ -88,7 +92,9 @@ class OffsetPointTest(unittest.TestCase):
             for _ in range(200):
                 point = click_jitter.offset_point(*corner, WIDTH, HEIGHT, rng=rng)
                 if point is not None:
-                    self.assertTrue(1 <= point[0] <= WIDTH - 2 and 1 <= point[1] <= HEIGHT - 2, point)
+                    self.assertTrue(
+                        1 <= point[0] <= WIDTH - 2 and 1 <= point[1] <= HEIGHT - 2, point
+                    )
 
 
 class TimingTest(unittest.TestCase):
@@ -150,8 +156,12 @@ class TaskClickTest(unittest.TestCase):
 
         for patch in (
             mock.patch.object(BaseTask, "click", record),
-            mock.patch.object(BaseBD2Task, "width", new_callable=mock.PropertyMock, return_value=WIDTH),
-            mock.patch.object(BaseBD2Task, "height", new_callable=mock.PropertyMock, return_value=HEIGHT),
+            mock.patch.object(
+                BaseBD2Task, "width", new_callable=mock.PropertyMock, return_value=WIDTH
+            ),
+            mock.patch.object(
+                BaseBD2Task, "height", new_callable=mock.PropertyMock, return_value=HEIGHT
+            ),
             mock.patch.object(click_jitter.time, "sleep"),
         ):
             patch.start()
@@ -210,7 +220,9 @@ class TaskClickTest(unittest.TestCase):
                 with click_jitter.area(task, area):
                     task.click(960 / WIDTH, 540 / HEIGHT)
         for x, y, _after in self.sent:
-            self.assertTrue(951 <= x * WIDTH <= 969 and 531 <= y * HEIGHT <= 549, (x * WIDTH, y * HEIGHT))
+            self.assertTrue(
+                951 <= x * WIDTH <= 969 and 531 <= y * HEIGHT <= 549, (x * WIDTH, y * HEIGHT)
+            )
 
     def test_box_is_pressed_inside_itself(self):
         task = _task()
@@ -219,7 +231,9 @@ class TaskClickTest(unittest.TestCase):
                 task._click_jitter_memory = None
                 task.click(Box(900, 500, 40, 16, name="确认"))
         for x, y, _after in self.sent:
-            self.assertTrue(901 <= x * WIDTH <= 939 and 501 <= y * HEIGHT <= 515, (x * WIDTH, y * HEIGHT))
+            self.assertTrue(
+                901 <= x * WIDTH <= 939 and 501 <= y * HEIGHT <= 515, (x * WIDTH, y * HEIGHT)
+            )
 
     def test_centre_click_untouched(self):
         with self.on:
@@ -228,7 +242,10 @@ class TaskClickTest(unittest.TestCase):
 
     def test_offset_error_still_presses(self):
         task = _task()
-        with self.on, mock.patch.object(click_jitter, "offset_point", side_effect=RuntimeError("x")):
+        with (
+            self.on,
+            mock.patch.object(click_jitter, "offset_point", side_effect=RuntimeError("x")),
+        ):
             task.click(0.5, 0.5)
         self.assertEqual((0.5, 0.5), self.sent[0][:2])
 
@@ -236,21 +253,36 @@ class TaskClickTest(unittest.TestCase):
 class CallerTest(unittest.TestCase):
     def test_sale_slider_clicks_are_exact(self):
         """Where on the sale slider is how many: those presses never move."""
-        source = (ROOT / "src" / "tasks" / "map_trade" / "trader_sell.py").read_text(encoding="utf-8")
-        for line in ("self.task.operate_click(x, y, after_sleep=0.4)", "self.task.operate_click(best_x, y, after_sleep=0.4)"):
+        source = (ROOT / "src" / "tasks" / "map_trade" / "trader_sell.py").read_text(
+            encoding="utf-8"
+        )
+        for line in (
+            "self.task.operate_click(x, y, after_sleep=0.4)",
+            "self.task.operate_click(best_x, y, after_sleep=0.4)",
+        ):
             at = source.index(line)
             self.assertIn("with click_jitter.exact(self.task):", source[max(0, at - 200) : at])
 
     def test_protected_tasks_always_click_exactly(self):
+        from src.tasks.BargainLoopTask import BargainLoopTask
+        from src.tasks.FreeGachaTask import FreeGachaTask
         from src.tasks.InfiniteGachaTask import InfiniteGachaTask
         from src.tasks.MapTradeTask import MapTradeTask
-        from src.tasks.SkillPracticeTask import SkillPracticeTask
-        from src.tasks.FreeGachaTask import FreeGachaTask
         from src.tasks.RedemptionTowerTask import RedemptionTowerTask
-        from src.tasks.BargainLoopTask import BargainLoopTask
+        from src.tasks.SkillPracticeTask import SkillPracticeTask
 
-        for cls in (InfiniteGachaTask, FreeGachaTask, RedemptionTowerTask, BargainLoopTask, MapTradeTask, SkillPracticeTask):
-            with self.subTest(task=cls), mock.patch.object(click_jitter, "enabled", return_value=True):
+        for cls in (
+            InfiniteGachaTask,
+            FreeGachaTask,
+            RedemptionTowerTask,
+            BargainLoopTask,
+            MapTradeTask,
+            SkillPracticeTask,
+        ):
+            with (
+                self.subTest(task=cls),
+                mock.patch.object(click_jitter, "enabled", return_value=True),
+            ):
                 task = cls.__new__(cls)
                 self.assertEqual(task._jitter_click(0.5, 0.5, 0.4), (0.5, 0.5, 0.4))
 

@@ -470,7 +470,11 @@ class CloneRunStatusTest(unittest.TestCase):
 
         story = SimpleNamespace(name="推剧情", enabled=False, paused=False, start_time=0)
         with (
-            mock.patch.dict(clone_flow._waiting_job, {"task": story, "run_mode": None, "until": 9e12}, clear=True),
+            mock.patch.dict(
+                clone_flow._waiting_job,
+                {"task": story, "run_mode": None, "until": 9e12},
+                clear=True,
+            ),
             mock.patch.dict(clone_flow._pending_pause, {"on": True}, clear=True),
             mock.patch("src.tasks.run_report.active", return_value=None),
             mock.patch.object(data, "current_task", lambda: None),
@@ -581,7 +585,9 @@ class RearmLoginTest(unittest.TestCase):
         login = self._login()
         login._enabled = True  # 自动登录游戏 on: log_in_this_run leaves it alone
         task = SimpleNamespace(name="领取常客圣石")
-        executor = SimpleNamespace(get_task_by_class=lambda cls: login if cls is AutoLoginTask else None)
+        executor = SimpleNamespace(
+            get_task_by_class=lambda cls: login if cls is AutoLoginTask else None
+        )
         clone_flow._waiting_job.clear()
         self.addCleanup(clone_flow._waiting_job.clear)
         self.addCleanup(clone_flow._started_job.clear)

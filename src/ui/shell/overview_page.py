@@ -109,7 +109,9 @@ def _visual_row(report: dict, task, stage: str, *, remote: bool) -> _RunRow:
             name = data.CHILD_META[key][0]
         detail = stage if stage and stage not in (key, name, "-") else label
         return _RunRow(name, _task_page(key), remote, detail, paused, run_id=run_id)
-    return _RunRow(label, _task_page(label, task), remote, stage or "视觉自动化执行中", paused, run_id=run_id)
+    return _RunRow(
+        label, _task_page(label, task), remote, stage or "视觉自动化执行中", paused, run_id=run_id
+    )
 
 
 def _local_pending(current) -> list:
@@ -124,7 +126,7 @@ class _LogBridge(QObject):
 
 
 class OverviewPage(Page):
-    """Alas-style unified Overview page with left scheduler/status rail and right unified log console."""
+    """总览左侧显示调度与队列，右侧显示统一日志。"""
 
     interval = 1200
     MAX_VISIBLE_LINES = 800
@@ -179,7 +181,9 @@ class OverviewPage(Page):
         sched.addWidget(self.active_detail)
 
         sched_btns = hbox(None, (0, 0, 0, 0), 8)
-        self.stop_button = Button("停止", "secondary", "square", size="sm", parent=sched_card, on_click=self._stop_active)
+        self.stop_button = Button(
+            "停止", "secondary", "square", size="sm", parent=sched_card, on_click=self._stop_active
+        )
         self.stop_button.setEnabled(False)
         self.pause_button = Button(
             "暂停", "secondary", "pause", size="sm", parent=sched_card, on_click=self._pause_active
@@ -209,8 +213,12 @@ class OverviewPage(Page):
         self.auto_button = Button(
             "自动滚动 开", "ghost", size="sm", parent=log_card, on_click=self.toggle_auto_scroll
         )
-        self.copy_button = Button("复制", "flat", size="sm", parent=log_card, on_click=self._copy_logs)
-        self.clear_button = Button("清空", "flat", size="sm", parent=log_card, on_click=self._clear_logs)
+        self.copy_button = Button(
+            "复制", "flat", size="sm", parent=log_card, on_click=self._copy_logs
+        )
+        self.clear_button = Button(
+            "清空", "flat", size="sm", parent=log_card, on_click=self._clear_logs
+        )
         log_head.addWidget(self.auto_button, 0, Qt.AlignVCenter)
         log_head.addWidget(self.copy_button, 0, Qt.AlignVCenter)
         log_head.addWidget(self.clear_button, 0, Qt.AlignVCenter)
@@ -308,7 +316,9 @@ class OverviewPage(Page):
             return
         # Qt deliveries from separate producer threads may arrive out of order.
         if entry.seq > self._last_seq + 1:
-            for missing in unified_log.entries(after_seq=self._last_seq, limit=unified_log.MAX_ENTRIES):
+            for missing in unified_log.entries(
+                after_seq=self._last_seq, limit=unified_log.MAX_ENTRIES
+            ):
                 if missing.seq >= entry.seq:
                     break
                 self._append_entry(missing)
@@ -483,7 +493,9 @@ class OverviewPage(Page):
         if task is None or bool(getattr(task, "paused", False)) != row.paused:
             self.refresh()
             return
-        current_id = task.status.get("log_run_id", "") if row.remote else problem_report.active_log_id()
+        current_id = (
+            task.status.get("log_run_id", "") if row.remote else problem_report.active_log_id()
+        )
         if current_id != row.run_id:
             self.refresh()
             return
@@ -527,7 +539,9 @@ class OverviewPage(Page):
         already_done = set()
         if not remote and report.get("mode") == "仅执行今日未完成":
             batch = data.task_by_name(label)
-            already_done = {child.key for child in data.batch_children(batch) if data.child_done(child)}
+            already_done = {
+                child.key for child in data.batch_children(batch) if data.child_done(child)
+            }
         return [
             _RunRow(row.get("name") or row["key"], _task_page(row["key"]), remote, label)
             for row in report.get("rows", ())
@@ -543,13 +557,17 @@ class OverviewPage(Page):
         remote_report = remote_status.get("report") or {}
         running: list[_RunRow] = []
         queued: list[_RunRow] = []
-        if local_report or (current is not None and not any(current is item for item in data.trigger_tasks())):
+        if local_report or (
+            current is not None and not any(current is item for item in data.trigger_tasks())
+        ):
             from src.tasks.BaseBD2Task import task_info_snapshot
 
             shown = current
             if key := local_report.get("current"):
                 batch = data.task_by_name(local_report.get("label") or "")
-                shown = next((child.task for child in data.batch_children(batch) if child.key == key), None)
+                shown = next(
+                    (child.task for child in data.batch_children(batch) if child.key == key), None
+                )
             info = task_info_snapshot(shown) if shown is not None else {}
             stage = str(info.get("当前阶段") or info.get("状态") or "")
             running.append(_visual_row(local_report, current, stage, remote=False))
@@ -575,16 +593,23 @@ class OverviewPage(Page):
                 queued.append(_RunRow(data.DAILY_BATCH, "daily", detail=details))
 
         if remote is not None:
-            stage = remote_status.get("stage") or ("等待启动" if remote_status.get("visual_pending") else "")
+            stage = remote_status.get("stage") or (
+                "等待启动" if remote_status.get("visual_pending") else ""
+            )
             row = _visual_row(remote_report, remote, str(stage), remote=True)
             (queued if remote_status.get("visual_pending") else running).append(row)
             queued.extend(self._batch_queue(remote_report, True))
             waiting_names = set(remote_status.get("waiting_for_login", ()))
             queued.extend(
-                _RunRow(data.task_display_name(name), _task_page(name), True,
-                        "等待自动登录完成" if name in waiting_names else "")
+                _RunRow(
+                    data.task_display_name(name),
+                    _task_page(name),
+                    True,
+                    "等待自动登录完成" if name in waiting_names else "",
+                )
                 for name in remote_status.get("queued", ())
-                if data.task_display_name(name) not in (row.title, remote.name, remote_report.get("label"))
+                if data.task_display_name(name)
+                not in (row.title, remote.name, remote_report.get("label"))
             )
 
         job = None if clone_desktop.in_clone() else clone_desktop.read_job()
@@ -642,7 +667,9 @@ class OverviewPage(Page):
         detail.setToolTip(label)
         body.addWidget(detail)
         line.addLayout(body, 1)
-        line.addWidget(Button(button, "flat", size="sm", parent=widget, on_click=lambda: self._go(row.page)))
+        line.addWidget(
+            Button(button, "flat", size="sm", parent=widget, on_click=lambda: self._go(row.page))
+        )
         layout.addWidget(widget)
 
     def _refresh_run_cards(self, running, queued) -> None:

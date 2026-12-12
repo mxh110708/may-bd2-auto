@@ -226,7 +226,11 @@ class SushiDetailPageTest(unittest.TestCase):
         plain = ExtraDishDetailPagesTest.ocr
 
         def ocr(**kwargs):
+            from tests.fixture_cn import fixture_text
+
             boxes = plain(**kwargs)
+            for box in boxes:
+                box.name = fixture_text(box.name).replace("鲑鱼", "三文鱼")
             return boxes
 
         cls.ocr = staticmethod(ocr)

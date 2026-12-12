@@ -8,9 +8,8 @@ from __future__ import annotations
 
 from qfluentwidgets import FluentIcon
 
-from src.tasks import run_report
+from src.tasks import daily_settle, run_report
 from src.tasks.BaseBD2Task import BaseBD2Task
-from src.tasks import daily_settle
 from src.tasks.claim_page import (
     CLAIM_GREY,
     CLAIM_NO_BUTTON,
@@ -129,7 +128,9 @@ class MailRewardTask(_ClaimTaskBase):
         if bool(self.config.get("领取商品邮箱", True)):
             switched = self._click_until_changed(
                 "商品邮箱",
-                lambda: self._click_reference(*SECOND_TAB_POINT, after_sleep=0.2),  # 不用确认：_click_until_changed 画面没变会再点
+                lambda: self._click_reference(
+                    *SECOND_TAB_POINT, after_sleep=0.2
+                ),  # 不用确认：_click_until_changed 画面没变会再点
                 (MAIL_SECOND_TAB_ROI, MAIL_CLAIM_BUTTON.roi),
                 wait=1.5,
             )
@@ -148,7 +149,10 @@ class MailRewardTask(_ClaimTaskBase):
 # more 营业额, the 末日之书 / 恶魔城 battles' 游戏内容奖励), then any of these
 # rows still lit.  The hunts have no count set by then, so nothing is spent.
 SETTLE_AGAIN_KEY = "最后再看一次每日结算"
-SETTLE_AGAIN_TEXT = "一键日常最后领任务奖励时，在每日结算再按一次一键进行，还亮着的收菜、常客圣石、游戏内容奖励也一起领。"
+SETTLE_AGAIN_TEXT = (
+    "一键日常最后领任务奖励时，在每日结算再按一次一键进行，"
+    "还亮着的收菜、常客圣石、游戏内容奖励也一起领。"
+)
 SETTLE_AGAIN_ROWS = (
     daily_settle.RESTAURANT_SALES,
     daily_settle.FISH_TRAP,
@@ -384,7 +388,9 @@ class PassRewardTask(_ClaimTaskBase):
         card_roi = (PASS_CARD_X - half_w, max(0, card_y - half_h), 2 * half_w, 2 * half_h)
         changed = self._click_until_changed(
             f"通行证 {key}",
-            lambda: self._click_reference(PASS_CARD_X, card_y, after_sleep=0.2),  # 不用确认：_click_until_changed 画面没变会再点
+            lambda: self._click_reference(
+                PASS_CARD_X, card_y, after_sleep=0.2
+            ),  # 不用确认：_click_until_changed 画面没变会再点
             (card_roi, PASS_CLAIM_BUTTON.roi),
             attempts=2,
             wait=1.2,
@@ -533,7 +539,9 @@ class VoteRewardTask(_ClaimTaskBase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "领取人气投票"
-        self.description = "人气投票活动期间自动领取投票券任务奖励；若活动未开启或已结束则自动跳过。"
+        self.description = (
+            "人气投票活动期间自动领取投票券任务奖励；若活动未开启或已结束则自动跳过。"
+        )
         self.icon = FluentIcon.HEART
         self.default_config[VOTE_MISSED_KEY] = ""
 
@@ -543,8 +551,14 @@ class VoteRewardTask(_ClaimTaskBase):
     # The pages here have no title top-left: the vote page is told by its
     # bottom buttons, the popup by its own title.
     def _page_title_text(self, frame, name: str) -> str:
-        rois = (VOTE_POPUP_TITLE_ROI, VOTE_PAGE_BUTTONS_ROI) if name.startswith("投票券任务") else (VOTE_PAGE_BUTTONS_ROI,)
-        text = " ".join(self._boxes_text(self._roi_boxes(frame, roi, f"{name}标题")) for roi in rois).strip()
+        rois = (
+            (VOTE_POPUP_TITLE_ROI, VOTE_PAGE_BUTTONS_ROI)
+            if name.startswith("投票券任务")
+            else (VOTE_PAGE_BUTTONS_ROI,)
+        )
+        text = " ".join(
+            self._boxes_text(self._roi_boxes(frame, roi, f"{name}标题")) for roi in rois
+        ).strip()
         self.info_set(f"{name}标题 OCR", text or "-")
         return text
 
@@ -555,7 +569,9 @@ class VoteRewardTask(_ClaimTaskBase):
         )
 
     def run_claim(self) -> bool:
-        if not self._wait_for_home_confirmation("人气投票入口前主页确认", timeout=3.0):  # 有备案：不在主页先回主页再确认
+        if not self._wait_for_home_confirmation(  # 有备案：不在主页先回主页再确认
+            "人气投票入口前主页确认", timeout=3.0
+        ):
             from src.tasks.recovery import recover_to_home
 
             if not recover_to_home(self) or not self._wait_for_home_confirmation(
@@ -620,7 +636,9 @@ class VoteRewardTask(_ClaimTaskBase):
         if not self._claim_all("投票券任务", VOTE_CLAIM_BUTTON, VOTE_MISSIONS_KEYWORDS):
             return self._claim_fail("领取投票券任务")
         if self._popup_open():
-            foot = self._reference_boxes(self.capture_frame(), VOTE_POPUP_FOOT_ROI, "投票券任务取消")
+            foot = self._reference_boxes(
+                self.capture_frame(), VOTE_POPUP_FOOT_ROI, "投票券任务取消"
+            )
             cancel = self._box_with(foot, VOTE_CANCEL_KEYWORDS)
             if cancel is not None:
                 self.press_and_confirm(
@@ -634,17 +652,23 @@ class VoteRewardTask(_ClaimTaskBase):
     def _leave_vote_page(self) -> bool:
         for attempt in range(1, 4):
             self.info_set("当前阶段", "人气投票：返回主页")
-            self._click_reference(*VOTE_BACK_POINT, after_sleep=1.0)  # 不用确认：循环三次，没回主页再按
+            self._click_reference(
+                *VOTE_BACK_POINT, after_sleep=1.0
+            )  # 不用确认：循环三次，没回主页再按
             if self._wait_for_home_confirmation("人气投票返回主页", timeout=5.0):
                 return True
             self.log_info(f"人气投票：第{attempt}次返回未生效，重试。")
         # The back arrow did nothing three times: Esc, then the tool's own
         # way home.
-        if self.tap_escape(after_sleep=1.0) and self._wait_for_home_confirmation("人气投票返回主页", timeout=5.0):
+        if self.tap_escape(after_sleep=1.0) and self._wait_for_home_confirmation(
+            "人气投票返回主页", timeout=5.0
+        ):
             return True
         from src.tasks.recovery import recover_to_home
 
-        if recover_to_home(self) and self._wait_for_home_confirmation("人气投票返回主页", timeout=5.0):
+        if recover_to_home(self) and self._wait_for_home_confirmation(
+            "人气投票返回主页", timeout=5.0
+        ):
             return True
         self._note_why("从「人气投票」按了返回，未识别出主页")
         self._save_flow_diagnostic("vote_home_failed")

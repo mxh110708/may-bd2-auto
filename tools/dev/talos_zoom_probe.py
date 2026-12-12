@@ -37,7 +37,10 @@ def game():
     found = []
 
     def each(hwnd, _):
-        if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowText(hwnd).strip() in ("BrownDust II", "BrownDust2"):
+        if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowText(hwnd).strip() in (
+            "BrownDust II",
+            "BrownDust2",
+        ):
             found.append(hwnd)
 
     win32gui.EnumWindows(each, None)
@@ -64,7 +67,9 @@ def measure(frame):
     usual = vision.grid_on_screen(frame)
     out = {}
     for key, grid in (("any", found), ("every_column", wide), ("app", usual)):
-        out[key] = None if grid is None else [round(grid.scale, 2), round(grid.left), round(grid.top)]
+        out[key] = (
+            None if grid is None else [round(grid.scale, 2), round(grid.left), round(grid.top)]
+        )
     return out
 
 

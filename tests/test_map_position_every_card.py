@@ -108,7 +108,9 @@ class EveryCardPositionTest(unittest.TestCase):
             for name in sorted(names - own):
                 if any(mine in name for mine in own):
                     continue  # holds this card's whole name: a real neighbour label
-                found = self.navigator._position_key_in_read(card, normalize_text(f"安全 {name} 普通"))
+                found = self.navigator._position_key_in_read(
+                    card, normalize_text(f"安全 {name} 普通")
+                )
                 with self.subTest(card=card.card_id, read=name):
                     self.assertIsNone(found)
 

@@ -37,7 +37,9 @@ def own_settings(case):
 
     folder = tempfile.TemporaryDirectory()
     case.addCleanup(folder.cleanup)
-    patch = mock.patch.object(player_call, "SETTINGS_FILE", Path(folder.name) / "configs" / "player_call.json")
+    patch = mock.patch.object(
+        player_call, "SETTINGS_FILE", Path(folder.name) / "configs" / "player_call.json"
+    )
     patch.start()
     case.addCleanup(patch.stop)
     return Path(folder.name)
@@ -79,7 +81,9 @@ class ProgressWatchTest(unittest.TestCase):
     def test_our_own_esc_menu_and_black_moments_are_no_progress(self):
         watch = story.ProgressWatch()
         calls, _now = self.feed(
-            watch, [Kind.GUIDE, Kind.EXIT_MENU, Kind.GUIDE, Kind.OTHER, Kind.LOADING], story.STALL_CALL + 10
+            watch,
+            [Kind.GUIDE, Kind.EXIT_MENU, Kind.GUIDE, Kind.OTHER, Kind.LOADING],
+            story.STALL_CALL + 10,
         )
         self.assertEqual(1, len(calls))
 
@@ -92,7 +96,9 @@ class ProgressWatchTest(unittest.TestCase):
 
     def test_new_dialog_lines_are_progress(self):
         watch = story.ProgressWatch()
-        calls, _now = self.feed(watch, [Kind.DIALOG], story.STALL_CALL * 3, every=5.0, new_line=True)
+        calls, _now = self.feed(
+            watch, [Kind.DIALOG], story.STALL_CALL * 3, every=5.0, new_line=True
+        )
         self.assertEqual([], calls)
 
     def test_the_same_dialog_line_for_long_calls(self):
@@ -164,11 +170,19 @@ class StoryLoopTest(unittest.TestCase):
             calls.append((clock["t"], message))
 
         for name, value in {
-            "capture_frame": frame, "sleep": sleep, "_reference_boxes": lambda *a: [], "info_set": lambda *a: None,
-            "log_info": lambda *a, **k: None, "log_warning": lambda *a, **k: None, "_test_shot": lambda *a: None,
-            "_home_confirmation_ok": lambda *a: False, "pause": lambda: None,
-            "tap_key": lambda key, *a: True, "_key": lambda code, label: True,
-            "_click_reference": lambda *a, **k: None, "_in_clone": lambda: False,
+            "capture_frame": frame,
+            "sleep": sleep,
+            "_reference_boxes": lambda *a: [],
+            "info_set": lambda *a: None,
+            "log_info": lambda *a, **k: None,
+            "log_warning": lambda *a, **k: None,
+            "_test_shot": lambda *a: None,
+            "_home_confirmation_ok": lambda *a: False,
+            "pause": lambda: None,
+            "tap_key": lambda key, *a: True,
+            "_key": lambda code, label: True,
+            "_click_reference": lambda *a, **k: None,
+            "_in_clone": lambda: False,
         }.items():
             setattr(task, name, value)
         real_look = story.ProgressWatch.look
@@ -178,12 +192,15 @@ class StoryLoopTest(unittest.TestCase):
             waiting.append((clock["t"], watch.stalled))
             return answer
 
-        with mock.patch.object(screen, "read_pictures", return_value=None), mock.patch.object(screen, "read", read), \
-                mock.patch.object(story.time, "monotonic", lambda: clock["t"]), \
-                mock.patch.object(screen, "moved", return_value=moved), \
-                mock.patch.object(screen, "party_walking", return_value=False), \
-                mock.patch.object(story.ProgressWatch, "look", look), \
-                mock.patch.object(player_call, "call", call):
+        with (
+            mock.patch.object(screen, "read_pictures", return_value=None),
+            mock.patch.object(screen, "read", read),
+            mock.patch.object(story.time, "monotonic", lambda: clock["t"]),
+            mock.patch.object(screen, "moved", return_value=moved),
+            mock.patch.object(screen, "party_walking", return_value=False),
+            mock.patch.object(story.ProgressWatch, "look", look),
+            mock.patch.object(player_call, "call", call),
+        ):
             with self.assertRaises(Stop):
                 task.run_state()
         self.stalls = waiting
@@ -228,7 +245,9 @@ class EveryWaitIsACallTest(unittest.TestCase):
         task = mock.Mock()
         player_call.call(task, "推剧情：战斗输了")
         task.log_warning.assert_called_once_with("推剧情：战斗输了")
-        task.notification.assert_called_once_with("推剧情：战斗输了", title=player_call.CALL_TITLE, tray=True)
+        task.notification.assert_called_once_with(
+            "推剧情：战斗输了", title=player_call.CALL_TITLE, tray=True
+        )
 
     def test_the_stall_message_says_where_in_the_clone(self):
         task = story.MainStoryTask.__new__(story.MainStoryTask)
@@ -330,7 +349,10 @@ class SoundTest(unittest.TestCase):
             PlaySound=mock.Mock(), MessageBeep=mock.Mock(),
         )
         player_call.set_volume(0)
-        with mock.patch.object(player_call.sys, "platform", "win32"), mock.patch.dict("sys.modules", {"winsound": fake}):
+        with (
+            mock.patch.object(player_call.sys, "platform", "win32"),
+            mock.patch.dict("sys.modules", {"winsound": fake}),
+        ):
             self.assertFalse(player_call.play_sound())
         fake.PlaySound.assert_not_called()
         fake.MessageBeep.assert_not_called()
@@ -341,8 +363,11 @@ class SoundTest(unittest.TestCase):
             PlaySound=mock.Mock(), MessageBeep=mock.Mock(),
         )
         player_call.set_sound_on(False)
-        with mock.patch.object(player_call.sys, "platform", "win32"), mock.patch.dict("sys.modules", {"winsound": fake}), \
-                mock.patch.object(player_call, "sound_at", return_value=player_call.SOUND):
+        with (
+            mock.patch.object(player_call.sys, "platform", "win32"),
+            mock.patch.dict("sys.modules", {"winsound": fake}),
+            mock.patch.object(player_call, "sound_at", return_value=player_call.SOUND),
+        ):
             self.assertFalse(player_call.play_sound())
             fake.PlaySound.assert_not_called()
             fake.MessageBeep.assert_not_called()
@@ -353,7 +378,10 @@ class SoundTest(unittest.TestCase):
             SND_FILENAME=0x20000, SND_ASYNC=0x1, SND_NODEFAULT=0x2, MB_ICONEXCLAMATION=0x30,
             PlaySound=mock.Mock(), MessageBeep=mock.Mock(),
         )
-        with mock.patch.object(player_call.sys, "platform", "win32"), mock.patch.dict("sys.modules", {"winsound": fake}):
+        with (
+            mock.patch.object(player_call.sys, "platform", "win32"),
+            mock.patch.dict("sys.modules", {"winsound": fake}),
+        ):
             self.assertTrue(player_call.play_sound())
         flags = fake.PlaySound.call_args.args[1]
         self.assertTrue(flags & fake.SND_ASYNC)
@@ -364,7 +392,10 @@ class SoundTest(unittest.TestCase):
             SND_FILENAME=0x20000, SND_ASYNC=0x1, SND_NODEFAULT=0x2, MB_ICONEXCLAMATION=0x30,
             PlaySound=mock.Mock(side_effect=RuntimeError("no device")), MessageBeep=mock.Mock(),
         )
-        with mock.patch.object(player_call.sys, "platform", "win32"), mock.patch.dict("sys.modules", {"winsound": fake}):
+        with (
+            mock.patch.object(player_call.sys, "platform", "win32"),
+            mock.patch.dict("sys.modules", {"winsound": fake}),
+        ):
             self.assertTrue(player_call.play_sound())
         fake.MessageBeep.assert_called_once()
 
@@ -400,13 +431,18 @@ class CallsTest(unittest.TestCase):
             return card
 
         self.calls = player_call_card.Calls(
-            None, make_card=make, sound=lambda: self.rings.append(self.clock["t"]), clock=lambda: self.clock["t"]
+            None,
+            make_card=make,
+            sound=lambda: self.rings.append(self.clock["t"]),
+            clock=lambda: self.clock["t"],
         )
         patch = mock.patch.object(player_call_card.clone_desktop, "in_clone", return_value=False)
         patch.start()
         self.addCleanup(patch.stop)
         self.task = SimpleNamespace(paused=False, waiting_for_player=True)
-        patch = mock.patch.object(player_call_card.data, "current_task", side_effect=lambda: self.task)
+        patch = mock.patch.object(
+            player_call_card.data, "current_task", side_effect=lambda: self.task
+        )
         patch.start()
         self.addCleanup(patch.stop)
         patch = mock.patch.object(player_call_card.shiboken6, "isValid", return_value=True)
@@ -414,7 +450,9 @@ class CallsTest(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def test_a_call_rings_and_shows_the_card(self):
-        self.calls.on_notification("推剧情：战斗输了", player_call.CALL_TITLE, False, True, None, None, [])
+        self.calls.on_notification(
+            "推剧情：战斗输了", player_call.CALL_TITLE, False, True, None, None, []
+        )
         self.assertEqual(1, len(self.rings))
         self.assertTrue(self.cards[0].visible)
         self.assertEqual("推剧情：战斗输了", self.cards[0].shown[-1][1])
@@ -478,7 +516,9 @@ class CallsTest(unittest.TestCase):
 
     def test_a_clone_call_follows_the_clone_status(self):
         status = {"running": True, "paused": False, "waiting": True}
-        with mock.patch.object(player_call_card.clone_desktop, "read_status", side_effect=lambda _age: status):
+        with mock.patch.object(
+            player_call_card.clone_desktop, "read_status", side_effect=lambda _age: status
+        ):
             self.calls.call("推剧情：看到主页", from_clone=True)
             self.assertIn("·", self.cards[0].shown[-1][0])
             self.clock["t"] += player_call_card.SETTLE_S + 1
@@ -509,7 +549,8 @@ class CallFromRunThreadTest(unittest.TestCase):
         with mock.patch.object(player_call_card.clone_desktop, "in_clone", return_value=False), \
                 mock.patch.object(player_call_card.shiboken6, "isValid", return_value=True):
             run = threading.Thread(
-                target=calls.on_notification, args=("推剧情：战斗输了", player_call.CALL_TITLE, False, True)
+                target=calls.on_notification,
+                args=("推剧情：战斗输了", player_call.CALL_TITLE, False, True),
             )
             run.start()
             run.join()
@@ -534,7 +575,11 @@ class CloneRelayTest(unittest.TestCase):
         self.addCleanup(lambda: clone_flow._notice_watch.update(since=None))
 
     def relay(self, title):
-        status = {"notices": [{"at": time.time(), "message": "推剧情：看到主页", "title": title, "error": False}]}
+        status = {
+            "notices": [
+                {"at": time.time(), "message": "推剧情：看到主页", "title": title, "error": False}
+            ]
+        }
         window = mock.Mock()
         with mock.patch.object(clone_flow.clone_desktop, "read_status", return_value=status):
             clone_flow.relay_notices(window)
@@ -578,7 +623,9 @@ class CardTest(unittest.TestCase):
         app = QApplication.instance() or QApplication([])
         card = player_call_card.CallCard()
         self.addCleanup(card.deleteLater)
-        card.set_call("需要你操作", "推剧情：游戏说这一步无法自动进行，要你自己做。做完会自动接着推。")
+        card.set_call(
+            "需要你操作", "推剧情：游戏说这一步无法自动进行，要你自己做。做完会自动接着推。"
+        )
         card.show_card()
         app.processEvents()
         self.assertTrue(card.isVisible())

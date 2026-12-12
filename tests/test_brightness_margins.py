@@ -13,7 +13,6 @@ still is.
 
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -89,7 +88,8 @@ class TeleportHeaderTest(unittest.TestCase):
                 for name, table in VARIANTS.items():
                     with self.subTest(page=page, height=height, variant=name):
                         self.assertEqual(
-                            expected, _passes(_variant(frame, table), TELEPORT_MAP_DIRECT_HEADER_TEMPLATE)
+                            expected,
+                            _passes(_variant(frame, table), TELEPORT_MAP_DIRECT_HEADER_TEMPLATE),
                         )
 
 

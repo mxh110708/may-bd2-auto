@@ -20,10 +20,23 @@ import cv2
 from src.tasks.map_trade.models import CARD_BY_ID, NavigationResult, ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.utils import field_battle
-from tests.test_field_battle import FIELD, GAME_FLEE_DIALOG, GAME_MENU, IN_BATTLE_MANUAL, _boxes, _Clock, _Task
+from tests.test_field_battle import (
+    FIELD,
+    GAME_FLEE_DIALOG,
+    GAME_MENU,
+    IN_BATTLE_MANUAL,
+    _boxes,
+    _Clock,
+    _Task,
+)
 
 try:
-    from tests.test_page_lookalikes import FIXTURES, ONNXPaddleOcr, load_pages, navigator_with_real_ocr
+    from tests.test_page_lookalikes import (
+        FIXTURES,
+        ONNXPaddleOcr,
+        load_pages,
+        navigator_with_real_ocr,
+    )
 except ImportError:  # pragma: no cover
     ONNXPaddleOcr = None
 
@@ -52,17 +65,22 @@ class PauseButtonWhenEscCannotReachTest(unittest.TestCase):
 
     def test_esc_did_nothing_pause_button_once(self):
         battle = IN_BATTLE_MANUAL
-        task = _Task([battle] * field_battle.ESC_PRESSES_MAX + [GAME_MENU, GAME_FLEE_DIALOG, FIELD], self.clock)
+        task = _Task(
+            [battle] * field_battle.ESC_PRESSES_MAX + [GAME_MENU, GAME_FLEE_DIALOG, FIELD],
+            self.clock,
+        )
         self.assertEqual("left", task.leave_field_battle("跑图", _boxes(*battle)))
         self.assertEqual(field_battle.ESC_PRESSES_MAX, len(task.escapes))
-        self.assertEqual(tuple(round(v, 3) for v in field_battle.PAUSE_RELATIVE_POINT), task.clicks[0])
+        self.assertEqual(
+            tuple(round(v, 3) for v in field_battle.PAUSE_RELATIVE_POINT), task.clicks[0]
+        )
 
     def test_still_no_menu_says_both_were_tried(self):
         task = _Task([IN_BATTLE_MANUAL], self.clock)
         task.tap_escape = lambda after_sleep=0.0: False
         why = task.leave_field_battle("跑图", _boxes(*IN_BATTLE_MANUAL))
-        self.assertIn("游戏窗口不在最前面", why)
-        self.assertIn("暂停键", why)
+        self.assertIn("游戏窗口未置于前台", why)
+        self.assertIn("暂停按钮", why)
         self.assertEqual(1, len(task.clicks))  # the pause button only, once
 
     def test_open_menu_is_never_pressed_at_the_pause_spot(self):
@@ -134,8 +152,14 @@ class LookBeforeMapStepTest(unittest.TestCase):
         failed = NavigationResult(False, ScreenState.UNKNOWN, "撞到怪进了战斗，x")
         card = CARD_BY_ID["Q_sp14"]
         for name, call in (
-            ("回主城", lambda nav: nav.prepare_collection_main_area("Q_sp14", via_hunting_ground=True)),
-            ("前往下一张图", lambda nav: nav.advance_collection_map("Q_sp14", card.targets[0], card.targets[1])),
+            (
+                "回主城",
+                lambda nav: nav.prepare_collection_main_area("Q_sp14", via_hunting_ground=True),
+            ),
+            (
+                "前往下一张图",
+                lambda nav: nav.advance_collection_map("Q_sp14", card.targets[0], card.targets[1]),
+            ),
             ("回主页", lambda nav: nav._return_home_pass()),
         ):
             with self.subTest(step=name):
@@ -203,7 +227,9 @@ class BattleInsideTheStepTest(unittest.TestCase):
                     return NavigationResult(success, ScreenState.SANDBOX, "x")
 
                 navigator._advance_collection_map = inner
-                result = navigator.advance_collection_map("Q_sp14", card.targets[1], card.targets[2])
+                result = navigator.advance_collection_map(
+                    "Q_sp14", card.targets[1], card.targets[2]
+                )
                 self.assertEqual(success, result.success)
                 self.assertEqual(fled and not success, result.fled_battle)
 
@@ -275,9 +301,13 @@ class ClearMapAfterFleeTest(unittest.TestCase):
                     )
                 ),
                 current_collection_target=lambda _card: where["key"],
-                prepare_collection_main_area=lambda card_id, **_k: NavigationResult(True, ScreenState.SANDBOX),
+                prepare_collection_main_area=lambda card_id, **_k: NavigationResult(
+                    True, ScreenState.SANDBOX
+                ),
                 advance_collection_map=advance,
-                open_story_quick_switcher_from_sandbox=lambda **_k: NavigationResult(True, ScreenState.CARD_MENU),
+                open_story_quick_switcher_from_sandbox=lambda **_k: NavigationResult(
+                    True, ScreenState.CARD_MENU
+                ),
                 inspect_collection_card_completion=lambda card_id: CollectionCardSelectionResult(
                     CollectionCardSelectionOutcome.VISUALLY_COMPLETE,
                     NavigationResult(True, ScreenState.CARD_MENU),
@@ -336,7 +366,9 @@ class PlayerBattleFrameTest(unittest.TestCase):
         self.assertIsNotNone(image, path)
         if image.shape[1] != 1920:
             shrink = image.shape[1] > 1920
-            image = cv2.resize(image, (1920, 1080), interpolation=cv2.INTER_AREA if shrink else cv2.INTER_CUBIC)
+            image = cv2.resize(
+                image, (1920, 1080), interpolation=cv2.INTER_AREA if shrink else cv2.INTER_CUBIC
+            )
         return image
 
     def strip(self, frame):

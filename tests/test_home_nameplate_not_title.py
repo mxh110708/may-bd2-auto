@@ -50,7 +50,7 @@ class NameplateIsNoTitleTest(unittest.TestCase):
 
     def test_both_scripts_name_is_no_title(self):
         frame = _frame(NOTICE)
-        for name in ("生活老师 586K", "生活老师 586K"):
+        for name in ("生活老师 586K", "冒险家 123K"):
             with self.subTest(name=name):
                 self.assertFalse(page_title_over_home(frame, name))
 
@@ -82,6 +82,7 @@ class NoticeIsTappedTest(unittest.TestCase):
             sleep=lambda *_a: None,
             operate_click=lambda *a, **k: clicks.append(a),
             _sleep_after_recognition=lambda: None,
+            ocr=lambda **kwargs: [],
             _page_title_vision=SimpleNamespace(ocr_text=lambda *a, **k: read),
         )
         task._page_title_over_home = lambda: BaseBD2Task._page_title_over_home(task)
@@ -100,7 +101,7 @@ class NoticeIsTappedTest(unittest.TestCase):
         )
 
     def test_notice_with_a_chinese_name_is_tapped(self):
-        for name in ("生活老师 586K", "生活老师 586K"):
+        for name in ("生活老师 586K", "冒险家 123K"):
             with self.subTest(name=name):
                 task, clicks, logs = self._task(_frame(NOTICE), name)
                 self.assertTrue(self._call(task))

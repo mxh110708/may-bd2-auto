@@ -204,7 +204,7 @@ class SkipBrokenCardTest(unittest.TestCase):
         self.assertTrue(state.card_verified("Q_ep7"))
         self.assertTrue(state.card_verified("Q_ep2"))
         self.assertTrue(result.success, result.message)
-        self.assertTrue(any("跑完后打不开快速切换页" in line for line in warnings))
+        self.assertTrue(any("完成后打不开快速切换页" in line for line in warnings))
 
     def test_no_known_screen_after_a_skip_stops_the_run(self):
         result, events, _warnings, _state = self._run(

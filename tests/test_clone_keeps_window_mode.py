@@ -10,9 +10,9 @@ stays borderless while the clone is open.
 
 import re
 import unittest
-from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from src.utils import game_size
 
@@ -22,7 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def _executor(width=1920, height=1080):
     method = SimpleNamespace(width=width, height=height, connected=lambda: True)
     window = SimpleNamespace(exists=True, width=width, height=height)
-    return SimpleNamespace(device_manager=SimpleNamespace(capture_method=method, hwnd_window=window))
+    return SimpleNamespace(
+        device_manager=SimpleNamespace(capture_method=method, hwnd_window=window)
+    )
 
 
 class _Task:
@@ -114,7 +116,9 @@ class CloneCoverForRunTest(unittest.TestCase):
         cover = self._cover(found, why="游戏窗口已最小化，请先恢复窗口。")
         self.assertFalse(game_size.fix_or_warn(task, off_screen=lambda e: True, cover=cover))
         self.assertEqual(1, len(task.infos))
-        self.assertEqual("桌面分身中的游戏窗口未能铺满分身画面：游戏窗口已最小化，请先恢复窗口。", task.infos[0])
+        self.assertEqual(
+            "桌面分身中的游戏窗口未能铺满分身画面：游戏窗口已最小化，请先恢复窗口。", task.infos[0]
+        )
         self.assertEqual({}, game_size._to_restore)
 
     def test_outside_the_clone_nothing_is_checked(self):
@@ -166,7 +170,9 @@ class CloneCoverForRunTest(unittest.TestCase):
             backend.is_minimized.return_value = True
             self.assertFalse(game_size.ensure_clone_screen_covered())
         backend.set_window_pos.assert_called_once_with(hwnd, bounds, frame_changed=True)
-        self.assertFalse(backend.get_style.return_value & (win32con.WS_CAPTION | win32con.WS_THICKFRAME))
+        self.assertFalse(
+            backend.get_style.return_value & (win32con.WS_CAPTION | win32con.WS_THICKFRAME)
+        )
         self.assertEqual({}, game_size._to_restore)
 
 

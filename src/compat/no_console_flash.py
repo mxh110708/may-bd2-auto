@@ -13,10 +13,10 @@ or detached launch (`DETACHED_PROCESS`).
 
 from __future__ import annotations
 
-from pathlib import Path
 import shlex
 import subprocess
 import sys
+from pathlib import Path
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
 CREATE_NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010)

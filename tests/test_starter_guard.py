@@ -93,20 +93,20 @@ class StarterGuardConfigTest(unittest.TestCase):
         self.assertEqual(get_setup_exe_names(), ["BD2StarterSetup.exe"])
 
     def test_setup_exe_names_env_list(self):
-        env = {"OK_BD2_SETUP_EXE": " OneSetup.exe, 'TwoSetup.exe' "}
+        env = {"MAY_BD2_SETUP_EXE": " OneSetup.exe, 'TwoSetup.exe' "}
         self.assertEqual(get_setup_exe_names(env), ["OneSetup.exe", "TwoSetup.exe"])
 
     def test_watcher_names_merge_launcher_and_setup(self):
-        env = {"OK_BD2_LAUNCHER_EXE": "AltStarter.exe", "OK_BD2_SETUP_EXE": "AltSetup.exe"}
+        env = {"MAY_BD2_LAUNCHER_EXE": "AltStarter.exe", "MAY_BD2_SETUP_EXE": "AltSetup.exe"}
         self.assertEqual(
             get_watcher_exe_names(env),
             {"altstarter.exe", "altsetup.exe"},
         )
 
     def test_wizard_grace_seconds_default_and_env(self):
-        grace_env = {"OK_BD2_STARTER_WIZARD_GRACE_SECONDS": "45"}
-        invalid_env = {"OK_BD2_STARTER_WIZARD_GRACE_SECONDS": "abc"}
-        floor_env = {"OK_BD2_STARTER_WIZARD_GRACE_SECONDS": "0"}
+        grace_env = {"MAY_BD2_STARTER_WIZARD_GRACE_SECONDS": "45"}
+        invalid_env = {"MAY_BD2_STARTER_WIZARD_GRACE_SECONDS": "abc"}
+        floor_env = {"MAY_BD2_STARTER_WIZARD_GRACE_SECONDS": "0"}
         self.assertEqual(get_wizard_grace_seconds(), 30.0)
         self.assertEqual(get_wizard_grace_seconds(grace_env), 45.0)
         self.assertEqual(get_wizard_grace_seconds(invalid_env), 30.0)
@@ -118,7 +118,7 @@ class StarterPreflightTest(unittest.TestCase):
         with patch("src.game_path.resolve_game_exe_path", return_value=""):
             message = starter_preflight_warning()
         self.assertIn("BD2StarterSetup.exe", message)
-        self.assertIn("OK_BD2_GAME_PATH", message)
+        self.assertIn("MAY_BD2_GAME_PATH", message)
 
     def test_no_warning_when_game_found(self):
         with patch("src.game_path.resolve_game_exe_path", return_value=GAME_PATH):

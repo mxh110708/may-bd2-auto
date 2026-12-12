@@ -137,8 +137,10 @@ class StoryInCloneTest(unittest.TestCase):
 
     def test_desktop_run_hides_the_clone_start(self):
         story_page.data.busy.return_value = True
-        with mock.patch.object(story_page.data, "current_task", return_value=self.task), \
-                mock.patch("src.tasks.BaseBD2Task.task_info_snapshot", return_value={"状态": "对话"}):
+        with (
+            mock.patch.object(story_page.data, "current_task", return_value=self.task),
+            mock.patch("src.tasks.BaseBD2Task.task_info_snapshot", return_value={"状态": "对话"}),
+        ):
             self.page.refresh()
         self.assertFalse(self.page.start_clone.isVisible())
         self.assertFalse(self.page.where.isVisible())

@@ -67,7 +67,9 @@ class PeriodTest(unittest.TestCase):
     TODAY = date(2026, 11, 19)
 
     def change(self, **given):
-        values = dict(count=9, columns=3, end=None, made=date(2026, 10, 22), seen_end=None, today=self.TODAY)
+        values = dict(
+            count=9, columns=3, end=None, made=date(2026, 10, 22), seen_end=None, today=self.TODAY
+        )
         values.update(given)
         return stages.period_change(**values)
 
@@ -104,7 +106,9 @@ class PeriodTest(unittest.TestCase):
         # until the 11-19 update; the last day(s) still play
         old = dict(seen_end=date(2026, 11, 18))
         self.assertEqual("", self.change(today=date(2026, 11, 19), **old))
-        self.assertEqual("", self.change(today=date(2026, 11, 19), end=date(2026, 11, 19), **old))  # 「还剩5小时」
+        self.assertEqual(
+            "", self.change(today=date(2026, 11, 19), end=date(2026, 11, 19), **old)
+        )  # 「还剩5小时」
 
 
 class ProgressTest(unittest.TestCase):

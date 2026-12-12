@@ -56,7 +56,9 @@ class StarBadgeTest(unittest.TestCase):
         for height in (1080, 1440):
             with self.subTest(height=height):
                 stars = star_badges(bag(SR_GRID, height))
-                self.assertEqual({(0, c) for c in range(6)}, {cell for cell in stars if cell[0] == 0})
+                self.assertEqual(
+                    {(0, c) for c in range(6)}, {cell for cell in stars if cell[0] == 0}
+                )
                 self.assertFalse({(1, 0), (1, 1), (1, 2)} & stars)
 
     def test_plus_six_among_ur_stars(self):
@@ -202,7 +204,7 @@ class NextScreenTest(unittest.TestCase):
         self.assertTrue(task.run_claim())
 
     def test_the_click_goes_to_the_row_on_screen(self):
-        from src.tasks.GearTasks import DailyRefineTask, GRID_COLUMNS
+        from src.tasks.GearTasks import GRID_COLUMNS, DailyRefineTask
 
         task = object.__new__(DailyRefineTask)
         task.presses, task.logs = [], []
@@ -242,7 +244,9 @@ class ScrollMeasureTest(unittest.TestCase):
         for height in (1080, 1440, 2160):
             for start, move in ((0, 0), (0, 40), (0, 126), (100, 250), (300, 280)):
                 with self.subTest(height=height, start=start, move=move):
-                    shift = scroll_shift(screen(content, start, height), screen(content, start + move, height))
+                    shift = scroll_shift(
+                        screen(content, start, height), screen(content, start + move, height)
+                    )
                     self.assertIsNotNone(shift)
                     self.assertAlmostEqual(move, shift, delta=2)
 
@@ -308,7 +312,9 @@ class ScrollPageTest(unittest.TestCase):
             return out
 
         task._grid_boxes = named
-        with mock.patch.object(GearTasks, "star_badges", lambda _f, rows: {(r, 3) for r in range(len(rows))}):
+        with mock.patch.object(
+            GearTasks, "star_badges", lambda _f, rows: {(r, 3) for r in range(len(rows))}
+        ):
             cells, _purple, stars = task._next_bag_page(1)
         self.assertGreaterEqual(task.offset, 5 * 126)
         self.assertEqual(task.offset, task._scrolled)

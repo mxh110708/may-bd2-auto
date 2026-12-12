@@ -233,7 +233,9 @@ class AfterDefeatFlowTest(unittest.TestCase):
         task._finish = lambda message: finished.append(message) or True
         with mock.patch.object(event_module.run_report, "add_current_note") as note:
             self.assertTrue(task.run_claim())
-        self.assertEqual(["挑战战斗第15关打输了，活动AP没有用掉，今天不再打"], finished)  # YES-BD2 #118: nothing won
+        self.assertEqual(
+            ["挑战战斗第15关打输了，活动AP没有用掉，今天不再打"], finished
+        )  # YES-BD2 #118: nothing won
         text = note.call_args.args[0]
         self.assertIn("挑战战斗第15关打输了", text)
         self.assertIn("挑战战斗最高关卡", text)
@@ -289,7 +291,8 @@ class ChallengeCapTest(unittest.TestCase):
 
     def test_cap_is_one_of_the_quick_battle_stages(self):
         # Leo 2026-10-14 「快速战斗只能选 5 10 15」.
-        cap = lambda value: make_task({CHALLENGE_CAP_KEY: value})._stage_cap(CHALLENGE_MODE)
+        def cap(value):
+            return make_task({CHALLENGE_CAP_KEY: value})._stage_cap(CHALLENGE_MODE)
         self.assertEqual(10, cap("10"))
         self.assertEqual(10, cap(12))  # an older free number rounds down
         self.assertEqual(5, cap(3))
@@ -569,7 +572,9 @@ class LeoDefeatFrameTest(unittest.TestCase):
                     continue
                 xs = [p[0] for p in points]
                 ys = [p[1] for p in points]
-                boxes.append(box(text, x + min(xs), y + min(ys), max(xs) - min(xs), max(ys) - min(ys)))
+                boxes.append(
+                    box(text, x + min(xs), y + min(ys), max(xs) - min(xs), max(ys) - min(ys))
+                )
             return boxes
 
         task._roi_boxes = roi_boxes

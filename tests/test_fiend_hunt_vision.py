@@ -113,7 +113,11 @@ class PixelReadersTest(unittest.TestCase):
 
     def test_the_arrows_are_never_solid(self):
         # a button, also with a drag arc across it, is strokes, never a patch
-        for name in ("planning_topdown_t1.png", "list_t1_slot2_skill1_arc.png", "list_t11_saved_arc.png"):
+        for name in (
+            "planning_topdown_t1.png",
+            "list_t1_slot2_skill1_arc.png",
+            "list_t11_saved_arc.png",
+        ):
             for size, frame in frames(name):
                 for slot in range(vision.slot_count(frame)):
                     with self.subTest(fixture=name, size=size, slot=slot):
@@ -767,7 +771,9 @@ class TextReadersTest(unittest.TestCase):
                 for line in (1, 2):
                     frame = base.copy()
                     x = round(1717 * scale)
-                    frame[round(968 * scale) : round(1002 * scale), x : x + round(line * scale)] = 235
+                    frame[round(968 * scale) : round(1002 * scale), x : x + round(line * scale)] = (
+                        235
+                    )
                     with self.subTest(fixture=name, size=size, line=line):
                         self.assertEqual(turn, vision.read_turn(frame, ocr))
 

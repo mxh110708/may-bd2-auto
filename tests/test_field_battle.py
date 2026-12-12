@@ -51,7 +51,9 @@ def game_menu():
 def game_flee_dialog():
     return [
         SimpleNamespace(name="逃跑", x=930, y=440, width=60, height=34),
-        SimpleNamespace(name="从战斗中逃跑后重新挑战时，敌人的生命力初", x=740, y=500, width=440, height=28),
+        SimpleNamespace(
+            name="从战斗中逃跑后重新挑战时，敌人的生命力初", x=740, y=500, width=440, height=28
+        ),
         SimpleNamespace(name="始化为100%。是否放弃战斗逃跑？", x=786, y=537, width=340, height=28),
         SimpleNamespace(name="取消", x=838, y=619, width=44, height=28),
         SimpleNamespace(name="逃跑", x=1038, y=619, width=44, height=28),
@@ -288,7 +290,12 @@ class PressAfterPopupTest(unittest.TestCase):
         task.popups = [True]
         presses = []
         outcome = task.press_and_confirm(
-            "购买", lambda: presses.append(1), lambda: False, still_before=lambda: True, retries=0, timeout=0.0
+            "购买",
+            lambda: presses.append(1),
+            lambda: False,
+            still_before=lambda: True,
+            retries=0,
+            timeout=0.0,
         )
         self.assertIsInstance(outcome, PressOutcome)
         self.assertFalse(outcome)
@@ -300,7 +307,9 @@ class PageWaitClosesPopupsTest(unittest.TestCase):
     def setUp(self):
         self.calls = []
         self.answers = []
-        wait_limits.set_popup_closer(lambda: self.calls.append(1) or (self.answers.pop(0) if self.answers else False))
+        wait_limits.set_popup_closer(
+            lambda: self.calls.append(1) or (self.answers.pop(0) if self.answers else False)
+        )
         wait_limits.set_loading_reader(None)
 
     def tearDown(self):

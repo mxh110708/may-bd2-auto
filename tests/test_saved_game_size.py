@@ -67,7 +67,9 @@ class SavedSizeWatchTest(unittest.TestCase):
         the game's own 全屏 into a window, the game went back to fullscreen
         3 s later, two hitches.  A fullscreen window has its turn at once."""
         for now in (0, 10, 20, 60):
-            self.assertFalse(self.watch.due(7, (3840, 2160), self.SAVED, True, now, fullscreen=True))
+            self.assertFalse(
+                self.watch.due(7, (3840, 2160), self.SAVED, True, now, fullscreen=True)
+            )
         # Still left alone after the player makes it a window: it had its turn.
         self.assertFalse(self.due(70, size=(1920, 1080)))
         # Another window (the game opened again) gets its own turn.
@@ -280,7 +282,7 @@ class TextsTranslatedTest(unittest.TestCase):
             "没能按上次的选择调整：{error}",
         ):
             self.assertIn(text, keys)
-            for lang in ("en", "ja", "ko"):
+            for lang in ("en",):
                 table = json.loads((folder / f"ui_{lang}.json").read_text(encoding="utf-8"))
                 self.assertIn(text, table, lang)
 

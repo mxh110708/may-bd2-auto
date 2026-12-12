@@ -42,8 +42,8 @@ from src.tasks.map_trade.trader_constants import split_items
 from src.tasks.map_trade.trader_cooking import MAIN_COOKING_RECIPES
 from src.tasks.map_trade.vision import Vision
 from src.utils.frozen_screen import FrozenScreen, FrozenWatch
-from src.utils.wait_limits import LOADING_MAX_SECONDS
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import LOADING_MAX_SECONDS
 
 TRADE_VISION_THRESHOLD_KEY = "跑商识图阈值"
 TRADE_OCR_THRESHOLD_KEY = "跑商 OCR 阈值"
@@ -160,7 +160,9 @@ class MapAutomationTaskBase(BaseBD2Task):
                         if not success:
                             if message and not first_why:
                                 first_why = message if len(phases) == 1 else f"{name}：{message}"
-                            self._note_phase_problem("fail", f"{name}：{message}" if message else name)
+                            self._note_phase_problem(
+                                "fail", f"{name}：{message}" if message else name
+                            )
                             self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_failed")
                     except (TaskDisabledException, FinishedException):
                         raise
@@ -327,7 +329,7 @@ class MapTradeTask(MapAutomationTaskBase):
         "导航状态",
         "主页小屋按钮",
         "主页亮度",
-        "主页抽抽乐 OCR",
+        "主页确认 OCR",
         "剧情角标",
         "Q_sp6商店点击",
         "Q_sp6商人前确认",
@@ -388,7 +390,10 @@ class MapTradeTask(MapAutomationTaskBase):
                 "制作料理": "购买后按优先级制作料理，全部选择 MAX；灰色料理跳过。",
                 "料理清单": "要制作的料理（全部选择 MAX）；取消勾选的不做。街头烤鸡肉串总在最后。",
                 "5星料理": "额外制作的白框五道料理，默认不选；街头烤鸡肉串始终最后制作。",
-                EXTRA_COOKING_KEY: "2026-11-19 改版后开始出售的料理，排在最后制作；取消勾选的不做。",
+                EXTRA_COOKING_KEY: (
+                    "2026-11-19 改版后开始出售的料理，"
+                    "排在最后制作；取消勾选的不做。"
+                ),
                 "买": (
                     "按每日08:00库存批次到跑商地点选的商人处砍价（梦幻广场的洛兹或第一章的无聊收集狂大叔，"
                     "选的地方进不去时改去另一处），"
@@ -410,7 +415,10 @@ class MapTradeTask(MapAutomationTaskBase):
                     "只卖填了保留数量的颜色；没填的不卖。"
                 ),
                 **{
-                    key: "这种史莱姆要留多少只；卖完剩下的数量会在这个数的-5%到+10%之间。不填就不卖。"
+                    key: (
+                        "这种史莱姆要留多少只；"
+                        "卖完剩下的数量会在这个数的-5%到+10%之间。不填就不卖。"
+                    )
                     for key in SLIME_KEEP_KEYS
                 },
                 TRADE_VISION_THRESHOLD_KEY: "商店、导航与料理模板的最低匹配可信度。",

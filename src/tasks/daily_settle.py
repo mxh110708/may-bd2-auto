@@ -38,10 +38,10 @@ import numpy as np
 
 from src.tasks.claim_page import (
     CLAIM_GREY,
-    claim_button_dimmed,
     CLAIM_NO_BUTTON,
     ClaimButton,
     ClaimPageMixin,
+    claim_button_dimmed,
 )
 from src.utils.list_end import ListEnd
 from src.utils.ocr_utils import normalize_ocr_text
@@ -152,7 +152,9 @@ ONE_CLICK_KEY = "一键进行"
 
 
 def reference_to_client(point: tuple[int, int], size: tuple[int, int]) -> tuple[int, int]:
-    return round(point[0] * size[0] / REFERENCE_SIZE[0]), round(point[1] * size[1] / REFERENCE_SIZE[1])
+    return round(point[0] * size[0] / REFERENCE_SIZE[0]), round(
+        point[1] * size[1] / REFERENCE_SIZE[1]
+    )
 
 
 def reward_row(frame) -> np.ndarray:
@@ -200,14 +202,20 @@ def wait_reward_revealed(task, label: str):
     frame = task.capture_frame()
     before = reward_row(frame)
     while True:
-        if monotonic() - started >= REWARD_REVEAL_MAX_SECONDS:  # 自己等：特效最多等这么久，到了照样截图
+        if (
+            monotonic() - started >= REWARD_REVEAL_MAX_SECONDS
+        ):  # 自己等：特效最多等这么久，到了照样截图
             why = "还有物品在闪白光" if reward_flashing(before) else "物品还在动"
             task.log_info(f"{label}：奖励特效等了{REWARD_REVEAL_MAX_SECONDS:g}秒还没停（{why}），照样截图。")
             return frame
         task.sleep(REWARD_REVEAL_LOOK_SECONDS)
         frame = task.capture_frame()
         row = reward_row(frame)
-        if not reward_flashing(row) and not reward_flashing(before) and not reward_row_moved(before, row):
+        if (
+            not reward_flashing(row)
+            and not reward_flashing(before)
+            and not reward_row_moved(before, row)
+        ):
             return frame
         before = row
 
@@ -493,7 +501,9 @@ class DailySettleMixin(ClaimPageMixin):
             self._note_why("按了一键进行，画面没变")
             self._save_flow_diagnostic("settle_quick_hunt_one_click_unconfirmed")
             return False
-        end_at = monotonic() + REWARD_WAIT_SECONDS  # 自己等：每一眼都要看有没有要花钱的画面（有就取消），~20 s 的进行中
+        end_at = (  # 自己等：逐帧检查付费提示
+            monotonic() + REWARD_WAIT_SECONDS
+        )
         while True:
             reward, paid, text = self._settle_reward_seen()
             if paid:
@@ -579,16 +589,18 @@ class DailySettleMixin(ClaimPageMixin):
         boxes = self._reference_boxes(self.capture_frame(), REWARD_ROI, "取消按钮")
         box = self._box_with(boxes, CANCEL_WORDS)
         if box is not None:
-            self._click_reference_box(box, after_sleep=1.0)  # 不用确认：调用处回到每日结算由标题检查
+            self._click_reference_box(
+                box, after_sleep=1.0
+            )  # 不用确认：调用处回到每日结算由标题检查
         else:
             self._click_reference(*PAID_CANCEL_POINT, after_sleep=1.0)  # 不用确认：同上
 
     def _settle_reward_seen(self) -> tuple[bool, bool, str]:
         boxes = self._reference_boxes(self.capture_frame(), REWARD_ROI, "一键进行结果")
         text = normalize_ocr_text(self._boxes_text(boxes))
-        reward = (any(word in text for word in REWARD_WORDS) or bool(REWARD_COUNT.search(text))) and not any(
-            word in text for word in PROGRESS_WORDS
-        )
+        reward = (
+            any(word in text for word in REWARD_WORDS) or bool(REWARD_COUNT.search(text))
+        ) and not any(word in text for word in PROGRESS_WORDS)
         paid = any(word in text for word in PAID_WORDS)
         return reward, paid, text
 

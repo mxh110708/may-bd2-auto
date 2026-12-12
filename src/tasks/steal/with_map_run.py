@@ -71,7 +71,10 @@ class StealAlongMapRun:
         except FrozenScreen as exc:
             if getattr(self.task, "_frozen_watch", None) is not None:
                 self.task._frozen_watch = FrozenWatch()
-            self.task.log_warning(f"{LOG}：{card_id} 顺便偷窃失败，已跳过并继续跑图：{exc!r}")
+            from src.tasks.BaseBD2Task import stuck_reason
+
+            reason = stuck_reason(self.task, exc)
+            self.task.log_warning(f"{LOG}：{card_id} 顺便偷窃失败，已跳过并继续跑图：{reason}")
         except Exception as exc:  # noqa: BLE001 - the map run goes on
             reraise_if_stopping()
             self.task.log_warning(f"{LOG}：{card_id} 顺便偷窃失败，已跳过并继续跑图：{exc!r}")

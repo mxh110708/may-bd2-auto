@@ -7,12 +7,14 @@ from unittest.mock import patch
 
 from src.tasks.BaseBD2Task import BaseBD2Task
 from src.tasks.JunkGearTask import JunkGearTask
-
 from src.utils import field_battle
 
 LEAVE = SimpleNamespace(name="离开", x=900, y=900, width=80, height=40)
 # The result screen: its title and its 离开.
-RESULT = [SimpleNamespace(name=field_battle.RESULT_TITLES[0], x=900, y=100, width=200, height=50), LEAVE]
+RESULT = [
+    SimpleNamespace(name=field_battle.RESULT_TITLES[0], x=900, y=100, width=200, height=50),
+    LEAVE,
+]
 
 
 def _battle_task(screens):

@@ -17,9 +17,9 @@ from src.tasks.map_trade.data import (
 )
 from src.tasks.map_trade.models import (
     COLLECTABLE_CARDS,
-    STORY_COLLECTABLE_CARDS,
     KNOWN_SHOPS,
     PINNED_CARD_IDS,
+    STORY_COLLECTABLE_CARDS,
     STORY_COLLECTION_MAPS,
     CollectionMapRole,
     MatchResult,
@@ -153,7 +153,8 @@ class ShopAndCatalogTest(unittest.TestCase):
             shop_purchase_reference("E4:旧编号")
 
     def test_event_shop_labels_align_with_actual_cartridge_numbers(self):
-        # 实机编号：记忆边缘为活动游戏卡5、戏水女王为活动游戏卡7（12-03 起是角色游戏卡16、17）；旧表把
+        # 实机编号：记忆边缘为活动游戏卡5、戏水女王为活动游戏卡7
+        # （12-03 起是角色游戏卡16、17）；旧表把
         # 戏水女王编为 E5，会让 E7 价表被拒、E5 价表导航到错误卡带。
         self.assertEqual(
             ("E5:记忆边缘", "E7:戏水女王"),
@@ -951,11 +952,7 @@ class ShopAndCatalogTest(unittest.TestCase):
                 )
 
 
-class TraditionalShopCartridgeTest(unittest.TestCase):
-    """The 繁中 client's shop list (10-24 clone): its cartridge names differ, so
-    every shop also has a 繁中 crop, and a label read without its number is
-    told apart by the cartridge name under it."""
-
+class SimplifiedShopCartridgeTest(unittest.TestCase):
     def _trader(self, match_all, boxes):
         task = SimpleNamespace(
             info_set=lambda *_args, **_kwargs: None,
@@ -970,26 +967,23 @@ class TraditionalShopCartridgeTest(unittest.TestCase):
         )
         return trader
 
-    def test_every_shop_has_its_simplified_crop_first_and_a_traditional_one(self):
+    def test_every_shop_has_a_readable_simplified_crop(self):
         templates = ROOT / "recognition-assets" / "template-assets"
         for shop_id, reference in SHOP_PURCHASE_REFERENCES.items():
             with self.subTest(shop_id=shop_id):
-                normal, traditional = reference.match_templates
-                self.assertEqual(reference.cartridge_templates[0], normal)
-                self.assertTrue(traditional.endswith("_zh_tw.png"), traditional)
-                self.assertTrue((templates / traditional).is_file(), traditional)
-                with Image.open(templates / normal) as a, Image.open(templates / traditional) as b:
-                    self.assertEqual(a.size, b.size)
+                self.assertEqual(reference.cartridge_templates[0], reference.match_templates[0])
+                for filename in reference.match_templates:
+                    self.assertFalse(filename.endswith("_zh_tw.png"))
+                    with Image.open(templates / filename) as image:
+                        image.verify()
 
-    def test_each_crop_has_its_own_cache_name(self):
+    def test_each_shop_has_its_own_cache_name(self):
         trader = object.__new__(Trader)
-        normal, traditional = SHOP_PURCHASE_REFERENCES["R4"].match_templates
-        self.assertEqual(SHOP_CARTRIDGE_LABELS["R4"], trader._cartridge_spec("R4").name)
-        self.assertNotEqual(
-            trader._cartridge_spec("R4", normal).name,
-            trader._cartridge_spec("R4", traditional).name,
-        )
-        self.assertEqual(traditional, trader._cartridge_spec("R4", traditional).file_name)
+        specs = [trader._cartridge_spec(key) for key in SHOP_PURCHASE_REFERENCES]
+        self.assertEqual(len(specs), len({spec.name for spec in specs}))
+        for key, spec in zip(SHOP_PURCHASE_REFERENCES, specs):
+            self.assertEqual(SHOP_CARTRIDGE_LABELS[key], spec.name)
+            self.assertEqual(SHOP_PURCHASE_REFERENCES[key].match_templates[0], spec.file_name)
 
     def test_only_the_simplified_crops_are_compared(self):
         compared = []
@@ -1010,18 +1004,22 @@ class TraditionalShopCartridgeTest(unittest.TestCase):
         trader._shop_cartridge_template_candidates(np.zeros((1080, 1920, 3), dtype=np.uint8))
         self.assertFalse(any(name.endswith("_zh_tw.png") for name in compared))
 
-    def test_the_traditional_crop_wins_and_is_kept_for_the_selected_check(self):
-        # 10-24 clone: 大逃脱's 简中 crop scored about 0.69 on the 繁中 list.
-        self._client(True)
-        traditional = SHOP_PURCHASE_REFERENCES["R4"].match_templates[1]
+    def test_simplified_crop_is_kept_for_the_selected_check(self):
+        chosen = SHOP_PURCHASE_REFERENCES["R4"].match_templates[0]
 
         def match_all(_frame, spec, **_kwargs):
-            score = {traditional: 0.996, "shop/cartridges/character_cartridge_06_zh_tw.png": 0.709}
+            score = {chosen: 0.996, SHOP_PURCHASE_REFERENCES["R6"].match_templates[0]: 0.709}
             value = score.get(spec.file_name)
-            return () if value is None else (MatchResult(value, (218, 284), (104, 76), pixel_score=0.95),)
+            return (
+                ()
+                if value is None
+                else (MatchResult(value, (218, 284), (104, 76), pixel_score=0.95),)
+            )
 
         boxes = [
-            SimpleNamespace(name="角色游戏卡带4", confidence=0.95, x=318, y=300, width=150, height=23),
+            SimpleNamespace(
+                name="角色游戏卡带4", confidence=0.95, x=318, y=300, width=150, height=23
+            ),
             SimpleNamespace(name="大逃脱", confidence=0.99, x=318, y=328, width=70, height=24),
         ]
         trader = self._trader(match_all, boxes)
@@ -1030,15 +1028,17 @@ class TraditionalShopCartridgeTest(unittest.TestCase):
         confirmed = trader._confirmed_shop_cartridge_detections(frame)
 
         self.assertEqual({"R4"}, confirmed.keys())
-        self.assertEqual(traditional, confirmed["R4"].best.template)
+        self.assertEqual(chosen, confirmed["R4"].best.template)
         trader._recent_shop_scan = (__import__("time").monotonic(), frame, confirmed)
         _frame, spec, _result = trader._wait_for_cartridge_match("R4")
-        self.assertEqual(traditional, spec.file_name)
+        self.assertEqual(chosen, spec.file_name)
 
     def test_a_label_without_its_number_is_named_by_the_cartridge_under_it(self):
         # 繁中 故事游戏卡带 1: OCR reads the label but not the thin 1.
         boxes = [
-            SimpleNamespace(name="剧情游戏卡带", confidence=0.95, x=318, y=145, width=150, height=23),
+            SimpleNamespace(
+                name="剧情游戏卡带", confidence=0.95, x=318, y=145, width=150, height=23
+            ),
             SimpleNamespace(name="血骑士", confidence=0.99, x=318, y=172, width=70, height=24),
         ]
         trader = self._trader(lambda *_args, **_kwargs: (), boxes)
@@ -1058,15 +1058,25 @@ class TraditionalShopCartridgeTest(unittest.TestCase):
         ]
         boxes = []
         for label, label_y, name, name_y, _id in live:
-            boxes.append(SimpleNamespace(name=label, confidence=1.0, x=317, y=label_y - 11, width=130, height=23))
-            boxes.append(SimpleNamespace(name=name, confidence=1.0, x=316, y=name_y - 12, width=80, height=24))
+            boxes.append(
+                SimpleNamespace(
+                    name=label, confidence=1.0, x=317, y=label_y - 11, width=130, height=23
+                )
+            )
+            boxes.append(
+                SimpleNamespace(
+                    name=name, confidence=1.0, x=316, y=name_y - 12, width=80, height=24
+                )
+            )
         trader = self._trader(lambda *_args, **_kwargs: (), boxes)
         rows = trader._shop_cartridge_ocr_rows(np.zeros((1080, 1920, 3), dtype=np.uint8))
         self.assertEqual([row[4] for row in live], [row.shop_id for row in rows])
         self.assertTrue(all(row.name_similarity == 1.0 for row in rows))
         # A label read without its number still finds the old event shop by name.
         bare = [
-            SimpleNamespace(name="角色游戏卡带", confidence=0.95, x=318, y=676, width=150, height=23),
+            SimpleNamespace(
+                name="角色游戏卡带", confidence=0.95, x=318, y=676, width=150, height=23
+            ),
             SimpleNamespace(name="夏日骑士", confidence=0.99, x=316, y=703, width=80, height=24),
         ]
         trader = self._trader(lambda *_args, **_kwargs: (), bare)
@@ -1075,8 +1085,12 @@ class TraditionalShopCartridgeTest(unittest.TestCase):
 
     def test_a_bare_label_over_an_unknown_name_is_no_row(self):
         boxes = [
-            SimpleNamespace(name="角色游戏卡带", confidence=0.95, x=318, y=145, width=150, height=23),
+            SimpleNamespace(
+                name="角色游戏卡带", confidence=0.95, x=318, y=145, width=150, height=23
+            ),
             SimpleNamespace(name="今天天气", confidence=0.99, x=318, y=172, width=70, height=24),
         ]
         trader = self._trader(lambda *_args, **_kwargs: (), boxes)
-        self.assertEqual((), trader._shop_cartridge_ocr_rows(np.zeros((1080, 1920, 3), dtype=np.uint8)))
+        self.assertEqual(
+            (), trader._shop_cartridge_ocr_rows(np.zeros((1080, 1920, 3), dtype=np.uint8))
+        )

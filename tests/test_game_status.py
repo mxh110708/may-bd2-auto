@@ -5,9 +5,9 @@ game, and it stays off unless the player turns it on.
 """
 
 import tempfile
-from types import SimpleNamespace
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from src.tasks import run_report
@@ -78,7 +78,15 @@ class RunningLineTest(unittest.TestCase):
         self.assertEqual(status.detail, "战斗中")
         self.assertNotIn("0.98", status.title + status.detail)
         # Leo 2026-11-07 「胶囊右边多一个置顶的图案」
-        self.assertEqual(status.buttons, (("pause", "暂停", "F9"), ("stop", "停止", "F10"), ("pin", "置顶", ""), ("hide", "隐藏", "")))
+        self.assertEqual(
+            status.buttons,
+            (
+                ("pause", "暂停", "F9"),
+                ("stop", "停止", "F10"),
+                ("pin", "置顶", ""),
+                ("hide", "隐藏", ""),
+            ),
+        )
         self.assertEqual(paused.tone, game_status.PAUSE)
         self.assertEqual(paused.detail, "已暂停 · 战斗中")
         self.assertEqual(paused.buttons[0], ("pause", "继续", "F9"))
@@ -117,8 +125,12 @@ class RunningLineTest(unittest.TestCase):
         bar = game_status.StatusBar()
         bar.set_status(
             game_status.Status(
-                game_status.RUN, "推主线", "自动寻路", "03:12",
-                buttons=(("pause", "暂停", "F9"), ("stop", "停止", "F10")) + game_status.PIN_BUTTON, compact=True,
+                game_status.RUN,
+                "推主线",
+                "自动寻路",
+                "03:12",
+                buttons=(("pause", "暂停", "F9"), ("stop", "停止", "F10")) + game_status.PIN_BUTTON,
+                compact=True,
             )
         )
         area = QRect(0, 0, 1920, 1080)
@@ -131,17 +143,26 @@ class RunningLineTest(unittest.TestCase):
         bar, area = self._capsule()
         widths = set()
         for step in ("开始", "战斗中", "等你做完这一步", "商店或花费页面，已暂停", ""):
-            bar.set_status(game_status.Status(
-                game_status.RUN, "推主线", step, "03:12",
-                buttons=(("pause", "暂停", "F9"), ("stop", "停止", "F10")) + game_status.PIN_BUTTON, compact=True,
-            ))
+            bar.set_status(
+                game_status.Status(
+                    game_status.RUN,
+                    "推主线",
+                    step,
+                    "03:12",
+                    buttons=(("pause", "暂停", "F9"), ("stop", "停止", "F10"))
+                    + game_status.PIN_BUTTON,
+                    compact=True,
+                )
+            )
             bar.place(area, game_status.font_px(area))
             widths.add(bar.width())
         self.assertEqual(len(widths), 1, widths)
 
     def test_waiting_for_the_player_flashes_in_its_own_colour(self):
         # Leo 2026-11-07 「要玩家手动时胶囊要稍微闪一下 且字体用不同颜色」
-        task = SimpleNamespace(name="推主线", status_bar_plain=True, start_time=0, info={"状态": "等你做完这一步"})
+        task = SimpleNamespace(
+            name="推主线", status_bar_plain=True, start_time=0, info={"状态": "等你做完这一步"}
+        )
         keys = {hotkeys.PAUSE: "F9", hotkeys.STOP: "F10"}
         with mock.patch.object(hotkeys, "keys", return_value=keys):
             status = game_status.running_status(None, task, None, False, False, 1100.0)
@@ -173,7 +194,9 @@ class RunningLineTest(unittest.TestCase):
 
     def test_quick_skip_steps_are_not_shown(self):
         # Leo 2026-11-07 「跳过对话 跳过对话确认 胶囊不用显示出来」
-        task = SimpleNamespace(name="推主线", status_bar_plain=True, start_time=0, info={"状态": "自动移动中"})
+        task = SimpleNamespace(
+            name="推主线", status_bar_plain=True, start_time=0, info={"状态": "自动移动中"}
+        )
         keys = {hotkeys.PAUSE: "F9", hotkeys.STOP: "F10"}
         with mock.patch.object(hotkeys, "keys", return_value=keys):
             first = game_status.running_status(None, task, None, False, False, 1100.0)
@@ -191,7 +214,9 @@ class RunningLineTest(unittest.TestCase):
 
     def test_capsule_has_the_pin_button(self):
         bar, _area = self._capsule()
-        self.assertEqual([action for action, _rect in bar._button_rects], ["pause", "stop", "pin", "hide"])
+        self.assertEqual(
+            [action for action, _rect in bar._button_rects], ["pause", "stop", "pin", "hide"]
+        )
         for _action, rect in bar._button_rects:
             self.assertTrue(bar.rect().contains(rect.toRect()), rect)
 
@@ -256,7 +281,10 @@ class EndLineTest(unittest.TestCase):
 
     def test_one_task_alone(self):
         status = game_status.finished_status(None, "每日跑商", 1000.0, 1062.0)
-        self.assertEqual((status.tone, status.title, status.clock), (game_status.DONE, "已完成 · 每日跑商", "1:02"))
+        self.assertEqual(
+            (status.tone, status.title, status.clock),
+            (game_status.DONE, "已完成 · 每日跑商", "1:02"),
+        )
 
 
 class SettingTest(unittest.TestCase):
@@ -290,13 +318,21 @@ class StoryHideTest(unittest.TestCase):
 
         watch = game_status.Watch(None)
         watch._timer.stop()
-        status = game_status.Status(game_status.RUN, "推剧情", "自动移动中", "01:00",
-                                    buttons=game_status.buttons(False) + game_status.PIN_BUTTON, compact=True)
+        status = game_status.Status(
+            game_status.RUN,
+            "推剧情",
+            "自动移动中",
+            "01:00",
+            buttons=game_status.buttons(False) + game_status.PIN_BUTTON,
+            compact=True,
+        )
         patches = (
             mock.patch.object(game_status.data, "busy", return_value=True),
             mock.patch.object(game_status.data, "current_task", return_value=task),
             mock.patch.object(watch, "_status", return_value=status),
-            mock.patch.object(game_status, "game_area_why", return_value=(QRect(0, 0, 1920, 1080), "")),
+            mock.patch.object(
+                game_status, "game_area_why", return_value=(QRect(0, 0, 1920, 1080), "")
+            ),
             mock.patch.object(game_status.data, "og", return_value=None),
             mock.patch.object(game_status.StatusBar, "prepare", return_value=True),
         )
@@ -485,7 +521,9 @@ class CoveredGameTest(unittest.TestCase):
         self.assertIsNotNone(area)
 
     def test_window_over_the_bar_spot_hides_it(self):
-        area, why = self._area(self._gui(lambda point: self.BROWSER if point[0] > 900 else self.GAME), True)
+        area, why = self._area(
+            self._gui(lambda point: self.BROWSER if point[0] > 900 else self.GAME), True
+        )
         self.assertIsNone(area)
         self.assertIn("covers", why)
 
@@ -625,6 +663,21 @@ class QuickPressTest(unittest.TestCase):
             mock.patch.object(game_status_bar, "_set_click_through"),
         ):
             bar._watch_mouse()
+
+    def test_invalid_window_clears_stale_rectangles(self):
+        import win32gui
+
+        bar, hwnd = self._bar()
+        self._watch(bar, (1120, 60))
+        with (
+            mock.patch.object(win32gui, "GetWindowRect",
+                              side_effect=win32gui.error(1400, "GetWindowRect", "invalid")),
+            mock.patch.object(game_status_bar, "_set_click_through"),
+        ):
+            bar._watch_mouse()
+            self.assertIsNone(bar._native_card())
+        self.assertFalse(bar._live)
+        self.assertFalse(game_status_bar.live_rects(hwnd))
 
     def test_the_first_look_with_the_cursor_on_a_button_takes_the_click(self):
         bar, hwnd = self._bar()

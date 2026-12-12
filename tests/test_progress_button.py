@@ -205,7 +205,13 @@ class AboutPageCheckTest(unittest.TestCase):
             self.assertEqual(len(checks), 1)
         info = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-05 10:00:00", "ok")
         page.portable_updater.check_finished.emit(
-            {"local": info, "remote": info, "commits": [info], "has_update": False, "behind_count": 0}
+            {
+                "local": info,
+                "remote": info,
+                "commits": [info],
+                "has_update": False,
+                "behind_count": 0,
+            }
         )
         _wait(progress_button.MIN_BUSY_MS + 80)
         self.assertEqual(page.check_button.state, OK)
@@ -218,7 +224,13 @@ class AboutPageCheckTest(unittest.TestCase):
         local = portable_updater.CommitInfo("aaa", "aaaaaaa", "mxh", "2026-12-05 10:00:00", "old")
         remote = portable_updater.CommitInfo("bbb", "bbbbbbb", "mxh", "2026-12-05 12:00:00", "new")
         page.portable_updater.check_finished.emit(
-            {"local": local, "remote": remote, "commits": [remote, local], "has_update": True, "behind_count": 1}
+            {
+                "local": local,
+                "remote": remote,
+                "commits": [remote, local],
+                "has_update": True,
+                "behind_count": 1,
+            }
         )
         _wait(progress_button.MIN_BUSY_MS + 80)
         self.assertEqual(page.check_button.state, OK)

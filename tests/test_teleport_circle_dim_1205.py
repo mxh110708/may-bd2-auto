@@ -125,7 +125,11 @@ class DimActivatedCircleTest(unittest.TestCase):
 
     def test_the_unopened_players_page_still_has_no_circle(self):
         frame = _read(GREY_PAGE)
-        for why, page in (("原图", frame), ("暗 20%", _scaled(frame, 0.8)), ("亮 35%", _scaled(frame, 1.35))):
+        for why, page in (
+            ("原图", frame),
+            ("暗 20%", _scaled(frame, 0.8)),
+            ("亮 35%", _scaled(frame, 1.35)),
+        ):
             with self.subTest(why):
                 self.assertEqual((), _circles(page)[0])
 

@@ -304,7 +304,7 @@ class NavMenuPressTest(unittest.TestCase):
 
         self.assertIsNone(self._travel(navigator, clock))
         self.assertEqual(["≡", "≡"], presses)
-        self.assertIn("什么字都未识别到", navigator._nav_failure)
+        self.assertIn("未识别到任何文字", navigator._nav_failure)
 
     def test_an_open_menu_without_the_trip_is_not_pressed_again(self):
         # A second press would only close it.

@@ -17,18 +17,24 @@ import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
-from src.utils import click_jitter
 from src.tasks.BaseBD2Task import HOME_KEY, BaseBD2Task
 from src.tasks.main_story import screen as story_screen
+from src.tasks.map_trade.home_house import HOUSE_POINT, find_house
 from src.tasks.map_trade.models import ScreenState
 from src.tasks.map_trade.navigator import Navigator
-from src.tasks.map_trade.home_house import HOUSE_POINT, find_house
 from src.tasks.map_trade.vision import Vision
 from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH
-from src.utils import field_battle, home_confirmation, known_popups, terms_dialog, title_screen
+from src.utils import (
+    click_jitter,
+    field_battle,
+    home_confirmation,
+    known_popups,
+    terms_dialog,
+    title_screen,
+)
 from src.utils.home_confirmation import HOME_LEFT_COLUMN_REQUIRED_HITS
-from src.utils.wait_limits import LOADING_MAX_SECONDS
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import LOADING_MAX_SECONDS
 
 # Room for the Esc steps after the back arrow and H, plus the top-right
 # house presses (TOP_RIGHT_HOME_PRESSES_MAX, #518).
@@ -392,13 +398,18 @@ def _press_top_right_home(task, navigator, frame, blind: bool = False) -> bool |
     found = top_right_home_button(navigator.vision, frame)
     if found is not None:
         task.log_info(
-            f"恢复主页：点击右上角主页按钮（认到{'小房子' if found.cue == 'house' else '下面的 H 字'}，"
+            "恢复主页：点击右上角主页按钮（认到"
+            f"{'小房子' if found.cue == 'house' else '下面的 H 字'}，"
             f"{found.score:.2f}；用鼠标，游戏不在最前面也能点）。"
         )
-        navigator.vision.click_client(found.center, frame.shape, after_sleep=0.5)  # 不用确认：下一行等主页，没到主页会再按一次
+        navigator.vision.click_client(
+            found.center, frame.shape, after_sleep=0.5
+        )  # 不用确认：下一行等主页，没到主页会再按一次
     elif blind:
         task.log_info("恢复主页：左上角没有返回、右上角小房子被挡住认不到，按小房子的固定位置。")
-        task.operate_click(*HOUSE_POINT, after_sleep=0.5)  # 不用确认：下一行等主页；只在没有左上返回的页面
+        task.operate_click(
+            *HOUSE_POINT, after_sleep=0.5
+        )  # 不用确认：下一行等主页；只在没有左上返回的页面
     else:
         return None
     return _wait_after_back(task, navigator, frame)
@@ -470,7 +481,10 @@ def _story_reading(vision):
     except Exception:
         reraise_if_stopping()
         return None
-    if reading is not None and reading.kind in (story_screen.Kind.SKIP, story_screen.Kind.SKIP_DIALOG):
+    if reading is not None and reading.kind in (
+        story_screen.Kind.SKIP,
+        story_screen.Kind.SKIP_DIALOG,
+    ):
         return reading
     return None
 
@@ -488,7 +502,9 @@ def _wait_story(task, vision, done, seconds: float):
 
 
 def _click_1080(task, point, name: str) -> None:
-    task.operate_click(point[0] / REFERENCE_WIDTH, point[1] / REFERENCE_HEIGHT, name=name, after_sleep=0.5)  # 不用确认：调用处接着等跳过框/故事结束
+    task.operate_click(
+        point[0] / REFERENCE_WIDTH, point[1] / REFERENCE_HEIGHT, name=name, after_sleep=0.5
+    )  # 不用确认：调用处接着等跳过框/故事结束
 
 
 def _leave_story(task, vision) -> str:
@@ -503,11 +519,18 @@ def _leave_story(task, vision) -> str:
         tap = getattr(task, "tap_key", None)
         if callable(tap):
             tap("F2", after_sleep=0.3)
-        shown, found = _wait_story(task, vision, lambda r: r is not None and r.kind == dialog, STORY_DIALOG_WAIT_SECONDS)
+        shown, found = _wait_story(
+            task, vision, lambda r: r is not None and r.kind == dialog, STORY_DIALOG_WAIT_SECONDS
+        )
         if not shown and reading.point is not None:
             task.log_info("恢复主页：未出现跳过对话弹窗，改用右上角的跳过按钮。")
             _click_1080(task, reading.point, "恢复主页：故事跳过按钮")  # 不用确认：下一行等跳过框
-            shown, found = _wait_story(task, vision, lambda r: r is not None and r.kind == dialog, STORY_DIALOG_WAIT_SECONDS)
+            shown, found = _wait_story(
+                task,
+                vision,
+                lambda r: r is not None and r.kind == dialog,
+                STORY_DIALOG_WAIT_SECONDS,
+            )
         if not shown:
             return "left" if found is None else "stuck"
         reading = found
@@ -629,7 +652,9 @@ def _recover_to_home(task, attempts: int) -> bool:
             # The top-left press opened 选择频道: that spot is the channel
             # button, whatever its own read said.  Never press it again.
             if not channel_seen:
-                task.log_info("恢复主页：左上角点开了选择频道，那里是频道按钮，不再点它，改按 H 和 Esc。")
+                task.log_info(
+                    "恢复主页：左上角点开了选择频道，那里是频道按钮，不再点它，改按 H 和 Esc。"
+                )
             channel_seen = True
             back_did_nothing = True
             if home_key_pressed and not keys_released:
@@ -676,14 +701,18 @@ def _recover_to_home(task, attempts: int) -> bool:
             # field (channel button): its HUD may be hidden and a press there
             # walks the character.
             blind = (
-                (back_did_nothing or back_moved >= BACK_MOVES_BEFORE_HOME_KEY)  # when H would come next
+                (
+                    back_did_nothing or back_moved >= BACK_MOVES_BEFORE_HOME_KEY
+                )  # when H would come next
                 and not channel_seen
                 and not house_blind_pressed
                 # A trade page (the shop's top right holds its 「%」 button
                 # where the house would be): never pressed blind there.
                 and not navigator_gave_up
             )
-            pressed = _press_top_right_home(task, navigator, navigator.vision.capture(), blind=blind)  # 不用确认：没回主页最多再按一次，再走返回/H/Esc
+            pressed = _press_top_right_home(
+                task, navigator, navigator.vision.capture(), blind=blind
+            )  # 不用确认：没回主页最多再按一次，再走返回/H/Esc
             if pressed:
                 return True
             if pressed is not None:
@@ -743,7 +772,9 @@ def _recover_to_home(task, attempts: int) -> bool:
             # Once seen (its read or the dialog it opened) it stays so: a
             # later misread must not press it again.
             if not channel_seen:
-                task.log_info("恢复主页：左上角是频道按钮（在广场等场景里），不点它，改按 H 和 Esc。")
+                task.log_info(
+                    "恢复主页：左上角是频道按钮（在广场等场景里），不点它，改按 H 和 Esc。"
+                )
             channel_seen = True
             back_did_nothing = True
             continue
@@ -802,7 +833,9 @@ def _recover_to_home(task, attempts: int) -> bool:
         task.log_warning(f"恢复主页：{task._recovery_why}。", notify=True)
     elif channel_seen:
         task._recovery_why = _with_windows_facts(
-            task, "还在广场之类的场景里，画面上方的主页按钮没有出现，放开移动键、按 H 和 Esc 也没回到主页"
+            task,
+            "还在广场之类的场景里，画面上方的主页按钮没有出现，"
+            "放开移动键、按 H 和 Esc 也没回到主页",
         )
         task.log_warning(f"恢复主页：{task._recovery_why}。", notify=True)
     elif navigator_gave_up or real_back_pressed:

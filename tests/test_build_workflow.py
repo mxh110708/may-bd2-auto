@@ -40,7 +40,10 @@ class BuildWorkflowTest(unittest.TestCase):
         upload_portable = step_names.index("Upload portable artifact")
         self.assertLess(upload_portable, step_names.index("Prepare release notes"))
         self.assertLess(upload_portable, step_names.index("Publish GitHub Release"))
-        expected = ["dist/may-bd2-auto-portable-win64.zip", "dist/may-bd2-auto-portable-win64.zip.sha256"]
+        expected = [
+            "dist/may-bd2-auto-portable-win64.zip",
+            "dist/may-bd2-auto-portable-win64.zip.sha256",
+        ]
         for name in ("Upload portable artifact", "Publish GitHub Release"):
             self.assertEqual(expected, [line.strip() for line in steps[name].splitlines()
                                         if line.strip().startswith("dist/")])

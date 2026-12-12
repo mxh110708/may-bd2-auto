@@ -13,7 +13,8 @@ the run stopped.  Now a skill proven absent from the group on screen sends
 the tool to the other groups (once a run); a group showing the skill among
 the collection skills, in any slot (Leo 2026-12-05 「只要技能栏这四个技能有在同
 一个tab里面就好 不用照顺序排」; 12-04 asked for 由下往上 探查 吸收 召集 压制), is
-kept, and the player's group is put back at the end.  These tests fail on bd2-auto-dev a2bc8a7 (the guards still pass).
+kept, and the player's group is put back
+at the end.  These tests fail on bd2-auto-dev a2bc8a7 (the guards still pass).
 
 The groups are told apart by icons and the yellow group button only: no
 game text is read, so 繁中 and 简中 clients take the same path.

@@ -89,7 +89,9 @@ class EventGuardLetsTheStepFinishTest(unittest.TestCase):
         task._roi_boxes = lambda *args, **kwargs: []
         homes = iter([True] + [False] * 10)
         task._wait_for_home_confirmation = lambda *args, **kwargs: next(homes)
-        task._find_stable_banner = lambda keywords: SimpleNamespace(name="活动", x=0, y=0, width=2, height=2)
+        task._find_stable_banner = lambda keywords: SimpleNamespace(
+            name="活动", x=0, y=0, width=2, height=2
+        )
         task._sleep_after_recognition = lambda: None
         task._click_box = lambda *args, **kwargs: task._progressed()
         task._resume_guard()

@@ -517,7 +517,11 @@ class MapPage(Page):
             value.set_text(f"{used} / {limit}")
             left.append(limit - used)
         self._show_interval()
-        self.skill_foot.set_text("今日次数已用尽" if min(left) <= 0 else tf("每天 {time} 重置", time=data.daily_reset_clock()))
+        self.skill_foot.set_text(
+            "今日次数已用尽"
+            if min(left) <= 0
+            else tf("每天 {time} 重置", time=data.daily_reset_clock())
+        )
 
         story, character, event = self._selected(progress)
         grids = {"story": self.story_grid, "character": self.char_grid, "event": self.event_grid}

@@ -115,7 +115,8 @@ class ZeroSizeLogTest(unittest.TestCase):
 
     def test_no_log_is_none(self):
         self.assertIsNone(ZeroSizeLog(self.path).new_lines())
-        self.assertIsNone(ZeroSizeLog(None).new_lines())
+        with mock.patch("src.utils.game_no_picture.player_log_path", return_value=None):
+            self.assertIsNone(ZeroSizeLog(None).new_lines())
 
 
 class NoPictureWatchTest(unittest.TestCase):

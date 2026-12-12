@@ -124,7 +124,7 @@ class ReadAgainTest(unittest.TestCase):
         result = read_count([lambda: "", lambda: "V21"], limit=21)
         self.assertFalse(result)
         self.assertEqual("读到「V21」，看不出是多少", result.why())
-        self.assertEqual("没读到数字", CountRead(None, ("", " ")).why())
+        self.assertEqual("未识别到数字", CountRead(None, ("", " ")).why())
 
     def test_the_looks_start_at_3x_then_add_a_border(self):
         self.assertEqual(

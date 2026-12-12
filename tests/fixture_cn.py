@@ -9,7 +9,9 @@ def fixture_text(text: str) -> str:
     if not text:
         return text
     buf = ctypes.create_unicode_buffer(2 * len(text) + 2)
-    if not ctypes.windll.kernel32.LCMapStringEx("zh-CN", 0x02000000, text, -1, buf, len(buf), None, None, 0):
+    if not ctypes.windll.kernel32.LCMapStringEx(
+        "zh-CN", 0x02000000, text, -1, buf, len(buf), None, None, 0
+    ):
         raise ctypes.WinError()
     return (buf.value.replace("伺服器", "服务器").replace("连线", "连接")
             .replace("谘询纪录", "谈心记录").replace("後", "后"))

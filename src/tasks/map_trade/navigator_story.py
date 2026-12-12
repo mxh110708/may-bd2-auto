@@ -10,6 +10,10 @@ from time import monotonic
 import cv2
 import numpy as np
 
+from src.tasks.BaseBD2Task import (
+    QUICK_SWITCH_HOME_LOOK_SECONDS,
+    QUICK_SWITCH_REPRESS_LOOK_SECONDS,
+)
 from src.tasks.map_trade import story_card_art
 from src.tasks.map_trade.card_status import (
     CardActionState,
@@ -17,23 +21,22 @@ from src.tasks.map_trade.card_status import (
     CollectionCardSelectionResult,
 )
 from src.tasks.map_trade.models import (
+    ABSORB_LEFT_WHEN_DONE,
+    ABSORB_ONLY_VERIFIED_CARD_IDS,
     CARD_BY_ID,
     SUPPRESS_ONLY_VERIFIED_CARD_IDS,
-    ABSORB_ONLY_VERIFIED_CARD_IDS,
-    ABSORB_LEFT_WHEN_DONE,
     MatchResult,
     NavigationResult,
     ScreenState,
 )
 from src.tasks.map_trade.navigator_constants import (
-    CARD_MENU_HOME_FAILED_PREFIX,
-    QUICK_SWITCH_OPEN_FAILED_MESSAGE,
     BATTLE_REWARDS_SWITCH_AFTER_SLEEP,
     BATTLE_REWARDS_SWITCH_OFF_YELLOW,
     BATTLE_REWARDS_SWITCH_ON_YELLOW,
     BATTLE_REWARDS_SWITCH_POINT,
     BATTLE_REWARDS_SWITCH_PRESSES,
     BATTLE_REWARDS_SWITCH_REGION,
+    CARD_MENU_HOME_FAILED_PREFIX,
     CHARACTER_BADGE_MIN_MARGIN,
     CHARACTER_BADGE_MIN_SCORE,
     CHARACTER_BADGE_SPECS,
@@ -41,6 +44,8 @@ from src.tasks.map_trade.navigator_constants import (
     CHARACTER_CATEGORY_HIGHLIGHT_REGION,
     CHARACTER_CATEGORY_POINT,
     EVENT_CARD_CHARACTER_NUMBERS,
+    FIELD_ALL_KEYCAP_TEMPLATES,
+    FIELD_KEYCAP_MIN_PASSES,
     FIRST_CARD_CONFIRM_REGION,
     FIRST_CARD_DIALOG_REGION,
     FIRST_CARD_INSERT_REGION,
@@ -54,6 +59,7 @@ from src.tasks.map_trade.navigator_constants import (
     PROBE_QUICK_SWITCH_SCROLL_SETTLE_SECONDS,
     PROBE_STORY_BADGE_CONFIRM_SECONDS,
     QUICK_SWITCH_CARTRIDGE_REGION,
+    QUICK_SWITCH_OPEN_FAILED_MESSAGE,
     QUICK_SWITCH_PAGE_KEYWORDS,
     QUICK_SWITCH_SCROLL_FOCUS_POINT,
     QUICK_SWITCH_SCROLL_INTERVAL,
@@ -65,8 +71,6 @@ from src.tasks.map_trade.navigator_constants import (
     QUICK_SWITCH_SCROLL_UP_AMOUNT,
     QUICK_SWITCH_SCROLL_UP_COUNT,
     QUICK_SWITCH_TEMPLATE,
-    FIELD_ALL_KEYCAP_TEMPLATES,
-    FIELD_KEYCAP_MIN_PASSES,
     STORY_BADGE_CANDIDATE_SCORE,
     STORY_BADGE_CLUSTER_RADIUS,
     STORY_BADGE_ENCODED_MIN_MARGIN,
@@ -113,11 +117,8 @@ from src.tasks.map_trade.navigator_constants import (
     StoryBadgeDetection,
     StoryBadgeGrid,
 )
-from src.tasks.BaseBD2Task import (
-    QUICK_SWITCH_HOME_LOOK_SECONDS,
-    QUICK_SWITCH_REPRESS_LOOK_SECONDS,
-)
 from src.tasks.map_trade.vision import normalize_text
+from src.utils import ocr_size
 from src.utils.calibration import FHD_1080
 from src.utils.cartridge_quick_switch import (
     LIFE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION,
@@ -130,7 +131,6 @@ from src.utils.colour_rules import switch_knob_side, switch_yellow_ratio
 from src.utils.ocr_utils import keyword_read
 from src.utils.press_confirm import RETRY_AFTER_SECONDS, press_and_confirm
 from src.utils.wait_limits import STUCK_SECONDS
-from src.utils import ocr_size
 
 # Told to the player when the tool turned 「查看战场奖励」 on, or could not.
 BATTLE_REWARDS_TURNED_ON_MESSAGE = (
@@ -291,7 +291,9 @@ class StoryCardNavigationMixin:
             return True
         if self._field_keycaps_shown():
             self._status("快速切换按钮", "模板未命中，按键确认在箱庭，点击标定位置")
-            self.vision.click_reference(*FIELD_QUICK_SWITCH_REFERENCE_POINT, after_sleep=after_sleep)
+            self.vision.click_reference(
+                *FIELD_QUICK_SWITCH_REFERENCE_POINT, after_sleep=after_sleep
+            )
             return True
         return self.vision.click_stable_template(
             QUICK_SWITCH_TEMPLATE,
@@ -360,8 +362,10 @@ class StoryCardNavigationMixin:
     def _open_story_quick_switcher(self, category: str = "story") -> NavigationResult:
         opened = self.task.open_cartridge_quick_switcher(
             ensure_home=self._wait_for_cartridge_home,
-            click_quick_switch=lambda: self._click_quick_switch(  # 不用确认：open_cartridge_quick_switcher 页面没出来会用 repress 钩子重按
-                QUICK_SWITCH_CLICK_TIMEOUT, QUICK_SWITCH_CLICK_AFTER_SLEEP
+            click_quick_switch=lambda: (
+                self._click_quick_switch(  # 不用确认：repress 会补点
+                    QUICK_SWITCH_CLICK_TIMEOUT, QUICK_SWITCH_CLICK_AFTER_SLEEP
+                )
             ),
             confirm_quick_switch_page=self._wait_for_quick_switch_page,
             **self._quick_switch_repress_hooks(),
@@ -1208,7 +1212,9 @@ class StoryCardNavigationMixin:
         )
         ranked = sorted(
             (
-                StoryBadgeCandidate(number, self.vision.match(frame, replace(other, relative_roi=window)))
+                StoryBadgeCandidate(
+                    number, self.vision.match(frame, replace(other, relative_roi=window))
+                )
                 for number, other in CHARACTER_BADGE_SPECS
             ),
             key=lambda candidate: candidate.result.score,
@@ -1698,7 +1704,8 @@ class StoryCardNavigationMixin:
                     self._status(
                         "剧情角标",
                         (
-                            f"{'栅格' if detection.recovery_mode else '编码'}候选分差由OCR辅助确认："
+                            f"{'栅格' if detection.recovery_mode else '编码'}"
+                            "候选分差由OCR辅助确认："
                             f"zncc={detection.margin:.3f}, "
                             f"combined={detection.combined_margin:.3f}, number={ocr_number}"
                         ),
@@ -1819,7 +1826,9 @@ class StoryCardNavigationMixin:
             strip,
             (
                 round(1920 * STORY_BAR_NUMBER_OCR_SCALE),
-                round((STORY_BAR_NUMBER_BOTTOM - STORY_BAR_NUMBER_TOP) * STORY_BAR_NUMBER_OCR_SCALE),
+                round(
+                    (STORY_BAR_NUMBER_BOTTOM - STORY_BAR_NUMBER_TOP) * STORY_BAR_NUMBER_OCR_SCALE
+                ),
             ),
             interpolation=cv2.INTER_CUBIC,
         )
@@ -1861,7 +1870,11 @@ class StoryCardNavigationMixin:
                     votes.append((candidate - x / STORY_BAR_CARD_SPACING, index))
         best: list[float] = []
         for offset, _index in votes:
-            group = {index: other for other, index in votes if abs(other - offset) <= STORY_BAR_OFFSET_TOLERANCE}
+            group = {
+                index: other
+                for other, index in votes
+                if abs(other - offset) <= STORY_BAR_OFFSET_TOLERANCE
+            }
             if len(group) > len(best):
                 best = list(group.values())
         if len(best) < STORY_BAR_VISIBLE_MIN_READ:
@@ -1871,7 +1884,9 @@ class StoryCardNavigationMixin:
     def _story_card_x(self, offset: float, target_number: int) -> float:
         return (target_number - offset) * STORY_BAR_CARD_SPACING
 
-    def _scan_story_bar_guided(self, target_number: int, scan_current_page, *, looked: bool = False):
+    def _scan_story_bar_guided(
+        self, target_number: int, scan_current_page, *, looked: bool = False
+    ):
         """Wheel straight to the card by the badge numbers on screen; the full
         badge recognition only runs once the card is in view, and a failed
         look nudges the bar a little and looks again (the playing card's
@@ -1911,11 +1926,14 @@ class StoryCardNavigationMixin:
                 toward_larger = cards > 0
                 notches = max(
                     STORY_BAR_NUDGE_NOTCHES,
-                    min(STORY_BAR_GUIDED_MAX_NOTCHES, round(abs(cards) * STORY_BAR_NOTCHES_PER_CARD)),
+                    min(
+                        STORY_BAR_GUIDED_MAX_NOTCHES, round(abs(cards) * STORY_BAR_NOTCHES_PER_CARD)
+                    ),
                 )
             self._status(
                 "卡带滚轮",
-                f"卡带{target_number}在 x={x:.0f}，往{'大' if toward_larger else '小'}编号滚 {notches} 格",
+                f"卡带{target_number}在 x={x:.0f}，往"
+                f"{'大' if toward_larger else '小'}编号滚 {notches} 格",
             )
             self._wheel_story_bar(toward_larger, notches)
             previous = offset
@@ -1977,7 +1995,9 @@ class StoryCardNavigationMixin:
         (larger numbers) or the reverse (Leo 2026-09-29; the wheel moved it a
         few pixels per notch).  None when the swipe is unavailable or the
         card never showed; the wheel scan then runs as before."""
-        swipe = getattr(getattr(getattr(self.task, "executor", None), "interaction", None), "post_swipe", None)
+        swipe = getattr(
+            getattr(getattr(self.task, "executor", None), "interaction", None), "post_swipe", None
+        )
         if swipe is None:
             return None
         frame = self.vision.capture()
@@ -2106,7 +2126,9 @@ class StoryCardNavigationMixin:
         swiped = self._scan_story_bar_by_swipe(target_number, scan_current_page)
         if swiped is not None:
             return swiped
-        if getattr(getattr(getattr(self.task, "executor", None), "interaction", None), "post_swipe", None):
+        if getattr(
+            getattr(getattr(self.task, "executor", None), "interaction", None), "post_swipe", None
+        ):
             # Leo 2026-09-29: the wheel ran the wrong way and kept hitting the
             # front of the bar; with swiping available it is not used at all.
             self.task.log_warning(
@@ -2362,7 +2384,9 @@ class StoryCardNavigationMixin:
             return returned
         opened = self.task.open_cartridge_quick_switcher(
             ensure_home=self._wait_for_cartridge_home,
-            click_quick_switch=lambda: self._click_quick_switch(10.0, 1.0),  # 不用确认：open_cartridge_quick_switcher 页面没出来会用 repress 钩子重按
+            click_quick_switch=lambda: self._click_quick_switch(
+                10.0, 1.0
+            ),  # 不用确认：open_cartridge_quick_switcher 页面没出来会用 repress 钩子重按
             confirm_quick_switch_page=self._wait_for_quick_switch_page,
             **self._quick_switch_repress_hooks(),
         )
@@ -2797,7 +2821,11 @@ class StoryCardNavigationMixin:
         )
         try:
             text = self.vision.ocr_text(
-                frame, "卡带吸取剩余", relative_roi=box, target_height=ocr_size.READ_HEIGHT, ocr_scale=2.0
+                frame,
+                "卡带吸取剩余",
+                relative_roi=box,
+                target_height=ocr_size.READ_HEIGHT,
+                ocr_scale=2.0,
             )
         except (RuntimeError, ValueError, cv2.error, AttributeError):
             return None

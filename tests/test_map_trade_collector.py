@@ -3,8 +3,8 @@
 import tempfile
 import unittest
 from datetime import datetime
-from time import monotonic
 from pathlib import Path
+from time import monotonic
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -1477,7 +1477,9 @@ class CollectorSkillTest(unittest.TestCase):
         presses = [index for index, event in enumerate(events) if isinstance(event, tuple)]
         self.assertEqual(3, len(presses))
         for previous, current in zip(presses, presses[1:]):
-            waits = [value for value in events[previous + 1:current] if not isinstance(value, tuple)]
+            waits = [
+                value for value in events[previous + 1 : current] if not isinstance(value, tuple)
+            ]
             real = events[current][1] - events[previous][1]
             self.assertGreater(sum(waits) + real, 1.1)
 
@@ -2117,7 +2119,7 @@ class CollectorSkillTest(unittest.TestCase):
             self.assertFalse(result.completed)
             self.assertFalse(result.depleted)
             self.assertNotIn("禁止重复点击", result.message)
-            self.assertIn("按之前没读到次数", result.message)
+            self.assertIn("按之前未识别到次数", result.message)
             self.assertEqual(1, len(clicks))
 
     def test_battle_two_bright_checkpoint_settles_battle_one_before_click(self):
@@ -2337,7 +2339,7 @@ class CollectorSkillTest(unittest.TestCase):
             collector.action_icons = SimpleNamespace(detect=lambda *_args: available)
             collector._read_count_window = lambda *_args, **_kwargs: (0, 21)
 
-            result = collector._use_action(
+            collector._use_action(
                 ABSORB_ACTION,
                 card_id="Q_sp1",
                 map_role=CollectionMapRole.BATTLE_AREA_2,
@@ -2392,7 +2394,7 @@ class CollectorSkillTest(unittest.TestCase):
 
             collector._read_count_window = single_checkpoint
 
-            result = collector._use_action(
+            collector._use_action(
                 ABSORB_ACTION,
                 card_id="Q_sp1",
                 map_role=CollectionMapRole.BATTLE_AREA_2,
@@ -3043,7 +3045,9 @@ class GreyNeedsSearchTest(unittest.TestCase):
         self.assertIs(ActionIconState.AVAILABLE, detection.state)
 
     def test_search_that_will_not_start_stops_the_map(self):
-        collector = self._collector(False, SkillExecutionResult(False, message="x"), ActionIconState.USED)
+        collector = self._collector(
+            False, SkillExecutionResult(False, message="x"), ActionIconState.USED
+        )
         _frame, _detection, failure = collector._grey_with_search_on(
             ABSORB_ACTION, None, self._used(), CollectionMapRole.MAIN_AREA
         )
@@ -3084,7 +3088,9 @@ class GreyAbsorbSkipsMapTest(unittest.TestCase):
                 BATTLE_ACTIONS, card_id=card_id, map_role=CollectionMapRole.BATTLE_AREA_1
             )
             states = {
-                name: (progress.get_action_record(card_id, CollectionMapRole.BATTLE_AREA_1, name) or {}).get("state")
+                name: (
+                    progress.get_action_record(card_id, CollectionMapRole.BATTLE_AREA_1, name) or {}
+                ).get("state")
                 for name in ("召集", "压制")
             }
             return prepared, results, states
@@ -3127,7 +3133,9 @@ class DimWaitTest(unittest.TestCase):
         collector.task = SimpleNamespace(sleep=collector.sleeps.append)
         collector._detect_action_icon = lambda *a, **k: (
             None,
-            ActionIconDetection(ActionIconState.USED, MatchResult(0.98, (1, 1), (5, 5)), stable=True),
+            ActionIconDetection(
+                ActionIconState.USED, MatchResult(0.98, (1, 1), (5, 5)), stable=True
+            ),
         )
         collector._search_pressed_at = None if pressed_ago is None else monotonic() - pressed_ago
         collector._dim_waited_at = monotonic() if waited else None

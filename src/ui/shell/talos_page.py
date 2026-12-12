@@ -134,7 +134,9 @@ class TalosPage(Page):
         self.start_button = Button("开始挑战", "primary", "play", "lg", on_click=self.start)
         self.start_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         column.addWidget(self.start_button)
-        self.start_clone = Button("桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone)
+        self.start_clone = Button(
+            "桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone
+        )
         self.start_clone.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.start_clone.setToolTip(
             t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
@@ -236,15 +238,27 @@ class TalosPage(Page):
                 tile.set_state("todo")
         done = len(progress.cleared)
         total = len(self.tiles)
-        self.set_sub(tf("本期共 {n} 关，按内置排轴自动通关；已通关关卡自动跳过，完成后前往领取任务奖励", n=total))
+        self.set_sub(
+            tf(
+                "本期共 {n} 关，按内置排轴自动通关；已通关关卡自动跳过，完成后前往领取任务奖励",
+                n=total,
+            )
+        )
         if progress.known or done:
-            set_pill(self.count, tf("已通关 {n}/{total}", n=done, total=total), "ok" if done == total else None)
+            set_pill(
+                self.count,
+                tf("已通关 {n}/{total}", n=done, total=total),
+                "ok" if done == total else None,
+            )
         else:
             set_pill(self.count, t("启动后将自动检测当前关卡进度"))
         self.start_button.setEnabled(not busy and bool(picked))
         self.start_clone.setVisible(clone_flow.available() and not busy)
         self.start_clone.setEnabled(
-            task is not None and bool(picked) and actions.can_start() and not clone_flow.busy_in_clone()
+            task is not None
+            and bool(picked)
+            and actions.can_start()
+            and not clone_flow.busy_in_clone()
         )
         if remote is not None:
             self.start_button.setText(t("正在桌面分身中挑战"))

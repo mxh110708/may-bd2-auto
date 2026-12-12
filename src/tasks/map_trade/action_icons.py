@@ -94,7 +94,9 @@ SKILL_GROUP_UNCLEAR_WAIT_SECONDS = 6.0
 SKILL_GROUP_UNCLEAR_POLL_SECONDS = 0.5
 
 
-def read_skill_group_waiting(capture, sleep, seconds: float = SKILL_GROUP_UNCLEAR_WAIT_SECONDS) -> int | None:
+def read_skill_group_waiting(
+    capture, sleep, seconds: float = SKILL_GROUP_UNCLEAR_WAIT_SECONDS
+) -> int | None:
     """``selected_skill_group`` looked at again while it is unclear, up to ``seconds``."""
     looks = max(1, int(seconds / SKILL_GROUP_UNCLEAR_POLL_SECONDS) + 1)
     for look in range(looks):

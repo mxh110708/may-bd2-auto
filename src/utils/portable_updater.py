@@ -377,11 +377,11 @@ def fetch_remote_commits(
             f"代理连接失败，请检查代理地址是否正确或代理软件是否已启动：{exc}"
         ) from exc
     except requests.exceptions.Timeout as exc:
-        raise RuntimeError("连接 GitHub 超时，请开启系统代理或在下方配置手动代理地址后重试。") from exc
-    except requests.exceptions.RequestException as exc:
         raise RuntimeError(
-            f"无法连接 GitHub，请检查网络或配置代理地址：{exc}"
+            "连接 GitHub 超时，请开启系统代理或在下方配置手动代理地址后重试。"
         ) from exc
+    except requests.exceptions.RequestException as exc:
+        raise RuntimeError(f"无法连接 GitHub，请检查网络或配置代理地址：{exc}") from exc
     finally:
         if own_session:
             client.close()
@@ -627,7 +627,8 @@ def _download_incremental_stage(
         "delete": delete,
     }
     write_text_atomic(
-        staging_root / UPDATE_MANIFEST_FILE, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+        staging_root / UPDATE_MANIFEST_FILE,
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
     )
     meta = {
         "repo": repo,
@@ -692,7 +693,8 @@ def _download_full_zip_stage(
         "target_sha": target.sha,
     }
     write_text_atomic(
-        staging_root / UPDATE_MANIFEST_FILE, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+        staging_root / UPDATE_MANIFEST_FILE,
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
     )
     meta = {
         "repo": repo,

@@ -565,7 +565,8 @@ def _cards_by_costume(
         label = resolve(live.order.index(unit), unit, costume)
         if label == "":
             raise TurnMismatch(
-                f"{unit} 没有「{_costume_name(costume)}」这件服装的技能卡（服装技能要跟录的时候一样）"
+                f"{unit} 没有「{_costume_name(costume)}」这件服装的技能卡"
+                "（服装技能要跟录的时候一样）"
             )
         if label and label != skills[unit]:
             log(f"第 {saved.turn} 回合：{unit} 的「{_costume_name(costume)}」在这台电脑是 {label}")

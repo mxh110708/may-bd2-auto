@@ -161,7 +161,9 @@ def play_sound(level: int | None = None) -> bool:
     try:
         sound = sound_at(level)
         if sound is not None and sound.is_file():
-            winsound.PlaySound(str(sound), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            winsound.PlaySound(
+                str(sound), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT
+            )
             return True
     except RuntimeError as exc:  # no sound device, a broken file
         logger.info(f"player call: sound file not played ({exc}), Windows beep instead")

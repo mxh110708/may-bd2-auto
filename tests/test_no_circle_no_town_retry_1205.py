@@ -104,11 +104,15 @@ class NoCircleNoTownRetryTest(unittest.TestCase):
         self.assertFalse(any("回艾琳重来后" in message for message in warns), warns)
 
     def test_the_problem_summary_keeps_the_page_not_the_field(self):
-        _collector, _result, _events, noted = self._run(circles_not_open_message("废墟地道（前段）"))
+        _collector, _result, _events, noted = self._run(
+            circles_not_open_message("废墟地道（前段）")
+        )
         self.assertEqual([PAGE_FRAME], noted[:1])
 
     def test_other_failures_still_go_back_by_town_once(self):
-        collector, _result, events, noted = self._run("箱庭大地图选择传送阵后未确认目的地按钮，已停止等待交互")
+        collector, _result, events, noted = self._run(
+            "箱庭大地图选择传送阵后未确认目的地按钮，已停止等待交互"
+        )
         self.assertEqual(2, events.count(("town",)), events)  # start + 艾琳 once
         self.assertEqual(2, events.count(("go", CARD_BY_ID["Q_cp2"].targets[1].key)), events)
         self.assertIn("Q_cp2", collector._no_retry_cards)  # same map failed after 艾琳

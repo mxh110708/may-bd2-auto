@@ -140,7 +140,7 @@ class FieldSlotHit:
 
 @dataclass(frozen=True)
 class PracticeFeedback:
-    kind: str  # "", "out_of_pills", "paid_blocked", "unusable", "upgrade_prompt", "activated", "max_rank"
+    kind: str  # 识别结果见下方各分支
     text: str
 
 

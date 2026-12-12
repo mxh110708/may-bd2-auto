@@ -33,7 +33,9 @@ class LostBattlesAreNotCountedTest(unittest.TestCase):
     def test_unread_ap_uses_the_stages_cleared(self):
         task = make_task()
         before = dict(BEFORE, free_ap=None)
-        self.assertEqual(1, task._battles_really_fought(3, before, dict(before, stage=14), lost=True))
+        self.assertEqual(
+            1, task._battles_really_fought(3, before, dict(before, stage=14), lost=True)
+        )
 
     def test_nothing_read_claims_nothing(self):
         task = make_task()
@@ -78,7 +80,9 @@ class AfterLossItStopsTest(unittest.TestCase):
 
         task._run_mode = run_mode
         task._quick_calls = []
-        task._run_quick_battle = lambda mode, stage: task._quick_calls.append((mode, stage)) or "done"
+        task._run_quick_battle = lambda mode, stage: (
+            task._quick_calls.append((mode, stage)) or "done"
+        )
         task._finished = []
         task._finish = lambda message: task._finished.append(message) or True
         return task

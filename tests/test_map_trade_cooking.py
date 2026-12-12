@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import cv2
 import numpy as np
 
 from src.tasks.map_trade.action_icons import COOKING_ICON
@@ -23,13 +22,13 @@ from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.navigator_constants import MERCHANT_PROMPT_OCR_ROI
 from src.tasks.map_trade.trader import Trader
 from src.tasks.map_trade.trader_cooking import (
-    COOKING_MAX_FIXED_POINT,
     COOKING_BACK_POINT,
     COOKING_BACK_TEMPLATE,
     COOKING_DETAIL_TEMPLATE,
     COOKING_EXIT_TIMEOUT,
     COOKING_ICON_QUICK_TIMEOUT,
     COOKING_LIST_GRID_ROI,
+    COOKING_MAX_FIXED_POINT,
     COOKING_QUANTITY_ATTEMPTS,
     COOKING_QUANTITY_CHOICES_ROI,
     COOKING_RECIPE_SPECS,
@@ -538,7 +537,7 @@ class CookingFlowTest(unittest.TestCase):
         # The one fixed-position press: MAX when its text cannot be read
         # (Leo 2026-10-15 「你总是要有补救方案」).
         self.assertEqual(1, source.count("click_reference"))
-        self.assertIn("click_reference(*COOKING_MAX_FIXED_POINT", source)
+        self.assertIn("click_reference(*COOKING_MAX_FIXED_POINT", "".join(source.split()))
         self.assertNotIn("1203", source)
         self.assertEqual(
             (

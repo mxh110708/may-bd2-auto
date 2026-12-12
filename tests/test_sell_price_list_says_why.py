@@ -89,7 +89,7 @@ class UnreadBadgeTest(unittest.TestCase):
         reader, _, logs = self._reader([[("番茄", None), ("黄油", False)]])
         self.assertEqual({"番茄"}, reader.owned_items_at_max_rate())
         self.assertEqual({"番茄": None, "黄油": False}, reader._price_list_rates)
-        self.assertTrue(any("没读到番茄今天的涨幅" in line for line in logs))
+        self.assertTrue(any("未识别到番茄今天的涨幅" in line for line in logs))
 
     def test_an_unread_badge_does_not_end_the_list(self):
         # Sorted by today's rate: only a row read below 120% ends the reading.

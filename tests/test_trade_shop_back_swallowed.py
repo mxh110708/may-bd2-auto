@@ -254,7 +254,8 @@ class FiredWatchTest(unittest.TestCase):
             [
                 (
                     "warn",
-                    "跑商：返回章节主页时画面 10 秒没有变化（点了没反应或认不出画面），改用通用返回。",
+                    "跑商：返回章节主页时画面 10 秒无变化"
+                    "（点击无响应或无法识别当前界面），改用通用返回。",
                 ),
                 ("picture", "map_trade_return_home_frozen"),
                 ("home",),

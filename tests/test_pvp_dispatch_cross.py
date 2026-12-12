@@ -17,7 +17,7 @@ from unittest import mock
 import cv2
 
 from src.tasks.BaseBD2Task import BaseBD2Task
-from src.tasks.PVPTask import PVPTask, TEMPLATE_DIR
+from src.tasks.PVPTask import TEMPLATE_DIR, PVPTask
 from src.utils import task_vision
 from src.utils.field_followers import (
     FOLLOWERS_ABSENT,
@@ -174,7 +174,9 @@ class PortalHandUnderDispatchTest(unittest.TestCase):
         nav.clicks = []
         nav.vision = SimpleNamespace(
             capture=lambda: SimpleNamespace(shape=(1080, 1920, 3)),
-            match=lambda *_a: MatchResult(0.99 if hand_seen else 0.1, (1500, 900), (60, 60), 0.99, 0.99),
+            match=lambda *_a: MatchResult(
+                0.99 if hand_seen else 0.1, (1500, 900), (60, 60), 0.99, 0.99
+            ),
             passes=lambda result, _spec: result.score > 0.9,
             click_client=lambda *_a, **_k: nav.clicks.append(1),
         )

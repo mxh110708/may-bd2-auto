@@ -24,7 +24,6 @@ import time
 
 import cv2
 import numpy as np
-
 from ok.device.capture_methods.bitblt_utils import PBYTE
 from ok.device.capture_methods.windows_graphics import WindowsGraphicsCaptureMethod
 from ok.util.logger import Logger
@@ -96,7 +95,9 @@ def _sdr_white_level(gds, target_info) -> float:
     info.header.adapterId = target_info.adapterId
     info.header.id = target_info.id
     user32 = ctypes.WinDLL("user32", use_last_error=True)
-    user32.DisplayConfigGetDeviceInfo.argtypes = [ctypes.POINTER(gds.DISPLAYCONFIG_DEVICE_INFO_HEADER)]
+    user32.DisplayConfigGetDeviceInfo.argtypes = [
+        ctypes.POINTER(gds.DISPLAYCONFIG_DEVICE_INFO_HEADER)
+    ]
     user32.DisplayConfigGetDeviceInfo.restype = ctypes.c_long
     status = user32.DisplayConfigGetDeviceInfo(
         ctypes.cast(ctypes.byref(info), ctypes.POINTER(gds.DISPLAYCONFIG_DEVICE_INFO_HEADER))
@@ -170,7 +171,10 @@ class HdrAwareWindowsGraphicsCapture(WindowsGraphicsCaptureMethod):
         if not frame or dxdevice is None or immediate_dc is None:
             return None
 
-        if frame.ContentSize.Width != self.last_size.Width or frame.ContentSize.Height != self.last_size.Height:
+        if (
+            frame.ContentSize.Width != self.last_size.Width
+            or frame.ContentSize.Height != self.last_size.Height
+        ):
             logger.info("need_reset_framepool")
             self.last_size = frame.ContentSize
             self.reset_framepool(frame.ContentSize)
@@ -210,7 +214,10 @@ class HdrAwareWindowsGraphicsCapture(WindowsGraphicsCaptureMethod):
                 ctypes.cast(mapinfo.pData, PBYTE), (height, mapinfo.RowPitch // 4, 4)
             )[:, :width].copy()
         except OSError as e:
-            if e.winerror == self.d3d11.DXGI_ERROR_DEVICE_REMOVED or e.winerror == self.d3d11.DXGI_ERROR_DEVICE_RESET:
+            if (
+                e.winerror == self.d3d11.DXGI_ERROR_DEVICE_REMOVED
+                or e.winerror == self.d3d11.DXGI_ERROR_DEVICE_RESET
+            ):
                 need_reset_framepool = True
                 need_reset_device = True
                 logger.error("convert_dx_frame win error", e)

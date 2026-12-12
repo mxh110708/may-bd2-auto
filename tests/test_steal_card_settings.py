@@ -38,7 +38,9 @@ class StealSettingsTest(unittest.TestCase):
         class StealTask:
             config = {}
 
-        with mock.patch.object(data, "task_by_name", lambda name: map_task if name == MAP_CHILD_KEY else None):
+        with mock.patch.object(
+            data, "task_by_name", lambda name: map_task if name == MAP_CHILD_KEY else None
+        ):
             form = task_page.TaskPage._borrowed_form(StealTask())
         self.assertIsNotNone(form)
         toggle = form.findChildren(Toggle)[0]

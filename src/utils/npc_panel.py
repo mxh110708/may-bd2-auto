@@ -61,4 +61,6 @@ def talent_panel_shown(texts) -> bool:
     text = "".join(items)
     if not any(word in text for word in TITLE_WORDS):
         return False
-    return any(word in text for word in CARD_WORDS) or any(CARD_TIME_RE.search(item) for item in items)
+    return any(word in text for word in CARD_WORDS) or any(
+        CARD_TIME_RE.search(item) for item in items
+    )

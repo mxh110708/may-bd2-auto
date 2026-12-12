@@ -109,7 +109,9 @@ class PresenceReadsTest(unittest.TestCase):
         navigator = _navigator(task)
         navigator._classify_read = lambda _frame: (_ for _ in ()).throw(RuntimeError("x"))
         with self.assertRaises(RuntimeError):
-            navigator._classify_frame(cv2.imread(str(FIXTURES / "map_trade/field_circle_snow_leo_tw.jpg")))
+            navigator._classify_frame(
+                cv2.imread(str(FIXTURES / "map_trade/field_circle_snow_leo_tw.jpg"))
+            )
         self.assertEqual(0, navigator.vision._presence_depth)
 
     def test_a_stand_in_vision_without_the_scope_still_classifies(self):
@@ -140,7 +142,8 @@ class RealFramesSamePageTest(unittest.TestCase):
         "steal/hud_covered_1208/cn_4k_c5_love_field.jpg": ScreenState.SANDBOX,
         "square/square_roz_beside_cn_4k_clone_as_1080.jpg": ScreenState.SANDBOX,
         # Loading screens and the card menu (no game text that differs)
-        "map_trade/loading_live/teleport_loading_circle_large_p95_33_p99_75.jpg": ScreenState.LOADING,
+        "map_trade/loading_live/"
+        "teleport_loading_circle_large_p95_33_p99_75.jpg": ScreenState.LOADING,
         "quick_switch/life_gameplay_selected_fhd.png": ScreenState.CARD_MENU,
     }
 

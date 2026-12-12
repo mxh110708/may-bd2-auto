@@ -11,7 +11,9 @@ from src.utils.colour_check import COLOUR_DISTANCE_MAX, check_capture_colours
 from src.utils.colour_rules import switch_knob_side, switch_yellow_ratio
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-ANCHORS = Path(__file__).resolve().parents[1] / "recognition-assets" / "template-assets" / "colour_check"
+ANCHORS = (
+    Path(__file__).resolve().parents[1] / "recognition-assets" / "template-assets" / "colour_check"
+)
 
 
 def _lut(fn):
@@ -23,9 +25,11 @@ def _srgb_to_linear(v):
     return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
 
 
-def _linear_to_srgb(l):
-    l = np.clip(l, 0.0, 1.0)
-    return 255.0 * np.where(l <= 0.0031308, l * 12.92, 1.055 * np.power(l, 1 / 2.4) - 0.055)
+def _linear_to_srgb(linear):
+    linear = np.clip(linear, 0.0, 1.0)
+    return 255.0 * np.where(
+        linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1 / 2.4) - 0.055
+    )
 
 
 def hdr_washout(frame, k=2.5):
@@ -67,7 +71,10 @@ class YellowSwitchTest(unittest.TestCase):
             ("none", lambda f: f),
             ("hdr", hdr_washout),
             ("darker", darker),
-            ("dim", lambda f: cv2.LUT(f, _lut(lambda v: _linear_to_srgb(_srgb_to_linear(v) / 1.5)))),
+            (
+                "dim",
+                lambda f: cv2.LUT(f, _lut(lambda v: _linear_to_srgb(_srgb_to_linear(v) / 1.5))),
+            ),
             ("saturated", saturated),
         ):
             self.assertGreater(switch_yellow_ratio(fn(on)), 0.15, name)
@@ -125,7 +132,11 @@ class CaptureColourCheckTest(unittest.TestCase):
         self.assertFalse(check.distorted)
 
     def test_hdr_darker_or_saturated_colours_are_flagged(self):
-        for name, fn in (("hdr", hdr_washout), ("dim", lambda f: darker(f, 1.6)), ("saturated", saturated)):
+        for name, fn in (
+            ("hdr", hdr_washout),
+            ("dim", lambda f: darker(f, 1.6)),
+            ("saturated", saturated),
+        ):
             check = check_capture_colours(fn(_home_frame()))
             self.assertTrue(check.distorted, f"{name}: {check.detail}")
 

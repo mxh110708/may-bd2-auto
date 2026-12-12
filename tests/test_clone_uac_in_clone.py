@@ -209,12 +209,18 @@ class ToolNeverCameUpTest(unittest.TestCase):
             return self.job
 
         patches = [
-            mock.patch.object(clone_flow, "message", lambda w, text, error=False: self.messages.append((text, error))),
+            mock.patch.object(
+                clone_flow,
+                "message",
+                lambda w, text, error=False: self.messages.append((text, error)),
+            ),
             mock.patch.object(clone_flow.time, "monotonic", lambda: self.clock[0]),
             mock.patch.object(clone_desktop, "launch_result", lambda: "started"),
             mock.patch.object(clone_desktop, "viewer_running", lambda: self.viewer),
             mock.patch.object(clone_desktop, "tool_running_in_clone", lambda: self.tool_running),
-            mock.patch.object(clone_desktop, "read_status", lambda max_age, since=None: self.status),
+            mock.patch.object(
+                clone_desktop, "read_status", lambda max_age, since=None: self.status
+            ),
             mock.patch.object(clone_desktop, "job_waiting", job_waiting),
             mock.patch.object(clone_desktop, "clear_job", lambda: self.cleared.append(True)),
         ]

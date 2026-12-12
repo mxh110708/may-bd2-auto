@@ -9,13 +9,14 @@ import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
-from src.utils import click_jitter
 from src.tasks.BaseBD2Task import BaseBD2Task
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.utils import (
+    click_jitter,
     game_no_picture,
     game_process,
     maintenance_notice,
+    ocr_size,
     scheduled_start,
     task_vision,
     terms_dialog,
@@ -23,15 +24,14 @@ from src.utils import (
     wait_settings,
 )
 from src.utils.calibration import FHD_1080
-from src.utils.game_day import GAME_TZ
-from src.utils import game_process
-from src.utils.game_process import game_running
 from src.utils.colour_check import (
     check_settled,
     distorted_colour_warning,
     last_check,
     remember,
 )
+from src.utils.game_day import GAME_TZ
+from src.utils.game_process import game_running
 from src.utils.home_confirmation import (
     HOME_GACHA_OCR_RELATIVE_ROI,
     grey_picture_gain,
@@ -43,9 +43,8 @@ from src.utils.image_utils import (
     crop_relative,
 )
 from src.utils.ocr_utils import normalize_ocr_text
-from src.utils.wait_limits import HeldFor
-from src.utils import ocr_size
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import HeldFor
 
 REFERENCE_WIDTH = FHD_1080.width
 REFERENCE_HEIGHT = FHD_1080.height
@@ -165,7 +164,7 @@ class AutoLoginTask(BaseBD2Task):
         "小屋按钮遮挡阈值",
         "小屋亮度比例",
         "小屋亮度比例阈值",
-        "主页抽抽乐 OCR",
+        "主页确认 OCR",
         "主页 OCR 阈值",
         "主页 UI 等待宽限秒数",
         "主页连续确认秒数",
@@ -439,7 +438,7 @@ class AutoLoginTask(BaseBD2Task):
                 self._set_stage("已完成")
                 self._set_action("主页三项信号已确认，跳过自动登录。")
                 self.log_info(
-                    "自动登录：主页按钮、亮度和抽抽乐 OCR 已同时命中，跳过登录流程。",
+                    "自动登录：主页按钮、亮度和主页入口文字已同时命中，跳过登录流程。",
                     notify=True,
                 )
                 return False
@@ -608,7 +607,9 @@ class AutoLoginTask(BaseBD2Task):
         if self._passes(touch_to_start, TOUCH_TO_START_TEMPLATE):
             self.info_set("更新下载", "-")
             self.info_set("下载进度", "-")
-            self._click_login_after_touch(touch_to_start)  # 不用确认：登录轮询里画面还在会再点（_touch_to_start_still_shown）
+            self._click_login_after_touch(
+                touch_to_start
+            )  # 不用确认：登录轮询里画面还在会再点（_touch_to_start_still_shown）
             return False
 
         if self._title_without_touch(frame, boxes):
@@ -696,7 +697,9 @@ class AutoLoginTask(BaseBD2Task):
         self._set_stage("关闭维护预告")
         self._set_action("公告说的是之后的维护，按确认后接着登录。")
         self.log_info("自动登录：公告事项是之后的维护预告，按确认。")
-        if self._click_ocr_box_center(button, status_key="公告确认点击", after_sleep=1.0):  # 不用确认：登录轮询里公告还在每 2 秒再按
+        if self._click_ocr_box_center(
+            button, status_key="公告确认点击", after_sleep=1.0
+        ):  # 不用确认：登录轮询里公告还在每 2 秒再按
             self._last_confirm_click_at = now
         return True
 
@@ -826,7 +829,9 @@ class AutoLoginTask(BaseBD2Task):
         if now - self._last_confirm_click_at < 2.0:
             return
         self._sleep_after_recognition()
-        self._click_match_center(confirm, after_sleep=1.0)  # 不用确认：登录轮询里确认页还在每 2 秒再按
+        self._click_match_center(
+            confirm, after_sleep=1.0
+        )  # 不用确认：登录轮询里确认页还在每 2 秒再按
         self._last_confirm_click_at = now
 
     def _handle_browndustx_confirm_ocr(self, confirm_box) -> None:
@@ -971,7 +976,9 @@ class AutoLoginTask(BaseBD2Task):
         area = None
         if click_jitter.enabled():
             try:
-                area = click_jitter.relative_box(box, float(self.width or 0), float(self.height or 0))
+                area = click_jitter.relative_box(
+                    box, float(self.width or 0), float(self.height or 0)
+                )
             except Exception:
                 reraise_if_stopping()
                 area = None  # size unknown: the offset stays small, unclamped
@@ -1282,7 +1289,7 @@ class AutoLoginTask(BaseBD2Task):
         ratio = self._home_brightness_ratio(frame)
         self.info_set("小屋亮度比例", f"{ratio:.3f}")
         gacha_text = self._home_gacha_ocr_text(frame)
-        self.info_set("主页抽抽乐 OCR", gacha_text or "-")
+        self.info_set("主页确认 OCR", gacha_text or "-")
 
         confirmed = home_confirmation_passes(
             # 模板锚点兼容桥接：登录状态机仍依赖 home 模板出现/压暗语义，
@@ -1316,7 +1323,7 @@ class AutoLoginTask(BaseBD2Task):
                 self._set_stage("已完成")
                 self._set_action("主页三项信号已连续确认，自动登录流程结束。")
                 self.log_info(
-                    "自动登录：主页按钮、亮度和抽抽乐 OCR 已连续确认，流程结束。",
+                    "自动登录：主页按钮、亮度和主页入口文字已连续确认，流程结束。",
                     notify=True,
                 )
             return False
@@ -1354,7 +1361,7 @@ class AutoLoginTask(BaseBD2Task):
         gacha_text = self._home_gacha_ocr_text(frame)
         self.info_set("小屋按钮", f"{home_button.score:.3f}")
         self.info_set("小屋亮度比例", f"{ratio:.3f}")
-        self.info_set("主页抽抽乐 OCR", gacha_text or "-")
+        self.info_set("主页确认 OCR", gacha_text or "-")
         confirmed = home_confirmation_passes(
             # 模板锚点兼容桥接：见上方同款注释。
             left_hits=int(bool(self._passes(home_button, home_spec))),
@@ -1386,17 +1393,17 @@ class AutoLoginTask(BaseBD2Task):
                     threshold=float(self.config.get("主页 OCR 阈值", 0.2)),
                     target_height=ocr_size.READ_HEIGHT,
                     log=False,
-                    name=f"主页抽抽乐 x{scale:g}",
+                    name=f"主页确认 x{scale:g}",
                     reread=scale == 1.0,
                 )
             except Exception as exc:
                 reraise_if_stopping()
-                self.info_set(f"主页抽抽乐 x{scale:g} OCR 错误", str(exc))
+                self.info_set(f"主页确认 x{scale:g} OCR 错误", str(exc))
                 return ""
             return " ".join(box.name for box in boxes if getattr(box, "name", ""))
 
         result = home_gacha_ocr_with_fallback(read_text)
-        self.info_set("主页抽抽乐 OCR 尝试", result.trace)
+        self.info_set("主页确认 OCR 尝试", result.trace)
         return result.text
 
     def _clear_home_popup(self, ratio: float) -> None:

@@ -21,7 +21,11 @@ def box(name, x, y, w=60, h=40):
     return SimpleNamespace(name=name, x=x, y=y, width=w, height=h)
 
 
-MIRROR_WARS = [box("MIRROR WARS", 760, 700, 400, 80), box("镜中之战", 880, 790, 160, 40), box("94%", 1800, 1000)]
+MIRROR_WARS = [
+    box("MIRROR WARS", 760, 700, 400, 80),
+    box("镜中之战", 880, 790, 160, 40),
+    box("94%", 1800, 1000),
+]
 
 
 class LoadingPercentTest(unittest.TestCase):

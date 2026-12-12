@@ -17,11 +17,17 @@ class OverviewPageTest(unittest.TestCase):
     def setUp(self):
         self.current = self.enterContext(mock.patch.object(data, "current_task", return_value=None))
         self.tasks = self.enterContext(mock.patch.object(data, "onetime_tasks", return_value=[]))
-        self.report = self.enterContext(mock.patch.object(overview.run_report, "active", return_value=None))
-        self.remote = self.enterContext(mock.patch.object(clone_flow, "remote_task", return_value=None))
+        self.report = self.enterContext(
+            mock.patch.object(overview.run_report, "active", return_value=None)
+        )
+        self.remote = self.enterContext(
+            mock.patch.object(clone_flow, "remote_task", return_value=None)
+        )
         self.enterContext(mock.patch.object(clone_flow, "busy_in_clone", return_value=False))
         self.enterContext(mock.patch.object(clone_desktop, "in_clone", return_value=False))
-        self.job = self.enterContext(mock.patch.object(clone_desktop, "read_job", return_value=None))
+        self.job = self.enterContext(
+            mock.patch.object(clone_desktop, "read_job", return_value=None)
+        )
 
     def page(self):
         page = overview.OverviewPage(mock.Mock())
@@ -36,8 +42,10 @@ class OverviewPageTest(unittest.TestCase):
             if isinstance(widget, QLabel):
                 labels.append(widget.text())
             elif widget is not None:
-                labels.extend(label.full_text() if isinstance(label, overview.Text) else label.text()
-                              for label in widget.findChildren(QLabel))
+                labels.extend(
+                    label.full_text() if isinstance(label, overview.Text) else label.text()
+                    for label in widget.findChildren(QLabel)
+                )
         return labels
 
     def test_idle_has_two_empty_lists_without_duplicate_navigation(self):
@@ -77,7 +85,9 @@ class OverviewPageTest(unittest.TestCase):
         self.current.return_value = current
         self.tasks.return_value = [current, waiting]
         self.job.return_value = {"task": "无限抽抽乐"}
-        self.remote.return_value = clone_flow.RemoteTask({"task": "天赋技能练习", "stage": "扫描技能栏"})
+        self.remote.return_value = clone_flow.RemoteTask(
+            {"task": "天赋技能练习", "stage": "扫描技能栏"}
+        )
         page = self.page()
         self.assertTrue(page.stop_button.isEnabled())
         with (
@@ -98,7 +108,9 @@ class OverviewPageTest(unittest.TestCase):
 
     def test_automatic_daily_queue_can_be_stopped(self):
         with (
-            mock.patch.object(overview.autorun, "pending_runs", return_value=[("", "即将自动启动")]),
+            mock.patch.object(
+                overview.autorun, "pending_runs", return_value=[("", "即将自动启动")]
+            ),
             mock.patch.object(overview.autorun, "cancel") as cancel,
         ):
             page = self.page()
@@ -146,8 +158,12 @@ class OverviewPageTest(unittest.TestCase):
         log.clear()
         self.addCleanup(log.clear)
         page = self.page()
-        first = log.emit("上轮跑商", source="每日跑商", category="vision", run_id="a", starts_run=True)
-        second = log.emit("本轮跑商", source="每日跑商", category="vision", run_id="b", starts_run=True)
+        first = log.emit(
+            "上轮跑商", source="每日跑商", category="vision", run_id="a", starts_run=True
+        )
+        second = log.emit(
+            "本轮跑商", source="每日跑商", category="vision", run_id="b", starts_run=True
+        )
         page._on_entry_added(second)
         page._on_entry_added(first)
         log.emit("上轮延迟到达", source="每日跑商", category="vision", run_id="a")
@@ -196,7 +212,9 @@ class OverviewPageTest(unittest.TestCase):
         self.assertEqual([mock.call("pause"), mock.call("resume")], control.call_args_list)
 
     def test_remote_visual_scheduler_shows_clone_mode_and_stage(self):
-        self.remote.return_value = clone_flow.RemoteTask({"task": "天赋技能练习", "stage": "扫描快捷技能栏"})
+        self.remote.return_value = clone_flow.RemoteTask(
+            {"task": "天赋技能练习", "stage": "扫描快捷技能栏"}
+        )
         page = self.page()
         self.assertEqual("桌面分身运行中", page.sched_pill.text())
         self.assertEqual("扫描快捷技能栏", page.active_detail.text())

@@ -22,12 +22,24 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QFont, QFontMetrics, QLinearGradient, QPainter
 from PySide6.QtWidgets import QGridLayout, QSizePolicy, QWidget
 
+from src.tasks.main_story import options as story_options
 from src.ui.shell import actions, clone_flow, data, hotkeys, icons, theme
 from src.ui.shell.floating import Floating
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.run_confirm import HeroIcon
-from src.ui.shell.widgets import Button, Card, IconLabel, Slider, Text, Toggle, card_body, hbox, t, tf, vbox
-from src.tasks.main_story import options as story_options
+from src.ui.shell.widgets import (
+    Button,
+    Card,
+    IconLabel,
+    Slider,
+    Text,
+    Toggle,
+    card_body,
+    hbox,
+    t,
+    tf,
+    vbox,
+)
 from src.utils import game_status_bar, player_call
 
 TASK = "MainStoryTask"
@@ -37,7 +49,13 @@ DIFFICULTIES = ("普通", "困难", "超困难")
 # and the 「状态」 words (screen.Kind values) that light the card.
 DOES = (
     ("skip-forward", "F2", "跳过剧情", "自动跳过剧情与确认弹窗", ("跳过对话", "跳过对话确认")),
-    ("zap", "", "快速探索", "优先使用快捷探索推进任务", ("快速进行任务", "前往快速探索", "自动进行", "战斗", "奖励")),
+    (
+        "zap",
+        "",
+        "快速探索",
+        "优先使用快捷探索推进任务",
+        ("快速进行任务", "前往快速探索", "自动进行", "战斗", "奖励"),
+    ),
     ("map", "E", "自动寻路", "跟随主线指引前往下一目标", ("主线引导", "自动移动中")),
     ("message-square", "F · Enter", "互动与对话", "仅在对话界面自动继续", ("按 F 互动", "对话")),
 )
@@ -235,7 +253,9 @@ class BarCard(OutlinedCard):
             return
         key = hotkeys.keys().get(hotkeys.STOP, hotkeys.NONE)
         self.line.set_text(
-            tf("已隐藏：请在本页停止，或按快捷键 {key}", key=t(key)) if key != hotkeys.NONE else t("已隐藏：请在本页点击停止")
+            tf("已隐藏：请在本页停止，或按快捷键 {key}", key=t(key))
+            if key != hotkeys.NONE
+            else t("已隐藏：请在本页点击停止")
         )
 
 
@@ -436,7 +456,11 @@ class StartReminder(Floating):
         titles = vbox(None, (0, 0, 0, 0), 2)
         titles.addWidget(Text("桌面分身运行" if clone else "开启推剧情", "h2"))
         # The game in a clone just opened is on 主页, where 推剧情 pauses.
-        sub = "请在分身窗口进入剧情卡带；位于主页时将先暂停，进入后点击继续即可" if clone else "请先进入剧情地图或对话界面后再开启"
+        sub = (
+            "请在分身窗口进入剧情卡带；位于主页时将先暂停，进入后点击继续即可"
+            if clone
+            else "请先进入剧情地图或对话界面后再开启"
+        )
         titles.addWidget(Text(sub, "sub", wrap=True))
         head.addLayout(titles, 1)
         column.addLayout(head)
@@ -518,7 +542,9 @@ class StoryPage(Page):
         self.body.addWidget(hero)
 
         self.body.addWidget(_section("自动执行"))
-        self.features = [FeatureCard(icon, key, title, line) for icon, key, title, line, _steps in DOES]
+        self.features = [
+            FeatureCard(icon, key, title, line) for icon, key, title, line, _steps in DOES
+        ]
         self.body.addWidget(_grid(self.features, 4))
 
         # 要知道: four short chips, the sentence on hover.
@@ -539,7 +565,14 @@ class StoryPage(Page):
         self.next_card = next_card()
         self.body.addWidget(
             _grid(
-                [self.bar_card, self.call_card, self.stall_card, self.sound_card, self.stay_card, self.next_card],
+                [
+                    self.bar_card,
+                    self.call_card,
+                    self.stall_card,
+                    self.sound_card,
+                    self.stay_card,
+                    self.next_card,
+                ],
                 2,
             )
         )
@@ -550,7 +583,9 @@ class StoryPage(Page):
         column = vbox(None, (0, 0, 0, 0), 6)
         column.addStretch(1)
         column.addWidget(self.switch)
-        self.start_clone = Button("桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone)
+        self.start_clone = Button(
+            "桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone
+        )
         self.start_clone.setToolTip(
             t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
         )
@@ -658,4 +693,6 @@ class StoryPage(Page):
         self.switch.setEnabled(task is not None and (on or actions.can_start()))
         self.where.setVisible(remote is not None)
         self.start_clone.setVisible(clone_flow.available() and not on)
-        self.start_clone.setEnabled(task is not None and actions.can_start() and not clone_flow.busy_in_clone())
+        self.start_clone.setEnabled(
+            task is not None and actions.can_start() and not clone_flow.busy_in_clone()
+        )

@@ -16,8 +16,8 @@ from src.utils.home_confirmation import (
     HOME_DIMMED_P95_THRESHOLD_DEFAULT,
 )
 from src.utils.press_confirm import wait_for
-from src.utils.wait_limits import LOADING_MAX_SECONDS, is_loading_dark, load_wait, scene_at_press
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import LOADING_MAX_SECONDS, is_loading_dark, load_wait, scene_at_press
 
 GUILD_TEMPLATE = TemplateSpec(
     name="guild",
@@ -459,7 +459,9 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
                     after_sleep=0.5,
                 )
             else:
-                self._click_reference(*GUILD_SIGN_IN_ENTRY_REFERENCE_POINT, after_sleep=0.5)  # 不用确认：同上
+                self._click_reference(
+                    *GUILD_SIGN_IN_ENTRY_REFERENCE_POINT, after_sleep=0.5
+                )  # 不用确认：同上
             presses.append(1)
 
         # A click the game swallowed leaves home up: only then press again.
@@ -576,7 +578,9 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
         """
         home_ok = False
         for attempt in range(1, GUILD_BACK_ATTEMPTS + 1):
-            self._click_reference(*BACK_BUTTON_REFERENCE_POINT, after_sleep=1.0)  # 不用确认：循环里没回主页再按（最多 4 次）
+            self._click_reference(
+                *BACK_BUTTON_REFERENCE_POINT, after_sleep=1.0
+            )  # 不用确认：循环里没回主页再按（最多 4 次）
             last = attempt >= GUILD_BACK_ATTEMPTS
             look = GUILD_BACK_LAST_LOOK_SECONDS if last else GUILD_BACK_LOOK_SECONDS
             if self._wait_for_home_confirmation("公会签到返回主页", timeout=look):

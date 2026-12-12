@@ -584,7 +584,9 @@ class StealProblemAttributionTest(RecordDir):
             str(task.info.get("状态", "")).startswith("偷窃部分流程未完成"),
             task.info.get("状态"),
         )
-        steal_steps = [s for s in steps if s["text"] in (with_map_run.CATCH_UP_PHASE_NAME, "点击偷窃确认")]
+        steal_steps = [
+            s for s in steps if s["text"] in (with_map_run.CATCH_UP_PHASE_NAME, "点击偷窃确认")
+        ]
         self.assertEqual(2, len(steal_steps))
         self.assertTrue(all(s["task"] == with_map_run.STEAL_TASK_NAME for s in steal_steps))
 
@@ -613,7 +615,9 @@ class StealProblemAttributionTest(RecordDir):
                 self.info.clear()
 
             def run(self):
-                calls.append(f"map:defer={bool(self.config.get(with_map_run.DEFER_CATCH_UP_KEY, False))}")
+                calls.append(
+                    f"map:defer={bool(self.config.get(with_map_run.DEFER_CATCH_UP_KEY, False))}"
+                )
                 return True
 
         class _FakeSteal(StealTask):
@@ -627,7 +631,9 @@ class StealProblemAttributionTest(RecordDir):
                 self.info.clear()
 
             def run(self):
-                calls.append(f"steal:along={bool(self.config.get(with_map_run.MAP_RUN_STEALS_KEY, False))}")
+                calls.append(
+                    f"steal:along={bool(self.config.get(with_map_run.MAP_RUN_STEALS_KEY, False))}"
+                )
                 self.info["状态"] = "偷窃部分流程未完成：确认偷窃未生效（天赋特效药可能不足）。"
                 problem_report.note_problem(self, "fail", "确认偷窃未生效（天赋特效药可能不足）")
                 return False
@@ -682,7 +688,10 @@ class StealProblemAttributionTest(RecordDir):
             with (
                 mock.patch.object(batch_module.game_process, "game_running", return_value=True),
                 mock.patch("src.tasks.scheduler.default_store", return_value=fake_schedule),
-                mock.patch("src.tasks.run_history.default_store", return_value=SimpleNamespace(last_run=lambda _n: None)),
+                mock.patch(
+                    "src.tasks.run_history.default_store",
+                    return_value=SimpleNamespace(last_run=lambda _n: None),
+                ),
                 mock.patch.object(run_report, "row_started"),
                 mock.patch.object(run_report, "row_ended"),
                 mock.patch.object(run_report, "add_note"),

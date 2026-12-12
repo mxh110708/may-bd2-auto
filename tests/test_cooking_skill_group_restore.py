@@ -145,7 +145,7 @@ class CookingRestoresGroupTest(unittest.TestCase):
     def test_an_unreadable_group_is_not_guessed(self):
         trader, task, state = _trader(groups=None, cooking_in=1)
         self._cook(trader)
-        self.assertTrue(any("没认出原本是第几组" in message for _kind, message in task.logs))
+        self.assertTrue(any("未识别出原本是第几组" in message for _kind, message in task.logs))
         # Only the search clicks; no extra click back.
         self.assertEqual(1, len(task.clicks))
 

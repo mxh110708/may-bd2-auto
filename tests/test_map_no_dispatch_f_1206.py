@@ -145,7 +145,9 @@ class DispatchPressThenCloseTest(unittest.TestCase):
         task.close_npc_panel_after_f = mock.Mock(return_value=True)
         task.note_dispatch = mock.Mock()
         with (
-            mock.patch.object(field_followers, "dismiss_field_followers", lambda *_a, **_k: outcome),
+            mock.patch.object(
+                field_followers, "dismiss_field_followers", lambda *_a, **_k: outcome
+            ),
             mock.patch.object(field_followers, "mark_dismissed", lambda *_a, **_k: None),
         ):
             BaseBD2Task.dismiss_field_followers(task, even_if_done_today=True)
@@ -166,8 +168,8 @@ class DispatchPressThenCloseTest(unittest.TestCase):
 
 class MapEntryNoDispatchTest(unittest.TestCase):
     def test_story_card_field_presses_no_f_for_dispatch(self):
-        from src.tasks.map_trade.navigator import Navigator
         from src.tasks.map_trade.models import NavigationResult, ScreenState
+        from src.tasks.map_trade.navigator import Navigator
 
         task = SimpleNamespace(
             clear_field_followers=mock.Mock(),
@@ -175,7 +177,9 @@ class MapEntryNoDispatchTest(unittest.TestCase):
             clear_followers_in_way=mock.Mock(),
         )
         navigator = Navigator(task, SimpleNamespace())
-        navigator._wait_for_field_hud = lambda **_k: NavigationResult(True, ScreenState.SANDBOX, "Q_sp5")
+        navigator._wait_for_field_hud = lambda **_k: NavigationResult(
+            True, ScreenState.SANDBOX, "Q_sp5"
+        )
         self.assertTrue(navigator._wait_for_story_sandbox(5, timeout=5.0).success)
         task.clear_field_followers.assert_not_called()
         task.dismiss_field_followers.assert_not_called()

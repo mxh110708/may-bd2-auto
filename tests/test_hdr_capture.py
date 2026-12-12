@@ -45,8 +45,9 @@ class HdrCaptureConversionTest(unittest.TestCase):
         self.assertGreater(white, 0)
 
     def test_installed_in_place_of_wgc(self):
-        import src.config  # noqa: F401  (installs the capture)
         from ok.device.capture_methods import update
+
+        import src.config  # noqa: F401  (installs the capture)
 
         self.assertIs(HdrAwareWindowsGraphicsCapture, update.WindowsGraphicsCaptureMethod)
 

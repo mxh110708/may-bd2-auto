@@ -280,7 +280,13 @@ SHOP_CARTRIDGE_PAGES: tuple[ShopCartridgePage, ...] = (
 )
 
 # 2026-12-03: character cartridges 13-17 are the old 活动 shops (E ids).
-SHOP_CHARACTER_EVENT_IDS: dict[str, str] = {"R13": "E1", "R14": "E2", "R15": "E3", "R16": "E5", "R17": "E7"}
+SHOP_CHARACTER_EVENT_IDS: dict[str, str] = {
+    "R13": "E1",
+    "R14": "E2",
+    "R15": "E3",
+    "R16": "E5",
+    "R17": "E7",
+}
 
 # 商店卡带列表从上到下为剧情→角色→活动递增，与分页表顺序一致；出售会话按
 # 此行号（从 0 起）估算滚动距离，一格滚轮约移动一行。

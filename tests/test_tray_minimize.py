@@ -170,7 +170,9 @@ class WindowTest(unittest.TestCase):
         self.tray.follow()
         self.window.minimized = True
         self.tray.follow()
-        self.window.tray.showMessage.assert_called_once_with("May BD2 Auto", t(tray_module.TIP_TEXT))
+        self.window.tray.showMessage.assert_called_once_with(
+            "May BD2 Auto", t(tray_module.TIP_TEXT)
+        )
 
     def test_one_click_on_the_icon_opens_the_window(self):
         self.tray._clicked(QSystemTrayIcon.ActivationReason.Trigger)
@@ -213,7 +215,9 @@ class WordsTest(unittest.TestCase):
 
     def test_every_language_has_them(self):
         for language in ("en_US",):
-            catalog = (REPO / "i18n" / language / "LC_MESSAGES" / "ok.po").read_text(encoding="utf-8")
+            catalog = (REPO / "i18n" / language / "LC_MESSAGES" / "ok.po").read_text(
+                encoding="utf-8"
+            )
             for text in self.TEXTS:
                 self.assertIn(f'msgid "{text}"', catalog, language)
 
@@ -246,7 +250,9 @@ class ViewerSourceTest(unittest.TestCase):
 
     def test_c_sharp_5_only(self):
         # csc.exe of .NET Framework 4: no interpolated strings or ?. in the new code.
-        added = self.source.split("static ITaskbarList taskbar;", 1)[1].split("static bool? simplified", 1)[0]
+        added = self.source.split("static ITaskbarList taskbar;", 1)[1].split(
+            "static bool? simplified", 1
+        )[0]
         self.assertIsNone(re.search(r'\$"|\?\.', added))
 
 

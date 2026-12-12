@@ -13,8 +13,8 @@ on the stage centre, which is then about (-35, +25) px from the sprite at
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import NamedTuple
 from pathlib import Path
+from typing import NamedTuple
 
 import cv2
 import numpy as np
@@ -211,7 +211,10 @@ def plan_move(
     y_time = abs(dy) / PIXELS_PER_SECOND["y"]
     scale = min(1.0, MAX_STEP_SECONDS / max(x_time, y_time))
     steps = []
-    for key, seconds in (("a" if dx < 0 else "d", x_time * scale), ("s" if dy > 0 else "w", y_time * scale)):
+    for key, seconds in (
+        ("a" if dx < 0 else "d", x_time * scale),
+        ("s" if dy > 0 else "w", y_time * scale),
+    ):
         if seconds >= MIN_STEP_SECONDS:
             steps.append(WalkStep(key, round(seconds, 3)))
     if not steps:
@@ -318,7 +321,9 @@ def _marker_shape() -> tuple[np.ndarray, np.ndarray] | None:
     return _marker_template[0]
 
 
-def _shape_response(grey: np.ndarray, box: tuple[int, int, int, int]) -> tuple[float, tuple[int, int]]:
+def _shape_response(
+    grey: np.ndarray, box: tuple[int, int, int, int]
+) -> tuple[float, tuple[int, int]]:
     """Best crossed-swords score inside ``box`` (x0, y0, x1, y1) and its centre."""
     shape = _marker_shape()
     if shape is None:
@@ -471,10 +476,14 @@ def floor_direction(frame_1080: np.ndarray) -> tuple[float, float] | None:
     return dx / length, dy / length
 
 
-def search_point(direction: tuple[float, float], target: tuple[int, int] = STAGE_TARGET) -> tuple[int, int]:
+def search_point(
+    direction: tuple[float, float], target: tuple[int, int] = STAGE_TARGET
+) -> tuple[int, int]:
     """A point SEARCH_REACH off the target toward ``direction``, walked to
     like a stage there."""
-    return round(target[0] + direction[0] * SEARCH_REACH), round(target[1] + direction[1] * SEARCH_REACH)
+    return round(target[0] + direction[0] * SEARCH_REACH), round(
+        target[1] + direction[1] * SEARCH_REACH
+    )
 
 
 def _ignored(point: tuple[int, int], ignore) -> bool:

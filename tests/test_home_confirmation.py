@@ -16,8 +16,8 @@ from src.utils.home_confirmation import (
     home_confirmation_passes,
     home_gacha_ocr_matches,
     home_gacha_ocr_with_fallback,
-    home_left_column_hits,
     home_left_column_brightness,
+    home_left_column_hits,
     home_temporary_announcement_detected,
 )
 
@@ -131,8 +131,9 @@ class HomeConfirmationTest(unittest.TestCase):
     def test_grey_picture_home_is_not_taken_for_a_notice(self):
         # Player summary v0.2.21 2026-10-29 (4K, HDR on): the whole picture
         # greyer, white labels at ~153, home never passed after the square.
-        import cv2
         from pathlib import Path
+
+        import cv2
 
         picture = Path(__file__).parent / "fixtures/pvp/home_bright_skin_cues_fhd.png"
         home = cv2.imread(str(picture))
@@ -152,8 +153,9 @@ class HomeConfirmationTest(unittest.TestCase):
                 )
 
     def test_notice_over_normal_home_still_reads_dimmed(self):
-        import cv2
         from pathlib import Path
+
+        import cv2
 
         picture = Path(__file__).parent / "fixtures/pvp/home_bright_skin_cues_fhd.png"
         home = cv2.imread(str(picture))

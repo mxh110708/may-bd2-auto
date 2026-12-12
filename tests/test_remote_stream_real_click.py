@@ -106,7 +106,9 @@ class ShopBackRealMouseTest(unittest.TestCase):
             navigator._shop_close_answered, navigator._back_at_merchant_after_close
         )
         self.assertFalse(closed)
-        self.assertEqual(["返回", "返回", "Esc", ("真鼠标", "跑商：商店的返回"), "say_why"], presses)
+        self.assertEqual(
+            ["返回", "返回", "Esc", ("真鼠标", "跑商：商店的返回"), "say_why"], presses
+        )
 
     def test_real_mouse_refused_goes_on_as_before(self):
         navigator, presses, _logs = _shop_navigator(self, lambda _state: False)
@@ -120,13 +122,17 @@ class ShopBackRealMouseTest(unittest.TestCase):
     def test_one_real_press_per_pass(self):
         navigator, presses, _logs = _shop_navigator(self, lambda _state: True)
         navigator.return_home()
-        self.assertEqual(1, sum(1 for press in presses if isinstance(press, tuple) and press[0] == "真鼠标"))
+        self.assertEqual(
+            1, sum(1 for press in presses if isinstance(press, tuple) and press[0] == "真鼠标")
+        )
 
     def test_a_late_close_dialog_is_answered_not_real_clicked(self):
         navigator, presses, _logs = _shop_navigator(self, lambda _state: True)
         shown = iter([False, False, True])
         navigator._discount_close_dialog_shown = lambda: next(shown, True)
-        navigator._press_shop_back(navigator._shop_close_answered, navigator._back_at_merchant_after_close)
+        navigator._press_shop_back(
+            navigator._shop_close_answered, navigator._back_at_merchant_after_close
+        )
         self.assertNotIn(("真鼠标", "跑商：商店的返回"), presses)
 
 
@@ -159,7 +165,9 @@ class HeldInputsTest(unittest.TestCase):
     def test_ctrl_alone_needs_no_quiet_key(self):
         keys = []
         held = base._held_inputs(lambda code: 0x8000 if code == 0x11 else 0)
-        base._release_held_inputs(held, keybd_event=lambda *a: keys.append(a), mouse_event=lambda *a: None)
+        base._release_held_inputs(
+            held, keybd_event=lambda *a: keys.append(a), mouse_event=lambda *a: None
+        )
         self.assertEqual([(0x11, 0, 0x0002, 0)], keys)
 
 
@@ -227,7 +235,9 @@ class RealMouseClickTest(unittest.TestCase):
             mock.patch.dict(sys.modules, modules),
             mock.patch.object(base, "_held_inputs", lambda state=None: []),
         ):
-            self.assertFalse(base.BaseBD2Task.real_mouse_click(task, (0.05, 0.05), "跑商：商店的返回"))
+            self.assertFalse(
+                base.BaseBD2Task.real_mouse_click(task, (0.05, 0.05), "跑商：商店的返回")
+            )
         self.assertEqual([], [event for event in events if event[0] == "mouse"])
         self.assertTrue(any("没能换到最前面" in line for line in logs), logs)
 
@@ -239,7 +249,9 @@ class RealMouseClickTest(unittest.TestCase):
             mock.patch.object(base, "_held_inputs", lambda state=None: []),
             mock.patch.object(base, "_window_at_words", lambda _point: " note.exe（N）的窗口"),
         ):
-            self.assertFalse(base.BaseBD2Task.real_mouse_click(task, (0.05, 0.05), "跑商：商店的返回"))
+            self.assertFalse(
+                base.BaseBD2Task.real_mouse_click(task, (0.05, 0.05), "跑商：商店的返回")
+            )
         self.assertEqual([], [event for event in events if event[0] == "mouse"])
         self.assertTrue(any("盖住" in line for line in logs), logs)
 
@@ -253,7 +265,9 @@ class StopLineSaysWhatWindowsSawTest(unittest.TestCase):
         )
 
     def test_no_facts_no_brackets(self):
-        self.assertEqual("回不到主页", recovery._with_windows_facts(SimpleNamespace(), "回不到主页"))
+        self.assertEqual(
+            "回不到主页", recovery._with_windows_facts(SimpleNamespace(), "回不到主页")
+        )
         task = SimpleNamespace(game_input_facts_words=lambda: "")
         self.assertEqual("回不到主页", recovery._with_windows_facts(task, "回不到主页"))
 
@@ -276,7 +290,9 @@ class RecoveryRealBackTest(unittest.TestCase):
 
         class FakeNavigator:
             def __init__(self, _task, _vision):
-                self.vision = SimpleNamespace(capture=lambda: frame, click_client=lambda *a, **k: None)
+                self.vision = SimpleNamespace(
+                    capture=lambda: frame, click_client=lambda *a, **k: None
+                )
                 self.return_home_changed_nothing = False
 
             def _home_confirmation_signals(self, _frame):
@@ -293,7 +309,9 @@ class RecoveryRealBackTest(unittest.TestCase):
 
         with (
             mock.patch.object(recovery, "Navigator", FakeNavigator),
-            mock.patch.object(recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])),
+            mock.patch.object(
+                recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])
+            ),
             mock.patch.object(recovery, "_handle_dialog", lambda *_a: "none"),
             mock.patch.object(recovery, "_keep_failure_picture", lambda *_a: None),
             mock.patch.object(recovery, "top_right_home_button", lambda *_a: None),

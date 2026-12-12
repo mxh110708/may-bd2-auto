@@ -64,7 +64,9 @@ class BlacklistRecognitionTest(unittest.TestCase):
     def test_players_slot_five_skills_are_named(self):
         self.assertEqual(
             "迅速",
-            other_skills.other_skill_at(_bar("summon_used_under_count_player_1080.png"), "teleport"),
+            other_skills.other_skill_at(
+                _bar("summon_used_under_count_player_1080.png"), "teleport"
+            ),
         )
         self.assertEqual(
             "飞奔", other_skills.other_skill_at(_bar("layout_wrong_player_1080.png"), "teleport")
@@ -79,7 +81,9 @@ class BlacklistRecognitionTest(unittest.TestCase):
                     self.assertLess(max(other_skills.scores(frame, slot).values()), 0.7)
 
     def test_an_empty_or_dark_slot_is_no_hit(self):
-        self.assertIsNone(other_skills.other_skill_at(np.zeros((1080, 1920, 3), np.uint8), "subdue"))
+        self.assertIsNone(
+            other_skills.other_skill_at(np.zeros((1080, 1920, 3), np.uint8), "subdue")
+        )
 
 
 class BlacklistVetoTest(unittest.TestCase):

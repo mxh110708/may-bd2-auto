@@ -39,6 +39,8 @@ class BaseOcrNeverShrinksTest(unittest.TestCase):
 
         task = object.__new__(BaseBD2Task)
         seen = []
-        with mock.patch.object(BaseTask, "ocr", lambda _self, *a, **k: seen.append(k) or [], create=True):
+        with mock.patch.object(
+            BaseTask, "ocr", lambda _self, *a, **k: seen.append(k) or [], create=True
+        ):
             task.ocr(frame=np.zeros((1440, 2560, 3), np.uint8), target_height=720, reread=False)
         self.assertEqual(0, seen[0]["target_height"])

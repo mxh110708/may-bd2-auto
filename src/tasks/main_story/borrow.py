@@ -21,6 +21,7 @@ GetLastInputInfo: on Leo's PC some program resets that every second.
 from __future__ import annotations
 
 from typing import Callable
+
 from src.utils.stop_exc import reraise_if_stopping
 
 MOUSE_QUIET = 0.6  # the mouse stood still this long
@@ -95,7 +96,9 @@ def borrow_foreground(
     try:
         set_foreground(game)
         if not _reach(game, foreground, sleep):
-            return False, foreground() == before or _hand_back(before, foreground, set_foreground, sleep)
+            return False, foreground() == before or _hand_back(
+                before, foreground, set_foreground, sleep
+            )
         sleep(SETTLE)
         returned = False
         try:

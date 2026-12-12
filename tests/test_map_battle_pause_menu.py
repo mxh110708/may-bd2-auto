@@ -35,11 +35,15 @@ from src.utils import field_battle, known_popups
 from src.utils.ocr_count import CountRead
 from tests.test_field_battle import FIELD, GAME_FLEE_DIALOG, _boxes, _Clock, _Task
 from tests.test_field_battle_before_map_step import _navigator
-from tests.test_map_count_never_blocks import AVAILABLE
 from tests.test_map_partial_skill_bar import ABSENT, BATTLE, CARD, _player_collector
 
 try:
-    from tests.test_page_lookalikes import FIXTURES, ONNXPaddleOcr, load_pages, navigator_with_real_ocr
+    from tests.test_page_lookalikes import (
+        FIXTURES,
+        ONNXPaddleOcr,
+        load_pages,
+        navigator_with_real_ocr,
+    )
 except ImportError:  # pragma: no cover
     ONNXPaddleOcr = None
 
@@ -112,7 +116,10 @@ class RunAwayFromTheOpenMenuTest(unittest.TestCase):
                 self.assertEqual([], task.escapes)
                 flee = next(box for box in menu if box.name == "逃跑")
                 self.assertEqual(
-                    (round((flee.x + flee.width / 2) / 1920, 3), round((flee.y + flee.height / 2) / 1080, 3)),
+                    (
+                        round((flee.x + flee.width / 2) / 1920, 3),
+                        round((flee.y + flee.height / 2) / 1080, 3),
+                    ),
                     task.clicks[0],
                 )
                 self.assertEqual(2, len(task.clicks))  # menu 逃跑, dialog 逃跑

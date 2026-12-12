@@ -103,7 +103,7 @@ class KeeperTest(unittest.TestCase):
         game.group = 2
         keeper.restore()
         self.assertEqual([], game.clicks)
-        self.assertIn("没认出原本是第几组", game.logs[-1][1])
+        self.assertIn("未识别出原本是第几组", game.logs[-1][1])
 
     def test_a_stop_presses_nothing(self):
         game, keeper = _keeper(1)

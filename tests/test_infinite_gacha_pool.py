@@ -25,8 +25,30 @@ from tests.test_infinite_gacha import (
 )
 
 # Cards of the fixture pages, left to right (each read against every costume).
-MAMONIR_CARDS = ["Mamonir_2", "Cynthia_1", "Lucrezia_1", "Ingrid_1", "Jayden_2", "Wiggle_1", "Rigenette_1", "Lydia_1", "Wiggle_2", "Julie_1"]
-MARIA_CARDS = ["Luvencia_1", "Wiggle_1", "Maria_1", "Remnunt_1", "Maria_1", "Elpis_1", "Cynthia_1", "Arines_1", "Rigenette_1", "Wiggle_1"]
+MAMONIR_CARDS = [
+    "Mamonir_2",
+    "Cynthia_1",
+    "Lucrezia_1",
+    "Ingrid_1",
+    "Jayden_2",
+    "Wiggle_1",
+    "Rigenette_1",
+    "Lydia_1",
+    "Wiggle_2",
+    "Julie_1",
+]
+MARIA_CARDS = [
+    "Luvencia_1",
+    "Wiggle_1",
+    "Maria_1",
+    "Remnunt_1",
+    "Maria_1",
+    "Elpis_1",
+    "Cynthia_1",
+    "Arines_1",
+    "Rigenette_1",
+    "Wiggle_1",
+]
 
 
 def judge(name, goal, every=gacha.every_costume):
@@ -43,7 +65,9 @@ class PoolGoalTest(unittest.TestCase):
         self.assertEqual({0, 8}, {f.card for f in verdict.pool_found if f.sure})
 
     def test_too_few_cards_draw_on(self):
-        verdict = judge(MAMONIR, gacha.Goal(pool=("Mamonir_2", "Wiggle_2", "Justia_1", "Maria_1"), pool_min=3))
+        verdict = judge(
+            MAMONIR, gacha.Goal(pool=("Mamonir_2", "Wiggle_2", "Justia_1", "Maria_1"), pool_min=3)
+        )
         self.assertFalse(verdict.met)
         self.assertFalse(verdict.maybe)
 
@@ -71,7 +95,9 @@ class PoolGoalTest(unittest.TestCase):
 
     def test_other_costume_of_the_same_character_is_not_counted(self):
         # 米凯拉 card 7 wears another costume than these two; 提尔 card 6 too.
-        verdict = judge(MICHAELA, gacha.Goal(pool=("Michaela_1", "Michaela_2", "Tyr_1"), pool_min=1))
+        verdict = judge(
+            MICHAELA, gacha.Goal(pool=("Michaela_1", "Michaela_2", "Tyr_1"), pool_min=1)
+        )
         self.assertFalse(verdict.met)
         self.assertFalse(verdict.maybe)
 
@@ -85,7 +111,9 @@ class PoolGoalTest(unittest.TestCase):
         # Leo 2026-12-06 「好可以」: a 5★ wanted costume is not scored on the
         # nine 3★/4★ cards of this page (one 5★ card).
         with mock.patch.object(gacha, "score", wraps=gacha.score) as score:
-            verdict = judge(MAMONIR, gacha.Goal(("Lathel_1",), 0), every=lambda: self.fail("strict check ran"))
+            verdict = judge(
+                MAMONIR, gacha.Goal(("Lathel_1",), 0), every=lambda: self.fail("strict check ran")
+            )
         self.assertFalse(verdict.met)
         self.assertEqual(1, score.call_count)
 
@@ -103,7 +131,11 @@ class PoolSpeedTest(unittest.TestCase):
         stars = gacha._stars_by_costume()
         pool = tuple(c for c in gacha.every_costume() if stars[c] == 5 and c != "Mamonir_2")[:30]
         with mock.patch.object(gacha, "score", wraps=gacha.score) as score:
-            verdict = judge(MAMONIR, gacha.Goal(pool=pool, pool_min=1), every=lambda: self.fail("strict check ran"))
+            verdict = judge(
+                MAMONIR,
+                gacha.Goal(pool=pool, pool_min=1),
+                every=lambda: self.fail("strict check ran"),
+            )
         self.assertFalse(verdict.met)
         self.assertEqual(len(pool), score.call_count)
 
@@ -119,20 +151,33 @@ class PoolSpeedTest(unittest.TestCase):
         with mock.patch.object(gacha, "score", counted):
             verdict = judge(MARIA, gacha.Goal(pool=pool, pool_min=2))
         self.assertTrue(verdict.met)
-        self.assertEqual(2, sum(1 for f in verdict.pool_found if f.runner_up))  # two cards checked strictly
+        self.assertEqual(
+            2, sum(1 for f in verdict.pool_found if f.runner_up)
+        )  # two cards checked strictly
 
     def test_every_fixture_card_is_a_costume_of_its_own_stars(self):
         # The star filter is safe: on all 80 cards the costume that matches
         # best among ALL costumes has the card's star count.
         every = gacha.every_costume()
         stars = gacha._stars_by_costume()
-        for name in (MAMONIR, MARIA, LIVE_A, LIVE_STALL, SHINE_LEVIA, SHINE_KRY, MICHAELA, ANASTASIA):
+        for name in (
+            MAMONIR,
+            MARIA,
+            LIVE_A,
+            LIVE_STALL,
+            SHINE_LEVIA,
+            SHINE_KRY,
+            MICHAELA,
+            ANASTASIA,
+        ):
             image = frame(name)
             page = gacha.read_page(image)
             arts = gacha.card_faces([gacha.work_image(image)], page)
             for index, card in enumerate(page.cards):
                 best = max(every, key=lambda c: gacha.score(arts[index], c))
-                self.assertTrue(gacha.card_can_be(card, best), (name, index, best, stars[best], card.stars))
+                self.assertTrue(
+                    gacha.card_can_be(card, best), (name, index, best, stars[best], card.stars)
+                )
 
 
 class PoolVerdictTest(unittest.TestCase):
@@ -153,7 +198,10 @@ class PoolVerdictTest(unittest.TestCase):
     def test_wanted_far_is_never_maybe(self):
         goal = gacha.Goal(("W_1",), 0, ("A_1",), 1)
         verdict = gacha.verdict_of(
-            [gacha.Found("W_1", -1, 0.1, False)], 0, goal, [gacha.Found("A_1", 2, 0.55, False, maybe=True)]
+            [gacha.Found("W_1", -1, 0.1, False)],
+            0,
+            goal,
+            [gacha.Found("A_1", 2, 0.55, False, maybe=True)],
         )
         self.assertFalse(verdict.maybe)
 
@@ -170,7 +218,9 @@ class PoolSettingsTest(unittest.TestCase):
     def test_range_has_no_five_cap(self):
         many = [f"C_{n}" for n in range(40)]
         self.assertEqual(tuple(many), task_file.pool_costumes(many))
-        self.assertEqual(("Mamonir_2",), task_file.pool_costumes(["SacredJustia_2", "Mamonir_2", "Mamonir_2"]))
+        self.assertEqual(
+            ("Mamonir_2",), task_file.pool_costumes(["SacredJustia_2", "Mamonir_2", "Mamonir_2"])
+        )
         self.assertEqual(10, task_file.pool_min(99))
         self.assertEqual(0, task_file.pool_min(None))
         self.assertEqual(5, len(task_file.wanted_costumes(many)))  # the 「全部都要有」 five stay
@@ -222,7 +272,9 @@ class PoolDrawLoopTest(unittest.TestCase):
         self.assertEqual([], game.clicks)
 
     def test_close_range_card_is_opened_and_read(self):
-        maybe = gacha.Verdict(False, True, 4, (), (gacha.Found("Anastasia_2", 0, 0.55, False, maybe=True),))
+        maybe = gacha.Verdict(
+            False, True, 4, (), (gacha.Found("Anastasia_2", 0, 0.55, False, maybe=True),)
+        )
         not_it = gacha.Verdict(False, False, 1)
         game = DetailGame()
         task = pool_task(game, ["Anastasia_2"], 1, draws=1)
@@ -240,7 +292,9 @@ class PoolDrawLoopTest(unittest.TestCase):
         )
 
     def test_close_range_card_naming_another_range_costume_counts(self):
-        maybe = gacha.Verdict(False, True, 4, (), (gacha.Found("Gray_3", 0, 0.55, False, maybe=True),))
+        maybe = gacha.Verdict(
+            False, True, 4, (), (gacha.Found("Gray_3", 0, 0.55, False, maybe=True),)
+        )
         not_it = gacha.Verdict(False, False, 1)
         for pool, stops in ((["Gray_3", "Anastasia_2"], True), (["Gray_3", "Maria_1"], False)):
             game = DetailGame()

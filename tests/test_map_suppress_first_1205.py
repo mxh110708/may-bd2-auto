@@ -21,6 +21,10 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+from src.tasks.map_trade.card_status import (
+    CollectionCardSelectionOutcome,
+    CollectionCardSelectionResult,
+)
 from src.tasks.map_trade.collector import Collector
 from src.tasks.map_trade.collector_constants import (
     ABSORB_FULL_ACTIONS,
@@ -31,10 +35,6 @@ from src.tasks.map_trade.collector_constants import (
 )
 from src.tasks.map_trade.collector_skills import SkillExecutionMixin
 from src.tasks.map_trade.models import CollectionMapRole, NavigationResult, ScreenState
-from src.tasks.map_trade.card_status import (
-    CollectionCardSelectionOutcome,
-    CollectionCardSelectionResult,
-)
 from src.tasks.map_trade.progress import UTC_PLUS_8, ProgressStore
 from tests.test_map_count_never_blocks import CARD
 from tests.test_map_skill_in_other_group import (

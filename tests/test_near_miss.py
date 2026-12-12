@@ -19,8 +19,12 @@ class NearMissTest(unittest.TestCase):
 
     def test_logged_once_per_missing_word_even_as_numbers_change(self):
         words = ["在战场中查看", "探索", "世界地图"]
-        near_miss.note(self.lines.append, "箱庭大地图底部控件", words, "剩下5日 在场域中查看 世界地图", 1, 2)
-        near_miss.note(self.lines.append, "箱庭大地图底部控件", words, "剩下4日 在场域中查看 世界地图", 1, 2)
+        near_miss.note(
+            self.lines.append, "箱庭大地图底部控件", words, "剩下5日 在场域中查看 世界地图", 1, 2
+        )
+        near_miss.note(
+            self.lines.append, "箱庭大地图底部控件", words, "剩下4日 在场域中查看 世界地图", 1, 2
+        )
         self.assertEqual(1, len(self.lines))
 
     def test_nothing_or_far_off_or_enough_is_not_logged(self):

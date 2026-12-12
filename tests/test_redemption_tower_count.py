@@ -187,9 +187,13 @@ class RedemptionTowerCountTests(unittest.TestCase):
         self.task.done_already.assert_called_once()
 
     def test_manual_count_can_exceed_ten_and_explicit_free_mode_takes_precedence(self):
-        self.assertTrue(self.battle([15, 14, 13], mode=QUICK_BATTLE_MANUAL, manual=13, free=7, paid=True))
+        self.assertTrue(
+            self.battle([15, 14, 13], mode=QUICK_BATTLE_MANUAL, manual=13, free=7, paid=True)
+        )
         self.assert_sweep("已扫荡救赎之塔LV10 13场", minus_clicks=2)
-        self.assertTrue(self.battle([9, 8, 7], mode=QUICK_BATTLE_COUNT_MAX, configured="5", free=7, paid=True))
+        self.assertTrue(
+            self.battle([9, 8, 7], mode=QUICK_BATTLE_COUNT_MAX, configured="5", free=7, paid=True)
+        )
         self.assert_sweep("已扫荡救赎之塔LV10 7场", minus_clicks=2)
 
     def test_zero_or_unread_free_keys_stops_before_level_pick_in_free_only_modes(self):
@@ -214,7 +218,9 @@ class RedemptionTowerCountTests(unittest.TestCase):
                         )
 
     def test_manual_free_only_uses_all_free_sweeps_after_reserving_a_key(self):
-        self.assertTrue(self.battle([5, 4, 3, 2], top=False, free=3, mode=QUICK_BATTLE_MANUAL, manual=4))
+        self.assertTrue(
+            self.battle([5, 4, 3, 2], top=False, free=3, mode=QUICK_BATTLE_MANUAL, manual=4)
+        )
         self.assert_sweep("已扫荡救赎之塔LV7 2场", minus_clicks=3)
         self.task.log_info.assert_any_call(
             "救赎之塔：设定 4 场，当前免费钥匙（未开启使用付费钥匙）可用于扫荡 2 场，已执行 2 场。"
@@ -231,10 +237,13 @@ class RedemptionTowerCountTests(unittest.TestCase):
                     mode=QUICK_BATTLE_MANUAL, manual=manual, free=0, paid=True, top=top,
                 ))
                 level = 10 if top else 7
-                self.assert_sweep(f"已扫荡救赎之塔LV{level} {expected}场", minus_clicks=maximum - expected)
+                self.assert_sweep(
+                    f"已扫荡救赎之塔LV{level} {expected}场", minus_clicks=maximum - expected
+                )
                 if expected < manual:
                     self.task.log_info.assert_any_call(
-                        f"救赎之塔：设定 {manual} 场，当前免费和付费钥匙可用于扫荡 {expected} 场，已执行 {expected} 场。"
+                        f"救赎之塔：设定 {manual} 场，当前免费和付费钥匙可用于扫荡 "
+                        f"{expected} 场，已执行 {expected} 场。"
                     )
 
     def test_zero_free_with_paid_enabled_skips_if_dialog_never_opens_or_max_is_zero(self):

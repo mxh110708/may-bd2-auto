@@ -115,7 +115,12 @@ class PageReadTest(unittest.TestCase):
     def test_menu_and_max_points_land_on_the_live_buttons(self):
         titles = sqh.hunt_row_titles(read(BEFORE_CN))
         # ☰ at y 177 / 297 / 417 / 537, MAX at 178 / 298 / 418 / 538 (live 4K).
-        for label, menu_y in (("狩猎场", 177), ("哥布林遗迹", 297), ("史莱姆王国", 417), ("圣石洞穴", 537)):
+        for label, menu_y in (
+            ("狩猎场", 177),
+            ("哥布林遗迹", 297),
+            ("史莱姆王国", 417),
+            ("圣石洞穴", 537),
+        ):
             self.assertLessEqual(abs(titles[label] + sqh.MENU_BELOW_TITLE - menu_y), 3, label)
             self.assertLessEqual(abs(titles[label] + sqh.MAX_BELOW_TITLE - menu_y - 1), 3, label)
 
@@ -231,7 +236,9 @@ class SettingsWindowTest(unittest.TestCase):
         image = frame("settle_1203_cn_menu_hunt")
         stages = sqh.stage_rows(read(STAGES_CN))
         self.assertEqual([locked for _y, locked in stages], [False, False, True, False])
-        self.assertEqual([sqh.radio_chosen(image, y) for y, _ in stages], [False, False, False, True])
+        self.assertEqual(
+            [sqh.radio_chosen(image, y) for y, _ in stages], [False, False, False, True]
+        )
 
     def test_no_cave_chosen_after_scrolling(self):
         image = frame("settle_1203_cn_menu_crystal_end")
@@ -316,7 +323,9 @@ class FakeFlow(sqh.SettleQuickHuntMixin):
 
 class PageFlowTest(unittest.TestCase):
     def test_both_doubled_default_rice_to_gold_and_torches_to_crystal(self):
-        flow = FakeFlow({}, {"哥布林遗迹": True, "史莱姆王国": True}, {"哥布林遗迹": 18, "圣石洞穴": 6})
+        flow = FakeFlow(
+            {}, {"哥布林遗迹": True, "史莱姆王国": True}, {"哥布林遗迹": 18, "圣石洞穴": 6}
+        )
         self.assertTrue(flow._settle_quick_hunt_on_page())
         self.assertEqual(
             flow.calls,
@@ -347,7 +356,9 @@ class PageFlowTest(unittest.TestCase):
     def test_no_pill_read_spends_torches_only_and_reports(self):
         flow = FakeFlow({}, {}, {"圣石洞穴": 6})
         self.assertFalse(flow._settle_quick_hunt_on_page())
-        self.assertEqual([c for c in flow.calls if c[0] == "setup"], [("setup", "圣石洞穴", "极难")])
+        self.assertEqual(
+            [c for c in flow.calls if c[0] == "setup"], [("setup", "圣石洞穴", "极难")]
+        )
         self.assertIn(("one_click", ("圣石洞穴",)), flow.calls)
 
     def test_no_hunt_row_still_one_click(self):
@@ -364,7 +375,9 @@ class PageFlowTest(unittest.TestCase):
         boxes = read(NEW_ACCOUNT_TW, traditional=True)
         titles = sqh.hunt_row_titles(boxes)
         self.assertEqual({"哥布林遗迹", "史莱姆王国"}, sqh.hunt_rows_locked(boxes, titles))
-        self.assertEqual(["狩猎场"], sqh.usable_hunt_rows(titles, sqh.hunt_rows_locked(boxes, titles)))
+        self.assertEqual(
+            ["狩猎场"], sqh.usable_hunt_rows(titles, sqh.hunt_rows_locked(boxes, titles))
+        )
         flow = FakeFlow({}, {}, {"狩猎场": 18}, titles=titles)
         flow._hunt_boxes = boxes
         self.assertTrue(flow._settle_quick_hunt_on_page())
@@ -381,7 +394,9 @@ class PageFlowTest(unittest.TestCase):
         boxes = read(rows, traditional=False)
         titles = sqh.hunt_row_titles(boxes)
         self.assertEqual({"哥布林遗迹", "史莱姆王国"}, sqh.hunt_rows_locked(boxes, titles))
-        self.assertEqual(["狩猎场"], sqh.usable_hunt_rows(titles, sqh.hunt_rows_locked(boxes, titles)))
+        self.assertEqual(
+            ["狩猎场"], sqh.usable_hunt_rows(titles, sqh.hunt_rows_locked(boxes, titles))
+        )
 
     def test_locked_target_row_falls_back_to_hunting_ground(self):
         titles = sqh.hunt_row_titles(read(BEFORE_CN))
@@ -589,7 +604,11 @@ PAGE_ONLY_CN = [
 
 def inside(boxes, roi):
     x0, y0, w, h = roi
-    return [b for b in boxes if x0 <= b.x and b.x + b.width <= x0 + w and y0 <= b.y and b.y + b.height <= y0 + h]
+    return [
+        b
+        for b in boxes
+        if x0 <= b.x and b.x + b.width <= x0 + w and y0 <= b.y and b.y + b.height <= y0 + h
+    ]
 
 
 class WindowHeightTest(unittest.TestCase):
@@ -610,7 +629,9 @@ class WindowHeightTest(unittest.TestCase):
 
     def test_short_window_title_tabs_and_buttons(self):
         image = frame("settle_1203_cn_menu_goblin_player")
-        title = sqh.settings_title(inside(read(GOBLIN_WINDOW_CN), sqh.SETTINGS_TITLE_ROI), sqh.GOBLIN.titles)
+        title = sqh.settings_title(
+            inside(read(GOBLIN_WINDOW_CN), sqh.SETTINGS_TITLE_ROI), sqh.GOBLIN.titles
+        )
         self.assertIsNotNone(title)
         window = sqh.settings_window(image, sqh.box_centre_y(title))
         self.assertAlmostEqual(533, window.tab_y, delta=6)  # tabs drawn 512-555
@@ -664,10 +685,16 @@ class WindowWithoutTitleTest(unittest.TestCase):
                 self.assertAlmostEqual(edges[1], window.bottom, delta=3)
 
     def test_not_on_the_page_or_without_tabs(self):
-        self.assertIsNone(sqh.settings_window_by_tabs(frame("settle_1203_cn_before"), read(PAGE_ONLY_CN)))
-        self.assertIsNone(sqh.settings_window_by_tabs(frame("settle_1203_cn_after"), read(AFTER_CN)))
+        self.assertIsNone(
+            sqh.settings_window_by_tabs(frame("settle_1203_cn_before"), read(PAGE_ONLY_CN))
+        )
+        self.assertIsNone(
+            sqh.settings_window_by_tabs(frame("settle_1203_cn_after"), read(AFTER_CN))
+        )
         # Edges alone (no tab words read) are not enough.
-        self.assertIsNone(sqh.settings_window_by_tabs(frame("settle_1203_cn_menu_hunt"), read(PAGE_ONLY_CN)))
+        self.assertIsNone(
+            sqh.settings_window_by_tabs(frame("settle_1203_cn_menu_hunt"), read(PAGE_ONLY_CN))
+        )
         self.assertIsNone(sqh.settings_window_by_tabs(None, read(HUNT_WINDOW_CN)))
 
     def test_setup_goes_on_when_the_title_is_not_read(self):
@@ -700,7 +727,9 @@ class WindowFlow(sqh.SettleQuickHuntMixin):
         self.clicks.append((x, y))
         if not self.open and abs(x - sqh.MENU_X) < 30:
             self.open = True
-        elif self.open and abs(x - 1071) < 40 and self._confirm_rows[0] <= y <= self._confirm_rows[1]:
+        elif (
+            self.open and abs(x - 1071) < 40 and self._confirm_rows[0] <= y <= self._confirm_rows[1]
+        ):
             self.open = False
 
     def press_and_confirm(self, _label, press, confirmed, still_before=None, timeout=0.0, **_kw):

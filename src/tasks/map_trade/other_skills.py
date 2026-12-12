@@ -21,13 +21,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.utils import image_io
-from src.utils.image_utils import template_match_response
 from src.tasks.map_trade.action_icons import (
     ACTION_SLOT_CENTERS_REFERENCE,
     SKILL_REFERENCE_HEIGHT,
     SKILL_REFERENCE_WIDTH,
 )
+from src.utils import image_io
+from src.utils.image_utils import template_match_response
 
 OTHER_SKILLS = {
     "swift": "迅速",

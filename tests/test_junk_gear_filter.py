@@ -482,9 +482,9 @@ class RunFlowTest(unittest.TestCase):
         task.sets = []
         task._set_bag_filter = lambda wanted: task.sets.append(dict(wanted)) or True
         task.judged = []
-        task._classify_cells = lambda cells, _stars, _frame, grade="R", fresh=False: task.judged.append(
-            (grade, list(cells))
-        ) or list(cells)
+        task._classify_cells = lambda cells, _stars, _frame, grade="R", fresh=False: (
+            task.judged.append((grade, list(cells))) or list(cells)
+        )
         task._enhance_and_dismantle = lambda cells, _frame: True
         self.shown = iter(shown)
         patcher = mock.patch(
@@ -608,9 +608,9 @@ class FallbackTest(unittest.TestCase):
         task._set_bag_filter = lambda wanted: task.sets.append(dict(wanted)) or False
         task._still_grid_frame = lambda: np.zeros((1080, 1920, 3), np.uint8)
         task.judged = []
-        task._classify_cells = lambda cells, _stars, _frame, grade="R", fresh=False: task.judged.append(
-            (grade, list(cells))
-        ) or []
+        task._classify_cells = lambda cells, _stars, _frame, grade="R", fresh=False: (
+            task.judged.append((grade, list(cells))) or []
+        )
         task._dismantle_crafted_n = lambda: True
         task._leave_to_home = lambda *a: True
         task._claim_fail = lambda _stage: False

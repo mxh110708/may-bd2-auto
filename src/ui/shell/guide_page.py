@@ -237,7 +237,11 @@ class Slides(QWidget):
             return 0
         heights = []
         for card in self.cards:
-            h = card.heightForWidth(width) if card.hasHeightForWidth() else card.minimumSizeHint().height()
+            h = (
+                card.heightForWidth(width)
+                if card.hasHeightForWidth()
+                else card.minimumSizeHint().height()
+            )
             heights.append(max(h, card.minimumSizeHint().height()))
         return max(heights)
 
@@ -401,7 +405,9 @@ class GuidePage(Page):
     # ---------------------------------------------------------- 1 开始跑
 
     def _build_start(self) -> None:
-        column = self._category("start", "play", "快速上手", "支持以下两种运行方式，均可在「首页」直接启动")
+        column = self._category(
+            "start", "play", "快速上手", "支持以下两种运行方式，均可在「首页」直接启动"
+        )
         row = hbox(None, (0, 0, 0, 0), 12)
         for title, tag, lines in (
             (
@@ -437,7 +443,11 @@ class GuidePage(Page):
         column.addWidget(Separator())
         texts = vbox(None, (0, 0, 0, 0), 2)
         texts.addWidget(Text("配置常用任务", "h2"))
-        texts.addWidget(Text("任务开关、执行次数、跑商料理与跑图路线均可在以下页面调整", "guide_note", wrap=True))
+        texts.addWidget(
+            Text(
+                "任务开关、执行次数、跑商料理与跑图路线均可在以下页面调整", "guide_note", wrap=True
+            )
+        )
         column.addLayout(texts)
         buttons = hbox(None, (0, 0, 0, 0), 8)
         for key, label in (

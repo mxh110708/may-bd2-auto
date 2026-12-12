@@ -169,7 +169,11 @@ def server_error(boxes) -> ServerError | None:
     named = _named(boxes)
     # 确认: a 繁中 game read without the tool's 繁→简 step.
     confirm = _exact(named, CONFIRM_TEXT) or _exact(named, "确认")
-    if confirm is None or _exact(named, CANCEL_TEXT) is not None or _exact(named, "取消") is not None:
+    if (
+        confirm is None
+        or _exact(named, CANCEL_TEXT) is not None
+        or _exact(named, "取消") is not None
+    ):
         return None
     text = "".join(name for name, _box in named)
     if any(word in text for word in SERVER_ERROR_BLOCKING_WORDS):
@@ -192,7 +196,9 @@ def server_error_note(error: ServerError) -> str:
     if error.season_over:
         return "镜中之战赛季结算中，无法进行镜中之战"
     if error.disconnected:
-        return f"和游戏服务器的连接断了（{error.code}），游戏要重新登录，同一个账号在别处登录也会这样"
+        return (
+            f"和游戏服务器的连接断了（{error.code}），游戏要重新登录，同一个账号在别处登录也会这样"
+        )
     return f"游戏提示「{error.message}」（error:{error.code}）"
 
 
@@ -296,13 +302,16 @@ REPEAT_RESULT_TAP_X_SHARE = 0.2
 
 def repeat_result_spot(boxes):
     """The backdrop left of the 「重复战斗结果」 popup, or None when it is not up."""
-    if not pvp_repeat.result_popup_shown(boxes):  # 有备案：标题或两行结果字任一读到都算（result_popup_read）
+    if not pvp_repeat.result_popup_shown(  # 有备案：标题和两行结果文字可分别确认
+        boxes
+    ):
         return None
     # Only the popup's own lines: the rest of 主页 reads through its backdrop.
     placed = [
         box
         for box in boxes or ()
-        if getattr(box, "x", None) is not None and pvp_repeat.result_popup_line(getattr(box, "name", ""))
+        if getattr(box, "x", None) is not None
+        and pvp_repeat.result_popup_line(getattr(box, "name", ""))
     ]
     if not placed:
         return None
@@ -311,7 +320,8 @@ def repeat_result_spot(boxes):
     if x <= 0:
         return None
     middles = [
-        float(getattr(box, "y", 0) or 0) + float(getattr(box, "height", 0) or 0) / 2 for box in placed
+        float(getattr(box, "y", 0) or 0) + float(getattr(box, "height", 0) or 0) / 2
+        for box in placed
     ]
     return _Spot(REPEAT_RESULT_LABEL, x, sum(middles) / len(middles))
 

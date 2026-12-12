@@ -136,7 +136,7 @@ class Chapter18MovesTest(unittest.TestCase):
         result = navigator.prepare_collection_main_area(CARD.card_id, via_hunting_ground=True)
 
         self.assertFalse(result.success)
-        self.assertIn("之前经≡选单的艾琳没传出去：≡菜单里没读到艾琳，读到：旅馆", result.message)
+        self.assertIn("之前经≡菜单的艾琳没传出去：≡菜单里没读到艾琳，读到：旅馆", result.message)
 
     def test_covered_sanctum_label_uses_its_known_place(self):
         # The 4K clone clicked (525, 296) on the 1080p area map (10-10).

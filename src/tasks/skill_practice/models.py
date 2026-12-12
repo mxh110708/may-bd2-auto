@@ -157,7 +157,9 @@ class PracticeProgress:
 
     def round_text(self, key: str) -> str:
         current = self.done[key] + 1
-        return f"第 {current} 次" if self.mode == MAX_LEVEL_MODE else f"{current}/{self.targets[key]}"
+        return (
+            f"第 {current} 次" if self.mode == MAX_LEVEL_MODE else f"{current}/{self.targets[key]}"
+        )
 
     def record_cast(self, key: str) -> None:
         self.done[key] += 1

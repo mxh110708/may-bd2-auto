@@ -60,7 +60,9 @@ def _run(frames, mode=MapPageMode.DIRECT_TELEPORT):
     navigator._click_teleport_map_destination = lambda teleport, shape, **_k: (
         clicks.append(teleport) or True
     )
-    navigator._wait_for_story_sandbox = lambda _n: NavigationResult(True, ScreenState.SANDBOX, "到了")
+    navigator._wait_for_story_sandbox = lambda _n: NavigationResult(
+        True, ScreenState.SANDBOX, "到了"
+    )
     navigator._teleport_loading_seen = True
     navigator._close_confirmed_map_page = lambda modes, **_k: NavigationResult(
         True, ScreenState.SANDBOX, "关了"
@@ -120,7 +122,9 @@ class TeleportCircleRecheckTest(unittest.TestCase):
         captured = []
         navigator.vision.capture = lambda: captured.append(1) or page
         navigator._click_teleport_map_destination = lambda *_a, **_k: True
-        navigator._wait_for_story_sandbox = lambda _n: NavigationResult(True, ScreenState.SANDBOX, "到了")
+        navigator._wait_for_story_sandbox = lambda _n: NavigationResult(
+            True, ScreenState.SANDBOX, "到了"
+        )
         navigator._teleport_loading_seen = True
         context = _context(target, MapPageMode.DIRECT_TELEPORT, page)
         from dataclasses import replace

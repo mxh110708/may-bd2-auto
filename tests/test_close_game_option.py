@@ -161,9 +161,13 @@ class CloseGameTest(unittest.TestCase):
         game = mock.Mock(pid=42)
         with (
             mock.patch.object(game_process, "_game_processes", return_value=[game]),
-            mock.patch.object(game_sound, "before_close", lambda pids: order.append(("sound", pids))),
             mock.patch.object(
-                game_process, "_press_alt_f4", side_effect=lambda pids: order.append(("alt+f4", pids)) or 1
+                game_sound, "before_close", lambda pids: order.append(("sound", pids))
+            ),
+            mock.patch.object(
+                game_process,
+                "_press_alt_f4",
+                side_effect=lambda pids: order.append(("alt+f4", pids)) or 1,
             ),
             mock.patch.object(psutil, "wait_procs", return_value=([game], [])),
         ):

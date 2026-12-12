@@ -141,7 +141,9 @@ class FloatingFitTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             for found in re.finditer(r"class (\w+)\(QDialog\)", text):
                 body = text[found.end():]
-                self.assertNotIn("Panel(self)", body.split("\nclass ")[0], f"{path.name} {found[1]}")
+                self.assertNotIn(
+                    "Panel(self)", body.split("\nclass ")[0], f"{path.name} {found[1]}"
+                )
 
 
 if __name__ == "__main__":

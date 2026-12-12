@@ -238,7 +238,9 @@ class NGearCraftMixin:
             self._cancel_settings()
             return False
         self.info_set("当前阶段", "制作、强化并自动分解")
-        self._click_reference_box(start, after_sleep=2.5)  # 不用确认：开始制作会花素材、分解，不重按
+        self._click_reference_box(
+            start, after_sleep=2.5
+        )  # 不用确认：开始制作会花素材、分解，不重按
         return self._settle_result(count)
 
     def _cancel_settings(self) -> bool:
@@ -286,7 +288,9 @@ class NGearCraftMixin:
                 confirm = self._box_with(boxes, ("确认",))
                 if confirm is not None:
                     unread_confirm = 0
-                    self._click_reference_box(confirm, after_sleep=1.5)  # 不用确认：循环里结果还在就再按确认
+                    self._click_reference_box(
+                        confirm, after_sleep=1.5
+                    )  # 不用确认：循环里结果还在就再按确认
                 else:
                     # The fixed point only after the result showed twice
                     # without a readable 确认 (not a frame mid-transition).

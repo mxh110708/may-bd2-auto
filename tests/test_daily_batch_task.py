@@ -750,7 +750,9 @@ class DailyBatchTaskTest(unittest.TestCase):
         task.log_info = lambda message, notify=False: None
 
         self.assertTrue(DailyBatchTask.run(task))
-        self.assertEqual({"周常项": "跑图期间已完成本周全部偷窃，跳过本次执行"}, task._week_done_already)
+        self.assertEqual(
+            {"周常项": "跑图期间已完成本周全部偷窃，跳过本次执行"}, task._week_done_already
+        )
         self.assertEqual("周常项、日常项", task.info.get("跳过"))
 
     def test_incomplete_mode_skips_children_completed_today_without_mutating_config(self):
@@ -1857,7 +1859,7 @@ class CrashRestartTest(unittest.TestCase):
             mock.patch.object(clone_flow, "end_idle_clone", return_value=True),
             mock.patch.object(actions, "bring_game_to_front"),
         ):
-            self.assertTrue(actions.start(task, None, run_mode))
+            self.assertTrue(actions.start(task, None, run_mode, here=True))
 
     def _stop_during_login_wait(self, task, login):
         from src.ui.shell import actions, data

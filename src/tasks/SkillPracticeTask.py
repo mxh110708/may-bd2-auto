@@ -81,7 +81,10 @@ class SkillPracticeTask(MapAutomationTaskBase):
         descriptions: dict[str, str] = {
             SKILL_INTERVAL_KEY: "连续施放不同野外天赋技能之间的等待间隔（0.5–2.0 秒）。",
             "加载页面等待秒数": "切图或进入安全区时画面停滞超过该时长即判定失败。",
-            AUTO_USE_BOOK_KEY: "天赋经验满时自动消耗背包内已有天赋书升星继续练习；书不足或出现购买/钻石提示立即取消，绝不自动购买。",
+            AUTO_USE_BOOK_KEY: (
+                "天赋经验满时自动消耗背包内已有天赋书升星继续练习；"
+                "书不足或出现购买/钻石提示立即取消，绝不自动购买。"
+            ),
             PRACTICE_MODE_KEY: "满级目标仅需勾选技能；自定义次数按各技能的设定次数练习。",
         }
         types: dict[str, dict] = {
@@ -116,7 +119,7 @@ class SkillPracticeTask(MapAutomationTaskBase):
         self.info_set("当前阶段", "切换到游戏窗口")
         bring_game_to_front()
         if callable(is_foreground):
-            deadline = time.monotonic() + 0.25
+            deadline = time.monotonic() + 0.25  # 自己等：等待前台窗口切换
             while not is_foreground():
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:

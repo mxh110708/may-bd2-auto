@@ -119,13 +119,17 @@ class _Launch(QObject):
         if not self.told_slow and now - (self.tool_since or now) > TOOL_OPEN_SECONDS:
             # A notice only: the job keeps waiting for a slow tool.
             self.told_slow = True
-            logger.warning(f"clone: the tool in the clone is not up after {TOOL_OPEN_SECONDS} s, still waiting")
+            logger.warning(
+                f"clone: the tool in the clone is not up after {TOOL_OPEN_SECONDS} s, still waiting"
+            )
             message(self.window, tool_slow_text())
         if now - self.started_at <= WAIT_SECONDS:
             return
         # The job's own limit (take_job drops it after WAIT_SECONDS): now it is over.
         self.timer.stop()
-        logger.warning(f"clone: the tool in the clone never came up, job dropped after {WAIT_SECONDS} s")
+        logger.warning(
+            f"clone: the tool in the clone never came up, job dropped after {WAIT_SECONDS} s"
+        )
         clone_desktop.clear_job()
         why = tool_not_up_text()
         message(self.window, why, error=True)
@@ -144,7 +148,8 @@ class _Launch(QObject):
 def tool_slow_text() -> str:
     """The tool in the clone is slow to come up: the job still waits for it."""
     return tf(
-        "桌面分身内的程序 {seconds} 秒仍未启动，将继续等待。若长时间未打开，请在分身窗口中手动启动 May BD2 Auto；如仍失败请提供 {folder} 目录下的 viewer.log",
+        "桌面分身内的程序 {seconds} 秒仍未启动，将继续等待。若长时间未打开，"
+        "请在分身窗口中手动启动 May BD2 Auto；如仍失败请提供 {folder} 目录下的 viewer.log",
         seconds=str(TOOL_OPEN_SECONDS),
         folder=str(clone_desktop.DATA_DIR),
     )
@@ -153,7 +158,8 @@ def tool_slow_text() -> str:
 def tool_not_up_text() -> str:
     """The tool in the clone never came up while the job could wait."""
     return tf(
-        "桌面分身内的程序始终未能启动，本次任务未开始运行。请在分身窗口中手动启动 May BD2 Auto 后重试；如仍失败请提供 {folder} 目录下的 viewer.log",
+        "桌面分身内的程序始终未能启动，本次任务未开始运行。请在分身窗口中手动启动 "
+        "May BD2 Auto 后重试；如仍失败请提供 {folder} 目录下的 viewer.log",
         folder=str(clone_desktop.DATA_DIR),
     )
 
@@ -165,7 +171,8 @@ def launch_failure_text(result: str) -> str:
         # Windows' own text for 516 talks about remote access and a PC that is
         # off, which told the player nothing (B站 report 2026-10-14).
         return tf(
-            "无法连接桌面分身（Windows 错误码 {code}），并非密码问题。请依次尝试：重启程序再试 → 重启电脑再试 → 如仍失败请提供 {folder} 目录下的 viewer.log",
+            "无法连接桌面分身（Windows 错误码 {code}），并非密码问题。请依次尝试："
+            "重启程序再试 → 重启电脑再试 → 如仍失败请提供 {folder} 目录下的 viewer.log",
             code=str(code),
             folder=str(clone_desktop.DATA_DIR),
         )
@@ -209,7 +216,9 @@ def ready_to_go() -> bool:
     )
 
 
-def ask_and_start(window, task, run_mode: str | None = None, stages: list[int] | None = None) -> bool:
+def ask_and_start(
+    window, task, run_mode: str | None = None, stages: list[int] | None = None
+) -> bool:
     """Leo (2026-10-03, 10:37): remind first, then 前往 goes into the clone.
     ``stages``: 塔洛斯's ticked stages, kept when a fix here opens the clone."""
     from qfluentwidgets import MessageBox
@@ -366,7 +375,11 @@ def auto_start(window, task, run_mode: str | None, scheduled: dict | None = None
 
 
 def hand_to_clone(
-    window, task, run_mode: str | None = None, auto: dict | None = None, stages: list[int] | None = None
+    window,
+    task,
+    run_mode: str | None = None,
+    auto: dict | None = None,
+    stages: list[int] | None = None,
 ) -> bool:
     """Outside: the tool is open in the clone and free, so it runs ``task``.
 
@@ -496,7 +509,11 @@ def _end_outdated_clone(window) -> bool:
 
 
 def open_clone(
-    window, task=None, run_mode: str | None = None, auto: dict | None = None, stages: list[int] | None = None
+    window,
+    task=None,
+    run_mode: str | None = None,
+    auto: dict | None = None,
+    stages: list[int] | None = None,
 ) -> bool:
     """Open the clone and start the tool in it; with ``task``, it runs that task.
 
@@ -537,7 +554,8 @@ def open_clone(
             message(
                 window,
                 tf(
-                    "分身程序启动失败，可能被杀毒软件拦截：请将 {folder} 加入信任区后，前往「桌面分身」页点击「首次配置」",
+                    "分身程序启动失败，可能被杀毒软件拦截：请将 {folder} "
+                    "加入信任区后，前往「桌面分身」页点击「首次配置」",
                     folder=str(clone_desktop.DATA_DIR),
                 ),
                 error=True,
@@ -903,7 +921,9 @@ def _open_game_only() -> None:
 
 def _reload_settings() -> None:
     """Take the settings the tool outside saved before running its job here."""
-    configs = [getattr(task, "config", None) for task in data.onetime_tasks() + data.trigger_tasks()]
+    configs = [
+        getattr(task, "config", None) for task in data.onetime_tasks() + data.trigger_tasks()
+    ]
     global_config = getattr(data.executor(), "global_config", None)
     configs += list((getattr(global_config, "configs", None) or {}).values())
     for config in configs:
@@ -912,7 +932,9 @@ def _reload_settings() -> None:
         try:
             clone_desktop.reload_config(config)
         except Exception as error:
-            logger.warning(f"clone job: reloading {getattr(config, 'config_file', '?')} failed: {error}")
+            logger.warning(
+                f"clone job: reloading {getattr(config, 'config_file', '?')} failed: {error}"
+            )
 
 
 def _get_out_of_the_way() -> None:
@@ -966,7 +988,8 @@ def _is_game_process(hwnd) -> bool:
 # No Alt+Enter in the clone any more (player 2026-12-05: 「怎么会把我游戏搞全屏，
 # 怎么设置都换不回来窗口化」): it changed the game's own 画面模式, put it back
 # to fullscreen after the player chose 窗口模式, and the game most likely keeps
-# it on the normal desktop too (the clone signs in as the same Windows user).  A windowed game that does not fit the clone's screen is laid
+# it on the normal desktop too (the clone signs in as the same Windows user).  A windowed game
+# that does not fit the clone's screen is laid
 # over it only while a run goes, and given back after
 # (game_size.cover_clone_screen).
 
@@ -1091,7 +1114,9 @@ def _keep_game_in_front() -> None:
         seen = (name or pid, win32gui.GetWindowText(front))
         if _front_check.get("seen") != seen:
             _front_check["seen"] = seen
-            logger.info(f"clone: {seen[0]} 「{seen[1]}」 was in front of the game, game brought back")
+            logger.info(
+                f"clone: {seen[0]} 「{seen[1]}」 was in front of the game, game brought back"
+            )
     from src.tasks.BaseBD2Task import _set_foreground_attached
 
     _set_foreground_attached(game)
@@ -1277,7 +1302,11 @@ def _apply_control() -> None:
         return
     if command == "stop":
         starting = _started_job.get("task")
-        actions.stop(current if current in onetime else next((task for task in onetime if task.enabled), None))
+        actions.stop(
+            current
+            if current in onetime
+            else next((task for task in onetime if task.enabled), None)
+        )
         for task in onetime:
             if task is not current and (task.enabled or getattr(task, "_start_after_login", False)):
                 actions.stop(task)
@@ -1378,7 +1407,11 @@ def relay_notices(window) -> int:
         logger.info(f"clone: notice from the 桌面分身 shown here: {text}")
         call = player_call.is_call(notice.get("title"))
         if window is not None:
-            title = f"{t('桌面分身')} · {t(player_call.CALL_TITLE)}" if call else notice.get("title") or t("桌面分身")
+            title = (
+                f"{t('桌面分身')} · {t(player_call.CALL_TITLE)}"
+                if call
+                else notice.get("title") or t("桌面分身")
+            )
             window.show_notification(text, title, error=bool(notice.get("error")), tray=True)
         if call:
             # The run in the clone waits for the player: sound + card here.
@@ -1465,7 +1498,9 @@ def remote_control(command: str) -> None:
 
 def log_remote_press(command: str, source) -> None:
     """Which press sent a 暂停/停止 to the run in the clone (button or key)."""
-    logger.info(f"clone: {command} sent to the 桌面分身 ({source if isinstance(source, str) else 'button'})")
+    logger.info(
+        f"clone: {command} sent to the 桌面分身 ({source if isinstance(source, str) else 'button'})"
+    )
 
 
 def front_is_ours() -> bool:

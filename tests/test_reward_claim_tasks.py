@@ -138,8 +138,16 @@ class PassLookedAgainAfterAClaimTest(unittest.TestCase):
     tab) and was left after two looks; claiming 沙漠之花席比雅角色通行证
     afterwards made Blood Royale's 任务 tab claimable, never looked at."""
 
-    CARDS = [box("孤注一掷特别赛季通行证", 300), box("Blood Royale赛季通行证", 407), box("沙漠之花席比雅角色通行证", 514)]
-    BADGE = {"孤注一掷特别赛季通行证": 288, "Blood Royale赛季通行证": 394, "沙漠之花席比雅角色通行证": 500}
+    CARDS = [
+        box("孤注一掷特别赛季通行证", 300),
+        box("Blood Royale赛季通行证", 407),
+        box("沙漠之花席比雅角色通行证", 514),
+    ]
+    BADGE = {
+        "孤注一掷特别赛季通行证": 288,
+        "Blood Royale赛季通行证": 394,
+        "沙漠之花席比雅角色通行证": 500,
+    }
 
     def run_passes(self, blood_royale_after_sibia=True):
         state = {"claimed": set(), "visits": []}

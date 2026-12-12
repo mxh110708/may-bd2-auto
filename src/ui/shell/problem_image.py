@@ -155,7 +155,11 @@ def summary_text(record: dict) -> str:
     head = f"【May BD2 Auto {version_text(env)}】".replace(" 】", "】")
     lines = [f"{head}{t(record.get('label') or '')} · {ended_text(record)}"]
     where = where_text(record)
-    lines.append(tf("异常位置：{where}", where=where) if record.get("problem") else tf("运行结果：{where}", where=where))
+    lines.append(
+        tf("异常位置：{where}", where=where)
+        if record.get("problem")
+        else tf("运行结果：{where}", where=where)
+    )
     parts = screen_parts(env)
     if parts:
         lines.append(tf("运行环境：{parts}", parts=" · ".join(parts)))
@@ -319,8 +323,15 @@ def _paint(pen: _Pen, record: dict, frame, before=()) -> float:
             return height + 8 + shown
         y = _card(pen, y, inner, picture)
 
-    y += pen.text(PAD, y, inner, t("由 May BD2 Auto 生成 · 不含账号与电脑用户名"), pen.font(12), INK3,
-                  Qt.AlignHCenter)
+    y += pen.text(
+        PAD,
+        y,
+        inner,
+        t("由 May BD2 Auto 生成 · 不含账号与电脑用户名"),
+        pen.font(12),
+        INK3,
+        Qt.AlignHCenter,
+    )
     return y + PAD
 
 
@@ -490,10 +501,15 @@ def full_log_text(record: dict) -> str | None:
         parts.append("\n".join([t("异常前执行步骤")] + [step_text(entry) for entry in steps]))
     reads = problem_report.reads_of(record)
     if reads:
-        parts.append("\n".join(
-            [t("异常前识别结果")]
-            + [f"{_local(float(r.get('at') or 0)):%H:%M:%S}  {r.get('key')}：{r.get('text')}" for r in reads]
-        ))
+        parts.append(
+            "\n".join(
+                [t("异常前识别结果")]
+                + [
+                    f"{_local(float(r.get('at') or 0)):%H:%M:%S}  {r.get('key')}：{r.get('text')}"
+                    for r in reads
+                ]
+            )
+        )
     parts.append(t("完整日志（! = 警告）") + "\n" + log.rstrip("\n"))
     return "\n\n".join(parts) + "\n"
 

@@ -264,7 +264,9 @@ class ConfirmWindowTest(unittest.TestCase):
         off = self._ask({CLOSE_GAME_KEY: False, CLOSE_CLONE_KEY: False}, clone=True)
         self.assertEqual("不关", off["dialog"].close_clone.value())
         move = {CLOSE_GAME_KEY: False, CLOSE_CLONE_KEY: True, CLOSE_CLONE_HOW_KEY: CLOSE_CLONE_MOVE}
-        self.assertEqual(CLOSE_CLONE_MOVE, self._ask(move, clone=True)["dialog"].close_clone.value())
+        self.assertEqual(
+            CLOSE_CLONE_MOVE, self._ask(move, clone=True)["dialog"].close_clone.value()
+        )
 
     def test_choice_is_kept_and_shows_when_to_close(self):
         config = {CLOSE_GAME_KEY: False, CLOSE_CLONE_KEY: False}

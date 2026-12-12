@@ -11,9 +11,9 @@ from src.tasks import BaseBD2Task as base_module
 from src.utils.frozen_screen import (
     FROZEN_GAP_SECONDS,
     FROZEN_SCREEN_SECONDS,
+    LOADING_WORDS_SECONDS,
     FrozenScreen,
     FrozenWatch,
-    LOADING_WORDS_SECONDS,
     loading_words,
 )
 
@@ -117,7 +117,8 @@ class LoadingWordsHoldTest(unittest.TestCase):
         with self.assertRaises(FrozenScreen) as second:
             watch.look(frame, LOADING_WORDS_SECONDS)
         self.assertEqual(
-            f"画面停在「连接中」{LOADING_WORDS_SECONDS:.0f} 秒没有结束（可能网络或电脑比较慢）", str(second.exception)
+            f"画面停在「连接中」{LOADING_WORDS_SECONDS:.0f} 秒没有结束（可能网络或电脑比较慢）",
+            str(second.exception),
         )
 
     def test_a_new_picture_ends_the_hold(self):
@@ -137,7 +138,10 @@ class LoadingWordsHoldTest(unittest.TestCase):
             task._frozen_watch = watch = FrozenWatch()
             watch.fired = True
             with mock.patch.object(
-                base_module.BaseBD2Task, "capture_method_name", new_callable=mock.PropertyMock, return_value="x"
+                base_module.BaseBD2Task,
+                "capture_method_name",
+                new_callable=mock.PropertyMock,
+                return_value="x",
             ):
                 if held:
                     base_module.BaseBD2Task.capture_frame(task)
@@ -185,7 +189,7 @@ class RunWatchedTest(unittest.TestCase):
         with mock.patch("src.tasks.recovery.recover_to_home", return_value=True) as home:
             self.assertFalse(base_module._run_watched(task, run, (), {}, watched=True))
         self.assertEqual(1, home.call_count)  # the second time 失败后继续 goes home
-        self.assertIn("秒没有变化", task._why)
+        self.assertIn("秒无变化", task._why)
 
     def test_a_task_that_may_spend_is_not_run_again(self):
         task = self._task(retry=False)
@@ -249,12 +253,14 @@ class StuckStepAndEscapeTest(unittest.TestCase):
         self._run_frozen(task)
         task.tap_escape.assert_called_once()
         self.assertTrue(task._why.startswith("卡在「点击快速切换按钮」："), task._why)
-        self.assertIn(f"画面 {FROZEN_SCREEN_SECONDS:.0f} 秒没有变化", task._why)
+        self.assertIn(f"画面 {FROZEN_SCREEN_SECONDS:.0f} 秒无变化", task._why)
         self.assertTrue(task._why.endswith("已按 Esc"), task._why)
 
     def test_the_stage_shown_to_the_player_comes_first(self):
         task = self._task()
-        with mock.patch.object(base_module.problem_report, "_stage", return_value="选择广场卡带2号位"):
+        with mock.patch.object(
+            base_module.problem_report, "_stage", return_value="选择广场卡带2号位"
+        ):
             self._run_frozen(task)
         self.assertTrue(task._why.startswith("卡在「选择广场卡带2号位」"), task._why)
 

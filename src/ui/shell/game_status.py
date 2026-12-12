@@ -32,7 +32,17 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from ok import Logger
-from PySide6.QtCore import QEasingCurve, QObject, QPoint, QPropertyAnimation, QRect, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QEasingCurve,
+    QObject,
+    QPoint,
+    QPropertyAnimation,
+    QRect,
+    QRectF,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -127,7 +137,11 @@ def _join(*parts: str) -> str:
 
 def _counts(rows: list[dict]) -> tuple[int, int, int]:
     states = [row.get("state") for row in rows]
-    return states.count(run_report.DONE), states.count(run_report.SKIP), states.count(run_report.FAIL)
+    return (
+        states.count(run_report.DONE),
+        states.count(run_report.SKIP),
+        states.count(run_report.FAIL),
+    )
 
 
 def running_status(
@@ -166,14 +180,27 @@ def running_status(
         if paused:
             return Status(PAUSE, name, _join(t("已暂停"), step), clock, icon=icon,
                           buttons=buttons(True) + PIN_BUTTON, compact=True)
-        waiting = bool(getattr(child, "waiting_for_player", False)) or step == t(WAIT_SAYS) or step == WAIT_SAYS
+        waiting = (
+            bool(getattr(child, "waiting_for_player", False))
+            or step == t(WAIT_SAYS)
+            or step == WAIT_SAYS
+        )
         return Status(WAIT if waiting else RUN, name or t("正在准备"), step, clock, icon=icon,
                       buttons=buttons(False) + PIN_BUTTON, compact=True)
     if stopping:
-        return Status(STOP, _join(t("正在停止"), name), t("正在收尾，请稍等"), clock, count, progress, icon)
+        return Status(
+            STOP, _join(t("正在停止"), name), t("正在收尾，请稍等"), clock, count, progress, icon
+        )
     if paused:
         return Status(
-            PAUSE, _join(t("已暂停"), name, stage_text(child)), log_text(child), clock, count, progress, icon, buttons(True)
+            PAUSE,
+            _join(t("已暂停"), name, stage_text(child)),
+            log_text(child),
+            clock,
+            count,
+            progress,
+            icon,
+            buttons(True),
         )
     return Status(
         RUN,
@@ -247,7 +274,9 @@ def shown_step(task, step: str) -> str:
     return step
 
 
-def buttons(paused: bool, current: dict[str, str] | None = None) -> tuple[tuple[str, str, str], ...]:
+def buttons(
+    paused: bool, current: dict[str, str] | None = None
+) -> tuple[tuple[str, str, str], ...]:
     """暂停/继续 and 停止, each with the key set in 设置 (Leo 2026-10-28: 「无」
     for a key turned off there)."""
     current = current or hotkeys.keys()
@@ -289,7 +318,11 @@ def finished_status(report: dict | None, name: str, started: float | None, now: 
     detail = ""
     if first_fail is not None:
         note = str(first_fail.get("note") or "").strip()
-        detail = _join(str(first_fail.get("name") or ""), note) if note else str(first_fail.get("name") or "")
+        detail = (
+            _join(str(first_fail.get("name") or ""), note)
+            if note
+            else str(first_fail.get("name") or "")
+        )
     elif ended != run_report.ENDED_DONE:
         detail = t("返回主程序查看结算")
     started = report.get("started")
@@ -418,11 +451,26 @@ class StatusBar(QWidget):
         game_status_bar.set_buttons(int(self.winId()), [])
         super().hideEvent(event)
 
-    def _native_button_rects(self) -> list[tuple[str, tuple[int, int, int, int]]]:
+    def _native_geometry(self) -> tuple[int, int, float] | None:
+        import pywintypes
         import win32gui
 
-        left, top, right, _bottom = win32gui.GetWindowRect(int(self.winId()))
-        ratio = (right - left) / self.width() if self.width() else 1.0
+        if not self.width():
+            return None
+        try:
+            left, top, right, _bottom = win32gui.GetWindowRect(int(self.winId()))
+        except pywintypes.error as exc:
+            if exc.winerror != 1400:  # ERROR_INVALID_WINDOW_HANDLE
+                raise
+            # Qt 重建原生窗口期间，不能继续沿用旧按钮坐标。
+            return None
+        return left, top, (right - left) / self.width()
+
+    def _native_button_rects(self) -> list[tuple[str, tuple[int, int, int, int]]]:
+        geometry = self._native_geometry()
+        if geometry is None:
+            return []
+        left, top, ratio = geometry
         return [
             (
                 action,
@@ -441,7 +489,9 @@ class StatusBar(QWidget):
 
         rects = self._native_button_rects() if self._button_rects else []
         game_status_bar.set_buttons(
-            int(self.winId()), [rect for _action, rect in rects], [action for action, _rect in rects]
+            int(self.winId()),
+            [rect for _action, rect in rects],
+            [action for action, _rect in rects],
         )
         if self._drag is not None:
             return  # the player is moving it: it keeps the mouse
@@ -459,16 +509,16 @@ class StatusBar(QWidget):
         )
         # The capsule takes the mouse anywhere on it, so it can be dragged.
         grip = self._native_card() if self.status is not None and self.status.compact else None
-        on_card = grip is not None and grip[0] <= point[0] < grip[2] and grip[1] <= point[1] < grip[3]
+        on_card = (
+            grip is not None and grip[0] <= point[0] < grip[2] and grip[1] <= point[1] < grip[3]
+        )
         self._set_live(under is not None or on_card, under)
 
     def _native_card(self) -> tuple[int, int, int, int] | None:
-        import win32gui
-
-        if not self.width():
+        geometry = self._native_geometry()
+        if geometry is None:
             return None
-        left, top, right, _bottom = win32gui.GetWindowRect(int(self.winId()))
-        ratio = (right - left) / self.width()
+        left, top, ratio = geometry
         card = self.card_rect()
         return (
             round(left + card.left() * ratio),
@@ -625,7 +675,9 @@ class StatusBar(QWidget):
         icon = max(10, round(px * 1.0))
         keys = [key for _action, _word, key in status.buttons]
         buttons = [
-            round(8 * unit + icon + 6 * unit + QFontMetrics(key_f).horizontalAdvance(key) + 10 * unit)
+            round(
+                8 * unit + icon + 6 * unit + QFontMetrics(key_f).horizontalAdvance(key) + 10 * unit
+            )
             if key
             else round(9 * unit + icon + 9 * unit)
             for key in keys
@@ -643,7 +695,10 @@ class StatusBar(QWidget):
             # A fixed slot for the step and the clock, so the capsule keeps one
             # length (Leo 2026-11-07 「胶囊不要一直改变长度」); a longer step is cut.
             "step": QFontMetrics(step_f).horizontalAdvance("国" * STEP_SLOT_CHARS) + 1,
-            "clock": QFontMetrics(clock_f).horizontalAdvance("00:00:00" if len(status.clock) > 5 else "00:00") + 1,
+            "clock": QFontMetrics(clock_f).horizontalAdvance(
+                "00:00:00" if len(status.clock) > 5 else "00:00"
+            )
+            + 1,
             "buttons": buttons,
             "fonts": (name_f, step_f, clock_f, key_f),
         }
@@ -693,7 +748,9 @@ class StatusBar(QWidget):
             fade = 1 - step / SHADOW
             painter.setBrush(QColor(0, 0, 0, round(40 * fade * fade)))
             grow = step * 0.7
-            painter.drawRoundedRect(card.adjusted(-grow, -grow * 0.4 + 4, grow, grow + 4), radius + grow, radius + grow)
+            painter.drawRoundedRect(
+                card.adjusted(-grow, -grow * 0.4 + 4, grow, grow + 4), radius + grow, radius + grow
+            )
         path = QPainterPath()
         path.addRoundedRect(card, radius, radius)
         painter.fillPath(path, QColor(16, 15, 24, 205))
@@ -705,7 +762,9 @@ class StatusBar(QWidget):
                 ring.setAlpha(round(alpha * glow))
                 painter.setPen(QPen(ring, 2.2 * unit))
                 painter.setBrush(Qt.NoBrush)
-                painter.drawRoundedRect(card.adjusted(-grow, -grow, grow, grow), radius + grow, radius + grow)
+                painter.drawRoundedRect(
+                    card.adjusted(-grow, -grow, grow, grow), radius + grow, radius + grow
+                )
             painter.setPen(Qt.NoPen)
             wash = QColor(amber)
             wash.setAlpha(round(34 * glow))
@@ -725,24 +784,36 @@ class StatusBar(QWidget):
         halo = QColor(tone)
         halo.setAlpha(46)
         painter.setBrush(halo)
-        painter.drawEllipse(QRectF(x - 4 * unit, mid - dot / 2 - 4 * unit, dot + 8 * unit, dot + 8 * unit))
+        painter.drawEllipse(
+            QRectF(x - 4 * unit, mid - dot / 2 - 4 * unit, dot + 8 * unit, dot + 8 * unit)
+        )
         painter.setBrush(tone)
         painter.drawEllipse(QRectF(x, mid - dot / 2, dot, dot))
         x += dot + gap
         line = QRectF(0, card.top(), 0, card.height())
         right_room = card.right() - parts["right"]
         tail = (gap + parts["clock"] if parts["clock"] else 0) + (
-            gap + sum(parts["buttons"]) + round(4 * unit) * (len(parts["buttons"]) - 1) if parts["buttons"] else 0
+            gap + sum(parts["buttons"]) + round(4 * unit) * (len(parts["buttons"]) - 1)
+            if parts["buttons"]
+            else 0
         )
         text_end = right_room - tail
         name_w = min(parts["name"], max(0.0, text_end - x))
-        self._text(painter, name_f, QColor(255, 255, 255, 245), status.title, QRectF(x, line.top(), name_w, line.height()))
+        self._text(
+            painter,
+            name_f,
+            QColor(255, 255, 255, 245),
+            status.title,
+            QRectF(x, line.top(), name_w, line.height()),
+        )
         x += name_w
         if parts["step"]:
             x += gap
             step_w = max(0.0, text_end - x)
             colour = QColor(tone) if status.tone in (PAUSE, WAIT) else QColor(255, 255, 255, 184)
-            self._text(painter, step_f, colour, status.detail, QRectF(x, line.top(), step_w, line.height()))
+            self._text(
+                painter, step_f, colour, status.detail, QRectF(x, line.top(), step_w, line.height())
+            )
             x = text_end
         if parts["clock"]:
             x += gap
@@ -764,19 +835,35 @@ class StatusBar(QWidget):
                 painter.setBrush(QColor(255, 255, 255, 52 if hover else 26))
                 painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
                 ink = QColor(255, 255, 255, 255 if hover else 200)
-                icons.paint(painter, QRectF(pill.center().x() - icon / 2, mid - icon / 2, icon, icon), "eye-off", ink, 2.2)
+                icons.paint(
+                    painter,
+                    QRectF(pill.center().x() - icon / 2, mid - icon / 2, icon, icon),
+                    "eye-off",
+                    ink,
+                    2.2,
+                )
                 self._button_rects.append((action, pill))
                 x = pill.right() + round(4 * unit)
                 continue
             if action == PIN:
-                fill = QColor("#7467C4") if self.pinned else QColor(255, 255, 255, 52 if hover else 26)
+                fill = (
+                    theme.color("primary")
+                    if self.pinned
+                    else QColor(255, 255, 255, 52 if hover else 26)
+                )
                 if self.pinned and hover:
                     fill = QColor("#8A80D8")
                 ink = QColor(255, 255, 255, 255 if (hover or self.pinned) else 200)
                 painter.setPen(Qt.NoPen)
                 painter.setBrush(fill)
                 painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2)
-                icons.paint(painter, QRectF(pill.center().x() - icon / 2, mid - icon / 2, icon, icon), "pin", ink, 2.2)
+                icons.paint(
+                    painter,
+                    QRectF(pill.center().x() - icon / 2, mid - icon / 2, icon, icon),
+                    "pin",
+                    ink,
+                    2.2,
+                )
                 self._button_rects.append((action, pill))
                 x = pill.right() + round(4 * unit)
                 continue
@@ -795,7 +882,13 @@ class StatusBar(QWidget):
             icon_left = pill.left() + 8 * unit
             icons.paint(painter, QRectF(icon_left, mid - icon / 2, icon, icon), name, ink, 2.4)
             key_left = icon_left + icon + 6 * unit
-            self._text(painter, key_f, key_ink, key, QRectF(key_left, pill.top(), pill.right() - key_left, pill.height()))
+            self._text(
+                painter,
+                key_f,
+                key_ink,
+                key,
+                QRectF(key_left, pill.top(), pill.right() - key_left, pill.height()),
+            )
             self._button_rects.append((action, pill))
             x = pill.right() + round(4 * unit)
 
@@ -831,7 +924,9 @@ class StatusBar(QWidget):
         painter.fillPath(path, glass)
         painter.save()
         painter.setClipPath(path)
-        glow = QRadialGradient(card.left() + card.height() * 0.5, card.center().y(), card.height() * 1.6)
+        glow = QRadialGradient(
+            card.left() + card.height() * 0.5, card.center().y(), card.height() * 1.6
+        )
         glow_colour = QColor(tone)
         glow_colour.setAlpha(46)
         glow.setColorAt(0.0, glow_colour)
@@ -872,7 +967,9 @@ class StatusBar(QWidget):
         inner = tile * 0.52
         icons.paint(
             painter,
-            QRectF(tile_rect.center().x() - inner / 2, tile_rect.center().y() - inner / 2, inner, inner),
+            QRectF(
+                tile_rect.center().x() - inner / 2, tile_rect.center().y() - inner / 2, inner, inner
+            ),
             status.icon,
             QColor(255, 255, 255, 245),
             2.0,
@@ -892,8 +989,12 @@ class StatusBar(QWidget):
         right = card.right() - pad - 2
         line1 = QRectF(text_left, card.top() + pad, 0, px * 1.5)
         line2 = QRectF(text_left, line1.bottom() + 1, 0, small * 1.5)
-        clock_w = QFontMetrics(clock_font).horizontalAdvance(status.clock) + 2 if status.clock else 0
-        count_w = QFontMetrics(detail_font).horizontalAdvance(status.count) + 2 if status.count else 0
+        clock_w = (
+            QFontMetrics(clock_font).horizontalAdvance(status.clock) + 2 if status.clock else 0
+        )
+        count_w = (
+            QFontMetrics(detail_font).horizontalAdvance(status.count) + 2 if status.count else 0
+        )
 
         # Title: the task bright, its step softer.
         name, _sep, step = status.title.partition(" · ")
@@ -903,8 +1004,13 @@ class StatusBar(QWidget):
                    QRectF(text_left, line1.top(), name_w, line1.height()))
         if step:
             step_left = text_left + name_w + 8
-            self._text(painter, title_font, QColor(255, 255, 255, 150), step,
-                       QRectF(step_left, line1.top(), text_left + title_room - step_left, line1.height()))
+            self._text(
+                painter,
+                title_font,
+                QColor(255, 255, 255, 150),
+                step,
+                QRectF(step_left, line1.top(), text_left + title_room - step_left, line1.height()),
+            )
         self._text(painter, detail_font, QColor(255, 255, 255, 135), status.detail,
                    QRectF(text_left, line2.top(), right - count_w - 14 - text_left, line2.height()))
         if status.clock:
@@ -1043,7 +1149,9 @@ def make_invisible_to_run(hwnd: int) -> bool:
         # (Not Qt.WindowTransparentForInput: Qt would then refuse the
         # buttons' clicks too.)
         if not style & WS_EX_LAYERED:
-            logger.warning(f"game status bar: not click-through (style {style:#x}); it stays hidden")
+            logger.warning(
+                f"game status bar: not click-through (style {style:#x}); it stays hidden"
+            )
             return False
         user32.SetWindowLongW(
             hwnd, GWL_EXSTYLE, style | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
@@ -1097,7 +1205,9 @@ def bar_spot_visible(hwnd: int) -> bool:
     return True
 
 
-def game_area_why(hwnd: int, covered_ok: bool = False, pinned: bool = False) -> tuple[QRect | None, str]:
+def game_area_why(
+    hwnd: int, covered_ok: bool = False, pinned: bool = False
+) -> tuple[QRect | None, str]:
     """``game_area`` and, when None, why (for the log).  ``covered_ok``: the
     game need not be the window in front, only in sight where the bar sits;
     ``pinned`` (置顶): not even that."""
@@ -1110,9 +1220,13 @@ def game_area_why(hwnd: int, covered_ok: bool = False, pinned: bool = False) -> 
     front = win32gui.GetForegroundWindow()
     if not front:
         front = hwnd if covered_ok else 0  # no window in front for a moment (switching)
-    if front and (game_status_bar.is_bar(front) or game_status_bar.is_bar(win32gui.GetAncestor(front, 2))):
+    if front and (
+        game_status_bar.is_bar(front) or game_status_bar.is_bar(win32gui.GetAncestor(front, 2))
+    ):
         front = hwnd  # the bar itself in front (it never should be): still over the game
-    in_front = bool(front) and (win32gui.GetAncestor(front, 2) in game_handles() or front in game_handles())
+    in_front = bool(front) and (
+        win32gui.GetAncestor(front, 2) in game_handles() or front in game_handles()
+    )
     if not in_front and covered_ok and not pinned and not bar_spot_visible(hwnd):
         return None, "another window covers the bar's spot on the game"
     if not in_front and not covered_ok:
@@ -1207,7 +1321,9 @@ class Watch(QObject):
             return
         window = getattr(getattr(data.og(), "device_manager", None), "hwnd_window", None)
         pinned = forced and game_status_bar.pinned()
-        area, why = game_area_why(int(getattr(window, "hwnd", 0) or 0), covered_ok=forced, pinned=pinned)
+        area, why = game_area_why(
+            int(getattr(window, "hwnd", 0) or 0), covered_ok=forced, pinned=pinned
+        )
         if area is None and pinned and self._last_area is not None and "minimised" in why:
             area = self._last_area  # 置顶: stays where it was while the game is minimised
         if area is None:

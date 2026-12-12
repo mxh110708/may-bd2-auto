@@ -53,7 +53,11 @@ def load_exclusive_owners(path: Path = EXCLUSIVE_TABLE) -> dict[str, frozenset[s
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     owners: dict[str, frozenset[str]] = {}
     for row in data["items"]:
-        names = frozenset((normalize_name(row["character_cn"]),)) if row.get("character_cn") else frozenset()
+        names = (
+            frozenset((normalize_name(row["character_cn"]),))
+            if row.get("character_cn")
+            else frozenset()
+        )
         if row.get("zh_cn"):
             owners[normalize_name(row["zh_cn"])] = names
     return owners

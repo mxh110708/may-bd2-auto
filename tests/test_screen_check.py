@@ -15,7 +15,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("screen_check", ROOT / "tools" / "dev" / "screen_check.py")
+spec = importlib.util.spec_from_file_location(
+    "screen_check", ROOT / "tools" / "dev" / "screen_check.py"
+)
 screen_check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(screen_check)
 
@@ -43,13 +45,23 @@ class CompareTest(unittest.TestCase):
                 paths[key].write_text(json.dumps(data), encoding="utf-8")
             out = io.StringIO()
             with redirect_stdout(out), self.assertRaises(SystemExit) as stop:
-                screen_check.cmd_compare(SimpleNamespace(check="classify", **{k: str(v) for k, v in paths.items()}))
+                screen_check.cmd_compare(
+                    SimpleNamespace(check="classify", **{k: str(v) for k, v in paths.items()})
+                )
         return stop.exception.code, out.getvalue()
 
     def test_one_frame_turning_wrong_fails_the_change(self):
         labels = {"a.png": "home", "b.png": "other:bag", "c.png": "junk"}
-        old = {"a.png": {"classify": "home"}, "b.png": {"classify": "unknown"}, "c.png": {"classify": "x"}}
-        new = {"a.png": {"classify": "home"}, "b.png": {"classify": "home"}, "c.png": {"classify": "y"}}
+        old = {
+            "a.png": {"classify": "home"},
+            "b.png": {"classify": "unknown"},
+            "c.png": {"classify": "x"},
+        }
+        new = {
+            "a.png": {"classify": "home"},
+            "b.png": {"classify": "home"},
+            "c.png": {"classify": "y"},
+        }
         code, text = self._compare(labels, old, new)
         self.assertEqual(code, 1)
         self.assertIn("b.png: is other:bag, now read as home", text)
@@ -57,7 +69,9 @@ class CompareTest(unittest.TestCase):
 
     def test_only_improvements_pass(self):
         labels = {"a.png": "area_map"}
-        code, _ = self._compare(labels, {"a.png": {"classify": "unknown"}}, {"a.png": {"classify": "area_map"}})
+        code, _ = self._compare(
+            labels, {"a.png": {"classify": "unknown"}}, {"a.png": {"classify": "area_map"}}
+        )
         self.assertEqual(code, 0)
 
 

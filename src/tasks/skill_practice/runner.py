@@ -15,8 +15,8 @@ from src.tasks.map_trade.navigator_trade import (
     BARGAIN_LEGEND_MESSAGE,
     BARGAIN_PAID_MESSAGE,
     BARGAIN_PILLS_MESSAGE,
-    NO_BARGAIN_TALENT_MESSAGE,
     BARGAIN_UPGRADE_MESSAGE,
+    NO_BARGAIN_TALENT_MESSAGE,
 )
 from src.tasks.skill_practice.detector import (
     PANEL_RELATIVE_ROI,
@@ -78,7 +78,11 @@ class SkillPracticeRunner:
         self.auto_use_book = bool(auto_use_book)
         # Count-only callers predate the mode option.
         if mode is None:
-            mode = CUSTOM_COUNT_MODE if plan is not None and selected_skills is None else MAX_LEVEL_MODE
+            mode = (
+                CUSTOM_COUNT_MODE
+                if plan is not None and selected_skills is None
+                else MAX_LEVEL_MODE
+            )
         self.max_level = mode == MAX_LEVEL_MODE
         if self.max_level:
             targets = {
@@ -96,7 +100,11 @@ class SkillPracticeRunner:
 
     def run(self) -> tuple[bool, str]:
         if not self.progress.targets:
-            message = "未选择练习技能" if self.max_level else "未设置任何练习次数，请先选择技能并设定目标次数"
+            message = (
+                "未选择练习技能"
+                if self.max_level
+                else "未设置任何练习次数，请先选择技能并设定目标次数"
+            )
             return False, message
 
         mode = "满级目标" if self.max_level else "自定义次数"
@@ -124,7 +132,9 @@ class SkillPracticeRunner:
         ):
             bargain_ok, bargain_message = self._run_bargain()
             result = bargain_message or "已达目标"
-            self.task.log_info(f"砍价结束 · 成功 {self.progress.done[BARGAIN_SKILL_KEY]} 次 · {result}")
+            self.task.log_info(
+                f"砍价结束 · 成功 {self.progress.done[BARGAIN_SKILL_KEY]} 次 · {result}"
+            )
 
         self._publish_progress()
         summary = self.progress.summary_text()
@@ -152,7 +162,9 @@ class SkillPracticeRunner:
                 label = PRACTICE_SKILLS_BY_KEY[key].label
                 note = "未在快捷技能栏第 1–3 组找到"
                 self.progress.skipped[key] = note
-                self.task.log_warning(f"天赋技能练习：未在快捷技能栏第 1–3 组找到「{label}」，已跳过。")
+                self.task.log_warning(
+                    f"天赋技能练习：未在快捷技能栏第 1–3 组找到「{label}」，已跳过。"
+                )
 
         if not located:
             reason = "未在快捷技能栏第 1–3 组找到任何已勾选的野外技能，请先将技能拖入技能栏"
@@ -206,7 +218,9 @@ class SkillPracticeRunner:
                 if outcome in ("max_rank", "upgrade_prompt"):
                     rank = "已达满级" if outcome == "max_rank" else "天赋经验已满"
                     self.task.log_info(f"天赋技能练习：「{label}」{rank}。")
-                reached_goal = outcome == "max_rank" or (outcome == "upgrade_prompt" and not self.auto_use_book)
+                reached_goal = outcome == "max_rank" or (
+                    outcome == "upgrade_prompt" and not self.auto_use_book
+                )
                 if self.max_level and reached_goal:
                     self._complete(key, max_rank=outcome == "max_rank")
                 elif outcome == "upgrade_prompt":
@@ -216,7 +230,9 @@ class SkillPracticeRunner:
                             if self.max_level and self._last_upgrade_feedback == "max_rank":
                                 self._complete(key, max_rank=True)
                             consecutive_misses[key] = 0
-                        elif up_reason and any(word in up_reason for word in ("不足", "购买", "付费")):
+                        elif up_reason and any(
+                            word in up_reason for word in ("不足", "购买", "付费")
+                        ):
                             self.progress.stop_reason = up_reason
                             return False, up_reason
                         else:
@@ -228,7 +244,10 @@ class SkillPracticeRunner:
                 elif outcome == "cast":
                     round_text = self.progress.round_text(key)
                     self.progress.record_cast(key)
-                    self.task.log_info(f"天赋技能练习：「{label}」施放成功（{round_text}，{detail or '已确认生效'}）。")
+                    self.task.log_info(
+                        f"天赋技能练习：「{label}」施放成功（"
+                        f"{round_text}，{detail or '已确认生效'}）。"
+                    )
                     consecutive_misses[key] = 0
                 else:
                     consecutive_misses[item.skill_key] += 1
@@ -253,14 +272,21 @@ class SkillPracticeRunner:
                 self.progress.stop_reason = reason
                 return False, reason
             self.progress.chapter_switches += 1
-            pending = [key for key in field_keys if self.progress.remaining(key) > 0 and key not in self.progress.skipped]
+            pending = [
+                key
+                for key in field_keys
+                if self.progress.remaining(key) > 0 and key not in self.progress.skipped
+            ]
             located = self._locate_field_skills(pending)
             for key in pending:
                 if key not in located:
                     self.progress.skipped[key] = "切图后未在快捷技能栏找到"
             self._publish_progress()
 
-        if not any(self.progress.done[key] or key in self.progress.completed for key in field_keys) and not self.max_level:
+        if (
+            not any(self.progress.done[key] or key in self.progress.completed for key in field_keys)
+            and not self.max_level
+        ):
             return False, "未能成功施放任何野外技能"
         if self.progress.skipped:
             skipped_text = "、".join(
@@ -317,10 +343,13 @@ class SkillPracticeRunner:
             for key, hit in hits.items():
                 located[key] = LocatedFieldSkill(key, group, hit.slot, hit.center_relative)
             labels = "、".join(
-                f"「{PRACTICE_SKILLS_BY_KEY[key].label}」槽位 {tuple(ACTION_SLOT_CENTERS_REFERENCE).index(hit.slot) + 1}"
+                f"「{PRACTICE_SKILLS_BY_KEY[key].label}」槽位 "
+                f"{tuple(ACTION_SLOT_CENTERS_REFERENCE).index(hit.slot) + 1}"
                 for key, hit in hits.items()
             )
-            self.task.log_info(f"天赋技能练习：快捷技能栏第 {group} 组 · {labels or '未找到待练技能'}。")
+            self.task.log_info(
+                f"天赋技能练习：快捷技能栏第 {group} 组 · {labels or '未找到待练技能'}。"
+            )
         return located
 
     def _ensure_skill_group(self, group: int) -> bool:
@@ -390,7 +419,9 @@ class SkillPracticeRunner:
             self._note_attempt(key)
             if in_menu:
                 self.task.info_set("当前阶段", f"砍价 ({round_text})：在商人菜单砍价")
-                entered = self.navigator.bargain_in_menu(refuse_paid=True, stop_at_legend=self.max_level, **guard)
+                entered = self.navigator.bargain_in_menu(
+                    refuse_paid=True, stop_at_legend=self.max_level, **guard
+                )
             else:
                 self.task.info_set("当前阶段", f"砍价 ({round_text})：前往第 1 章商人并砍价")
                 self.task.log_info(f"砍价（{round_text}）：前往第 1 章商人。")
@@ -471,12 +502,17 @@ class SkillPracticeRunner:
         status, point, text = inspect_upgrade_dialog(self.task, self._frame())
         if status == "blocked":
             self._press_escape()
-            return False, f"「{label}」背包内天赋书不足或出现购买提示（{text}），已取消升星（绝不自动购买）"
+            return (
+                False,
+                f"「{label}」背包内天赋书不足或出现购买提示（{text}），已取消升星（绝不自动购买）",
+            )
         if status != "safe_confirm" or point is None:
             self.task.log_info(f"天赋技能练习：「{label}」未找到可安全使用的背包天赋书，跳过升星。")
             self._press_escape()
             return False, f"未识别到「{label}」的安全升星确认弹窗"
-        self.task.click_relative(point[0], point[1])  # 不用确认：提交背包天赋书只点击一次，避免重复消耗
+        self.task.click_relative(
+            point[0], point[1]
+        )  # 不用确认：提交背包天赋书只点击一次，避免重复消耗
         self.task.sleep(1.0)
         feedback = read_practice_feedback(self.task, self._frame(), include_dialog=True)
         self._last_upgrade_feedback = feedback.kind
@@ -487,7 +523,10 @@ class SkillPracticeRunner:
         self._press_escape()
         self.task.sleep(0.4)
         self.progress.books_used += 1
-        self.task.log_info(f"天赋技能练习：已使用背包天赋书为「{label}」升星（累计 {self.progress.books_used} 次）。")
+        self.task.log_info(
+            f"天赋技能练习：已使用背包天赋书为「{label}」升星"
+            f"（累计 {self.progress.books_used} 次）。"
+        )
         return True, ""
 
     def _try_auto_upgrade_bargain(self) -> tuple[bool, str]:
@@ -508,7 +547,9 @@ class SkillPracticeRunner:
         opened_panel = False
         if button is None:
             self.task.log_info(f"天赋技能练习：打开天赋页查找「{label}」的升星入口。")
-            self.task.click_relative(*TALENT_PANEL_BUTTON_RELATIVE)  # 不用确认：下方在面板内识别升星按钮
+            self.task.click_relative(
+                *TALENT_PANEL_BUTTON_RELATIVE
+            )  # 不用确认：下方在面板内识别升星按钮
             self.task.sleep(0.8)
             opened_panel = True
             button = find_upgrade_button(self.task, self._frame(), (0.05, 0.15, 0.95, 0.95))

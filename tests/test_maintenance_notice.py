@@ -68,7 +68,9 @@ class ParseTest(unittest.TestCase):
     def test_overnight_with_an_end_date(self):
         self.assertEqual(
             (at(23, day=31), at(2, day=1, month=11)),
-            maintenance_notice.parse_window("10月31日(六) 晚上11:00 ~ 11月1日(日) 凌晨2:00", DURING),
+            maintenance_notice.parse_window(
+                "10月31日(六) 晚上11:00 ~ 11月1日(日) 凌晨2:00", DURING
+            ),
         )
 
     def test_24_hour_clock_and_korean(self):
@@ -85,22 +87,32 @@ class ParseTest(unittest.TestCase):
         self.assertEqual((at(7, 50), at(11)), window)
 
     def test_traditional_chinese(self):
-        notice = maintenance_notice.read("维护时间：10月22日（四）上午7:50～11:00 游戏启动中", DURING)
+        notice = maintenance_notice.read(
+            "维护时间：10月22日（四）上午7:50～11:00 游戏启动中", DURING
+        )
         self.assertEqual((at(7, 50), at(11)), (notice.start, notice.end))
 
     def test_no_maintenance_word_is_no_notice(self):
-        self.assertIsNone(maintenance_notice.read("活动时间：10月22日 上午7:50~11:00 游戏启动中", DURING))
+        self.assertIsNone(
+            maintenance_notice.read("活动时间：10月22日 上午7:50~11:00 游戏启动中", DURING)
+        )
 
     def test_a_notice_inside_the_game_is_not_looked_at(self):
         # Leo 「只有登入画面喔 不要点进去看到弹窗公告也判定」.
-        inside = [line for line in NOTICE_SCREEN if line not in ("游戏启动中", "v2.37.11(FHD-802:514)")]
+        inside = [
+            line for line in NOTICE_SCREEN if line not in ("游戏启动中", "v2.37.11(FHD-802:514)")
+        ]
         self.assertIsNone(maintenance_notice.read(" ".join(inside), DURING))
-        self.assertIsNotNone(maintenance_notice.read(" ".join(inside + ["v2.37.11(FHD-802:514)"]), DURING))
+        self.assertIsNotNone(
+            maintenance_notice.read(" ".join(inside + ["v2.37.11(FHD-802:514)"]), DURING)
+        )
 
     def test_maintenance_with_no_readable_time_counts_as_now(self):
         notice = maintenance_notice.read("v2.37.11(FHD-802:514) 服务器维护中，请稍后再试", DURING)
         self.assertTrue(notice.now_in(DURING))
-        self.assertEqual("游戏正在维护，已关闭游戏，这次没有跑。", maintenance_notice.message(notice))
+        self.assertEqual(
+            "游戏正在维护，已关闭游戏，这次没有跑。", maintenance_notice.message(notice)
+        )
 
     def test_message_says_until_when(self):
         notice = maintenance_notice.read(" ".join(NOTICE_SCREEN), DURING)
@@ -207,7 +219,9 @@ class LoginMaintenanceTest(unittest.TestCase):
         self._run(task, DURING, times=5)
         self.assertEqual([], self.closed)
         self.assertEqual([], task.clicks)
-        self.assertEqual(["自动登录：游戏正在维护（到 10/22 11:00），维护完再登录。"], task.warnings)
+        self.assertEqual(
+            ["自动登录：游戏正在维护（到 10/22 11:00），维护完再登录。"], task.warnings
+        )
         self.assertIsNone(run_report.load("一键完成日常"))
 
     def test_a_notice_after_the_login_click_is_never_looked_at(self):
@@ -219,7 +233,9 @@ class LoginMaintenanceTest(unittest.TestCase):
             self.assertFalse(task.batch.cancelled)
 
     def test_a_notice_inside_the_game_before_home_is_confirmed_is_left_alone(self):
-        inside = [line for line in NOTICE_SCREEN if line not in ("游戏启动中", "v2.37.11(FHD-802:514)")]
+        inside = [
+            line for line in NOTICE_SCREEN if line not in ("游戏启动中", "v2.37.11(FHD-802:514)")
+        ]
         task = self._task(texts=inside)
         self._run(task, DURING, times=3)
         self.assertEqual([], self.closed)

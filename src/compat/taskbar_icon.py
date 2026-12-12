@@ -99,7 +99,12 @@ def set_window_icons(hwnd: int, icon: Path) -> bool:
 
     user32 = ctypes.windll.user32
     user32.LoadImageW.restype = ctypes.c_void_p
-    user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
+    user32.SendMessageW.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_uint,
+        ctypes.c_size_t,
+        ctypes.c_void_p,
+    ]
     done = False
     for which, cx, cy in ((ICON_BIG, SM_CXICON, SM_CYICON), (ICON_SMALL, SM_CXSMICON, SM_CYSMICON)):
         handle = user32.LoadImageW(

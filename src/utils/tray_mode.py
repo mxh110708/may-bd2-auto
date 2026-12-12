@@ -134,7 +134,11 @@ def _taskbar_tab(hwnd: int, slot: int) -> bool:
         ole32 = ctypes.oledll.ole32
         clsid, iid = _guid(CLSID_TASKBAR_LIST), _guid(IID_TASKBAR_LIST)
         ole32.CoCreateInstance(
-            ctypes.byref(clsid), None, _CLSCTX_INPROC_SERVER, ctypes.byref(iid), ctypes.byref(pointer)
+            ctypes.byref(clsid),
+            None,
+            _CLSCTX_INPROC_SERVER,
+            ctypes.byref(iid),
+            ctypes.byref(pointer),
         )
         if not pointer.value:
             return False

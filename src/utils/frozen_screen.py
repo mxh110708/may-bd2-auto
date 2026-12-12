@@ -63,7 +63,17 @@ LOADING_WORDS_SECONDS = LOADING_MAX_SECONDS
 # answer and a re-press fit well inside it.
 PRESSED_STILL_SECONDS = 3 * FROZEN_SCREEN_SECONDS
 PRESSED_STILL_MIN_PRESSES = 3
-LOADING_WORDS = ("nowloading", "loading", "加载", "载入", "读取中", "连接中", "连线中", "通信中", "请稍候")
+LOADING_WORDS = (
+    "nowloading",
+    "loading",
+    "加载",
+    "载入",
+    "读取中",
+    "连接中",
+    "连线中",
+    "通信中",
+    "请稍候",
+)
 
 
 def loading_words(text: object) -> str:

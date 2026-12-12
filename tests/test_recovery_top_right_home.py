@@ -37,7 +37,11 @@ class HouseReadTest(unittest.TestCase):
 
     def test_restaurant_house_is_found_at_every_size(self):
         for width, height in ((1920, 1080), (1280, 720), (2560, 1440), (3840, 2160)):
-            frame = cv2.resize(self.frame, (width, height), interpolation=cv2.INTER_AREA if width < 1920 else cv2.INTER_CUBIC)
+            frame = cv2.resize(
+                self.frame,
+                (width, height),
+                interpolation=cv2.INTER_AREA if width < 1920 else cv2.INTER_CUBIC,
+            )
             found = recovery.top_right_home_button(self.vision, frame)
             self.assertIsNotNone(found, width)
             x, y = found.center
@@ -50,11 +54,17 @@ class HouseReadTest(unittest.TestCase):
         # 「H」 badge under it does not change.
         rng = np.random.default_rng(7)
         for width, height in ((1920, 1080), (2560, 1440), (3840, 2160)):
-            frame = cv2.resize(self.frame, (width, height), interpolation=cv2.INTER_CUBIC if width > 1920 else cv2.INTER_AREA)
+            frame = cv2.resize(
+                self.frame,
+                (width, height),
+                interpolation=cv2.INTER_CUBIC if width > 1920 else cv2.INTER_AREA,
+            )
             top, bottom = round(25 / 1080 * height), round(80 / 1080 * height)
             left, right = round(1770 / 1920 * width), round(1826 / 1920 * width)
             noise = rng.integers(0, 255, (bottom - top, right - left, 3), dtype=np.uint8)
-            frame[top:bottom, left:right] = (frame[top:bottom, left:right] * 0.4 + noise * 0.6).astype(np.uint8)
+            frame[top:bottom, left:right] = (
+                frame[top:bottom, left:right] * 0.4 + noise * 0.6
+            ).astype(np.uint8)
             found = recovery.top_right_home_button(self.vision, frame)
             self.assertIsNotNone(found, width)
             self.assertEqual("H", found.cue)
@@ -108,11 +118,15 @@ class RecoveryPressesHouseTest(unittest.TestCase):
         )
         with (
             mock.patch.object(recovery, "Navigator", FakeNavigator),
-            mock.patch.object(recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])),
+            mock.patch.object(
+                recovery, "Vision", lambda task: SimpleNamespace(ocr_boxes=lambda *a, **k: [])
+            ),
             mock.patch.object(recovery, "_handle_dialog", lambda *_a: "none"),
             mock.patch.object(recovery, "_keep_failure_picture", lambda *_a: None),
             mock.patch.object(
-                recovery, "top_right_home_button", lambda _v, frame: house if house_seen and frame is restaurant else None
+                recovery,
+                "top_right_home_button",
+                lambda _v, frame: house if house_seen and frame is restaurant else None,
             ),
             mock.patch.object(recovery, "monotonic", iter(range(0, 100000)).__next__),
         ):

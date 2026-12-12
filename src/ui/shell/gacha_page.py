@@ -15,7 +15,14 @@ from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
 from src.ui.shell import actions, clone_flow, data, theme
-from src.ui.shell.costume_picker import MAX_CHOSEN, POOL_STAR, ChosenRow, MiniFaces, by_id, pick_costumes
+from src.ui.shell.costume_picker import (
+    MAX_CHOSEN,
+    POOL_STAR,
+    ChosenRow,
+    MiniFaces,
+    by_id,
+    pick_costumes,
+)
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.story_page import Chip, HeroCard, OutlinedCard, SmallCard, Tile, _grid
 from src.ui.shell.widgets import Button, Stepper, Text, Toggle, hbox, t, tf, vbox
@@ -142,7 +149,9 @@ class GachaPage(Page):
         # Leo 2026-12-04 「点下去他直接说是用桌面分身跑 应该要让人选」: 开始抽
         # draws in the game on this desktop; 「在桌面分身跑」 is the other choice.
         self.start_button = Button("开始抽取", "primary", "play", "lg", on_click=self.toggle)
-        self.start_clone = Button("桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone)
+        self.start_clone = Button(
+            "桌面分身运行", "secondary", "monitor", on_click=self.start_in_clone
+        )
         self.start_clone.setToolTip(
             t("在独立分身窗口中自动重抽，不占用当前键鼠；请先在分身窗口停留于抽抽乐结果页")
         )
@@ -193,7 +202,9 @@ class GachaPage(Page):
         self.pool_min.valueChanged.connect(lambda value: self._save(keys.POOL_MIN_KEY, int(value)))
         pool_top.addWidget(self.pool_min, 0, Qt.AlignVCenter)
         pool_top.addWidget(Text("个", "muted"), 0, Qt.AlignVCenter)
-        self.pool_button = Button("选范围", "secondary", "pencil", "sm", on_click=self.open_pool_picker)
+        self.pool_button = Button(
+            "选范围", "secondary", "pencil", "sm", on_click=self.open_pool_picker
+        )
         pool_top.addWidget(self.pool_button, 0, Qt.AlignVCenter)
         self.pool_card.body.addLayout(pool_top)
         self.pool_faces = MiniFaces(self.open_pool_picker)
@@ -209,12 +220,16 @@ class GachaPage(Page):
         self.max_draws = Stepper()
         self.max_draws.setRange(10, 3000)
         self.max_draws.setSingleStep(10)
-        self.max_draws.valueChanged.connect(lambda value: self._save(keys.MAX_DRAWS_KEY, int(value)))
+        self.max_draws.valueChanged.connect(
+            lambda value: self._save(keys.MAX_DRAWS_KEY, int(value))
+        )
         from src.utils import game_status_bar
 
         self.bar_toggle = Toggle(game_status_bar.shown(game_status_bar.GACHA_KEY))
         self.bar_toggle.setToolTip(t("在游戏画面上方显示悬浮进度条，点击右侧眼睛图标可隐藏"))
-        self.bar_toggle.toggled.connect(lambda on: game_status_bar.set_shown(game_status_bar.GACHA_KEY, on))
+        self.bar_toggle.toggled.connect(
+            lambda on: game_status_bar.set_shown(game_status_bar.GACHA_KEY, on)
+        )
         self.body.addWidget(
             _grid(
                 [
@@ -267,7 +282,11 @@ class GachaPage(Page):
     def picked(self) -> list[str]:
         config = self._config()
         known = by_id()
-        return [c for c in _keys().wanted_costumes(config.get(_keys().WANTED_KEY) if config else []) if c in known]
+        return [
+            c
+            for c in _keys().wanted_costumes(config.get(_keys().WANTED_KEY) if config else [])
+            if c in known
+        ]
 
     def _set_picked(self, picked: list[str]) -> None:
         self._save(_keys().WANTED_KEY, list(picked))
@@ -341,7 +360,9 @@ class GachaPage(Page):
         keys = _keys()
         config = self._config()
         self.ur.setValue(keys.min_ur(config.get(keys.MIN_UR_KEY) if config else 0))
-        self.max_draws.setValue(keys.max_draws(config.get(keys.MAX_DRAWS_KEY) if config else keys.DEFAULT_MAX_DRAWS))
+        self.max_draws.setValue(
+            keys.max_draws(config.get(keys.MAX_DRAWS_KEY) if config else keys.DEFAULT_MAX_DRAWS)
+        )
         self.pool_min.setValue(keys.pool_min(config.get(keys.POOL_MIN_KEY) if config else 0))
         self._show_picked()
         self._show_pool()
@@ -394,7 +415,10 @@ class GachaPage(Page):
             clone_flow.ask_and_start(window, task)  # first-time setup / sign-in notes
         elif clone_flow.open_clone(window):
             actions.notify_started()
-            clone_flow.message(window, "分身打开后，请在分身窗口进入特别无限抽抽乐并抽一次停留在结果页，再点击一次「桌面分身运行」")
+            clone_flow.message(
+                window,
+                "分身打开后，请在分身窗口进入特别无限抽抽乐并抽一次停留在结果页，再点击一次「桌面分身运行」",
+            )
         self.refresh()
 
     def _pool_on(self) -> bool:
@@ -424,14 +448,23 @@ class GachaPage(Page):
         picked = self.picked()
         self.start_clone.setVisible(clone_flow.available() and not busy)
         self.start_clone.setEnabled(
-            task is not None and self._ready() and actions.can_start() and not clone_flow.busy_in_clone()
+            task is not None
+            and self._ready()
+            and actions.can_start()
+            and not clone_flow.busy_in_clone()
         )
-        set_pill(self.count, tf("目标服装 {n}/{max}", n=len(picked), max=MAX_CHOSEN), "ok" if picked else None)
+        set_pill(
+            self.count,
+            tf("目标服装 {n}/{max}", n=len(picked), max=MAX_CHOSEN),
+            "ok" if picked else None,
+        )
         if hasattr(self, "both_chip"):
             self.both_chip.setVisible(self.mode() != _keys().MODE_POOL)
         if hasattr(self, "pool_count"):
             pool = self.pool()
-            set_pill(self.pool_count, tf("已选 {n} 套", n=len(pool)), "ok" if self._pool_on() else None)
+            set_pill(
+                self.pool_count, tf("已选 {n} 套", n=len(pool)), "ok" if self._pool_on() else None
+            )
         info = (getattr(task, "info", {}) or {}) if task is not None else {}
         line = str(info.get("上次结果") or "")
         done = str(info.get("已重抽") or "")
@@ -446,7 +479,9 @@ class GachaPage(Page):
             set_pill(self.state, t("未运行"))
             pool_mode = self.mode() == _keys().MODE_POOL
             self.start_button.set_label(
-                "开始抽取" if self._ready() else ("请选择范围服装与数量" if pool_mode else "请选择目标服装或 UR 数量")
+                "开始抽取"
+                if self._ready()
+                else ("请选择范围服装与数量" if pool_mode else "请选择目标服装或 UR 数量")
             )
             self.start_button.set_kind("primary")
             self.start_button.set_icon_name("play")

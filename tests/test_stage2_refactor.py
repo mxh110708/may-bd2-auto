@@ -26,6 +26,7 @@ from src.ui.shell import (
     tool_catalog,
 )
 
+
 class _Box:
     def __init__(self, name: str, x: float, y: float, width: float = 80.0, height: float = 30.0):
         self.name = name
@@ -181,8 +182,12 @@ class Stage2RefactorTest(unittest.TestCase):
         # Case 2: shortage/buy dialog strictly aborts with ESC
         keys.clear()
         nav_blocked = SimpleNamespace(
-            enter_q_sp6_buy_flow=lambda **_: NavigationResult(False, ScreenState.SANDBOX, BARGAIN_UPGRADE_MESSAGE),
-            bargain_in_menu=lambda **_: NavigationResult(False, ScreenState.SANDBOX, BARGAIN_UPGRADE_MESSAGE),
+            enter_q_sp6_buy_flow=lambda **_: NavigationResult(
+                False, ScreenState.SANDBOX, BARGAIN_UPGRADE_MESSAGE
+            ),
+            bargain_in_menu=lambda **_: NavigationResult(
+                False, ScreenState.SANDBOX, BARGAIN_UPGRADE_MESSAGE
+            ),
             close_discount_shop_to_menu=lambda: NavigationResult(True, ScreenState.SANDBOX, "ok"),
             back_to_bargain_menu=lambda: True,
         )
@@ -192,7 +197,9 @@ class Stage2RefactorTest(unittest.TestCase):
                 [_Box("天赋技能书不足，消耗钻石购买", 800, 420), _Box("购买", 1060, 680)],
             ]
         )
-        runner_blk = SkillPracticeRunner(task_blk, None, nav_blocked, {"bargain": 1}, auto_use_book=True)
+        runner_blk = SkillPracticeRunner(
+            task_blk, None, nav_blocked, {"bargain": 1}, auto_use_book=True
+        )
         ok, msg = runner_blk.run()
         self.assertFalse(ok)
         self.assertEqual(0, runner_blk.progress.books_used)
@@ -208,30 +215,52 @@ class Stage2RefactorTest(unittest.TestCase):
         for has_books in (True, False):
             with self.subTest(has_books=has_books):
                 task = SimpleNamespace(
-                    next_frame=lambda: frame, box_of_screen=lambda *a: a,
-                    ocr=mock.Mock(side_effect=[upgrade, confirm, upgrade, confirm if has_books else blocked]),
-                    click_relative=mock.Mock(), tap_escape=mock.Mock(), sleep=mock.Mock(),
-                    info_set=mock.Mock(), log_info=mock.Mock(), log_warning=mock.Mock(),
+                    next_frame=lambda: frame,
+                    box_of_screen=lambda *a: a,
+                    ocr=mock.Mock(
+                        side_effect=[upgrade, confirm, upgrade, confirm if has_books else blocked]
+                    ),
+                    click_relative=mock.Mock(),
+                    tap_escape=mock.Mock(),
+                    sleep=mock.Mock(),
+                    info_set=mock.Mock(),
+                    log_info=mock.Mock(),
+                    log_warning=mock.Mock(),
                 )
                 nav = mock.Mock()
                 nav.select_card.return_value = NavigationResult(True, ScreenState.SANDBOX, "ok")
                 runner = SkillPracticeRunner(
-                    task, None, nav, mode="max_level", selected_skills=["search", "bargain"], auto_use_book=True,
+                    task,
+                    None,
+                    nav,
+                    mode="max_level",
+                    selected_skills=["search", "bargain"],
+                    auto_use_book=True,
                 )
                 runner._locate_field_skills = mock.Mock(return_value={"search": skill})
                 runner._ensure_skill_group = mock.Mock(return_value=True)
-                runner._cast_field_skill = mock.Mock(side_effect=[
-                    ("cast", ""), ("upgrade_prompt", "升星"), ("cast", ""), ("upgrade_prompt", "升星"),
-                ])
+                runner._cast_field_skill = mock.Mock(
+                    side_effect=[
+                        ("cast", ""),
+                        ("upgrade_prompt", "升星"),
+                        ("cast", ""),
+                        ("upgrade_prompt", "升星"),
+                    ]
+                )
                 nav.enter_q_sp6_buy_flow.return_value = NavigationResult(
                     False, ScreenState.MERCHANT_DIALOG, BARGAIN_LEGEND_MESSAGE,
                 )
                 with (
-                    mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1),
-                    mock.patch("src.tasks.skill_practice.runner.read_practice_feedback", side_effect=[
-                        detector.PracticeFeedback("", "升星成功"),
-                        detector.classify_feedback_text("探查达到 Lv5 传说"),
-                    ]),
+                    mock.patch(
+                        "src.tasks.skill_practice.runner.selected_skill_group", return_value=1
+                    ),
+                    mock.patch(
+                        "src.tasks.skill_practice.runner.read_practice_feedback",
+                        side_effect=[
+                            detector.PracticeFeedback("", "升星成功"),
+                            detector.classify_feedback_text("探查达到 Lv5 传说"),
+                        ],
+                    ),
                 ):
                     ok, message = runner.run()
                 self.assertEqual(ok, has_books)
@@ -267,14 +296,21 @@ class Stage2RefactorTest(unittest.TestCase):
             click_relative=mock.Mock(), tap_escape=mock.Mock(), sleep=mock.Mock(),
             info_set=mock.Mock(), log_info=mock.Mock(),
         )
-        runner = SkillPracticeRunner(task, None, nav, selected_skills=["bargain"], auto_use_book=True)
-        with mock.patch("src.tasks.skill_practice.runner.read_practice_feedback", return_value=detector.PracticeFeedback("", "升星成功")):
+        runner = SkillPracticeRunner(
+            task, None, nav, selected_skills=["bargain"], auto_use_book=True
+        )
+        with mock.patch(
+            "src.tasks.skill_practice.runner.read_practice_feedback",
+            return_value=detector.PracticeFeedback("", "升星成功"),
+        ):
             ok, summary = runner.run()
         self.assertTrue(ok)
         self.assertEqual(runner.progress.completed, {"bargain"})
         self.assertEqual(runner.progress.books_used, 2)
         self.assertIn("已满级", summary)
-        nav.enter_q_sp6_buy_flow.assert_called_once_with(bargain=True, refuse_paid=True, stop_at_legend=True)
+        nav.enter_q_sp6_buy_flow.assert_called_once_with(
+            bargain=True, refuse_paid=True, stop_at_legend=True
+        )
         self.assertEqual(nav.bargain_in_menu.call_args_list, [
             mock.call(refuse_paid=True, stop_at_legend=True),
             mock.call(refuse_paid=True, stop_at_legend=True),

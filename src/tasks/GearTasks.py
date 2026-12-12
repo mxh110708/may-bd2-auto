@@ -588,7 +588,9 @@ class DailyRefineTask(_ClaimTaskBase):
             f"每日精炼：已翻至第 {page + 1} 屏（第 {list_row[0] + 1}-{list_row[-1] + 1} 行），"
             f"精炼值：{' '.join(f'{r},{c}={v}' for r, c, v in cells) or '无'}。"
         )
-        self.info_set(f"精炼值（第{page + 1}屏）", " ".join(f"{r},{c}={v}" for r, c, v in cells) or "-")
+        self.info_set(
+            f"精炼值（第{page + 1}屏）", " ".join(f"{r},{c}={v}" for r, c, v in cells) or "-"
+        )
         self._note_plus_reads(cells, purple, stars)
         return cells, purple, stars
 

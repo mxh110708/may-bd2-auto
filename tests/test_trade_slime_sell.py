@@ -125,7 +125,9 @@ class SlimeEntriesTest(unittest.TestCase):
         entry = CalendarEntry("黄油", "S2", reserve=5000)
         self.assertEqual((5000, 6000), trader._kept_range(entry))  # +20%
         # Small reserves get the fixed 300 allowance.
-        self.assertEqual((1000, 1300), trader._kept_range(CalendarEntry("甜椒", "S11", reserve=1000)))
+        self.assertEqual(
+            (1000, 1300), trader._kept_range(CalendarEntry("甜椒", "S11", reserve=1000))
+        )
 
 
 def _slider_trader(owned, shift=0.0, available=None):

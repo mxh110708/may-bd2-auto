@@ -1,7 +1,5 @@
 import itertools
 import unittest
-
-from src.utils.cartridge_quick_switch import QUICK_SWITCH_STABLE_FRAMES
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,14 +29,13 @@ from src.tasks.PVPTask import (
     HOME_GACHA_OCR_ROI,
     LOADING_TEMPLATE,
     PVP_AP_SHORTAGE_CLOSE_ATTEMPTS,
-    PVP_REWARD_PAGE_MAX_TAPS,
     PVP_AP_SHORTAGE_CLOSE_PATTERNS,
     PVP_AUTO_BATTLE_CLICK_REFERENCE,
     PVP_AUTO_BATTLE_MENU_VERIFY_SECONDS,
     PVP_AUTO_BATTLE_SCREEN_ROI,
     PVP_BACK_HOME_REFERENCE_POINT,
-    PVP_BATTLE_STUCK_SECONDS,
     PVP_BATTLE_START_SCREEN_POINT,
+    PVP_BATTLE_STUCK_SECONDS,
     PVP_CARTRIDGE_SLOT_POINT,
     PVP_CLICK_VERIFY_ATTEMPTS,
     PVP_FAILURE_LEAVE_REFERENCE_ROI,
@@ -56,6 +53,7 @@ from src.tasks.PVPTask import (
     PVP_RESULT_CLOSE_AFTER_SECONDS,
     PVP_RESULT_CLOSE_SCREEN_POINT,
     PVP_RESULT_SCREEN_ROI,
+    PVP_REWARD_PAGE_MAX_TAPS,
     PVP_SEASON_REWARD_AFTER_CLICK_SECONDS,
     PVP_STAGE_CLICK_REFERENCE_OFFSET,
     PVP_STAGE_TEMPLATE,
@@ -74,6 +72,7 @@ from src.utils.cartridge_quick_switch import (
     BATTLE_GAMEPLAY_CATEGORY_LABEL,
     BATTLE_GAMEPLAY_CATEGORY_OCR_ROI,
     GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
+    QUICK_SWITCH_STABLE_FRAMES,
 )
 from src.utils.image_utils import candidate_scales
 
@@ -1122,7 +1121,9 @@ class PVPTaskHelperTest(unittest.TestCase):
 
                 self.assertEqual([], task._recent_cartridge_ocr_boxes())
                 self.assertEqual(threshold, ocr_calls[0]["threshold"])
-                self.assertEqual(0, ocr_calls[0]["target_height"])  # read at the captured size (src/utils/ocr_size.py)
+                self.assertEqual(
+                    0, ocr_calls[0]["target_height"]
+                )  # read at the captured size (src/utils/ocr_size.py)
 
     def test_recent_pvp_special_pages_can_handle_reward_then_rank_page(self):
         task = object.__new__(PVPTask)
@@ -1355,7 +1356,7 @@ class PVPTaskHelperTest(unittest.TestCase):
 
         gacha_text["value"] = "抽抽乐"
         self.assertTrue(PVPTask._wait_for_cartridge_home(task))
-        self.assertIn(("主页抽抽乐 x1", HOME_GACHA_OCR_ROI), ocr_calls)
+        self.assertIn(("主页确认 x1", HOME_GACHA_OCR_ROI), ocr_calls)
 
     def test_return_home_uses_the_same_home_confirmation(self):
         task = object.__new__(PVPTask)
@@ -3810,8 +3811,8 @@ class PvpFreeCocktailGuardTest(unittest.TestCase):
         task = self._task("战斗开始", "36/40", "")
         self.assertFalse(PVPTask._verify_free_cost(task, 10, 2))
         message = task.log_warning.call_args.args[0]
-        self.assertIn("「战斗开始」按钮上没认出每场花几杯（读到：战斗开始 | 战斗开始）", message)
-        self.assertIn("没认出「自动战斗N次」的场数（读到：没有字）", message)
+        self.assertIn("「战斗开始」按钮上未识别出每场花几杯（读到：战斗开始 | 战斗开始）", message)
+        self.assertIn("未识别出「自动战斗N次」的场数（读到：没有字）", message)
 
     def test_over_99_free_cocktails_fight(self):
         # YES-BD2 #98 (v0.4.24 2026-12-01, 1920x1080 简中): 40 battles set,
@@ -3916,7 +3917,9 @@ class PvpFreeCocktailGuardTest(unittest.TestCase):
                 if state["min_presses"] > 1:  # the first MIN is swallowed
                     state["value"] = 1
                 return
-            state["value"] += {"big_plus": 10, "big_minus": -10, "plus": 1, "minus": -1}[by_point[(x, y)]]
+            state["value"] += {"big_plus": 10, "big_minus": -10, "plus": 1, "minus": -1}[
+                by_point[(x, y)]
+            ]
 
         task._click_reference = click
         task._battle_count_value = lambda: state["value"]

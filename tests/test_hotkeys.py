@@ -79,8 +79,8 @@ class HotkeysTest(unittest.TestCase):
             stop_only = hotkeys.hint({"pause": "无", "stop": "F10"})
             off = hotkeys.hint({"pause": "无", "stop": "无"})
         self.assertIn("F9", both)
-        self.assertEqual("按 F10 停止，可在设置里改", stop_only)
-        self.assertEqual("快捷键已关闭，可在设置里改", off)
+        self.assertEqual("按 F10 停止（可在设置中修改）", stop_only)
+        self.assertEqual("快捷键已关闭，可在设置中重新配置", off)
 
     def test_picker_text_round_trip(self):
         for key in hotkeys.OPTIONS:

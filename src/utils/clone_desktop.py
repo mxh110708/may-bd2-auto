@@ -1234,8 +1234,15 @@ def _startup_entries() -> list[tuple[str, str, str, str]]:
         except Exception:
             continue
     folders = (
-        ("HKCU", Path(os.environ.get("APPDATA", "")) / r"Microsoft\Windows\Start Menu\Programs\Startup"),
-        ("HKLM", Path(os.environ.get("PROGRAMDATA", "")) / r"Microsoft\Windows\Start Menu\Programs\Startup"),
+        (
+            "HKCU",
+            Path(os.environ.get("APPDATA", "")) / r"Microsoft\Windows\Start Menu\Programs\Startup",
+        ),
+        (
+            "HKLM",
+            Path(os.environ.get("PROGRAMDATA", ""))
+            / r"Microsoft\Windows\Start Menu\Programs\Startup",
+        ),
     )
     for hive, folder in folders:
         for link in sorted(folder.glob("*.lnk")) if folder.is_dir() else ():

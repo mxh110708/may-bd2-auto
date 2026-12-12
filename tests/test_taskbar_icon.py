@@ -19,8 +19,12 @@ class TaskbarIconTest(unittest.TestCase):
             values = dict(properties)
             self.assertEqual("System.AppUserModel.ID", names[-1])
             self.assertEqual(taskbar_icon.APP_ID, values["System.AppUserModel.ID"])
-            self.assertEqual("May BD2 Auto", values["System.AppUserModel.RelaunchDisplayNameResource"])
-            self.assertEqual(str(portable_exe), values["System.AppUserModel.RelaunchCommand"].strip('"'))
+            self.assertEqual(
+                "May BD2 Auto", values["System.AppUserModel.RelaunchDisplayNameResource"]
+            )
+            self.assertEqual(
+                str(portable_exe), values["System.AppUserModel.RelaunchCommand"].strip('"')
+            )
             icon = values["System.AppUserModel.RelaunchIconResource"]
             self.assertTrue(icon.endswith("icon.ico,0"), icon)
 

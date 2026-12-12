@@ -137,7 +137,10 @@ class CountRowTest(unittest.TestCase):
     def test_the_craft_count_row_also_reads_its_digit_alone(self):
         dialog = FakeDialog(level=7)
         dialog._roi_boxes = lambda frame, roi, name: [ocr("装备制作数量", 664, 575)]
-        self.assertEqual(7, dialog._row_value((590, 560, 230, 75), "装备制作数量", "装备制作数量", COUNT_DIGIT_ROI))
+        self.assertEqual(
+            7,
+            dialog._row_value((590, 560, 230, 75), "装备制作数量", "装备制作数量", COUNT_DIGIT_ROI),
+        )
         self.assertEqual([COUNT_DIGIT_ROI], dialog.lone_rois)
 
 
@@ -158,7 +161,9 @@ class JunkCancelReasonTest(unittest.TestCase):
             return None
 
         task._enhance_and_dismantle = cancelled
-        self.assertEqual((True, "", False), task._dismantle_judged([(0, 0), (0, 1)], {}, None, "R", False))
+        self.assertEqual(
+            (True, "", False), task._dismantle_judged([(0, 0), (0, 1)], {}, None, "R", False)
+        )
         self.assertEqual("识别出 2 件低星装备，读不到目标强化等级，未分解", task._junk_left)
 
         logs = []

@@ -322,7 +322,9 @@ class PutBackAfterRunTest(unittest.TestCase):
                 return reason
 
             put_back = PutBack()
-            self._run(found, resize, put_back, body=lambda: game_size.note_window_size(hwnd, (1920, 1080)))
+            self._run(
+                found, resize, put_back, body=lambda: game_size.note_window_size(hwnd, (1920, 1080))
+            )
             self.assertEqual(len(put_back.entries), 1)
             self.assertIsNone(game_size.known_supported_size(hwnd))
 

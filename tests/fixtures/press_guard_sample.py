@@ -1,7 +1,7 @@
 from time import monotonic
 
 
-def run(task):
+def run(task, press_next):
     task.press_and_confirm("ok", lambda: task.click(1, 2), lambda: True)
     task.click(3, 4)  # 不用确认：the next step looks for the popup
     task.click(5, 6)
@@ -16,7 +16,7 @@ def _click_close(task):
     task.click(9, 10)  # 不用确认：sample helper, its callers are checked
 
 
-def leave(task):
+def leave(task, press_next):
     _click_close(task)
     task._click_close()  # 不用确认：sample
     press_next("ok", lambda: _click_close(task), ())

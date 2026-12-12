@@ -21,7 +21,6 @@ from src.tasks.map_trade.collector_constants import (
     SKILL_FAILURE_EVIDENCE_LIMIT,
     SKILL_FAILURE_TEXT_LIMIT,
     UNSUPPORTED_COLLECTION_CARD_NUMBERS,
-    SUPPRESS_ACTION,
     SearchCountdownSession,
     SkillExecutionResult,
 )
@@ -30,7 +29,6 @@ from src.tasks.map_trade.models import (
     COLLECTABLE_CARDS,
     LAST_MAP_THEN_TOWN_CARD_IDS,
     TOWN_THEN_LAST_CARD_IDS,
-    CollectionActionState,
     CollectionMapRole,
     CollectionResult,
 )
@@ -363,7 +361,10 @@ class Collector(SkillExecutionMixin):
                     fled_before_step += 1
                     here_key = self.navigator.current_collection_target(card)
                     here = next((t for t in card.targets if t.key == here_key), None)
-                    if here is not None and CollectionMapRole(here.key) is not CollectionMapRole.MAIN_AREA:
+                    if (
+                        here is not None
+                        and CollectionMapRole(here.key) is not CollectionMapRole.MAIN_AREA
+                    ):
                         battled_here[here.key] = battled_here.get(here.key, 0) + 1
                         done_here.discard(here.key)
                         current = here
@@ -437,7 +438,9 @@ class Collector(SkillExecutionMixin):
                 self._stage(f"{card.label}：在{target.title}按技能")
                 used_up = self._absorb_used_up(card_id=card.card_id, map_role=role)
                 if used_up is not None:
-                    return self._skill_failure(card.card_id, role.label, used_up, completed_this_run)
+                    return self._skill_failure(
+                        card.card_id, role.label, used_up, completed_this_run
+                    )
                 suppressed = None
                 absorb_full = self._absorb_count_full()
                 if role is not CollectionMapRole.MAIN_AREA and not absorb_full:
@@ -451,7 +454,9 @@ class Collector(SkillExecutionMixin):
                             continue
                         if left not in ("left", "none"):
                             stopped = self._skip_card(
-                                card, f"{role.label}压制时撞到怪进了战斗，{left}", completed_this_run
+                                card,
+                                f"{role.label}压制时撞到怪进了战斗，{left}",
+                                completed_this_run,
                             )
                             if stopped is not None:
                                 return stopped
@@ -487,7 +492,9 @@ class Collector(SkillExecutionMixin):
                             continue
                         if left not in ("left", "none"):
                             stopped = self._skip_card(
-                                card, f"{role.label}探查时撞到怪进了战斗，{left}", completed_this_run
+                                card,
+                                f"{role.label}探查时撞到怪进了战斗，{left}",
+                                completed_this_run,
                             )
                             if stopped is not None:
                                 return stopped
@@ -529,7 +536,9 @@ class Collector(SkillExecutionMixin):
                         battled_here[target.key] = battled_here.get(target.key, 0) + 1
                         continue
                     if left not in ("left", "none"):
-                        stopped = self._skip_card(card, f"{role.label}撞到怪进了战斗，{left}", completed_this_run)
+                        stopped = self._skip_card(
+                            card, f"{role.label}撞到怪进了战斗，{left}", completed_this_run
+                        )
                         if stopped is not None:
                             return stopped
                         break
@@ -843,7 +852,8 @@ class Collector(SkillExecutionMixin):
             in_a_row = len(getattr(self, "_failed_in_a_row", ()))
             if in_a_row >= CARDS_FAILED_IN_A_ROW_NO_RETRY and card.card_id in self._failed_in_a_row:
                 self._status(
-                    "采集进度", f"已经连续{in_a_row}张卡带没跑成，{card.card_id}不再马上重跑，先试下一张"
+                    "采集进度",
+                    f"已经连续{in_a_row}张卡带没跑成，{card.card_id}不再马上重跑，先试下一张",
                 )
                 self.task.log_warning(
                     f"地图采集：已经连续{in_a_row}张卡带没跑成，{card.label}不再马上重跑，先试下一张。"

@@ -30,7 +30,7 @@ from ok.util.file import get_relative_path
 from qfluentwidgets import FluentIcon
 
 from src.compat.safe_json import write_text_atomic
-
+from src.tasks import run_report
 from src.tasks.DoomBookTask import (
     CARTRIDGE_SLOT_POINT,
     COLLECTION_TITLE_KEYWORDS,
@@ -39,7 +39,6 @@ from src.tasks.DoomBookTask import (
     QUICK_SLOT_XS,
     CartridgeFieldTask,
 )
-from src.tasks import run_report
 from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH
 from src.utils import image_io
 from src.utils.image_utils import template_match_response
@@ -415,11 +414,14 @@ class RedemptionTowerTask(CartridgeFieldTask):
             "type": "drop_down",
             "options": [QUICK_BATTLE_COUNT_MAX, QUICK_BATTLE_MANUAL],
             "sub_configs": {
-                QUICK_BATTLE_MANUAL: [QUICK_BATTLE_MANUAL_COUNT_KEY, QUICK_BATTLE_USE_PAID_KEYS_KEY],
+                QUICK_BATTLE_MANUAL: [
+                    QUICK_BATTLE_MANUAL_COUNT_KEY,
+                    QUICK_BATTLE_USE_PAID_KEYS_KEY,
+                ],
             },
         }
         self.config_type[QUICK_BATTLE_MANUAL_COUNT_KEY] = {
-            "type": "int", "widget": "stepper", "hidden": False, "min": 1, "max": 99, "step": 1,
+            "widget": "stepper", "hidden": False, "min": 1, "max": 99, "step": 1,
         }
         self.config_description[QUICK_BATTLE_MODE_KEY] = (
             "默认按可用免费钥匙扫荡。手动填写次数可设置扫荡场数。未通关最高难度时会保留 1 把钥匙。"
@@ -755,7 +757,9 @@ class RedemptionTowerTask(CartridgeFieldTask):
         mode = self.config.get(QUICK_BATTLE_MODE_KEY)
         manual = None
         if mode == QUICK_BATTLE_MANUAL:
-            manual = quick_battle_count(self.config.get(QUICK_BATTLE_MANUAL_COUNT_KEY)) or MAX_FREE_KEYS
+            manual = (
+                quick_battle_count(self.config.get(QUICK_BATTLE_MANUAL_COUNT_KEY)) or MAX_FREE_KEYS
+            )
         elif mode is None:
             manual = quick_battle_count(self.config.get(QUICK_BATTLE_COUNT_KEY))
 
@@ -858,7 +862,9 @@ class RedemptionTowerTask(CartridgeFieldTask):
             return False
         if manual is not None and manual > cap:
             supply = "免费和付费钥匙" if use_paid_keys else "免费钥匙（未开启使用付费钥匙）"
-            self.log_info(f"{LABEL}：设定 {manual} 场，当前{supply}可用于扫荡 {cap} 场，已执行 {count} 场。")
+            self.log_info(
+                f"{LABEL}：设定 {manual} 场，当前{supply}可用于扫荡 {cap} 场，已执行 {count} 场。"
+            )
         elif manual is None and max_count > free_cap:
             self.log_info(f"{LABEL}：按免费钥匙余量执行 {count} 场快速战斗。")
         note = swept_note(level, count)
@@ -906,7 +912,8 @@ class RedemptionTowerTask(CartridgeFieldTask):
         else:
             self.log_info(
                 f"{LABEL}：最高难度还没通关，已通关的最高难度是 LV{level}"
-                f"（页面开在 LV{opened_on or '?'}，快速战斗{'亮' if lit else '灰'}），保留 1 把钥匙。"
+                f"（页面开在 LV{opened_on or '?'}，快速战斗"
+                f"{'亮' if lit else '灰'}），保留 1 把钥匙。"
             )
         if opened_on == level and lit and not always_click:
             return level, top
@@ -988,7 +995,9 @@ class RedemptionTowerTask(CartridgeFieldTask):
         self.info_set("当前阶段", f"场数 {target}")
         for current in range(count, target, -1):
             for _attempt in range(2):
-                self._click_reference(*MINUS_POINT, after_sleep=0.6)  # 不用确认：下一行核对场数，未变化则重试
+                self._click_reference(
+                    *MINUS_POINT, after_sleep=0.6
+                )  # 不用确认：下一行核对场数，未变化则重试
                 now = self._dialog_count()
                 if now != current:
                     break

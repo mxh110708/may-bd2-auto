@@ -82,8 +82,8 @@ from src.utils.junk_gear import (
 from src.utils.list_end import ListEnd
 from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, wait_for
-from src.utils.wait_limits import STUCK_SECONDS
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import STUCK_SECONDS
 
 # 1920x1080 reference coordinates / ROIs.
 SORT_BUTTON_POINT = (1777, 100)
@@ -704,7 +704,8 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         left = self.__dict__.get("_junk_left", "")
         why = f"（{left}）" if left else ""
         self.log_info(
-            f"{LABEL}：这次没有分解到低星装备{why}，做一件 N 装备强化后分解（每日任务「装备分解」）。"
+            f"{LABEL}：这次没有分解到低星装备{why}，做一件 "
+            "N 装备强化后分解（每日任务「装备分解」）。"
         )
         if not self._open_craft_page():
             return False
@@ -1166,7 +1167,8 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
             hues = label_hues(label)
             self.info_set(
                 "格子颜色",
-                f"{row + 1}-{column + 1} {rarity or '?'} n{hues.size} 绿{hue_share(hues, 35, 84):.2f}"
+                f"{row + 1}-{column + 1} {rarity or '?'} n"
+                f"{hues.size} 绿{hue_share(hues, 35, 84):.2f}"
                 f" 青蓝{hue_share(hues, 85, 124):.2f} 紫{hue_share(hues, 125, 165):.2f}",
             )
             return None
@@ -1194,7 +1196,14 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
             crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
         padded = cv2.copyMakeBorder(crop[:, :, :3], 20, 20, 20, 20, cv2.BORDER_REPLICATE)
         try:
-            boxes = self.ocr(frame=padded, threshold=0.3, target_height=0, log=False, name="格子稀有度", reread=False)
+            boxes = self.ocr(
+                frame=padded,
+                threshold=0.3,
+                target_height=0,
+                log=False,
+                name="格子稀有度",
+                reread=False,
+            )
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:

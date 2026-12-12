@@ -137,7 +137,7 @@ class WindowsGraphicsCompatibilityTest(unittest.TestCase):
 
         patch_windows_graphics_capture_class(FakeCapture)
         capture = FakeCapture()
-        capture._ok_bd2_supported_target_signature = _capture_identity_signature(
+        capture._may_bd2_supported_target_signature = _capture_identity_signature(
             capture.hwnd_window
         )
 

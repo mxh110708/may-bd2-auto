@@ -64,7 +64,9 @@ def _handler_type_names(handler: ast.ExceptHandler) -> set[str]:
     if handler.type is None:
         return {"Exception"}
     text = ast.unparse(handler.type)
-    return {part.strip() for part in text.replace("(", " ").replace(")", " ").replace(",", " ").split()}
+    return {
+        part.strip() for part in text.replace("(", " ").replace(")", " ").replace(",", " ").split()
+    }
 
 
 def _calls_in(body) -> set[str]:
@@ -81,7 +83,9 @@ def _handler_uses_stop_helper(handler: ast.ExceptHandler) -> bool:
 
 
 def _handler_reraises_only(handler: ast.ExceptHandler) -> bool:
-    return any(isinstance(statement, ast.Raise) and statement.exc is None for statement in handler.body)
+    return any(
+        isinstance(statement, ast.Raise) and statement.exc is None for statement in handler.body
+    )
 
 
 def unprotected_stops(path: Path) -> list[int]:
@@ -131,7 +135,9 @@ class StopExceptionGuardTest(unittest.TestCase):
             for path in folder.rglob("*.py"):
                 tree = ast.parse(path.read_text(encoding="utf-8-sig"))
                 for handler in ast.walk(tree):
-                    if isinstance(handler, ast.ExceptHandler) and _handler_type_names(handler) == {"Exception"}:
+                    if isinstance(handler, ast.ExceptHandler) and _handler_type_names(handler) == {
+                        "Exception"
+                    }:
                         if ast.unparse(handler.body[0]) != "reraise_if_stopping()":
                             unguarded.append(f"{path.relative_to(ROOT)}:{handler.lineno}")
         self.assertEqual([], unguarded)

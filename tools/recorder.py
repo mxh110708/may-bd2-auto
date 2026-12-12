@@ -22,7 +22,9 @@ while True:
     try:
         frame = bd2dev.capture(bd2dev.find_hwnd())
         small = cv2.resize(frame, (960, 540), interpolation=cv2.INTER_AREA)
-        cv2.imwrite(str(out / f"{time.strftime('%H%M%S')}.jpg"), small, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        cv2.imwrite(
+            str(out / f"{time.strftime('%H%M%S')}.jpg"), small, [cv2.IMWRITE_JPEG_QUALITY, 80]
+        )
     except BaseException as exc:  # keep recording through transient failures
         if isinstance(exc, KeyboardInterrupt):
             raise

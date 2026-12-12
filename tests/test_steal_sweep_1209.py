@@ -41,7 +41,11 @@ FIXTURES = Path(__file__).parent / "fixtures" / "steal"
 
 
 def scaled(name: str) -> np.ndarray:
-    return cv2.resize(cv2.imread(str(FIXTURES / "hud_covered_1208" / name)), (1920, 1080), interpolation=cv2.INTER_CUBIC)
+    return cv2.resize(
+        cv2.imread(str(FIXTURES / "hud_covered_1208" / name)),
+        (1920, 1080),
+        interpolation=cv2.INTER_CUBIC,
+    )
 
 
 class _Task:
@@ -85,7 +89,9 @@ class RefusedTripTest(unittest.TestCase):
 
         navigator._wait_for_field_hud = field
         self.auto_moves = []
-        navigator._wait_auto_move_finished = lambda timeout: self.auto_moves.append(timeout) or "done"
+        navigator._wait_auto_move_finished = lambda timeout: (
+            self.auto_moves.append(timeout) or "done"
+        )
         return navigator, task
 
     def test_refused_trip_does_not_wait_for_an_auto_move(self):
@@ -121,14 +127,18 @@ class FieldBackTest(unittest.TestCase):
 
     def test_minimap_without_panel_is_the_field(self):
         frame = np.zeros((1080, 1920, 3), np.uint8)
-        frame[:540, :576] = cv2.imread(str(FIXTURES / "minimap" / "player_c5_silk_tent_cn_1080_topleft.jpg"))
+        frame[:540, :576] = cv2.imread(
+            str(FIXTURES / "minimap" / "player_c5_silk_tent_cn_1080_topleft.jpg")
+        )
         runner, task = self._runner(frame, panel_shown=False)
         self.assertTrue(runner._back_to_field("测试"))
         self.assertEqual(0, task.escapes)
 
     def test_minimap_with_a_panel_up_gets_esc(self):
         frame = np.zeros((1080, 1920, 3), np.uint8)
-        frame[:540, :576] = cv2.imread(str(FIXTURES / "minimap" / "player_c5_silk_tent_cn_1080_topleft.jpg"))
+        frame[:540, :576] = cv2.imread(
+            str(FIXTURES / "minimap" / "player_c5_silk_tent_cn_1080_topleft.jpg")
+        )
         runner, task = self._runner(frame, panel_shown=True)
         self.assertFalse(runner._back_to_field("测试"))
         self.assertGreaterEqual(task.escapes, 1)
@@ -154,7 +164,9 @@ class FailureFrameTest(unittest.TestCase):
         runner._absent_frame = None
         self.assertIsNone(runner._pick_leg(self.LOVE, legs, runner._leg_locators(self.LOVE, legs)))
         kept = []
-        with mock.patch("src.tasks.problem_report.note_skip", lambda task, frame: kept.append(frame)):
+        with mock.patch(
+            "src.tasks.problem_report.note_skip", lambda task, frame: kept.append(frame)
+        ):
             runner._keep_failure_frame(self.LOVE)
         self.assertEqual(1, len(kept))
         self.assertIs(runner._absent_frame, kept[0])
@@ -171,7 +183,9 @@ class FailureFrameTest(unittest.TestCase):
         self.assertEqual([frame], kept)
 
     def test_a_frame_that_cannot_be_kept_never_stops_the_steal(self):
-        runner = StealRunner(_Task(), SimpleNamespace(capture=lambda: np.zeros((4, 4, 3), np.uint8)), None)
+        runner = StealRunner(
+            _Task(), SimpleNamespace(capture=lambda: np.zeros((4, 4, 3), np.uint8)), None
+        )
 
         def boom(*_a):
             raise OSError("disk full")
@@ -194,7 +208,9 @@ class MinimapStillTest(unittest.TestCase):
         a, circle = minimap_nav.minimap_signature(still_frame("tw_2k_c5_silk_still_a.jpg"))
         b, _ = minimap_nav.minimap_signature(still_frame("tw_2k_c5_silk_still_b.jpg"), circle)
         walking, _ = minimap_nav.minimap_signature(still_frame("tw_2k_c5_silk_walking.jpg"), circle)
-        self.assertGreaterEqual(minimap_nav.minimap_same_place(a, b), minimap_nav.MINIMAP_STILL_ZNCC)
+        self.assertGreaterEqual(
+            minimap_nav.minimap_same_place(a, b), minimap_nav.MINIMAP_STILL_ZNCC
+        )
         self.assertLess(minimap_nav.minimap_same_place(a, walking), minimap_nav.MINIMAP_STILL_ZNCC)
 
     def test_no_minimap_is_never_standing(self):
@@ -238,12 +254,17 @@ class MinimapStillTest(unittest.TestCase):
     def test_before_the_fix_the_shadows_held_the_wait(self):
         frames = self._shadows([still_frame("tw_2k_c5_silk_still_a.jpg")] * 40)
         navigator, shown = self._navigator(frames)
-        with mock.patch.object(navigator_sandbox._MinimapStill, "standing", lambda self, frame: False):
+        with mock.patch.object(
+            navigator_sandbox._MinimapStill, "standing", lambda self, frame: False
+        ):
             navigator._wait_auto_move_finished(45.0)
         self.assertLessEqual(len(shown), 2)
 
     def test_a_walking_minimap_keeps_the_wait(self):
-        walk = [still_frame("tw_2k_c5_silk_walking.jpg"), still_frame("tw_2k_c5_silk_still_a.jpg")] * 4
+        walk = [
+            still_frame("tw_2k_c5_silk_walking.jpg"),
+            still_frame("tw_2k_c5_silk_still_a.jpg"),
+        ] * 4
         navigator, shown = self._navigator(self._shadows(walk))
         navigator._wait_auto_move_finished(45.0)
         # Every look the minimap changed: never ended by it.
@@ -276,11 +297,15 @@ class ShopSecondTripTest(unittest.TestCase):
     def _runner(self, refused_first, beside_after_trip):
         task = _Task()
         task.holds = []
-        task.hold_key = lambda key, seconds, after_sleep=0.0: task.holds.append((key, seconds)) or True
+        task.hold_key = lambda key, seconds, after_sleep=0.0: (
+            task.holds.append((key, seconds)) or True
+        )
         nav = _ShopNav(refused_first)
         runner = StealRunner(task, SimpleNamespace(capture=lambda: None), nav)
         runner.wait = lambda seconds, look: look()
-        runner.prompt = lambda target, frame=None: "布伦商店主人" if nav.trips >= beside_after_trip else None
+        runner.prompt = lambda target, frame=None: (
+            "布伦商店主人" if nav.trips >= beside_after_trip else None
+        )
         runner._talk_confirms = lambda target, locator=None: nav.trips >= beside_after_trip
         runner._in_field = lambda: True
         return runner, nav, task

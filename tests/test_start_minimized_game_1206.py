@@ -92,13 +92,18 @@ class StartShowsTheGameFirstTest(unittest.TestCase):
         controller = SimpleNamespace(start=lambda _task: events.append("ok start"))
         og = SimpleNamespace(app=SimpleNamespace(start_controller=controller))
         with (
-            mock.patch.object(actions, "show_minimized_game", side_effect=lambda p: events.append(f"show {p}")),
-            mock.patch.object(actions, "bring_game_to_front", side_effect=lambda: events.append("front")),
+            mock.patch.object(
+                actions, "show_minimized_game", side_effect=lambda p: events.append(f"show {p}")
+            ),
+            mock.patch.object(
+                actions, "bring_game_to_front", side_effect=lambda: events.append("front")
+            ),
             mock.patch.object(data, "busy", return_value=False),
             mock.patch.object(data, "og", return_value=og),
             mock.patch.object(clone_flow, "busy_in_clone", return_value=False),
             mock.patch.object(clone_flow, "restart_outdated_clone", return_value=False),
             mock.patch.object(clone_flow, "hand_to_clone", return_value=False),
+            mock.patch.object(clone_flow, "clone_viewer_open", return_value=False),
             mock.patch.object(clone_flow, "end_idle_clone", return_value=True),
             mock.patch.object(actions, "rearm_login_for_closed_game"),
             mock.patch("src.ui.shell.fps_notice.go_ahead", return_value=True),
@@ -109,7 +114,11 @@ class StartShowsTheGameFirstTest(unittest.TestCase):
 
     def story_task(self):
         return SimpleNamespace(
-            name=story.LABEL, enabled=False, paused=False, stays_behind=story.MainStoryTask.stays_behind, config={}
+            name=story.LABEL,
+            enabled=False,
+            paused=False,
+            stays_behind=story.MainStoryTask.stays_behind,
+            config={},
         )
 
     def test_story_start_shows_a_minimized_game_but_never_raises_it(self):
@@ -146,7 +155,9 @@ class EveryStartGoesThroughItTest(unittest.TestCase):
         calls = []
         for path in (ROOT / "src").rglob("*.py"):
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                if "start_controller.start(" in line and not line.lstrip().startswith(("#", "def ")):
+                if "start_controller.start(" in line and not line.lstrip().startswith(
+                    ("#", "def ")
+                ):
                     calls.append((path.relative_to(ROOT).as_posix(), line.strip()))
         others = [call for call in calls if call[0] != "src/ui/shell/actions.py"]
         self.assertTrue(others)

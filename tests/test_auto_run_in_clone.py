@@ -2,7 +2,8 @@
 
 「打开自动跑日常的功能可以加一个选项吗，可以选择打开自动用桌面分身跑日常」:
 在桌面跑 or 在桌面分身跑, and Leo 「开启程式就跑 和定时跑 都可以选择」: each
-its own choice, under 首页's box and in the 定时启动 window.  With 在桌面分身跑 the automatic start opens the 桌面分身
+its own choice, under 首页's box and in the
+定时启动 window.  With 在桌面分身跑 the automatic start opens the 桌面分身
 (the tool there runs it); when the 桌面分身 cannot open by itself with
 nobody at the PC, it runs on the desktop as before.
 """

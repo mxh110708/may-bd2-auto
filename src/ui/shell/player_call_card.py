@@ -22,11 +22,10 @@ from __future__ import annotations
 import time
 
 import shiboken6
+from ok.util.logger import Logger
 from PySide6.QtCore import QObject, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
-
-from ok.util.logger import Logger
 
 from src.ui.shell import data, theme
 from src.ui.shell.floating import Panel
@@ -96,12 +95,18 @@ class CallCard(QWidget):
         layout = self.panel.layout()
         layout.invalidate()
         layout.activate()
-        height = max(layout.totalSizeHint().height(), layout.totalHeightForWidth(width) if layout.hasHeightForWidth() else 0)
+        height = max(
+            layout.totalSizeHint().height(),
+            layout.totalHeightForWidth(width) if layout.hasHeightForWidth() else 0,
+        )
         self.panel.setFixedSize(width, height)
         self.setFixedSize(width, height)
         area = _screen_area()
         if area is not None:
-            self.move(area.right() - width - EDGE + Panel.SHADOW, area.bottom() - height - EDGE + Panel.SHADOW)
+            self.move(
+                area.right() - width - EDGE + Panel.SHADOW,
+                area.bottom() - height - EDGE + Panel.SHADOW,
+            )
 
     def show_card(self) -> None:
         self.show()
@@ -146,7 +151,9 @@ def keep_out_of_pictures(hwnd: int) -> bool:
     try:
         import ctypes
 
-        return bool(ctypes.windll.user32.SetWindowDisplayAffinity(hwnd, 0x11))  # WDA_EXCLUDEFROMCAPTURE
+        return bool(
+            ctypes.windll.user32.SetWindowDisplayAffinity(hwnd, 0x11)
+        )  # WDA_EXCLUDEFROMCAPTURE
     except Exception:
         return False
 
@@ -178,7 +185,9 @@ class Calls(QObject):
 
     _called = Signal(str)
 
-    def __init__(self, parent=None, make_card=CallCard, sound=player_call.play_sound, clock=time.monotonic):
+    def __init__(
+        self, parent=None, make_card=CallCard, sound=player_call.play_sound, clock=time.monotonic
+    ):
         super().__init__(parent)
         self._called.connect(self._call_here)
         self._make_card = make_card

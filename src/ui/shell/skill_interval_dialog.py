@@ -63,9 +63,12 @@ class SkillIntervalDialog(Floating):
         self.slider.setStyleSheet(
             f"""
             QSlider {{ min-height: 24px; background: transparent; }}
-            QSlider::groove:horizontal {{ height: 6px; border-radius: 3px; background: {tokens["track"]}; }}
-            QSlider::sub-page:horizontal {{ height: 6px; border-radius: 3px; background: {tokens["primary"]}; }}
-            QSlider::handle:horizontal {{ width: 18px; height: 18px; margin: -7px 0; border-radius: 10px;
+            QSlider::groove:horizontal {{
+                height: 6px; border-radius: 3px; background: {tokens["track"]}; }}
+            QSlider::sub-page:horizontal {{
+                height: 6px; border-radius: 3px; background: {tokens["primary"]}; }}
+            QSlider::handle:horizontal {{
+                width: 18px; height: 18px; margin: -7px 0; border-radius: 10px;
                 background: {tokens["card"]}; border: 2px solid {tokens["primary"]}; }}
             QSlider::handle:horizontal:hover {{ background: {tokens["accent_soft"]}; }}
             """

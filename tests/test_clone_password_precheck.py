@@ -39,8 +39,14 @@ class CheckedBeforeTheCloneOpensTest(unittest.TestCase):
         self.run_body = _method("Run")
 
     def test_password_is_checked_before_the_window_and_the_sign_in(self):
-        self.assertLess(self.run_body.index("CheckBeforeSignIn(target, password)"), self.run_body.index("new Form"))
-        self.assertLess(self.run_body.index("StopsBeforeSignIn(account, preCheck)"), self.run_body.index("new Form"))
+        self.assertLess(
+            self.run_body.index("CheckBeforeSignIn(target, password)"),
+            self.run_body.index("new Form"),
+        )
+        self.assertLess(
+            self.run_body.index("StopsBeforeSignIn(account, preCheck)"),
+            self.run_body.index("new Form"),
+        )
         # Before the fix the first sign-in came with no check at all for a
         # local account, and a Microsoft account's 1326 still connected.
         self.assertNotIn("if (first == 1326)", SOURCE)
@@ -50,21 +56,33 @@ class CheckedBeforeTheCloneOpensTest(unittest.TestCase):
         loop = loop[: loop.index("string typed = account;")]
         self.assertIn("if (preCheck != 1326) break;", loop)
         self.assertIn("authError = 1326;", loop)
-        self.assertIn("PromptCredentials(IntPtr.Zero, ref account, out password, out saveAfterLogin, authError, note)", loop)
+        self.assertIn(
+            "PromptCredentials(IntPtr.Zero, ref account, out "
+            "password, out saveAfterLogin, authError, note)",
+            loop,
+        )
         # A few tries only, so wrong passwords never lock the account.
         self.assertIn("if (tries >= MaxPasswordTries) break;", loop)
         self.assertIn("const int MaxPasswordTries = 3;", SOURCE)
-        self.assertIn("CredUIPromptForWindowsCredentials(ref info, authError,", _method("PromptCredentials"))
+        self.assertIn(
+            "CredUIPromptForWindowsCredentials(ref info, authError,", _method("PromptCredentials")
+        )
 
     def test_account_without_password_is_named(self):
         loop = self.run_body[self.run_body.index("for (int tries = 1; ; tries++)") :]
         # asked once, only after Windows refused the typed password
-        self.assertIn("if (tries == 1 && HasNoPassword(target)) { noPassword = true; break; }", loop)
+        self.assertIn(
+            "if (tries == 1 && HasNoPassword(target)) { noPassword = true; break; }", loop
+        )
         body = _method("HasNoPassword")
         self.assertIn('CheckSignIn(account, "")', body)
         self.assertIn("return code == 0 || code == 1327;", body)
         # this PC's own accounts only: never a Microsoft or company account
-        self.assertIn('if (!account.StartsWith(Environment.MachineName + "\\\\", StringComparison.OrdinalIgnoreCase)) return false;', body)
+        self.assertIn(
+            'if (!account.StartsWith(Environment.MachineName + "\\\\", '
+            'StringComparison.OrdinalIgnoreCase)) return false;',
+            body,
+        )
         self.assertIn("Tell(noPassword ? NoPasswordText", self.run_body)
 
     def test_account_problems_stop_before_the_clone(self):
@@ -78,22 +96,30 @@ class CheckedBeforeTheCloneOpensTest(unittest.TestCase):
         # A Microsoft account's 1326 comes from the runas-style check: after
         # the last try the clone still tries it (#653), never blocked.
         self.assertIn("case 1326: return !IsMicrosoftAccount(account);", body)
-        stop = self.run_body[self.run_body.index("if (noPassword || StopsBeforeSignIn(account, preCheck))") :]
+        stop = self.run_body[
+            self.run_body.index("if (noPassword || StopsBeforeSignIn(account, preCheck))") :
+        ]
         stop = stop[: stop.index("return 1;")]
         self.assertIn('WriteLaunchResult("failed 未能登录分身")', stop)
 
     def test_saved_password_that_stopped_working_is_asked_again(self):
-        saved = self.run_body[self.run_body.index("if (ReadSaved(") : self.run_body.index("if (password == null)")]
+        saved = self.run_body[
+            self.run_body.index("if (ReadSaved(") : self.run_body.index("if (password == null)")
+        ]
         self.assertIn("CheckBeforeSignIn(NormalizeAccount(account), savedPassword)", saved)
         # a saved Microsoft account password is still tried by the clone (#653)
-        self.assertIn("if (preCheck == 1326 && !IsMicrosoftAccount(NormalizeAccount(account)))", saved)
+        self.assertIn(
+            "if (preCheck == 1326 && !IsMicrosoftAccount(NormalizeAccount(account)))", saved
+        )
         self.assertIn("ForgetSaved();", saved)
         self.assertIn("savedRefused = true;", saved)
 
     def test_microsoft_check_is_not_done_twice_before_the_sign_in(self):
         self.assertEqual(1, SOURCE.count("CheckBeforeSignIn(target, password)"))
         start = SOURCE.index("timer.Start();")
-        self.assertNotIn("RefreshMicrosoftPassword(", SOURCE[start : SOURCE.index("connect();", start)])
+        self.assertNotIn(
+            "RefreshMicrosoftPassword(", SOURCE[start : SOURCE.index("connect();", start)]
+        )
 
 
 class SignInBoxTextTest(unittest.TestCase):
@@ -126,10 +152,14 @@ class ViewerLanguageTest(unittest.TestCase):
                 clone_desktop, "VIEWER_LANGUAGE", data / "language.txt"
             ):
                 for name in ("zh_CN", "en_US"):
-                    with mock.patch("src.ui.quest_theme._app_locale_name", return_value=name, create=True):
+                    with mock.patch(
+                        "src.ui.quest_theme._app_locale_name", return_value=name, create=True
+                    ):
                         clone_desktop.write_viewer_language()
                     self.assertEqual(name, (data / "language.txt").read_text(encoding="utf-8"))
-                with mock.patch("src.ui.quest_theme._app_locale_name", return_value="", create=True):
+                with mock.patch(
+                    "src.ui.quest_theme._app_locale_name", return_value="", create=True
+                ):
                     clone_desktop.write_viewer_language()
                 self.assertFalse(os.path.exists(data / "language.txt"))
 

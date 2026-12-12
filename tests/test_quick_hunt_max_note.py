@@ -41,11 +41,15 @@ def cost_in(frame, roi):
         _ENGINE = ONNXPaddleOcr(use_angle_cls=False, use_openvino=True, use_npu=False)
     height, width = frame.shape[:2]
     left, top, right, bottom = roi
-    crop = frame[round(top * height) : round(bottom * height), round(left * width) : round(right * width)]
+    crop = frame[
+        round(top * height) : round(bottom * height), round(left * width) : round(right * width)
+    ]
     crop = cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
     found = _ENGINE.ocr(crop)[0] or []
     text = " ".join(str(item[1][0]) for item in found)
-    return quick_hunt_cost(text)
+    from tests.fixture_cn import fixture_text
+
+    return quick_hunt_cost(fixture_text(text))
 
 
 @unittest.skipIf(ONNXPaddleOcr is None, "onnxocr not installed")

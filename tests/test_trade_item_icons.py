@@ -39,7 +39,15 @@ class TradeItemIconTests(unittest.TestCase):
 
     def test_extra_dishes_use_item_icons_not_recipe_cards(self):
         index = _index()
-        for dish in ("凯洛养身汤", "藏红花甜茶", "水果冰沙", "巧克力面包", "黑啤酒炖锅", "土豆汤", "三文鱼芥末寿司"):
+        for dish in (
+            "凯洛养身汤",
+            "藏红花甜茶",
+            "水果冰沙",
+            "巧克力面包",
+            "黑啤酒炖锅",
+            "土豆汤",
+            "三文鱼芥末寿司",
+        ):
             with self.subTest(dish=dish):
                 self.assertIn(dish, index)
                 self.assertTrue(index[dish].startswith("icon_food"), index[dish])

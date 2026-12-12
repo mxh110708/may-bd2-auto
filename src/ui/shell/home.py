@@ -963,7 +963,9 @@ class HomePage(Page):
         self.start_all.set_kind("secondary" if stopped else "primary")
         if stopped is not None:
             name = stopped_name(stopped)
-            self.hero_sub.set_text(tf("上次在「{name}」处手动停止，已完成项不会重复执行", name=name))
+            self.hero_sub.set_text(
+                tf("上次在「{name}」处手动停止，已完成项不会重复执行", name=name)
+            )
             self.resume.set_label(tf("从「{name}」继续", name=name))
         self.start_all.setEnabled(not busy and batch is not None)
         self.resume.setEnabled(not busy and batch is not None)
@@ -1302,9 +1304,15 @@ class HomePage(Page):
         self.problem_card.hide()
         side.addWidget(self.problem_card)
         # Leo 2026-12-03: what 每日结算's 一键进行 gave (抽抽乐 too).
-        self.settle_card, self.settle_grid = self._picture_card("一键进行奖励", "每日结算 · 点击查看大图")
-        self.gacha_card, self.gacha_grid = self._picture_card("免费抽抽乐结果", "免费抽抽乐 · 点击查看大图")
-        self.mail_card, self.mail_grid = self._picture_card("邮件领取结果", "领取邮件 · 点击查看大图")
+        self.settle_card, self.settle_grid = self._picture_card(
+            "一键进行奖励", "每日结算 · 点击查看大图"
+        )
+        self.gacha_card, self.gacha_grid = self._picture_card(
+            "免费抽抽乐结果", "免费抽抽乐 · 点击查看大图"
+        )
+        self.mail_card, self.mail_grid = self._picture_card(
+            "邮件领取结果", "领取邮件 · 点击查看大图"
+        )
         side.addWidget(self.settle_card)
         side.addWidget(self.gacha_card)
         side.addWidget(self.mail_card)

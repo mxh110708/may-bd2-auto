@@ -42,6 +42,7 @@ import threading
 from ctypes import Structure, c_size_t, wintypes
 
 from ok import Logger
+
 from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
@@ -132,7 +133,9 @@ def mouse_takeover(msg: int, flags: int, window_is_game: bool, game_in_front: bo
     )
 
 
-def key_takeover(msg: int, flags: int, vk: int, game_in_front: bool, win_down: bool = False) -> bool:
+def key_takeover(
+    msg: int, flags: int, vk: int, game_in_front: bool, win_down: bool = False
+) -> bool:
     """A real key press while the game has the keyboard (F-keys and state keys excepted)."""
     # The player closing the game is no 闪退 to reopen (decision 9 of the 10-10 plan, its default).
     closes_game = vk == VK_F4 and bool(flags & LLKHF_ALTDOWN)
@@ -272,7 +275,10 @@ class TakeoverMonitor:
                     front = front or bool(getattr(task, "paused", False))
                     on_game = self._root_is_game(hwnd)
                     if on_game and not self._on_client(hwnd, point):
-                        logger.info("takeover: a press on the game window's title bar or border, not the game")
+                        logger.info(
+                            "takeover: a press on the game window's "
+                            "title bar or border, not the game"
+                        )
                         on_game = False
                     if mouse_takeover(msg, _flags(data, LLMHF_INJECTED), on_game, front):
                         self._take_over(task, "鼠标")
@@ -320,7 +326,10 @@ class TakeoverMonitor:
             return False
         keep_off = False
         try:
-            if msg in (WM_KEYDOWN, WM_SYSKEYDOWN) and not _flags(data, LLKHF_INJECTED) & LLKHF_INJECTED:
+            if (
+                msg in (WM_KEYDOWN, WM_SYSKEYDOWN)
+                and not _flags(data, LLKHF_INJECTED) & LLKHF_INJECTED
+            ):
                 task = self._running_task()
                 if task is not None:
                     import win32gui
@@ -328,15 +337,26 @@ class TakeoverMonitor:
                     from src.utils import mouse_guard
 
                     front = self._root_is_game(win32gui.GetForegroundWindow())
-                    if key_takeover(msg, _flags(data, LLKHF_INJECTED), data.vkCode, front, _windows_modifier_held()):
+                    if key_takeover(
+                        msg,
+                        _flags(data, LLKHF_INJECTED),
+                        data.vkCode,
+                        front,
+                        _windows_modifier_held(),
+                    ):
                         if mouse_guard.borrowing() and not getattr(task, "paused", False):
                             # The game is in front only for the tool's press:
                             # the player was typing into their own window.
-                            logger.info(f"takeover: key vk=0x{data.vkCode:02X} while a press borrows the front, kept off")
+                            logger.info(
+                                f"takeover: key vk=0x{data.vkCode:02X} "
+                                "while a press borrows the front, kept off"
+                            )
                             keep_off = True
                         else:
                             if not getattr(task, "paused", False):
-                                logger.info(f"takeover: real key vk=0x{data.vkCode:02X} on the game")
+                                logger.info(
+                                    f"takeover: real key vk=0x{data.vkCode:02X} on the game"
+                                )
                             self._take_over(task, "键盘")
         except Exception as exc:
             reraise_if_stopping()

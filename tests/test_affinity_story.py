@@ -10,17 +10,15 @@
 from __future__ import annotations
 
 import unittest
-
-from tests.fixture_cn import fixture_text
 import unittest.mock
 from pathlib import Path
-from types import SimpleNamespace
 
 import cv2
 import numpy as np
 
 from src.tasks.affinity import screen, story
 from src.tasks.claim_page import find_red_badges
+from tests.fixture_cn import fixture_text
 from tests.test_affinity_talk import box, real_reference_boxes
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "affinity"
@@ -76,7 +74,9 @@ class PanelBadgeTest(unittest.TestCase):
         # The coat and the badge made one red patch of 520 (badges are 80-400):
         # dropped as card art, the story left unwatched (#779 live test).
         image = frame(ON_RED_ART)
-        self.assertFalse(find_red_badges(image, story.STORY_BADGE_ROI))  # the wide look alone misses it
+        self.assertFalse(
+            find_red_badges(image, story.STORY_BADGE_ROI)
+        )  # the wide look alone misses it
         self.assertTrue(story.card_badge(image))
         for size in ((1280, 720), (2560, 1440), (3840, 2160)):
             self.assertTrue(story.card_badge(frame(ON_RED_ART, size)), size)
@@ -119,16 +119,24 @@ class PopupTest(unittest.TestCase):
         self.assertEqual(story.play_point(414, [box("播放", 1165, 513, 40, 20)]), (1185, 433))
 
     def test_popup_title_both_clients(self):
-        self.assertTrue(story.is_story_title(text(tool_boxes("story_popup_badge_tw_1080p", story.STORY_TITLE_ROI))))
+        self.assertTrue(
+            story.is_story_title(
+                text(tool_boxes("story_popup_badge_tw_1080p", story.STORY_TITLE_ROI))
+            )
+        )
         self.assertFalse(story.is_story_title(text(tool_boxes(BADGED[0], story.STORY_TITLE_ROI))))
-        self.assertFalse(story.is_story_title(text(tool_boxes("story_playing_tw_1080p", story.STORY_TITLE_ROI))))
+        self.assertFalse(
+            story.is_story_title(text(tool_boxes("story_playing_tw_1080p", story.STORY_TITLE_ROI)))
+        )
         self.assertTrue(story.is_story_title("剧情"))  # 简中 (剧情6/6 on the 简中 panel)
 
     def test_skip_dialog_both_clients(self):
         boxes = tool_boxes("story_skip_dialog_tw_1080p", story.SKIP_DIALOG_ROI)
         self.assertTrue(story.is_skip_dialog(text(boxes)))
         self.assertTrue(any("确认" in b.name for b in boxes))
-        self.assertFalse(story.is_skip_dialog(text(tool_boxes("story_playing_tw_1080p", story.SKIP_DIALOG_ROI))))
+        self.assertFalse(
+            story.is_skip_dialog(text(tool_boxes("story_playing_tw_1080p", story.SKIP_DIALOG_ROI)))
+        )
         self.assertTrue(story.is_skip_dialog("跳过对话"))
 
 
@@ -147,7 +155,12 @@ class RewardTest(unittest.TestCase):
         self.assertTrue(story.is_story_title(text(tool_boxes(name, story.STORY_TITLE_ROI))))
 
     def test_no_reward_on_popup_panel_or_story(self):
-        for name in ("story_popup_badge_tw_1080p", BADGED[0], "story_playing_tw_1080p", "story_skip_dialog_tw_1080p"):
+        for name in (
+            "story_popup_badge_tw_1080p",
+            BADGED[0],
+            "story_playing_tw_1080p",
+            "story_skip_dialog_tw_1080p",
+        ):
             self.assertFalse(self.reads(name), name)
 
     def test_words_of_both_clients(self):
@@ -189,8 +202,12 @@ class WatchFlowTest(unittest.TestCase):
         self.badge = {"panel": True, "popup": [414]}
         self.reward = False
         for patch in (
-            unittest.mock.patch.object(story, "card_badge", side_effect=lambda f: f == "panel" and self.badge["panel"]),
-            unittest.mock.patch.object(story, "popup_badges", side_effect=lambda f: self.badge["popup"]),
+            unittest.mock.patch.object(
+                story, "card_badge", side_effect=lambda f: f == "panel" and self.badge["panel"]
+            ),
+            unittest.mock.patch.object(
+                story, "popup_badges", side_effect=lambda f: self.badge["popup"]
+            ),
         ):
             patch.start()
             self.addCleanup(patch.stop)
@@ -234,12 +251,16 @@ class WatchFlowTest(unittest.TestCase):
         task._click_reference = click
         task._send_game_key = key
         task.tap_escape = escape
-        task._read_detail = lambda key=None, frame=None: detail if screens["now"] == "panel" else None
+        task._read_detail = lambda key=None, frame=None: (
+            detail if screens["now"] == "panel" else None
+        )
         task._settled_detail = lambda key, label: detail
         task._story_reward = lambda frame: [] if frame == "reward" else None
         task._save_reward_picture = lambda frame: task.notes.append("reward picture")
         # The popup's title still shows under the reward banner.
-        task._story_popup_open = lambda frame=None: (screens["now"] if frame is None else frame) in ("popup", "reward")
+        task._story_popup_open = lambda frame=None: (
+            (screens["now"] if frame is None else frame) in ("popup", "reward")
+        )
         return task, detail
 
     def test_badged_panel_watches_the_new_episode_by_keys(self):
@@ -335,7 +356,9 @@ class AfterTalkTest(unittest.TestCase):
         task._poll = lambda check, seconds: task.waits.append(seconds) or poll(check, seconds)
         task._talk_once = talk_once
         task._settled_detail = lambda key, label: after if settled else None
-        task._read_detail = lambda key=None, frame=None: after if task.screens["now"] == "panel" else None
+        task._read_detail = lambda key=None, frame=None: (
+            after if task.screens["now"] == "panel" else None
+        )
         task._back_to_list = lambda: task.back.append(task.screens["now"]) or True
         patch = unittest.mock.patch.object(record, "save", return_value=True)
         patch.start()
@@ -377,7 +400,9 @@ class AfterTalkTest(unittest.TestCase):
     def test_lv20_finish_looks_after_its_talks(self):
         task = self.talk_task(level_before=20, level_after=20)
         full = screen.Detail("印鉴掠夺者", "卢班希亚", 20, (15, 15), None, False)
-        task._open_card = lambda card: screen.Detail("印鉴掠夺者", "卢班希亚", 20, (14, 15), None, False)
+        task._open_card = lambda card: screen.Detail(
+            "印鉴掠夺者", "卢班希亚", 20, (14, 15), None, False
+        )
         task._settled_detail = lambda key, label: full
         self.assertEqual(task._finish_costume(self.card), "")
         self.assertIn(story.STORY_CARD_POINT, task.clicks)

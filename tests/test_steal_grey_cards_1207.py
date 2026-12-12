@@ -38,9 +38,18 @@ from tests.test_steal import Scripted, cn, fake_clock, make_runner, target
 # 1920x1080, 2026-12-07): 魔塔见习魔法师's three grey 「6天」 cards.
 LIVE_GREY = cn(
     (169, 699, "天赋技能"),
-    (188, 910, "6天"), (188, 930, "偷窃"), (313, 910, "6天"), (314, 932, "偷窃"), (437, 910, "6天"), (437, 932, "偷窃"),
-    (188, 955, "选择"), (313, 955, "选择"), (436, 955, "选择"),
-    (189, 1000, "传说"), (313, 1000, "传说"), (434, 999, "达人"),
+    (188, 910, "6天"),
+    (188, 930, "偷窃"),
+    (313, 910, "6天"),
+    (314, 932, "偷窃"),
+    (437, 910, "6天"),
+    (437, 932, "偷窃"),
+    (188, 955, "选择"),
+    (313, 955, "选择"),
+    (436, 955, "选择"),
+    (189, 1000, "传说"),
+    (313, 1000, "传说"),
+    (434, 999, "达人"),
 )
 
 
@@ -80,16 +89,29 @@ class GreyCardPanelTest(unittest.TestCase):
     def test_misread_steal_glyph_on_free_cards(self):
         free = without(LIVE_GREY, "6天", "偷窃")
         for word in ("俞窃", "愉窃", "箭窃"):
-            panel = screen.read_panel(free + cn((188, 930, word), (313, 931, "偷窃"), (437, 931, "偷窃")))
+            panel = screen.read_panel(
+                free + cn((188, 930, word), (313, 931, "偷窃"), (437, 931, "偷窃"))
+            )
             self.assertEqual(3, len(panel.usable), word)
 
     def test_word_that_is_neither_steal_nor_bargain_is_pressed_last(self):
-        panel = screen.read_panel(without(LIVE_GREY, "6天", "偷窃") + cn((188, 930, "俞穷"), (313, 931, "偷窃")))
+        panel = screen.read_panel(
+            without(LIVE_GREY, "6天", "偷窃") + cn((188, 930, "俞穷"), (313, 931, "偷窃"))
+        )
         self.assertEqual([313], [round(card.x) for card in panel.usable])
-        self.assertEqual([188, 436], [round(card.x) for card in panel.unread])  # 436: only 选择 read
+        self.assertEqual(
+            [188, 436], [round(card.x) for card in panel.unread]
+        )  # 436: only 选择 read
 
     def test_bargain_only_still_has_no_steal_card(self):
-        panel = screen.read_panel(cn((169, 699, "天赋技能"), (188, 929, "讨价还价"), (189, 954, "选择"), (189, 998, "传说")))
+        panel = screen.read_panel(
+            cn(
+                (169, 699, "天赋技能"),
+                (188, 929, "讨价还价"),
+                (189, 954, "选择"),
+                (189, 998, "传说"),
+            )
+        )
         self.assertTrue(panel.shown)
         self.assertFalse(panel.has_steal)
         self.assertEqual((), panel.unread)
@@ -145,11 +167,19 @@ class GreyScripted(Scripted):
                     self.fresh_used[card["x"]] = waiting - 1
                 rows += [(card["x"], 929, card["label"]), (card["x"], 955, "选择")]
         rows += [row for row in self._popup_rows()]
-        return [SimpleNamespace(name=text, x=x - 20, y=y - 10, width=40, height=20) for x, y, text in rows]
+        return [
+            SimpleNamespace(name=text, x=x - 20, y=y - 10, width=40, height=20)
+            for x, y, text in rows
+        ]
 
     def _popup_rows(self):
         if self.popup_for is not None:
-            return [(960, 390, "好奇的青年拥有物清单"), (960, 428, "偷窃成功机率100%"), (819, 679, "取消"), (1052, 679, "偷窃4")]
+            return [
+                (960, 390, "好奇的青年拥有物清单"),
+                (960, 428, "偷窃成功机率100%"),
+                (819, 679, "取消"),
+                (1052, 679, "偷窃4"),
+            ]
         return []
 
     def key(self, key):
@@ -186,7 +216,9 @@ class GreyLoopTest(unittest.TestCase):
         self.assertEqual([], scripted.clicks)
 
     def test_title_before_cards_is_looked_at_again(self):
-        scripted = GreyScripted([(189, "偷窃", True), (313, "偷窃", True), (437, "偷窃", False)], late=2)
+        scripted = GreyScripted(
+            [(189, "偷窃", True), (313, "偷窃", True), (437, "偷窃", False)], late=2
+        )
         outcome = self.run_npc(scripted)
         self.assertTrue(outcome.ok, outcome.why)
         self.assertEqual(1, scripted.steals)
@@ -205,7 +237,9 @@ class GreyLoopTest(unittest.TestCase):
     def test_cards_fading_in_one_by_one_are_not_judged_early(self):
         # Live anim frames: the row fills in over ~200 ms.  The first card
         # alone (used) must not make the NPC 「done」 with a free card coming.
-        scripted = GreyScripted([(189, "偷窃", True), (313, "偷窃", True), (437, "偷窃", False)], late=1, fade=True)
+        scripted = GreyScripted(
+            [(189, "偷窃", True), (313, "偷窃", True), (437, "偷窃", False)], late=1, fade=True
+        )
         outcome = self.run_npc(scripted)
         self.assertTrue(outcome.ok, outcome.why)
         self.assertEqual(1, scripted.steals)

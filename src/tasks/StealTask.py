@@ -54,7 +54,8 @@ class StealTask(MapAutomationTaskBase):
         super().__init__(*args, **kwargs)
         self.name = "每周偷窃"
         self.description = (
-            "进入剧情卡带寻找目标 NPC，按 F 打开天赋技能面板，使用全部拥有偷窃天赋的角色各偷窃一次金币"
+            "进入剧情卡带寻找目标 NPC，按 F 打开天赋技能面板，"
+            "使用全部拥有偷窃天赋的角色各偷窃一次金币"
             "（每次消耗 4 个天赋特效药，每周一次）。"
         )
         self.icon = FluentIcon.SHOPPING_CART
@@ -72,7 +73,10 @@ class StealTask(MapAutomationTaskBase):
             {
                 MAP_VISION_THRESHOLD_KEY: "卡带与导航模板的最低匹配置信度。",
                 MAP_OCR_THRESHOLD_KEY: "NPC 名称与偷窃天赋卡识别的最低置信度。",
-                "加载页面等待秒数": "进入卡带或传送后画面停滞超过该时长即判定失败；自动移动期间不计入。",
+                "加载页面等待秒数": (
+                    "进入卡带或传送后画面停滞超过该时长即判定失败；"
+                    "自动移动期间不计入。"
+                ),
             }
         )
         self.config_type.update(

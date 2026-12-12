@@ -390,7 +390,9 @@ class TaskPage(Page):
         self._part_forms = {}
         task = item.task
         head = hbox(None, (0, 0, 0, 0), 14)
-        head.addWidget(IconTile(item.icon, 46, 24, kind=item.kind, parent=self.detail), 0, Qt.AlignTop)
+        head.addWidget(
+            IconTile(item.icon, 46, 24, kind=item.kind, parent=self.detail), 0, Qt.AlignTop
+        )
         titles = vbox(None, (0, 0, 0, 0), 3)
         titles.addWidget(Text(item.name, "h2", self.detail))
         description = SETTLE_TEXT if item.parts else str(getattr(task, "description", "") or "")

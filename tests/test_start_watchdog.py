@@ -284,7 +284,9 @@ class GameGoneTest(_WatchdogCase):
             mock.patch.object(
                 watchdog,
                 "import_module",
-                lambda name: start_controller if name == "ok.core.start_controller" else real_import(name),
+                lambda name: (
+                    start_controller if name == "ok.core.start_controller" else real_import(name)
+                ),
             ),
         ):
             result = wait(controller)

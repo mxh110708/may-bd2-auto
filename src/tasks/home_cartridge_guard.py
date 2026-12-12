@@ -26,7 +26,6 @@ from __future__ import annotations
 from dataclasses import replace
 from time import monotonic
 
-
 from src.utils import known_popups, pvp_repeat, task_vision
 from src.utils.calibration import FHD_1080
 from src.utils.cartridge_collection import (
@@ -40,10 +39,10 @@ from src.utils.cartridge_collection import (
     find_row_header,
     row_card_point,
 )
-from src.utils.stop_exc import reraise_if_stopping
 from src.utils.fantasia_square import SQUARE_CARD_TEMPLATE, TEMPLATE_DIR, square_shown
 from src.utils.image_utils import reference_roi_frame
 from src.utils.ocr_utils import normalize_ocr_text
+from src.utils.stop_exc import reraise_if_stopping
 from src.utils.wait_limits import (
     LOADING_MAX_SECONDS,
     STUCK_SECONDS,
@@ -103,7 +102,9 @@ def read_home_repeat(task, frame=None):
         pvp_repeat.parse_repeat_state(icon), pvp_repeat.parse_repeat_state(card)
     )
     if state is not None:
-        task.info_set("主页重复战斗", f"{state.words()}（图标：{icon or '-'}；卡带：{card or '-'}）")
+        task.info_set(
+            "主页重复战斗", f"{state.words()}（图标：{icon or '-'}；卡带：{card or '-'}）"
+        )
     return state
 
 

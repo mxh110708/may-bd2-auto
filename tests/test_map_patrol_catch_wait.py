@@ -35,7 +35,9 @@ def _navigator(scenes, clock, step=1.0):
         current["scene"] = next(shown)
         return "frame"
 
-    navigator = Navigator(SimpleNamespace(config={}, sleep=lambda *_a: None), SimpleNamespace(capture=capture))
+    navigator = Navigator(
+        SimpleNamespace(config={}, sleep=lambda *_a: None), SimpleNamespace(capture=capture)
+    )
     navigator._black_frame = lambda _frame: False
     navigator.classify = lambda _frame=None: current["scene"][0]
     navigator._walk_text = lambda _frame: current["scene"][1]

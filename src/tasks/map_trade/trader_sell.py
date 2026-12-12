@@ -10,7 +10,6 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
-from src.utils import click_jitter
 from src.tasks import run_report
 from src.tasks.map_trade import trade_detail
 from src.tasks.map_trade.asset_keep import (
@@ -120,6 +119,7 @@ from src.tasks.map_trade.trader_constants import (
     SaleItemCandidate,
 )
 from src.tasks.map_trade.vision import normalize_text
+from src.utils import click_jitter
 from src.utils.calibration import FHD_1080
 from src.utils.image_utils import relative_roi_frame, template_match_response, to_gray
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, press_and_confirm, wait_for
@@ -2433,7 +2433,8 @@ class SellFlowMixin:
 
         Player v0.4.16 2026-11-25: 巧克力面包 400 of 400 sold, the tool missed
         the result, and the retry searched the list up and down for a card
-        that no longer existed, then left the item as 「未出售」.  The dialog closed after 出售 and the whole list, read to its end,
+        that no longer existed, then left the item
+        as 「未出售」.  The dialog closed after 出售 and the whole list, read to its end,
         has no card with the name: the earlier press sold it all.
         """
 

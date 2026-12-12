@@ -18,7 +18,6 @@ from src.tasks.map_trade.models import (
     NavigationResult,
     ScreenState,
 )
-from src.tasks.map_trade.navigator_sandbox import NOT_BY_CIRCLE_MESSAGE
 from src.tasks.map_trade.navigator import (
     Navigator,
 )
@@ -47,6 +46,7 @@ from src.tasks.map_trade.navigator_constants import (
     AreaMapContext,
     SandboxConfirmation,
 )
+from src.tasks.map_trade.navigator_sandbox import NOT_BY_CIRCLE_MESSAGE
 from src.tasks.map_trade.vision import Vision
 from src.utils.press_confirm import press_and_confirm
 from src.utils.wait_limits import STUCK_SECONDS
@@ -881,7 +881,9 @@ class NavigatorTest(unittest.TestCase):
         navigator._travel_to_hunting_ground = lambda: "狩猎场"
         failed = NavigationResult(False, ScreenState.SANDBOX, "按 F 后也没打开传送阵地图")
         calls = []
-        navigator._open_teleport_map_at_hunting_ground = lambda _card=None: calls.append(1) or failed
+        navigator._open_teleport_map_at_hunting_ground = lambda _card=None: (
+            calls.append(1) or failed
+        )
 
         result = navigator.prepare_collection_main_area(card.card_id, via_hunting_ground=True)
 

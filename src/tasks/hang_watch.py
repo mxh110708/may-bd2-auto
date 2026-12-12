@@ -24,8 +24,9 @@ import time
 import traceback
 from dataclasses import dataclass
 
-from src.utils.stop_exc import reraise_if_stopping
 from ok.util.logger import Logger
+
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 

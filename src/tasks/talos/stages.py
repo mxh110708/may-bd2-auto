@@ -48,13 +48,17 @@ def stage_count(root: Path = RECORDS_DIR) -> int:
     guide page's stage count when it lists stages without a chart yet (those
     show up in ``missing_records`` and are skipped)."""
     try:
-        listed = int(json.loads((root / SOURCE_FILE).read_text(encoding="utf-8")).get("stages") or 0)
+        listed = int(
+            json.loads((root / SOURCE_FILE).read_text(encoding="utf-8")).get("stages") or 0
+        )
     except (OSError, ValueError, TypeError, AttributeError):
         listed = 0
     numbers = [
         int(path.name[len(FOLDER_PREFIX) :])
         for path in (root.iterdir() if root.is_dir() else ())
-        if path.is_dir() and path.name.startswith(FOLDER_PREFIX) and path.name[len(FOLDER_PREFIX) :].isdigit()
+        if path.is_dir()
+        and path.name.startswith(FOLDER_PREFIX)
+        and path.name[len(FOLDER_PREFIX) :].isdigit()
     ]
     return max(numbers + [listed], default=0)
 
@@ -123,7 +127,9 @@ END_SLACK_DAYS = 2  # 「还剩N天」 read on different days and around the 08:
 def records_made(root: Path = RECORDS_DIR) -> date | None:
     """When the guide's charts for these records were made (source.json)."""
     try:
-        return date.fromisoformat(str(json.loads((root / SOURCE_FILE).read_text(encoding="utf-8"))["made"]))
+        return date.fromisoformat(
+            str(json.loads((root / SOURCE_FILE).read_text(encoding="utf-8"))["made"])
+        )
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
 

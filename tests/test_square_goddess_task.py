@@ -1,8 +1,6 @@
 import itertools
 import unittest
 from pathlib import Path
-
-from src.utils.cartridge_quick_switch import QUICK_SWITCH_STABLE_FRAMES
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -10,18 +8,16 @@ import cv2
 import numpy as np
 
 from src.tasks.BaseBD2Task import CartridgeSpecialPageResult
-from src.utils.fantasia_square import LIFE_SLOT_POINTS, square_card_point
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.SquareGoddessTask import (
-    GODDESS_NAVIGATION_ABSENT,
-    GODDESS_WISHED_NOTE,
     FANTASIA_SQUARE_TEMPLATE,
+    GODDESS_NAVIGATION_ABSENT,
     GODDESS_NAVIGATION_CLICKED,
+    GODDESS_WISHED_NOTE,
     QUICK_SWITCH_PAGE_PATTERNS,
     QUICK_SWITCH_TEMPLATE,
     REFERENCE_HEIGHT,
     REFERENCE_WIDTH,
-    SQUARE_CARTRIDGE_SLOT_POINT,
     SQUARE_HOME_POINT,
     SquareGoddessTask,
 )
@@ -32,8 +28,13 @@ from src.utils.cartridge_quick_switch import (
     LIFE_GAMEPLAY_CATEGORY_LABEL,
     LIFE_GAMEPLAY_CATEGORY_OCR_ROI,
     LIFE_GAMEPLAY_CATEGORY_POINT,
+    QUICK_SWITCH_STABLE_FRAMES,
 )
-
+from src.utils.fantasia_square import (
+    LIFE_SLOT_POINTS,
+    SQUARE_CARTRIDGE_SLOT_POINT,
+    square_card_point,
+)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -261,8 +262,8 @@ class SquareGoddessEntryTest(unittest.TestCase):
         )
         self.assertEqual(SQUARE_CARTRIDGE_SLOT_POINT, LIFE_SLOT_POINTS[0])
         task._return_home_from_square.assert_called_once()
-        task.log_info.assert_any_call("广场女神像：没认出广场卡带的图，改点生活玩法第2格。")
-        task.log_info.assert_any_call("广场女神像：没认出广场卡带的图，改点生活玩法第1格。")
+        task.log_info.assert_any_call("广场女神像：未识别出广场卡带的图，改点生活玩法第2格。")
+        task.log_info.assert_any_call("广场女神像：未识别出广场卡带的图，改点生活玩法第1格。")
 
     def test_unread_card_stops_after_every_slot(self):
         task = self._card_row_task(None, [False] * len(LIFE_SLOT_POINTS))

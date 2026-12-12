@@ -13,7 +13,6 @@ from PySide6.QtWidgets import QApplication
 from src.tasks.talos import stages
 from src.ui.shell import actions, data, talos_page
 
-
 # The flow and screen tests are written for a nine-stage period (3x3, records
 # from 10-22), whatever period the shipped records are for now.
 _NINE = []
@@ -73,7 +72,7 @@ class TalosPageTest(unittest.TestCase):
     def test_not_cleared_ticked_to_begin_with(self):
         self.assertEqual({3, 5, 6, 7, 8, 9}, self.ticked())
         self.assertIn("6", self.page.start_button.text())
-        self.assertEqual("上次没打下来", self.page.tiles[7].word.text())
+        self.assertEqual("上次未通关", self.page.tiles[7].word.text())
         self.assertIn("第 1 回合输了", self.page.tiles[7].toolTip())
 
     def test_untouched_ticks_leave_the_choice_to_the_list(self):
@@ -83,14 +82,14 @@ class TalosPageTest(unittest.TestCase):
     def test_a_new_install_says_it_has_not_looked_yet(self):
         self.progress = stages.Progress("x", known=False)
         self.page.refresh()
-        self.assertEqual("还没看过", self.page.tiles[1].word.text())
+        self.assertEqual("待检查", self.page.tiles[1].word.text())
         self.assertEqual(set(range(1, 10)), self.ticked())
-        self.assertIn("先看", self.page.count.text())
+        self.assertIn("自动检测当前关卡进度", self.page.count.text())
 
     def test_the_count_follows_the_stages(self):
         self.progress = stages.Progress("x", {1})
         self.page.refresh()
-        self.assertIn("已打完 1/9", self.page.count.text())
+        self.assertIn("已通关 1/9", self.page.count.text())
 
     def test_ticked_stages_are_the_run(self):
         self.page.tiles[1].check.toggle()  # replay a cleared one
@@ -116,7 +115,7 @@ class TalosPageTest(unittest.TestCase):
             self.task.stage_picker.current = 3
             self.page.refresh()
             self.assertFalse(self.page.start_button.isEnabled())
-            self.assertEqual("正在打", self.page.tiles[3].word.text())
+            self.assertEqual("挑战中", self.page.tiles[3].word.text())
         self.task.enabled = False
         self.progress.cleared |= {1, 3, 5}
         self.page.refresh()
@@ -128,7 +127,7 @@ if __name__ == "__main__":
 
 
 class TalosInCloneTest(TalosPageTest):
-    """Leo 2026-11-19 「这个也要能在桌面分身跑」: 「在桌面分身跑」 under 开始打,
+    """Leo 2026-11-19 「这个也要能桌面分身运行」: 「桌面分身运行」 under 开始打,
     the ticks go with the job, a run there shows here."""
 
     def setUp(self):
@@ -141,7 +140,11 @@ class TalosInCloneTest(TalosPageTest):
             (flow, "busy_in_clone", lambda: False),
             (flow, "ready_to_go", lambda: True),
             (flow, "remote_task", lambda: None),
-            (flow, "open_clone", lambda window, task, stages=None: self.opened.append((task, stages))),
+            (
+                flow,
+                "open_clone",
+                lambda window, task, stages=None: self.opened.append((task, stages)),
+            ),
             (actions, "can_start", lambda: True),
             (data, "busy", lambda: False),
         ):
@@ -155,7 +158,7 @@ class TalosInCloneTest(TalosPageTest):
     def test_the_clone_start_is_under_the_start(self):
         self.assertTrue(self.page.start_clone.isVisible())
         self.assertTrue(self.page.start_clone.isEnabled())
-        self.assertIn("在桌面分身跑", self.page.start_clone.text())
+        self.assertIn("桌面分身运行", self.page.start_clone.text())
 
     def test_untouched_ticks_go_as_the_list_choice(self):
         self.page.start_in_clone()
@@ -190,15 +193,20 @@ class TalosInCloneTest(TalosPageTest):
         with (
             mock.patch.object(clone_flow.data, "busy", lambda: False),
             mock.patch.object(clone_flow.clone_desktop, "hello_only", lambda: True),
-            mock.patch.object(clone_flow.clone_desktop, "remote_desktop_service", lambda: "running"),
+            mock.patch.object(
+                clone_flow.clone_desktop, "remote_desktop_service", lambda: "running"
+            ),
             mock.patch.object(clone_flow.clone_desktop, "viewer_removed", lambda: False),
             mock.patch.object(clone_flow.clone_desktop, "ready", lambda: True),
             mock.patch.object(clone_flow.clone_desktop, "turn_off_hello_only", lambda: True),
             mock.patch("qfluentwidgets.MessageBox") as box,
             mock.patch.object(clone_flow, "shell_buttons", lambda box: None),
             mock.patch.object(
-                clone_flow, "open_clone",
-                lambda window, task, run_mode=None, auto=None, stages=None: opened.append(stages) or True,
+                clone_flow,
+                "open_clone",
+                lambda window, task, run_mode=None, auto=None, stages=None: (
+                    opened.append(stages) or True
+                ),
             ),
         ):
             box.return_value.exec.return_value = True

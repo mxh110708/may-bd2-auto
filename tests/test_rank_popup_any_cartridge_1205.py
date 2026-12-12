@@ -13,7 +13,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from src.tasks.BaseBD2Task import CartridgeSpecialPageResult
-from src.tasks.SquareGoddessTask import SquareGoddessTask
 from src.tasks.map_trade.card_status import (
     CollectionCardSelectionOutcome,
     CollectionCardSelectionResult,
@@ -24,6 +23,7 @@ from src.tasks.map_trade.navigator_constants import (
     CARD_MENU_HOME_FAILED_PREFIX,
     QUICK_SWITCH_OPEN_FAILED_MESSAGE,
 )
+from src.tasks.SquareGoddessTask import SquareGoddessTask
 from src.utils import known_popups
 
 
@@ -101,7 +101,7 @@ class RankPageEveryEntryTest(unittest.TestCase):
         self.assertAlmostEqual(2010 / 2160, y, places=3)
 
     def test_tw_client_rank_pages(self):
-        for title in ("恭喜升级。", "阶级已下滑。"):
+        for title in ("恭喜晋级。", "段位下滑。"):
             with self.subTest(title=title):
                 boxes = as_read_on_tw_client(rank_page(title, "确认"))
                 task = self.make_task([boxes, []])
@@ -231,7 +231,9 @@ class CardMenuNeverOpenedIsNotMissingCardTest(unittest.TestCase):
         )
 
     def test_quick_switch_failure_says_so_and_is_run_again(self):
-        reason = Collector._card_entry_failure_reason(self.selection(QUICK_SWITCH_OPEN_FAILED_MESSAGE))
+        reason = Collector._card_entry_failure_reason(
+            self.selection(QUICK_SWITCH_OPEN_FAILED_MESSAGE)
+        )
         self.assertFalse(reason.startswith("进不去"))
         self.assertIn("打不开卡带选择页", reason)
         self.assertNotIn("可能还没有这张卡带", reason)
@@ -247,7 +249,9 @@ class CardMenuNeverOpenedIsNotMissingCardTest(unittest.TestCase):
     def test_locate_wraps_a_failed_way_home(self):
         from src.tasks.map_trade.navigator_story import StoryCardNavigationMixin
 
-        failed = NavigationResult(False, ScreenState.UNKNOWN, "当前页面没有已确认的安全返回路径，未执行点击")
+        failed = NavigationResult(
+            False, ScreenState.UNKNOWN, "当前页面没有已确认的安全返回路径，未执行点击"
+        )
         navigator = SimpleNamespace(
             _bar_place=lambda card: ("story", 1),
             _card_category=lambda category: ("剧情", None, None),

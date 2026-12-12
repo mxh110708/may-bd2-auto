@@ -5,6 +5,7 @@ from unittest import mock
 
 import main
 
+
 def _path(*parts):
     """An absolute path in this system's own form (C:\\... on Windows)."""
     return os.path.abspath(os.path.join(os.sep, *parts))

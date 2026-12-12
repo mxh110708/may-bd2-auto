@@ -22,7 +22,6 @@ from src.tasks.DailyTask import (
 )
 from src.tasks.map_trade.models import MatchResult
 from src.tasks.quick_hunt import (
-    QuickHuntFeatureMixin,
     QUICK_HUNT_ADVENTURE_LABEL_PATTERNS,
     QUICK_HUNT_ADVENTURE_LIST_ROI,
     QUICK_HUNT_ADVENTURE_MAP_PATTERNS,
@@ -46,7 +45,7 @@ from src.tasks.quick_hunt import (
     QUICK_HUNT_STONE_COUNT_ROI,
     QUICK_HUNT_STONE_LIST_ROI,
     QUICK_HUNT_TARGET_DEFAULTS,
-    quick_hunt_targets_from_legacy,
+    QuickHuntFeatureMixin,
 )
 from src.tasks.QuickHuntTask import QuickHuntTask
 from src.tasks.task_vision_mixin import (
@@ -55,7 +54,6 @@ from src.tasks.task_vision_mixin import (
     REFERENCE_WIDTH,
 )
 from src.utils.image_utils import crop_relative
-
 
 
 class DailyTaskHelperTest(unittest.TestCase):
@@ -268,7 +266,7 @@ class DailyTaskHelperTest(unittest.TestCase):
         self.assertIn("point=(1188, 158)", statuses["快速狩猎红点识别"])
         self.assertIn("红色", statuses["快速狩猎红点识别"])
         self.assertEqual("p95=255/185", statuses["快速狩猎主页亮度"])
-        self.assertEqual("抽抽乐", statuses["快速狩猎主页抽抽乐 OCR"])
+        self.assertEqual("抽抽乐", statuses["快速狩猎主页确认 OCR"])
 
     def test_quick_hunt_menu_inspection_reports_ocr_and_templates_without_clicking(self):
         task = object.__new__(QuickHuntTask)
@@ -829,7 +827,9 @@ class DailyTaskHelperTest(unittest.TestCase):
         task = object.__new__(DailyTask)
         looks = []
         task._click_reference = lambda *_p, **_k: None
-        task._wait_for_home_confirmation = lambda *_a, timeout=None, **_k: looks.append(timeout) or False
+        task._wait_for_home_confirmation = lambda *_a, timeout=None, **_k: (
+            looks.append(timeout) or False
+        )
         task.capture_frame = lambda: None
         task._ocr_text = lambda _frame, name=None: "公会商店 公告事项 进入公会联合战"
         task.log_info = lambda *_a, **_k: None
@@ -1453,32 +1453,16 @@ class DailyTaskHelperTest(unittest.TestCase):
                 )
                 self.assertIn(key, task.config_type["执行快速狩猎"]["sub_configs"][True])
 
-    def test_quick_hunt_old_settings_become_targets_once(self):
-        self.assertEqual({}, quick_hunt_targets_from_legacy({}))
-        self.assertEqual(
-            {},
-            quick_hunt_targets_from_legacy(
-                {"快速狩猎双倍策略": "忽视双倍", "都双倍时": "狩猎场"}
-            ),
-        )
-        self.assertEqual(
-            dict.fromkeys(QUICK_HUNT_TARGET_DEFAULTS, "金币"),
-            quick_hunt_targets_from_legacy(
-                {"快速狩猎双倍策略": "忽视双倍", "快速狩猎资源倾向": "经验"}
-            ),
-        )
-        for strategy in ("优先双倍", "强制双倍"):
+    def test_quick_hunt_legacy_strategy_cannot_override_explicit_target(self):
+        for strategy in ("忽视双倍", "优先双倍", "强制双倍"):
             with self.subTest(strategy=strategy):
-                self.assertEqual(
-                    {
-                        "金币双倍时": "金币",
-                        "史莱姆双倍时": "史莱姆",
-                        "都双倍时": "史莱姆",
-                    },
-                    quick_hunt_targets_from_legacy(
-                        {"快速狩猎双倍策略": strategy, "快速狩猎资源倾向": "经验"}
-                    ),
+                task, _ = self._rice_task(
+                    {"金币": True, "经验": True},
+                    快速狩猎双倍策略=strategy,
+                    快速狩猎资源倾向="经验",
+                    都双倍时="狩猎场",
                 )
+                self.assertEqual("狩猎场", task._quick_hunt_rice_target())
 
     def test_quick_hunt_stone_counts_follow_top_to_bottom_element_order(self):
         task = object.__new__(QuickHuntTask)

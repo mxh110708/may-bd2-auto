@@ -218,7 +218,9 @@ class AlreadyInHuntingGroundTest(unittest.TestCase):
         navigator.open_teleport_map_from_sandbox = lambda: NavigationResult(
             False, ScreenState.SANDBOX, NOT_BY_CIRCLE_MESSAGE
         )
-        navigator._walk_to_sandbox_teleport_interaction = lambda: self.fail("trip lands on the circle")
+        navigator._walk_to_sandbox_teleport_interaction = lambda: self.fail(
+            "trip lands on the circle"
+        )
         keys = []
         navigator.task.tap_key = lambda key, after_sleep=0: keys.append(key) or True
         navigator._wait_for_sandbox_map_open = lambda *_a, **_k: NavigationResult(

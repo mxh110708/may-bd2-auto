@@ -40,7 +40,9 @@ class OverviewLogTest(unittest.TestCase):
         from datetime import datetime
 
         at = datetime.fromisoformat("2026-12-12T" + stamp).timestamp()
-        panel._on_entry_added(unified_log.LogEntry(panel._last_seq + 1, at, level, "测试", "vision", text))
+        panel._on_entry_added(
+            unified_log.LogEntry(panel._last_seq + 1, at, level, "测试", "vision", text)
+        )
 
     def test_appends_multiple_lines_caps_and_clears(self):
         panel = self.panel()
@@ -218,15 +220,21 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
     def test_clone_wallpaper_guard_respects_slideshow_and_connection_order(self):
         source = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encoding="utf-8")
         self.assertLess(source.index("new WallpaperGuard()"), source.index("ocx.Connect()"))
-        self.assertLess(source.index(".NetworkConnectionType ="), source.index(".PerformanceFlags ="))
+        self.assertLess(
+            source.index(".NetworkConnectionType ="), source.index(".PerformanceFlags =")
+        )
         self.assertIn(".PerformanceFlags = flags & ~1", source)
         self.assertIn("wallpaper.Check(false)", source)
         self.assertIn("wallpaper.Check(true)", source)
         self.assertNotIn("RestoreDesktopWallpaper", source)
         self.assertIn("mode == 0 && flags >= 0 && (flags & 6) == 0", source)
         check = source.split("public void Check(bool closing)", 1)[1]
-        self.assertLess(check.index("if (managed || live == null"), check.index("SystemParametersInfo(SpiSet"))
-        self.assertIn("!IsStatic(BackgroundType(), SlideshowStatus(), original, ConfiguredPath())", check)
+        self.assertLess(
+            check.index("if (managed || live == null"), check.index("SystemParametersInfo(SpiSet")
+        )
+        self.assertIn(
+            "!IsStatic(BackgroundType(), SlideshowStatus(), original, ConfiguredPath())", check
+        )
 
     def test_rotation_guard_waits_for_stable_missing_binding_and_rearms_only_after_recovery(self):
         source = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encoding="utf-8")
@@ -254,9 +262,13 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
             fake_viewer = Path(folder) / "CloneDesktop.exe"
             fake_viewer.write_bytes(b"exe")
             with (
-                mock.patch.object(clone_desktop, "LAUNCH_RESULT", Path(folder) / "launch-result.txt"),
+                mock.patch.object(
+                    clone_desktop, "LAUNCH_RESULT", Path(folder) / "launch-result.txt"
+                ),
                 mock.patch.object(clone_desktop, "END_REQUEST", Path(folder) / "end-request.txt"),
-                mock.patch.object(clone_desktop, "CONTROL_FILE", Path(folder) / "clone-control.txt"),
+                mock.patch.object(
+                    clone_desktop, "CONTROL_FILE", Path(folder) / "clone-control.txt"
+                ),
                 mock.patch("src.utils.tray_mode.sync_viewer"),
                 mock.patch("src.utils.clone_quality.sync_viewer"),
                 mock.patch.object(clone_desktop, "update_viewer", return_value=True),
@@ -345,7 +357,9 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertEqual((2560, 1440), (high.desktop_width, high.desktop_height))
         self.assertEqual((2560, 1440), (high.window_width, high.window_height))
         self.assertIn("2560×1440", high.summary)
-        viewer_cs = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encoding="utf-8")
+        viewer_cs = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(
+            encoding="utf-8"
+        )
         self.assertIn('quality == "high" ? new Size(2560, 1440) : new Size(1920, 1080)', viewer_cs)
         self.assertIn('quality == "high" ? 2560 : quality == "eco" ? 1280 : 1920', viewer_cs)
 
@@ -378,7 +392,9 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
 
             # Per-tier FPS choices are remembered independently across tier switches.
             self.assertEqual(30, clone_quality.set_fps(30, tier="eco", app_dir=root, sync=False))
-            self.assertEqual(60, clone_quality.set_fps(60, tier="balanced", app_dir=root, sync=False))
+            self.assertEqual(
+                60, clone_quality.set_fps(60, tier="balanced", app_dir=root, sync=False)
+            )
             self.assertEqual(120, clone_quality.set_fps(120, tier="high", app_dir=root, sync=False))
             self.assertEqual(120, clone_quality.current_fps("high", app_dir=root))
             self.assertEqual(8, clone_quality.fps_interval_ms("high", app_dir=root))
@@ -427,7 +443,9 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
                 self.assertEqual(["30", "60"], list(settings_page.clone_fps_switch._buttons.keys()))
                 self.assertEqual("60", settings_page.clone_fps_switch.value())
                 settings_page._set_clone_quality("high")
-                self.assertEqual(["60", "90", "120"], list(settings_page.clone_fps_switch._buttons.keys()))
+                self.assertEqual(
+                    ["60", "90", "120"], list(settings_page.clone_fps_switch._buttons.keys())
+                )
                 settings_page._set_clone_fps("90")
                 self.assertEqual(90, clone_quality.current_fps("high", app_dir=root))
 
@@ -474,7 +492,9 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
             pages = [
                 HomePage(lambda *_a: None, lambda *_a: None),
                 ReportPage(),
-                TaskPage("shellDaily", "任务设置", batch_name=data.DAILY_BATCH, navigate=lambda *_a: None),
+                TaskPage(
+                    "shellDaily", "任务设置", batch_name=data.DAILY_BATCH, navigate=lambda *_a: None
+                ),
                 TradePage(),
                 MapPage(),
                 StoryPage(),
@@ -737,7 +757,9 @@ class HomeRunningLayoutTest(unittest.TestCase):
         from src.ui.shell import home, theme
 
         self.addCleanup(theme.set_font_scale, theme.font_scale())
-        with mock.patch.object(run_report, "active", return_value={"label": "单独运行", "current": "推剧情"}):
+        with mock.patch.object(
+            run_report, "active", return_value={"label": "单独运行", "current": "推剧情"}
+        ):
             page = home.HomePage(mock.Mock(), mock.Mock())
             self.addCleanup(page.close)
             page.show()

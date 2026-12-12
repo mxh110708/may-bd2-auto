@@ -12,11 +12,6 @@ from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
 from src.tasks.BaseBD2Task import stuck_reason
-from src.tasks.MapTradeTask import (
-    TRADE_OCR_THRESHOLD_KEY,
-    TRADE_VISION_THRESHOLD_KEY,
-    MapAutomationTaskBase,
-)
 from src.tasks.map_trade.models import NavigationResult, ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.navigator_trade import (
@@ -25,9 +20,14 @@ from src.tasks.map_trade.navigator_trade import (
     NO_BARGAIN_TALENT_MESSAGE,
 )
 from src.tasks.map_trade.vision import Vision
+from src.tasks.MapTradeTask import (
+    TRADE_OCR_THRESHOLD_KEY,
+    TRADE_VISION_THRESHOLD_KEY,
+    MapAutomationTaskBase,
+)
 from src.utils.frozen_screen import FrozenScreen, FrozenWatch
-from src.utils.wait_limits import LOADING_MAX_SECONDS
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import LOADING_MAX_SECONDS
 
 LOOP_COUNT_KEY = "循环次数"
 DEFAULT_LOOPS = 10
@@ -76,7 +76,9 @@ class BargainLoopTask(MapAutomationTaskBase):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "循环砍价"
-        self.description = "前往第一章商人处循环执行「砍价 → 关闭商店」，按设定次数运行，不购买任何商品。"
+        self.description = (
+            "前往第一章商人处循环执行「砍价 → 关闭商店」，按设定次数运行，不购买任何商品。"
+        )
         self.icon = FluentIcon.SHOPPING_CART
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
@@ -239,7 +241,9 @@ class BargainLoopTask(MapAutomationTaskBase):
         try:
             return step()
         except FrozenScreen as exc:
-            return NavigationResult(False, ScreenState.UNKNOWN, self._stuck_here(stuck_reason(self, exc)))
+            return NavigationResult(
+                False, ScreenState.UNKNOWN, self._stuck_here(stuck_reason(self, exc))
+            )
 
     def _stuck_here(self, why: str) -> str:
         """``why`` (stuck_reason: the round it fired in) is logged, the frame

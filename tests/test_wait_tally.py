@@ -14,7 +14,9 @@ from src.utils import wait_tally
 
 
 def _frame(path, line, name="f", back=None):
-    return SimpleNamespace(f_code=SimpleNamespace(co_filename=path, co_name=name), f_lineno=line, f_back=back)
+    return SimpleNamespace(
+        f_code=SimpleNamespace(co_filename=path, co_name=name), f_lineno=line, f_back=back
+    )
 
 
 class PlaceTest(unittest.TestCase):
@@ -84,7 +86,9 @@ class SleepIsCountedTest(unittest.TestCase):
         ok_sleep.assert_called_once_with(0.8)
         seconds, frame = note.call_args.args
         self.assertEqual(0.8, seconds)
-        self.assertEqual("test_a_task_sleep_is_counted_and_still_sleeps", frame.f_code.co_name)  # who asked
+        self.assertEqual(
+            "test_a_task_sleep_is_counted_and_still_sleeps", frame.f_code.co_name
+        )  # who asked
 
     def test_a_watched_run_logs_one_line_and_returns_as_before(self):
         task = SimpleNamespace(name="测试")
@@ -105,7 +109,9 @@ class SleepIsCountedTest(unittest.TestCase):
         info.assert_not_called()
 
     def test_the_tally_line_is_never_a_failure_reason(self):
-        self.assertTrue(failure_reason._HOUSEKEEPING.match("固定等待共 3.5 秒（4 次）；最多：a.py:1"))
+        self.assertTrue(
+            failure_reason._HOUSEKEEPING.match("固定等待共 3.5 秒（4 次）；最多：a.py:1")
+        )
 
 
 if __name__ == "__main__":

@@ -250,7 +250,10 @@ class CountSetAgainTest(unittest.TestCase):
     def test_a_count_above_the_wanted_one_is_set_once_more(self):
         task = self._task([5, 3])
         self.assertEqual(
-            3, task._count_from_min(event_module.DIALOG_MIN_POINT, event_module.DIALOG_PLUS_POINT, 3, None)
+            3,
+            task._count_from_min(
+                event_module.DIALOG_MIN_POINT, event_module.DIALOG_PLUS_POINT, 3, None
+            ),
         )
         self.assertEqual(2, task.clicks.count(event_module.DIALOG_MIN_POINT))
         self.assertTrue(any("再设一次" in line for line in task.lines))
@@ -258,14 +261,20 @@ class CountSetAgainTest(unittest.TestCase):
     def test_still_above_after_the_second_set_is_returned_for_the_check(self):
         task = self._task([5, 5])
         self.assertEqual(
-            5, task._count_from_min(event_module.DIALOG_MIN_POINT, event_module.DIALOG_PLUS_POINT, 3, None)
+            5,
+            task._count_from_min(
+                event_module.DIALOG_MIN_POINT, event_module.DIALOG_PLUS_POINT, 3, None
+            ),
         )
         self.assertEqual(2, task.clicks.count(event_module.DIALOG_MIN_POINT))
 
     def test_a_right_count_is_set_once(self):
         task = self._task([3])
         self.assertEqual(
-            3, task._count_from_min(event_module.DIALOG_MIN_POINT, event_module.DIALOG_PLUS_POINT, 3, None)
+            3,
+            task._count_from_min(
+                event_module.DIALOG_MIN_POINT, event_module.DIALOG_PLUS_POINT, 3, None
+            ),
         )
         self.assertEqual(1, task.clicks.count(event_module.DIALOG_MIN_POINT))
 
@@ -513,4 +522,4 @@ class MisreadBattleWordTest(unittest.TestCase):
     def test_the_misread_word_still_gives_the_count(self):
 
         self.assertEqual(5, event_module.parse_battle_cost("战门5"))
-        self.assertEqual("普通战斗11", "一般战门11")
+        self.assertEqual(11, event_module.parse_battle_cost("普通战门11"))

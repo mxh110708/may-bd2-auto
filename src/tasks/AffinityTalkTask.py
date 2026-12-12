@@ -579,7 +579,9 @@ class AffinityTalkTask(_ClaimTaskBase):
         self.info_set("当前阶段", f"{name}：看新故事")
         if not self.press_and_confirm(
             f"{name}故事卡片",
-            lambda: self._click_reference(*story.STORY_CARD_POINT, after_sleep=1.0),  # 不用确认：press_and_confirm 内
+            lambda: self._click_reference(
+                *story.STORY_CARD_POINT, after_sleep=1.0
+            ),  # 不用确认：press_and_confirm 内
             self._story_popup_open,
             still_before=lambda: not self._story_popup_open(),
         ):
@@ -594,7 +596,9 @@ class AffinityTalkTask(_ClaimTaskBase):
         self.log_info(f"{LABEL}：「{name}」按新的一集的播放 {point}。")
         if not self.press_and_confirm(
             f"{name}故事播放",
-            lambda: self._click_reference(*point, after_sleep=1.0),  # 不用确认：press_and_confirm 内
+            lambda: self._click_reference(
+                *point, after_sleep=1.0
+            ),  # 不用确认：press_and_confirm 内
             lambda: not self._story_popup_open(),
             still_before=self._story_popup_open,
             timeout=story.STORY_START_SECONDS,
@@ -612,7 +616,9 @@ class AffinityTalkTask(_ClaimTaskBase):
         asked_at = None  # when F2 or the skip button was last tried
         asks = 0
         started = monotonic()
-        while monotonic() - started < story.STORY_END_SECONDS:  # 自己等：每轮看故事窗口、跳过框、奖励，各自处理
+        while (
+            monotonic() - started < story.STORY_END_SECONDS
+        ):  # 自己等：每轮看故事窗口、跳过框、奖励，各自处理
             frame = self.capture_frame()
             if self._close_story_reward(frame):
                 continue
@@ -642,7 +648,9 @@ class AffinityTalkTask(_ClaimTaskBase):
                 self.log_info(f"{LABEL}：「{name}」故事播放中，按 {SKIP_KEY} 跳过。")
             else:
                 self.log_info(f"{LABEL}：「{name}」点右上的跳过。")
-                self._click_reference(*story.SKIP_BUTTON_POINT, after_sleep=0.4)  # 不用确认：下一轮看跳过框
+                self._click_reference(
+                    *story.SKIP_BUTTON_POINT, after_sleep=0.4
+                )  # 不用确认：下一轮看跳过框
             asks += 1
             asked_at = monotonic()
         self._save_flow_diagnostic("affinity_story_skip")
@@ -1030,9 +1038,14 @@ class AffinityTalkTask(_ClaimTaskBase):
                 fallback_step += 1
                 if fallback_step == 1:
                     self._save_flow_diagnostic("affinity_talk_choice_unread")
-                if fallback_step == 1 and CHOICE_KEYS and self._key(CHOICE_KEYS[0], after_sleep=1.0):
+                if (
+                    fallback_step == 1
+                    and CHOICE_KEYS
+                    and self._key(CHOICE_KEYS[0], after_sleep=1.0)
+                ):
                     self.log_info(
-                        f"{LABEL}：「{card.costume}」一直未识别出选项，按 {CHOICE_KEYS[0]} 选第一个。"
+                        f"{LABEL}：「{card.costume}」一直未识别出选项，"
+                        f"按 {CHOICE_KEYS[0]} 选第一个。"
                     )
                 else:
                     fallback_step = 2
@@ -1060,7 +1073,9 @@ class AffinityTalkTask(_ClaimTaskBase):
             if keyword_match_count(text, SKIP_WORD) >= 1 and self._box_with(boxes, (CONFIRM_TEXT,)):
                 # A 「跳过」 question after F2: 确认.
                 self.log_info(f"{LABEL}：跳过要确认，按确认。")
-                self._click_box(self._box_with(boxes, (CONFIRM_TEXT,)), after_sleep=0.8)  # 不用确认：循环里还在就再按
+                self._click_box(
+                    self._box_with(boxes, (CONFIRM_TEXT,)), after_sleep=0.8
+                )  # 不用确认：循环里还在就再按
                 continue
             choices = self._choices(frame, known)
             retry = False

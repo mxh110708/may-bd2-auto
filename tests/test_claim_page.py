@@ -254,7 +254,9 @@ class SettleSlowPcTest(unittest.TestCase):
             _click_box=click_box,
             _frame_brightness=lambda frame: 20.0 if covered() else 80.0,
             _title_visible=lambda *a: not covered(),
-            _click_reference=lambda *a, **k: presses.append("tap") or sleep(k.get("after_sleep", 0)),
+            _click_reference=lambda *a, **k: (
+                presses.append("tap") or sleep(k.get("after_sleep", 0))
+            ),
             sleep=sleep,
             tap_escape=lambda after_sleep=0.0: presses.append("esc") or True,
             _note_why=lambda *a: None,

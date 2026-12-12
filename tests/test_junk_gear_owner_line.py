@@ -44,7 +44,7 @@ class OwnerRuleTest(unittest.TestCase):
 
     def test_the_owner_named_on_the_popup_allows_the_dismantle(self):
         self.assertTrue(self._junk(_ur("首席勋章", "☆艾玛")))
-        self.assertTrue(self._junk(_ur("首席徽章", "艾玛")))
+        self.assertFalse(self._junk(_ur("首席徽章", "艾玛")))  # 未登记的别名不可分解
 
     def test_a_5_star_name_on_the_popup_keeps_it(self):
         self.assertFalse(self._junk(_ur("首席勋章", "☆悠丝缇亚")))
@@ -62,12 +62,12 @@ class TableTest(unittest.TestCase):
     """The 3★/4★ exclusives are a closed set (Leo 2026-10-11 「就那些 不会再多了」),
     checked against browndust2-db.souseha.com on 2026-10-11."""
 
-    def test_23_low_star_exclusives_each_with_both_owner_names(self):
+    def test_23_low_star_exclusives_each_with_simplified_owner(self):
         rows = json.loads(EXCLUSIVE_TABLE.read_text(encoding="utf-8"))["items"]
         low = [row for row in rows if row["star"] < 5]
         self.assertEqual(23, len(low))
         for row in low:
-            self.assertTrue(row.get("character_cn") and row.get("character_tw"), row)
+            self.assertTrue(row.get("character_cn") and row.get("character_id"), row)
 
 
 @unittest.skipIf(ONNXPaddleOcr is None, "onnxocr not installed")

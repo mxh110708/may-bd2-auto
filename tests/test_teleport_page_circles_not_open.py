@@ -157,7 +157,11 @@ class CirclesNotOpenReachThePlayerTest(unittest.TestCase):
     def _skipped_run(self):
         collector = _collector()
         # How the collector words it: 「前往<map>失败（<navigator's message>）」.
-        _skip(collector, "Q_sp1", f"前往卢戈森林深处失败（{circles_not_open_message('卢戈森林深处')}）")
+        _skip(
+            collector,
+            "Q_sp1",
+            f"前往卢戈森林深处失败（{circles_not_open_message('卢戈森林深处')}）",
+        )
         _skip(collector, "Q_sp3", f"前往卢戈森林失败（{circles_not_open_message('卢戈森林')}）")
         _skip(collector, "Q_sp5", "回主城失败（没按到小地图的≡按钮）")
         return collector, collector._with_skipped_cards(

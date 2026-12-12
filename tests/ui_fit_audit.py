@@ -51,7 +51,10 @@ def problems(root: QWidget) -> list[str]:
             box = widget.geometry()
             area = parent.rect().adjusted(-SLACK, -SLACK, SLACK, SLACK)
             if not area.contains(box):
-                found.append(f"{name}: {box.getRect()} sticks out of {type(parent).__name__} {parent.rect().getRect()}")
+                found.append(
+                    f"{name}: {box.getRect()} sticks out of "
+                    f"{type(parent).__name__} {parent.rect().getRect()}"
+                )
         if isinstance(widget, QLabel) and not widget.wordWrap() and widget.text():
             need = widget.sizeHint()
             if widget.width() + SLACK < need.width() and not widget.toolTip():

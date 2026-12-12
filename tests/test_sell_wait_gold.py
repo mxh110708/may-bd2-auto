@@ -226,7 +226,9 @@ class GoldOnTheRealPageTest(unittest.TestCase):
         def ocr_boxes(image, _name, relative_roi):
             height, width = image.shape[:2]
             x0, y0, x1, y1 = relative_roi
-            crop = image[round(y0 * height) : round(y1 * height), round(x0 * width) : round(x1 * width)]
+            crop = image[
+                round(y0 * height) : round(y1 * height), round(x0 * width) : round(x1 * width)
+            ]
             found = _ENGINE.ocr(crop)[0] or []
             return [SimpleNamespace(name=str(item[1][0])) for item in found]
 
