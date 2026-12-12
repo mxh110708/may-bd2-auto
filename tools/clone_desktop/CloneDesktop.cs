@@ -1054,7 +1054,61 @@ static class Program
             }
         }
         Type type = Type.GetTypeFromProgID("Schedule.Service");
-        if (type == null) return "failed 这台电脑没有工作排程器";
+        if (type == null) return "failed 此电脑的任务计划程序不可用";
+        // Verify the new process in the target session. Keep arguments out of
+        // a command shell and retry only the same executable at normal privilege.
+        bool elevated = IsElevated();
+        string name = Path.GetFileNameWithoutExtension(exe);
+        if (StartInSession(type, exe, arguments, directory, id, elevated, name))
+            return "started";
+        if (elevated)
+        {
+            Log("launch: retrying with normal privileges");
+            if (StartInSession(type, exe, arguments, directory, id, false, name))
+                return "started";
+        }
+        Log("launch: " + name + " never showed in the clone");
+        return "failed 桌面分身内的程序未能启动";
+    }
+
+    // How long a start may take to show up as a process in the clone (Task
+    // Scheduler starts it in well under a second when it works).
+    const int ToolAppearSeconds = 15;
+
+    // A process named NAME in session ID that started after SINCE.
+    static bool ToolAppeared(string name, string expectedPath, uint id, DateTime since, int seconds)
+    {
+        DateTime until = DateTime.Now.AddSeconds(seconds);
+        while (true)
+        {
+            foreach (var process in System.Diagnostics.Process.GetProcessesByName(name))
+            {
+                using (process)
+                {
+                    try
+                    {
+                        if (process.SessionId != (int)id) continue;
+                        if (process.StartTime < since) continue;
+                        string path = process.MainModule.FileName;
+                        if (!String.Equals(Path.GetFullPath(path), Path.GetFullPath(expectedPath),
+                            StringComparison.OrdinalIgnoreCase)) continue;
+                        Log("launch: up in the clone, pid " + process.Id);
+                        return true;
+                    }
+                    catch { }
+                }
+            }
+            if (DateTime.Now >= until) return false;
+            System.Threading.Thread.Sleep(250);
+        }
+    }
+
+    // One start of EXE in session ID through a one-off Task Scheduler task;
+    // true when a process named TOOL showed there.  The task is kept until
+    // then (or the wait is over) and deleted after; when nothing showed, its
+    // state and last result go to viewer.log.
+    static bool StartInSession(Type type, string exe, string arguments, string directory, uint id, bool elevated, string tool)
+    {
         string taskName = "bd2-auto-clone-desktop-launch-" + Guid.NewGuid().ToString("N");
         string user;
         using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
@@ -1077,28 +1131,33 @@ static class Program
         task.Principal.LogonType = 3;  // TASK_LOGON_INTERACTIVE_TOKEN
         // The tool needs Administrator to start the game, and "Run as
         // administrator" does not work inside the clone, so an elevated viewer
-        // starts it elevated (TASK_RUNLEVEL_HIGHEST).
-        task.Principal.RunLevel = IsElevated() ? 1 : 0;
-        Log("launch: run level " + (IsElevated() ? "highest" : "limited") + ", args " + (arguments ?? ""));
+        // starts it elevated (TASK_RUNLEVEL_HIGHEST) first.
+        task.Principal.RunLevel = elevated ? 1 : 0;
+        // The tool also says in its own log whether it got Administrator (#110).
+        Log("launch: run level " + (elevated ? "highest" : "limited") + ", " + Path.GetFileName(exe));
         dynamic action = task.Actions.Create(0);  // TASK_ACTION_EXEC
         action.Path = exe;
         action.Arguments = arguments ?? "";
         if (!string.IsNullOrEmpty(directory)) action.WorkingDirectory = directory;
-        bool registered = false;
+        dynamic registeredTask = folder.RegisterTaskDefinition(taskName, task, 2, user, null, 3, null);  // TASK_CREATE
         try
         {
-            dynamic registeredTask = folder.RegisterTaskDefinition(taskName, task, 2, user, null, 3, null);  // TASK_CREATE
-            registered = true;
+            DateTime since = DateTime.Now.AddSeconds(-1);
             registeredTask.RunEx(null, 4, (int)id, null);  // TASK_RUN_USE_SESSION_ID
-            return "started";
+            // Not deleted at once: kept until the start showed (or not).
+            if (ToolAppeared(tool, exe, id, since, ToolAppearSeconds)) return true;
+            try
+            {
+                Log("launch task: state " + registeredTask.State + ", last result 0x" +
+                    ((int)registeredTask.LastTaskResult).ToString("X"));
+            }
+            catch { }
+            return false;
         }
         finally
         {
-            if (registered)
-            {
-                try { folder.DeleteTask(taskName, 0); }
-                catch (Exception ex) { Log("launch task not deleted: " + ex.Message); }
-            }
+            try { folder.DeleteTask(taskName, 0); }
+            catch (Exception ex) { Log("launch task not deleted: " + ex.Message); }
         }
     }
 

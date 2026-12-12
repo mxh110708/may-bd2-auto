@@ -233,7 +233,7 @@ class AfterDefeatFlowTest(unittest.TestCase):
         task._finish = lambda message: finished.append(message) or True
         with mock.patch.object(event_module.run_report, "add_current_note") as note:
             self.assertTrue(task.run_claim())
-        self.assertEqual(["挑战战斗第15关打输了，今天不再打"], finished)
+        self.assertEqual(["挑战战斗第15关打输了，活动AP没有用掉，今天不再打"], finished)  # YES-BD2 #118: nothing won
         text = note.call_args.args[0]
         self.assertIn("挑战战斗第15关打输了", text)
         self.assertIn("挑战战斗最高关卡", text)
@@ -375,7 +375,7 @@ class QuickStageBackupTest(unittest.TestCase):
 
         task._select_stage = select
 
-        def scroll(point, amount, count=1, after_sleep=0):
+        def scroll(point, amount, count=1, interval=0.1, after_sleep=0):
             task.scrolls += 1
 
         task.scroll_client = scroll

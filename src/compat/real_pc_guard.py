@@ -83,7 +83,14 @@ WINDOW_CALLS = frozenset(
 )
 # Processes and the shell.
 PROCESS_CALLS = frozenset(
-    {"TerminateProcess", "ShellExecuteW", "ShellExecuteExW", "ShellExecute", "ExitWindowsEx"}
+    {
+        "TerminateProcess",
+        "ShellExecuteW",
+        "ShellExecuteExW",
+        "ShellExecute",
+        "ExitWindowsEx",
+        "Shell_NotifyIconW",
+    }
 )
 REGISTRY_CALLS = frozenset(
     {

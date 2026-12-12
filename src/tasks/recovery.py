@@ -18,6 +18,7 @@ from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
 from src.tasks.BaseBD2Task import HOME_KEY, BaseBD2Task
+from src.tasks.main_story import screen as story_screen
 from src.tasks.map_trade.models import ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.home_house import HOUSE_POINT, find_house
@@ -76,6 +77,15 @@ NAVIGATOR_STATES = frozenset(
 # Buttons that only ever close a dialog, never confirm a spend: chosen by
 # src/utils/known_popups (取消 allowed on the way home).
 CONFIRM_ONLY_TITLES = known_popups.CONFIRM_ONLY_TITLES
+# A story playing (主线, 亲密度故事...): back, the house, H and Esc do
+# nothing there, and Esc on its 「跳过对话」 box only cancels it (2K clone
+# 2026-12-09: 亲密度 failed mid-story, ten rounds in two minutes, the screen
+# never changed).  Only F2 or the top-right skip, then the identified confirmation button, leave it.
+# The screen is told by main_story/screen.py's pictures (F1/F2/F3 row, the
+# box's ESC / ENTER OR SPACE caps), no words, so both clients alike.
+STORY_SKIP_ROUNDS = 3
+STORY_DIALOG_WAIT_SECONDS = 3.0
+STORY_END_WAIT_SECONDS = 8.0
 # After the back arrow and H, Esc one press at a time (Leo 2026-10-12 「建议
 # 还是逐步回主页」); the game's quit dialog means the top was reached.
 ESCAPE_STEPS_MAX = 3
@@ -445,6 +455,73 @@ def _leave_task_fight(task) -> str:
         return "none"
 
 
+def _story_reading(vision):
+    """The story's own screen now: its F1/F2/F3 row (SKIP) or its 「跳过对话」
+    box (SKIP_DIALOG), else None."""
+    try:
+        frame = vision.capture()
+        if frame is None or getattr(frame, "size", 0) == 0:
+            return None
+        reading = story_screen.read_pictures(story_screen.to_1080(frame))
+    except (TaskDisabledException, FinishedException):
+        raise
+    except Exception:
+        reraise_if_stopping()
+        return None
+    if reading is not None and reading.kind in (story_screen.Kind.SKIP, story_screen.Kind.SKIP_DIALOG):
+        return reading
+    return None
+
+
+def _wait_story(task, vision, done, seconds: float):
+    """Look until ``done(reading)``; (True, reading) or (False, last reading)."""
+    end_at = monotonic() + seconds  # 自己等：故事的跳过框/故事结束只靠图片认，不是普通页面
+    while True:
+        reading = _story_reading(vision)
+        if done(reading):
+            return True, reading
+        if monotonic() >= end_at:
+            return False, reading
+        task.sleep(0.3)
+
+
+def _click_1080(task, point, name: str) -> None:
+    task.operate_click(point[0] / REFERENCE_WIDTH, point[1] / REFERENCE_HEIGHT, name=name, after_sleep=0.5)  # 不用确认：调用处接着等跳过框/故事结束
+
+
+def _leave_story(task, vision) -> str:
+    """Skip a story that is playing: "none" (no story), "left" or "stuck".
+    F2 (or the skip button when F2 brings no box), then the visually confirmed skip button."""
+    reading = _story_reading(vision)
+    if reading is None:
+        return "none"
+    dialog = story_screen.Kind.SKIP_DIALOG
+    if reading.kind != dialog:
+        task.log_info("恢复主页：检测到剧情播放，尝试使用 F2 跳过。")
+        tap = getattr(task, "tap_key", None)
+        if callable(tap):
+            tap("F2", after_sleep=0.3)
+        shown, found = _wait_story(task, vision, lambda r: r is not None and r.kind == dialog, STORY_DIALOG_WAIT_SECONDS)
+        if not shown and reading.point is not None:
+            task.log_info("恢复主页：未出现跳过对话弹窗，改用右上角的跳过按钮。")
+            _click_1080(task, reading.point, "恢复主页：故事跳过按钮")  # 不用确认：下一行等跳过框
+            shown, found = _wait_story(task, vision, lambda r: r is not None and r.kind == dialog, STORY_DIALOG_WAIT_SECONDS)
+        if not shown:
+            return "left" if found is None else "stuck"
+        reading = found
+    if reading.point is None:
+        task.log_info("恢复主页：未定位到跳过对话确认按钮，本次暂不操作。")
+        return "stuck"
+    task.log_info("恢复主页：已识别跳过对话弹窗，点击确认。")
+    _click_1080(task, reading.point, "恢复主页：跳过对话确认")  # 不用确认：下一行检查故事是否结束
+    # About 1 s of black, then the page the story was opened from.
+    ended, _found = _wait_story(task, vision, lambda r: r is None, STORY_END_WAIT_SECONDS)
+    if ended:
+        task.log_info("恢复主页：剧情已跳过，继续返回主页。")
+        return "left"
+    return "stuck"
+
+
 def _recover_to_home(task, attempts: int) -> bool:
     vision = Vision(task)
     navigator = Navigator(task, vision)
@@ -463,6 +540,7 @@ def _recover_to_home(task, attempts: int) -> bool:
     house_presses = 0
     house_blind_pressed = False
     announcement_clears = 0
+    story_rounds = 0
     for attempt in range(1, attempts + 1):
         if _home_now(navigator):
             return True
@@ -476,6 +554,13 @@ def _recover_to_home(task, attempts: int) -> bool:
             task.log_warning(f"恢复主页：{task._recovery_why}。", notify=True)
             _keep_failure_picture(task, navigator)
             return False
+        if story_rounds < STORY_SKIP_ROUNDS:
+            # Before back / H / Esc, which a story ignores (its box's 取消 must
+            # not be taken for a dialog's way out either).
+            story = _leave_story(task, getattr(navigator, "vision", vision))
+            if story != "none":
+                story_rounds += 1
+                continue
         state = navigator.classify()
         task.info_set("恢复主页", f"第{attempt}次：{state.value}")
         if state == ScreenState.HOME:

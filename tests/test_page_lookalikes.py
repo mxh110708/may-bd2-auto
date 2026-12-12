@@ -12,6 +12,8 @@ check, add it to CHECKS (or a page to TRADE_STATES).
 import hashlib
 import json
 import unittest
+
+from tests.fixture_cn import fixture_text
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,7 +27,7 @@ except ImportError:  # pragma: no cover - CI without OCR
 from src.tasks.map_trade.models import ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.vision import Vision
-from src.utils import field_battle, known_popups, terms_dialog, title_screen
+from src.utils import field_battle, known_popups, pvp_repeat, terms_dialog, title_screen
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MANIFEST = FIXTURES / "pages.json"
@@ -137,7 +139,11 @@ CHECKS = {
     # The 3.5周年 「成长支援30日」 notice over 主页 (YES-BD2 #111, v0.5.7
     # 2026-12-04): the player's name 「生活老师」 read in the title box but is
     # dimmed with 主页, so it is no title and the notice is tapped away.
-    "主页上的公告": (lambda nav, frame: _notice_over_home(nav, frame), {"home_notice_dimmed"}),
+    # Known server and battle overlays must bypass generic notice handling.
+    "主页上的公告": (
+        lambda nav, frame: _notice_over_home(nav, frame),
+        {"home_notice_dimmed"},
+    ),
     "抽卡结果页": (
         lambda nav, frame: _gacha_result(nav, frame),
         {"gacha_result"},
@@ -170,6 +176,17 @@ CHECKS = {
     "剧情黑底旁白": (
         lambda nav, frame: _story_narration(nav, frame),
         {"story_narration"},
+    ),
+    # 主页's recent card under a 镜中之战 重复战斗 (背景模式) opens these two
+    # (2K 桌面分身 2026-12-10): 「重复战斗中断」 gets only its 取消 (确认 would
+    # stop the battles), 「重复战斗结果」 the blank spot beside it.
+    "镜中之战重复战斗中断": (
+        lambda nav, frame: pvp_repeat.interrupt_cancel_box(nav.task.ocr(frame=frame)) is not None,
+        {"pvp_repeat_interrupt", "pvp_repeat_interrupt_cn"},
+    ),
+    "镜中之战重复战斗结果": (
+        lambda nav, frame: known_popups.repeat_result_spot(nav.task.ocr(frame=frame)) is not None,
+        {"pvp_repeat_result"},
     ),
     # 快速狩猎 presses ☰ once more only while no 「XX 设置」 title reads, over
     # both window heights (player 1080p v0.5.0 2026-12-03: the short
@@ -220,6 +237,8 @@ def _notice_over_home(nav, frame):
         brightness_threshold=HOME_DIMMED_P95_THRESHOLD,
         gacha_ocr_text=gacha,
     ):
+        return False
+    if known_popups.home_dialog_title(nav.task.ocr(frame=frame)):
         return False
     title = nav.vision.ocr_text(frame, "页面标题", relative_roi=PAGE_TITLE_RELATIVE_ROI)
     return not page_title_over_home(frame, title)
@@ -291,7 +310,7 @@ def navigator_with_real_ocr():
                 ys = [p[1] for p in points]
                 boxes.append(
                     SimpleNamespace(
-                        name=text, x=min(xs), y=min(ys),
+                        name=fixture_text(text), x=min(xs), y=min(ys),
                         width=max(xs) - min(xs), height=max(ys) - min(ys), confidence=score,
                     )
                 )

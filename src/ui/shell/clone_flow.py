@@ -996,12 +996,30 @@ def _close_remote_tools() -> None:
     if time.time() - _remote_tool_check["at"] < 5:
         return
     _remote_tool_check["at"] = time.time()
-    closed = clone_desktop.close_remote_tools()
+    left: list[str] = []
+    closed = clone_desktop.close_remote_tools(left)
     if closed:
         logger.info(
             f"clone: closed remote-control programs started in the clone {closed},"
             " so remote control stays on the real desktop"
         )
+    if left:
+        # YES-BD2 #116: its service keeps starting it here; closing it again
+        # would only take the PC offline for remote control.
+        logger.warning(
+            f"clone: remote-control program {left} came back in the clone"
+            f" {clone_desktop.REMOTE_RESPAWN_TIMES} times after being closed;"
+            " left open from now on (its service only runs it in the newest sign-in)"
+        )
+        remember_notice(remote_tool_left_text(left[0]), t("桌面分身"), False, True)
+
+
+def remote_tool_left_text(program: str) -> str:
+    """The remote tool's service keeps putting it in the clone (YES-BD2 #116)."""
+    return tf(
+        "远程控制软件（{program}）在分身内反复启动。为避免主机离线，已停止自动关闭该程序。当前远程连接可能显示分身画面。如需连接主桌面，请先关闭桌面分身，再重启远程控制软件或其服务。",
+        program=program,
+    )
 
 
 def _publish() -> None:

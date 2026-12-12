@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import unittest
+
+from tests.fixture_cn import fixture_text
 import unittest.mock
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -154,7 +156,7 @@ class DetailPageTest(unittest.TestCase):
         header = real_reference_boxes(path, screen.DETAIL_HEADER_ROI)
         button = real_reference_boxes(path, screen.DETAIL_TALK_BUTTON_ROI)
         for found in header + button:
-            found.name = found.name
+            found.name = fixture_text(found.name)
         detail = screen.parse_detail(header, " ".join(b.name for b in button))
         self.assertEqual(
             (detail.key, detail.level, detail.record, detail.daily, detail.locked),
@@ -378,6 +380,7 @@ class LockedOrderRunTest(unittest.TestCase):
         task._talk_once = talk_once
         task._settled_detail = lambda key, label: detail(screen.Card(key.split("/")[0], "某人", 1, (0, 0)))
         task._back_to_list = lambda: True
+        task.capture_frame = lambda: None  # no 故事 badge after the talks
         task._report_keys = lambda: None
         task._go_home = lambda: True
         task._note_why = task.whys.append
@@ -846,7 +849,7 @@ class ShortAnswerTest(unittest.TestCase):
         self.assertTrue(done)
         self.assertIn(0x31, task.sent)
         self.assertLess(spent, 60)
-        self.assertTrue(any("没认出选项" in str(line) for line in task.logs))
+        self.assertTrue(any("未识别出选项" in str(line) for line in task.logs))
 
 
 class NotOwnedTest(unittest.TestCase):
@@ -886,7 +889,7 @@ class NotOwnedTest(unittest.TestCase):
         with unittest.mock.patch.object(run_report, "add_current_note") as note:
             self.assertTrue(task.run_claim())
         [[text], _] = note.call_args
-        self.assertIn("「白雷」没出现谈心面板（可能还没拥有这件服装）", text)
+        self.assertIn("「白雷」未出现谈心面板（可能还没拥有这件服装）", text)
         self.assertEqual(task.whys, [])
 
     def test_no_panel_anywhere_still_fails(self):

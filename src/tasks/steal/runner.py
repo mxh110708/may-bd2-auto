@@ -30,9 +30,14 @@ from src.utils import minimap_nav as nav
 from src.utils.calibration import FHD_1080, reference_rect_to_relative_roi
 from src.utils.press_confirm import press_and_confirm, wait_for
 from src.utils.stage_walk import WalkStep
+from src.utils.stop_exc import reraise_if_stopping
 
 LOG = "偷窃"
 SHOP_NAV_ENTRY = "商店"
+# ≡商店 trips for a shopkeeper before the area map's shop icon; the step out
+# of his shop's area first when the game refused the second one.
+SHOP_TRIPS = 2
+SHOP_STEP_OUT = ("s", 1.0)
 TALK_KEY = "F"
 # Waits (s).  Each look is an OCR read, so the counts stay small.
 PROMPT_WAIT = 6.0
@@ -74,6 +79,12 @@ CIRCLE_ARRIVAL_SETTLE = 3.0
 # (a loading frame, a passer-by over the minimap) before it counts as lost.
 MINIMAP_LOOKS = 4
 MINIMAP_LOOK_GAP = 0.4
+# No minimap at all on those looks: after clearing what covers the HUD, this
+# many more (about 3 s) before the recorded walk.
+MINIMAP_ABSENT_LOOKS = 8
+# Best scores under this on every look: no minimap to match (a real one,
+# even beside the wrong place, scores 0.5 and more; 2K/4K 桌面分身 12-06/08).
+MINIMAP_ABSENT_SCORE = 0.3
 # His name is read only this close to his smiley (base px): each read is an
 # OCR, the walk looks every pulse.
 NAME_LOOK_RADIUS = 30.0
@@ -222,13 +233,21 @@ class StealRunner:
 
     def steal_from(self, target: StealTarget) -> NpcOutcome:
         outcome = NpcOutcome(target)
+        self._absent_frame = None
+        self._reach_unconfirmed = False
         self.status(f"前往 {target.label}")
         if not self.reach(target):
             outcome.why = getattr(self, "_reach_why", "") or "未能移动到目标 NPC 附近"
+            self._keep_failure_frame(target)
             return outcome
         self.status(f"与 {target.label} 交互")
         if not self.open_panel(target):
-            outcome.why = "按 F 后未弹出天赋技能面板"
+            outcome.why = (
+                f"未到达 {target.name} 附近（未识别到名称，按 F 后也未打开天赋技能面板）"
+                if getattr(self, "_reach_unconfirmed", False)
+                else "按 F 后未弹出天赋技能面板"
+            )
+            self._keep_failure_frame(target)
             self.close_panel()
             return outcome
         try:
@@ -237,6 +256,23 @@ class StealRunner:
             if not self.close_panel():
                 self.task.log_info(f"{LOG}：无法关闭 {target.label} 的天赋技能面板，交由后续流程返回主页。")
         return outcome
+
+    def _keep_failure_frame(self, target: StealTarget) -> None:
+        """The screen of an NPC that was not stolen goes with the problem
+        report (the run goes on, and its end screen is another place): the
+        frame where the minimap was missing when that happened, else now.
+        Player v0.5.33 2026-12-08: 坠入爱河的青年's report showed only the
+        screen after the fallback walk, not what had covered the minimap."""
+        frame = getattr(self, "_absent_frame", None)
+        try:
+            if frame is None:
+                frame = self.vision.capture()
+            from src.tasks import problem_report
+
+            problem_report.note_skip(self.task, frame)
+        except Exception as exc:  # 只是附图：存不下也不能停掉偷窃
+            reraise_if_stopping()
+            self.task.log_info(f"{LOG}：保存 {target.name} 偷窃失败截图时出错（{exc}）。")
 
     # ------------------------------------------------------------ reach
 
@@ -275,20 +311,39 @@ class StealRunner:
         return False
 
     def _reach_shop(self, target: StealTarget) -> bool:
-        entry = self.nav._travel_via_nav_menu(SHOP_NAV_ENTRY)
-        if entry is not None and self.wait(PROMPT_WAIT, lambda: self.prompt(target)) is not None:
-            return True
-        if entry is not None and target.walk and self._walk_to(target):
-            return True
-        if entry is not None and not target.walk:
-            # Beside the shopkeeper but his name unread (another name over
-            # it, a passer-by): F and his panel's header decide, before any
-            # area map (桌面分身 2026-12-07 cb6ebbd: 布伦商店主人 ×2 and
-            # 丝路商团商人 ×1 opened the area map for a shop icon he already
-            # stood in, then F worked; ~15 s more each; Leo 「不要一直頻繁打開
-            # 大地圖」).
-            if self._talk_confirms(target):  # 它自己写日志「走到了但没读到…按 F 看看」
+        self._reach_unconfirmed = False
+        entry = None
+        for trip in range(SHOP_TRIPS):
+            if trip:
+                # Not by him after the trip (2K 桌面分身 2026-12-09: a step
+                # off 布伦's arrival spot, F opened nothing three times and the
+                # NPC was missed; one more ≡商店 got him).  Refused because he
+                # already stands in the shop's area: a step out first, as
+                # 跑商 does for 洛兹.
+                refused = getattr(self.nav, "_nav_refused", False)
+                self.task.log_info(
+                    f"{LOG}：≡商店后没站到{target.name}旁"
+                    + ("（游戏说已在那里），先走开一步" if refused else "")
+                    + "，再按≡商店一次。"
+                )
+                if refused and not self._hold(SHOP_STEP_OUT[0], SHOP_STEP_OUT[1]):
+                    break
+            entry = self.nav._travel_via_nav_menu(SHOP_NAV_ENTRY)
+            if entry is not None and self.wait(PROMPT_WAIT, lambda: self.prompt(target)) is not None:
                 return True
+            if entry is not None and target.walk and self._walk_to(target):
+                return True
+            if entry is not None and not target.walk:
+                # Beside the shopkeeper but his name unread (another name over
+                # it, a passer-by): F and his panel's header decide, before any
+                # area map (桌面分身 2026-12-07 cb6ebbd: 布伦商店主人 ×2 and
+                # 丝路商团商人 ×1 opened the area map for a shop icon he already
+                # stood in, then F worked; ~15 s more each; Leo 「不要一直频繁打开
+                # 大地图」).
+                if self._talk_confirms(target):  # 它自己写日志「走到了但没读到…按 F 看看」
+                    return True
+            if entry is None or target.walk:
+                break
         # Second way (Leo 「每個辨識都要有備案」): the area map's shop icon, as 跑商.
         self.task.log_info(f"{LOG}：通过导航菜单前往商店后未识别到 {target.name}，改用区域地图商店图标。")
         walk = getattr(self.nav, "_walk_via_area_map", None)
@@ -298,6 +353,7 @@ class StealRunner:
             # Beside him but his name unread (another player's name over it):
             # F decides (跑商 does the same).
             self.task.log_info(f"{LOG}：已到达商店但未识别到 {target.name} 名称，尝试直接按 F 交互。")
+            self._reach_unconfirmed = True
             return True
         why = getattr(self.nav, "_nav_failure", "") or "导航菜单与区域地图均未能到达商店"
         self._reach_why = f"未能到达 {target.name} 附近（{why}）"
@@ -451,7 +507,53 @@ class StealRunner:
         (``Leg.start``) searched around as well.  None when no look placed
         him."""
         best_scores = [0.0] * len(legs)
-        for look in range(MINIMAP_LOOKS):
+        picked = self._pick_leg_looks(target, legs, locators, best_scores, MINIMAP_LOOKS)
+        if picked is not None or max(best_scores) >= MINIMAP_ABSENT_SCORE:
+            return picked if picked is not None else self._pick_leg_failed(target, legs, best_scores)
+        # No minimap on any look (score 0.00): not a weak match but nothing
+        # to match, no round frame or only the town circle by 丝路's stall
+        # under a talk (2K 桌面分身 2026-12-08: rim 0.61, score 0).  Player
+        # v0.5.33 1920x1080, 2026-12-08: 坠入爱河的青年 twice 「最像的分数
+        # s05_1 0.00」, then the recorded walk from an unknown place ran into
+        # the wall by 丝路's tent; the frame at the stop showed the minimap
+        # and placed him (0.84).  What covered it is unknown (8 runs on the
+        # clone never had it): clear what an F can leave over the HUD, give
+        # the minimap a little longer, look again, and log what the frame was.
+        self._log_minimap_absent(target)
+        clear = getattr(self.nav, "_clear_over_hud", None)
+        covered = clear(f"{LOG}：找{target.name}的小地图") if callable(clear) else None
+        if covered:
+            self.task.log_info(f"{LOG}：{target.name}：{covered}，小地图看不到。")
+            return self._pick_leg_failed(target, legs, best_scores)
+        picked = self._pick_leg_looks(target, legs, locators, best_scores, MINIMAP_ABSENT_LOOKS)
+        if picked is not None:
+            return picked
+        if max(best_scores) < MINIMAP_ABSENT_SCORE:
+            self._log_minimap_absent(target, again=True)
+        return self._pick_leg_failed(target, legs, best_scores)
+
+    def _pick_leg_failed(self, target: StealTarget, legs, best_scores):
+        scores = "、".join(f"{leg.map_id} {score:.2f}" for leg, score in zip(legs, best_scores))
+        self.task.log_info(f"{LOG}：{target.name}：小地图定位失败（最高匹配分数：{scores}）。")
+        return None
+
+    def _log_minimap_absent(self, target: StealTarget, again: bool = False) -> None:
+        """What the frame was when no minimap was found: its size, the HUD's
+        key caps (a page or panel over the field hides both), so the next
+        report says why."""
+        frame = self.vision.capture()
+        shape = getattr(frame, "shape", None)
+        size = f"{shape[1]}×{shape[0]}" if shape is not None and len(shape) >= 2 else "没截到"
+        caps = getattr(self.nav, "_field_keycap_count", None)
+        count = caps(frame) if callable(caps) and shape is not None else None
+        hud = "" if count is None else f"，地图按键提示看到 {count} 个"
+        if not again:
+            self._absent_frame = frame
+        when = "再等了一下还是" if again else ""
+        self.task.log_info(f"{LOG}：{target.name}：{when}画面上找不到小地图（画面 {size}{hud}）。")
+
+    def _pick_leg_looks(self, target: StealTarget, legs, locators, best_scores, looks):
+        for look in range(looks):
             frame = self.vision.capture()
             found = []
             for index, (leg, locator) in enumerate(zip(legs, locators)):
@@ -486,10 +588,8 @@ class StealRunner:
                         f"{LOG}：{target.name}：已定位至 {legs[index].map_id}（匹配置信度 {fix.score:.2f}）。"
                     )
                 return index, fix.point
-            if look < MINIMAP_LOOKS - 1:
+            if look < looks - 1:
                 self.task.sleep(MINIMAP_LOOK_GAP)  # 自己等：读图/路人挡住小地图，下一帧再看
-        scores = "、".join(f"{leg.map_id} {score:.2f}" for leg, score in zip(legs, best_scores))
-        self.task.log_info(f"{LOG}：{target.name}：小地图定位失败（最高匹配分数：{scores}）。")
         return None
 
     def _timed_to_first_door(self, target: StealTarget, legs) -> bool:
@@ -785,7 +885,7 @@ class StealRunner:
         if callable(skip) and skip(f"{LOG}：{why}") == "stuck":
             return False
         for press in range(FIELD_BACK_ESC + 1):
-            if self._in_field() or nav.find_minimap(self.vision.capture()) is not None:
+            if self._field_back():
                 return True
             if press == FIELD_BACK_ESC:
                 break
@@ -798,6 +898,24 @@ class StealRunner:
     def _in_field(self) -> bool:
         shown = getattr(self.nav, "_field_keycaps_shown", None)
         return bool(shown()) if callable(shown) else False
+
+    def _field_back(self) -> bool:
+        """The field shows again: its key caps; else a minimap with no
+        天赋技能 panel up.  The minimap alone is not enough: a panel left
+        open hides it, but a talk's scene can pass for it (第5章's town
+        circle by 丝路's stall) and the panel's own art could too (2K 桌面分身
+        2026-12-08/09); the talk is skipped before this look."""
+        if self._in_field():
+            return True
+        frame = self.vision.capture()
+        if nav.find_minimap(frame) is None:  # 有备案：_back_to_field 按 Esc 后再看一次
+            return False
+        try:
+            return not self.look_panel(frame).shown
+        except Exception as exc:  # 读不了面板：照以前只看小地图
+            reraise_if_stopping()
+            self.task.log_info(f"{LOG}：识别天赋技能面板时出错（{exc}），改用小地图判断是否已返回箱庭。")
+            return True
 
     # ------------------------------------------------------------ panel
 

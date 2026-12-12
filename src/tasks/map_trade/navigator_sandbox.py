@@ -252,6 +252,23 @@ def circles_not_open_message(title: str) -> str:
     )
 
 
+# The ≡ menu was read (its rows: 旅馆 商店 …) and lists no 艾琳: she shows
+# there only once the chapter's story is cleared (Leo 2026-12-06 第18章, and
+# 2026-12-11 for a player's 第12章: 「改成只要没有读到艾琳就提示用户要通关」).
+# Chapters 11-20 have no 狩猎场 at all (souseha pack data), so 艾琳 is the
+# only ≡ way back there.  These words lead the card's skip reason, the
+# 问题摘要 and the run's 状态, like CIRCLES_NOT_OPEN.
+STORY_NOT_CLEARED = "疑似这章主线剧情还没通关"
+
+
+def story_not_cleared_failure(seen: str) -> str:
+    return (
+        f"{STORY_NOT_CLEARED}（≡菜单里没有艾琳，主线通关后才会出现"
+        + (f"；读到：{seen}" if seen else "")
+        + "）"
+    )
+
+
 # ≡-menu entries also found by a part of the name when one character is
 # misread (「狩猎扬」), on a box no longer than the name.
 NAV_ENTRY_NAMES = {"狩猎场": ("狩猎场", "狩猎", "猎场")}
@@ -306,6 +323,42 @@ TELEPORT_START_GRACE_SECONDS = STUCK_SECONDS
 TELEPORT_LOADING_AFTER_PAGE_SECONDS = 5.0
 # What reopens a circle's 传送页 that did not open after its hand.
 CIRCLE_PAGE_AGAIN = ("hand", "key")
+
+class _MinimapStill:
+    """Whether the minimap has stayed put for MINIMAP_STILL_LOOKS looks in a
+    row (the character stands still), whatever the field around does."""
+
+    def __init__(self) -> None:
+        self.last = None
+        self.circle = None
+        self.count = 0
+
+    def standing(self, frame) -> bool:
+        from src.utils import minimap_nav
+
+        try:
+            found = minimap_nav.minimap_signature(frame, self.circle)
+        except Exception:  # 只是辅助：读不到小地图就照画面动没动判断
+            reraise_if_stopping()
+            found = None
+        if found is None:
+            self.last, self.count = None, 0
+            return False
+        signature, self.circle = found
+        if self.last is not None and minimap_nav.minimap_same_place(self.last, signature) >= (
+            minimap_nav.MINIMAP_STILL_ZNCC
+        ):
+            self.count += 1
+        else:
+            self.count = 0
+        self.last = signature
+        return self.count >= MINIMAP_STILL_LOOKS
+
+
+# Looks in a row (one each ~0.5 s) with the minimap unchanged before a
+# moving field counts as him standing still.
+MINIMAP_STILL_LOOKS = 2
+
 
 class SandboxNavigationMixin:
     @staticmethod
@@ -1664,9 +1717,11 @@ class SandboxNavigationMixin:
         # An unread banner over a panning field is still the walk (YES-BD2 #62);
         # one change holds the wait, it presses nothing.
         motion = MotionWatch(looks=1)
+        minimap = _MinimapStill()
         while monotonic() <= end_at:
             frame = self.vision.capture()
             state = self._walk_state(frame)
+            standing = minimap.standing(frame) if state == "idle" else False
             if state == "caught":
                 self._status("导航状态", "被巡逻发现，等游戏自己继续走")
                 return self._wait_resuming_walk(RESUMING_WALK_TIMEOUT)
@@ -1679,7 +1734,12 @@ class SandboxNavigationMixin:
                 met = self._battle_on_the_way(frame)
                 if met is not None:
                     return met
-            if state == "idle" and motion.moving(frame):
+            if state == "idle" and motion.moving(frame) and not standing:
+                # The field moves but the minimap does not: clouds' shadows
+                # and passers-by, not him (2K 桌面分身 2026-12-09: beside
+                # 丝路商团商人 after ≡商店, every look 「in motion」, 45 s
+                # waited 6 of 6 rounds).  No banner and a still minimap for
+                # a few looks = there.
                 state = "moving"
             if state == "moving" and still.still_for(frame, monotonic()) >= STUCK_SECONDS:
                 # The banner is up but nothing moves: the walk stopped.
@@ -4004,12 +4064,16 @@ class SandboxNavigationMixin:
         if entry is None:
             # Name the last step that failed, not only the first (player
             # report 2026-10-17 showed just 「不在传送阵旁」).
-            return NavigationResult(
-                False,
-                walked.state,
+            why = getattr(self, "_nav_failure", "")
+            tried = (
                 f"{opened.message}；走去地图传送门失败（{walked.message}）；"
                 "小地图导航也没能去狩猎场或艾琳"
-                + (f"（{why}）" if (why := getattr(self, "_nav_failure", "")) else ""),
+            )
+            if why.startswith(STORY_NOT_CLEARED):
+                # What the player can do comes first (Leo 2026-12-11).
+                return NavigationResult(False, walked.state, f"{why}；{tried}")
+            return NavigationResult(
+                False, walked.state, tried + (f"（{why}）" if why else "")
             )
         if entry == HUNTING_GROUND_NAV_ENTRY:
             return self._open_teleport_map_at_hunting_ground(card)
@@ -4259,12 +4323,15 @@ class SandboxNavigationMixin:
         sand the C cap found nothing while H, M and Q passed), or the shared
         classify."""
         return (
-            sum(
-                self.vision.passes(self.vision.match(frame, spec), spec)
-                for spec in FIELD_ALL_KEYCAP_TEMPLATES
-            )
-            >= FIELD_KEYCAP_MIN_PASSES
-        ) or self.classify(frame) == ScreenState.SANDBOX
+            self._field_keycap_count(frame) >= FIELD_KEYCAP_MIN_PASSES
+            or self.classify(frame) == ScreenState.SANDBOX
+        )
+
+    def _field_keycap_count(self, frame) -> int:
+        """How many of the HUD's C/H/M/Q key caps show on ``frame``."""
+        return sum(
+            bool(self.vision.passes(self.vision.match(frame, spec), spec)) for spec in FIELD_ALL_KEYCAP_TEMPLATES
+        )
 
     def _talk_dialog_shown(self, frame=None) -> bool:
         """An NPC talk (or a story) plays over the field: its top-right
@@ -4334,6 +4401,10 @@ class SandboxNavigationMixin:
         # the report could not say why).
         self._nav_failure = ""
         self._already_in_hunting_ground = False
+        # The game answered 「现在无法移动的区域」 (he stands in that place
+        # already, maybe a step off the NPC): callers that need to stand by
+        # the NPC step out and go again.
+        self._nav_refused = False
         if HUNTING_GROUND_NAV_ENTRY in entries and self._in_hunting_ground():
             # Already in the hunting ground: no ≡ to press, its circle is
             # here (Leo's rule 「不在三张图 → 狩猎场 → 按传送阵」, 2026-10-23).
@@ -4371,7 +4442,13 @@ class SandboxNavigationMixin:
                 break
         if choice is None:
             seen = getattr(self, "_nav_menu_seen", "")
-            self._nav_failure = f"≡菜单里未识别到{wanted}" + (f"，读到：{seen}" if seen else "，什么字都未识别到")
+            self._nav_failure = f"≡菜单里未识别到{wanted}" + (f"，读到：{seen}" if seen else "，未识别到任何文字")
+            if TOWN_NPC_NAV_ENTRY in entries and self._nav_menu_listed(
+                getattr(self, "_nav_menu_texts", ())
+            ):
+                # The menu itself was read (its own rows), only 艾琳 is not
+                # there: the player's part, not a misread (Leo 2026-12-11).
+                self._nav_failure = story_not_cleared_failure(seen)
             self.task.log_warning(f"跑图：导航菜单里没有{wanted}（读到：{seen or '-'}）。")
             return None
         entry, point, shape = choice
@@ -4388,9 +4465,27 @@ class SandboxNavigationMixin:
             self._nav_failure = f"点了≡菜单的{entry}没有反应"
             self.task.log_warning(f"跑图：点了导航菜单的{entry}没有反应。")
             return None
-        if self._confirm_travel() == "stuck":
+        outcome = self._confirm_travel()
+        if outcome == "stuck":
             self._nav_failure = "前往确认窗的「确认」读不到"
             return None
+        if outcome == "unreachable":
+            self._nav_refused = True
+            # 「现在无法移动的区域」: he already stands in that place, nothing
+            # moves.  The auto-move wait below used to take the stall's own
+            # motion (丝路商团商人's tent, his talk bubble) for the walk and
+            # wait out its whole 45 s (2K 桌面分身 2026-12-08: 9 of 13 ≡商店
+            # in 第5章); the field check is enough.
+            self._status("导航状态", f"已在{entry}附近，跳过自动移动等待")
+            self.task.log_info(f"跑图：≡菜单前往{entry}时出现「现在无法移动的区域」提示，检查当前位置后继续。")
+            here = self._wait_for_field_hud(
+                timeout=3.0,
+                interval=0.5,
+                success_message=entry,
+                failure_message=f"前往{entry}（已在那里）后未确认箱庭",
+            ).success
+            if here:
+                return entry
         arrived = self._wait_for_field_hud(
             timeout=self._loading_timeout(),
             interval=0.5,
@@ -5017,6 +5112,10 @@ class SandboxNavigationMixin:
         that trip is the usual way, so its failure is the cause to read."""
         if result.success or not npc_why:
             return result
+        at = npc_why.find(STORY_NOT_CLEARED)
+        if at >= 0 and not result.message.startswith(STORY_NOT_CLEARED):
+            # 艾琳 missing from a menu that was read leads (Leo 2026-12-11).
+            return replace(result, message=f"{npc_why[at:]}；{result.message}")
         return replace(result, message=f"{result.message}（之前{npc_why}）")
 
     def prepare_collection_main_area(
