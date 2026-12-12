@@ -173,6 +173,15 @@ class PluginPageTest(unittest.TestCase):
             sidecar_client.load_soul_settings(self.root),
         )
 
+    def test_soul_uses_season_order_not_id_or_completed_count(self):
+        from src.utils.plugin_progress import soul_location
+
+        for i, dungeon in enumerate([11, 12, 13, 14, 15], 1):
+            self.assertEqual(f"第 {i} 关", soul_location({"dungeon": dungeon}))
+        order = [14, 11, 12, 15, 13]
+        self.assertEqual("第 2 关", soul_location({"dungeon": 11, "dungeons": order, "completed": 4}))
+        self.assertFalse(soul_location({"dungeon": 22, "dungeons": order}))
+
     def test_soul_renders_queued_status_and_controls(self):
         client = sidecar_client.SidecarClient(self.root)
         page = soul_page.SoulPage(client, parent=self.stack)
@@ -190,6 +199,7 @@ class PluginPageTest(unittest.TestCase):
                 "player": "旅人",
                 "message": "测试规划",
                 "dungeon": 14,
+                "dungeons": [11, 12, 13, 14, 15],
                 "wave": 2,
                 "waveCount": 7,
                 "life": 5,
@@ -208,6 +218,8 @@ class PluginPageTest(unittest.TestCase):
 
         def stream():
             client._emit("status", live)
+            client._emit("status", {"type": "fishing.status", "running": True,
+                                    "status": {"state": "Casting", "message": "抛竿中"}})
             # SoulPage must NOT cross-tag generic client on_log events as 魂之盘.
             client._emit("log", "warn", "跨功能诊断日志")
 
@@ -238,7 +250,7 @@ class PluginPageTest(unittest.TestCase):
             self.assertEqual("玩家：旅人 · 测试规划", page.summary.text())
             self.assertEqual(
                 {
-                    "dungeon": "关卡 14 · 2/7 波",
+                    "dungeon": "第 4 关 · 2/7 波",
                     "life": "5",
                     "coins": "11",
                     "completed": "1/5",
@@ -454,7 +466,10 @@ class PluginPageTest(unittest.TestCase):
 
     def emit_status(self, client, feature, running, status):
         event = {"type": f"{feature}.status", "running": running, "status": status}
-        sender = threading.Thread(target=client._emit, args=("status", event))
+        # Exercise the protocol producer. Rendering a cached page must not write logs.
+        process = sidecar_client._Process(mock.Mock())
+        client._process = process
+        sender = threading.Thread(target=client._receive, args=(process, event))
         sender.start()
         sender.join()
 

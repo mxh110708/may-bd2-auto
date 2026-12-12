@@ -21,7 +21,7 @@ from uuid import uuid4
 
 from src.compat.safe_json import write_text_atomic
 from src.tasks import problem_report
-from src.utils import game_size, plugin_manager, portable_updater, unified_log
+from src.utils import game_size, plugin_manager, plugin_progress, portable_updater, unified_log
 
 logger = logging.getLogger(__name__)
 
@@ -424,6 +424,7 @@ class _PendingRequest:
 @dataclass
 class _FeatureRun:
     action: str
+    run_id: str = field(default_factory=unified_log.new_run_id)
     started: float = field(default_factory=time.time)
     logs: deque[tuple[float, int, str]] = field(
         default_factory=lambda: deque(maxlen=problem_report.FULL_LOG_LINES)
@@ -476,7 +477,7 @@ class SidecarClient:
         self._last_supported_window: tuple[int, int, tuple[int, int]] | None = None
         self._last_log: dict[str, tuple[int, str]] = {}
         self._last_status_log: dict[str, tuple[int, str]] = {}
-        self._latest_feature = ""
+        self._soul_echo: tuple[str, int] | None = None
         self._listeners: dict[object, dict[str, Callable | None]] = {}
         self.subscribe(on_status=on_status, on_log=on_log, on_exit=on_exit, on_error=on_error)
 
@@ -520,17 +521,21 @@ class SidecarClient:
                 self._runs[feature] = run = _FeatureRun(action)
                 self._last_log.pop(feature, None)
                 self._last_status_log.pop(feature, None)
+                if feature == "soul":
+                    self._soul_echo = None
             if action in _STOP_COMMANDS:
                 run.stopping = True
-        label = action
+        label = plugin_progress.COMMAND_NAMES.get(action, action)
         if feature == "soul" and action == "start":
             label = "继续当前进度" if (payload or {}).get("resume") else "重新开始五关"
-        self._record_feature(feature, f"操作：{label}", step=True, run=run)
+        self._record_feature(feature, f"操作：{label}", step=True, run=run,
+                             starts_run=f"{feature}.{action}" in _START_COMMANDS)
         return run
 
     def _record_feature(
         self, feature: str, text: str, *, level: int = logging.INFO, step: bool = False,
         ended: str | None = None, run: _FeatureRun | None = None, status: bool = False,
+        starts_run: bool = False,
     ) -> None:
         text = problem_report.scrub(text).strip()
         at = time.time()
@@ -545,8 +550,6 @@ class SidecarClient:
             fresh = bool(text) and not duplicate_status and self._last_log.get(feature) != line
             if fresh:
                 self._last_log[feature] = line
-                if feature in _LOG_TITLES:
-                    self._latest_feature = feature
             if current is None and fresh and ended == problem_report.ERROR and feature in _LOG_TITLES:
                 # A connection can fail after its successful connect operation was saved.
                 current = _FeatureRun("error", started=at)
@@ -559,7 +562,8 @@ class SidecarClient:
                     self._runs.pop(feature, None)
         title = _LOG_TITLES.get(feature, "增强扩展引擎")
         if fresh:
-            unified_log.emit(text, level=level, source=title, category="plugin", at=at)
+            unified_log.emit(text, level=level, source=title, category="plugin", at=at,
+                             run_id=current.run_id if current else "", starts_run=starts_run)
         if ended is not None and current is not None:
             self._restore_run_window(feature, current)
             self._save_run(title, current, ended, text, at)
@@ -595,7 +599,7 @@ class SidecarClient:
                 text = f"已将游戏窗口恢复为 {size[0]}×{size[1]}。"
                 at = time.time()
                 run.logs.append((at, logging.INFO, text))
-                unified_log.emit(text, source=_LOG_TITLES[feature], category="plugin", at=at)
+                unified_log.emit(text, source=_LOG_TITLES[feature], category="plugin", at=at, run_id=run.run_id)
         except Exception:
             logger.warning("Could not restore the game window after a sidecar run", exc_info=True)
 
@@ -615,14 +619,10 @@ class SidecarClient:
             return feature
         if event.get("code") == "soul_run_failed":
             return "soul"
-        with self._lock:
-            text = str(event.get("message") or "").strip()
-            for key, (_, last_text) in self._last_log.items():
-                if text and text == last_text:
-                    return key
-            return next(iter(self._runs), self._latest_feature)
+        # Unattributed diagnostics belong to the engine, never the last active plugin.
+        return ""
 
-    def _record_status(self, process: _Process, feature: str, event: dict[str, Any], *, terminal: bool) -> None:
+    def _record_status(self, process: _Process, feature: str, event: dict[str, Any]) -> None:
         status = event.get("status")
         if not isinstance(status, dict):
             return
@@ -639,26 +639,32 @@ class SidecarClient:
         )
         fallback = "操作失败" if failed else "正在处理" if busy else "状态已更新"
         text = _status_text(str(status.get("message") or reason or status.get("busyOp") or state), fallback)
+        if feature == "territorydefense":
+            text = plugin_progress.DEFENSE_STATES.get(reason or state, text)
+        elif feature == "fishing" and not reason:
+            text = plugin_progress.FISHING_STATES.get(status.get("state"), text)
         if error:
             localized_error = _status_text(error, "操作失败")
             if localized_error != text:
                 text = f"{text}：{localized_error}" if text else localized_error
         warning = bool(error) or state in ("defeated", "lost", "reconnecting", "retrying")
+        level = logging.ERROR if failed else logging.WARNING if warning else logging.INFO
         with self._lock:
             if self._process is not process:
                 return
             run = self._runs.get(feature)
+            if feature == "soul":
+                self._soul_echo = (text, level)
+        text = plugin_progress.progress_text(feature, status, text, busy)
         ended = None
         async_run = run is not None and f"{feature}.{run.action}" in _START_COMMANDS
-        if terminal:
-            if failed and (run is None or run.process is process):
-                ended = problem_report.ERROR
-            elif run is not None and run.process is process and (async_run or run.stopping) and not busy:
-                ended = problem_report.STOPPED if stopped or run.stopping else problem_report.DONE
+        if failed and (run is None or run.process is process):
+            ended = problem_report.ERROR
+        elif run is not None and run.process is process and (async_run or run.stopping) and not busy:
+            ended = problem_report.STOPPED if stopped or run.stopping else problem_report.DONE
         self._record_feature(
             feature, text or ("操作结束" if ended else ""),
-            level=logging.ERROR if failed else logging.WARNING if warning else logging.INFO,
-            step=terminal, ended=ended, run=run, status=True,
+            level=level, step=True, ended=ended, run=run, status=True,
         )
 
     def is_process_alive(self) -> bool:
@@ -715,6 +721,9 @@ class SidecarClient:
             status = deepcopy(state.status) if alive else {}
             settings = deepcopy(state.settings) if alive else None
             running = alive and state.running
+            run = self._runs.get(feature)
+            if feature == "territory":
+                run = self._runs.get("territory.layout", run)
         if not status and feature in ("soul", "lastnight", "practice"):
             status = {"state": "ready"}
         if settings is None:
@@ -722,6 +731,7 @@ class SidecarClient:
             settings = load_settings(self.root) if load_settings else {}
         return {
             "type": f"{feature}.state",
+            "log_run_id": run.run_id if run else "",
             "status": status,
             "settings": settings,
             "running": running,
@@ -834,8 +844,9 @@ class SidecarClient:
                     )
                 else:
                     pending.response.set_result(event)
-        if state_event or layout_event:
-            self._record_status(process, feature, event, terminal=part == "status")
+        # State requests and settings replies only update the UI cache.
+        if (state_event or layout_event) and part == "status":
+            self._record_status(process, feature, event)
         if state_event or layout_event or kind == "ready":
             self._emit("status", event)
         elif kind == "log":
@@ -843,7 +854,13 @@ class SidecarClient:
             level = logging.getLevelName(name.upper())
             message = str(event.get("message") or "")
             message = _STATUS_TEXT.get(message.lower(), message)
-            self._record_feature(self._log_feature(event), message, level=level if isinstance(level, int) else logging.INFO)
+            origin = self._log_feature(event)
+            # The Soul server mirrors status.Message as a second log envelope.
+            with self._lock:
+                mirrored = origin == "soul" and self._soul_echo == (message, level)
+                self._soul_echo = None
+            if not mirrored:
+                self._record_feature(origin, message, level=level if isinstance(level, int) else logging.INFO)
             self._emit("log", name, message)
         elif kind == "error":
             message = str(event.get("message") or "扩展引擎命令失败")
@@ -875,7 +892,7 @@ class SidecarClient:
         for feature, run in runs:
             title = _LOG_TITLES[feature]
             run.logs.append((at, level, message))
-            unified_log.emit(message, level=level, source=title, category="plugin", at=at)
+            unified_log.emit(message, level=level, source=title, category="plugin", at=at, run_id=run.run_id)
             self._restore_run_window(feature, run)
             self._save_run(title, run, ended, message, at)
         if was_current:

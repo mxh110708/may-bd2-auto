@@ -8,33 +8,9 @@ from PySide6.QtCore import Qt
 
 from src.ui.shell.sidecar_page import SidecarPage, update_choices
 from src.ui.shell.widgets import Select, Separator, Text, t, tf
+from src.utils.plugin_progress import FISHING_ACTIONS as _ACTIONS
+from src.utils.plugin_progress import FISHING_STATES as _STATES
 from src.utils.sidecar_client import SidecarClient
-
-_STATES = {
-    "None": "等待抛竿",
-    "Casting": "抛竿中",
-    "WaitingForBite": "等待咬钩",
-    "BiteDetected": "鱼已咬钩",
-    "Pause": "等待收线",
-    "Caught": "结算钓获",
-    "Auto": "游戏内自动钓鱼",
-    "Fighting": "收线中",
-}
-_ACTIONS = {
-    "CastPress": "抛竿蓄力",
-    "CastRelease": "放竿",
-    "Hook": "提竿",
-    "FightClick": "收线",
-    "HoldPress": "长按收线",
-    "HoldRelease": "结束长按",
-    "ClosePopup": "关闭弹窗",
-    "SellFish": "售鱼",
-    "UseBait": "使用鱼饵",
-    "TravelLobby": "返回大厅",
-    "TravelReturn": "返回海域",
-    "TravelTarget": "前往目标海域",
-    "ApproachWater": "靠近钓区",
-}
 
 
 class FishingPage(SidecarPage):
@@ -133,7 +109,7 @@ class FishingPage(SidecarPage):
         connected = status.get("connected", False)
         action = _ACTIONS.get(status.get("lastAction"), "")
         label = self._present_live(
-            status, busy, _STATES.get(status.get("state"), "钓鱼中"), "停止中", "已停止", action
+            status, busy, _STATES.get(status.get("state"), "钓鱼中"), "停止中", "已停止"
         )
         bag = status.get("bagCount")
         capacity = status.get("bagCapacity")

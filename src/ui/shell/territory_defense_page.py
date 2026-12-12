@@ -8,7 +8,19 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
 from src.ui.shell.sidecar_page import SidecarPage
-from src.ui.shell.widgets import Inset, Segmented, Select, Separator, Text, Toggle, hbox, t, tf, vbox
+from src.ui.shell.widgets import (
+    Inset,
+    Segmented,
+    Select,
+    Separator,
+    Text,
+    Toggle,
+    hbox,
+    t,
+    tf,
+    vbox,
+)
+from src.utils.plugin_progress import DEFENSE_STATES as _STATE_LABELS
 from src.utils.sidecar_client import SidecarClient
 
 _MODE_LABELS = {
@@ -40,75 +52,6 @@ _LOOTING_CHOICES = (
 _ROUND_LABELS = {"0": "不限", "5": "5轮", "10": "10轮", "20": "20轮", "50": "50轮", "100": "100轮"}
 _PROG_CLEAR_LABELS = {"0": "回刷安全关时清图", "1": "总是清野", "2": "不清野"}
 _EXCESS_ACTION_LABELS = {"0": "自动分解", "1": "自动合成"}
-
-_STATE_LABELS = {
-    "ready": "已就绪",
-    "connecting": "正在连接游戏",
-    "disconnected": "未连接",
-    "observation-wait": "等待游戏状态同步",
-    "paused": "已暂停",
-    "starting": "正在启动",
-    "needs-entry": "请先进入领地保卫战界面",
-    "tutorial-active": "请先完成领地保卫战引导教程",
-    "bag-full": "圣物背包已满",
-    "bag-full-protected": "背包已满（剩余均为受保护圣物）",
-    "bag-full-no-crystals": "背包已满且结晶不足，无法继续合成",
-    "dismantle-none-selected": "开启自动清理后请至少勾选 1 星或 2 星",
-    "preparing": "正在准备进场",
-    "selecting-character": "正在选择角色",
-    "selecting-stage": "正在选择关卡",
-    "entering-battle": "正在进入战斗",
-    "loading": "关卡加载中",
-    "upgrading-skill": "正在升级技能",
-    "equipping-gear": "正在装配圣物",
-    "upgrading-gear": "正在强化圣物",
-    "farming-stamina-set": "备战第五关：正在第 3 关刷取耐力装",
-    "farming-boss5-gear": "开荒回刷：正在安全关刷宝提升练度",
-    "fighting": "战斗中",
-    "rush-boss": "直奔首领中",
-    "fight-boss": "首领战中",
-    "fight-mob": "清理野怪中",
-    "dodge": "闪避中",
-    "dash-dodge": "冲刺闪避",
-    "dash-lunge-counter": "冲刺反击",
-    "dash-iframe": "无敌帧躲避",
-    "dash-sprint": "冲刺赶路",
-    "dash-uncrowd": "脱离包围",
-    "unstick": "脱困调整中",
-    "skill-1": "施放技能 1",
-    "skill-2": "施放技能 2",
-    "skill-3": "施放技能 3",
-    "move": "移动中",
-    "looting": "拾取战利品",
-    "boss-cutscene": "等待首领演出",
-    "collecting-drops": "收集掉落中",
-    "settling": "结算中",
-    "retrying": "重试关卡中",
-    "next-stage": "前往下一关",
-    "returning-prep": "返回准备界面",
-    "switching-stage": "切换关卡中",
-    "restarting-farm": "重新开始扫荡",
-    "restarting-stage": "清野折返无伤害超时，正在自动重开本关",
-    "field-cleared": "野怪已清完",
-    "bag-full-exit": "背包已满，退出清理",
-    "dismantling": "自动分解圣物中",
-    "merging": "自动合成圣物中",
-    "claiming": "领取奖励中",
-    "resuming": "清理完成，继续续刷",
-    "round-limit": "已达到设定轮次上限",
-    "progression-complete": "全部关卡已通关",
-    "progression-blocked": "当前战力受阻，已停止推图",
-    "treasure-complete": "当前已解锁关卡的图鉴圣物已集齐",
-    "treasure-needs-diff2": "自动寻宝需先解锁困难难度（2-1）",
-    "defeat-limit": "连续战败次数达到上限，已停止",
-    "stage-locked": "目标关卡尚未解锁",
-    "enter-timeout": "进入战斗超时",
-    "dismantle-timeout": "自动清理超时",
-    "invalid-mode": "模式设置无效",
-    "runtime-error": "运行出现异常",
-    "lease-expired": "游戏控制权已释放",
-}
-
 
 def _stage_label(mode: int, stage: int, unlocked: bool) -> str:
     diff = t(_DIFFICULTY_LABELS.get(mode, f"难度{mode}"))

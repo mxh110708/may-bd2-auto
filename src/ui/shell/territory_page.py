@@ -8,15 +8,9 @@ from PySide6.QtCore import Qt
 
 from src.ui.shell.sidecar_page import SidecarPage, update_choices
 from src.ui.shell.widgets import Button, Select, Separator, Text, t, tf
+from src.utils.plugin_progress import TERRITORY_PHASES as _PHASES
 from src.utils.sidecar_client import SidecarClient
 
-_PHASES = {
-    "Idle": "待机",
-    "Harvesting": "收获",
-    "Planting": "播种",
-    "Gathering": "采集",
-    "Processing": "加工",
-}
 _COOKING_STATES = {
     "pending": "等待确认",
     "confirmed": "已确认",

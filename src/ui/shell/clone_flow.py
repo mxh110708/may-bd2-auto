@@ -1120,12 +1120,15 @@ def remember_notice(message, title=None, error=False, tray=False, *_rest) -> Non
     small in-window notes (开始/暂停成功) stay in the clone."""
     if not tray or not str(message or "").strip():
         return
+    from src.tasks import problem_report
+
     with _notices_lock:
         now = time.time()
         if _notices and now <= _notices[-1]["at"]:
             now = _notices[-1]["at"] + 0.001  # each one its own time, the key outside
         _notices.append(
-            {"at": now, "message": str(message), "title": str(title or ""), "error": bool(error)}
+            {"at": now, "message": str(message), "title": str(title or ""),
+             "error": bool(error), "run_id": problem_report.active_log_id()}
         )
         del _notices[:-NOTICE_MAX]
 
@@ -1149,7 +1152,7 @@ def _hook_notices() -> None:
 
 
 def run_status() -> dict:
-    from src.tasks import run_report
+    from src.tasks import problem_report, run_report
     from src.tasks.BaseBD2Task import task_info_snapshot
 
     report = run_report.active()
@@ -1226,6 +1229,7 @@ def run_status() -> dict:
         ],
         "running": current is not None or report is not None or sidecar_busy,
         "report": report,
+        "log_run_id": problem_report.active_log_id(),
         "task": str(getattr(current, "name", "") or (sidecar_feature or "")),
         "paused": bool(getattr(current, "paused", False)) or pending_pause,
         # 推剧情 waits for the player without a pause (their step, a lost
@@ -1254,6 +1258,8 @@ def _stop_cancelled_start() -> None:
 
 
 def _apply_control() -> None:
+    from src.ui.shell import actions
+
     _stop_cancelled_start()
     command = clone_desktop.take_control()
     current = data.current_task()
@@ -1275,13 +1281,11 @@ def _apply_control() -> None:
             _pending_pause["on"] = False
             if not current.paused:
                 logger.info(f"clone: applying pending pause to {current.name}")
-                current.pause()
+                actions.toggle_pause(current)
         elif not _has_pending_start():
             _pending_pause["on"] = False
     if command is None:
         return
-    from src.ui.shell import actions
-
     if command == "stop":
         starting = _started_job.get("task")
         actions.stop(current if current in onetime else next((task for task in onetime if task.enabled), None))
@@ -1300,10 +1304,8 @@ def _apply_control() -> None:
         else:
             logger.info(f"clone: {command} ignored, nothing is running yet")
         return
-    if command == "pause" and not current.paused:
-        current.pause()
-    elif command == "resume" and current.paused:
-        current.unpause()
+    if (command == "pause" and not current.paused) or (command == "resume" and current.paused):
+        actions.toggle_pause(current)
 
 
 # ------------------------------------------------------------ outside the clone
@@ -1376,8 +1378,13 @@ def relay_notices(window) -> int:
     if since is None:
         since = _notice_watch["since"] = time.time()
     shown = 0
-    for notice in new_notices(clone_desktop.read_status(FRESH_SECONDS), since):
+    status = clone_desktop.read_status(FRESH_SECONDS) or {}
+    active_id = status.get("log_run_id")
+    for notice in new_notices(status, since):
         _notice_watch["since"] = max(_notice_watch["since"], float(notice["at"]))
+        if active_id and notice.get("run_id") and notice["run_id"] != active_id:
+            # A delayed player call for the previous run must not interrupt this one.
+            continue
         text = str(notice["message"])
         logger.info(f"clone: notice from the 桌面分身 shown here: {text}")
         call = player_call.is_call(notice.get("title"))
@@ -1398,7 +1405,7 @@ _log_cursors: dict[str, tuple[tuple, int]] = {}
 
 def _published_logs(category: str) -> list[list]:
     return [
-        [entry.seq, entry.at, entry.level, entry.text, entry.source]
+        [entry.seq, entry.at, entry.level, entry.text, entry.source, entry.run_id, entry.starts_run]
         for entry in unified_log.entries(category=category, limit=500)
     ]
 
@@ -1421,8 +1428,12 @@ def _relay_logs(status: dict | None, category: str) -> int:
     entries.sort(key=lambda entry: entry[0])
     identity = status.get("pid"), status.get("session")
     previous, last = _log_cursors.get(category, (identity, 0))
-    if identity != previous or entries[-1][0] < last:
+    if identity != previous:
         last = 0
+    elif entries[-1][0] < last:
+        if len(entries[-1][4]) > 1:
+            return 0  # Older snapshot of the same publisher, not a new run.
+        last = 0  # Legacy publishers reset the counter on a new task.
     count = 0
     for seq, at, level, text, source in entries:
         if seq <= last:
@@ -1430,8 +1441,11 @@ def _relay_logs(status: dict | None, category: str) -> int:
         last = seq
         if not text or text.startswith(("info_set:", "DEBUG:")):
             continue
-        label = (source and source[0]) or status.get("task") or "桌面分身"
-        unified_log.emit(text, source=f"{label} (分身)", level=level, category=category, at=at)
+        label = (source and source[0]) or "未标注来源"
+        run_id = source[1] if len(source) > 1 and isinstance(source[1], str) else ""
+        starts_run = bool(run_id and len(source) > 2 and source[2] is True)
+        unified_log.emit(text, source=f"{label} (分身)", level=level, category=category,
+                         at=at, run_id=run_id, starts_run=starts_run)
         count += 1
     _log_cursors[category] = identity, last
     return count

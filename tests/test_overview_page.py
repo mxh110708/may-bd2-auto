@@ -4,8 +4,8 @@ from unittest import mock
 
 from PySide6.QtWidgets import QApplication, QLabel
 
-from src.ui.shell import overview_page as overview
 from src.ui.shell import actions, clone_flow, data
+from src.ui.shell import overview_page as overview
 from src.utils import clone_desktop
 
 
@@ -83,7 +83,8 @@ class OverviewPageTest(unittest.TestCase):
         self.assertNotIn("已完成", labels)
         self.assertNotIn("完成项", labels)
         running = self.labels(page.running_rows)
-        self.assertIn(data.DAILY_BATCH, running)
+        self.assertIn("当前", running)
+        self.assertNotIn(data.DAILY_BATCH, running)
         self.assertIn("天赋技能练习（扩展）", running)
         self.assertTrue(any("桌面分身" in label for label in running))
 
@@ -153,6 +154,94 @@ class OverviewPageTest(unittest.TestCase):
             self.assertTrue(page.stop_button.isEnabled())
             page.stop_button.click()
         cancel.assert_called_once()
+
+    def test_trade_settings_from_clone_login_and_batch(self):
+        self.remote.return_value = clone_flow.RemoteTask({
+            "task": "每日跑商", "visual_pending": True, "stage": "等待自动登录完成",
+        })
+        page = self.page()
+        self.assertFalse(hasattr(page, "goto_home_button"))
+        page.queue_rows.itemAt(0).widget().findChild(overview.Button).click()
+        page._navigate.assert_called_once_with("trade")
+        self.remote.return_value = clone_flow.RemoteTask({
+            "task": data.DAILY_BATCH, "stage": "采购", "queued": [data.DAILY_BATCH],
+            "report": {"label": data.DAILY_BATCH, "current": "跑商",
+                       "rows": [{"key": "跑商", "name": "每日跑商", "state": "run"}]},
+        })
+        page.refresh()
+        self.assertEqual("每日跑商", page.active_name.text())
+        self.assertEqual("空闲", page.queue_count.text())
+        self.assertIn("每日跑商", self.labels(page.running_rows))
+        page.running_rows.itemAt(0).widget().findChild(overview.Button).click()
+        self.assertEqual([mock.call("trade")] * 2, page._navigate.call_args_list)
+
+    def test_batch_follows_current_child_and_settings_key(self):
+        self.report.return_value = {
+            "label": data.DAILY_BATCH, "current": "公会、小屋、酒馆",
+            "rows": [{"key": "公会、小屋、酒馆", "state": "run"},
+                     {"key": "自动PVP", "name": "镜中之战", "state": "wait"}],
+        }
+        page = self.page()
+        self.assertIn("公会签到", self.labels(page.running_rows))
+        self.report.return_value["current"] = "自动PVP"
+        page.refresh()
+        self.assertIn("镜中之战", self.labels(page.running_rows))
+        page.running_rows.itemAt(0).widget().findChild(overview.Button).click()
+        page._navigate.assert_called_once_with("task:自动PVP")
+
+    def test_log_focus_isolates_reruns_and_late_messages_and_all_keeps_history(self):
+        log = overview.unified_log
+        log.clear()
+        self.addCleanup(log.clear)
+        page = self.page()
+        first = log.emit("上轮钓鱼", source="自动钓鱼", category="plugin", run_id="a", starts_run=True)
+        second = log.emit("本轮钓鱼", source="自动钓鱼", category="plugin", run_id="b", starts_run=True)
+        page._on_entry_added(second)
+        page._on_entry_added(first)
+        log.emit("上轮延迟到达", source="自动钓鱼", category="plugin", run_id="a")
+        log.emit("后台消息")
+        self.app.processEvents()
+        self.assertIn("本轮钓鱼", page.log_view.toPlainText())
+        self.assertEqual("1 条", page.log_count.text())
+        page._on_filter_changed("all")
+        self.assertEqual("4 条", page.log_count.text())
+        page._on_filter_changed("run")
+        self.remote.return_value = clone_flow.RemoteTask({"task": "推剧情", "log_run_id": "c"})
+        page.refresh()
+        self.assertEqual("", page.log_view.toPlainText())
+        log.emit("主线引导", source="推剧情 (分身)", category="vision", run_id="c")
+        self.app.processEvents()
+        self.assertIn("主线引导", page.log_view.toPlainText())
+        log.emit("尚未送达", category="vision", run_id="c")
+        page._clear_logs()
+        self.app.processEvents()
+        self.assertEqual("", page.log_view.toPlainText())
+
+    def test_unrelated_traffic_cannot_evict_the_current_run(self):
+        log = overview.unified_log
+        log.clear()
+        self.addCleanup(log.clear)
+        page = self.page()
+        log.emit("正在推剧情", category="vision", source="推剧情", run_id="story", starts_run=True)
+        for index in range(page.MAX_VISIBLE_LINES + 1):
+            log.emit(str(index), category="plugin", source="自动钓鱼", run_id="old")
+        self.app.processEvents()
+        self.assertIn("正在推剧情", page.log_view.toPlainText())
+        self.assertEqual("1 条", page.log_count.text())
+        page._on_filter_changed("all")
+        page._on_filter_changed("run")
+        self.assertIn("正在推剧情", page.log_view.toPlainText())
+
+    def test_scheduler_pauses_and_resumes_clone_story(self):
+        self.remote.return_value = clone_flow.RemoteTask({"task": "推剧情"})
+        page = self.page()
+        with mock.patch.object(clone_flow, "remote_control") as control:
+            page.pause_button.click()
+            self.remote.return_value = clone_flow.RemoteTask({"task": "推剧情", "paused": True})
+            page.refresh()
+            self.assertIn("继续", page.pause_button.text())
+            page.pause_button.click()
+        self.assertEqual([mock.call("pause"), mock.call("resume")], control.call_args_list)
 
     def test_remote_visual_scheduler_shows_clone_mode_and_stage(self):
         self.remote.return_value = clone_flow.RemoteTask({"task": "天赋技能练习", "stage": "扫描快捷技能栏"})

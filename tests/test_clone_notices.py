@@ -103,6 +103,16 @@ class OutsideTest(unittest.TestCase):
         self.assertEqual(shown, ["first", "second"])
         self.assertTrue(self.window.show_notification.call_args_list[0].kwargs["error"])
 
+    def test_previous_run_player_call_does_not_interrupt_the_new_run(self):
+        clone_flow._notice_watch["since"] = time.time() - 5
+        self.status["log_run_id"] = "new"
+        self._notice("上次的手动操作")
+        self.status["notices"][-1]["run_id"] = "old"
+        self._notice("这次的手动操作")
+        self.status["notices"][-1]["run_id"] = "new"
+        self.assertEqual(clone_flow.relay_notices(self.window), 1)
+        self.assertEqual(self.window.show_notification.call_args.args[0], "这次的手动操作")
+
     def test_notices_from_before_watching_are_not_shown(self):
         self._notice("old", time.time() - 30)
         self.assertEqual(clone_flow.relay_notices(self.window), 0)

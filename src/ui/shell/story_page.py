@@ -23,7 +23,7 @@ from PySide6.QtGui import QFont, QFontMetrics, QLinearGradient, QPainter
 from PySide6.QtWidgets import QGridLayout, QSizePolicy, QWidget
 
 from src.ui.shell import actions, clone_flow, data, hotkeys, icons, theme
-from src.ui.shell.floating import Floating, Panel
+from src.ui.shell.floating import Floating
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.run_confirm import HeroIcon
 from src.ui.shell.widgets import Button, Card, IconLabel, Slider, Text, Toggle, card_body, hbox, t, tf, vbox
@@ -453,7 +453,6 @@ class StoryPage(Page):
         self.now = Text("", "card_desc", wrap=True)
         texts.addWidget(self.now)
         row.addLayout(texts, 1)
-        # Paused (主页, a shop): 继续 here too, for a capsule the player hid.
         self.resume = Button("继续", "secondary", "play", "lg", on_click=self.toggle_pause)
         self.resume.setVisible(False)
         row.addWidget(self.resume, 0, Qt.AlignVCenter)
@@ -576,12 +575,15 @@ class StoryPage(Page):
                 status = ""
         if on:
             set_pill(self.state, t("已暂停" if paused else "推剧情中"), None if paused else "ok")
-            self.now.set_text(t("当前状态：") + t(status) if status else t("推剧情中"))
+            fallback = "已暂停" if paused else "推剧情中"
+            self.now.set_text(t("当前状态：") + t(status) if status else t(fallback))
         else:
             set_pill(self.state, t("未开启"))
             self.now.set_text(t("请先进入剧情地图或对话界面后再点击开启"))
         self._set_switch(on)
-        self.resume.setVisible(paused)
+        self.resume.set_label("继续" if paused else "暂停")
+        self.resume.set_icon_name("play" if paused else "pause")
+        self.resume.setVisible(on)
         self.bar_card.refresh()
         self.stall_card.refresh()
         self.sound_card.refresh()

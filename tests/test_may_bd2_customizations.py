@@ -16,52 +16,66 @@ from qfluentwidgets import SmoothMode
 from src.compat import taskbar_icon
 from src.tasks import problem_report
 from src.ui.shell import clone_flow
-from src.ui.shell.home import RunLogPanel
 from src.ui.shell.install import Shell
+from src.ui.shell.overview_page import OverviewPage
 from src.ui.shell.page import Page
 from src.ui.shell.problem_page import ProblemPage
-from src.utils import clone_desktop
+from src.utils import clone_desktop, unified_log
 
 REPO = Path(__file__).resolve().parents[1]
 
 
-class RunLogPanelTest(unittest.TestCase):
+class OverviewLogTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def panel(self):
+        with mock.patch.object(unified_log, "entries", return_value=[]):
+            panel = OverviewPage()
+        self.addCleanup(panel.close)
+        return panel
+
+    def append(self, panel, stamp, level, text):
+        from datetime import datetime
+
+        at = datetime.fromisoformat("2026-12-12T" + stamp).timestamp()
+        panel._on_entry_added(unified_log.LogEntry(panel._last_seq + 1, at, level, "测试", "vision", text))
+
     def test_appends_multiple_lines_caps_and_clears(self):
-        panel = RunLogPanel()
-        panel.append_entry("12:00:01", logging.INFO, "开始执行任务")
-        panel.append_entry("12:00:02", logging.WARNING, "等待画面恢复")
-        panel.append_entry("12:00:03", logging.ERROR, "识别超时")
-        text = panel.view.toPlainText()
-        self.assertIn("INFO  12:00:01 │ 开始执行任务", text)
-        self.assertIn("WARN  12:00:02 │ 等待画面恢复", text)
-        self.assertIn("ERR   12:00:03 │ 识别超时", text)
-        self.assertEqual("3 条", panel.count_label.text())
+        panel = self.panel()
+        self.append(panel, "12:00:01", logging.INFO, "开始执行任务")
+        self.append(panel, "12:00:02", logging.WARNING, "等待画面恢复")
+        self.append(panel, "12:00:03", logging.ERROR, "识别超时")
+        text = panel.log_view.toPlainText()
+        self.assertIn("INFO  12:00:01 │ [测试] 开始执行任务", text)
+        self.assertIn("WARN  12:00:02 │ [测试] 等待画面恢复", text)
+        self.assertIn("ERR   12:00:03 │ [测试] 识别超时", text)
+        self.assertEqual("3 条", panel.log_count.text())
 
-        for i in range(RunLogPanel.MAX_LINES + 25):
-            panel.append_entry("12:01:00", logging.INFO, f"line {i}")
-        self.assertEqual(RunLogPanel.MAX_LINES, len(panel._entries))
-        self.assertEqual(f"{RunLogPanel.MAX_LINES} 条", panel.count_label.text())
+        for i in range(panel.MAX_VISIBLE_LINES + 25):
+            self.append(panel, "12:01:00", logging.INFO, f"line {i}")
+        self.assertEqual(panel.MAX_VISIBLE_LINES, len(panel._entries))
+        self.assertEqual(f"{panel.MAX_VISIBLE_LINES} 条", panel.log_count.text())
 
-        panel.clear()
-        self.assertEqual("", panel.view.toPlainText())
-        self.assertEqual("0 条", panel.count_label.text())
+        with mock.patch.object(unified_log, "clear"):
+            panel._clear_logs()
+        self.assertEqual("", panel.log_view.toPlainText())
+        self.assertEqual("0 条", panel.log_count.text())
 
     def test_wrapped_and_multiline_logs_use_hanging_indent(self):
-        panel = RunLogPanel()
+        panel = self.panel()
         panel.resize(420, 260)
         panel.show()
         self.app.processEvents()
-        panel.append_entry(
+        self.append(
+            panel,
             "11:42:38",
             logging.INFO,
             "活动入口前主页确认：还没认出主页（左边按钮字样、画面亮度、抽抽乐字样没有同时对上）\n第二行补充说明",
         )
         self.app.processEvents()
-        block = panel.view.document().firstBlock()
+        block = panel.log_view.document().firstBlock()
         fmt = block.blockFormat()
         self.assertGreater(fmt.leftMargin(), 0)
         self.assertAlmostEqual(-fmt.leftMargin(), fmt.textIndent(), places=2)
@@ -72,26 +86,26 @@ class RunLogPanelTest(unittest.TestCase):
         panel.close()
 
     def test_auto_scroll_toggle_and_manual_pause_resume(self):
-        panel = RunLogPanel()
+        panel = self.panel()
         panel.resize(460, 260)
         panel.show()
         self.app.processEvents()
         for i in range(60):
-            panel.append_entry("12:00:00", logging.INFO, f"log line {i}")
+            self.append(panel, "12:00:00", logging.INFO, f"log line {i}")
         self.app.processEvents()
 
-        self.assertTrue(panel.auto_scroll)
+        self.assertTrue(panel._auto_scroll)
         panel.toggle_auto_scroll()
-        self.assertFalse(panel.auto_scroll)
+        self.assertFalse(panel._auto_scroll)
         panel.toggle_auto_scroll()
-        self.assertTrue(panel.auto_scroll)
+        self.assertTrue(panel._auto_scroll)
 
-        bar = panel.view.verticalScrollBar()
+        bar = panel.log_view.verticalScrollBar()
         if bar.maximum() > 10:
             bar.setValue(0)
-            self.assertFalse(panel.auto_scroll)
+            self.assertFalse(panel._auto_scroll)
             bar.setValue(bar.maximum())
-            self.assertTrue(panel.auto_scroll)
+            self.assertTrue(panel._auto_scroll)
         panel.close()
 
     def test_recent_log_entries_monotonic_and_clone_remote_logs(self):
@@ -201,6 +215,19 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_clone_wallpaper_guard_respects_slideshow_and_connection_order(self):
+        source = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encoding="utf-8")
+        self.assertLess(source.index("new WallpaperGuard()"), source.index("ocx.Connect()"))
+        self.assertLess(source.index(".NetworkConnectionType ="), source.index(".PerformanceFlags ="))
+        self.assertIn(".PerformanceFlags = flags & ~1", source)
+        self.assertIn("wallpaper.Check(false)", source)
+        self.assertIn("wallpaper.Check(true)", source)
+        self.assertNotIn("RestoreDesktopWallpaper", source)
+        self.assertIn("mode == 0 && flags >= 0 && (flags & 6) == 0", source)
+        check = source.split("public void Check(bool closing)", 1)[1]
+        self.assertLess(check.index("if (managed || live == null"), check.index("SystemParametersInfo(SpiSet"))
+        self.assertIn("!IsStatic(BackgroundType(), SlideshowStatus(), original, ConfiguredPath())", check)
+
     def test_clone_desktop_icon_wiring(self):
         setup_ps1 = (REPO / "tools" / "clone_desktop" / "setup.ps1").read_text(encoding="utf-8")
         viewer_cs = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(
@@ -282,7 +309,7 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
 
         home = HomePage(lambda *_a: None, lambda *_a: None)
         self.assertFalse(hasattr(home, "live"))
-        self.assertGreaterEqual(home.log_panel.view.minimumHeight(), 200)
+        self.assertFalse(hasattr(home, "log_panel"))
 
         self.assertTrue(clone_desktop.VIEWER_MANIFEST.is_file())
         with tempfile.TemporaryDirectory() as folder:
@@ -760,7 +787,7 @@ class HomeRunningLayoutTest(unittest.TestCase):
                             (scale, win_width, row_widget.name.full_text()),
                         )
 
-    def test_live_log_stretches_to_bottom_and_splitter_persists_and_resets(self):
+    def test_home_board_stretches_to_bottom_and_splitter_persists_and_resets(self):
         from src.tasks import run_report
         from src.ui.shell import home, settings, theme
 
@@ -794,26 +821,26 @@ class HomeRunningLayoutTest(unittest.TestCase):
                 self.app.processEvents()
             height_960 = page.live_card.height()
             self.assertGreater(height_960, height_740 + 150)
-            self.assertGreater(page.log_panel.view.height(), 520)
+            self.assertGreater(page.board_scroll.height(), 520)
 
             # Customizing width via splitter persists and enables reset controls
-            self.assertFalse(page.log_panel.reset_width_button.isEnabled())
+            self.assertFalse(page.reset_width_button.isEnabled())
             page.run_splitter.set_custom_timeline_width(360)
             for _ in range(4):
                 self.app.sendPostedEvents()
                 self.app.processEvents()
             self.assertEqual(360, theme.run_timeline_width())
             self.assertEqual(360, page.run_timeline.width())
-            self.assertTrue(page.log_panel.reset_width_button.isEnabled())
+            self.assertTrue(page.reset_width_button.isEnabled())
 
             # Reset button on Home restores default width
-            page.log_panel.reset_width_button.click()
+            page.reset_width_button.click()
             for _ in range(4):
                 self.app.sendPostedEvents()
                 self.app.processEvents()
             self.assertIsNone(theme.run_timeline_width())
             self.assertEqual(home.Timeline.target_width(), page.run_timeline.width())
-            self.assertFalse(page.log_panel.reset_width_button.isEnabled())
+            self.assertFalse(page.reset_width_button.isEnabled())
 
             # Settings page also exposes reset and syncs HomePage
             page.run_splitter.set_custom_timeline_width(340)
@@ -836,11 +863,12 @@ class HomeRunningLayoutTest(unittest.TestCase):
             theme.set_run_timeline_width(None, app_dir=root)
             self.assertIsNone(theme.run_timeline_width(root))
 
-    def test_live_log_card_bottom_aligns_with_sidebar_border(self):
+    def test_home_board_bottom_aligns_with_sidebar_border(self):
         from qfluentwidgets import FluentWindow
 
         from src.tasks import run_report
-        from src.ui.shell import home, page as page_mod, sidebar, theme
+        from src.ui.shell import home, sidebar, theme
+        from src.ui.shell import page as page_mod
         from src.ui.shell.widgets import SHADOW_MARGINS
 
         self.addCleanup(theme.set_font_scale, theme.font_scale())

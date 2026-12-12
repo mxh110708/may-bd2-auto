@@ -38,6 +38,20 @@ class CloneLogRelayTest(unittest.TestCase):
         self.assertEqual("天赋技能练习 (分身)", entries[0].source)
         self.assertEqual((10.2, logging.WARNING), (entries[1].at, entries[1].level))
 
+    def test_log_identity_round_trip_and_legacy_missing_source(self):
+        unified_log.emit("进入关卡", source="魂之盘", category="plugin", run_id="s1", starts_run=True)
+        lines = clone_flow._published_logs("plugin")
+        unified_log.clear()
+        status = {"pid": 1, "session": 2, "task": "自动钓鱼", "logs": lines}
+        self.assertEqual(1, clone_flow._relay_logs(status, "plugin"))
+        self.assertEqual(0, clone_flow._relay_logs(status, "plugin"))
+        entry, = unified_log.entries(run_id="s1")
+        self.assertTrue(entry.starts_run)
+        self.assertEqual(entry.source, "魂之盘 (分身)")
+        status["logs"] = [[lines[0][0] + 1, 10, 20, "无来源"]]
+        clone_flow._relay_logs(status, "plugin")
+        self.assertNotIn("自动钓鱼", unified_log.entries()[-1].source)
+
     def test_restart_and_legacy_sequence_rollback(self):
         visual = {"pid": 1, "session": 100, "task": "天赋技能练习",
                   "logs": [[9, 10, 20, "旧任务"]]}

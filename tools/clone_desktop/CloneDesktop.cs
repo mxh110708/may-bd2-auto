@@ -46,6 +46,20 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
+// Read-only slideshow status on the parent session. Unused vtable slots are
+// deliberately not exposed as callable wallpaper setters.
+[ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IWallpaperStatus
+{
+    void Slot03(); void Slot04(); void Slot05(); void Slot06(); void Slot07();
+    void Slot08(); void Slot09(); void Slot10(); void Slot11(); void Slot12();
+    void Slot13(); void Slot14(); void Slot15(); void Slot16();
+    void GetStatus(out uint flags);
+}
+
+[ComImport, Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD")]
+class DesktopWallpaperClass { }
+
 // Windows' taskbar buttons (shobjidl.h): 最小化到托盘 takes the window's
 // button off while it is minimised, without hiding the window.
 [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -204,24 +218,134 @@ static class Program
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool SystemParametersInfo(uint uiAction, uint uiParam, string pvParam, uint fWinIni);
 
-    const uint SpiSetDeskWallpaper = 0x0014;
-    const uint SpifSendChange = 0x0002;
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool SystemParametersInfo(uint uiAction, uint uiParam, StringBuilder pvParam, uint fWinIni);
+    [DllImport("user32.dll")]
+    static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")]
+    static extern bool RedrawWindow(IntPtr window, IntPtr rect, IntPtr region, uint flags);
 
-    static void RestoreDesktopWallpaper()
+    // Only the parent viewer observes the desktop. Never write HKCU, change
+    // the user's wallpaper choice, or reapply a single picture to multiple displays.
+    sealed class WallpaperGuard
     {
-        try
+        const uint SpiGetDeskWallpaper = 0x0073, SpiSetDeskWallpaper = 0x0014, SpifSendChange = 0x0002;
+        string original, preference, lastState;
+        DateTime nextCheck, nextRepair, cacheTime;
+        bool redraw, managed;
+        static readonly string Cache = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            @"Microsoft\Windows\Themes\TranscodedWallpaper");
+
+        static int BackgroundType()
+        {
+            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers"))
+                return key == null ? -1 : Convert.ToInt32(key.GetValue("BackgroundType", -1));
+        }
+
+        static int SlideshowStatus()
+        {
+            try
+            {
+                var desktop = (IWallpaperStatus)new DesktopWallpaperClass();
+                try { uint flags; desktop.GetStatus(out flags); return (int)flags; }
+                finally { Marshal.ReleaseComObject(desktop); }
+            }
+            catch (COMException) { return -1; }
+        }
+
+        // A slideshow (including Lenovo OLED protection) owns a rotating cache.
+        // Treat unknown, managed or changing backgrounds as read-only for this session.
+        public static bool IsStatic(int mode, int flags, string live, string configured)
+        {
+            return mode == 0 && flags >= 0 && (flags & 6) == 0
+                && !String.IsNullOrWhiteSpace(live)
+                && String.Equals(live, configured, StringComparison.OrdinalIgnoreCase)
+                && !String.Equals(Path.GetFileName(live), "TranscodedWallpaper", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static string ConfiguredPath()
         {
             using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"))
-            {
-                string path = key == null ? null : Convert.ToString(key.GetValue("WallPaper"));
-                if (!string.IsNullOrEmpty(path) && File.Exists(path))
-                {
-                    bool ok = SystemParametersInfo(SpiSetDeskWallpaper, 0, path, SpifSendChange);
-                    Log("restore wallpaper: " + ok);
-                }
-            }
+                return key == null ? null : Convert.ToString(key.GetValue("WallPaper"));
         }
-        catch (Exception ex) { Log("restore wallpaper failed: " + ex.Message); }
+
+        static string LivePath()
+        {
+            var path = new StringBuilder(261);
+            return SystemParametersInfo(SpiGetDeskWallpaper, (uint)path.Capacity, path, 0)
+                ? path.ToString() : null;
+        }
+
+        public WallpaperGuard()
+        {
+            try
+            {
+                preference = ConfiguredPath();
+                original = LivePath();
+                int mode = BackgroundType(), flags = SlideshowStatus();
+                managed = !IsStatic(mode, flags, original, preference) || !File.Exists(original);
+                cacheTime = File.GetLastWriteTimeUtc(Cache);
+                Log("wallpaper before connection: mode=" + mode + ", slideshow=" + flags + ", readOnly=" + managed);
+            }
+            catch (Exception ex) { managed = true; Log("wallpaper snapshot: " + ex.GetType().Name); }
+        }
+
+        public void RequestRedraw()
+        {
+            redraw = true;
+            nextCheck = DateTime.MinValue;
+        }
+
+        public void Check(bool closing)
+        {
+            DateTime now = DateTime.UtcNow;
+            if (!closing && now < nextCheck) return;
+            nextCheck = now.AddSeconds(10);
+            try
+            {
+                string live = LivePath();
+                int mode = BackgroundType();
+                DateTime stamp = File.GetLastWriteTimeUtc(Cache);
+                bool rotated = stamp != cacheTime;
+                cacheTime = stamp;
+                string state = "mode=" + mode + ", live=" + (live == null ? "unknown" : live.Length == 0 ? "blank" : "set")
+                    + ", cache=" + (File.Exists(Cache) ? new FileInfo(Cache).Length : -1);
+                if (rotated || state != lastState || closing)
+                {
+                    int flags = SlideshowStatus();
+                    if (mode != 0 || flags < 0 || (flags & 6) != 0) managed = true;
+                    Log("wallpaper: " + state + ", slideshow=" + flags + ", rotated=" + rotated + ", readOnly=" + managed);
+                    lastState = state;
+                }
+                // Invalidate the parent shell after the rotating cache changes.
+                // No setting broadcasts, slideshow restart or pinning a cached image.
+                if (redraw || closing || rotated)
+                {
+                    redraw = false;
+                    IntPtr shell = GetShellWindow();
+                    if (shell != IntPtr.Zero) RedrawWindow(shell, IntPtr.Zero, IntPtr.Zero, 0x85);
+                }
+                if (managed || live == null || (!closing && now < nextRepair)) return;
+                if (live.Length != 0)
+                {
+                    if (!String.Equals(original, live, StringComparison.OrdinalIgnoreCase))
+                        managed = true;
+                    return;
+                }
+                if (!IsStatic(BackgroundType(), SlideshowStatus(), original, ConfiguredPath()))
+                {
+                    managed = true;
+                    return;
+                }
+                if (SystemInformation.HighContrast || Screen.AllScreens.Length != 1 || !File.Exists(original)) return;
+                nextRepair = now.AddMinutes(2);
+                bool ok = SystemParametersInfo(SpiSetDeskWallpaper, 0, original, SpifSendChange);
+                Log("wallpaper guard: blank desktop, restore=" + ok + ", closing=" + closing);
+            }
+            catch (Exception ex) { Log("wallpaper guard: " + ex.GetType().Name); }
+        }
     }
 
     const uint WmSetIcon = 0x0080;
@@ -1394,6 +1518,7 @@ static class Program
         bool microsoftRetried = !(IsMicrosoftAccount(account) && preCheck == 0);
         int microsoftCheck = IsMicrosoftAccount(account) ? preCheck : -1;
         var timer = new Timer { Interval = 2000 };
+        var wallpaper = new WallpaperGuard();
 
         Action connect = delegate
         {
@@ -1415,8 +1540,6 @@ static class Program
                 // Loopback needs no CPU compression on balanced/high tiers.
                 try { ocx.AdvancedSettings2.Compress = isEco ? 1 : 0; } catch { }
                 try { ocx.AdvancedSettings2.BitmapPeristence = 1; } catch { }
-                // Never set bit 0x01 (TS_PERF_DISABLE_WALLPAPER), which can blank the shared user's main desktop wallpaper on Windows 11.
-                try { ocx.AdvancedSettings2.PerformanceFlags = isEco ? 0x0000000E : (quality == "high" ? 0x00000180 : 0x00000080); } catch { }
                 try { ocx.AdvancedSettings7.VideoPlaybackMode = isEco ? 0 : 1; } catch { }
                 try { ocx.AdvancedSettings8.NetworkConnectionType = isEco ? 2 : 6; } catch { }
                 // Alt+Tab and other Windows keys go into the clone while its window has focus (as BetterGI).
@@ -1430,6 +1553,14 @@ static class Program
                     ((IMsRdpExtendedSettings)rdp.Ocx).put_Property("EnableHardwareMode", ref hw);
                 }
                 catch { }
+                // Apply after the connection preset. Never request TS_PERF_DISABLE_WALLPAPER.
+                try
+                {
+                    int flags = isEco ? 0x0000000E : (quality == "high" ? 0x00000180 : 0x00000080);
+                    ocx.AdvancedSettings2.PerformanceFlags = flags & ~1;
+                    Log("RDP performance flags applied: " + (int)ocx.AdvancedSettings2.PerformanceFlags);
+                }
+                catch (Exception ex) { Log("RDP performance flags: " + ex.GetType().Name); }
                 Log("connecting (quality=" + quality + ")");
                 ocx.Connect();
             }
@@ -1462,8 +1593,10 @@ static class Program
                 Log("window back on the taskbar");
             }
         };
+        form.Deactivate += delegate { wallpaper.RequestRedraw(); };
         form.Resize += delegate
         {
+            if (form.WindowState == FormWindowState.Minimized) wallpaper.RequestRedraw();
             try { followTray(); } catch (Exception ex) { Log("tray failed: " + ex.Message); }
         };
         var menu = new ContextMenuStrip();
@@ -1493,13 +1626,13 @@ static class Program
                 try
                 {
                     SignOutChild(answer == "move");
-                    RestoreDesktopWallpaper();
                     if (answer == "move") OpenOnDesktop(moveUri);
                 }
                 catch (Exception ex) { Log("close failed: " + ex.Message); }
             }
             wantReconnect = false;
             timer.Stop();
+            wallpaper.Check(true);
             tray.Visible = false;
             if (launchPending) { launchPending = false; WriteLaunchResult("failed 分身窗口在登录前已关闭"); }
             Log("viewer closing (" + e.CloseReason + ")");
@@ -1521,7 +1654,6 @@ static class Program
                     try
                     {
                         SignOutChild(move);
-                        RestoreDesktopWallpaper();
                         if (move) OpenOnDesktop(moveUri);
                     }
                     catch (Exception ex) { Log("close failed: " + ex.Message); }
@@ -1548,10 +1680,12 @@ static class Program
                         uint id;
                         if (WTSGetChildSessionId(out id)) extra = " child_session=" + id;
                     }
+                    if (state == 1 || everConnected) wallpaper.RequestRedraw();
                     Log("state " + last + " -> " + state + extra);
                     last = state;
                     form.Text = WindowTitlePrefix + (state == 1 ? "（后台运行中，最小化不中断）" : state == 2 ? "（正在连接...）" : "（未连接）");
                 }
+                if (state == 1 || everConnected) wallpaper.Check(false);
                 if (state == 1)
                 {
                     failedReconnects = 0;

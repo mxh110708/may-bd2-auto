@@ -100,6 +100,15 @@ class StoryInCloneTest(unittest.TestCase):
         control.assert_called_once_with("stop")
         local_stop.assert_not_called()
 
+    def test_story_pause_goes_to_clone(self):
+        self._remote(stage="主线引导")
+        self.page.refresh()
+        self.assertTrue(self.page.resume.isVisible())
+        self.assertIn("暂停", self.page.resume.text())
+        with mock.patch.object(self.flow, "remote_control") as control:
+            self.page.resume.click()
+        control.assert_called_once_with("pause")
+
     def test_paused_in_clone_says_so(self):
         self._remote(stage="回到主页，已暂停", paused=True)
         self.page.refresh()

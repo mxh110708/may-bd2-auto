@@ -73,7 +73,10 @@ class UnifiedLogTests(unittest.TestCase):
             ring.emit(logging.LogRecord("ok", logging.INFO, here, 1, "Tool:初始状态\n细节", (), None))
             ring.emit(logging.LogRecord("src.tasks.sample", logging.INFO, here, 1, "任务日志", (), None))
             executor.current_task = SimpleNamespace(name="天赋技能练习")
-            ring.emit(logging.LogRecord("ok", logging.WARNING, here, 1, r"Task:读到 C:\Users\private-name\files", (), None))
+            with mock.patch.object(problem_report, "_current", {
+                "label": executor.current_task.name, "thread": threading.get_ident(), "started": 0,
+            }):
+                ring.emit(logging.LogRecord("ok", logging.WARNING, here, 1, r"Task:读到 C:\Users\private-name\files", (), None))
             ring.emit(logging.LogRecord("ok", logging.INFO, here, 1, "Task:info_set 内容", (), None))
         system, vision, active = unified_log.entries()
         self.assertEqual((system.category, system.source, system.text), ("system", "系统", "初始状态"))
@@ -96,6 +99,60 @@ class ExternalFeedbackTests(unittest.TestCase):
         self.enterContext(mock.patch.object(sidecar_client, "_read_game_window", return_value=None))
         unified_log.clear()
         self.addCleanup(unified_log.clear)
+
+    def test_visual_child_and_background_threads_do_not_share_attribution(self):
+        parent = SimpleNamespace(name="一键完成日常")
+        child = SimpleNamespace(name="每日跑商")
+        ring = problem_report._Ring()
+
+        def line(message):
+            ring.emit(logging.LogRecord("ok", logging.INFO, __file__, 1, message, (), None))
+
+        with (
+            mock.patch.object(problem_report, "_ring", ring),
+            mock.patch.object(problem_report, "_attach"),
+            mock.patch.object(problem_report, "_live_executor", return_value=SimpleNamespace(current_task=parent)),
+            problem_report.run_scope(parent),
+        ):
+            active = problem_report.active_log_id()
+            with problem_report.run_scope(child):
+                line("准备采购")
+                problem_report.note_stage(child, "出售")
+                problem_report.note_stage(child, "出售")
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    pool.submit(line, "后台检查").result()
+            line("收尾")
+        entries = unified_log.entries(run_id=active)
+        self.assertTrue(active)
+        self.assertEqual([e.source for e in entries],
+                         [parent.name, child.name, child.name, parent.name, parent.name])
+        self.assertEqual([e.text for e in entries], ["开始执行", "准备采购", "出售", "收尾", "全部完成"])
+        self.assertEqual([e.text for e in unified_log.entries(run_id="")], ["后台检查"])
+        self.assertFalse(problem_report.active_log_id())
+
+    def test_plugin_identity_survives_switches_unscoped_errors_and_duplicate_text(self):
+        client, process = self.sidecar()
+        first = client._begin_run("fishing", "start")
+        first.process = process
+        client._receive(process, {"type": "fishing.status", "running": True,
+                                  "status": {"reason": "钓鱼中", "lastAction": "Hook", "catches": 2}})
+        client._receive(process, {"type": "fishing.status", "running": False, "status": {"reason": "已停止"}})
+        second = client._begin_run("soul", "start", {"resume": True})
+        second.process = process
+        self.assertNotEqual(first.run_id, second.run_id)
+        client._receive(process, {"type": "log", "feature": "fishing", "message": "等待连接"})
+        client._receive(process, {"type": "log", "feature": "soul", "message": "等待连接"})
+        client._receive(process, {"type": "error", "message": "未指定来源"})
+        self.assertIs(client._runs["soul"], second)
+        self.assertEqual(unified_log.entries()[-1].source, "增强扩展引擎")
+        self.assertTrue(any("提竿" in e.text and "已钓获 2" in e.text for e in unified_log.entries(run_id=first.run_id)))
+        client._receive(process, {"type": "soul.state", "status": {"message": "历史状态"}})
+        client._receive(process, {"type": "soul.status", "running": True, "status": {
+            "state": "battling", "dungeons": [11, 12, 13, 14, 15], "dungeon": 11, "wave": 3, "waveCount": 5,
+        }})
+        self.assertEqual([e.text for e in unified_log.entries(run_id=second.run_id)],
+                         ["操作：继续当前进度", "等待连接", "第 1 关 · 3/5 波 · 正在战斗"])
+        self.assertEqual(client.feature_snapshot("soul")["log_run_id"], second.run_id)
 
     def test_external_run_schema_redaction_and_feedback_page(self):
         at = time.time()
@@ -164,7 +221,7 @@ class ExternalFeedbackTests(unittest.TestCase):
                 def request(*_):
                     client._receive(process, status)
                     client._receive(process, status)
-                    client._receive(process, {"type": "log", "level": "info", "message": text})
+                    client._receive(process, {"type": "log", "level": "info", "feature": feature, "message": text})
                     client._receive(process, finished)
                     client._receive(process, finished)
                     return {"type": "ack", "ok": True}
@@ -238,7 +295,7 @@ class ExternalFeedbackTests(unittest.TestCase):
         with mock.patch.object(client, "_request", side_effect=start):
             client.send_command("soul.start")
         client._receive(process, {"type": "error", "code": "soul_run_failed", "message": "魂之盘运行失败"})
-        client._receive(process, {"type": "log", "level": "error", "message": "魂之盘运行失败"})
+        client._receive(process, {"type": "log", "feature": "soul", "level": "error", "message": "魂之盘运行失败"})
         self.assertEqual(sum(entry.text == "魂之盘运行失败" for entry in unified_log.entries()), 1)
 
         def stop(*_):

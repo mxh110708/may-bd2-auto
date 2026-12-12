@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -13,8 +12,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout
 from src.ui.shell import clone_flow
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.widgets import Button, Card, Segmented, Select, Text, Toggle, hbox, t, tf, vbox
-from src.utils import unified_log
-from src.utils.sidecar_client import FEATURE_TITLES, SidecarClient, get_sidecar_client
+from src.utils.sidecar_client import SidecarClient, get_sidecar_client
 
 
 class _Bridge(QObject):
@@ -41,7 +39,6 @@ class SidecarPage(Page):
         self.client = client if client is not None else get_sidecar_client(root)
         self._pending = ""
         self._rpc_error = ""
-        self._last_log = ("", "")
         self._unsubscribe: Callable[[], None] | None = None
         self._current_status: dict = {}
         self._running = False
@@ -188,14 +185,14 @@ class SidecarPage(Page):
         self.body.addStretch(1)
 
         self._bridge = _Bridge(self)
-        self._bridge.status_received.connect(self._render_status, Qt.QueuedConnection)
+        self._bridge.status_received.connect(self._on_local_status, Qt.QueuedConnection)
         self._bridge.exited.connect(self._on_exit, Qt.QueuedConnection)
         self._bridge.operation_finished.connect(self._operation_finished, Qt.QueuedConnection)
         self._subscribe()
         self._clone_timer = QTimer(self)
         self._clone_timer.setInterval(1200)
         self._clone_timer.timeout.connect(self._poll_remote_clone)
-        self._render_status(self.client.feature_snapshot(self.feature))
+        self._on_local_status(self.client.feature_snapshot(self.feature))
 
     def _poll_remote_clone(self) -> None:
         if not clone_flow.available():
@@ -217,7 +214,7 @@ class SidecarPage(Page):
                 return
         if self._remote_active:
             self._remote_active = False
-            self._render_status(self.client.feature_snapshot(self.feature))
+            self._on_local_status(self.client.feature_snapshot(self.feature))
 
     def _subscribe(self) -> None:
         self._unsubscribe = self.client.subscribe(
@@ -238,7 +235,7 @@ class SidecarPage(Page):
         super().showEvent(event)
         if self._unsubscribe is None:
             self._subscribe()
-            self._render_status(self.client.feature_snapshot(self.feature))
+            self._on_local_status(self.client.feature_snapshot(self.feature))
         if self._clone_timer is not None and clone_flow.available():
             self._clone_timer.start()
             self._poll_remote_clone()
@@ -300,15 +297,21 @@ class SidecarPage(Page):
             )
         else:
             self._rpc_error = error
-        self._render_status(self.client.feature_snapshot(self.feature))
+        self._on_local_status(self.client.feature_snapshot(self.feature))
 
     @Slot(int)
     def _on_exit(self, code: int) -> None:
+        if self._remote_active:
+            return
         if code and self._running:
             self._rpc_error = tf("扩展引擎异常退出（退出代码 {code}）", code=code)
-        self._render_status(self.client.feature_snapshot(self.feature))
+        self._on_local_status(self.client.feature_snapshot(self.feature))
 
     @Slot(dict)
+    def _on_local_status(self, event: dict) -> None:
+        if not self._remote_active:
+            self._render_status(event)
+
     def _render_status(self, event: dict) -> None:
         kind = event.get("type")
         if kind == "ready":
@@ -329,7 +332,7 @@ class SidecarPage(Page):
     def _render_feature(self, status: dict, busy: bool) -> None:
         raise NotImplementedError
 
-    def _present(self, label: str, tone: str, detail: str, error: str, action: str = "") -> None:
+    def _present(self, label: str, tone: str, detail: str, error: str) -> None:
         set_pill(self.state, label, tone)
         self.summary.set_text(detail)
         self.summary.setVisible(bool(detail))
@@ -338,16 +341,6 @@ class SidecarPage(Page):
         self.control_feedback.setVisible(bool(error))
         self.save_button.setEnabled(not self._pending)
 
-        activity = " · ".join(dict.fromkeys(t(part) for part in (detail, action) if part))
-        level, message = ("出错", t(error)) if error else ("信息", activity)
-        if message and (level, message) != self._last_log:
-            source = FEATURE_TITLES.get(self.feature, self.feature)
-            lvl = logging.ERROR if level == "出错" else logging.INFO
-            recent = unified_log.entries(category="plugin", limit=4)
-            if not any(item.source == source and item.text == message for item in recent):
-                unified_log.emit(message, level=lvl, source=source, category="plugin")
-        self._last_log = level, message
-
     def _present_live(
         self,
         status: dict,
@@ -355,7 +348,6 @@ class SidecarPage(Page):
         running_label: str,
         stopping_label: str,
         stopped_label: str,
-        action: str = "",
     ) -> str:
         connected = status.get("connected", False)
         reason = status.get("reason", "")
@@ -375,7 +367,7 @@ class SidecarPage(Page):
             label, tone = ("分身已连接" if self._remote_active else "已连接"), "ok"
         elif reason == "已停止":
             label = stopped_label
-        self._present(label, tone, reason if reason != "等待连接" else "", error, action)
+        self._present(label, tone, reason if reason != "等待连接" else "", error)
         idle = not (self._pending or busy)
         self.connect_button.setEnabled(idle)
         self.start_button.setEnabled(idle)

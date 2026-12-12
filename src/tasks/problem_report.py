@@ -145,14 +145,21 @@ class _Ring(logging.Handler):
             return
         self._seq += 1
         self.lines.append((self._seq, record.created, record.levelno, record.thread, message))
-        executor = _live_executor()
-        task = getattr(executor, "current_task", None)
-        label = _task_name(task) or (_current or {}).get("label", "")
-        vision = task is not None or bool(label) or record.name == "src.tasks" or record.name.startswith("src.tasks.")
+        # A global executor also exists on UI, IPC and background threads.
+        # Only the owning run thread may attribute records to a visual task.
+        current = _current
+        owned = (
+            current is not None and record.thread == current.get("thread")
+            and record.created >= current.get("started", 0)
+        )
+        task = getattr(_depth, "task", None) if owned else None
+        label = (_task_name(task) or current["label"]) if owned else ""
+        vision = bool(label) or record.name == "src.tasks" or record.name.startswith("src.tasks.")
         unified_log.emit(
             plain(scrub(cleaned)), level=record.levelno, at=record.created,
             source=label or (record.name.rsplit(".", 1)[-1] if vision else "系统"),
             category="vision" if vision else "system",
+            run_id=current.get("run_id", "") if owned else "",
         )
 
 
@@ -727,6 +734,8 @@ def note_stage(task, value=None, now: float | None = None) -> None:
             if not steps or steps[-1]["task"] != name or steps[-1]["text"] != step:
                 steps.append({"at": now, "task": name, "text": step})
                 _whole_add(now, logging.INFO, f"步骤 {name}：{step}")
+                unified_log.emit(step, source=name or current["label"], category="vision",
+                                 run_id=current.get("run_id", ""), at=now)
         kept = current.get("give_up")
         if (
             kept is not None
@@ -1106,15 +1115,19 @@ class run_scope:
             begin(self.task)
         elif depth() > 1:
             _forget_give_up()  # the next task of a batch starts clean
+        self.previous = getattr(_depth, "task", None)
+        _depth.task = self.task
         return self
 
     def __exit__(self, kind, error, _trace):
+        _depth.task = self.previous
         _depth.value = max(0, depth() - 1)
         if not self.outer:
             return False
         from ok.task.exceptions import FinishedException, TaskDisabledException
 
         if kind is not None and issubclass(kind, FinishedException):
+            log_control(self.task, "运行结束")
             _drop()
             return False
         if kind is not None and issubclass(kind, TaskDisabledException):
@@ -1126,11 +1139,22 @@ class run_scope:
         return False
 
 
+def active_log_id() -> str:
+    return (_current or {}).get("run_id", "")
+
+
+def log_control(task, action: str) -> None:
+    current = _current
+    if current and current.get("run_id") and _task_name(task) == current["label"]:
+        unified_log.emit(action, source=current["label"], category="vision", run_id=current["run_id"])
+
+
 def begin(task) -> None:
     global _current
     with _lock:
         _before.clear()
         _current = {
+            "run_id": unified_log.new_run_id(),
             "label": str(getattr(task, "name", "") or ""),
             "started": time.time(),
             "thread": threading.get_ident(),
@@ -1140,6 +1164,9 @@ def begin(task) -> None:
             # Every 当前阶段 of the run, oldest first.
             "steps": deque(maxlen=STEPS_KEPT),
         }
+        current = _current
+    unified_log.emit("开始执行", source=current["label"], category="vision",
+                     run_id=current["run_id"], starts_run=True)
 
 
 def forget_give_up() -> None:
@@ -1323,6 +1350,12 @@ def _end(task, current: dict, ended: str | None, error: str, ok: bool) -> dict:
     if ended is None:
         ended = DONE if ok else FAILED
     record["ended"] = ended
+    result = ENDED_TEXT.get(ended, "运行结束")
+    if error:
+        result += "：" + plain(scrub(error))[:NOTE_CHARS]
+    level = logging.ERROR if ended == ERROR else logging.WARNING if ended in (FAILED, ABORTED, SETUP) else logging.INFO
+    unified_log.emit(result, source=current["label"], category="vision", level=level,
+                     run_id=current.get("run_id", ""), at=now)
     if ended in PROBLEM_ENDS and record["problem"] is None:
         how = {STOPPED: "stop", ERROR: "error"}.get(ended, "fail")
         record["problem"] = _capture(task, how, error, current)

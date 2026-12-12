@@ -10,9 +10,18 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from PySide6.QtCore import QObject, Qt, Signal, Slot
-from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextOption
+from PySide6.QtGui import (
+    QFont,
+    QFontMetricsF,
+    QGuiApplication,
+    QTextBlockFormat,
+    QTextCharFormat,
+    QTextCursor,
+    QTextOption,
+)
 from PySide6.QtWidgets import QFrame, QScrollArea, QSizePolicy, QTextEdit, QWidget
 
+from src.tasks import problem_report, run_report
 from src.ui.shell import actions, autorun, clone_flow, data, theme
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.widgets import (
@@ -27,15 +36,16 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.tasks import run_report
 from src.utils import clone_desktop, unified_log
 from src.utils.sidecar_client import FEATURE_TITLES, get_sidecar_client
 
+_FILTER_RUN = "run"
 _FILTER_ALL = "all"
 _FILTER_VISION = "vision"
 _FILTER_PLUGIN = "plugin"
 _FILTER_WARN = "warn"
 _FILTER_LABELS = {
+    _FILTER_RUN: "本次运行",
     _FILTER_ALL: "全部",
     _FILTER_VISION: "视觉任务",
     _FILTER_PLUGIN: "扩展插件",
@@ -59,6 +69,7 @@ class _RunRow:
     detail: str = ""
     paused: bool = False
     plugin: bool = False
+    run_id: str = ""
 
     def state(self, *, queued: bool = False) -> str:
         if queued:
@@ -76,13 +87,34 @@ def _task_page(name: str, task=None) -> str:
             return key
     if name == "塔洛斯战术教材":
         return "talos"
-    if name in ("跑商", "循环砍价"):
+    if name in ("每日跑商", "跑商", "循环砍价"):
         return "trade"
     if name == "每周跑图":
         return "map"
     if name in (data.DAILY_BATCH, data.WEEKLY_BATCH):
         return "daily"
-    return f"task:{name}" if name else "home"
+    # Standalone runs report task names, while the settings page uses batch keys.
+    if name not in data.CHILD_META:
+        for label in (data.DAILY_BATCH, data.WEEKLY_BATCH):
+            for child in data.batch_children(data.task_by_name(label)):
+                if child.name == name:
+                    return f"task:{child.key}"
+    return f"task:{name}" if name else "daily"
+
+
+def _visual_row(report: dict, task, stage: str, *, remote: bool) -> _RunRow:
+    label = data.task_display_name(report.get("label") or getattr(task, "name", "") or "日常任务")
+    paused = bool(getattr(task, "paused", False))
+    run_id = task.status.get("log_run_id", "") if remote else problem_report.active_log_id()
+    key = report.get("current")
+    if label in (data.DAILY_BATCH, data.WEEKLY_BATCH) and key:
+        child = next((row for row in report.get("rows", ()) if row.get("key") == key), {})
+        name = data.task_display_name(child.get("name") or key)
+        if key == "公会、小屋、酒馆" and name == key:
+            name = data.CHILD_META[key][0]
+        detail = stage if stage and stage not in (key, name, "-") else label
+        return _RunRow(name, _task_page(key), remote, detail, paused, run_id=run_id)
+    return _RunRow(label, _task_page(label, task), remote, stage or "视觉自动化执行中", paused, run_id=run_id)
 
 
 def _plugin_page(feature: str) -> str:
@@ -132,10 +164,14 @@ class OverviewPage(Page):
             parent,
         )
         self._navigate = navigate
-        self._filter = _FILTER_ALL
+        self._filter = _FILTER_RUN
+        self._log_run_id = ""
+        self._last_start_at = 0.0
+        self._last_start_source = ""
         self._auto_scroll = True
         self._scrolling = False
         self._entries: deque[unified_log.LogEntry] = deque(maxlen=self.MAX_VISIBLE_LINES)
+        self._run_entries: deque[unified_log.LogEntry] = deque(maxlen=self.MAX_VISIBLE_LINES)
         self._last_seq = 0
         self._unsubscribe: Callable[[], None] | None = None
 
@@ -172,11 +208,11 @@ class OverviewPage(Page):
         sched_btns = hbox(None, (0, 0, 0, 0), 8)
         self.stop_button = Button("停止", "secondary", "square", size="sm", parent=sched_card, on_click=self._stop_active)
         self.stop_button.setEnabled(False)
-        self.goto_home_button = Button(
-            "前往首页", "ghost", "house", size="sm", parent=sched_card, on_click=lambda: self._go("home")
+        self.pause_button = Button(
+            "暂停", "secondary", "pause", size="sm", parent=sched_card, on_click=self._pause_active
         )
+        sched_btns.addWidget(self.pause_button)
         sched_btns.addWidget(self.stop_button)
-        sched_btns.addWidget(self.goto_home_button)
         sched_btns.addStretch(1)
         sched.addLayout(sched_btns)
         left_layout.addWidget(sched_card)
@@ -209,7 +245,7 @@ class OverviewPage(Page):
 
         filter_row = hbox(None, (0, 0, 0, 0), 8)
         self.filter_switch = Segmented(
-            _FILTER_LABELS, _FILTER_ALL, log_card, labels=_FILTER_LABELS
+            _FILTER_LABELS, _FILTER_RUN, log_card, labels=_FILTER_LABELS
         )
         self.filter_switch.changed.connect(self._on_filter_changed)
         filter_row.addWidget(self.filter_switch, 0, Qt.AlignLeft)
@@ -245,8 +281,8 @@ class OverviewPage(Page):
         self._bridge.entry_added.connect(self._on_entry_added, Qt.QueuedConnection)
         theme.on_theme_changed(self, self._rerender_logs)
 
-        self._load_existing_logs()
         self._subscribe()
+        self._load_existing_logs()
         self.refresh()
 
     @staticmethod
@@ -286,21 +322,67 @@ class OverviewPage(Page):
         for entry in items:
             self._entries.append(entry)
             self._last_seq = max(self._last_seq, entry.seq)
+            if entry.starts_run and entry.at >= self._last_start_at:
+                self._last_start_at = entry.at
+                self._last_start_source = entry.source
+                self._log_run_id = entry.run_id
+        self._run_entries.extend(e for e in items if e.run_id == self._log_run_id)
         self._rerender_logs()
 
     @Slot(object)
     def _on_entry_added(self, entry: unified_log.LogEntry) -> None:
         if entry.seq <= self._last_seq:
             return
+        # Qt deliveries from separate producer threads may arrive out of order.
+        if entry.seq > self._last_seq + 1:
+            for missing in unified_log.entries(after_seq=self._last_seq, limit=unified_log.MAX_ENTRIES):
+                if missing.seq >= entry.seq:
+                    break
+                self._append_entry(missing)
+        self._append_entry(entry)
+
+    def _append_entry(self, entry: unified_log.LogEntry) -> None:
         self._last_seq = entry.seq
+        evicted = self._entries[0] if len(self._entries) == self.MAX_VISIBLE_LINES else None
         self._entries.append(entry)
+        if entry.starts_run and entry.at >= self._last_start_at:
+            self._last_start_at = entry.at
+            self._last_start_source = entry.source
+            if entry.run_id != self._log_run_id:
+                self._focus_logs(entry.run_id)
+                if self._filter == _FILTER_RUN:
+                    return
+            elif entry.run_id:
+                self._run_entries.append(entry)
+        elif entry.run_id == self._log_run_id:
+            self._run_entries.append(entry)
+        if (self._filter != _FILTER_RUN and evicted and self._matches_filter(evicted)
+                and not self._matches_filter(entry)):
+            self._rerender_logs()
+            return
         if self._matches_filter(entry):
             self._append_formatted(entry)
             self._update_log_count()
             if self._auto_scroll:
                 self._scroll_to_bottom()
 
+    def _focus_logs(self, run_id: str) -> None:
+        if run_id == self._log_run_id:
+            return
+        self._log_run_id = run_id
+        self._run_entries.clear()
+        self._run_entries.extend(e for e in self._entries if e.run_id == run_id)
+        if self._filter == _FILTER_RUN:
+            self._rerender_logs()
+
+    def _visible_entries(self):
+        if self._filter == _FILTER_RUN:
+            return self._run_entries
+        return self._entries
+
     def _matches_filter(self, entry: unified_log.LogEntry) -> bool:
+        if self._filter == _FILTER_RUN:
+            return entry.run_id == self._log_run_id
         if self._filter == _FILTER_VISION:
             return entry.category == "vision"
         if self._filter == _FILTER_PLUGIN:
@@ -349,8 +431,9 @@ class OverviewPage(Page):
             QGuiApplication.clipboard().setText(text)
 
     def _clear_logs(self) -> None:
-        unified_log.clear()
+        self._last_seq = unified_log.clear()
         self._entries.clear()
+        self._run_entries.clear()
         self.log_view.clear()
         self._update_log_count()
 
@@ -399,7 +482,7 @@ class OverviewPage(Page):
         cursor.insertText(body, body_fmt)
 
     def _update_log_count(self) -> None:
-        shown = sum(1 for item in self._entries if self._matches_filter(item))
+        shown = sum(1 for item in self._visible_entries() if self._matches_filter(item))
         self.log_count.set_text(tf("{count} 条", count=shown))
 
     def _rerender_logs(self) -> None:
@@ -412,13 +495,34 @@ class OverviewPage(Page):
         self._scrolling = True
         try:
             self.log_view.clear()
-            for entry in self._entries:
+            for entry in self._visible_entries():
                 if self._matches_filter(entry):
                     self._append_formatted(entry)
             self._update_log_count()
             bar.setValue(bar.maximum() if was_auto else min(old_val, bar.maximum()))
         finally:
             self._scrolling = False
+
+    def _pause_active(self) -> None:
+        running, _ = self._run_view
+        if not running or running[0].plugin:
+            return
+        row = running[0]
+        task = clone_flow.remote_task() if row.remote else data.current_task()
+        if task is None or bool(getattr(task, "paused", False)) != row.paused:
+            self.refresh()
+            return
+        current_id = task.status.get("log_run_id", "") if row.remote else problem_report.active_log_id()
+        if current_id != row.run_id:
+            self.refresh()
+            return
+        if row.remote:
+            command = "resume" if row.paused else "pause"
+            clone_flow.log_remote_press(command, "总览")
+            clone_flow.remote_control(command)
+        elif not any(task is trigger for trigger in data.trigger_tasks()):
+            actions.toggle_pause(task)
+        self.refresh()
 
     def _stop_active(self) -> None:
         current = data.current_task()
@@ -516,12 +620,13 @@ class OverviewPage(Page):
         if local_report or (current is not None and not any(current is item for item in data.trigger_tasks())):
             from src.tasks.BaseBD2Task import task_info_snapshot
 
-            name = local_report.get("label") or getattr(current, "name", "") or "日常任务"
-            name = data.task_display_name(name)
-            info = task_info_snapshot(current) if current is not None else {}
-            stage = local_report.get("current") or info.get("当前阶段") or info.get("状态")
-            running.append(_RunRow(name, _task_page(name, current), detail=str(stage or "视觉自动化执行中"),
-                                   paused=bool(getattr(current, "paused", False))))
+            shown = current
+            if key := local_report.get("current"):
+                batch = data.task_by_name(local_report.get("label") or "")
+                shown = next((child.task for child in data.batch_children(batch) if child.key == key), None)
+            info = task_info_snapshot(shown) if shown is not None else {}
+            stage = str(info.get("当前阶段") or info.get("状态") or "")
+            running.append(_visual_row(local_report, current, stage, remote=False))
         queued.extend(self._batch_queue(local_report, False))
         local_pending = _local_pending(current)
         queued.extend(
@@ -544,11 +649,8 @@ class OverviewPage(Page):
                 queued.append(_RunRow(data.DAILY_BATCH, "daily", detail=details))
 
         if remote is not None:
-            name = data.task_display_name(remote_report.get("label") or remote.name)
-            row = _RunRow(name, _task_page(name), True, str(
-                remote_status.get("stage") or remote_report.get("current")
-                or ("等待启动" if remote_status.get("visual_pending") else "视觉自动化执行中")
-            ), remote.paused)
+            stage = remote_status.get("stage") or ("等待启动" if remote_status.get("visual_pending") else "")
+            row = _visual_row(remote_report, remote, str(stage), remote=True)
             (queued if remote_status.get("visual_pending") else running).append(row)
             queued.extend(self._batch_queue(remote_report, True))
             waiting_names = set(remote_status.get("waiting_for_login", ()))
@@ -556,7 +658,7 @@ class OverviewPage(Page):
                 _RunRow(data.task_display_name(name), _task_page(name), True,
                         "等待自动登录完成" if name in waiting_names else "")
                 for name in remote_status.get("queued", ())
-                if data.task_display_name(name) != row.title
+                if data.task_display_name(name) not in (row.title, remote.name, remote_report.get("label"))
             )
 
         remote_plugins = clone_flow.remote_sidecar_status() or {}
@@ -596,10 +698,11 @@ class OverviewPage(Page):
             ):
                 status = _plugin_status(snapshot)
                 if busy or _plugin_running(snapshot):
-                    detail = status.get("message") or "扩展插件正在运行"
+                    detail = status.get("message") or status.get("reason") or "扩展插件正在运行"
                     running.append(_RunRow(
                         title, _plugin_page(key), is_remote, str(detail),
                         paused=status.get("state") == "paused", plugin=True,
+                        run_id=snapshot.get("log_run_id", ""),
                     ))
                 if key == "practice":
                     queued.extend(self._practice_queue(snapshot, is_remote))
@@ -610,9 +713,25 @@ class OverviewPage(Page):
             or any(row.remote and row.plugin for row in queued)
         ))
         self._refresh_run_cards(running, queued)
+        # An active snapshot takes precedence over a late relay from another feature.
+        focus = running[0].run_id if running else ""
+        if running and not focus:
+            source = running[0].title + (" (分身)" if running[0].remote else "")
+            if source != self._last_start_source:
+                focus = "pending"
+        if not running and queued and (job or pending_feature or local_pending or remote):
+            focus = "pending"
+        if focus:
+            self._focus_logs(focus)
+        elif self._log_run_id == "pending" and not (running or queued):
+            self._focus_logs("")
 
     def _refresh_scheduler(self, running, queued, *, stop_enabled: bool) -> None:
         self.stop_button.setEnabled(stop_enabled)
+        self.pause_button.setVisible(bool(running and not running[0].plugin))
+        if running and not running[0].plugin:
+            self.pause_button.set_label("继续" if running[0].paused else "暂停")
+            self.pause_button.set_icon_name("play" if running[0].paused else "pause")
         if running:
             row = running[0]
             state = "已暂停" if row.paused else "桌面分身运行中" if row.remote else "运行中"

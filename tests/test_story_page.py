@@ -38,6 +38,10 @@ class StoryPageTest(unittest.TestCase):
                 mock.patch.object(story_page.data, "current_task", return_value=task), \
                 mock.patch("src.tasks.BaseBD2Task.task_info_snapshot", return_value={"状态": "主线引导"}):
             page.refresh()
+            self.assertTrue(page.resume.isVisibleTo(page))
+            self.assertIn("暂停", page.resume.text())
+            page.resume.click()
+            task.pause.assert_called_once()
         self.assertEqual([card.is_on() for card in page.features], [False, False, True, False])
         self.assertEqual(page.switch.property("kind"), "danger")
         self.assertIn("停止", page.switch.text())

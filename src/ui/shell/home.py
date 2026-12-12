@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import logging
 import math
 import time
-from collections import deque
 from collections.abc import Callable
 
 from PySide6.QtCore import (
@@ -21,29 +19,23 @@ from PySide6.QtCore import (
     QVariantAnimation,
 )
 from PySide6.QtGui import (
-    QFont,
-    QFontMetricsF,
     QPainter,
     QPen,
     QPixmap,
-    QTextBlockFormat,
-    QTextCharFormat,
-    QTextCursor,
-    QTextOption,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
     QDialog,
+    QFrame,
+    QScrollArea,
     QSizePolicy,
     QSplitter,
     QSplitterHandle,
-    QTextEdit,
     QWidget,
 )
 
 from src.tasks import problem_report, run_report
 from src.tasks.DailyBatchTask import MAP_CHILD_KEY, STEAL_CHILD_KEY
-from src.tasks.BaseBD2Task import task_info_snapshot
 from src.tasks.map_trade import account_check
 from src.ui.shell import (
     accounts_ui,
@@ -61,12 +53,11 @@ from src.ui.shell import (
 )
 from src.ui.shell.page import PAGE_MARGINS, Page
 from src.ui.shell.problem_page import ProblemCard
-from src.utils import accounts, sidecar_client
 from src.ui.shell.safe import guarded
 from src.ui.shell.trade_line import TradeLine
 from src.ui.shell.widgets import (
-    Alert,
     SHADOW_MARGINS,
+    Alert,
     Bar,
     Button,
     Card,
@@ -93,6 +84,7 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
+from src.utils import accounts, sidecar_client
 
 ENDED_TEXT = {
     run_report.ENDED_DONE: "全部完成",
@@ -521,13 +513,13 @@ class PictureDialog(QDialog):
 
 
 class _RunSplitterHandle(QSplitterHandle):
-    """Subtle draggable divider between live logs and task list; highlights on hover."""
+    """Subtle draggable divider between the task board and task list; highlights on hover."""
 
     def __init__(self, orientation: Qt.Orientation, parent: RunSplitter):
         super().__init__(orientation, parent)
         self.setMouseTracking(True)
         self.setCursor(Qt.SplitHCursor)
-        self.setToolTip(t("拖动调整日志与任务列表宽度，双击恢复默认宽度"))
+        self.setToolTip(t("拖动调整看板与任务列表宽度，双击恢复默认宽度"))
         self._dragging = False
         self._hover = motion.HoverFade(self, self.update)
 
@@ -568,9 +560,9 @@ class _RunSplitterHandle(QSplitterHandle):
 
 
 class RunSplitter(QSplitter):
-    """Horizontal splitter for live logs (left) and task timeline (right)."""
+    """Horizontal splitter for the task board (left) and task timeline (right)."""
 
-    MIN_LOG_WIDTH = 340
+    MIN_BOARD_WIDTH = 340
     MIN_TIMELINE_WIDTH = Timeline.MIN_WIDTH
     HANDLE_WIDTH = 12
 
@@ -593,7 +585,7 @@ class RunSplitter(QSplitter):
         self.setOpaqueResize(True)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
-        live_card.setMinimumWidth(self.MIN_LOG_WIDTH)
+        live_card.setMinimumWidth(self.MIN_BOARD_WIDTH)
         self.addWidget(live_card)
 
         self.timeline_pane = QWidget(self)
@@ -617,7 +609,7 @@ class RunSplitter(QSplitter):
             self._on_customized_changed(theme.run_timeline_width() is not None)
 
     def _clamp_right_width(self, desired: int, available: int) -> int:
-        max_right = max(self.MIN_TIMELINE_WIDTH, available - self.MIN_LOG_WIDTH)
+        max_right = max(self.MIN_TIMELINE_WIDTH, available - self.MIN_BOARD_WIDTH)
         return max(self.MIN_TIMELINE_WIDTH, min(int(desired), max_right))
 
     def apply_preferred_widths(self) -> None:
@@ -674,176 +666,6 @@ class RunSplitter(QSplitter):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self.apply_preferred_widths()
-
-
-class RunLogPanel(QWidget):
-    """Scrollable multi-line live log panel (Alas-style) with auto-scroll toggle."""
-
-    MAX_LINES = 500
-
-    def __init__(self, parent=None, on_reset_width: Callable[[], None] | None = None):
-        super().__init__(parent)
-        self._auto_scroll = True
-        self._scrolling = False
-        self._entries: deque[tuple[str, int, str]] = deque(maxlen=self.MAX_LINES)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-
-        layout = vbox(self, (0, 0, 0, 0), 8)
-        head = hbox(None, (2, 0, 2, 0), 8)
-        head.addWidget(Text("实时日志", "sub"), 0, Qt.AlignVCenter)
-        self.count_label = Text("0 条", "muted")
-        head.addWidget(self.count_label, 0, Qt.AlignVCenter)
-        head.addStretch(1)
-        self.reset_width_button = Button(
-            "恢复默认宽度", "flat", size="sm", parent=self, on_click=on_reset_width
-        )
-        self.reset_width_button.setToolTip(t("恢复日志与任务列表默认宽度（也可双击中间分割线）"))
-        if on_reset_width is None:
-            self.reset_width_button.hide()
-        self.reset_width_button.setEnabled(False)
-        self.auto_button = Button(
-            "自动滚动 开", "ghost", size="sm", on_click=self.toggle_auto_scroll
-        )
-        self.clear_button = Button("清空", "flat", size="sm", on_click=self.clear)
-        head.addWidget(self.reset_width_button, 0, Qt.AlignVCenter)
-        head.addWidget(self.auto_button, 0, Qt.AlignVCenter)
-        head.addWidget(self.clear_button, 0, Qt.AlignVCenter)
-        layout.addLayout(head)
-
-        self.view = QTextEdit(self)
-        self.view.setObjectName("runLogView")
-        self.view.setReadOnly(True)
-        self.view.setAcceptRichText(False)
-        self.view.document().setMaximumBlockCount(self.MAX_LINES)
-        self.view.setLineWrapMode(QTextEdit.WidgetWidth)
-        self.view.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
-        self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.view.setMinimumHeight(200)
-        self.view.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.view.setPlaceholderText(t("等待运行日志…"))
-        font = QFont()
-        font.setFamilies(
-            ["Cascadia Mono", "Consolas", "LXGW WenKai Screen", "LXGW WenKai", "Microsoft YaHei UI"]
-        )
-        font.setPixelSize(theme.font_px(12))
-        self.view.setFont(font)
-        self.view.verticalScrollBar().valueChanged.connect(self._on_scroll_changed)
-        layout.addWidget(self.view, 1)
-        theme.on_theme_changed(self, self._rerender)
-
-    def set_reset_width_enabled(self, customized: bool) -> None:
-        self.reset_width_button.setEnabled(bool(customized))
-
-    @property
-    def auto_scroll(self) -> bool:
-        return self._auto_scroll
-
-    def toggle_auto_scroll(self) -> None:
-        self.set_auto_scroll(not self._auto_scroll)
-
-    def set_auto_scroll(self, on: bool) -> None:
-        on = bool(on)
-        self._auto_scroll = on
-        self.auto_button.set_label("自动滚动 开" if on else "自动滚动 关")
-        self.auto_button.set_kind("ghost" if on else "secondary")
-        if on:
-            self._scroll_to_bottom()
-
-    def clear(self) -> None:
-        self._entries.clear()
-        self.view.clear()
-        self._update_count()
-
-    def append_entry(self, stamp: str, level: int, text: str) -> None:
-        text = str(text or "").strip()
-        if not text:
-            return
-        self._entries.append((stamp, int(level), text))
-        self._append_formatted(stamp, int(level), text)
-        self._update_count()
-        if self._auto_scroll:
-            self._scroll_to_bottom()
-
-    def _update_count(self) -> None:
-        self.count_label.set_text(tf("{n} 条", n=len(self._entries)))
-
-    def _scroll_to_bottom(self) -> None:
-        bar = self.view.verticalScrollBar()
-        self._scrolling = True
-        try:
-            bar.setValue(bar.maximum())
-        finally:
-            self._scrolling = False
-
-    def _on_scroll_changed(self, value: int) -> None:
-        if self._scrolling:
-            return
-        bar = self.view.verticalScrollBar()
-        maximum = bar.maximum()
-        if maximum <= 0:
-            return
-        at_bottom = value >= maximum - 2
-        if self._auto_scroll and value < maximum - 4:
-            self.set_auto_scroll(False)
-        elif not self._auto_scroll and at_bottom:
-            self.set_auto_scroll(True)
-
-    @staticmethod
-    def _level_meta(level: int) -> tuple[str, str, str]:
-        if level >= logging.ERROR:
-            return "ERR ", "bad", "bad"
-        if level >= logging.WARNING:
-            return "WARN", "warn", "warn"
-        return "INFO", "run", "ink"
-
-    def _content_indent(self) -> float:
-        """Pixel width of the fixed level + timestamp + separator prefix."""
-        return float(QFontMetricsF(self.view.font()).horizontalAdvance("WARN  00:00:00 │ "))
-
-    def _append_formatted(self, stamp: str, level: int, text: str) -> None:
-        cursor = self.view.textCursor()
-        cursor.movePosition(QTextCursor.End)
-        indent = self._content_indent()
-        block_fmt = QTextBlockFormat()
-        block_fmt.setLeftMargin(indent)
-        block_fmt.setTextIndent(-indent)
-        block_fmt.setBottomMargin(2)
-        if self.view.document().isEmpty():
-            cursor.setBlockFormat(block_fmt)
-        else:
-            cursor.insertBlock(block_fmt)
-
-        tag, tag_token, body_token = self._level_meta(level)
-
-        tag_fmt = QTextCharFormat()
-        tag_fmt.setForeground(theme.color(tag_token))
-        cursor.insertText(f"{tag}  ", tag_fmt)
-
-        meta_fmt = QTextCharFormat()
-        meta_fmt.setForeground(theme.color("ink3"))
-        cursor.insertText(f"{stamp} │ ", meta_fmt)
-
-        body_fmt = QTextCharFormat()
-        body_fmt.setForeground(theme.color(body_token))
-        body = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\u2028")
-        cursor.insertText(body, body_fmt)
-
-    def _rerender(self) -> None:
-        font = self.view.font()
-        font.setPixelSize(theme.font_px(12))
-        self.view.setFont(font)
-        bar = self.view.verticalScrollBar()
-        old_val = bar.value()
-        was_auto = self._auto_scroll
-        self._scrolling = True
-        try:
-            self.view.clear()
-            for stamp, level, text in self._entries:
-                self._append_formatted(stamp, level, text)
-            bar.setValue(bar.maximum() if was_auto else min(old_val, bar.maximum()))
-        finally:
-            self._scrolling = False
 
 
 # How long a 「调整」 result stays before the live window size shows again.
@@ -1075,11 +897,6 @@ class HomePage(Page):
         self._summary: dict | None = None
         self._watching_label: str | None = None
         self._watching_started: float | None = None
-        self._logs: deque = deque(maxlen=RunLogPanel.MAX_LINES)
-        self._last_log = ""
-        self._log_seq = 0
-        self._log_run_key: tuple | None = None
-
         # GitHub issue #4: which game account the records and ticks belong to.
         self.account_chip = self.add_action(accounts_ui.AccountChip(self._account_switched))
         self._asking_account = False
@@ -1112,7 +929,7 @@ class HomePage(Page):
         theme.on_theme_changed(self, lambda: self._sync_body_margins(self._mode))
 
     def _sync_body_margins(self, mode: str) -> None:
-        """Align the running log card's visible bottom edge with the sidebar panel."""
+        """Align the running task board's visible bottom edge with the sidebar panel."""
         left, top, right, bottom = PAGE_MARGINS
         if mode == "run":
             bottom = max(0, int(theme.shape("side_inset")) - SHADOW_MARGINS[3])
@@ -1198,17 +1015,25 @@ class HomePage(Page):
             grid.addWidget(card)
         layout.addWidget(stats)
 
+        # Reuse the home board while a task is running. Only the overview owns a log.
+        self.board_index = layout.count()
+        self.board = QWidget()
+        layout.addWidget(self.board)
+        board = vbox(self.board, (0, 0, 0, 0), 16)
         head = hbox(None, (0, 6, 0, 0), 14)
         head.addWidget(Text("今日任务", "h2"))
         self.map_order = Text("", "muted")
         head.addWidget(self.map_order)
         head.addStretch(1)
+        self.legend = QWidget()
+        legend = hbox(self.legend, (0, 0, 0, 0), 14)
+        head.addWidget(self.legend)
         for state, label in (("done", "已完成"), ("wait", "未完成"), ("off", "不在一键日常里")):
-            head.addWidget(StateIcon(state, 13))
-            head.addWidget(Text(label, "muted"))
-        layout.addLayout(head)
+            legend.addWidget(StateIcon(state, 13))
+            legend.addWidget(Text(label, "muted"))
+        board.addLayout(head)
         self.tiles_box, self.tiles = grid_container(148, 10, None, 112)
-        layout.addWidget(self.tiles_box)
+        board.addWidget(self.tiles_box)
         # Leo 2026-10-09: the 周常 in a row of their own; 一键日常 still runs them.
         self.week_head = QWidget()
         week_head = hbox(self.week_head, (0, 6, 0, 0), 14)
@@ -1216,9 +1041,10 @@ class HomePage(Page):
         self.week_note = Text("", "muted")
         week_head.addWidget(self.week_note)
         week_head.addStretch(1)
-        layout.addWidget(self.week_head)
+        board.addWidget(self.week_head)
         self.week_box, self.week_tiles = grid_container(148, 10, None, 112)
-        layout.addWidget(self.week_box)
+        board.addWidget(self.week_box)
+        board.addStretch(1)
 
         # Quick-launch section for enabled extension plugins & standalone tools
         self.tools_head = QWidget()
@@ -1390,6 +1216,11 @@ class HomePage(Page):
         else:
             self.map_card.set("-", "", 0, "暂无跑图记录")
 
+        self._refresh_board(children, busy)
+
+    def _refresh_board(self, children, busy: bool) -> None:
+        self.legend.setVisible(self._mode != "run")
+        self.week_note.setVisible(self._mode != "run")
         keys = [child.key for child in children]
         if keys != self._tile_keys:
             for tile in self._tiles.values():
@@ -1423,6 +1254,7 @@ class HomePage(Page):
             if tile.order is not None:
                 tile.order.set_first(map_first, animate=False)
                 tile.order.setEnabled(not busy)
+            tile.include.setEnabled(not busy)
             tile.set_included(child.included)
             if data.child_done(child):
                 record = data.child_record(child) or {}
@@ -1623,7 +1455,7 @@ class HomePage(Page):
 
     def _build_running(self) -> None:
         self.running.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        # Keep the log card within the running page at the shell's minimum height.
+        # Keep the task board within the running page at the shell's minimum height.
         layout = vbox(self.running, (0, 0, 0, 0), 8)
         progress = Card()
         column = vbox(progress, (18, 16, 18, 14), 10)
@@ -1654,14 +1486,26 @@ class HomePage(Page):
         now.addWidget(self.now_clock)
         live_layout.addLayout(now)
         live_layout.addWidget(Separator())
-        self.log_panel = RunLogPanel(on_reset_width=self._reset_run_split)
-        live_layout.addWidget(self.log_panel, 1)
+        self.board_scroll = QScrollArea()
+        self.board_scroll.setFrameShape(QFrame.NoFrame)
+        self.board_scroll.setWidgetResizable(True)
+        self.board_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.board_scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        live_layout.addWidget(self.board_scroll, 1)
+        footer = hbox(None, (0, 0, 0, 0), 8)
+        self.reset_width_button = Button("恢复默认宽度", "flat", size="sm", on_click=self._reset_run_split)
+        self.reset_width_button.setEnabled(False)
+        footer.addWidget(self.reset_width_button)
+        footer.addStretch(1)
+        footer.addWidget(Button("查看总览日志", "ghost", "scroll-text", size="sm",
+                                on_click=lambda: self._navigate("overview")))
+        live_layout.addLayout(footer)
         self.live_card = live
         self.run_timeline = Timeline()
         self.run_splitter = RunSplitter(
             live,
             self.run_timeline,
-            on_customized_changed=self.log_panel.set_reset_width_enabled,
+            on_customized_changed=self.reset_width_button.setEnabled,
             parent=self.running,
         )
         layout.addWidget(self.run_splitter, 1)
@@ -1718,7 +1562,7 @@ class HomePage(Page):
             icon, kind = data.task_look(task)
         runner = data.current_task()
         if getattr(task, "remote", False):
-            # Stage and log lines come from the tool in the clone.
+            # Stage details come from the tool in the clone.
             runner = child_task = task
         paused = bool(getattr(runner, "paused", False))
         stopping = self.stopping()
@@ -1740,7 +1584,8 @@ class HomePage(Page):
         self.now_name.set_text(name or "正在准备")
         self.now_clock.set_text(fmt_clock(now - started) if started else "")
         self.now_stage.set_text(self._stage_text(child_task))
-        self._update_logs(child_task, report=report, started=started)
+        batch = data.task_by_name(data.DAILY_BATCH)
+        self._refresh_board(data.batch_cards(batch), busy=True)
 
     @staticmethod
     def _child_task(label: str | None, key: str | None):
@@ -1756,51 +1601,6 @@ class HomePage(Page):
         from src.ui.shell import game_status
 
         return game_status.stage_text(task)
-
-    def _update_logs(self, task, report: dict | None = None, started: float | None = None) -> None:
-        run_started = (report or {}).get("started") or started
-        run_label = (report or {}).get("label") or str(getattr(task, "name", "") or "")
-        run_key = (run_label, round(float(run_started), 1) if run_started else 0)
-        if run_label and run_key != self._log_run_key:
-            self._log_run_key = run_key
-            self._log_seq = 0
-            self._last_log = ""
-            self._logs.clear()
-            self.log_panel.clear()
-
-        added = False
-        if getattr(task, "remote", False):
-            for entry in getattr(task, "remote_logs", None) or ():
-                if len(entry) < 4:
-                    continue
-                seq, at, level, text = entry[:4]
-                if run_started and at < float(run_started) - 1.0:
-                    continue
-                if seq <= self._log_seq:
-                    continue
-                self._log_seq = seq
-                stamp = time.strftime("%H:%M:%S", time.localtime(float(at)))
-                self._logs.append((stamp, text))
-                self.log_panel.append_entry(stamp, int(level), str(text))
-                added = True
-        else:
-            since = float(run_started) - 1.0 if run_started else None
-            for seq, at, level, text in problem_report.recent_log_entries(
-                after_seq=self._log_seq, since=since, limit=RunLogPanel.MAX_LINES
-            ):
-                self._log_seq = seq
-                stamp = time.strftime("%H:%M:%S", time.localtime(float(at)))
-                self._logs.append((stamp, text))
-                self.log_panel.append_entry(stamp, level, text)
-                added = True
-
-        if not added and task is not None:
-            text = str(task_info_snapshot(task).get("Log") or "").strip()
-            if text and text != self._last_log:
-                self._last_log = text
-                stamp = time.strftime("%H:%M:%S")
-                self._logs.append((stamp, text))
-                self.log_panel.append_entry(stamp, logging.INFO, text)
 
     @staticmethod
     def _remaining_estimate(rows: list[dict], now: float) -> float | None:
@@ -2089,6 +1889,8 @@ class HomePage(Page):
     def refresh(self) -> None:
         report = run_report.active()
         task = data.current_task()
+        if any(task is trigger for trigger in data.trigger_tasks()):
+            task = None
         if report is None and task is None:
             # Leo (2026-10-03 13:17): a run on the 桌面分身 is watched and
             # operated here, as if it ran in this tool.
@@ -2128,8 +1930,11 @@ class HomePage(Page):
             self.home_button.setVisible(mode == "summary")
             self.resume_summary_button.setVisible(False)
             if mode == "run":
-                self._logs.clear()
-                self._last_log = ""
+                self.board_scroll.setWidget(self.board)
+            elif self.board_scroll.widget() is self.board:
+                self.board_scroll.takeWidget()
+                self.idle.layout().insertWidget(self.board_index, self.board)
+                self.board.show()
         self.account_chip.refresh()
         self.account_chip.set_switchable(mode != "run" and not clone_flow.busy_in_clone())
         if mode == "idle":

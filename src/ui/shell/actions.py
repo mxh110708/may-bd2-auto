@@ -321,10 +321,14 @@ def _ask_to_open_game(window) -> bool:
 def toggle_pause(task) -> None:
     if task is None:
         return
+    from src.tasks import problem_report
+
     if task.paused:
         task.unpause()
+        problem_report.log_control(task, "继续执行")
     else:
         task.pause()
+        problem_report.log_control(task, "已暂停")
 
 
 def stop(task) -> None:
@@ -337,6 +341,9 @@ def stop(task) -> None:
         return
     if task is None:
         return
+    from src.tasks import problem_report
+
+    problem_report.log_control(task, "正在停止")
     task.disable()
     task.unpause()
 

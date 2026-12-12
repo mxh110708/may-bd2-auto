@@ -675,7 +675,7 @@ class SettingsPage(Page):
         custom = theme.run_timeline_width()
         if custom is None:
             self.run_split_row.set_sub(
-                "当前为默认宽度分配；运行任务时可拖动日志与任务列表中间的分割线自由调整"
+                "当前使用默认宽度。运行时可拖动看板与任务列表之间的分割线调整宽度"
             )
             self.reset_split_button.setEnabled(False)
         else:

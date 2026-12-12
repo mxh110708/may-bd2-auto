@@ -520,7 +520,7 @@ class SidecarClientTest(unittest.TestCase):
                         self.assertEqual(game_size.pending_drift_restore(hwnd), target)
                     else:
                         resize.assert_called_once_with(mock.ANY, target, hwnd=hwnd, executor=None)
-                        emit.assert_any_call("已将游戏窗口恢复为 1920×1080。", source="自动钓鱼", category="plugin", at=mock.ANY)
+                        emit.assert_any_call("已将游戏窗口恢复为 1920×1080。", source="自动钓鱼", category="plugin", at=mock.ANY, run_id=mock.ANY)
                         self.assertIsNone(game_size.pending_drift_restore(hwnd))
                 client.shutdown()
 

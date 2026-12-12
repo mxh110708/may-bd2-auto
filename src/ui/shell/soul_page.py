@@ -25,6 +25,7 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
+from src.utils.plugin_progress import soul_location
 from src.utils.sidecar_client import (
     SOLVER_CANDIDATE_OPTIONS,
     SidecarClient,
@@ -92,7 +93,7 @@ class SoulPage(Page):
         self.body.addStretch(1)
 
         bridge = self._bridge = _Bridge(self)
-        bridge.status_received.connect(self._render_status, Qt.QueuedConnection)
+        bridge.status_received.connect(self._on_local_status, Qt.QueuedConnection)
         bridge.exited.connect(self._on_exit, Qt.QueuedConnection)
         bridge.operation_finished.connect(self._operation_finished, Qt.QueuedConnection)
         unsubscribe = self.client.subscribe(
@@ -104,7 +105,7 @@ class SoulPage(Page):
         self._clone_timer = QTimer(self)
         self._clone_timer.setInterval(1200)
         self._clone_timer.timeout.connect(self._poll_remote_clone)
-        self._render_status(self.client.snapshot())
+        self._on_local_status(self.client.snapshot())
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -132,7 +133,7 @@ class SoulPage(Page):
                 return
         if self._remote_active:
             self._remote_active = False
-            self._render_status(self.client.snapshot())
+            self._on_local_status(self.client.snapshot())
 
     def _build_controls(self) -> None:
         card = Card(self.view)
@@ -255,8 +256,16 @@ class SoulPage(Page):
             self._navigate("overview")
 
     @Slot(dict)
+    def _on_local_status(self, event: dict) -> None:
+        if not self._remote_active:
+            self._render_status(event)
+
     def _render_status(self, event: dict) -> None:
-        status = event["status"]
+        if event.get("type") not in ("soul.status", "soul.state", "ready"):
+            return
+        status = event.get("status")
+        if not isinstance(status, dict):
+            return
         self._state = status.get("state", "ready")
         self._running = event.get("running", False)
         player = status.get("player", "")
@@ -268,13 +277,7 @@ class SoulPage(Page):
         self.summary.setVisible(bool(summary))
 
         dungeon = status.get("dungeon")
-        wave = status.get("wave")
-        total = status.get("waveCount")
-        location = tf("关卡 {dungeon}", dungeon=dungeon) if dungeon else "-"
-        if dungeon and wave and total:
-            location = tf(
-                "关卡 {dungeon} · {wave}/{total} 波", dungeon=dungeon, wave=wave, total=total
-            )
+        location = soul_location(status) or "-"
         rate = status.get("simulatedWinRate")
         phase = status.get("decisionPhase", "")
         evaluated = status.get("evaluatedPlans", 0)
@@ -421,7 +424,7 @@ class SoulPage(Page):
     def _operation_finished(self, name: str, error: str) -> None:
         self._pending = ""
         self._worker = None
-        self._render_status(self.client.snapshot())
+        self._on_local_status(self.client.snapshot())
         if name == "settings":
             feedback = tf("保存设置失败：{error}", error=t(error)) if error else "设置已保存"
             self.settings_feedback.set_text(feedback)
@@ -437,4 +440,4 @@ class SoulPage(Page):
 
     @Slot(int)
     def _on_exit(self, code: int) -> None:
-        self._render_status(self.client.snapshot())
+        self._on_local_status(self.client.snapshot())

@@ -745,10 +745,11 @@ class MainStoryTask(_ClaimTaskBase):
 
     def _call_stalled(self, kind: Kind, waited: str) -> None:
         """Nothing moved on for long: call, press on (a change goes on by itself)."""
-        self.info_set("状态", f"已 {waited} 无进展，请确认画面")
+        self.info_set("状态", f"已 {waited}没有进展，请确认画面")
         where = "请在桌面分身窗口中查看" if self._in_clone() else "请切换至游戏窗口查看"
         self._call_player(
-            f"{LABEL}：画面停留在「{kind.value}」已 {waited} 无进展，{where}；画面变化后将自动继续。"
+            f"{LABEL}：画面停留在「{kind.value}」，已 {waited}没有进展。"
+            f"{where}，画面变化后将自动继续。"
         )
 
     def _in_clone(self) -> bool:

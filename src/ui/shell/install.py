@@ -342,7 +342,7 @@ class Shell(QObject):
     # ------------------------------------------------------------ navigation
 
     def navigate(self, key: str) -> None:
-        if key == "task:跑商":
+        if key in ("task:跑商", "task:每日跑商", "task:循环砍价"):
             self.navigate("trade")
             return
         if key == "task:每周跑图":
@@ -407,7 +407,7 @@ class Shell(QObject):
 
     def open_task(self, page_key: str, task_key: str) -> None:
         if page_key == "daily":
-            if task_key == "跑商":
+            if task_key in ("跑商", "每日跑商", "循环砍价"):
                 self.navigate("trade")
                 return
             if task_key == "每周跑图":
@@ -446,14 +446,19 @@ class Shell(QObject):
             # capture and interaction lists, developer tools) when the game
             # window was minimized or the game did not start.  Leo 2026-10-10
             # saw it pop up: 「这画面应该要移除掉」.  Its message still shows
-            # as a bar over the window; the page goes to 首页.
-            logger.info(f"ok opened an old page ({type(current).__name__}), back to 首页")
-            QTimer.singleShot(0, lambda: self.navigate("home"))
+            # as a bar over the window. Keep the run on the overview.
+            logger.info(f"ok opened an old page ({type(current).__name__})")
+
+            def return_to_overview():
+                if self.window.stackedWidget.currentWidget() is current:
+                    self.navigate("overview")
+
+            QTimer.singleShot(0, return_to_overview)
 
     # ------------------------------------------------------------ start / pause
 
     def _take_over_start_switch(self) -> None:
-        """ok jumps to its old task list on start; jump to 首页 instead."""
+        """ok jumps to its old task list on start; keep the unified overview visible."""
         from ok.core.events import communicate
 
         communicate.executor_paused.disconnect(self.window.executor_paused)
@@ -464,7 +469,7 @@ class Shell(QObject):
         if not paused and window.stackedWidget.currentWidget() is getattr(
             window, "start_tab", None
         ):
-            self.navigate("home")
+            self.navigate("overview")
         window.show_notification(
             window.tr("Start Success.") if not paused else window.tr("Pause Success."), tray=False
         )
