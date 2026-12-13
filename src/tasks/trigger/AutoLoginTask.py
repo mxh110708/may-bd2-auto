@@ -1,16 +1,15 @@
 import re
 from datetime import datetime
-from pathlib import Path
 from time import monotonic
 from time import time as wall_time
 
 import cv2
-import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
-from src.tasks.BaseBD2Task import BaseBD2Task
+from src.tasks.BaseBD2Task import TEMPLATE_DIR, BaseBD2Task
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
+from src.tasks.template_matching import DailyTemplateMixin
 from src.utils import (
     click_jitter,
     game_no_picture,
@@ -48,8 +47,6 @@ from src.utils.wait_limits import HeldFor
 
 REFERENCE_WIDTH = FHD_1080.width
 REFERENCE_HEIGHT = FHD_1080.height
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
 # Clear clicks without reaching home before checking whether the game is already in.
 CLEAR_CLICKS_BEFORE_RECOVERY = 5
 PRELOGIN_STATES = frozenset(
@@ -131,7 +128,7 @@ DOWNLOAD_PROGRESS_PATTERN = re.compile(
 )
 
 
-class AutoLoginTask(BaseBD2Task):
+class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
     # Polled by the executor every second; keeps no 问题摘要 record.
     runs_by_itself = True
 
@@ -223,8 +220,7 @@ class AutoLoginTask(BaseBD2Task):
         for key in self.default_config:
             if key.endswith("百分比"):
                 self.config_type[key] = {"hidden": True}
-        self._templates: dict[str, np.ndarray] = {}
-        self._template_masks: dict[str, np.ndarray | None] = {}
+        self._init_vision_state()
         self._state = "waiting"
         self._home_bright_since: float | None = None
         self._login_clicked_at: float | None = None
@@ -244,9 +240,6 @@ class AutoLoginTask(BaseBD2Task):
         self._wake_failed_warned = False
         self._finished = False
         self._game_gone_since: float | None = None
-        self._missing_template_names: set[str] = set()
-        self._match_error_names: set[str] = set()
-        self._match_pause_until = 0.0
         self._terms_hits = 0
         self._terms_warned = False
         self._maintenance_hits = 0
@@ -1516,67 +1509,8 @@ class AutoLoginTask(BaseBD2Task):
             cache=self._templates,
         )
 
-    @staticmethod
-    def _empty_match() -> MatchResult:
-        return MatchResult(-1.0, (0, 0), (0, 0))
-
-    def _match_best(
-        self,
-        frame,
-        specs: tuple[TemplateSpec, ...],
-    ) -> tuple[MatchResult, TemplateSpec]:
-        best = self._empty_match()
-        best_spec = specs[0]
-        for spec in specs:
-            result = self._match(frame, spec)
-            if result.score > best.score:
-                best = result
-                best_spec = spec
-        return best, best_spec
-
     def _match_home_button(self, frame) -> tuple[MatchResult, TemplateSpec]:
         return self._match_best(frame, HOME_BUTTON_TEMPLATES)
-
-    def _match(self, frame, spec: TemplateSpec) -> MatchResult:
-        empty = self._empty_match()
-        if monotonic() < self._match_pause_until:
-            return empty
-
-        try:
-            return task_vision.match_template(
-                frame,
-                spec,
-                self.config,
-                TEMPLATE_DIR,
-                cache=self._templates,
-                min_size=8,
-                loader=lambda _template_dir, spec: (
-                    self._load_template(spec),
-                    self._load_template_mask(spec),
-                ),
-            )
-        except RuntimeError as exc:
-            if spec.name not in self._missing_template_names:
-                self._missing_template_names.add(spec.name)
-                self.log_warning(str(exc), notify=True)
-            return empty
-        except (cv2.error, MemoryError) as exc:
-            self._match_pause_until = monotonic() + 2.0
-            message = f"图像匹配内存不足，暂停识别2秒：{spec.name}"
-            self.info_set("匹配错误", message)
-            if spec.name not in self._match_error_names:
-                self._match_error_names.add(spec.name)
-                self.log_warning(f"{message}；{exc}", notify=True)
-            return empty
-
-    def _load_template(self, spec: TemplateSpec) -> np.ndarray:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)[0]
-
-    def _load_template_mask(self, spec: TemplateSpec) -> np.ndarray | None:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)[1]
-
-    def _passes(self, result: MatchResult, spec: TemplateSpec) -> bool:
-        return task_vision.passes_match(result, spec, self.config)
 
     def _passes_strict(self, result: MatchResult, spec: TemplateSpec) -> bool:
         if not self._passes(result, spec):

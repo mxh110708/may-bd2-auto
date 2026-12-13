@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from time import monotonic
 
-import cv2
-import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
-from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.map_trade.vision import Vision
-from src.utils import ocr_size, task_vision
+from src.tasks.template_matching import DailyTemplateMixin
+from src.utils import ocr_size
 from src.utils.calibration import FHD_1080
 from src.utils.home_confirmation import (
     HOME_DIMMED_P95_THRESHOLD_DEFAULT,
@@ -27,6 +24,7 @@ from src.utils.image_utils import to_gray
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.press_next import Next, press_next
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.vision_models import TemplateSpec
 from src.utils.wait_limits import (
     LOADING_MAX_SECONDS,
     STUCK_SECONDS,
@@ -38,10 +36,6 @@ from src.utils.wait_limits import (
 REFERENCE_WIDTH = FHD_1080.width
 
 REFERENCE_HEIGHT = FHD_1080.height
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-
-TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
 
 # The top-left back arrow itself (recovery presses the same spot): the last
 # remedy when the usual back point and Esc both left a page up.
@@ -68,14 +62,7 @@ def loading_gone_seconds(config) -> float:
     return max(seconds, LOADING_MAX_SECONDS)
 
 
-class TaskVisionMixin:
-    def _init_vision_state(self) -> None:
-        self._templates: dict[str, np.ndarray] = {}
-        self._template_masks: dict[str, np.ndarray | None] = {}
-        self._missing_template_names: set[str] = set()
-        self._match_error_names: set[str] = set()
-        self._match_pause_until = 0.0
-
+class TaskVisionMixin(DailyTemplateMixin):
     def _quick_vision(self) -> Vision:
         vision = getattr(self, "_quick_hunt_vision", None)
         if vision is None:
@@ -461,65 +448,6 @@ class TaskVisionMixin:
             f"ocr={last_gacha_text or '-'}。"
         )
         return False
-
-    @staticmethod
-    def _empty_match() -> MatchResult:
-        return MatchResult(-1.0, (0, 0), (0, 0))
-
-    def _match_best(
-        self,
-        frame,
-        specs: tuple[TemplateSpec, ...],
-    ) -> tuple[MatchResult, TemplateSpec]:
-        best = self._empty_match()
-        best_spec = specs[0]
-        for spec in specs:
-            result = self._match(frame, spec)
-            if result.score > best.score:
-                best = result
-                best_spec = spec
-        return best, best_spec
-
-    def _match(self, frame, spec: TemplateSpec) -> MatchResult:
-        empty = MatchResult(-1.0, (0, 0), (0, 0))
-        if monotonic() < self._match_pause_until:
-            return empty
-
-        try:
-            return task_vision.match_template(
-                frame,
-                spec,
-                self.config,
-                TEMPLATE_DIR,
-                cache=self._templates,
-                min_size=8,
-                loader=lambda _template_dir, spec: (
-                    self._load_template(spec),
-                    self._load_template_mask(spec),
-                ),
-            )
-        except RuntimeError as exc:
-            if spec.name not in self._missing_template_names:
-                self._missing_template_names.add(spec.name)
-                self.log_warning(str(exc), notify=True)
-            return empty
-        except (cv2.error, MemoryError) as exc:
-            self._match_pause_until = monotonic() + 2.0
-            message = f"图像匹配内存不足，暂停识别2秒：{spec.name}"
-            self.info_set("匹配错误", message)
-            if spec.name not in self._match_error_names:
-                self._match_error_names.add(spec.name)
-                self.log_warning(f"{message}；{exc}", notify=True)
-            return empty
-
-    def _load_template(self, spec: TemplateSpec) -> np.ndarray:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)[0]
-
-    def _load_template_mask(self, spec: TemplateSpec) -> np.ndarray | None:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)[1]
-
-    def _passes(self, result: MatchResult, spec: TemplateSpec) -> bool:
-        return task_vision.passes_match(result, spec, self.config)
 
     def _ocr_text(self, frame, name: str) -> str:
         try:

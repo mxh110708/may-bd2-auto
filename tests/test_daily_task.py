@@ -864,7 +864,6 @@ class DailyTaskHelperTest(unittest.TestCase):
     def test_new_main_templates_use_720p_assets_and_green_mask(self):
         task = object.__new__(DailyTask)
         task._templates = {}
-        task._template_masks = {}
 
         for original_spec in (
             GUILD_MAIN_ACTIVE_TEMPLATE,

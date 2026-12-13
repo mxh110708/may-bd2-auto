@@ -664,7 +664,6 @@ class AutoLoginSequenceTest(unittest.TestCase):
     def test_home_button_templates_use_720p_assets_and_green_mask(self):
         task = self._task()
         task._templates = {}
-        task._template_masks = {}
 
         for original_spec in HOME_BUTTON_TEMPLATES[1:]:
             spec = replace(original_spec, green_mask=False)
