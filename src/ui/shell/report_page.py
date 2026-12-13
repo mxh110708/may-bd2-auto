@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QGridLayout, QWidget
 from src.tasks import run_log, run_report
 from src.ui.shell import data, theme
 from src.ui.shell.page import Page
+from src.ui.shell.picture_dialog import PictureDialog
 from src.ui.shell.trade_line import TradeLine
 from src.ui.shell.widgets import (
     Card,
@@ -285,8 +286,6 @@ class ReportPage(Page):
         self.side.setVisible(any_picture)
 
     def _fill_pictures(self, grid, paths: list[str]) -> bool:
-        from src.ui.shell.home import PictureDialog
-
         clear_layout(grid)
         shown = 0
         for path in paths:
