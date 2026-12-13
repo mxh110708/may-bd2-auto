@@ -17,7 +17,7 @@ from src.tasks.map_trade.trade_place import (
     trade_place,
 )
 from src.ui.shell import actions, clone_flow, data, motion, theme
-from src.ui.shell.config_form import ConfigForm
+from src.ui.shell.batch_options import BatchOptionsCard
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.trade_assets import (
     AssetBlock,
@@ -463,13 +463,11 @@ class TradePage(Page):
             t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
         )
         self.clone_button.setVisible(clone_flow.available())
+        self.more = BatchOptionsCard(BATCH_KEY)
         self.more_button = self.add_action(
-            Button("", "icon", "ellipsis", on_click=self._toggle_more)
+            Button("", "icon", "ellipsis", on_click=self.more.toggle)
         )
-        self.more = Card()
-        self.more.hide()
         self.body.addWidget(self.more)
-        self._more_built = False
 
         # Leo 2026-11-10: the three cards are equally tall; 做料理 and 卖
         # hold more than 买 and get more of the width.
@@ -1125,18 +1123,6 @@ class TradePage(Page):
         show = not self.favorites_card.isVisible()
         self.favorites_card.setVisible(show)
         self.favorites_row.set_open(show)
-
-    def _toggle_more(self) -> None:
-        if not self._more_built:
-            column = vbox(self.more, (20, 16, 20, 16), 12)
-            column.addWidget(Text("其他设置", "h3"))
-            batch = data.task_by_name(data.DAILY_BATCH)
-            if batch is not None and BATCH_KEY in batch.config:
-                column.addWidget(
-                    ConfigForm(batch, keys=[BATCH_KEY], labels={BATCH_KEY: "加入一键完成日常"})
-                )
-            self._more_built = True
-        self.more.setVisible(not self.more.isVisible())
 
     def _start(self) -> None:
         actions.start(self.task(), self.window())
