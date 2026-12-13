@@ -161,7 +161,12 @@ class ProgressStore:
         now = self.now_provider()
         week = weekly_cycle_key(now)
         day = daily_cycle_key(now)
+        # Invalidate a previous load before any failure or rollover can write it back.
+        self.state = None
         raw = self._read_json()
+        schema_version = self._safe_nonnegative_int(raw.get("schema_version", 0))
+        if schema_version > STATE_SCHEMA_VERSION:
+            raise ProgressFileError("跑图进度由更高版本保存，请升级软件后再试。")
 
         if raw.get("weekly_key") != week:
             # Weekly rollover must retain unresolved action evidence for
@@ -175,7 +180,6 @@ class ProgressStore:
             self.save()
             return self.state
 
-        schema_version = self._safe_nonnegative_int(raw.get("schema_version", 0))
         # Schema 1/2 stored collection progress in incompatible forms.  Keep
         # the historical safe reset for those files, but migrate schema 3
         # losslessly: cards, verified cards, daily counters, favorites and
