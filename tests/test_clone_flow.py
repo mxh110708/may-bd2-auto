@@ -48,6 +48,30 @@ class CloneLogRelayTest(unittest.TestCase):
         clone_flow._relay_logs(status, "vision")
         self.assertNotIn("每日跑商", unified_log.entries()[-1].source)
 
+    def test_invalid_entries_neither_emit_nor_consume_sequence(self):
+        for invalid in (42, None, "1234", {"1": "bad"}):
+            self.assertEqual([], clone_flow.RemoteTask({"logs": invalid}).remote_logs)
+            self.assertEqual(0, clone_flow._relay_logs({"logs": invalid}, "vision"))
+        status = {"logs": [
+            "1234", [1, 1, 20, "开始"], [2, 1, float("inf"), "坏等级"],
+            [2, 1, 20, {}], [2, 1, 20, "错误来源", {}], [2, 1, 20, "错误标识", "任务", 1],
+            [2.5, 1, 20, "小数序号"], [2, 1, 20, "结束", "任务", "r", False],
+            [99, float("inf"), 20, "坏时间"], [100, 1, 20, "坏标记", "任务", "r", "false"],
+        ]}
+        self.assertEqual(2, clone_flow._relay_logs(status, "vision"))
+        self.assertEqual(["开始", "结束"], [e.text for e in unified_log.entries()])
+        status["logs"] = [[3, 2, 20, "后续", "任务", "r"]]
+        self.assertEqual(1, clone_flow._relay_logs(status, "vision"))
+        status["logs"] = [[1, 1, 20, "旧快照", "任务", "r"]]
+        self.assertEqual(0, clone_flow._relay_logs(status, "vision"))
+
+    def test_malformed_snapshot_cannot_reset_cursor(self):
+        status = {"pid": 1, "session": 2, "logs": [[8, 10, 20, "已转发", "任务", "r"]]}
+        self.assertEqual(1, clone_flow._relay_logs(status, "vision"))
+        bad = {"pid": 2, "session": 3, "logs": [[10, 0, 20, None]]}
+        self.assertEqual(0, clone_flow._relay_logs(bad, "vision"))
+        self.assertEqual(0, clone_flow._relay_logs(status, "vision"))
+
     def test_restart_and_legacy_sequence_rollback(self):
         visual = {"pid": 1, "session": 100, "task": "天赋技能练习",
                   "logs": [[9, 10, 20, "旧任务"]]}

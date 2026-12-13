@@ -1340,7 +1340,7 @@ class RemoteTask:
         self.paused = bool(status.get("paused"))
         self.start_time = status.get("started") or 0
         self.info = {"状态": status.get("stage") or "", "Log": status.get("log") or ""}
-        self.remote_logs = list(status.get("logs") or [])
+        self.remote_logs = list(_log_rows(status))
         self.remote = True
 
     def info_snapshot(self) -> dict:
@@ -1432,19 +1432,37 @@ def _published_logs(category: str) -> list[list]:
     ]
 
 
+def _log_rows(status: dict):
+    rows = status.get("logs")
+    return rows if isinstance(rows, (list, tuple)) else ()
+
+
+def _decode_log(entry):
+    # Legacy rows omit the source, run ID or start marker. Keep their original width.
+    if not isinstance(entry, (list, tuple)) or not 4 <= len(entry) <= 7:
+        return None
+    seq, at, level, text, *source = entry
+    if not isinstance(text, str) or not text.strip():
+        return None
+    if any(not isinstance(field, str) for field in source[:2]):
+        return None
+    if len(source) == 3 and not isinstance(source[2], bool):
+        return None
+    if any(type(field) not in (int, str) for field in (seq, level)) or isinstance(at, bool):
+        return None
+    try:
+        seq, at, level = int(seq), float(at), int(level)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if seq <= 0 or not math.isfinite(at) or at < 0:
+        return None
+    return seq, at, level, text.strip(), source
+
+
 def _relay_logs(status: dict | None, category: str) -> int:
     if not status:
         return 0
-    entries = []
-    for entry in status.get("logs") or ():
-        try:
-            seq, at, level, text, *source = entry
-            at = float(at)
-            seq = int(seq)
-            if seq > 0 and math.isfinite(at) and at >= 0:
-                entries.append((seq, at, int(level), str(text or "").strip(), source))
-        except (TypeError, ValueError):
-            continue
+    entries = [row for entry in _log_rows(status) if (row := _decode_log(entry))]
     if not entries:
         return 0
     entries.sort(key=lambda entry: entry[0])
@@ -1461,10 +1479,10 @@ def _relay_logs(status: dict | None, category: str) -> int:
         if seq <= last:
             continue
         last = seq
-        if not text or text.startswith(("info_set:", "DEBUG:")):
+        if text.startswith(("info_set:", "DEBUG:")):
             continue
         label = (source and source[0]) or "未标注来源"
-        run_id = source[1] if len(source) > 1 and isinstance(source[1], str) else ""
+        run_id = source[1] if len(source) > 1 else ""
         starts_run = bool(run_id and len(source) > 2 and source[2] is True)
         unified_log.emit(text, source=f"{label} (分身)", level=level, category=category,
                          at=at, run_id=run_id, starts_run=starts_run)
