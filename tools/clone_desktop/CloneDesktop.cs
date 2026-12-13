@@ -486,11 +486,6 @@ static class Program
 
     const string Title = "桌面分身";
     const string WindowTitlePrefix = "May BD2 Auto · 桌面分身";
-    // 1080p for eco/balanced, 1440p (16:9) for high; SmartSizing scales down when the window is smaller.
-    static Size DesktopSize(string quality)
-    {
-        return quality == "high" ? new Size(2560, 1440) : new Size(1920, 1080);
-    }
     // A wrong password must not lock the account: a logon that has never
     // worked is not retried, and reconnects stop after a few failures.
     const int MaxReconnects = 3;
@@ -514,46 +509,25 @@ static class Program
         catch { }
     }
 
-    // Quality tier file written by the tool (eco / balanced / high).
-    static readonly string qualityPath = Path.Combine(dataDir, "quality.txt");
-
-    static string NormalizeQuality(string raw)
+    public static Size FitDisplay(Size desktop, Size available, bool native)
     {
-        if (string.IsNullOrEmpty(raw)) return "balanced";
-        string q = raw.Trim().ToLowerInvariant();
-        if (q == "eco" || q == "balanced" || q == "high") return q;
-        return "balanced";
+        double scale = Math.Min((double)available.Width / desktop.Width,
+                                (double)available.Height / desktop.Height);
+        if (native) scale = Math.Min(1.0, scale);
+        return new Size(Math.Max(1, (int)Math.Round(desktop.Width * scale)),
+                        Math.Max(1, (int)Math.Round(desktop.Height * scale)));
     }
 
-    static string ResolveQuality(string cliQuality)
+    static string PolicyValue(string path, string name)
     {
-        if (!string.IsNullOrEmpty(cliQuality)) return NormalizeQuality(cliQuality);
-        try { if (File.Exists(qualityPath)) return NormalizeQuality(File.ReadAllText(qualityPath)); }
-        catch { }
-        return "balanced";
-    }
-
-    static Size FitClientSize(string quality)
-    {
-        int targetW = quality == "high" ? 2560 : quality == "eco" ? 1280 : 1920;
-        int targetH = quality == "high" ? 1440 : quality == "eco" ? 720 : 1080;
         try
         {
-            Rectangle area = Screen.PrimaryScreen.WorkingArea;
-            int maxW = Math.Max(640, area.Width - 36);
-            int maxH = Math.Max(360, area.Height - 64);
-            double scale = Math.Min(1.0, Math.Min((double)maxW / targetW, (double)maxH / targetH));
-            int w = Math.Max(640, (int)Math.Round(targetW * scale));
-            int h = Math.Max(360, (int)Math.Round(w * 9.0 / 16.0));
-            if (h > maxH)
-            {
-                h = maxH;
-                w = Math.Max(640, (int)Math.Round(h * 16.0 / 9.0));
-            }
-            return new Size(w, h);
+            return Convert.ToString(Microsoft.Win32.Registry.GetValue(
+                @"HKEY_LOCAL_MACHINE\" + path, name, "unset") ?? "unset");
         }
-        catch { return new Size(targetW, targetH); }
+        catch { return "unknown"; }
     }
+
     // Current UI language written by the tool (zh_CN or en_US).
     static readonly string languagePath = Path.Combine(dataDir, "language.txt");
 
@@ -1536,7 +1510,7 @@ static class Program
             Log("WTSEnableChildSessions(" + want + ") => " + ok + " (error " + error + "), enabled now = " + enabled);
             return enabled == want ? 0 : 1;
         }
-        string account = null, launchExe = null, launchArgs = "", launchDir = null, moveUri = null, iconPath = null, quality = null;
+        string account = null, launchExe = null, launchArgs = "", launchDir = null, moveUri = null, iconPath = null;
         for (int i = 0; i < args.Length; i += 2)
         {
             if (i + 1 >= args.Length)
@@ -1550,7 +1524,6 @@ static class Program
             else if (args[i] == "-cwd") launchDir = args[i + 1];
             else if (args[i] == "-move") moveUri = args[i + 1];
             else if (args[i] == "-icon") iconPath = args[i + 1];
-            else if (args[i] == "-quality") quality = args[i + 1];
             else
             {
                 MessageBox.Show("无法识别的参数：" + args[i], Title);
@@ -1570,11 +1543,11 @@ static class Program
                 else MessageBox.Show("桌面分身已经打开（可查看右下角系统托盘图标）。", Title);
                 return 1;
             }
-            return Run(account, launchExe, launchArgs, launchDir, moveUri, iconPath, ResolveQuality(quality));
+            return Run(account, launchExe, launchArgs, launchDir, moveUri, iconPath);
         }
     }
 
-    static int Run(string account, string launchExe, string launchArgs, string launchDir, string moveUri, string iconPath, string quality)
+    static int Run(string account, string launchExe, string launchArgs, string launchDir, string moveUri, string iconPath)
     {
         if (!Enabled())
         {
@@ -1648,10 +1621,29 @@ static class Program
                  : "登录桌面分身失败。\n\n" + SignInProblem(preCheck) + "\n账号：" + account);
             return 1;
         }
-        Size desktopSize = DesktopSize(quality);
-        Size clientSize = FitClientSize(quality);
+        Size desktopSize = new Size(1920, 1080);
+        bool native = true;
+        int fps = 60;
+        try
+        {
+            string[] display = File.ReadAllText(Path.Combine(dataDir, "display.txt")).Trim().Split(' ');
+            if (display.Length == 3)
+            {
+                if (display[0] == "1440") desktopSize = new Size(2560, 1440);
+                if (display[0] == "1080") desktopSize = new Size(1920, 1080);
+                native = display[1] != "fit";
+                int value;
+                if (int.TryParse(display[2], out value) &&
+                    (value == 30 || value == 60 || value == 90 || value == 120)) fps = value;
+            }
+        }
+        catch (IOException) { Log("display settings unavailable, using defaults"); }
+        catch (UnauthorizedAccessException) { Log("display settings inaccessible"); }
+        Rectangle area = Screen.PrimaryScreen.WorkingArea;
+        Size limit = new Size(Math.Max(640, area.Width - 36), Math.Max(360, area.Height - 64));
+        Size clientSize = FitDisplay(desktopSize, limit, true);
         var form = new Form { Text = WindowTitlePrefix + "（正在连接...）", ClientSize = clientSize, ShowIcon = true };
-        Log("viewer quality=" + quality + ", desktop=" + desktopSize.Width + "x" + desktopSize.Height + ", client=" + clientSize.Width + "x" + clientSize.Height);
+        Log("viewer desktop=" + desktopSize.Width + "x" + desktopSize.Height + ", client=" + clientSize.Width + "x" + clientSize.Height);
         Icon icon = LoadAppIcon(iconPath);
         form.Icon = icon;
         ApplyWindowIcons(form, iconPath);
@@ -1659,10 +1651,56 @@ static class Program
         form.Activate();
         var tray = new NotifyIcon { Icon = icon, Visible = true, Text = Title };
 
-        var rdp = new RdpBox { Dock = DockStyle.Fill };
+        form.BackColor = Color.Black;
+        var rdp = new RdpBox { Size = clientSize };
         form.Controls.Add(rdp);
         rdp.CreateControl();
         dynamic ocx = rdp.Ocx;
+        Action layoutViewer = delegate
+        {
+            if (form.WindowState == FormWindowState.Minimized || form.ClientSize.Width <= 0 ||
+                form.ClientSize.Height <= 0) return;
+            Size available = form.ClientSize;
+            Size size = FitDisplay(desktopSize, available, native);
+            rdp.Bounds = new Rectangle((available.Width - size.Width) / 2,
+                (available.Height - size.Height) / 2, size.Width, size.Height);
+            try { ocx.AdvancedSettings2.SmartSizing = size != desktopSize; }
+            catch (Exception ex) { Log("SmartSizing: " + ex.GetType().Name); }
+        };
+        int viewerPid = System.Diagnostics.Process.GetCurrentProcess().Id;
+        string lastDisplay = null;
+        Action logDisplay = delegate
+        {
+            try
+            {
+                int state = ocx.Connected;
+                int width = state == 1 ? (int)ocx.DesktopWidth : 0;
+                int height = state == 1 ? (int)ocx.DesktopHeight : 0;
+                int depth = state == 1 ? (int)ocx.ColorDepth : 0;
+                int dpi;
+                using (Graphics g = form.CreateGraphics()) dpi = (int)g.DpiX;
+                string snapshot = string.Join(" ", new int[] { viewerPid, state, width, height,
+                    form.ClientSize.Width, form.ClientSize.Height, rdp.Width, rdp.Height,
+                    dpi, depth, native ? 1 : 0, fps, desktopSize.Height });
+                if (lastDisplay == snapshot) return;
+                File.WriteAllText(Path.Combine(dataDir, "display-status.txt"), snapshot);
+                lastDisplay = snapshot;
+                Log("display state=" + state + ", mode=" + (native ? "native" : "fit") +
+                    ", session=" + width + "x" + height + ", depth=" + depth +
+                    ", client=" + form.ClientSize + ", viewport=" + rdp.Size + ", dpi=" + dpi +
+                    ", scale=" + (width > 0 ? ((double)rdp.Width / width).ToString("P1") : "unknown"));
+            }
+            catch (Exception ex) { Log("display probe: " + ex.GetType().Name); }
+        };
+        form.ClientSizeChanged += delegate { layoutViewer(); };
+        form.ResizeEnd += delegate { logDisplay(); };
+        FormWindowState lastWindowState = form.WindowState;
+        form.Resize += delegate
+        {
+            if (lastWindowState == form.WindowState) return;
+            lastWindowState = form.WindowState;
+            if (lastWindowState != FormWindowState.Minimized) { layoutViewer(); logDisplay(); }
+        };
 
         bool closingForReal = false;
         bool wantReconnect = true;
@@ -1693,16 +1731,20 @@ static class Program
                 try { ocx.AdvancedSettings2.RDPPort = RdpPort(); } catch { }
                 ocx.DesktopWidth = desktopSize.Width;
                 ocx.DesktopHeight = desktopSize.Height;
-                try { ocx.AdvancedSettings2.SmartSizing = true; } catch { }
+                layoutViewer();
+                const string policies = @"SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services";
+                Log("RDP policy targetFPS=" + fps + ", intervalMs=" +
+                    PolicyValue(@"SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations", "DWMFRAMEINTERVAL") +
+                    ", hardwarePreferred=" + PolicyValue(policies, "AVCHardwareEncodePreferred") +
+                    ", AVC444Preferred=" + PolicyValue(policies, "AVC444ModePreferred"));
                 // Reconnecting must not pull the keyboard away from what the user is doing.
                 try { ocx.AdvancedSettings2.GrabFocusOnConnect = false; } catch { }
-                bool isEco = quality == "eco";
-                try { ocx.ColorDepth = isEco ? 16 : 32; } catch { }
-                // Loopback needs no CPU compression on balanced/high tiers.
-                try { ocx.AdvancedSettings2.Compress = isEco ? 1 : 0; } catch { }
+                try { ocx.ColorDepth = 32; } catch { }
+                // Loopback needs no CPU compression.
+                try { ocx.AdvancedSettings2.Compress = 0; } catch { }
                 try { ocx.AdvancedSettings2.BitmapPeristence = 1; } catch { }
-                try { ocx.AdvancedSettings7.VideoPlaybackMode = isEco ? 0 : 1; } catch { }
-                try { ocx.AdvancedSettings8.NetworkConnectionType = isEco ? 2 : 6; } catch { }
+                try { ocx.AdvancedSettings7.VideoPlaybackMode = 1; } catch { }
+                try { ocx.AdvancedSettings8.NetworkConnectionType = 6; } catch { }
                 // Alt+Tab and other Windows keys go into the clone while its window has focus (as BetterGI).
                 try { ocx.SecuredSettings2.KeyboardHookMode = 1; } catch { }
                 try { ocx.AdvancedSettings7.EnableCredSspSupport = true; } catch { }
@@ -1710,19 +1752,19 @@ static class Program
                 ((IMsRdpExtendedSettings)rdp.Ocx).put_Property("ConnectToChildSession", ref yes);
                 try
                 {
-                    object hw = !isEco;
+                    object hw = true;
                     ((IMsRdpExtendedSettings)rdp.Ocx).put_Property("EnableHardwareMode", ref hw);
                 }
                 catch { }
                 // Apply after the connection preset. Never request TS_PERF_DISABLE_WALLPAPER.
                 try
                 {
-                    int flags = isEco ? 0x0000000E : (quality == "high" ? 0x00000180 : 0x00000080);
+                    int flags = 0x00000180;
                     ocx.AdvancedSettings2.PerformanceFlags = flags & ~1;
                     Log("RDP performance flags applied: " + (int)ocx.AdvancedSettings2.PerformanceFlags);
                 }
                 catch (Exception ex) { Log("RDP performance flags: " + ex.GetType().Name); }
-                Log("connecting (quality=" + quality + ")");
+                Log("connecting");
                 ocx.Connect();
             }
             catch (Exception ex) { Log("connect failed: " + ex.Message); }
@@ -1831,6 +1873,7 @@ static class Program
                 string boxText = CloseRdpDialogs(form.Handle, !everConnected && last == 2);
                 if (boxText != null) rdpBoxText = boxText;
                 int state = (int)ocx.Connected;  // 0 disconnected, 1 connected, 2 connecting
+                logDisplay();
                 if (state != last)
                 {
                     string extra = "";

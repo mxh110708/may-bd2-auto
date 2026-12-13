@@ -21,7 +21,6 @@ from src.ui.shell.widgets import (
     Button,
     Card,
     IconLabel,
-    Segmented,
     Separator,
     Text,
     hbox,
@@ -250,60 +249,28 @@ class CloneGuidePage(Page):
         self.note.hide()
         self.body.addWidget(self.note)
 
-        self.body.addWidget(Text("画质与性能档位", "h2"))
+        self.body.addWidget(Text("画质与性能", "h2"))
         qcard = Card()
         qlayout = vbox(qcard, (18, 12, 18, 12), 10)
-        tier = clone_quality.current_tier()
-        fps = clone_quality.current_fps(tier)
-        qrow = hbox(None, (0, 0, 0, 0), 12)
-        qtexts = vbox(None, (0, 0, 0, 0), 2)
-        qtexts.addWidget(Text("桌面分身清晰度与资源占用", "h3"))
-        self.quality_desc = Text(clone_quality.tier_summary(tier, fps), "muted", wrap=True)
-        qtexts.addWidget(self.quality_desc)
-        qrow.addLayout(qtexts, 1)
-        self.quality_switch = Segmented(
-            list(clone_quality.TIERS),
-            tier,
-            labels={k: clone_quality.TIER_SPECS[k].label for k in clone_quality.TIERS},
-        )
-        self.quality_switch.changed.connect(self._on_quality_changed)
-        qrow.addWidget(self.quality_switch, 0, Qt.AlignVCenter)
-        qlayout.addLayout(qrow)
+        from src.ui.shell.settings import CloneDisplayControls
 
+        self.clone_display = CloneDisplayControls(qlayout)
         qlayout.addWidget(Separator())
-        frow = hbox(None, (0, 0, 0, 0), 12)
-        ftexts = vbox(None, (0, 0, 0, 0), 2)
-        ftexts.addWidget(Text("目标帧率", "h3"))
-        self.fps_desc = Text(clone_quality.fps_hint(tier, fps), "muted", wrap=True)
-        ftexts.addWidget(self.fps_desc)
-        frow.addLayout(ftexts, 1)
-        fps_choices = clone_quality.fps_options(tier)
-        self.fps_switch = Segmented(
-            [str(v) for v in fps_choices],
-            str(fps),
-            labels={str(v): f"{v} FPS" for v in fps_choices},
-        )
-        self.fps_switch.changed.connect(self._on_fps_changed)
-        frow.addWidget(self.fps_switch, 0, Qt.AlignVCenter)
-        qlayout.addLayout(frow)
-
-        qlayout.addWidget(Separator())
-        brow = hbox(None, (0, 0, 0, 0), 12)
-        btexts = vbox(None, (0, 0, 0, 0), 2)
-        btexts.addWidget(Text("系统级流畅度优化", "h3"))
-        self.boost_desc = Text(
-            "按当前档位与目标帧率写入 Windows 远程桌面 GPU "
-            "硬件编码与帧率上限（需管理员权限，还原分身时自动恢复）",
-            "muted",
-            wrap=True,
-        )
-        btexts.addWidget(self.boost_desc)
-        brow.addLayout(btexts, 1)
-        self.boost_button = Button(
-            "应用到系统", "secondary", "sparkles", size="sm", on_click=self._apply_clone_boost
-        )
-        brow.addWidget(self.boost_button, 0, Qt.AlignVCenter)
-        qlayout.addLayout(brow)
+        self.toggle_diag = Button("运行诊断", "secondary", "chevron-right",
+                                  size="sm", on_click=self._toggle_diagnostics)
+        self.toggle_diag.setCheckable(True)
+        qlayout.addWidget(self.toggle_diag, 0, Qt.AlignLeft)
+        self.diag = QWidget()
+        diag_layout = vbox(self.diag, (0, 0, 0, 0), 8)
+        self.diag_text = Text("", "muted", wrap=True)
+        diag_layout.addWidget(self.diag_text)
+        buttons = hbox(None, (0, 0, 0, 0), 8)
+        buttons.addWidget(Button("刷新诊断", size="sm", on_click=self._refresh_diagnostics))
+        buttons.addWidget(Button("复制诊断信息", size="sm", on_click=self._copy_diagnostics))
+        buttons.addStretch(1)
+        diag_layout.addLayout(buttons)
+        self.diag.hide()
+        qlayout.addWidget(self.diag)
         self.body.addWidget(qcard)
 
         self.body.addWidget(Text("首次使用步骤", "h2"))
@@ -331,50 +298,26 @@ class CloneGuidePage(Page):
         self.body.addWidget(card)
         self.body.addStretch(1)
 
-    def _sync_fps_switch(self, tier: str, fps: int) -> None:
-        choices = clone_quality.fps_options(tier)
-        self.fps_switch.set_options(
-            [str(v) for v in choices],
-            str(fps),
-            labels={str(v): f"{v} FPS" for v in choices},
-        )
+    def _toggle_diagnostics(self):
+        visible = self.toggle_diag.isChecked()
+        self.diag.setVisible(visible)
+        self.toggle_diag.setText(t("收起诊断" if visible else "运行诊断"))
+        if visible:
+            self._refresh_diagnostics()
 
-    def _on_quality_changed(self, tier: str) -> None:
-        saved = clone_quality.set_tier(tier)
-        fps = clone_quality.current_fps(saved)
-        self._sync_fps_switch(saved, fps)
-        self.quality_desc.set_text(
-            f"{clone_quality.tier_summary(saved, fps)}（重开桌面分身窗口后生效）"
-        )
-        self.fps_desc.set_text(clone_quality.fps_hint(saved, fps))
+    def _refresh_diagnostics(self):
+        self._snapshot = clone_quality.diagnostics()
+        self.diag_text.set_text(self._snapshot)
 
-    def _on_fps_changed(self, fps_text: str) -> None:
-        tier = clone_quality.current_tier()
-        saved_fps = clone_quality.set_fps(fps_text, tier=tier)
-        self.quality_desc.set_text(clone_quality.tier_summary(tier, saved_fps))
-        self.fps_desc.set_text(clone_quality.fps_hint(tier, saved_fps))
+    def _copy_diagnostics(self):
+        from PySide6.QtWidgets import QApplication
 
-    def _apply_clone_boost(self) -> None:
-        tier = clone_quality.current_tier()
-        fps = clone_quality.current_fps(tier)
-        ok = clone_quality.apply_system_optimization(tier, fps)
-        spec = clone_quality.tier_spec(tier)
-        if ok:
-            self.boost_desc.set_text(
-                f"已应用「{spec.label} · {fps} FPS」系统优化，重启桌面分身窗口后生效"
-            )
-        else:
-            self.boost_desc.set_text("未完成系统优化（已取消权限确认或写入失败）")
+        QApplication.clipboard().setText(self._snapshot)
 
     def refresh(self) -> None:
         import time
 
-        tier = clone_quality.current_tier()
-        fps = clone_quality.current_fps(tier)
-        self.quality_switch.set_value(tier)
-        self._sync_fps_switch(tier, fps)
-        self.quality_desc.set_text(clone_quality.tier_summary(tier, fps))
-        self.fps_desc.set_text(clone_quality.fps_hint(tier, fps))
+        self.clone_display.refresh()
         now = time.monotonic()
         if self._shown is not None and (now - self._last_check_at) < 3.0:
             return

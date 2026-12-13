@@ -4724,17 +4724,47 @@ msgstr "Preparing update download…"
 msgid "更新包已就绪，正在重启并应用更新…"
 msgstr "Update ready, restarting to apply…"
 
-msgid "画质与性能档位"
+msgid "画质与性能"
 msgstr "Quality & Performance"
 
-msgid "节能低占用"
-msgstr "Eco"
+msgid "分身分辨率"
+msgstr "Desktop Resolution"
 
-msgid "均衡"
-msgstr "Balanced"
+msgid "窗口显示方式"
+msgstr "Window Scaling"
 
-msgid "高清流畅"
-msgstr "High"
+msgid "原始尺寸"
+msgstr "Native Size"
+
+msgid "适应窗口"
+msgstr "Fit Window"
+
+msgid "运行诊断"
+msgstr "Session Diagnostics"
+
+msgid "刷新诊断"
+msgstr "Refresh Diagnostics"
+
+msgid "复制诊断信息"
+msgstr "Copy Diagnostics"
+
+msgid "收起诊断"
+msgstr "Hide Diagnostics"
+
+msgid "适合后台挂机，可减少画面更新负载"
+msgstr "Fewer display updates for background sessions"
+
+msgid "推荐设置，兼顾流畅度与资源占用"
+msgstr "Recommended for smooth playback and moderate resource use"
+
+msgid "高刷新率目标，实际帧率受系统和显卡性能限制"
+msgstr "Actual refresh rate depends on Windows and GPU support"
+
+msgid "仅在空间不足时等比缩小，重开分身生效"
+msgstr "Shrink only when necessary. Reopen the clone to apply."
+
+msgid "随窗口等比放大或缩小，重开分身生效"
+msgstr "Scale to fit. Reopen the clone to apply."
 
 msgid "目标帧率"
 msgstr "Target Frame Rate"

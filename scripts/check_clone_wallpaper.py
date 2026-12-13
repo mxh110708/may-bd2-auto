@@ -1,4 +1,4 @@
-"""Exercise the viewer's isolated rotation policy without accessing the Windows desktop."""
+"""Exercise the viewer's rotation and viewport policies without accessing the Windows desktop."""
 
 import os
 import subprocess
@@ -10,10 +10,12 @@ REPO = Path(__file__).resolve().parents[1]
 
 def main():
     source = (REPO / "tools/clone_desktop/CloneDesktop.cs").read_text(encoding="utf-8")
-    # Compile only the pure state machine. No shell, registry or COM calls in this test.
+    # Test only geometry and rotation logic without shell, registry or COM calls.
     begin = source.index("internal sealed class RotationCheck")
     end = source.index("static bool LenovoRotation()", begin)
     guard = source[begin:end]
+    begin = source.index("public static Size FitDisplay")
+    guard += source[begin:source.index("static string PolicyValue", begin)]
     compiler = (
         Path(os.environ.get("SystemRoot", "C:/Windows"))
         / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
@@ -21,6 +23,7 @@ def main():
     if not compiler.exists():
         raise FileNotFoundError(compiler)
     program = """using System;
+using System.Drawing;
 class Check {
 """ + guard + """
 static int Main() {
@@ -38,6 +41,13 @@ static int Main() {
     if (guard.ShouldAdvance(t.AddMinutes(7), changed, true, true)) return 9;
     if (guard.ShouldAdvance(t.AddMinutes(8), changed, true, false)) return 10;
     if (!guard.ShouldAdvance(t.AddMinutes(9), changed, true, false)) return 11;
+    Size hd = new Size(1920, 1080), large = new Size(2560, 1440);
+    Size screen = new Size(2560, 1600);
+    if (FitDisplay(hd, screen, true) != hd) return 12;
+    if (FitDisplay(hd, screen, false) != large) return 13;
+    Size work = new Size(2524, 1420);
+    if (FitDisplay(large, work, true) != work) return 14;
+    if (FitDisplay(hd, new Size(1600, 720), true) != new Size(1280, 720)) return 15;
     return 0;
 }
 }
@@ -46,7 +56,9 @@ static int Main() {
         path = Path(folder) / "Check.cs"
         path.write_text(program, encoding="utf-8")
         exe = path.with_suffix(".exe")
-        subprocess.run([compiler, "/nologo", "/codepage:65001", f"/out:{exe}", path], check=True)
+        subprocess.run(
+            [compiler, "/nologo", "/r:System.Drawing.dll", f"/out:{exe}", path], check=True
+        )
         subprocess.run([exe], check=True)
 
 

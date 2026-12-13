@@ -223,6 +223,68 @@ class HubRow(QWidget):
         super().mouseReleaseEvent(event)
 
 
+class CloneDisplayControls:
+    """Shared by both settings entry points."""
+
+    def __init__(self, column):
+        from src.utils import clone_quality
+
+        self.model = clone_quality
+        profile = clone_quality.load()
+        self.switches = {}
+        for key, icon, title in (
+            ("resolution", "monitor", "分身分辨率"),
+            ("fps", "sliders-horizontal", "目标帧率"),
+            ("scaling", "monitor", "窗口显示方式"),
+        ):
+            labels = clone_quality.OPTIONS[key]
+            switch = Segmented(list(labels), str(getattr(profile, key)), labels=labels)
+            switch.changed.connect(lambda value, name=key: self.change(name, value))
+            self.switches[key] = switch
+            row = HubRow(icon, title, control=switch)
+            setattr(self, key, row)
+            column.addWidget(row)
+            column.addWidget(Separator(indent=ROW_INDENT))
+        self.boost = HubRow(
+            "zap", "系统级流畅度优化",
+            control=Button("应用到系统", "secondary", "sparkles", size="sm", on_click=self.apply),
+        )
+        column.addWidget(self.boost)
+        self.refresh()
+
+    def change(self, key, value):
+        from dataclasses import replace
+
+        try:
+            parsed = int(value) if key == "fps" else value
+            self.model.save(replace(self.model.load(), **{key: parsed}))
+        except OSError:
+            self.refresh()
+            self.boost.set_sub("设置保存失败，请检查配置目录权限")
+            return
+        self.refresh()
+
+    def apply(self):
+        self.refresh(self.model.apply_system_optimization(self.model.load().fps))
+
+    def refresh(self, applied=None):
+        profile = self.model.load()
+        for key, switch in self.switches.items():
+            switch.set_value(str(getattr(profile, key)))
+        size = "1920×1080" if profile.resolution == "1080" else "2560×1440"
+        self.resolution.set_sub(f"{size} · 32 位色，修改后重开分身生效")
+        self.fps.set_sub({
+            30: "适合后台挂机，可减少画面更新负载",
+            60: "推荐设置，兼顾流畅度与资源占用",
+        }.get(profile.fps, "高刷新率目标，实际帧率受系统、游戏和显卡性能限制"))
+        self.scaling.set_sub(
+            "仅在空间不足时等比缩小，重开分身生效" if profile.scaling == "native"
+            else "随窗口等比放大或缩小，重开分身生效"
+        )
+        hint = self.model.policy_hint(profile.fps, applied)
+        self.boost.set_sub(f"优先使用 GPU 硬件编码和 AVC444 · {hint}")
+
+
 class SettingsPage(Page):
     interval = 3000
 
@@ -455,112 +517,29 @@ class SettingsPage(Page):
             box.set_value(current[action])
 
     def _build_clone(self) -> None:
-        """Desktop Clone quality tiers, optional GPU/FPS boost, and undo."""
-        from src.utils import clone_desktop, clone_quality
+        """Desktop Clone display settings, optional GPU/FPS boost, and undo."""
+        from src.utils import clone_desktop
 
         self._clone = clone_desktop
-        self._clone_quality = clone_quality
         self.clone_section = Text("桌面分身", "eyebrow")
         self.body.addWidget(self.clone_section)
         self.clone_card = Card()
         column = vbox(self.clone_card, (16, 8, 16, 8), 0)
         self.body.addWidget(self.clone_card)
 
-        tier = clone_quality.current_tier()
-        fps = clone_quality.current_fps(tier)
-        self._shown_clone_profile = (tier, fps)
-        self.clone_quality_switch = Segmented(
-            list(clone_quality.TIERS),
-            tier,
-            labels={k: clone_quality.TIER_SPECS[k].label for k in clone_quality.TIERS},
-        )
-        self.clone_quality_switch.changed.connect(self._set_clone_quality)
-        self.clone_quality_row = HubRow(
-            "monitor",
-            "画质与性能档位",
-            clone_quality.tier_summary(tier, fps),
-            control=self.clone_quality_switch,
-        )
-        column.addWidget(self.clone_quality_row)
-
-        column.addWidget(Separator(indent=ROW_INDENT))
-        fps_choices = clone_quality.fps_options(tier)
-        self.clone_fps_switch = Segmented(
-            [str(v) for v in fps_choices],
-            str(fps),
-            labels={str(v): f"{v} FPS" for v in fps_choices},
-        )
-        self.clone_fps_switch.changed.connect(self._set_clone_fps)
-        self.clone_fps_row = HubRow(
-            "sliders-horizontal",
-            "目标帧率",
-            clone_quality.fps_hint(tier, fps),
-            control=self.clone_fps_switch,
-        )
-        column.addWidget(self.clone_fps_row)
-
-        column.addWidget(Separator(indent=ROW_INDENT))
-        self.clone_boost_button = Button(
-            "应用到系统", "secondary", "sparkles", size="sm", on_click=self._apply_clone_boost
-        )
-        self.clone_boost_row = HubRow(
-            "zap",
-            "系统级流畅度优化",
-            "可选：按当前档位与目标帧率写入 Windows 远程桌面 GPU "
-            "硬件编码与帧率上限（需管理员权限，还原分身时自动恢复）",
-            control=self.clone_boost_button,
-        )
-        column.addWidget(self.clone_boost_row)
-
+        self.clone_display = CloneDisplayControls(column)
         self.clone_undo_sep = Separator(indent=ROW_INDENT)
         column.addWidget(self.clone_undo_sep)
         self.clone_undo_row = HubRow(
             "rotate-ccw",
             "还原桌面分身",
-            "将首次配置修改的 Windows 系统设置全部恢复默认",
+            "恢复首次配置前的系统设置，重新启用时使用新版画质设置",
             control=Button(
                 "还原", "secondary", "rotate-ccw", size="sm", on_click=self._clone_undo
             ),
         )
         column.addWidget(self.clone_undo_row)
         self._refresh_clone()
-
-    def _sync_clone_fps_switch(self, tier: str, fps: int) -> None:
-        choices = self._clone_quality.fps_options(tier)
-        self.clone_fps_switch.set_options(
-            [str(v) for v in choices],
-            str(fps),
-            labels={str(v): f"{v} FPS" for v in choices},
-        )
-
-    def _set_clone_quality(self, tier: str) -> None:
-        saved = self._clone_quality.set_tier(tier)
-        fps = self._clone_quality.current_fps(saved)
-        self._shown_clone_profile = (saved, fps)
-        self._sync_clone_fps_switch(saved, fps)
-        self.clone_quality_row.set_sub(
-            f"{self._clone_quality.tier_summary(saved, fps)}（重开桌面分身窗口后生效）"
-        )
-        self.clone_fps_row.set_sub(self._clone_quality.fps_hint(saved, fps))
-
-    def _set_clone_fps(self, fps_text: str) -> None:
-        tier = self._clone_quality.current_tier()
-        saved_fps = self._clone_quality.set_fps(fps_text, tier=tier)
-        self._shown_clone_profile = (tier, saved_fps)
-        self.clone_quality_row.set_sub(self._clone_quality.tier_summary(tier, saved_fps))
-        self.clone_fps_row.set_sub(self._clone_quality.fps_hint(tier, saved_fps))
-
-    def _apply_clone_boost(self) -> None:
-        tier = self._clone_quality.current_tier()
-        fps = self._clone_quality.current_fps(tier)
-        ok = self._clone_quality.apply_system_optimization(tier, fps)
-        spec = self._clone_quality.tier_spec(tier)
-        if ok:
-            self.clone_boost_row.set_sub(
-                f"已应用「{spec.label} · {fps} FPS」系统优化，重启桌面分身窗口后生效"
-            )
-        else:
-            self.clone_boost_row.set_sub("未完成系统优化（已取消权限确认或写入失败）")
 
     def _refresh_clone(self) -> None:
         clone = self._clone
@@ -570,21 +549,14 @@ class SettingsPage(Page):
         self.clone_card.setVisible(supported)
         self.clone_undo_sep.setVisible(ready)
         self.clone_undo_row.setVisible(ready)
-        tier = self._clone_quality.current_tier()
-        fps = self._clone_quality.current_fps(tier)
-        self.clone_quality_switch.set_value(tier)
-        self._sync_clone_fps_switch(tier, fps)
-        if self._shown_clone_profile != (tier, fps):
-            self._shown_clone_profile = (tier, fps)
-            self.clone_quality_row.set_sub(self._clone_quality.tier_summary(tier, fps))
-            self.clone_fps_row.set_sub(self._clone_quality.fps_hint(tier, fps))
+        self.clone_display.refresh()
 
     def _clone_undo(self) -> None:
         from qfluentwidgets import MessageBox
 
         box = MessageBox(
             t("还原桌面分身"),
-            t("确定要恢复桌面分身的全部系统设置吗？分身内的游戏与工具将一并关闭。"),
+            t("请先关闭分身窗口。还原会注销分身会话，关闭其中的游戏和工具。确定继续吗？"),
             self.window(),
         )
         box.yesButton.setText(t("还原"))

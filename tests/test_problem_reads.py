@@ -6,6 +6,7 @@ import logging
 import tempfile
 import time
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -126,7 +127,7 @@ class FullLogTest(unittest.TestCase):
             log.warning("C:" + r"\Users\小明\AppData 没读到")
             scope.result = False
         [record] = problem_report.records()
-        text = open(record["log_path"], encoding="utf-8").read()
+        text = Path(record["log_path"]).read_text(encoding="utf-8")
         lines = text.splitlines()
         self.assertEqual(count + 1, len(lines))
         self.assertIn("第 0 步", lines[0])
@@ -142,8 +143,6 @@ class FullLogTest(unittest.TestCase):
             scope.result = False
         [record] = problem_report.records()
         with tempfile.TemporaryDirectory() as desk:
-            from pathlib import Path
-
             path = problem_image.save_full_log(record, Path(desk))
             text = path.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("【May BD2 Auto"))
@@ -161,7 +160,7 @@ class FullLogTest(unittest.TestCase):
             problem_report.note_problem(task, "fail")
             scope.result = False
         [record] = problem_report.records()
-        text = open(record["log_path"], encoding="utf-8").read()
+        text = Path(record["log_path"]).read_text(encoding="utf-8")
         self.assertIn("技能识别失败证据", text)
         self.assertIn("步骤 每周跑图：选择第 12 章卡带", text)
         self.assertEqual(1, text.count("读到 卡带选择页 OCR：生活玩法"))

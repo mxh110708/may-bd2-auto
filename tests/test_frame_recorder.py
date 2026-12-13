@@ -61,9 +61,8 @@ class FrameRecorderTest(unittest.TestCase):
         module.match_template(
             np.zeros((1080, 1920, 3), np.uint8), SimpleNamespace(name="outer", file_name="o.png")
         )
-        rows = [
-            json.loads(line) for line in open(Path(self.tmp.name) / "reads.jsonl", encoding="utf-8")
-        ]
+        with (Path(self.tmp.name) / "reads.jsonl").open(encoding="utf-8") as stream:
+            rows = [json.loads(line) for line in stream]
         self.assertEqual([row["spec"] for row in rows], ["o.png"])
         self.assertEqual(rows[0]["pixel"], 0.91)
         self.assertTrue(rows[0]["frame"].endswith(".png"))

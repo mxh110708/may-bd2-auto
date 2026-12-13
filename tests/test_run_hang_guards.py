@@ -9,6 +9,7 @@ or sits inside one OCR call, is no longer silent for ever.
 
 import threading
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -131,7 +132,7 @@ class ItemLimitInTheRunTest(unittest.TestCase):
             self.assertIn(key, keys)
 
     def test_the_batch_sets_and_clears_the_limit(self):
-        source = open(batch_module.__file__, encoding="utf-8").read()
+        source = Path(batch_module.__file__).read_text(encoding="utf-8")
         self.assertIn("task._item_limit_seconds = item_limit_seconds(child.config_key)", source)
         self.assertIn("task._item_limit_seconds = 0", source)
 
@@ -203,7 +204,7 @@ class HangWatchTest(unittest.TestCase):
         self.assertNotIn(threading.get_ident(), hang_watch._entries)
 
     def test_every_ocr_read_is_counted(self):
-        source = open(base_module.__file__, encoding="utf-8").read()
+        source = Path(base_module.__file__).read_text(encoding="utf-8")
         self.assertEqual(2, source.count("hang_watch.note_ocr()"))
         self.assertEqual(2, source.count("super().ocr("))
 

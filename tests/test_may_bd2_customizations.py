@@ -284,7 +284,7 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
                 args = popen.call_args.args[0]
                 self.assertIn("-icon", args)
                 self.assertIn(str(clone_desktop.VIEWER_ICON), args)
-                self.assertIn("-quality", args)
+                self.assertNotIn("-quality", args)
 
     def test_page_disables_smooth_scroll_and_shell_switches_without_cover(self):
         page = Page("shellTestNoSmooth", "测试页")
@@ -322,7 +322,6 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         from src.ui.i18n import ui_text
         from src.ui.shell import settings
         from src.ui.shell.home import HomePage
-        from src.utils import clone_quality
 
         self.assertEqual({"zh_CN", "en_US", "auto"}, set(settings.LANGUAGE_LABELS))
         self.assertEqual("问题反馈", ui_text("问题反馈"))
@@ -336,123 +335,37 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertFalse(hasattr(home, "log_panel"))
 
         self.assertTrue(clone_desktop.VIEWER_MANIFEST.is_file())
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            qfile = root / "quality.txt"
-            self.assertEqual("balanced", clone_quality.current_tier(root))
-            clone_quality.set_tier("high", app_dir=root, sync=False)
-            self.assertEqual("high", clone_quality.current_tier(root))
-            clone_quality.sync_viewer("high", viewer_file=qfile)
-            self.assertEqual("high", qfile.read_text(encoding="ascii").strip())
+    def test_clone_display_both_pages(self):
+        from unittest.mock import patch
 
-        eco = clone_quality.TIER_SPECS["eco"]
-        balanced = clone_quality.TIER_SPECS["balanced"]
-        high = clone_quality.TIER_SPECS["high"]
-        self.assertEqual((1920, 1080), (eco.desktop_width, eco.desktop_height))
-        self.assertEqual((1280, 720), (eco.window_width, eco.window_height))
-        self.assertIn("1280×720", eco.summary)
-        self.assertEqual((1920, 1080), (balanced.desktop_width, balanced.desktop_height))
-        self.assertEqual((1920, 1080), (balanced.window_width, balanced.window_height))
-        self.assertIn("1920×1080", balanced.summary)
-        self.assertEqual((2560, 1440), (high.desktop_width, high.desktop_height))
-        self.assertEqual((2560, 1440), (high.window_width, high.window_height))
-        self.assertIn("2560×1440", high.summary)
-        viewer_cs = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn('quality == "high" ? new Size(2560, 1440) : new Size(1920, 1080)', viewer_cs)
-        self.assertIn('quality == "high" ? 2560 : quality == "eco" ? 1280 : 1920', viewer_cs)
-
-    def test_clone_quality_fps_options_persistence_and_ui(self):
         from PySide6.QtWidgets import QMainWindow, QStackedWidget
 
         from src.ui.shell.clone_guide_page import CloneGuidePage
         from src.ui.shell.settings import SettingsPage
-        from src.utils import clone_quality
+        from src.utils import clone_quality as q
 
-        self.assertEqual((15, 30), clone_quality.fps_options("eco"))
-        self.assertEqual((30, 60), clone_quality.fps_options("balanced"))
-        self.assertEqual((60, 90, 120), clone_quality.fps_options("high"))
-        self.assertEqual(
-            {15: 66, 30: 33, 60: 15, 90: 11, 120: 8},
-            clone_quality.FPS_INTERVAL_MS,
-        )
-        self.assertEqual(15, clone_quality.normalize_fps("eco", 120))
-        self.assertEqual(30, clone_quality.normalize_fps("balanced", "bad"))
-        self.assertEqual(90, clone_quality.normalize_fps("high", "90"))
-        self.assertEqual(120, clone_quality.normalize_fps("high", 120))
-
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            # Legacy profile without fps / fps_by_tier still resolves defaults cleanly.
-            cfg = root / clone_quality.CONFIG_REL_PATH
-            cfg.parent.mkdir(parents=True, exist_ok=True)
-            cfg.write_text('{"quality": "high"}\n', encoding="utf-8")
-            self.assertEqual(60, clone_quality.current_fps(app_dir=root))
-
-            # Per-tier FPS choices are remembered independently across tier switches.
-            self.assertEqual(30, clone_quality.set_fps(30, tier="eco", app_dir=root, sync=False))
-            self.assertEqual(
-                60, clone_quality.set_fps(60, tier="balanced", app_dir=root, sync=False)
-            )
-            self.assertEqual(120, clone_quality.set_fps(120, tier="high", app_dir=root, sync=False))
-            self.assertEqual(120, clone_quality.current_fps("high", app_dir=root))
-            self.assertEqual(8, clone_quality.fps_interval_ms("high", app_dir=root))
-
-            clone_quality.set_tier("eco", app_dir=root, sync=False)
-            self.assertEqual(30, clone_quality.current_fps(app_dir=root))
-            self.assertIn("~30 FPS", clone_quality.tier_summary(app_dir=root))
-
-            clone_quality.set_tier("balanced", app_dir=root, sync=False)
-            self.assertEqual(60, clone_quality.current_fps(app_dir=root))
-            self.assertIn("~60 FPS", clone_quality.tier_summary(app_dir=root))
-
-            clone_quality.set_tier("high", app_dir=root, sync=False)
-            self.assertEqual(120, clone_quality.current_fps(app_dir=root))
-            self.assertIn("120 FPS", clone_quality.tier_summary(app_dir=root))
-            self.assertIn("DWMFRAMEINTERVAL=8 ms", clone_quality.fps_hint(app_dir=root))
-
-            with (
-                mock.patch.object(clone_quality, "app_root", return_value=root),
-                mock.patch.object(clone_quality, "sync_viewer"),
-                mock.patch("src.utils.clone_quality.subprocess.run") as run_mock,
-            ):
-                run_mock.return_value = mock.Mock(returncode=0)
-                self.assertTrue(clone_quality.apply_system_optimization("high", 90))
-                cmd = run_mock.call_args[0][0]
-                self.assertIn("-Quality", cmd)
-                self.assertIn("high", cmd)
-                self.assertIn("-Fps", cmd)
-                self.assertIn("90", cmd)
-
-                guide = CloneGuidePage()
-                self.assertEqual(["60", "90", "120"], list(guide.fps_switch._buttons.keys()))
-                self.assertEqual("120", guide.fps_switch.value())
-                guide._on_quality_changed("eco")
-                self.assertEqual(["15", "30"], list(guide.fps_switch._buttons.keys()))
-                self.assertEqual("30", guide.fps_switch.value())
-                guide._on_fps_changed("15")
-                self.assertEqual(15, clone_quality.current_fps("eco", app_dir=root))
-
-                win = QMainWindow()
-                win.stackedWidget = QStackedWidget(win)
-                settings_page = SettingsPage(win)
-                self.assertEqual(["15", "30"], list(settings_page.clone_fps_switch._buttons.keys()))
-                self.assertEqual("15", settings_page.clone_fps_switch.value())
-                settings_page._set_clone_quality("balanced")
-                self.assertEqual(["30", "60"], list(settings_page.clone_fps_switch._buttons.keys()))
-                self.assertEqual("60", settings_page.clone_fps_switch.value())
-                settings_page._set_clone_quality("high")
-                self.assertEqual(
-                    ["60", "90", "120"], list(settings_page.clone_fps_switch._buttons.keys())
-                )
-                settings_page._set_clone_fps("90")
-                self.assertEqual(90, clone_quality.current_fps("high", app_dir=root))
-
-        setup_ps1 = (REPO / "tools" / "clone_desktop" / "setup.ps1").read_text(encoding="utf-8")
-        self.assertIn("[int]$Fps = 0", setup_ps1)
-        for expected in ("@(15, 30)", "@(30, 60)", "@(60, 90, 120)", "90  { 11 }", "120 { 8 }"):
-            self.assertIn(expected, setup_ps1)
+        with tempfile.TemporaryDirectory(dir=REPO) as folder, (
+            patch.object(q, "app_root", return_value=Path(folder))
+        ):
+            win = QMainWindow()
+            win.stackedWidget = QStackedWidget(win)
+            settings = SettingsPage(win)
+            guide = CloneGuidePage()
+            switches = guide.clone_display.switches
+            self.assertEqual(list(switches["fps"]._buttons), ["30", "60", "90", "120"])
+            for name, value in (("resolution", "1440"), ("fps", "90"), ("scaling", "fit")):
+                switches[name].changed.emit(value)
+                settings._refresh_clone()
+                self.assertEqual(settings.clone_display.switches[name].value(), value)
+            self.assertEqual(q.load(), q.Profile("1440", 90, "fit"))
+            self.assertTrue(guide.diag.isHidden())
+            with patch.object(q, "diagnostics", return_value="会话桌面  2560×1440"):
+                guide.toggle_diag.click()
+                self.assertFalse(guide.diag.isHidden())
+                self.assertIn("2560×1440", guide._snapshot)
+            with patch.object(q, "apply_system_optimization", return_value=True) as apply:
+                guide.clone_display.apply()
+                apply.assert_called_once_with(90)
 
     def test_building_shell_pages_never_shows_parentless_widgets(self):
         from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget

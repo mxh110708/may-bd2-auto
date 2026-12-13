@@ -590,14 +590,11 @@ def run_setup(undo: bool = False) -> None:
     if undo:
         command.append("-Undo")
     else:
-        try:
-            from src.utils import clone_quality
+        from src.utils import clone_quality
 
-            tier = clone_quality.current_tier()
-            fps = clone_quality.current_fps(tier)
-            command += ["-Quality", tier, "-Fps", str(fps)]
-        except Exception:
-            pass
+        profile = clone_quality.load()
+        clone_quality.save(profile)
+        command += ["-Fps", str(profile.fps)]
     subprocess.Popen(command, cwd=str(REPO), creationflags=subprocess.CREATE_NEW_CONSOLE)
 
 
@@ -745,12 +742,14 @@ def open_viewer(launch_tool: bool = True) -> bool:
         args += ["-move", starter_launch_uri()]
     except Exception:
         pass
-    try:
-        from src.utils import clone_quality
+    from src.utils import clone_quality
 
-        quality = clone_quality.sync_viewer()
-    except Exception:
-        quality = "balanced"
+    try:
+        clone_quality.sync_viewer()
+    except OSError:
+        restore_paused_startup()
+        open_failure["why"] = "无法写入分身显示设置，请检查目录权限"
+        return False
     try:
         if (
             VIEWER.exists()
@@ -758,7 +757,6 @@ def open_viewer(launch_tool: bool = True) -> bool:
         ):
             if VIEWER_ICON.is_file():
                 args += ["-icon", str(VIEWER_ICON)]
-            args += ["-quality", quality]
     except OSError:
         pass
     open_failure["why"] = ""

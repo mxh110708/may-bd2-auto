@@ -15,8 +15,8 @@
     RemoteDesktop_SuppressWhenMinimized = 2, so a minimised viewer keeps
     the clone desktop drawing.
   - As Administrator (one UAC prompt) it turns on Windows child sessions
-    (WTSEnableChildSessions). Like BetterGI, it leaves Remote Desktop, the
-    firewall and policies alone.
+    (WTSEnableChildSessions). Like BetterGI, it leaves inbound Remote Desktop and the
+    firewall alone. It applies the GPU, AVC444 and frame interval preferences.
   - Only with -AllowRdp (a fallback, in case a PC refuses the child session
     while Remote Desktop is off): it also adds two Windows Firewall rules
     that block inbound Remote Desktop from other machines, sets
@@ -35,9 +35,8 @@ param(
     [switch]$Undo,
     [switch]$NoPause,
     [switch]$AllowRdp,
-    [ValidateSet('eco', 'balanced', 'high')]
-    [string]$Quality = 'balanced',
-    [int]$Fps = 0,
+    [ValidateSet(30, 60, 90, 120)]
+    [int]$Fps = 60,
     [switch]$ApplyQualityOnly,
     # Internal: the Administrator half, started by this script itself.
     [switch]$AdminPart,
@@ -55,20 +54,13 @@ $winStationsKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinSta
 $tsPolicyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
 $clientKey = 'HKCU:\Software\Microsoft\Terminal Server Client'
 
-function Apply-RdpQualityPolicies([hashtable]$state, [string]$tier, [int]$fps = 0) {
-    $allowedFps = switch ($tier) {
-        'eco'  { @(15, 30) }
-        'high' { @(60, 90, 120) }
-        default { @(30, 60) }
-    }
-    $effectiveFps = if ($allowedFps -contains $fps) { $fps } else { $allowedFps[0] }
-    $interval = switch ($effectiveFps) {
-        15  { 66 }
+function Apply-RdpQualityPolicies([hashtable]$state, [int]$fps) {
+    $interval = switch ($fps) {
         30  { 33 }
         60  { 15 }
         90  { 11 }
         120 { 8 }
-        default { 33 }
+        default { throw "不支持的目标帧率 $fps" }
     }
     if (-not $state.ContainsKey('dwmFrameIntervalBefore')) {
         $prev = (Get-ItemProperty -Path $winStationsKey -Name DWMFRAMEINTERVAL -ErrorAction SilentlyContinue).DWMFRAMEINTERVAL
@@ -86,14 +78,14 @@ function Apply-RdpQualityPolicies([hashtable]$state, [string]$tier, [int]$fps = 
         $state['rdpPolicyBefore'] = $saved
         Write-State $state
     }
-    New-Item -Path $tsPolicyKey -Force | Out-Null
-    $hw = if ($tier -eq 'eco') { 0 } else { 1 }
-    $avc444 = if ($tier -eq 'high') { 1 } else { 0 }
-    Set-ItemProperty -Path $tsPolicyKey -Name bEnumerateHWBeforeSW -Value $hw -Type DWord
-    Set-ItemProperty -Path $tsPolicyKey -Name AVCHardwareEncodePreferred -Value $hw -Type DWord
-    Set-ItemProperty -Path $tsPolicyKey -Name fEnableWddmDriver -Value $hw -Type DWord
-    Set-ItemProperty -Path $tsPolicyKey -Name AVC444ModePreferred -Value $avc444 -Type DWord
-    Say "已应用桌面分身性能档位：$tier / ${effectiveFps} FPS（DWMFRAMEINTERVAL=$interval, GPU=$hw, AVC444=$avc444）"
+    if (-not (Test-Path -LiteralPath $tsPolicyKey)) {
+        New-Item -Path $tsPolicyKey -Force | Out-Null
+    }
+    Set-ItemProperty -Path $tsPolicyKey -Name bEnumerateHWBeforeSW -Value 1 -Type DWord
+    Set-ItemProperty -Path $tsPolicyKey -Name AVCHardwareEncodePreferred -Value 1 -Type DWord
+    Set-ItemProperty -Path $tsPolicyKey -Name fEnableWddmDriver -Value 1 -Type DWord
+    Set-ItemProperty -Path $tsPolicyKey -Name AVC444ModePreferred -Value 1 -Type DWord
+    Say "已应用桌面分身画质策略：$fps FPS（DWMFRAMEINTERVAL=$interval, GPU=1, AVC444=1）"
 }
 
 function Restore-RdpQualityPolicies([hashtable]$state) {
@@ -112,7 +104,9 @@ function Restore-RdpQualityPolicies([hashtable]$state) {
             if ($null -eq $p.Value) {
                 Remove-ItemProperty -Path $tsPolicyKey -Name $p.Name -ErrorAction SilentlyContinue
             } else {
-                New-Item -Path $tsPolicyKey -Force | Out-Null
+                if (-not (Test-Path -LiteralPath $tsPolicyKey)) {
+                    New-Item -Path $tsPolicyKey -Force | Out-Null
+                }
                 Set-ItemProperty -Path $tsPolicyKey -Name $p.Name -Value ([int]$p.Value) -Type DWord
             }
         }
@@ -190,7 +184,8 @@ function Invoke-AdminPart {
             Say '配置前桌面分身功能原本即处于开启状态，保持不变'
         } else {
             [void][Bd2Auto.ChildSessions]::WTSEnableChildSessions($false)
-            Say ('关闭桌面分身功能：{0}' -f $(if (Test-ChildSessions) { '失败，仍处于开启状态' } else { '已关闭' }))
+            if (Test-ChildSessions) { throw '未能关闭分身，已保留还原备份' }
+            Say '桌面分身功能已关闭'
         }
         if ($state.ContainsKey('denyBefore')) {
             $deny = 1
@@ -209,7 +204,7 @@ function Invoke-AdminPart {
     }
 
     if ($ApplyQualityOnly) {
-        Apply-RdpQualityPolicies $state $Quality $Fps
+        Apply-RdpQualityPolicies $state $Fps
         return
     }
 
@@ -226,7 +221,7 @@ function Invoke-AdminPart {
     [void][Bd2Auto.ChildSessions]::WTSEnableChildSessions($true)
     if (-not (Test-ChildSessions)) { throw '无法开启桌面分身功能（WTSEnableChildSessions 失败）' }
     Say '桌面分身功能：已开启'
-    Apply-RdpQualityPolicies $state $Quality $Fps
+    Apply-RdpQualityPolicies $state $Fps
     if (-not $AllowRdp) { return }
 
     if (-not $state.ContainsKey('denyBefore')) {
@@ -251,11 +246,12 @@ function Invoke-Elevated {
         return $true
     }
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"",
-        '-AdminPart', '-DataDir', "`"$DataDir`"", '-Quality', $Quality, '-Fps', "$Fps")
+        '-AdminPart', '-DataDir', "`"$DataDir`"", '-Fps', "$Fps")
     if ($Undo) { $argList += '-Undo' }
     if ($AllowRdp) { $argList += '-AllowRdp' }
     if ($ApplyQualityOnly) { $argList += '-ApplyQualityOnly' }
-    $before = @(Get-Content -LiteralPath $logFile -Encoding UTF8).Count
+    $before = 0
+    if (Test-Path -LiteralPath $logFile) { $before = @(Get-Content -LiteralPath $logFile -Encoding UTF8).Count }
     Write-Host '弹出「用户账户控制」提示时请点击「是」。'
     try {
         $p = Start-Process -FilePath powershell.exe -ArgumentList $argList -Verb RunAs -Wait -PassThru -WindowStyle Hidden
@@ -263,10 +259,9 @@ function Invoke-Elevated {
         Say '未点击「是」，系统设置未做更改。'
         return $false
     }
-    # Show what the hidden Administrator window logged; the callers check
-    # the resulting system state rather than its exit code.
+    # Keep the restore backup if the elevated step failed.
     Get-Content -LiteralPath $logFile -Encoding UTF8 | Select-Object -Skip $before | ForEach-Object { Write-Host $_ }
-    $true
+    return ($p.ExitCode -eq 0)
 }
 
 function Install {
@@ -350,7 +345,7 @@ function Uninstall {
         Set-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -Value ([int]$before) -Type DWord
         Say "RemoteDesktop_SuppressWhenMinimized 已恢复为 $before"
     }
-    foreach ($name in 'CloneDesktop.exe', 'setup-state.json') {
+    foreach ($name in 'CloneDesktop.exe', 'quality.txt', 'display.txt', 'display-status.txt', 'setup-state.json') {
         $path = Join-Path $DataDir $name
         if (Test-Path -LiteralPath $path) {
             Remove-Item -LiteralPath $path -Force

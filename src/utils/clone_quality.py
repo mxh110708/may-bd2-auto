@@ -1,251 +1,159 @@
-"""Desktop Clone quality & resource-usage tiers (eco / balanced / high)."""
+"""Independent clone display preferences and Windows policy readback."""
 
 from __future__ import annotations
 
 import json
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from src.compat.safe_json import write_text_atomic
 from src.utils import clone_desktop
 
+FPS_INTERVAL_MS = {30: 33, 60: 15, 90: 11, 120: 8}
+OPTIONS = {
+    "resolution": {"1080": "1080p", "1440": "1440p"},
+    "fps": {str(f): f"{f} FPS" for f in FPS_INTERVAL_MS},
+    "scaling": {"native": "原始尺寸", "fit": "适应窗口"},
+}
+CONFIG_REL_PATH = Path("configs") / "clone_profile.json"
+
 
 @dataclass(frozen=True)
-class TierSpec:
-    key: str
-    label: str
-    summary: str
-    desktop_width: int
-    desktop_height: int
-    window_width: int
-    window_height: int
-    color_depth: int
-    fps_interval_ms: int
-    gpu_accel: bool
-    avc444: bool
-    fps_options: tuple[int, ...]
-    default_fps: int
-
-
-FPS_INTERVAL_MS: dict[int, int] = {
-    15: 66,
-    30: 33,
-    60: 15,
-    90: 11,
-    120: 8,
-}
-
-
-TIER_SPECS: dict[str, TierSpec] = {
-    "eco": TierSpec(
-        key="eco",
-        label="节能低占用",
-        summary="1280×720 窗口 · 16 位色 · ~15 FPS · 开启压缩（最低资源占用，适合纯挂机）",
-        desktop_width=1920,
-        desktop_height=1080,
-        window_width=1280,
-        window_height=720,
-        color_depth=16,
-        fps_interval_ms=66,
-        gpu_accel=False,
-        avc444=False,
-        fps_options=(15, 30),
-        default_fps=15,
-    ),
-    "balanced": TierSpec(
-        key="balanced",
-        label="均衡",
-        summary="1920×1080 点对点 · 32 位色 · ~30 FPS · 无压缩回环 + 硬件视频加速（推荐）",
-        desktop_width=1920,
-        desktop_height=1080,
-        window_width=1920,
-        window_height=1080,
-        color_depth=32,
-        fps_interval_ms=33,
-        gpu_accel=True,
-        avc444=False,
-        fps_options=(30, 60),
-        default_fps=30,
-    ),
-    "high": TierSpec(
-        key="high",
-        label="高清流畅",
-        summary=(
-            "2560×1440 点对点 · 32 位色 · ~60 FPS · "
-            "GPU 硬件编码 + AVC444（最高清晰度与流畅度）"
-        ),
-        desktop_width=2560,
-        desktop_height=1440,
-        window_width=2560,
-        window_height=1440,
-        color_depth=32,
-        fps_interval_ms=15,
-        gpu_accel=True,
-        avc444=True,
-        fps_options=(60, 90, 120),
-        default_fps=60,
-    ),
-}
-
-TIERS = ("eco", "balanced", "high")
-DEFAULT_TIER = "balanced"
-CONFIG_REL_PATH = Path("configs") / "clone_profile.json"
-VIEWER_QUALITY_FILE = clone_desktop.DATA_DIR / "quality.txt"
+class Profile:
+    resolution: str = "1080"
+    fps: int = 60
+    scaling: str = "native"
 
 
 def app_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def normalize_tier(value: str | None) -> str:
-    key = str(value or "").strip().lower()
-    return key if key in TIER_SPECS else DEFAULT_TIER
-
-
-def tier_spec(value: str | None = None, app_dir: Path | None = None) -> TierSpec:
-    key = current_tier(app_dir) if value is None else normalize_tier(value)
-    return TIER_SPECS[key]
-
-
-def fps_options(tier: str | None = None, app_dir: Path | None = None) -> tuple[int, ...]:
-    return tier_spec(tier, app_dir).fps_options
-
-
-def normalize_fps(tier: str, value: int | str | None) -> int:
-    spec = TIER_SPECS[normalize_tier(tier)]
+def load() -> Profile:
     try:
-        parsed = int(value) if value is not None else spec.default_fps
-    except (TypeError, ValueError):
-        return spec.default_fps
-    return parsed if parsed in spec.fps_options else spec.default_fps
+        data = json.loads((app_root() / CONFIG_REL_PATH).read_text("utf-8"))
+    except (OSError, ValueError):
+        return Profile()
+    if not isinstance(data, dict) or data.get("schema_version") != 2:
+        return Profile()
+    if any(str(data.get(k)) not in choices for k, choices in OPTIONS.items()):
+        return Profile()
+    return Profile(str(data["resolution"]), int(data["fps"]), data["scaling"])
 
 
-def _read_profile(app_dir: Path | None = None) -> dict:
-    base = Path(app_dir) if app_dir is not None else app_root()
-    path = base / CONFIG_REL_PATH
-    if path.is_file():
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                return data
-        except Exception:
-            pass
-    return {}
-
-
-def current_tier(app_dir: Path | None = None) -> str:
-    data = _read_profile(app_dir)
-    if data:
-        return normalize_tier(data.get("quality"))
-    return DEFAULT_TIER
-
-
-def current_fps(tier: str | None = None, app_dir: Path | None = None) -> int:
-    data = _read_profile(app_dir)
-    saved_tier = normalize_tier(data.get("quality")) if data else DEFAULT_TIER
-    target_tier = saved_tier if tier is None else normalize_tier(tier)
-    fps_by_tier = data.get("fps_by_tier")
-    if isinstance(fps_by_tier, dict) and target_tier in fps_by_tier:
-        return normalize_fps(target_tier, fps_by_tier[target_tier])
-    if target_tier == saved_tier and "fps" in data:
-        return normalize_fps(target_tier, data.get("fps"))
-    return TIER_SPECS[target_tier].default_fps
-
-
-def fps_interval_ms(
-    tier: str | None = None, fps: int | None = None, app_dir: Path | None = None
-) -> int:
-    key = current_tier(app_dir) if tier is None else normalize_tier(tier)
-    eff_fps = current_fps(key, app_dir) if fps is None else normalize_fps(key, fps)
-    return FPS_INTERVAL_MS[eff_fps]
-
-
-def tier_summary(
-    tier: str | None = None, fps: int | None = None, app_dir: Path | None = None
-) -> str:
-    key = current_tier(app_dir) if tier is None else normalize_tier(tier)
-    eff_fps = current_fps(key, app_dir) if fps is None else normalize_fps(key, fps)
-    if key == "eco":
-        return f"1280×720 窗口 · 16 位色 · ~{eff_fps} FPS · 开启压缩（最低资源占用，适合纯挂机）"
-    if key == "high":
-        return (
-            f"2560×1440 点对点 · 32 位色 · ~{eff_fps} FPS "
-            "· GPU 硬件编码 + AVC444（最高清晰度与流畅度）"
-        )
-    return f"1920×1080 点对点 · 32 位色 · ~{eff_fps} FPS · 无压缩回环 + 硬件视频加速（推荐）"
-
-
-def fps_hint(tier: str | None = None, fps: int | None = None, app_dir: Path | None = None) -> str:
-    key = current_tier(app_dir) if tier is None else normalize_tier(tier)
-    eff_fps = current_fps(key, app_dir) if fps is None else normalize_fps(key, fps)
-    interval = FPS_INTERVAL_MS[eff_fps]
-    if eff_fps > 60:
-        return (
-            f"当前上限 {eff_fps} FPS（DWMFRAMEINTERVAL={interval} ms；"
-            "超过 60 FPS 受 Windows 远程桌面实际刷新上限与显卡能力影响，"
-            "需点击「应用到系统」并重开分身生效）"
-        )
-    return (
-        f"当前上限 {eff_fps} FPS（DWMFRAMEINTERVAL={interval} "
-        "ms；需点击「应用到系统」并重开桌面分身窗口后生效）"
-    )
-
-
-def set_tier(
-    tier: str, app_dir: Path | None = None, sync: bool = True, fps: int | None = None
-) -> str:
-    key = normalize_tier(tier)
-    base = Path(app_dir) if app_dir is not None else app_root()
-    data = _read_profile(base)
-    raw_map = data.get("fps_by_tier")
-    fps_by_tier: dict[str, int] = {}
-    if isinstance(raw_map, dict):
-        for tier_key, val in raw_map.items():
-            if tier_key in TIER_SPECS:
-                fps_by_tier[tier_key] = normalize_fps(tier_key, val)
-    eff_fps = normalize_fps(key, fps) if fps is not None else current_fps(key, app_dir=base)
-    fps_by_tier[key] = eff_fps
-    path = base / CONFIG_REL_PATH
+def save(profile: Profile) -> None:
+    if any(str(getattr(profile, k)) not in choices for k, choices in OPTIONS.items()):
+        raise ValueError("分身画质设置无效")
+    path = app_root() / CONFIG_REL_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "quality": key,
-        "fps": eff_fps,
-        "fps_by_tier": fps_by_tier,
-    }
-    write_text_atomic(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
-    if sync:
-        sync_viewer(key)
-    return key
+    data = {"schema_version": 2, **asdict(profile)}
+    write_text_atomic(path, json.dumps(data, indent=2) + "\n")
 
 
-def set_fps(
-    fps: int | str, tier: str | None = None, app_dir: Path | None = None, sync: bool = True
-) -> int:
-    key = current_tier(app_dir) if tier is None else normalize_tier(tier)
-    eff_fps = normalize_fps(key, fps)
-    set_tier(key, app_dir=app_dir, sync=sync, fps=eff_fps)
-    return eff_fps
+def sync_viewer() -> None:
+    profile = load()
+    target = clone_desktop.DATA_DIR / "display.txt"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    write_text_atomic(target, f"{profile.resolution} {profile.scaling} {profile.fps}")
 
 
-def sync_viewer(tier: str | None = None, viewer_file: Path | None = None) -> str:
-    key = current_tier() if tier is None else normalize_tier(tier)
-    target = viewer_file if viewer_file is not None else VIEWER_QUALITY_FILE
+def read_policy() -> tuple[int | None, ...] | None:
+    if sys.platform != "win32":
+        return None
+    import winreg
+
+    def read(path, name):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as key:
+                return winreg.QueryValueEx(key, name)[0]
+        except FileNotFoundError:
+            return None
+
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(key, encoding="ascii")
+        path = r"SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services"
+        interval = read(
+            r"SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations", "DWMFRAMEINTERVAL"
+        )
+        return (
+            interval,
+            read(path, "bEnumerateHWBeforeSW"),
+            read(path, "AVCHardwareEncodePreferred"),
+            read(path, "fEnableWddmDriver"),
+            read(path, "AVC444ModePreferred"),
+        )
     except OSError:
-        pass
-    return key
+        return None
 
 
-def apply_system_optimization(tier: str | None = None, fps: int | None = None) -> bool:
-    """Apply reversible Windows RDP GPU/FPS registry tuning for the chosen tier."""
+def policy_hint(fps: int, applied: bool | None = None) -> str:
+    actual = read_policy()
+    if applied is False:
+        return "未完成系统优化，请检查管理员授权和写入权限"
+    if actual is None:
+        return "无法核实系统策略，请检查读取权限"
+    expected = (FPS_INTERVAL_MS[fps], 1, 1, 1, 1)
+    if actual == expected:
+        return "系统策略已更新，请重开分身" if applied else "系统策略与当前设置一致"
+    names = ("帧间隔", "GPU", "硬件编码", "WDDM", "AVC444")
+    diff = []
+    for name, old, new in zip(names, actual, expected):
+        if old != new:
+            unit = " ms" if name == "帧间隔" else ""
+            diff.append(f"{name} {old if old is not None else '未设置'} → {new}{unit}")
+    status = "写入后仍不一致" if applied else "待应用"
+    return f"{status} · " + "、".join(diff) + "（需管理员权限）"
+
+
+def diagnostics() -> str:
+    policy = read_policy()
+    lines = [f"目标帧率  {load().fps} FPS", "实际帧率与协商编码格式  未获取"]
+    if policy:
+        names = ("系统帧间隔", "GPU 优先", "硬件编码优先", "WDDM", "AVC444 优先")
+        for i, (key, value) in enumerate(zip(names, policy)):
+            label = (
+                "未设置"
+                if value is None
+                else (f"{value} ms" if i == 0 else ("已开启" if value else "已关闭"))
+            )
+            lines.append(f"{key}  {label}")
+    else:
+        lines.append("系统策略  未获取")
+    try:
+        import psutil
+
+        path = clone_desktop.DATA_DIR / "display-status.txt"
+        values = path.read_text("utf-8-sig").split()
+        if len(values) != 13 or not all(v.isdecimal() for v in values):
+            raise ValueError
+        pid, state, w, h, cw, ch, vw, vh, dpi, depth, native, fps, target = map(int, values)
+        proc = psutil.Process(pid)
+        if proc.name().lower() != "clonedesktop.exe" or proc.create_time() > path.stat().st_mtime:
+            raise ValueError
+        lines.append("连接状态  " + {0: "已断开", 1: "已连接", 2: "连接中"}[state])
+        if state == 1 and w and h:
+            lines.extend(
+                [
+                    f"会话桌面  {w}×{h} · {depth} 位色",
+                    f"窗口可用区域  {cw}×{ch} · DPI {dpi}",
+                    f"实际画面  {vw}×{vh} · 缩放 {vw / w:.1%}",
+                    "显示方式  " + ("原始尺寸" if native else "适应窗口"),
+                ]
+            )
+            if load() != Profile(str(target), fps, "native" if native else "fit"):
+                lines.append("已修改设置，请重开分身")
+    except (OSError, ValueError, KeyError, psutil.Error):
+        lines.append("当前分身会话  未获取")
+    return "\n".join(lines)
+
+
+def apply_system_optimization(fps: int) -> bool:
+    """Apply reversible Windows RDP GPU and frame interval preferences."""
     if sys.platform != "win32":
         return False
-    key = current_tier() if tier is None else normalize_tier(tier)
-    eff_fps = current_fps(key) if fps is None else normalize_fps(key, fps)
+    if fps not in FPS_INTERVAL_MS:
+        return False
     script = clone_desktop.SETUP_SCRIPT
     if not script.is_file():
         return False
@@ -257,10 +165,8 @@ def apply_system_optimization(tier: str | None = None, fps: int | None = None) -
         "-File",
         str(script),
         "-ApplyQualityOnly",
-        "-Quality",
-        key,
         "-Fps",
-        str(eff_fps),
+        str(fps),
         "-NoPause",
     ]
     kwargs = {}
@@ -269,5 +175,5 @@ def apply_system_optimization(tier: str | None = None, fps: int | None = None) -
     try:
         result = subprocess.run(cmd, timeout=60, check=False, **kwargs)
         return result.returncode == 0
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return False

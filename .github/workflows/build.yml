@@ -64,6 +64,8 @@ jobs:
             tests.test_portable_updater `
             tests.test_overview_page `
             tests.test_home_summary `
+            tests.test_qt_modules `
+            tests.test_clone_display `
             tests.test_clone_flow `
             tests.test_story_page `
             tests.test_skill_practice `
@@ -108,7 +110,11 @@ jobs:
             tests.test_dependency_management `
             tests.test_build_workflow -q
 
-      - name: Verify clone wallpaper rotation policy
+      - name: Verify clone display policies and restore offline
+        shell: pwsh
+        run: .\scripts\check_clone_display.ps1
+
+      - name: Verify clone wallpaper rotation and window scaling
         shell: pwsh
         run: .\.venv\Scripts\python.exe scripts/check_clone_wallpaper.py
 
