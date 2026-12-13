@@ -72,6 +72,8 @@ jobs:
             tests.test_click_jitter `
             tests.test_run_hang_guards `
             tests.test_wait_tally `
+            tests.test_trade_recent_not_square_1212 `
+            tests.test_trade_wait_next_screen_1212 `
             tests.test_trade_no_sibia_1212 `
             tests.test_classify_presence_reads `
             tests.test_no_interrupt_outside_game `
