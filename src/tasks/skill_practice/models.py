@@ -80,10 +80,6 @@ PRACTICE_SKILLS: tuple[SkillSpec, ...] = (
 )
 
 PRACTICE_SKILLS_BY_KEY: dict[str, SkillSpec] = {spec.key: spec for spec in PRACTICE_SKILLS}
-LEGACY_SKILL_KEYS = {"sprint": "dash", "stealth": "hide"}
-PRACTICE_SKILLS_BY_KEY.update(
-    {old: PRACTICE_SKILLS_BY_KEY[new] for new, old in LEGACY_SKILL_KEYS.items()}
-)
 FIELD_SKILL_KEYS: tuple[str, ...] = tuple(
     spec.key for spec in PRACTICE_SKILLS if spec.kind == "field"
 )
@@ -124,7 +120,7 @@ def build_plan(config: Mapping[str, Any] | None) -> dict[str, int]:
     for spec in PRACTICE_SKILLS:
         count = clamp_count(source.get(spec.config_key, 0))
         if count > 0:
-            plan[LEGACY_SKILL_KEYS.get(spec.key, spec.key)] = count
+            plan[spec.key] = count
     return plan
 
 

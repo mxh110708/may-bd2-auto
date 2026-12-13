@@ -25,13 +25,12 @@ from src.tasks.map_trade.collector_constants import (
     SEARCH_COUNTDOWN_PATTERN,
     SEARCH_COUNTDOWN_REFERENCE_ROI,
 )
-from src.tasks.skill_practice.models import LEGACY_SKILL_KEYS
 from src.tasks.steal.panel import PANEL_RECT, POPUP_RECT, TOAST_RECT
 from src.utils import image_io
 from src.utils.image_utils import green_mask_from_template, template_match_response, to_gray
 from src.utils.stop_exc import reraise_if_stopping
 
-# Map other_skills.OTHER_SKILLS labels -> our Mainland Simplified Chinese skill keys.
+# Recognition labels can differ from the display names (e.g. 藏身 → 隐身).
 _OTHER_LABEL_TO_KEY = {
     "飞奔": "sprint",
     "迅速": "swift",
@@ -257,8 +256,6 @@ def detect_field_skill_slots(
             top_label, top_score = ranked[0]
             second_score = ranked[1][1] if len(ranked) > 1 else -1.0
             mapped = _OTHER_LABEL_TO_KEY.get(top_label)
-            if mapped not in wanted:
-                mapped = LEGACY_SKILL_KEYS.get(mapped)
             if (
                 mapped in wanted
                 and top_score >= _FIELD_MATCH_MIN_SCORE

@@ -118,6 +118,13 @@ class SkillPracticeModelAndDetectorTests(unittest.TestCase):
         config[models.PRACTICE_MODE_KEY] = "custom_count"
         self.assertEqual(models.practice_mode(config), "custom_count")
 
+    def test_each_skill_has_one_key_in_both_modes(self):
+        config = {spec.enable_key: True for spec in models.PRACTICE_SKILLS}
+        config.update({spec.config_key: 1 for spec in models.PRACTICE_SKILLS})
+        selected = models.build_selected_skills(config)
+        self.assertEqual(list(models.build_plan(config)), selected)
+        self.assertEqual(list(models.PRACTICE_SKILLS_BY_KEY), selected)
+
     def test_build_plan_and_clamping(self):
         plan = models.build_plan(
             {
@@ -127,7 +134,7 @@ class SkillPracticeModelAndDetectorTests(unittest.TestCase):
                 "练习_砍价次数": "25",
             }
         )
-        self.assertEqual(plan, {"search": 10, "hide": models.MAX_SKILL_ROUNDS, "bargain": 25})
+        self.assertEqual(plan, {"search": 10, "stealth": models.MAX_SKILL_ROUNDS, "bargain": 25})
         self.assertEqual(models.clamp_interval(0.1), 0.5)
         self.assertEqual(models.clamp_interval(5.0), 2.0)
         self.assertEqual(models.clamp_interval("invalid"), models.SKILL_INTERVAL_DEFAULT)
@@ -275,7 +282,7 @@ class FieldSkillTemplateTests(unittest.TestCase):
             detector.detect_field_skill_slots(frame, {"search"})["search"].slot, "search"
         )
         self.assertEqual(
-            detector.detect_field_skill_slots(frame, {"dash"}, vision=vision)["dash"].slot,
+            detector.detect_field_skill_slots(frame, {"sprint"}, vision=vision)["sprint"].slot,
             expected["sprint"],
         )
 
@@ -381,13 +388,13 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             task,
             vision=None,
             navigator=nav,
-            plan={"search": 2, "dash": 1, "bargain": 2},
+            plan={"search": 2, "sprint": 1, "bargain": 2},
             interval=0.8,
         )
 
         hits = {
             "search": detector.FieldSlotHit("search", "search", (0.82, 0.92), 0.95, 1.0),
-            "dash": detector.FieldSlotHit("dash", "absorb", (0.80, 0.81), 0.94, 1.0),
+            "sprint": detector.FieldSlotHit("sprint", "absorb", (0.80, 0.81), 0.94, 1.0),
         }
         next_chapter_hits = {
             "search": detector.FieldSlotHit("search", "search", (0.83, 0.90), 0.96, 1.0)
@@ -415,7 +422,7 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
         self.assertEqual(task.clicks[-1], (0.83, 0.90))
         self.assertEqual(runner.progress.chapter_switches, 1)
-        self.assertEqual(runner.progress.done, {"search": 2, "dash": 1, "bargain": 2})
+        self.assertEqual(runner.progress.done, {"search": 2, "sprint": 1, "bargain": 2})
         self.assertEqual(nav.bargains, ["enter", "menu"])
         self.assertIn("探查 2/2", summary)
         self.assertIn("飞奔 1/1", summary)
@@ -425,9 +432,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         task = _FakeTask()
         nav = _FakeNavigator()
         runner = SkillPracticeRunner(
-            task, vision=None, navigator=nav, plan={"dash": 5, "bargain": 3}, interval=0.8
+            task, vision=None, navigator=nav, plan={"sprint": 5, "bargain": 3}, interval=0.8
         )
-        hits = {"dash": detector.FieldSlotHit("dash", "absorb", (0.80, 0.81), 0.94, 1.0)}
+        hits = {"sprint": detector.FieldSlotHit("sprint", "absorb", (0.80, 0.81), 0.94, 1.0)}
         with (
             mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1),
             mock.patch(
@@ -449,9 +456,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         task = _FakeTask()
         nav = _FakeNavigator()
         runner = SkillPracticeRunner(
-            task, vision=None, navigator=nav, plan={"hide": 3}, interval=0.8
+            task, vision=None, navigator=nav, plan={"stealth": 3}, interval=0.8
         )
-        hits = {"hide": detector.FieldSlotHit("hide", "absorb", (0.80, 0.81), 0.94, 1.0)}
+        hits = {"stealth": detector.FieldSlotHit("stealth", "absorb", (0.80, 0.81), 0.94, 1.0)}
         with (
             mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1),
             mock.patch(

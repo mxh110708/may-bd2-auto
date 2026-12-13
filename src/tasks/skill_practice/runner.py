@@ -86,9 +86,7 @@ class SkillPracticeRunner:
         self.max_level = mode == MAX_LEVEL_MODE
         if self.max_level:
             targets = {
-                PRACTICE_SKILLS_BY_KEY[key].key: 0
-                for key in selected_skills or ()
-                if key in PRACTICE_SKILLS_BY_KEY
+                key: 0 for key in selected_skills or () if key in PRACTICE_SKILLS_BY_KEY
             }
         else:
             targets = {
