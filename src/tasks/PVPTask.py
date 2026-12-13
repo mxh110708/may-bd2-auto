@@ -15,8 +15,9 @@ from src.tasks.BaseBD2Task import (
     RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS,
     BaseBD2Task,
 )
+from src.tasks.cartridge_vision import CartridgeVisionMixin
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
-from src.utils import known_popups, ocr_size, task_vision
+from src.utils import known_popups, task_vision
 from src.utils.calibration import FHD_1080, HD_720, QHD_1440
 from src.utils.cartridge_collection import (
     BATTLE_ROW_PATTERNS,
@@ -427,7 +428,8 @@ def _moved_both_ways(before, after, steps) -> bool:
     return True
 
 
-class PVPTask(BaseBD2Task):
+class PVPTask(CartridgeVisionMixin, BaseBD2Task):
+    OCR_THRESHOLD_KEY = "PVP OCR 阈值"
     recover_home_on_failure = True
     start_from_home = True
     frozen_retry = True
@@ -493,7 +495,7 @@ class PVPTask(BaseBD2Task):
                 "竞技场战斗倍数": 40,
                 "加载页面阈值": 0.72,
                 "主页压暗阈值": HOME_DIMMED_P95_THRESHOLD_DEFAULT,
-                "PVP OCR 阈值": 0.2,
+                self.OCR_THRESHOLD_KEY: 0.2,
                 "主页确认等待秒数": 10.0,
                 "快速卡带等待秒数": 10.0,
                 "卡带选择页确认等待秒数": 10.0,
@@ -538,7 +540,7 @@ class PVPTask(BaseBD2Task):
                     "游戏设置为点击移动时选「鼠标点击舞台」；用 WASD 移动的玩家选"
                     "「键盘WASD走到舞台」，脚本会用键盘把角色走到红色舞台正中。"
                 ),
-                "PVP OCR 阈值": "镜中之战流程 OCR 使用的最低可信度。",
+                self.OCR_THRESHOLD_KEY: "镜中之战流程 OCR 使用的最低可信度。",
                 "PVP 结算基准等待分钟": (
                     "打 40 场的结算等待时间，实际按场数折算（至少 90 秒）；"
                     "读到「正在进行」时继续等。"
@@ -3692,81 +3694,6 @@ class PVPTask(BaseBD2Task):
 
     def _passes(self, result: MatchResult, spec: TemplateSpec) -> bool:
         return task_vision.passes_match(result, spec, self.config)
-
-    def _ocr_text(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ) -> str:
-        return " ".join(
-            label
-            for label, _confidence in self._ocr_entries(
-                frame,
-                name,
-                roi,
-                ocr_scale=ocr_scale,
-            )
-        )
-
-    def _ocr_entries(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ) -> list[tuple[str, float]]:
-        boxes = self._ocr_boxes(
-            frame,
-            name=name,
-            roi=roi,
-            ocr_scale=ocr_scale,
-        )
-        entries = []
-        for box in boxes:
-            label = getattr(box, "name", "")
-            if not label:
-                continue
-            confidence = float(getattr(box, "confidence", 1.0))
-            if confidence > 1.0:
-                confidence /= 100.0
-            entries.append((label, confidence))
-        return entries
-
-    def _ocr_boxes(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ):
-        ocr_frame = self._crop_reference(frame, roi) if roi is not None else frame
-        try:
-            if ocr_scale <= 0:
-                raise ValueError("ocr_scale must be positive")
-            if ocr_scale != 1.0:
-                ocr_frame = cv2.resize(
-                    ocr_frame,
-                    None,
-                    fx=ocr_scale,
-                    fy=ocr_scale,
-                    interpolation=cv2.INTER_CUBIC,
-                )
-            return self.ocr(
-                frame=ocr_frame,
-                threshold=float(self.config.get("PVP OCR 阈值", 0.2)),
-                target_height=ocr_size.READ_HEIGHT,
-                log=False,
-                name=name,
-                reread=ocr_scale == 1.0,
-            )
-        except (TaskDisabledException, FinishedException):
-            raise
-        except Exception as exc:
-            reraise_if_stopping()
-            self.info_set(f"{name} OCR 错误", str(exc))
-            return []
 
     def _click_ocr_pattern_center(
         self,

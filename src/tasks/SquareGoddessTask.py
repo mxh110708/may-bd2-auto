@@ -13,13 +13,14 @@ from src.tasks.BaseBD2Task import (
     BaseBD2Task,
     CartridgeSpecialPageResult,
 )
+from src.tasks.cartridge_vision import CartridgeVisionMixin
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.map_trade.navigator_constants import (
     AUTO_MOVE_CANCEL_ATTEMPTS,
     AUTO_MOVE_CANCEL_REFERENCE_POINT,
     AUTO_MOVE_IDLE_READS,
 )
-from src.utils import day_record, ocr_size, task_vision
+from src.utils import day_record, task_vision
 from src.utils.calibration import FHD_1080, HD_720
 from src.utils.cartridge_quick_switch import (
     CHARACTER_CATEGORY_LABEL,
@@ -130,7 +131,8 @@ def home_fail_why(task) -> str:
     return f"：{why}" if why else ""
 
 
-class SquareGoddessTask(BaseBD2Task):
+class SquareGoddessTask(CartridgeVisionMixin, BaseBD2Task):
+    OCR_THRESHOLD_KEY = "广场 OCR 阈值"
     recover_home_on_failure = True
     start_from_home = True
     frozen_retry = True
@@ -186,7 +188,7 @@ class SquareGoddessTask(BaseBD2Task):
                 "卡带选择页确认等待秒数": 10.0,
                 "玩法类别高亮确认秒数": 3.0,
                 "玩法类别高亮像素比例": GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
-                "广场 OCR 阈值": 0.2,
+                self.OCR_THRESHOLD_KEY: 0.2,
                 "广场入场等待秒数": STUCK_SECONDS,
                 "女神像导航入口等待秒数": 8.0,
                 "女神像导航最长等待秒数": 90.0,
@@ -202,7 +204,7 @@ class SquareGoddessTask(BaseBD2Task):
         )
         self.config_description.update(
             {
-                "广场 OCR 阈值": "广场入场流程 OCR 使用的最低可信度。",
+                self.OCR_THRESHOLD_KEY: "广场入场流程 OCR 使用的最低可信度。",
                 "主页压暗阈值": "主页左列灰度 p99 低于该值视为被公告压暗（0-255）。",
                 "快速切换按钮阈值": "识别 QuickSwitchPlayIco.png 快速切换按钮的模板匹配阈值。",
                 "玩法类别高亮像素比例": (
@@ -1294,81 +1296,6 @@ class SquareGoddessTask(BaseBD2Task):
 
     def _passes(self, result: MatchResult, spec: TemplateSpec) -> bool:
         return task_vision.passes_match(result, spec, self.config)
-
-    def _ocr_text(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ) -> str:
-        return " ".join(
-            label
-            for label, _confidence in self._ocr_entries(
-                frame,
-                name,
-                roi,
-                ocr_scale=ocr_scale,
-            )
-        )
-
-    def _ocr_entries(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ) -> list[tuple[str, float]]:
-        boxes = self._ocr_boxes(
-            frame,
-            name=name,
-            roi=roi,
-            ocr_scale=ocr_scale,
-        )
-        entries = []
-        for box in boxes:
-            label = getattr(box, "name", "")
-            if not label:
-                continue
-            confidence = float(getattr(box, "confidence", 1.0))
-            if confidence > 1.0:
-                confidence /= 100.0
-            entries.append((label, confidence))
-        return entries
-
-    def _ocr_boxes(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ):
-        ocr_frame = self._crop_reference(frame, roi) if roi is not None else frame
-        try:
-            if ocr_scale <= 0:
-                raise ValueError("ocr_scale must be positive")
-            if ocr_scale != 1.0:
-                ocr_frame = cv2.resize(
-                    ocr_frame,
-                    None,
-                    fx=ocr_scale,
-                    fy=ocr_scale,
-                    interpolation=cv2.INTER_CUBIC,
-                )
-            return self.ocr(
-                frame=ocr_frame,
-                threshold=float(self.config.get("广场 OCR 阈值", 0.2)),
-                target_height=ocr_size.READ_HEIGHT,
-                log=False,
-                name=name,
-                reread=ocr_scale == 1.0,
-            )
-        except (TaskDisabledException, FinishedException):
-            raise
-        except Exception as exc:
-            reraise_if_stopping()
-            self.info_set(f"{name} OCR 错误", str(exc))
-            return []
 
     def _click_client(
         self,
