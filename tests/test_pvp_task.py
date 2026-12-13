@@ -18,9 +18,9 @@ from src.tasks.BaseBD2Task import (
     RECENT_PVP_CARTRIDGE_TEMPLATE_FILE,
     RECENT_PVP_CARTRIDGE_TEMPLATE_THRESHOLD,
     RECENT_PVP_CARTRIDGE_ZNCC_THRESHOLD,
+    TEMPLATE_DIR,
     CartridgeSpecialPageResult,
 )
-from src.tasks.BaseBD2Task import TEMPLATE_DIR as RECENT_CARTRIDGE_TEMPLATE_DIR
 from src.tasks.BD2MapCollectionProbeTask import BD2MapCollectionProbeTask
 from src.tasks.map_trade.navigator_constants import CHAPTER_HOME_POINT
 from src.tasks.MapCollectionTask import MapCollectionTask
@@ -62,7 +62,6 @@ from src.tasks.PVPTask import (
     QUICK_SWITCH_PAGE_PATTERNS,
     REFERENCE_HEIGHT,
     REFERENCE_WIDTH,
-    TEMPLATE_DIR,
     PVPTask,
 )
 from src.tasks.SquareGoddessTask import SquareGoddessTask
@@ -952,7 +951,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         )
 
     def test_recent_pvp_template_asset_and_thresholds(self):
-        template_path = RECENT_CARTRIDGE_TEMPLATE_DIR / RECENT_PVP_CARTRIDGE_TEMPLATE_FILE
+        template_path = TEMPLATE_DIR / RECENT_PVP_CARTRIDGE_TEMPLATE_FILE
         raw = cv2.imread(str(template_path), cv2.IMREAD_UNCHANGED)
 
         self.assertIsNotNone(raw)

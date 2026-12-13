@@ -16,8 +16,8 @@ from unittest import mock
 
 import cv2
 
-from src.tasks.BaseBD2Task import BaseBD2Task
-from src.tasks.PVPTask import TEMPLATE_DIR, PVPTask
+from src.tasks.BaseBD2Task import TEMPLATE_DIR, BaseBD2Task
+from src.tasks.PVPTask import PVPTask
 from src.utils import task_vision
 from src.utils.field_followers import (
     FOLLOWERS_ABSENT,

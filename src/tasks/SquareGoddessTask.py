@@ -2,7 +2,6 @@ import re
 from pathlib import Path
 from time import monotonic
 
-import cv2
 import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
@@ -14,13 +13,12 @@ from src.tasks.BaseBD2Task import (
     CartridgeSpecialPageResult,
 )
 from src.tasks.cartridge_vision import CartridgeVisionMixin
-from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.map_trade.navigator_constants import (
     AUTO_MOVE_CANCEL_ATTEMPTS,
     AUTO_MOVE_CANCEL_REFERENCE_POINT,
     AUTO_MOVE_IDLE_READS,
 )
-from src.utils import day_record, task_vision
+from src.utils import day_record
 from src.utils.calibration import FHD_1080, HD_720
 from src.utils.cartridge_quick_switch import (
     CHARACTER_CATEGORY_LABEL,
@@ -64,6 +62,7 @@ from src.utils.image_utils import (
 )
 from src.utils.ocr_utils import keyword_read, normalize_ocr_text
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.vision_models import TemplateSpec
 from src.utils.wait_limits import (
     STUCK_SECONDS,
     MotionWatch,
@@ -121,8 +120,6 @@ QUICK_SWITCH_PAGE_PATTERNS = (
     CHARACTER_CATEGORY_LABEL,
     LIFE_GAMEPLAY_CATEGORY_LABEL,
 )
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
 
 
 def home_fail_why(task) -> str:
@@ -175,10 +172,6 @@ class SquareGoddessTask(CartridgeVisionMixin, BaseBD2Task):
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
         self.visible = True
-        self._templates: dict[str, tuple[np.ndarray, np.ndarray | None]] = {}
-        self._missing_template_names: set[str] = set()
-        self._match_error_names: set[str] = set()
-        self._match_pause_until = 0.0
         self.default_config.update(
             {
                 "主页压暗阈值": HOME_DIMMED_P95_THRESHOLD_DEFAULT,
@@ -1261,41 +1254,6 @@ class SquareGoddessTask(CartridgeVisionMixin, BaseBD2Task):
             self.sleep(interval)
         self.info_set(name, f"{last_score:.3f}")
         return False
-
-    def _match(self, frame, spec: TemplateSpec) -> MatchResult:
-        empty = MatchResult(-1.0, (0, 0), (0, 0))
-        if monotonic() < self._match_pause_until:
-            return empty
-
-        try:
-            return task_vision.match_template(
-                frame,
-                spec,
-                self.config,
-                TEMPLATE_DIR,
-                cache=self._templates,
-                min_size=5,
-                loader=lambda _template_dir, spec: self._load_template(spec),
-            )
-        except RuntimeError as exc:
-            if spec.name not in self._missing_template_names:
-                self._missing_template_names.add(spec.name)
-                self.log_warning(str(exc), notify=True)
-            return empty
-        except (cv2.error, MemoryError) as exc:
-            self._match_pause_until = monotonic() + 2.0
-            message = f"图像匹配内存不足，暂停识别2秒：{spec.name}"
-            self.info_set("匹配错误", message)
-            if spec.name not in self._match_error_names:
-                self._match_error_names.add(spec.name)
-                self.log_warning(f"{message}；{exc}", notify=True)
-            return empty
-
-    def _load_template(self, spec: TemplateSpec) -> tuple[np.ndarray, np.ndarray | None]:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)
-
-    def _passes(self, result: MatchResult, spec: TemplateSpec) -> bool:
-        return task_vision.passes_match(result, spec, self.config)
 
     def _click_client(
         self,

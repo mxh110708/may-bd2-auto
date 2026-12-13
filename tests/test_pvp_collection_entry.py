@@ -259,7 +259,7 @@ class KeycapTest(unittest.TestCase):
         self.assertTrue(PVPTask._home_machine_keycaps_steady(self._task([True, False, True, True])))
 
     def test_the_key_cap_template_ships(self):
-        from src.tasks.PVPTask import TEMPLATE_DIR
+        from src.tasks.BaseBD2Task import TEMPLATE_DIR
 
         self.assertTrue((TEMPLATE_DIR / HOME_KEYCAP_P_TEMPLATE.file_name).is_file())
 

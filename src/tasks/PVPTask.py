@@ -1,5 +1,4 @@
 import re
-from pathlib import Path
 from time import monotonic
 
 import cv2
@@ -16,8 +15,7 @@ from src.tasks.BaseBD2Task import (
     BaseBD2Task,
 )
 from src.tasks.cartridge_vision import CartridgeVisionMixin
-from src.tasks.map_trade.models import MatchResult, TemplateSpec
-from src.utils import known_popups, task_vision
+from src.utils import known_popups
 from src.utils.calibration import FHD_1080, HD_720, QHD_1440
 from src.utils.cartridge_collection import (
     BATTLE_ROW_PATTERNS,
@@ -113,6 +111,7 @@ from src.utils.stage_walk import (
     view_shift,
 )
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.vision_models import TemplateSpec
 from src.utils.wait_limits import (
     LOADING_MAX_SECONDS,
     STUCK_SECONDS,
@@ -394,8 +393,6 @@ QUICK_SWITCH_PAGE_PATTERNS = (
     BATTLE_GAMEPLAY_CATEGORY_LABEL,
 )
 HOME_GACHA_OCR_ROI = HOME_GACHA_OCR_REFERENCE_ROI
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
 
 
 def _distance(a, b) -> float:
@@ -486,10 +483,6 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
         self.visible = True
-        self._templates: dict[str, tuple[np.ndarray, np.ndarray | None]] = {}
-        self._missing_template_names: set[str] = set()
-        self._match_error_names: set[str] = set()
-        self._match_pause_until = 0.0
         self.default_config.update(
             {
                 "竞技场战斗倍数": 40,
@@ -3659,41 +3652,6 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
             if not self._passes(result, LOADING_TEMPLATE):
                 return
             self.sleep(interval)
-
-    def _match(self, frame, spec: TemplateSpec) -> MatchResult:
-        empty = MatchResult(-1.0, (0, 0), (0, 0))
-        if monotonic() < self._match_pause_until:
-            return empty
-
-        try:
-            return task_vision.match_template(
-                frame,
-                spec,
-                self.config,
-                TEMPLATE_DIR,
-                cache=self._templates,
-                min_size=5,
-                loader=lambda _template_dir, spec: self._load_template(spec),
-            )
-        except RuntimeError as exc:
-            if spec.name not in self._missing_template_names:
-                self._missing_template_names.add(spec.name)
-                self.log_warning(str(exc), notify=True)
-            return empty
-        except (cv2.error, MemoryError) as exc:
-            self._match_pause_until = monotonic() + 2.0
-            message = f"图像匹配内存不足，暂停识别2秒：{spec.name}"
-            self.info_set("匹配错误", message)
-            if spec.name not in self._match_error_names:
-                self._match_error_names.add(spec.name)
-                self.log_warning(f"{message}；{exc}", notify=True)
-            return empty
-
-    def _load_template(self, spec: TemplateSpec) -> tuple[np.ndarray, np.ndarray | None]:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)
-
-    def _passes(self, result: MatchResult, spec: TemplateSpec) -> bool:
-        return task_vision.passes_match(result, spec, self.config)
 
     def _click_ocr_pattern_center(
         self,

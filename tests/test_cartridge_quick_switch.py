@@ -3,15 +3,13 @@ from pathlib import Path
 
 import cv2
 
+from src.tasks.BaseBD2Task import TEMPLATE_DIR
 from src.tasks.map_trade.navigator_constants import (
     QUICK_SWITCH_TEMPLATE as NAVIGATOR_QUICK_SWITCH_TEMPLATE,
 )
 from src.tasks.PVPTask import QUICK_PACK_TEMPLATE as PVP_QUICK_PACK_TEMPLATE
 from src.tasks.SquareGoddessTask import (
     QUICK_SWITCH_TEMPLATE as SQUARE_QUICK_SWITCH_TEMPLATE,
-)
-from src.tasks.SquareGoddessTask import (
-    TEMPLATE_DIR,
 )
 from src.utils import task_vision
 from src.utils.cartridge_quick_switch import (

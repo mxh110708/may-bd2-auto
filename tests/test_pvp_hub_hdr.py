@@ -86,7 +86,7 @@ class HubMedalBrightnessTest(unittest.TestCase):
         # of the home art for the medal and searched 30 s for the stage
         # instead of opening 游戏卡珍藏集.  Its shape scores 0.86 and, with
         # the contrast stretched up to the medal's, its pixels pass 0.88.
-        from src.tasks.PVPTask import TEMPLATE_DIR
+        from src.tasks.BaseBD2Task import TEMPLATE_DIR
         from src.utils import image_utils, task_vision
 
         frame = _strip("home_bright_skin_cues_fhd.png")
@@ -139,7 +139,7 @@ class SquareQuickSwitchBrightnessTest(unittest.TestCase):
     in the square" check) failed the pixel gate (0.81 < 0.85)."""
 
     def _match(self, frame, spec):
-        from src.tasks.SquareGoddessTask import TEMPLATE_DIR
+        from src.tasks.BaseBD2Task import TEMPLATE_DIR
         from src.utils import task_vision
 
         return task_vision.match_template(frame, spec, {}, TEMPLATE_DIR, {}, min_size=5)
