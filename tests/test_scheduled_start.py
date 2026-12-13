@@ -40,6 +40,32 @@ class SettingsTest(unittest.TestCase):
             path.write_text("{oops", encoding="utf-8")
             self.assertFalse(ss.load(path).enabled)
 
+    def test_only_boolean_true_enables_switches(self):
+        keys = ("enabled", "shutdown", "wake", "close_game", "in_clone")
+        for value in (False, "false", "true", 0, 1, None, True):
+            with self.subTest(value=value):
+                raw = dict.fromkeys(keys, value)
+                raw["slots"] = [{"time": "12:00", "days": [1], "on": value}]
+                settings = Settings.from_json(raw)
+                for key in keys:
+                    self.assertIs(getattr(settings, key), value is True)
+                self.assertIs(settings.slots[0].on, value is True)
+                if not isinstance(value, bool):
+                    self.assertFalse(settings.migrated)
+        self.assertTrue(Settings.from_json({}).close_game)
+        self.assertTrue(Settings.from_json({}).wake)
+
+    def test_invalid_collections_do_not_schedule_a_rewrite(self):
+        for bad in ({"slots": None}, {"paused": 42}, {"slots": "bad"}):
+            settings = Settings.from_json({"enabled": True, **bad})
+            self.assertFalse(settings.enabled)
+            self.assertFalse(settings.migrated)
+        valid = {"time": "12:00", "days": [1]}
+        for bad in (None, {"time": "09:00", "days": None}, {"time": "25:00"}):
+            settings = Settings.from_json({"slots": [bad, valid]})
+            self.assertEqual([12], [slot.hour for slot in settings.slots])
+            self.assertFalse(settings.migrated)
+
     def test_bad_slots_are_dropped(self):
         settings = Settings.from_json(
             {"enabled": True, "slots": [{"time": "25:00"}, {"time": "9:30", "days": [0, 9]}, 3]}
@@ -688,6 +714,18 @@ class SlotRulesTest(unittest.TestCase):
         self.assertEqual((0, 0), ss.free_time([Slot(KIND_TIME, 21, 0), Slot(KIND_TIME, 22, 15)]))
         # Taken only on Monday still leaves no room on Monday for an everyday slot.
         self.assertEqual((22, 0), ss.free_time([Slot(KIND_TIME, 21, 0, [0])]))
+
+    def test_invalid_switch_never_syncs_a_legacy_slot_to_windows(self):
+        from src.ui.shell import schedule_ui
+
+        raw = {"enabled": True, "shutdown": "false", "slots": [{"kind": "reset"}]}
+        with (
+            mock.patch.object(schedule_ui, "_settings", Settings.from_json(raw)),
+            mock.patch.object(schedule_ui, "store") as store,
+            mock.patch.object(schedule_ui, "_Watch"),
+        ):
+            schedule_ui.start_watch(None)
+        store.assert_not_called()
 
     def test_old_settings_are_written_again_when_the_tool_opens(self):
         from PySide6.QtWidgets import QApplication

@@ -58,6 +58,12 @@ class PlanTest(unittest.TestCase):
         planned, _ = self._plan({}, clean=True)
         self.assertFalse(planned)
 
+    def test_malformed_switch_does_not_end_clone(self):
+        for value in ("false", 1, None):
+            planned, notice = self._plan({CLOSE_CLONE_KEY: value}, clean=True)
+            self.assertFalse(planned)
+            notice.assert_not_called()
+
     def test_clean_run_in_the_clone_ends_it(self):
         planned, notice = self._plan({CLOSE_CLONE_KEY: True}, clean=True)
         self.assertTrue(planned)

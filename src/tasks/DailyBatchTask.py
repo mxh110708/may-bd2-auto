@@ -1261,10 +1261,10 @@ class ChildBatchTask(BaseTask):
         """定时启动's own 做完关闭游戏 / 做完关机, for the run it started."""
         if not getattr(self, "_scheduled_run", False):
             return False
-        return bool(getattr(scheduled_start.load(), name, False))
+        return getattr(scheduled_start.load(), name, False) is True
 
     def _close_game_wanted(self) -> bool:
-        return bool(self.config.get(CLOSE_GAME_KEY, False)) or self._scheduled_option(
+        return self.config.get(CLOSE_GAME_KEY) is True or self._scheduled_option(
             "close_game"
         )
 
@@ -1341,7 +1341,7 @@ class ChildBatchTask(BaseTask):
         全部成功才关 only a clean run with every ticked item done; with
         跑失败也关 also after failures, but never before a re-login that runs
         on, nor after the player's own Stop (that path never gets here)."""
-        if not getattr(self, "config", None) or not self.config.get(CLOSE_CLONE_KEY, False):
+        if not getattr(self, "config", None) or self.config.get(CLOSE_CLONE_KEY) is not True:
             return
         from src.utils import clone_desktop
 
@@ -1392,7 +1392,7 @@ class ChildBatchTask(BaseTask):
             )
 
     def _shutdown_wanted(self) -> bool:
-        return bool(self.config.get("完成日常后自动关机", False)) or self._scheduled_option(
+        return self.config.get("完成日常后自动关机") is True or self._scheduled_option(
             "shutdown"
         )
 

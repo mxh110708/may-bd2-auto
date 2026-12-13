@@ -572,6 +572,13 @@ class DailyBatchTaskTest(unittest.TestCase):
         self.assertIs(False, task.config["做完的周常"])
         self.assertIs(False, task.config["没做的周常"])  # the player's own untick stays
 
+    def test_malformed_switches_cannot_request_shutdown_or_close(self):
+        task, _ = self.make_task({}, [], {})
+        for value in ("false", "true", 1, None, False, True):
+            task.config = {"完成日常后自动关机": value, "完成日常后关闭游戏": value}
+            self.assertIs(task._shutdown_wanted(), value is True)
+            self.assertIs(task._close_game_wanted(), value is True)
+
     def test_shutdown_counts_weekly_child_done_earlier_this_week(self):
         from src.tasks.run_history import week_start_ts
 
