@@ -199,6 +199,56 @@ class FieldSkillTemplateTests(unittest.TestCase):
         left, top = round(x * sx) - width // 2, round(y * sy) - height // 2
         frame[top:top + height, left:left + width][mask] = image[mask]
 
+    def test_both_modes_locate_sprint_and_stealth_from_saved_chinese_settings(self):
+        config = {"练习飞奔": True, "练习隐身": True, "练习_飞奔次数": 2, "练习_隐身次数": 1}
+        original = config.copy()
+        first, second, third = tuple(ACTION_SLOT_CENTERS_REFERENCE)[:3]
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        self._place_template(frame, first, other_skills.TEMPLATE_DIR / "dash.png")
+        self._place_template(frame, second, other_skills.TEMPLATE_DIR / "hide.png")
+        moved = np.zeros_like(frame)
+        self._place_template(moved, third, other_skills.TEMPLATE_DIR / "dash.png")
+
+        for mode in (models.MAX_LEVEL_MODE, models.CUSTOM_COUNT_MODE):
+            with self.subTest(mode=mode):
+                task, nav = _FakeTask(frame), _FakeNavigator()
+                runner = SkillPracticeRunner(
+                    task, Vision(None), nav, models.build_plan(config), mode=mode,
+                    selected_skills=models.build_selected_skills(config),
+                )
+                casts = []
+
+                def cast(item):
+                    casts.append(item.slot)
+                    if mode == models.MAX_LEVEL_MODE:
+                        return "max_rank", "传说"
+                    if len(casts) == 2:
+                        task.frame = moved
+                    return "cast", "已确认"
+
+                with (
+                    mock.patch(
+                        "src.tasks.skill_practice.runner.selected_skill_group", return_value=1
+                    ),
+                    mock.patch.object(runner, "_cast_field_skill", side_effect=cast),
+                ):
+                    ok, summary = runner.run()
+                self.assertTrue(ok, summary)
+                self.assertEqual(runner.progress.skipped, {})
+                self.assertEqual(casts[:2], sorted((first, second)))
+                if mode == models.MAX_LEVEL_MODE:
+                    self.assertEqual(casts[2:], [])
+                    self.assertEqual(nav.cards, ["Q_sp1"])
+                    self.assertEqual(
+                        summary, "飞奔 已施放 0 次（已满级）、隐身 已施放 0 次（已满级）"
+                    )
+                else:
+                    self.assertEqual(casts[2:], [third])
+                    self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
+                    self.assertEqual(summary, "飞奔 2/2、隐身 1/1")
+                self.assertEqual(task.info["技能进度"], summary)
+                self.assertEqual(config, original)
+
     def test_real_vision_detects_all_five_field_skills_with_real_templates(self):
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
         vision = Vision(None)
