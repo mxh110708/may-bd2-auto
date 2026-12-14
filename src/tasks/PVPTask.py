@@ -36,17 +36,7 @@ from src.utils.cartridge_collection import (
     headers_agree,
     row_card_point,
 )
-from src.utils.cartridge_quick_switch import (
-    BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION,
-    BATTLE_GAMEPLAY_CATEGORY_LABEL,
-    BATTLE_GAMEPLAY_CATEGORY_OCR_ROI,
-    GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
-    QUICK_SWITCH_SEARCH_REGIONS,
-    QUICK_SWITCH_STABLE_FRAMES,
-    RECENT_CATEGORY_LABEL,
-    STORY_CATEGORY_LABEL,
-    lit_tab_ratio,
-)
+from src.utils.cartridge_quick_switch import QUICK_SWITCH_STABLE_FRAMES
 from src.utils.colour_rules import switch_knob_side, switch_yellow_ratio
 from src.utils.free_switch import ensure_free_switch_on
 from src.utils.home_confirmation import (
@@ -63,7 +53,7 @@ from src.utils.image_utils import (
     reference_roi_frame,
     stabilize_template_match,
 )
-from src.utils.ocr_utils import keyword_read, normalize_ocr_text
+from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.pvp_dialog import (
     MULTIPLIER_RANGE,
     adjust_step,
@@ -155,8 +145,6 @@ PVP_SUCCESS_LEAVE_REFERENCE_ROI = (1594, 987, 240, 66)  # 1920×1080 参考
 PVP_BACK_HOME_REFERENCE_POINT = (1797, 63)  # 1920×1080 参考
 # Top-left back arrow of the pre-battle stage screen (same as every page's).
 PVP_STAGE_BACK_REFERENCE_POINT = (150, 50)
-# Card 1 of the quick bar (40 px higher since 2026-12-03).
-PVP_CARTRIDGE_SLOT_POINT = (152 / REFERENCE_WIDTH, 930 / REFERENCE_HEIGHT)
 PVP_AUTO_BATTLE_SCREEN_ROI = (1470, 910, 170, 150)
 # Reference ROI for the multiplier value in the main auto-battle popup. The value
 # sits directly left of the settings gear (reference x ≈ 868 at 1280x720); the ROI
@@ -387,11 +375,6 @@ def battle_count_setting(value) -> int:
     except ValueError:
         return 0
 PVP_HUB_SPECIAL_PAGE_GRACE_SECONDS = 2.0
-QUICK_SWITCH_PAGE_PATTERNS = (
-    RECENT_CATEGORY_LABEL,
-    STORY_CATEGORY_LABEL,
-    BATTLE_GAMEPLAY_CATEGORY_LABEL,
-)
 HOME_GACHA_OCR_ROI = HOME_GACHA_OCR_REFERENCE_ROI
 
 
@@ -437,11 +420,9 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         "主页确认 OCR 尝试",
         "主页亮度p95",
         "主页确认 OCR",
-        "快速切换按钮",
-        "卡带选择页 OCR",
-        "卡带选择页 OCR 命中",
-        "战斗玩法游戏卡带 OCR",
-        "战斗玩法类别高亮",
+        "主页卡带机按键",
+        "游戏卡珍藏集 OCR",
+        "战斗玩法卡带位置",
         "PVP 箱庭",
         "PVP 入场特殊页面模式",
         "PVP 入场特殊页面 OCR",
@@ -470,7 +451,6 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
     ]
 
     status_key_labels = {
-        "快速切换按钮": "快速切换按钮模板",
         "PVP 箱庭": "PVP 箱庭模板",
         "PVP 舞台": "PVP 舞台模板",
     }
@@ -486,14 +466,11 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         self.default_config.update(
             {
                 "竞技场战斗倍数": 40,
-                "加载页面阈值": 0.72,
                 "主页压暗阈值": HOME_DIMMED_P95_THRESHOLD_DEFAULT,
                 self.OCR_THRESHOLD_KEY: 0.2,
                 "主页确认等待秒数": 10.0,
                 "快速卡带等待秒数": 10.0,
                 "卡带选择页确认等待秒数": 10.0,
-                "玩法类别高亮确认秒数": 3.0,
-                "玩法类别高亮像素比例": GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
                 "PVP 入场等待秒数": LOADING_MAX_SECONDS,
                 "PVP 菜单等待秒数": STUCK_SECONDS,
                 "PVP 战斗开始等待秒数": STUCK_SECONDS,
@@ -501,14 +478,11 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 "PVP 离开等待秒数": LOADING_MAX_SECONDS,
                 "PVP 返回箱庭等待秒数": 10.0,
                 "PVP 返回主页等待秒数": STUCK_SECONDS,
-                "快速切换按钮阈值": 0.88,
                 "PVP 箱庭阈值": 0.78,
                 "PVP 舞台阈值": 0.72,
                 "舞台移动方式": STAGE_MOVE_CLICK,
                 "战斗场数": "1",
                 "PVP 定位修正阈值": 0.76,
-                "loading 出现等待秒数": 6.0,
-                "loading 消失等待秒数": LOADING_MAX_SECONDS,
             }
         )
         self.config_type.update(
@@ -541,14 +515,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 "PVP 返回箱庭等待秒数": "离开结算后等待回到 PVP 箱庭的最长时间。",
                 "PVP 返回主页等待秒数": "从 PVP 箱庭返回主页后的主页确认最长时间。",
                 "主页压暗阈值": "主页左列灰度 p99 低于该值视为被公告压暗（0-255）。",
-                "快速切换按钮阈值": "识别 QuickSwitchPlayIco.png 快速切换按钮的模板匹配阈值。",
-                "卡带选择页确认等待秒数": (
-                    "点击快速切换按钮后，等待 OCR 同时识别最近、剧情游戏卡和"
-                    "战斗玩法游戏卡带的时限。"
-                ),
-                "玩法类别高亮像素比例": (
-                    "战斗玩法游戏卡带标签确认为高亮状态所需的最低亮色像素占比。"
-                ),
+                "卡带选择页确认等待秒数": "连续两次识别到游戏卡珍藏集标题的等待时限。",
             }
         )
 
@@ -839,99 +806,6 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         boxes = self._ocr_boxes(frame, name="游戏卡珍藏集")
         height, width = frame.shape[:2]
         return find_row_header(boxes, patterns, (width, height))
-
-    def _wait_for_battle_gameplay_category(self, interval: float = 0.5) -> bool:
-        end_at = monotonic() + float(self.config.get("玩法类别高亮确认秒数", 3.0))
-        last_text = ""
-        last_highlight_ratio = 0.0
-        looked = False  # 至少看一次：时间已到也先看一眼再说没看到
-        while not looked or monotonic() <= end_at:
-            looked = True
-            frame = self.capture_frame()
-            text = self._ocr_text(
-                frame,
-                name="战斗玩法游戏卡带",
-                roi=BATTLE_GAMEPLAY_CATEGORY_OCR_ROI,
-            )
-            last_text = text or last_text
-            last_highlight_ratio = lit_tab_ratio(
-                frame,
-                BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION,
-            )
-            self.info_set("战斗玩法游戏卡带 OCR", text or "-")
-            self.info_set("战斗玩法类别高亮", f"{last_highlight_ratio:.3f}")
-            if (
-                self._matches_any(text, [BATTLE_GAMEPLAY_CATEGORY_LABEL])
-                and last_highlight_ratio
-                >= float(
-                    self.config.get(
-                        "玩法类别高亮像素比例",
-                        GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
-                    )
-                )
-            ):
-                return True
-            self.sleep(interval)
-
-        self.log_info(
-            "镜中之战：未确认战斗玩法游戏卡带类别高亮，"
-            f"highlight={last_highlight_ratio:.3f}, OCR={last_text or '-'}。"
-        )
-        return False
-
-    def _quick_switch_still_shows(self, highlighted: bool, seconds: float) -> bool:
-        """Re-click guard: every frame for ``seconds`` (two at least) must still
-        show the battle category label with the given highlight state."""
-        end_at = monotonic() + max(0.0, seconds)
-        reads = 0
-        threshold = float(
-            self.config.get("玩法类别高亮像素比例", GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO)
-        )
-        while True:
-            frame = self.capture_frame()
-            text = self._ocr_text(
-                frame, name="战斗玩法游戏卡带", roi=BATTLE_GAMEPLAY_CATEGORY_OCR_ROI
-            )
-            ratio = lit_tab_ratio(frame, BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION)
-            if not self._matches_any(text, [BATTLE_GAMEPLAY_CATEGORY_LABEL]):
-                return False
-            if (ratio >= threshold) != highlighted:
-                return False
-            reads += 1
-            if reads >= 2 and monotonic() >= end_at:
-                return True
-            self.sleep(0.5)
-
-    def _wait_for_quick_switch_page(self, interval: float = 0.5) -> bool:
-        self.info_set("当前阶段", "确认卡带选择页")
-        end_at = monotonic() + float(self.config.get("卡带选择页确认等待秒数", 10.0))
-        last_text = ""
-        looked = False  # 至少看一次：时间已到也先看一眼再说没看到
-        while not looked or monotonic() <= end_at:
-            looked = True
-            frame = self.capture_frame()
-            text = self._ocr_text(frame, name="卡带选择页")
-            last_text = text or last_text
-            normalized = self._normalize_text(text)
-            match_count = sum(
-                keyword_read(self._normalize_text(pattern), normalized)
-                for pattern in QUICK_SWITCH_PAGE_PATTERNS
-            )
-            self.info_set("卡带选择页 OCR", text or "-")
-            self.info_set(
-                "卡带选择页 OCR 命中",
-                f"{match_count}/{len(QUICK_SWITCH_PAGE_PATTERNS)}",
-            )
-            if match_count == len(QUICK_SWITCH_PAGE_PATTERNS):
-                return True
-            self.sleep(interval)
-
-        self.info_set("卡带选择页 OCR", last_text or "-")
-        self.log_info(
-            "镜中之战：点击快速切换按钮后未确认卡带选择页，"
-            f"OCR={last_text or '-'}。"
-        )
-        return False
 
     def _wait_for_cartridge_home(self, interval: float = 0.35) -> bool:
         self.info_set("当前阶段", "确认主页")
@@ -3631,28 +3505,6 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
 
         return False, last_text
 
-    def _wait_loading_if_present(self, name: str, interval: float = 0.5) -> None:
-        found_loading = self._wait_for_template(
-            LOADING_TEMPLATE,
-            timeout=float(self.config.get("loading 出现等待秒数", 6.0)),
-            name=f"{name}_loading_appear",
-            interval=interval,
-        )
-        if not found_loading:
-            return
-
-        # Only the loading screen is waited for here (Leo 2026-10-15).
-        end_at = monotonic() + self._load_seconds("loading 消失等待秒数")
-        looked = False  # 至少看一次：时间已到也先看一眼再说没看到
-        while not looked or monotonic() <= end_at:
-            looked = True
-            frame = self.capture_frame()
-            result = self._match(frame, LOADING_TEMPLATE)
-            self.info_set(f"{name}_loading_gone", f"{result.score:.3f}")
-            if not self._passes(result, LOADING_TEMPLATE):
-                return
-            self.sleep(interval)
-
     def _click_ocr_pattern_center(
         self,
         patterns: list[str],
@@ -3826,29 +3678,6 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         right = round((x + width) * REFERENCE_WIDTH / ENTRY_REFERENCE_WIDTH)
         bottom = round((y + height) * REFERENCE_HEIGHT / ENTRY_REFERENCE_HEIGHT)
         return left, top, max(1, right - left), max(1, bottom - top)
-
-LOADING_TEMPLATE = TemplateSpec(
-    name="loading",
-    file_name="image/UI_loading_black.png",
-    threshold_key="加载页面阈值",
-    default_threshold=0.72,
-)
-
-QUICK_PACK_TEMPLATE = TemplateSpec(
-    name="quick_pack",
-    file_name="image/green/QuickSwitchPlayIco.png",
-    threshold_key="快速切换按钮阈值",
-    default_threshold=0.88,
-    relative_rois=QUICK_SWITCH_SEARCH_REGIONS,
-    green_mask=True,
-    scale_ratios=(0.95, 0.975, 1.0, 1.025, 1.05),
-    min_pixel_score=0.85,
-    minimum_safe_threshold=0.88,
-    # 与 SquareGoddessTask.QUICK_SWITCH_TEMPLATE 同一按钮：梦幻广场内暗色
-    # 圆底样式在 1600x901 实机帧 zncc 最高 0.838（RPT-20260902-225925），
-    # 0.85 门禁确定性误拒；同帧误检 zncc 最高 0.43，0.78 仍有足够余量。
-    min_zncc_score=0.78,
-)
 
 HOME_KEYCAP_P_TEMPLATE = TemplateSpec(
     name="home_keycap_p",

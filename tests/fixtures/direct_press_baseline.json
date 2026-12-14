@@ -63,7 +63,7 @@
     "src/tasks/EventRewardTask.py": 2,
     "src/tasks/GearTasks.py": 1,
     "src/tasks/JunkGearTask.py": 5,
-    "src/tasks/PVPTask.py": 12,
+    "src/tasks/PVPTask.py": 8,
     "src/tasks/RedemptionTowerTask.py": 1,
     "src/tasks/SquareGoddessTask.py": 11,
     "src/tasks/bag_filter.py": 1,

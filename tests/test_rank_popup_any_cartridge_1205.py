@@ -45,7 +45,6 @@ class RankPageEveryEntryTest(unittest.TestCase):
         task._executor = SimpleNamespace(method=SimpleNamespace(width=1920, height=1080))
         task.info_set = Mock()
         task._sleep_after_recognition = lambda: None
-        task._is_beijing_monday = lambda: False
         task._save_flow_diagnostic = Mock()
         self.now = 0.0
         self.clicks = []

@@ -1,7 +1,6 @@
 import itertools
 import unittest
 from dataclasses import replace
-from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
@@ -27,7 +26,6 @@ from src.tasks.MapCollectionTask import MapCollectionTask
 from src.tasks.MapTradeTask import MapTradeTask
 from src.tasks.PVPTask import (
     HOME_GACHA_OCR_ROI,
-    LOADING_TEMPLATE,
     PVP_AP_SHORTAGE_CLOSE_ATTEMPTS,
     PVP_AP_SHORTAGE_CLOSE_PATTERNS,
     PVP_AUTO_BATTLE_CLICK_REFERENCE,
@@ -36,7 +34,6 @@ from src.tasks.PVPTask import (
     PVP_BACK_HOME_REFERENCE_POINT,
     PVP_BATTLE_START_SCREEN_POINT,
     PVP_BATTLE_STUCK_SECONDS,
-    PVP_CARTRIDGE_SLOT_POINT,
     PVP_CLICK_VERIFY_ATTEMPTS,
     PVP_FAILURE_LEAVE_REFERENCE_ROI,
     PVP_FREE_AP_SWITCH_SCREEN_POINT,
@@ -58,22 +55,17 @@ from src.tasks.PVPTask import (
     PVP_STAGE_CLICK_REFERENCE_OFFSET,
     PVP_STAGE_TEMPLATE,
     PVP_SUCCESS_LEAVE_REFERENCE_ROI,
-    QUICK_PACK_TEMPLATE,
-    QUICK_SWITCH_PAGE_PATTERNS,
     REFERENCE_HEIGHT,
     REFERENCE_WIDTH,
     PVPTask,
 )
 from src.tasks.SquareGoddessTask import SquareGoddessTask
+from src.tasks.task_vision_mixin import LOADING_TEMPLATE
 from src.utils import task_vision
-from src.utils.cartridge_quick_switch import (
-    BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION,
-    BATTLE_GAMEPLAY_CATEGORY_LABEL,
-    BATTLE_GAMEPLAY_CATEGORY_OCR_ROI,
-    GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
-    QUICK_SWITCH_STABLE_FRAMES,
-)
+from src.utils.cartridge_collection import BATTLE_ROW_PATTERNS, RowHeader
+from src.utils.cartridge_quick_switch import QUICK_SWITCH_STABLE_FRAMES
 from src.utils.image_utils import candidate_scales
+from tests.helpers.strict_quick_switch import QUICK_PACK_TEMPLATE
 
 
 class FiendRewardEntryTest(unittest.TestCase):
@@ -83,7 +75,6 @@ class FiendRewardEntryTest(unittest.TestCase):
         task.info_set = Mock()
         task._sleep_after_recognition = lambda: None
         task._recent_cartridge_is_pvp = lambda: recent_pvp
-        task._is_beijing_monday = lambda: False
         task._save_flow_diagnostic = Mock()
         self.now = 0.0
         self.clicks = []
@@ -1063,7 +1054,6 @@ class PVPTaskHelperTest(unittest.TestCase):
                 )
                 task.info_set = lambda *_args, **_kwargs: None
                 task.sleep = lambda *_args, **_kwargs: None
-                task._is_beijing_monday = lambda: True
                 task._recent_cartridge_ocr_boxes = lambda: [
                     SimpleNamespace(name=state_text, x=800, y=200, width=200, height=50),
                     SimpleNamespace(
@@ -1131,7 +1121,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         )
         task.info_set = lambda *_args, **_kwargs: None
         task.sleep = lambda *_args, **_kwargs: None
-        task._is_beijing_monday = lambda: True
         screens = iter(
             (
                 [
@@ -1167,16 +1156,6 @@ class PVPTaskHelperTest(unittest.TestCase):
             )
 
         self.assertEqual(2, len(clicks))
-
-    def test_pvp_special_page_mode_uses_game_day(self):
-        # The game day starts at 08:00 UTC+8, so Monday 00:00-07:59 is still Sunday.
-        monday_after_reset = datetime(2026, 8, 3, 1, 0, tzinfo=timezone.utc)
-        monday_before_reset = datetime(2026, 8, 2, 16, 0, tzinfo=timezone.utc)
-        tuesday_after_reset = datetime(2026, 8, 4, 1, 0, tzinfo=timezone.utc)
-
-        self.assertTrue(PVPTask._is_beijing_monday(monday_after_reset))
-        self.assertFalse(PVPTask._is_beijing_monday(monday_before_reset))
-        self.assertFalse(PVPTask._is_beijing_monday(tuesday_after_reset))
 
     def test_disabled_season_reward_flag_still_handles_rank_pages(self):
         reward_boxes = [
@@ -1241,12 +1220,11 @@ class PVPTaskHelperTest(unittest.TestCase):
         self.assertEqual("赛季奖励", action)
         self.assertIs(boxes[1], target)
 
-    def test_recent_cartridge_dismisses_season_reward_on_non_monday(self):
+    def test_recent_cartridge_dismisses_season_reward_without_weekday_check(self):
         task = object.__new__(PVPTask)
         task._executor = SimpleNamespace(method=SimpleNamespace(width=1920, height=1080))
         task.info_set = lambda *_args, **_kwargs: None
         task.sleep = lambda *_args, **_kwargs: None
-        task._is_beijing_monday = lambda: False
         task._recent_cartridge_ocr_boxes = lambda: [
             SimpleNamespace(name="赛季奖励", x=1150, y=220, width=200, height=60),
             SimpleNamespace(name="点击画面即可返回", x=1180, y=820, width=180, height=30),
@@ -1281,39 +1259,30 @@ class PVPTaskHelperTest(unittest.TestCase):
                     task._handle_recent_cartridge_special_pages(timeout=0.0),
                 )
 
-    def test_quick_switch_page_requires_all_three_ocr_labels(self):
+    def _collection_task(self, texts):
         task = object.__new__(PVPTask)
         task.config = {"卡带选择页确认等待秒数": 1.0}
-        task.info_set = lambda *_args, **_kwargs: None
-        task.log_info = lambda *_args, **_kwargs: None
-        task.capture_frame = lambda: np.zeros((1080, 1920, 3), dtype=np.uint8)
-        texts = [
-            "最近 剧情游戏卡",
-            "最近 剧情游戏卡 战斗玩法游戏卡带",
-        ]
-        task._ocr_text = lambda *_args, **_kwargs: texts.pop(0)
-        sleeps = []
-        task.sleep = lambda seconds: sleeps.append(seconds)
+        task.info_set = Mock()
+        task.log_info = Mock()
+        task.capture_frame = Mock(return_value=object())
+        task._ocr_text = Mock(side_effect=texts)
+        task.sleep = Mock()
+        return task
 
-        self.assertTrue(PVPTask._wait_for_quick_switch_page(task))
-        self.assertEqual([0.5], sleeps)
-        self.assertEqual(
-            ("最近", "剧情游戏卡", "战斗玩法游戏卡带"),
-            QUICK_SWITCH_PAGE_PATTERNS,
-        )
+    def test_collection_requires_consecutive_titles_after_old_switch_page(self):
+        title = "游戏卡珍藏集"
+        task = self._collection_task([title, "最近 剧情游戏卡 战斗玩法游戏卡带", title, title])
+        with patch("src.tasks.PVPTask.monotonic", return_value=0):
+            self.assertTrue(task._wait_for_collection_page())
+        self.assertEqual(4, task.capture_frame.call_count)
+        for read in task._ocr_text.call_args_list:
+            self.assertEqual((200, 10, 400, 80), read.kwargs["roi"])
 
-    def test_quick_switch_page_timeout_stops_entry(self):
-        task = object.__new__(PVPTask)
-        task.config = {"卡带选择页确认等待秒数": 0.0}
-        task.info_set = lambda *_args, **_kwargs: None
-        logs = []
-        task.log_info = lambda message: logs.append(message)
-        task.capture_frame = lambda: np.zeros((1080, 1920, 3), dtype=np.uint8)
-        task._ocr_text = lambda *_args, **_kwargs: "最近 剧情游戏卡"
-        task.sleep = lambda *_args, **_kwargs: None
-
-        self.assertFalse(PVPTask._wait_for_quick_switch_page(task))
-        self.assertIn("未确认卡带选择页", logs[0])
+    def test_collection_timeout_rejects_a_single_title(self):
+        task = self._collection_task(["游戏卡珍藏集"])
+        with patch("src.tasks.PVPTask.monotonic", side_effect=[0, 1.1]):
+            self.assertFalse(task._wait_for_collection_page())
+        self.assertIn("没确认游戏卡珍藏集", task.log_info.call_args.args[0])
 
     def test_cartridge_home_needs_enough_cues_and_brightness(self):
         task = object.__new__(PVPTask)
@@ -1362,7 +1331,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task.config = {"主页压暗阈值": 185.0}
         task.info_set = lambda *_args, **_kwargs: None
         task.capture_frame = lambda: np.full((1080, 1920, 3), 255, dtype=np.uint8)
-        task._is_beijing_monday = lambda: True
         task.sleep = lambda *_args, **_kwargs: None
 
         def fake_ocr(_frame, name, roi=None, **_kwargs):
@@ -1378,30 +1346,21 @@ class PVPTaskHelperTest(unittest.TestCase):
         gacha_text["value"] = "抽抽乐"
         self.assertTrue(PVPTask._wait_for_home(task, timeout=0.0))
 
-    def test_pvp_uses_fixed_first_gameplay_cartridge_slot(self):
-        self.assertEqual((152 / 1920, 930 / 1080), PVP_CARTRIDGE_SLOT_POINT)  # 12-03: 40 px up
+    def test_first_card_tracks_the_battle_row_after_scrolling(self):
+        task = self._collection_task([])
+        task._read_row_header = Mock(side_effect=[RowHeader(220, 980), RowHeader(220, 300)])
+        task.scroll_client = Mock()
+        self.assertEqual((328, 420), task._find_collection_row_card(BATTLE_ROW_PATTERNS))
+        task.scroll_client.assert_called_once()
 
-    def test_battle_gameplay_category_requires_ocr_and_visual_highlight(self):
-        task = object.__new__(PVPTask)
-        task.config = {"玩法类别高亮确认秒数": 0.0}
-        task.info_set = lambda *_args, **_kwargs: None
-        task.log_info = lambda *_args, **_kwargs: None
-        task.sleep = lambda *_args, **_kwargs: None
-        task._ocr_text = lambda *_args, **_kwargs: BATTLE_GAMEPLAY_CATEGORY_LABEL
-        frame = {"value": np.zeros((1080, 1920, 3), dtype=np.uint8)}
-        task.capture_frame = lambda: frame["value"]
-
-        self.assertFalse(PVPTask._wait_for_battle_gameplay_category(task))
-
-        left = round(BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION[0] * REFERENCE_WIDTH)
-        top = round(BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION[1] * REFERENCE_HEIGHT)
-        right = round(BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION[2] * REFERENCE_WIDTH)
-        bottom = round(BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION[3] * REFERENCE_HEIGHT)
-        frame["value"][top:bottom, left:right] = 255
-
-        self.assertTrue(PVPTask._wait_for_battle_gameplay_category(task))
-        self.assertEqual((1051, 797, 200, 75), BATTLE_GAMEPLAY_CATEGORY_OCR_ROI)  # 12-03 layout
-        self.assertEqual(0.05, GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO)
+    def test_battle_row_must_stay_in_place(self):
+        task = self._collection_task([])
+        header = RowHeader(220, 300)
+        for second in (None, RowHeader(220, 520), header):
+            with self.subTest(second=second):
+                task._row_header_in_frame = Mock(side_effect=[header, second])
+                result = task._read_row_header(BATTLE_ROW_PATTERNS)
+                self.assertEqual(header if second == header else None, result)
 
     def test_pvp_hub_uses_1920_roi_and_calibrated_template_scale(self):
         self.assertEqual((793, 29, 340, 55), PVP_MEDALS_TEMPLATE.roi)
@@ -1432,18 +1391,14 @@ class PVPTaskHelperTest(unittest.TestCase):
             self.assertTrue(spec.file_name.startswith("image/"), spec.file_name)
             self.assertTrue((template_root / spec.file_name).is_file(), spec.file_name)
 
-    def test_quick_switch_still_shows_needs_two_frames(self):
-        task = object.__new__(PVPTask)
-        task.config = {}
-        task.sleep = lambda *_args, **_kwargs: None
-        task.capture_frame = lambda: np.zeros((1080, 1920, 3), dtype=np.uint8)
-        texts = iter([BATTLE_GAMEPLAY_CATEGORY_LABEL, ""])
-        task._ocr_text = lambda *_args, **_kwargs: next(texts)
-        # Label gone on the second frame: the page changed, never re-click.
-        self.assertFalse(PVPTask._quick_switch_still_shows(task, highlighted=False, seconds=0.0))
-        texts = iter([BATTLE_GAMEPLAY_CATEGORY_LABEL] * 2)
-        task._ocr_text = lambda *_args, **_kwargs: next(texts)
-        self.assertTrue(PVPTask._quick_switch_still_shows(task, highlighted=False, seconds=0.0))
+    def test_collection_repress_requires_uninterrupted_title(self):
+        title = "游戏卡珍藏集"
+        for second in ("", title):
+            with self.subTest(second=second):
+                task = self._collection_task([title, second])
+                with patch("src.tasks.PVPTask.monotonic", side_effect=[0, 0, 0.5]):
+                    self.assertEqual(bool(second), task._collection_still_shows(0.5))
+                self.assertEqual(2, task.capture_frame.call_count)
 
     def test_matches_any_normalizes_ocr_text(self):
         self.assertTrue(PVPTask._matches_any("战斗 开始", [r"战斗开始"]))
@@ -1937,7 +1892,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task = object.__new__(PVPTask)
         task.info_set = lambda *_args, **_kwargs: None
         task.capture_frame = lambda: np.zeros((1080, 1920, 3), dtype=np.uint8)
-        task._is_beijing_monday = lambda: True
         screens = iter(
             (
                 [],
@@ -1996,11 +1950,10 @@ class PVPTaskHelperTest(unittest.TestCase):
         self.assertEqual([0.5, 0.5, 0.5], sleeps)
         self.assertEqual(2.0, PVP_HUB_SPECIAL_PAGE_GRACE_SECONDS)
 
-    def test_pvp_entry_wait_dismisses_season_reward_on_non_monday(self):
+    def test_pvp_entry_wait_dismisses_season_reward_without_weekday_check(self):
         task = object.__new__(PVPTask)
         task.info_set = Mock()
         task.capture_frame = lambda: np.zeros((1080, 1920, 3), dtype=np.uint8)
-        task._is_beijing_monday = lambda: False
         reward = [
             SimpleNamespace(name="赛季奖励", x=1100, y=230, width=180, height=50),
             SimpleNamespace(name="点击画面即可返回", x=1180, y=820, width=180, height=30),
@@ -2024,11 +1977,10 @@ class PVPTaskHelperTest(unittest.TestCase):
             after_sleep=PVP_SEASON_REWARD_AFTER_CLICK_SECONDS,
         )
 
-    def test_pvp_entry_wait_closes_fiend_reward_on_non_monday(self):
+    def test_pvp_entry_wait_closes_fiend_reward_without_weekday_check(self):
         task = object.__new__(PVPTask)
         task.info_set = Mock()
         task.capture_frame = lambda: np.zeros((1080, 1920, 3), dtype=np.uint8)
-        task._is_beijing_monday = lambda: False
         reward = [
             SimpleNamespace(name=FIEND_HUNT_REWARD_TITLE, x=1100, y=280,
                             width=340, height=50),
@@ -2059,7 +2011,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task = object.__new__(PVPTask)
         task.info_set = lambda *_args, **_kwargs: None
         task.capture_frame = lambda: np.zeros((1080, 1920, 3), dtype=np.uint8)
-        task._is_beijing_monday = lambda: False
         rank_page = [
             SimpleNamespace(name="段位下滑", x=820, y=700, width=180, height=50),
             SimpleNamespace(name="确认", x=930, y=990, width=60, height=30),
@@ -2095,7 +2046,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task = object.__new__(PVPTask)
         task.info_set = lambda *_args, **_kwargs: None
         task.capture_frame = lambda: np.zeros((1440, 2560, 3), dtype=np.uint8)
-        task._is_beijing_monday = lambda: False
         ocr_calls = []
         task._pvp_special_page_ocr_boxes = (
             lambda *_args, **_kwargs: ocr_calls.append(True) or []
@@ -2275,7 +2225,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task.info_set = lambda *_args, **_kwargs: None
         wait_calls = []
         clicks = []
-        loading_calls = []
         home_calls = []
 
         def fake_wait_for_template(spec, timeout, name, **_kwargs):
@@ -2286,7 +2235,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task.operate_click = lambda x, y, after_sleep=0.0: clicks.append(
             (x, y, after_sleep)
         )
-        task._wait_loading_if_present = lambda name: loading_calls.append(name)
         task._wait_for_home = lambda timeout: home_calls.append(timeout) or True
 
         self.assertTrue(PVPTask._return_home_from_pvp_hub(task))
@@ -2299,8 +2247,6 @@ class PVPTaskHelperTest(unittest.TestCase):
                 PVP_BACK_HOME_REFERENCE_POINT[1] / REFERENCE_HEIGHT,
             ),
         )
-        # No idle wait for a loading screen: the home poll covers it.
-        self.assertEqual([], loading_calls)
         # Leo 2026-10-14 「顶多等8秒到10秒」: 10 s in all (was 20 s), half
         # before the second press.
         self.assertEqual([5.0], home_calls)
@@ -2310,7 +2256,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task.config = {}
         task.info_set = lambda *_args, **_kwargs: None
         clicks = []
-        loading_calls = []
         home_calls = []
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
 
@@ -2318,7 +2263,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task._click_reference = lambda x, y, after_sleep=0.0: clicks.append(
             (x, y, after_sleep)
         )
-        task._wait_loading_if_present = lambda name: loading_calls.append(name)
         task._wait_for_home = lambda timeout: home_calls.append(timeout) or (
             len(home_calls) == 2
         )
@@ -2331,7 +2275,6 @@ class PVPTaskHelperTest(unittest.TestCase):
             [(*PVP_BACK_HOME_REFERENCE_POINT, 1.0)] * 2,
             clicks,
         )
-        self.assertEqual([], loading_calls)
         self.assertEqual(5.0, home_calls[0])
         self.assertAlmostEqual(5.0, home_calls[1], places=5)
 
@@ -2346,7 +2289,6 @@ class PVPTaskHelperTest(unittest.TestCase):
         task._click_reference = lambda x, y, after_sleep=0.0: clicks.append(
             (x, y, after_sleep)
         )
-        task._wait_loading_if_present = lambda _name: None
         task._wait_for_home = lambda timeout: home_calls.append(timeout) or (
             len(home_calls) == 2
         )

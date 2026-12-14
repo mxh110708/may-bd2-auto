@@ -7,7 +7,6 @@ from src.tasks.BaseBD2Task import TEMPLATE_DIR
 from src.tasks.map_trade.navigator_constants import (
     QUICK_SWITCH_TEMPLATE as NAVIGATOR_QUICK_SWITCH_TEMPLATE,
 )
-from src.tasks.PVPTask import QUICK_PACK_TEMPLATE as PVP_QUICK_PACK_TEMPLATE
 from src.tasks.SquareGoddessTask import (
     QUICK_SWITCH_TEMPLATE as SQUARE_QUICK_SWITCH_TEMPLATE,
 )
@@ -28,6 +27,7 @@ from src.utils.cartridge_quick_switch import (
 )
 from src.utils.ocr_utils import keyword_read, normalize_ocr_text
 from tests.helpers import quick_bar_1203
+from tests.helpers.strict_quick_switch import QUICK_PACK_TEMPLATE as PVP_QUICK_PACK_TEMPLATE
 
 FIXTURE_ROOT = Path(__file__).parent / "fixtures" / "quick_switch"
 

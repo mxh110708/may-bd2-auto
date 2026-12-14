@@ -1273,19 +1273,6 @@ class SquareGoddessTask(CartridgeVisionMixin, BaseBD2Task):
         return float(self.config.get("主页压暗阈值", HOME_DIMMED_P95_THRESHOLD_DEFAULT))
 
     @staticmethod
-    def _mf_point(x: int, y: int) -> tuple[int, int]:
-        return (
-            round(x * REFERENCE_WIDTH / HD720_REFERENCE_WIDTH),
-            round(y * REFERENCE_HEIGHT / HD720_REFERENCE_HEIGHT),
-        )
-
-    @staticmethod
-    def _mf_roi(x: int, y: int, width: int, height: int) -> tuple[int, int, int, int]:
-        left, top = SquareGoddessTask._mf_point(x, y)
-        right, bottom = SquareGoddessTask._mf_point(x + width, y + height)
-        return left, top, max(1, right - left), max(1, bottom - top)
-
-    @staticmethod
     def _mf_offset_for_frame(
         x: int,
         y: int,

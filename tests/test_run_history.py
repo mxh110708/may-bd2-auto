@@ -55,12 +55,18 @@ class DayBoundaryTest(unittest.TestCase):
         anchor = day_start_ts(_beijing_ts(2026, 8, 18, 8, 1))
         self.assertEqual(anchor, _beijing_ts(2026, 8, 18, 8, 0))
 
-    def test_week_starts_monday_4am(self):
+    def test_week_starts_monday_8am(self):
         # Wednesday noon -> this Monday 08:00.
         anchor = week_start_ts(_beijing_ts(2026, 8, 19, 12, 0))
         self.assertEqual(anchor, _beijing_ts(2026, 8, 17, 8, 0))
 
-    def test_monday_before_4am_belongs_to_previous_week(self):
+    def test_week_changes_exactly_at_monday_reset(self):
+        reset = _beijing_ts(2026, 8, 17, 8, 0)
+        self.assertEqual(_beijing_ts(2026, 8, 10, 8, 0), week_start_ts(reset - 1))
+        self.assertEqual(reset, week_start_ts(reset))
+        self.assertEqual(reset, week_start_ts(_beijing_ts(2026, 8, 18, 9, 0)))
+
+    def test_monday_before_8am_belongs_to_previous_week(self):
         anchor = week_start_ts(_beijing_ts(2026, 8, 17, 7, 59))
         self.assertEqual(anchor, _beijing_ts(2026, 8, 10, 8, 0))
 

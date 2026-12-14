@@ -9,10 +9,11 @@ import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.tasks.BaseBD2Task import PlayerSteppedIn
-from src.tasks.PVPTask import QUICK_PACK_TEMPLATE, PVPTask
+from src.tasks.PVPTask import PVPTask
 from src.tasks.SquareGoddessTask import QUICK_SWITCH_TEMPLATE, SquareGoddessTask
 from src.utils import task_vision, template_resolution
 from src.utils.vision_models import MatchResult, TemplateSpec
+from tests.helpers.strict_quick_switch import QUICK_PACK_TEMPLATE
 
 TASK_CASES = (
     ("pvp", PVPTask, "PVP OCR 阈值", "广场 OCR 阈值", 0.31),
