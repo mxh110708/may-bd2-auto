@@ -117,6 +117,7 @@ class TimeTextTest(unittest.TestCase):
 
 class StartHookTest(unittest.TestCase):
     def test_resuming_a_paused_task_runs_the_hook(self):
+        self.enterContext(mock.patch("src.ui.shell.clone_flow._game_window", return_value=None))
         calls = []
         actions.on_started(lambda: calls.append("started"))
         self.addCleanup(actions._started.clear)
@@ -129,6 +130,9 @@ class StartHookTest(unittest.TestCase):
 
 class GameToFrontTest(unittest.TestCase):
     """Leo 2026-10-06: pressing start shows the game, not the tool."""
+
+    def setUp(self):
+        self.enterContext(mock.patch("src.ui.shell.clone_flow._game_window", return_value=None))
 
     def test_start_brings_the_game_to_front(self):
         task = SimpleNamespace(enabled=True, paused=True)
@@ -741,6 +745,7 @@ class CloneStartTest(unittest.TestCase):
                 clone_desktop, "end_clone", side_effect=lambda: self.ended.append(1) or True
             ),
             mock.patch.object(clone_flow, "_launch", None),
+            mock.patch.object(clone_flow, "_game_window", return_value=None),
             mock.patch.object(clone_flow, "message"),
             mock.patch("qfluentwidgets.MessageBox", box),
             mock.patch.object(data, "busy", return_value=False),

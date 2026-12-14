@@ -1861,6 +1861,7 @@ class CrashRestartTest(unittest.TestCase):
             mock.patch.object(clone_flow, "restart_outdated_clone", return_value=False),
             mock.patch.object(clone_flow, "hand_to_clone", return_value=False),
             mock.patch.object(clone_flow, "end_idle_clone", return_value=True),
+            mock.patch.object(clone_flow, "_game_window", return_value=None),
             mock.patch.object(actions, "bring_game_to_front"),
         ):
             self.assertTrue(actions.start(task, None, run_mode, here=True))
