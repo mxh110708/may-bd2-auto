@@ -1,4 +1,5 @@
 import os
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -379,6 +380,25 @@ class ManualResolutionTest(unittest.TestCase):
             win32con.WS_POPUP | win32con.WS_MAXIMIZE,
             backend.style,
         )
+
+    def test_cancellation_during_final_size_read_restores_original_window(self):
+        backend = _FakeBackend()
+        original = (backend.style, backend.rect)
+        cancelled = threading.Event()
+        target = (1280, 720)
+
+        def read_size(_hwnd):
+            if backend.client_size == target:
+                cancelled.set()
+            return backend.client_size
+
+        backend.get_client_size = read_size
+        with self.assertRaisesRegex(ManualResolutionError, "取消"):
+            resize_game_window(
+                _FakeDeviceManager(), target, backend=backend, cancel_event=cancelled
+            )
+        self.assertTrue(cancelled.is_set())
+        self.assertEqual(original, (backend.style, backend.rect))
 
     def test_game_fullscreen_that_snaps_back_says_to_use_window_mode(self):
         # A 2560x1600 laptop with the game in its own 全屏 (2026-10-12): the
