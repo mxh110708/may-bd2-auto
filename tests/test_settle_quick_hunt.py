@@ -465,6 +465,32 @@ class ClearedTodayTest(unittest.TestCase):
         self.assertTrue(flow._settle_quick_hunt_on_page(), flow.calls)
         self.assertEqual([("one_click", ())], [c for c in flow.calls if c[0] != "log"])
 
+    def test_only_hunts_take_counts_and_zero_rice_still_collects_other_rewards(self):
+        # 狩猎场显示 0 次，双倍关卡和圣石洞穴已完成。其余项目无需选择次数。
+        rows = [
+            ("狩猎场", 260, 116, 120, 30),
+            ("0次", 1330, 118, 40, 26),
+            ("MAX", 1588, 167, 47, 22),
+            ("哥布林遗迹", 260, 238, 160, 30),
+            ("完成", 1740, 278, 50, 30),
+            ("史莱姆王国", 260, 357, 160, 30),
+            ("完成", 1740, 397, 50, 30),
+            ("圣石洞穴", 260, 476, 160, 30),
+            ("完成", 1740, 516, 50, 30),
+        ]
+        other = (
+            "餐馆营业额现状", "任务奖励", "格鲁菲餐厅", "免费抽抽乐－服装",
+            "免费抽抽乐－装备", "玩法奖励", "渔笼收获情况", "助手工作情况",
+        )
+        rows.extend((label, 260, 596 + i * 120, 220, 30) for i, label in enumerate(other))
+        self.assertEqual(
+            {"狩猎场", "哥布林遗迹", "史莱姆王国", "圣石洞穴"},
+            set(sqh.hunt_row_titles(read(rows))),
+        )
+        flow = ClearedFlow(None, rows)
+        self.assertTrue(flow._settle_quick_hunt_on_page(), flow.calls)
+        self.assertEqual([("one_click", ())], [c for c in flow.calls if c[0] != "log"])
+
     def test_doubled_rows_hunted_by_hand_crystal_left(self):
         # 哥布林遗迹 / 史莱姆王国 done by hand, 圣石洞穴 still open: only the
         # torches are set up, the rice is not looked for again.
