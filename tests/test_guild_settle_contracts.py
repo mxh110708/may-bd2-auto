@@ -453,6 +453,9 @@ class GuildSettleContractsTest(unittest.TestCase):
 
             self.assertTrue(batch.run(RUN_MODE_ALL))
             self.assertEqual(waits, [15.0])
+            self.assertEqual(batch.info["完成"], "公会签到")
+            batch.log_info.assert_any_call("一键完成日常：开始 公会签到。")
+            self.assertNotIn(GUILD_CHILD_KEY, str(batch.log_info.call_args_list))
             self._assert_no_legacy_settle_events(guild_task, info_events, logs)
             click_mock.assert_not_called()
             self.assertIs(guild_task.config, original_config)

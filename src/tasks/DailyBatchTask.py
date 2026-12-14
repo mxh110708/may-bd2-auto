@@ -37,6 +37,7 @@ from src.tasks.run_history import day_start_ts
 from src.tasks.steal import with_map_run
 from src.tasks.StealTask import StealTask
 from src.tasks.task_config import TaskConfig, config_issue, read_settings
+from src.tasks.task_names import GUILD_CHILD_KEY, task_label
 from src.tasks.task_notifications import (
     log_task_completion,
     suppress_task_completion_notifications,
@@ -181,7 +182,6 @@ def item_limit_seconds(config_key: str) -> float:
 
 # 保留配置和旧时段使用的子任务名。游戏内的一键进行由快速狩猎触发。
 QUICK_HUNT_KEY = "快速狩猎"
-GUILD_CHILD_KEY = "公会、小屋、酒馆"
 
 # 偷窃 rides right behind 每周跑图 (ordered_children).
 STEAL_CHILD_KEY = "偷窃"
@@ -341,7 +341,7 @@ class ChildBatchTask(BaseTask):
                     "游戏没开会自己打开并登录。"
                 ),
                 **{
-                    key: f"是否在{self.batch_label}中执行{key}。"
+                    key: f"是否在{self.batch_label}中执行{task_label(key)}。"
                     for key in child_keys
                 },
             }
@@ -656,7 +656,8 @@ class ChildBatchTask(BaseTask):
             if not self._ticked(child.config_key):
                 continue
             task = self._child_task(child.task_class)
-            rows.append((child.config_key, str(getattr(task, "name", None) or child.config_key)))
+            name = str(getattr(task, "name", None) or child.config_key)
+            rows.append((child.config_key, task_label(name)))
         run_report.begin(
             self.batch_label,
             "仅执行今日未完成" if run_mode == RUN_MODE_INCOMPLETE else "全部已启用子任务",
@@ -729,9 +730,9 @@ class ChildBatchTask(BaseTask):
             # Live per-child progress feeds the run panel's segments and
             # cells during the run; the same keys are written once more with
             # the final values after the loop.
-            self.info_set("完成", "、".join(completed) or "-")
-            self.info_set("失败", "、".join(failed) or "-")
-            self.info_set("跳过", "、".join(skipped) or "-")
+            self.info_set("完成", "、".join(map(task_label, completed)) or "-")
+            self.info_set("失败", "、".join(map(task_label, failed)) or "-")
+            self.info_set("跳过", "、".join(map(task_label, skipped)) or "-")
 
         self.info_set("状态", f"{self.batch_label}启动。")
         self.info_set(
@@ -740,6 +741,7 @@ class ChildBatchTask(BaseTask):
         )
 
         for child in self.child_tasks:
+            label = task_label(child.config_key)
             self._raise_if_stopped()
             if not self._ticked(child.config_key) or stop_remaining:
                 skipped.append(child.config_key)
@@ -764,7 +766,7 @@ class ChildBatchTask(BaseTask):
                 publish_outcome()
                 run_report.row_ended(child.config_key, run_report.FAIL, "找不到这个任务")
                 stop_remaining = True
-                self.log_error(f"{self.batch_label}：未找到子任务 {child.config_key}。")
+                self.log_error(f"{self.batch_label}：未找到子任务 {label}。")
                 continue
 
             if child.config_key in done_before_crash:
@@ -775,7 +777,7 @@ class ChildBatchTask(BaseTask):
                 pre_completed.append(child.config_key)
                 publish_outcome()
                 run_report.row_ended(child.config_key, run_report.SKIP, CRASH_DONE_NOTE)
-                self.log_info(f"{self.batch_label}：{child.config_key} 中断前已做完，跳过。")
+                self.log_info(f"{self.batch_label}：{label} 中断前已做完，跳过。")
                 continue
 
             if history is not None and self._completed_this_period(history, str(task.name)):
@@ -783,7 +785,7 @@ class ChildBatchTask(BaseTask):
                 pre_completed.append(child.config_key)
                 publish_outcome()
                 run_report.row_ended(child.config_key, run_report.SKIP, self.period_done_note)
-                self.log_info(f"{self.batch_label}：{child.config_key} 本期已完成，跳过。")
+                self.log_info(f"{self.batch_label}：{label} 本期已完成，跳过。")
                 continue
 
             waiting = only_incomplete and not schedule_store.is_due(str(task.name))
@@ -798,7 +800,7 @@ class ChildBatchTask(BaseTask):
                 # 雪见璃, 2026-10-10: 「一键日常还设置了5分钟的cd」).
                 waiting = False
                 self.log_info(
-                    f"{self.batch_label}：{child.config_key} 上次失败，"
+                    f"{self.batch_label}：{label} 上次失败，"
                     "这次是你按的开始，现在就再跑一次。"
                 )
             if waiting:
@@ -811,7 +813,7 @@ class ChildBatchTask(BaseTask):
                     f"上次失败，约 {remaining:.0f} 分钟后再试",
                 )
                 self.log_info(
-                    f"{self.batch_label}：{child.config_key} 调度未到期"
+                    f"{self.batch_label}：{label} 调度未到期"
                     f"（约 {remaining:.0f} 分钟后可执行），跳过。"
                 )
                 continue
@@ -826,9 +828,9 @@ class ChildBatchTask(BaseTask):
                 continue
 
             if child.config_key in PVP_FINISH_BEFORE_KEYS:
-                self._finish_background_pvp(f"{child.config_key}之前")
-            self.info_set("当前子任务", child.config_key)
-            self.log_info(f"{self.batch_label}：开始 {child.config_key}。")
+                self._finish_background_pvp(f"{label}之前")
+            self.info_set("当前子任务", label)
+            self.log_info(f"{self.batch_label}：开始 {label}。")
             self._child_started[child.config_key] = time.time()
             run_report.row_started(child.config_key)
             original_config = task.config
@@ -869,12 +871,12 @@ class ChildBatchTask(BaseTask):
                             self._week_done_already[child.config_key] = str(already)
                         publish_outcome()
                         run_report.row_ended(child.config_key, run_report.SKIP, already)
-                        self.log_info(f"{self.batch_label}：{child.config_key} {already}，跳过。")
+                        self.log_info(f"{self.batch_label}：{label} {already}，跳过。")
                     elif child_ok:
                         completed.append(child.config_key)
                         publish_outcome()
                         run_report.row_ended(child.config_key, run_report.DONE)
-                        self.log_info(f"{self.batch_label}：{child.config_key} 完成。")
+                        self.log_info(f"{self.batch_label}：{label} 完成。")
                     if child_ok:
                         # Counted for the game day (and week) it started in.
                         started = self._child_started[child.config_key]
@@ -914,7 +916,7 @@ class ChildBatchTask(BaseTask):
                 run_report.row_ended(
                     child.config_key, run_report.FAIL, CRASH_NOTE if crashed else "程序出错"
                 )
-                self.log_error(f"{self.batch_label}：{child.config_key} 异常。", exc)
+                self.log_error(f"{self.batch_label}：{label} 异常。", exc)
                 stop_remaining = self._after_child_failed(task, child, schedule_store, crashed)
             finally:
                 task.config = original_config
@@ -1155,12 +1157,13 @@ class ChildBatchTask(BaseTask):
 
     def _continue_after_failure(self, task, child: DailyBatchChild) -> bool:
         """Return True when the batch may go on after ``child`` failed."""
+        label = task_label(child.config_key)
         if not bool(self.config.get("失败后继续", True)):
-            self.log_warning(f"{self.batch_label}：{child.config_key} 失败，停止后续子任务。")
+            self.log_warning(f"{self.batch_label}：{label} 失败，停止后续子任务。")
             return False
         if self._recover_home(task):
             self.log_warning(
-                f"{self.batch_label}：{child.config_key} 失败，已回到主页，继续后续子任务。"
+                f"{self.batch_label}：{label} 失败，已回到主页，继续后续子任务。"
             )
             return True
         if getattr(task, "_recovery_saw_title", False) and self._auto_login_pending():
@@ -1179,7 +1182,7 @@ class ChildBatchTask(BaseTask):
             )
             return False
         self.log_warning(
-            f"{self.batch_label}：{child.config_key} 失败且无法确认回到主页，停止后续子任务。"
+            f"{self.batch_label}：{label} 失败且无法确认回到主页，停止后续子任务。"
         )
         return False
 
@@ -1228,7 +1231,8 @@ class ChildBatchTask(BaseTask):
                 continue
             if not history.is_completed_today(name):
                 self.log_info(
-                    f"{self.batch_label}：{child.config_key} 今日未完成，不执行{action}。"
+                    f"{self.batch_label}：{task_label(child.config_key)} 今日未完成，"
+                    f"不执行{action}。"
                 )
                 return False
         return True

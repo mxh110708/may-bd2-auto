@@ -28,6 +28,7 @@ from ok import Logger
 from ok.util.file import get_relative_path, read_json_file, write_json_file
 
 from src.tasks.run_history import BEIJING_TZ, DAILY_REFRESH_HOUR
+from src.tasks.task_names import GUILD_CHILD_KEY, record_key
 from src.utils import accounts
 from src.utils.stop_exc import reraise_if_stopping
 
@@ -93,7 +94,7 @@ class SchedulePolicy:
 # 不注册“一键完成日常”自身：自动调度只消费子任务账本，批处理整体只在
 # “仅执行今日未完成”模式下作为载体启动，其自身 next_run 无消费者。
 TASK_POLICIES: dict[str, SchedulePolicy] = {
-    "公会、小屋、酒馆": SchedulePolicy("daily"),
+    GUILD_CHILD_KEY: SchedulePolicy("daily"),
     "快速狩猎": SchedulePolicy("daily"),
     "广场女神像": SchedulePolicy("daily"),
     "镜中之战": SchedulePolicy("daily"),
@@ -115,7 +116,7 @@ TASK_POLICIES: dict[str, SchedulePolicy] = {
 
 
 def policy_for(task_name: str) -> SchedulePolicy | None:
-    return TASK_POLICIES.get(str(task_name))
+    return TASK_POLICIES.get(record_key(task_name))
 
 
 def _success_next_run(policy: SchedulePolicy, moment: float) -> float | None:
@@ -169,7 +170,7 @@ class TaskScheduleStore:
             logger.error(f"save schedule failed: {exc}")
 
     def next_run(self, task_name: str) -> float | None:
-        record = self._records.get(str(task_name))
+        record = self._records.get(record_key(task_name))
         if record is None:
             return None
         value = record.get("next_run")
@@ -187,7 +188,7 @@ class TaskScheduleStore:
         return value
 
     def last_run_ok(self, task_name: str) -> bool | None:
-        record = self._records.get(str(task_name))
+        record = self._records.get(record_key(task_name))
         if record is None:
             return None
         return bool(record.get("ok"))
@@ -230,7 +231,7 @@ class TaskScheduleStore:
             if again is not None:
                 candidates.append(again)
         else:
-            previous = self._records.get(str(task_name), {})
+            previous = self._records.get(record_key(task_name), {})
             earlier = previous.get("failures", 1)
             if previous.get("ok", True) or not isinstance(earlier, int):
                 earlier = 0 if previous.get("ok", True) else 1
@@ -246,7 +247,7 @@ class TaskScheduleStore:
             return None
         next_run = min(candidates)
         with self._lock:
-            self._records[str(task_name)] = {
+            self._records[record_key(task_name)] = {
                 "next_run": next_run,
                 "ok": bool(ok),
                 "updated": moment,
@@ -259,7 +260,7 @@ class TaskScheduleStore:
         """Force the task due at ``now`` (ALAS ``task_call`` equivalent)."""
         moment = time.time() if now is None else now
         with self._lock:
-            record = self._records.setdefault(str(task_name), {})
+            record = self._records.setdefault(record_key(task_name), {})
             record["next_run"] = moment
             record["updated"] = moment
             self._save()

@@ -447,7 +447,7 @@ class Timeline(Card):
             for index, row in enumerate(rows):
                 if index:
                     self.layout_.addWidget(Separator())
-                widget = RunRow(str(row.get("name") or row.get("key")))
+                widget = RunRow(data.task_display_name(str(row.get("name") or row.get("key"))))
                 self._rows[str(row.get("key"))] = widget
                 self.layout_.addWidget(widget)
             self._keys = keys

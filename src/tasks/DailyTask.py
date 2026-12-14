@@ -7,6 +7,7 @@ from qfluentwidgets import FluentIcon
 
 from src.tasks.BaseBD2Task import BaseBD2Task
 from src.tasks.map_trade.models import TemplateSpec
+from src.tasks.task_names import GUILD_NAME
 from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH, TaskVisionMixin
 from src.utils.home_confirmation import (
     HOME_ANNOUNCEMENT_CLEAR_RELATIVE_POINT,
@@ -166,7 +167,7 @@ class DailyTask(TaskVisionMixin, BaseBD2Task):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = "公会、小屋、酒馆"
+        self.name = GUILD_NAME
         self.description = "进入公会领取每日签到奖励。"
         self.icon = FluentIcon.CAR
         self.group_name = "日常/周常"

@@ -76,6 +76,8 @@ class _RunRow:
 
 def _task_page(name: str, task=None) -> str:
     name = data.task_display_name(name)
+    if name == data.GUILD_NAME:
+        return f"task:{data.GUILD_CHILD_KEY}"
     task = task or data.task_by_name(name)
     for key, (title, class_name) in _SPECIAL.items():
         if name == title or type(task).__name__ == class_name:
@@ -105,8 +107,6 @@ def _visual_row(report: dict, task, stage: str, *, remote: bool) -> _RunRow:
     if label in (data.DAILY_BATCH, data.WEEKLY_BATCH) and key:
         child = next((row for row in report.get("rows", ()) if row.get("key") == key), {})
         name = data.task_display_name(child.get("name") or key)
-        if key == "公会、小屋、酒馆" and name == key:
-            name = data.CHILD_META[key][0]
         detail = stage if stage and stage not in (key, name, "-") else label
         return _RunRow(name, _task_page(key), remote, detail, paused, run_id=run_id)
     return _RunRow(
@@ -543,7 +543,8 @@ class OverviewPage(Page):
                 child.key for child in data.batch_children(batch) if data.child_done(child)
             }
         return [
-            _RunRow(row.get("name") or row["key"], _task_page(row["key"]), remote, label)
+            _RunRow(data.task_display_name(row.get("name") or row["key"]),
+                    _task_page(row["key"]), remote, label)
             for row in report.get("rows", ())
             if row.get("state") == run_report.WAIT
             and row.get("key") != report.get("current") and row["key"] not in already_done

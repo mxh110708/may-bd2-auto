@@ -24,6 +24,7 @@ from ok import Logger
 from ok.util.file import get_relative_path, read_json_file, write_json_file
 
 from src.tasks.BaseBD2Task import task_info_snapshot
+from src.tasks.task_names import record_key, task_label
 from src.utils import accounts
 from src.utils.game_day import DAILY_REFRESH_HOUR, GAME_TZ
 from src.utils.stop_exc import reraise_if_stopping
@@ -182,22 +183,22 @@ class RunHistoryStore:
 
     def last_run(self, task_name: str) -> dict | None:
         self._refresh()
-        return self._records.get(task_name)
+        return self._records.get(record_key(task_name))
 
     def is_completed_today(self, task_name: str, now: float | None = None) -> bool:
         self._refresh()
-        record = self._records.get(task_name)
+        record = self._records.get(record_key(task_name))
         return bool(record and record.get("ok") and record["finished"] >= day_start_ts(now))
 
     def is_completed_this_week(self, task_name: str, now: float | None = None) -> bool:
         self._refresh()
-        record = self._records.get(task_name)
+        record = self._records.get(record_key(task_name))
         return bool(record and record.get("ok") and record["finished"] >= week_start_ts(now))
 
     def recent_days(self, task_name: str, count: int = 7, now: float | None = None) -> list:
         """Oldest first: True (done), False (ran, failed) or None (no run) per game day."""
         self._refresh()
-        record = self._records.get(task_name) or {}
+        record = self._records.get(record_key(task_name)) or {}
         days = record.get("days") if isinstance(record.get("days"), dict) else {}
         if not days and record.get("finished"):
             # Records written before the per-day history: only the last run.
@@ -217,12 +218,13 @@ class RunHistoryStore:
         info = task_info_snapshot(task)
 
         ok = _is_successful_run(info)
-        self._records[str(task.name)] = {
+        key = record_key(str(task.name))
+        self._records[key] = {
             "finished": finished,
             "duration": duration,
             "status": str(info.get("状态", "")),
             "ok": ok,
-            "days": _merge_days(self._records.get(str(task.name)), finished, ok),
+            "days": _merge_days(self._records.get(key), finished, ok),
         }
 
         child_tasks = getattr(task, "child_tasks", None)
@@ -263,8 +265,9 @@ class RunHistoryStore:
         recorded = False
         for child in child_tasks:
             config_key = child.config_key
-            completed = contains_joined_name(done_text, config_key)
-            failed = contains_joined_name(fail_text, config_key)
+            names = {config_key, task_label(config_key)}
+            completed = any(contains_joined_name(done_text, key) for key in names)
+            failed = any(contains_joined_name(fail_text, key) for key in names)
             already = not completed and not failed and config_key in week_done_already
             if already:
                 completed = True
@@ -273,7 +276,7 @@ class RunHistoryStore:
                 # states become records.
                 continue
             recorded = True
-            name = name_by_config_key.get(config_key, config_key)
+            name = record_key(name_by_config_key.get(config_key, config_key))
             child_end = child_finished.get(config_key, finished)
             child_start = child_started.get(config_key)
             # The child's own time when the batch measured it (older batches

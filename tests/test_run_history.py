@@ -85,6 +85,22 @@ class RunHistoryStoreTest(unittest.TestCase):
         self.path = os.path.join(self.dir, "task_run_history.json")
         self.store = RunHistoryStore(self.path)
 
+    def test_old_guild_history_and_new_batch_label_share_a_record(self):
+        old, name = "公会、小屋、酒馆", "公会签到"
+        start = _beijing_ts(2026, 8, 18, 9, 0)
+        self.store.record_task_done(_TaskStub(old, {"状态": "完成"}), finished=start)
+        store = RunHistoryStore(self.path)
+        self.assertTrue(store.is_completed_today(name, now=start + 1))
+        batch = _TaskStub(
+            "一键完成日常", {"完成": name, "失败": "-"},
+            child_tasks=[_ChildSpec(old, object)],
+            executor=_ExecutorStub({object: _ChildTaskStub(name)}),
+        )
+        store.record_task_done(batch, finished=start + 86400)
+        again = RunHistoryStore(self.path)
+        self.assertEqual(again.last_run(old), again.last_run(name))
+        self.assertEqual([True, True], again.recent_days(name, count=2, now=start + 86401))
+
     def test_record_and_reload_roundtrip(self):
         task = _TaskStub("快速狩猎", info={"状态": "快速狩猎完成。"}, start_time=1000.0)
         self.store.record_task_done(task, finished=1090.0)

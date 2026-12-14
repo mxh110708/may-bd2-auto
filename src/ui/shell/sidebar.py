@@ -58,7 +58,7 @@ RAIL_DEFAULT_PAGE = {
 DAILY_TASK_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("daily", "日常编排", "list-checks"),
     ("task:每日结算", "每日结算", "calendar-check"),
-    ("task:公会、小屋、酒馆", "公会签到", "house"),
+    (f"task:{data.GUILD_CHILD_KEY}", data.GUILD_NAME, "house"),
     ("task:自动PVP", "镜中之战", "swords"),
     ("task:活动每日战斗", "活动战斗", "zap"),
     ("task:救赎之塔", "救赎之塔", "castle"),
@@ -952,7 +952,7 @@ class _StatusFooter(QFrame):
             name = next(
                 (row.get("name") for row in rows if row.get("key") == report.get("current")), ""
             )
-            self.line1.set_text(name or report.get("label") or "")
+            self.line1.set_text(data.task_display_name(name or report.get("label") or ""))
             self.line2.set_text(tf("完成 {done} / {total} 项", done=finished, total=len(rows)))
             self.line2.show()
             return

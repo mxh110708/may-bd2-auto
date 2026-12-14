@@ -65,7 +65,7 @@ class DailyTaskHelperTest(unittest.TestCase):
         with patch("src.tasks.DailyTask.BaseBD2Task.__init__", return_value=None):
             DailyTask.__init__(task)
 
-        self.assertEqual("公会、小屋、酒馆", task.name)
+        self.assertEqual("公会签到", task.name)
         self.assertNotIn("执行快速狩猎", task.default_config)
         self.assertNotIn("快速狩猎冒险航线", task.default_config)
         self.assertNotIn("执行快速狩猎", task.status_keys)

@@ -1,12 +1,11 @@
 """ALAS/NKAS 式 next_run 调度账本的回归."""
 
-import inspect
 import json
 import os
-import re
 import tempfile
 import unittest
 from datetime import datetime
+from types import SimpleNamespace
 
 from src.tasks import scheduler
 from src.tasks.run_history import BEIJING_TZ
@@ -57,6 +56,15 @@ class TaskScheduleStoreTest(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.path = os.path.join(self.dir, "task_schedule.json")
         self.store = scheduler.TaskScheduleStore(self.path)
+
+    def test_guild_rename_preserves_pending_delay_and_failure_record(self):
+        old, name = "公会、小屋、酒馆", "公会签到"
+        delay = self.store.delay_after_run(old, ok=True, now=100)
+        store = scheduler.TaskScheduleStore(self.path)
+        self.assertFalse(store.is_due(name, now=101))
+        self.assertEqual(delay, store.next_run(name))
+        store.delay_after_run(name, ok=False, now=delay)
+        self.assertIs(scheduler.TaskScheduleStore(self.path).last_run_ok(old), False)
 
     def test_no_record_means_due(self):
         self.assertTrue(self.store.is_due("快速狩猎"))
@@ -212,9 +220,7 @@ class BatchChildPolicyTest(unittest.TestCase):
         from src.tasks.DailyBatchTask import DAILY_BATCH_CHILDREN
 
         for child in DAILY_BATCH_CHILDREN:
-            name = re.search(
-                r'self\.name = "([^"]+)"', inspect.getsource(child.task_class)
-            ).group(1)
+            name = child.task_class(SimpleNamespace(scene=None), SimpleNamespace()).name
             policy = scheduler.policy_for(name)
             if policy is None:
                 continue  # unscheduled: always due

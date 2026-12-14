@@ -149,6 +149,7 @@ class TaskPageTest(unittest.TestCase):
 
         from src.ui.shell import task_page
 
+        self.real_children = data.batch_children
         self.tasks = {key: self._task(key) for key in ORDER}
         self.tasks["快速狩猎"] = self._task("快速狩猎", {"狩猎场难度": "极难"})
         self.batch = SimpleNamespace(config={}, name=data.DAILY_BATCH)
@@ -177,6 +178,21 @@ class TaskPageTest(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.page = task_page.TaskPage("t", "任务设定", batch_name=data.DAILY_BATCH)
         self.addCleanup(self.page.deleteLater)
+
+    def test_daily_editor_uses_guild_sign_in_name_with_existing_key(self):
+        from src.tasks.DailyBatchTask import DailyBatchTask
+        from src.tasks.DailyTask import DailyTask
+
+        key = "公会、小屋、酒馆"
+        guild = DailyTask(SimpleNamespace(scene=None), None)
+        batch = DailyBatchTask(SimpleNamespace(scene=None), None)
+        batch.config = {key: True}
+        self.assertIn("公会签到", batch.config_description[key])
+        with mock.patch.object(data, "onetime_tasks", return_value=[guild]), mock.patch.object(
+            data, "batch_children", self.real_children
+        ), mock.patch.object(self.page, "batch", return_value=batch):
+            self.page.show_overview()
+            self.assertEqual("公会签到", self.page._rows[key].name.full_text())
 
     def test_one_row_one_switch_for_every_item(self):
         # Leo 12-03 「结算里面的不要给各自关了 没意义 而且没有全开 就不能点一键了」.
@@ -224,6 +240,25 @@ class GuildCardTest(unittest.TestCase):
             self.assertNotIn(key, task.default_config)
             self.assertNotIn(key, task.config_type)
             self.assertNotIn(key, task.config_description)
+
+    def test_guild_label_and_old_route_share_one_disabled_setting(self):
+        from src.tasks.DailyBatchTask import DailyBatchTask
+        from src.tasks.DailyTask import DailyTask
+        from src.ui.shell import overview_page
+
+        key = "公会、小屋、酒馆"
+        task = DailyTask(SimpleNamespace(scene=None), None)
+        batch = DailyBatchTask(SimpleNamespace(scene=None), None)
+        batch.config = {key: False}
+        with mock.patch.object(data, "onetime_tasks", return_value=[task]), mock.patch.object(
+            data, "trigger_tasks", return_value=[]
+        ):
+            card = next(item for item in data.batch_cards(batch) if item.key == key)
+            self.assertEqual(("公会签到", "公会签到"), (card.name, card.short))
+            self.assertFalse(card.included)
+            for name in (key, "公会签到"):
+                self.assertIs(task, data.task_by_name(name))
+                self.assertEqual("task:" + key, overview_page._task_page(name))
 
     def test_guild_is_its_own_card_on_by_default(self):
         self.assertEqual("公会签到", data.CHILD_META["公会、小屋、酒馆"][0])

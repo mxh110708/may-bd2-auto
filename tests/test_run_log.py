@@ -10,6 +10,10 @@ from src.ui.shell.report_page import header_line, run_line, task_state
 
 
 class RunLogTest(unittest.TestCase):
+    def test_old_and_current_guild_runs_share_one_report_heading(self):
+        entries = [{"name": "公会、小屋、酒馆"}, {"name": "公会签到"}]
+        self.assertEqual([("公会签到", entries)], run_log.group_by_task(entries))
+
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.path = self.folder.name
