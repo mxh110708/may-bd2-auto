@@ -35,11 +35,13 @@ def read_json_file(file_path):
         with open(file_path, "r", encoding="utf-8") as file:
             return json.load(file)
     except ValueError:  # broken JSON, or bytes cut in the middle of a character
-        try:
-            shutil.copy2(file_path, f"{file_path}.corrupt")
-        except OSError:
-            pass
+        backup_corrupt(file_path)
         return None
+
+
+def backup_corrupt(file_path) -> None:
+    with suppress(OSError):
+        shutil.copy2(file_path, f"{file_path}.corrupt")
 
 
 def read_text_retrying(file_path) -> str:
@@ -92,14 +94,8 @@ def write_json_file(file_path, data):
     if folder:
         os.makedirs(folder, exist_ok=True)
     text = json.dumps(data, indent=4, ensure_ascii=False)
-    try:
-        write_text_atomic(file_path, text)
-        return True
-    except PermissionError:
-        pass
-    # Still held open elsewhere: write in place as ok-script always did.
-    with open(file_path, "w", encoding="utf-8") as file:
-        file.write(text)
+    # Opening the destination in place after a failed replace truncates it.
+    write_text_atomic(file_path, text)
     return True
 
 

@@ -38,15 +38,16 @@ class SafeJsonTest(unittest.TestCase):
             file.write('{"a": ')
         self.assertIsNone(safe_json.read_json_file(self.path))
 
-    def test_file_held_open_elsewhere_is_still_written(self):
+    def test_persistent_lock_never_truncates_original(self):
         safe_json.write_json_file(self.path, {"a": 1})
         with (
             mock.patch.object(safe_json.os, "replace", side_effect=PermissionError),
             mock.patch.object(safe_json.time, "sleep"),
         ):
-            safe_json.write_json_file(self.path, {"a": 2})
-        self.assertEqual(safe_json.read_json_file(self.path), {"a": 2})
-        self.assertFalse(os.path.exists(self.path + ".tmp"))
+            with self.assertRaises(PermissionError):
+                safe_json.write_json_file(self.path, {"a": 2})
+        self.assertEqual(safe_json.read_json_file(self.path), {"a": 1})
+        self.assertEqual(os.listdir(os.path.dirname(self.path)), ["PVPTask.json"])
 
 
 class RecordFileTest(unittest.TestCase):

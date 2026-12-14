@@ -25,11 +25,10 @@ from time import monotonic
 
 import cv2
 import numpy as np
-from ok.util.config import Config
 from qfluentwidgets import FluentIcon
 
 from src.tasks import run_report
-from src.tasks.BaseBD2Task import RECOGNITION_SETTLE_KEY, recognition_settle_from_old
+from src.tasks.BaseBD2Task import RecognitionConfig
 from src.tasks.DoomBookTask import (
     CARTRIDGE_SLOT_POINT,
     COLLECTION_TITLE_KEYWORDS,
@@ -195,26 +194,19 @@ def quick_battle_count(value) -> int | None:
     return min(99, count) if count > 0 else None
 
 
-class _TowerConfig(Config):
+class _TowerConfig(RecognitionConfig):
     """Normalize before ok-script fills defaults, on both startup and clone reload."""
 
     clone_reload_failed = False
 
-    def verify_config(self, current, default_config):
-        if not isinstance(current, dict):
-            # Leave the malformed file intact. Block this task, not the whole app.
-            super().verify_config({}, default_config)
-            dict.update(self, {
-                QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
-                QUICK_BATTLE_MANUAL_COUNT_KEY: 0,
-                QUICK_BATTLE_USE_PAID_KEYS_KEY: False,
-            })
-            return False
-        saved = current.copy()
-        carried = recognition_settle_from_old(saved)
-        if carried is not None:
-            saved[RECOGNITION_SETTLE_KEY] = carried
+    def on_invalid_file(self):
+        dict.update(self, {
+            QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+            QUICK_BATTLE_MANUAL_COUNT_KEY: 0,
+            QUICK_BATTLE_USE_PAID_KEYS_KEY: False,
+        })
 
+    def prepare(self, saved, defaults):
         if QUICK_BATTLE_MODE_KEY not in saved:
             legacy = quick_battle_count(saved.get(QUICK_BATTLE_COUNT_KEY))
             if legacy is not None:
@@ -233,8 +225,7 @@ class _TowerConfig(Config):
             if count is None:
                 saved[QUICK_BATTLE_USE_PAID_KEYS_KEY] = False
 
-        modified = super().verify_config(saved, default_config)
-        return modified or saved != current
+        return super().prepare(saved, defaults)
 
 
 def parse_free_keys(names) -> int | None:
@@ -476,10 +467,10 @@ class RedemptionTowerTask(CartridgeFieldTask):
             "默认关闭，只使用免费钥匙。开启后，免费钥匙不足时可使用付费钥匙。"
         )
 
+    config_class = _TowerConfig
+
     def load_config(self):
-        self.config = _TowerConfig(
-            type(self).__name__, self.default_config, validator=self.validate
-        )
+        super().load_config()
         # Don't display an invalid saved zero as an authorized one-battle request.
         invalid = self.config[QUICK_BATTLE_MANUAL_COUNT_KEY] == 0
         self.config_type[QUICK_BATTLE_MANUAL_COUNT_KEY]["min"] = 0 if invalid else 1

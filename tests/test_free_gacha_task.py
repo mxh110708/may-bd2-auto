@@ -546,6 +546,24 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         self.assertEqual(BACK_PAGE_KEYWORDS, ocr_calls[0][0])
         self.assertEqual(1, ocr_calls[0][1])
 
+    def test_skip_duration_is_finite_even_with_a_bad_runtime_override(self):
+        for duration, expected in ((float("inf"), 4.0), (999, 30.0), (0, 0)):
+            task = object.__new__(FreeGachaTask)
+            task.config = {RESULT_SKIP_BURST_KEY: duration, "跳过点击间隔秒数": 1.0}
+            elapsed = []
+
+            def sleep(seconds):
+                self.assertLess(len(elapsed), 30)
+                elapsed.append(seconds)
+
+            task.sleep = sleep
+            task._click_reference = lambda *args, **kwargs: None
+            task.capture_frame = lambda: None
+            task._ocr_keywords_in_frame = lambda *args: (True, "完成")
+            with patch.object(free_gacha_module, "monotonic", lambda: sum(elapsed)):
+                self.assertTrue(task._click_skip_until_back_page("服装")[0])
+            self.assertEqual(expected, sum(elapsed))
+
     def _slow_result_run(self, screen, moving=False):
         """``screen(now)`` -> OCR text; the ticket popup is found by keywords.
         ``moving``: the animation changes the picture on every look."""
@@ -588,15 +606,22 @@ class FreeGachaTaskHelperTest(unittest.TestCase):
         self.assertFalse([t for t in clicks if t >= 4.0])
 
     def test_load_config_raises_saved_old_skip_burst_default(self):
-        for stored, expected in ((3.0, 4.0), (5.0, 5.0), (4.0, 4.0)):
-            task = object.__new__(FreeGachaTask)
+        import json
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
 
-            def fake_load(self, stored=stored):
-                self.config = {RESULT_SKIP_BURST_KEY: stored}
-
-            with patch.object(free_gacha_module.BaseBD2Task, "load_config", fake_load):
-                FreeGachaTask.load_config(task)
-            self.assertEqual(expected, task.config[RESULT_SKIP_BURST_KEY])
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch("ok.util.config.Config.config_folder", folder),
+        ):
+            path = Path(folder) / "FreeGachaTask.json"
+            for stored, expected in ((3.0, 4.0), (5.0, 5.0), (4.0, 4.0)):
+                path.write_text(json.dumps({RESULT_SKIP_BURST_KEY: stored}), encoding="utf-8")
+                task = FreeGachaTask(SimpleNamespace(scene=None), None)
+                task.load_config()
+                self.assertEqual(expected, task.config[RESULT_SKIP_BURST_KEY])
+                self.assertEqual(expected, json.loads(path.read_bytes())[RESULT_SKIP_BURST_KEY])
 
     def test_result_handler_clicks_ticket_detail_then_backs_and_verifies_gacha_page(self):
         task = object.__new__(FreeGachaTask)

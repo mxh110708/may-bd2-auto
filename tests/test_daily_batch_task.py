@@ -621,13 +621,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             (folder / "WeeklyBatchTask.json").write_text(
                 json.dumps({"末日之书": False, "制作装备": True}), encoding="utf-8"
             )
-            with (
-                mock.patch(
-                    "src.tasks.DailyBatchTask._config_file",
-                    side_effect=lambda name: folder / f"{name}.json",
-                ),
-                mock.patch("ok.util.config.Config.config_folder", temp_dir),
-            ):
+            with mock.patch("ok.util.config.Config.config_folder", temp_dir):
                 task = DailyBatchTask(SimpleNamespace(scene=None), SimpleNamespace())
                 task.load_config()
             self.assertFalse(task.config["末日之书"])

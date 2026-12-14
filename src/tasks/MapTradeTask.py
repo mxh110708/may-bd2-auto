@@ -1,16 +1,10 @@
 from __future__ import annotations
 
-from ok import Config
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
 from src.tasks import problem_report, run_report
-from src.tasks.BaseBD2Task import (
-    RECOGNITION_SETTLE_KEY,
-    BaseBD2Task,
-    recognition_settle_from_old,
-    stuck_reason,
-)
+from src.tasks.BaseBD2Task import BaseBD2Task, RecognitionConfig, stuck_reason
 from src.tasks.map_trade import trade_detail
 from src.tasks.map_trade.asset_keep import (
     CONTRACT_KEEP_KEY,
@@ -80,26 +74,15 @@ def _tick_new_extra_dishes(saved_cfg: dict, config) -> None:
 SALE_DAY_KEYS = tuple(sale_day_key(day) for day in range(1, 32))
 
 
-class _TradeConfig(Config):
+class _TradeConfig(RecognitionConfig):
     """Migrate raw selections before framework defaults can look like saved ticks."""
 
     clone_reload_failed = False
-    read_only_reason = ""
 
-    def reset_to_default(self):
-        # The framework skips verify_config on first launch.
-        if not any(key in self.default for key in SALE_DAY_KEYS):
-            self.read_only_reason = "出售价表读取失败，请恢复价表后重启程序"
-        super().reset_to_default()
-
-    def verify_config(self, current, default_config):
-        saved = current.copy() if isinstance(current, dict) else {}
-        self.read_only_reason = sale_config_issue(saved)
-        if not isinstance(current, dict):
-            self.read_only_reason = "跑商配置格式错误，请检查配置"
-        elif not self.read_only_reason:
-            self.read_only_reason = self._prepare_checklists(saved, default_config)
-
+    def prepare(self, saved, default_config):
+        self.read_only_reason = sale_config_issue(saved) or self._prepare_checklists(
+            saved, default_config
+        )
         if self.read_only_reason:
             # Do not fill missing days or overwrite a file we cannot migrate.
             defaults = default_config.copy()
@@ -108,14 +91,9 @@ class _TradeConfig(Config):
                 if isinstance(saved.get(key), list):
                     defaults[key] = []
             defaults[SALE_TABLE_KEY] = saved.get(SALE_TABLE_KEY, OLD_TABLE)
-            super().verify_config(saved, defaults)
-            return False
-
-        carried = recognition_settle_from_old(saved)
-        if carried is not None:
-            saved[RECOGNITION_SETTLE_KEY] = carried
-        _tick_new_extra_dishes(current, saved)
-        return super().verify_config(saved, default_config) or saved != current
+            return defaults
+        _tick_new_extra_dishes(saved, saved)
+        return super().prepare(saved, default_config)
 
     @staticmethod
     def _prepare_checklists(saved, defaults) -> str:
@@ -526,10 +504,7 @@ class MapTradeTask(MapAutomationTaskBase):
             }
         )
 
-    def load_config(self):
-        self.config = _TradeConfig(
-            self.__class__.__name__, self.default_config, validator=self.validate
-        )
+    config_class = _TradeConfig
 
     def _once_more_from_home(self, navigator, trader, name, run, again):
         """Run a phase; a failed one goes home and runs once more.

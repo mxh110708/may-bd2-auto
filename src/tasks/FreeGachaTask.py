@@ -3,7 +3,8 @@ from time import monotonic
 
 from qfluentwidgets import FluentIcon
 
-from src.tasks.BaseBD2Task import BaseBD2Task
+from src.tasks.BaseBD2Task import BaseBD2Task, RecognitionConfig
+from src.tasks.task_config import seconds_or
 from src.tasks.task_vision_mixin import (
     BACK_LOOK_SECONDS,
     LOADING_TEMPLATE,
@@ -71,6 +72,17 @@ SKIP_UNSAFE_KEYWORDS = ["购买", "充值"]
 DRAWN_RECORD_PATH = Path("configs") / "free_gacha_drawn.json"
 
 
+class _FreeGachaConfig(RecognitionConfig):
+    """Legacy standalone task only. Daily settlement uses its own one-click flow."""
+
+    def prepare(self, saved, defaults):
+        duration = seconds_or(saved.get(RESULT_SKIP_BURST_KEY), RESULT_SKIP_BURST_SECONDS)
+        if duration == LEGACY_RESULT_SKIP_BURST_SECONDS:
+            duration = RESULT_SKIP_BURST_SECONDS
+        saved[RESULT_SKIP_BURST_KEY] = duration
+        return super().prepare(saved, defaults)
+
+
 class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
     recover_home_on_failure = True
     start_from_home = True
@@ -133,14 +145,7 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
             }
         )
 
-    def load_config(self):
-        super().load_config()
-        try:
-            stored = float(self.config.get(RESULT_SKIP_BURST_KEY, RESULT_SKIP_BURST_SECONDS))
-        except (TypeError, ValueError):
-            return
-        if stored == LEGACY_RESULT_SKIP_BURST_SECONDS:
-            self.config[RESULT_SKIP_BURST_KEY] = RESULT_SKIP_BURST_SECONDS
+    config_class = _FreeGachaConfig
 
     def run(self):
         if day_record.done_today(DRAWN_RECORD_PATH):
@@ -791,10 +796,11 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
     def _click_skip_until_back_page(
         self, section_name: str
     ) -> tuple[bool, str]:  # 会补点：连续点跳过
-        duration = max(
-            0.0, float(self.config.get(RESULT_SKIP_BURST_KEY, RESULT_SKIP_BURST_SECONDS))
+        duration = min(
+            RESULT_TOTAL_SECONDS,
+            seconds_or(self.config.get(RESULT_SKIP_BURST_KEY), RESULT_SKIP_BURST_SECONDS),
         )
-        interval = max(0.05, float(self.config.get("跳过点击间隔秒数", 0.2)))
+        interval = max(0.05, seconds_or(self.config.get("跳过点击间隔秒数"), 0.2))
         minimum_matches = max(
             1,
             min(
@@ -812,8 +818,8 @@ class FreeGachaTask(TaskVisionMixin, BaseBD2Task):
                 break
             self.sleep(min(interval, remaining))
 
-        ocr_wait = max(0.0, float(self.config.get("结果页 OCR 等待秒数", 5.0)))
-        ocr_interval = max(0.05, float(self.config.get("结果页 OCR 间隔秒数", 0.1)))
+        ocr_wait = seconds_or(self.config.get("结果页 OCR 等待秒数"), 5.0)
+        ocr_interval = max(0.05, seconds_or(self.config.get("结果页 OCR 间隔秒数"), 0.1))
         # First only watch (as before), so a popup that is about to show is
         # never pressed on; then watch and press skip in turn.
         watch_until = monotonic() + ocr_wait

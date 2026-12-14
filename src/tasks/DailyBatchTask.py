@@ -4,7 +4,9 @@ import os
 import subprocess
 import time
 from collections import ChainMap
+from contextlib import nullcontext
 from dataclasses import dataclass
+from pathlib import Path
 
 from ok import BaseTask
 from ok.task.exceptions import FinishedException, TaskDisabledException
@@ -34,6 +36,7 @@ from src.tasks.RewardClaimTasks import (
 from src.tasks.run_history import day_start_ts
 from src.tasks.steal import with_map_run
 from src.tasks.StealTask import StealTask
+from src.tasks.task_config import TaskConfig, config_issue, read_settings
 from src.tasks.task_notifications import (
     log_task_completion,
     suppress_task_completion_notifications,
@@ -510,8 +513,12 @@ class ChildBatchTask(BaseTask):
         return login_task.finish_in_game()
 
     def run(self, run_mode: str | None = None):
+        config = getattr(self, "config", None)
+        reason = config_issue(config)
+        if isinstance(config, _DailyConfig) and config.clone_reload_failed:
+            reason = "分身读取日常配置失败，请检查配置后重试"
         self.player_stepped_in = False  # left by a run stopped while paused
-        if self._auto_login_pending() and not self._settle_login_in_game():
+        if not reason and self._auto_login_pending() and not self._settle_login_in_game():
             # 门控期间不消费注入的 run_mode，放行后的正式运行再取。
             self._start_after_login = True
             self.info_set("状态", "等待自动登录完成，完成后自动开始。")
@@ -544,7 +551,7 @@ class ChildBatchTask(BaseTask):
         # The 问题摘要 record of the whole batch; its children's problems go in it.
         # ok-script's display request is given back however the run ends.
         with (
-            game_size.fixed_for_run(self),
+            nullcontext() if reason else game_size.fixed_for_run(self),
             problem_report.run_scope(self),
             keep_awake.released_after(True),
         ):
@@ -560,6 +567,11 @@ class ChildBatchTask(BaseTask):
                 run_report.mark("scheduled", True)
             self._report_ended = run_report.ENDED_ERROR
             try:
+                if reason:
+                    self._why = reason
+                    self.info_set("状态", reason)
+                    self.log_warning(reason)
+                    return False
                 if self._setup_stops():
                     return False
                 return self._run_children(run_mode)
@@ -1489,33 +1501,31 @@ class DailyBatchTask(ChildBatchTask):
         self.__dict__["child_tasks"] = tuple(value)
 
     def load_config(self):
-        # The 周常 switches used to live on 一键完成周常: keep what the player set.
-        own = _read_json(_config_file(self.__class__.__name__))
-        weekly = _read_json(_config_file(WeeklyBatchTask.__name__))
-        super().load_config()
-        for child in self.child_tasks:
-            key = child.config_key
-            if child.weekly and key not in own and isinstance(weekly.get(key), bool):
-                self.config[key] = weekly[key]
+        self.config = _DailyConfig(type(self).__name__, self.default_config, self.validate)
 
 
-def _config_file(name: str):
-    from pathlib import Path
+class _DailyConfig(TaskConfig):
+    clone_reload_failed = False
 
-    from ok.util.config import Config
-    from ok.util.file import get_relative_path
-
-    return Path(get_relative_path(Config.config_folder, f"{name}.json"))
-
-
-def _read_json(path) -> dict:
-    import json
-
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, TypeError, ValueError):
-        return {}
-    return value if isinstance(value, dict) else {}
+    def prepare(self, saved, defaults):
+        keys = [child.config_key for child in WEEKLY_BATCH_CHILDREN if child.config_key in defaults]
+        missing = [key for key in keys if key not in saved]
+        if missing:
+            try:
+                weekly = read_settings(Path(self.config_file).with_name("WeeklyBatchTask.json"))
+            except (OSError, ValueError):
+                # Retry after repair without persisting defaults over missing decisions.
+                self.read_only_reason = "旧周常配置无法读取，请修复后重试"
+                saved.update(dict.fromkeys(missing, False))
+                saved["打开工具时自动开始"] = False
+            else:
+                for key in missing:
+                    if key in weekly:
+                        saved[key] = weekly[key]
+        for key in keys:
+            if key in saved:
+                saved[key] = saved[key] is True
+        return defaults
 
 
 WEEKLY_BATCH_CHILDREN = tuple(child for child in DAILY_BATCH_CHILDREN if child.weekly)

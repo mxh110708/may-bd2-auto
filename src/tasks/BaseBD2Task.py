@@ -1,5 +1,4 @@
 import contextlib
-import json
 import re
 import sys
 import threading
@@ -13,14 +12,14 @@ from typing import Any, Callable
 
 import cv2
 import numpy as np
-from ok import BaseTask, Box, Config, Logger
+from ok import BaseTask, Box, Logger
 from ok.task.exceptions import FinishedException, TaskDisabledException
-from ok.util.file import get_relative_path
 from PIL import Image
 
 from src.scene.BD2Scene import BD2Scene
 from src.scene.ScreenPosition import ScreenPosition
 from src.tasks import failure_reason, hang_watch, problem_report
+from src.tasks.task_config import TaskConfig, config_issue, seconds_or
 from src.tasks.task_notifications import log_task_completion
 from src.utils import (
     click_jitter,
@@ -199,11 +198,19 @@ def recognition_settle_from_old(saved: dict):
     None (nothing saved, the new key already saved, or the old default)."""
     if not isinstance(saved, dict) or RECOGNITION_SETTLE_KEY in saved:
         return None
-    try:
-        old = float(saved[OLD_RECOGNITION_SETTLE_KEY])
-    except (KeyError, TypeError, ValueError):
-        return None
+    old = seconds_or(saved.get(OLD_RECOGNITION_SETTLE_KEY), None)
     return None if old == OLD_RECOGNITION_SETTLE_SECONDS else old
+
+
+class RecognitionConfig(TaskConfig):
+    def prepare(self, saved, defaults):
+        if RECOGNITION_SETTLE_KEY in saved:
+            saved[RECOGNITION_SETTLE_KEY] = seconds_or(
+                saved[RECOGNITION_SETTLE_KEY], RECOGNITION_SETTLE_SECONDS
+            )
+        elif (old := recognition_settle_from_old(saved)) is not None:
+            saved[RECOGNITION_SETTLE_KEY] = old
+        return defaults
 
 
 class PlayerSteppedIn(TaskDisabledException):
@@ -956,6 +963,11 @@ class BaseBD2Task(BaseTask):
                 keep_awake.released_after(top),
                 contextlib.ExitStack() as size_scope,
             ):
+                if reason := config_issue(getattr(self, "config", None)):
+                    self.no_redo(reason)
+                    self.log_warning(reason)
+                    scope.ended = problem_report.SETUP
+                    return False
                 # An unreadable account list: whose records these are is unknown.
                 if keep and self._accounts_stop():
                     scope.ended = problem_report.SETUP
@@ -1104,17 +1116,10 @@ class BaseBD2Task(BaseTask):
             }
         )
 
+    config_class = RecognitionConfig
+
     def load_config(self):
-        try:
-            path = Path(get_relative_path(Config.config_folder, f"{self.__class__.__name__}.json"))
-            saved = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            reraise_if_stopping()
-            saved = {}
-        carried = recognition_settle_from_old(saved)
-        super().load_config()
-        if carried is not None:
-            self.config[RECOGNITION_SETTLE_KEY] = carried
+        self.config = self.config_class(type(self).__name__, self.default_config, self.validate)
 
     def log_completion(self, message: str) -> None:
         """Publish a completion popup unless this task is running as a batch child."""
@@ -2735,7 +2740,7 @@ class BaseBD2Task(BaseTask):
         self.sleep(after_sleep)
 
     def _sleep_after_recognition(self) -> None:
-        seconds = float(self.config.get(RECOGNITION_SETTLE_KEY, RECOGNITION_SETTLE_SECONDS))
+        seconds = seconds_or(self.config.get(RECOGNITION_SETTLE_KEY), RECOGNITION_SETTLE_SECONDS)
         if seconds > 0:
             self.sleep(seconds)
 
