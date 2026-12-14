@@ -26,7 +26,6 @@ from src.utils.press_next import Next, press_next
 from src.utils.stop_exc import reraise_if_stopping
 from src.utils.vision_models import TemplateSpec
 from src.utils.wait_limits import (
-    LOADING_MAX_SECONDS,
     STUCK_SECONDS,
     is_loading_dark,
     load_wait,
@@ -49,17 +48,6 @@ LOADING_TEMPLATE = TemplateSpec(
     threshold_key="加载页面阈值",
     default_threshold=0.72,
 )
-
-# How long the loading screen may stay: it is the game working, not a frozen
-# or unknown screen (Leo 2026-10-15 「我说的10秒是卡死 或者辨识不到」「你单纯等
-# 载入怎么可以改成只等10秒」), so the saved 「loading 消失等待秒数」 counts only
-# when it is longer than LOADING_MAX_SECONDS.
-def loading_gone_seconds(config) -> float:
-    try:
-        seconds = float(config.get("loading 消失等待秒数", LOADING_MAX_SECONDS))
-    except (TypeError, ValueError):
-        seconds = LOADING_MAX_SECONDS
-    return max(seconds, LOADING_MAX_SECONDS)
 
 
 class TaskVisionMixin(DailyTemplateMixin):
@@ -204,182 +192,12 @@ class TaskVisionMixin(DailyTemplateMixin):
             after_sleep=after_sleep,
         )
 
-    def _wait_loading_or_template(
-        self,
-        task_name: str,
-        spec: TemplateSpec,
-        name: str,
-        interval: float = 0.35,
-    ) -> tuple[str, bool]:
-        end_at = monotonic() + float(self.config.get("loading 出现等待秒数", 6.0))
-        while monotonic() <= end_at:
-            frame = self.capture_frame()
-            result = self._match(frame, spec)
-            self.info_set(name, f"{result.score:.3f}")
-            if self._passes(result, spec):
-                return "target", True
-
-            loading = self._match(frame, LOADING_TEMPLATE)
-            self.info_set(f"{task_name}_loading_appear", f"{loading.score:.3f}")
-            if self._passes(loading, LOADING_TEMPLATE):
-                return self._wait_loading_gone_or_template(
-                    task_name,
-                    spec,
-                    name,
-                    interval=interval,
-                )
-            self.sleep(interval)
-
-        return "none", False
-
-    def _wait_loading_gone_or_template(
-        self,
-        task_name: str,
-        spec: TemplateSpec,
-        name: str,
-        interval: float = 0.35,
-    ) -> tuple[str, bool]:
-        end_at = monotonic() + loading_gone_seconds(self.config)
-        while monotonic() <= end_at:
-            frame = self.capture_frame()
-            result = self._match(frame, spec)
-            self.info_set(name, f"{result.score:.3f}")
-            if self._passes(result, spec):
-                return "target", True
-
-            loading = self._match(frame, LOADING_TEMPLATE)
-            self.info_set(f"{task_name}_loading_gone", f"{loading.score:.3f}")
-            if not self._passes(loading, LOADING_TEMPLATE):
-                return "loading", False
-            self.sleep(interval)
-
-        self.log_info(f"{task_name}：UI_loading_black.png 未在限定时间内消失。")
-        return "stuck", False
-
     def _frame_confirms_home(self, frame, name: str) -> bool:
         confirmed, _left_hits, _p95, _gacha = self._home_confirmation_signals(
             frame,
             f"{name} 主页误检",
         )
         return confirmed
-
-    def _wait_loading_or_template_or_ocr(
-        self,
-        task_name: str,
-        spec: TemplateSpec,
-        keywords: list[str],
-        name: str,
-        interval: float = 0.5,
-        reject_template_on_home: bool = False,
-    ) -> tuple[str, bool, str]:
-        end_at = monotonic() + float(self.config.get("loading 出现等待秒数", 6.0))
-        last_text = ""
-        while monotonic() <= end_at:
-            frame = self.capture_frame()
-            result = self._match(frame, spec)
-            text = self._ocr_text(frame, name=name)
-            last_text = text
-            self.info_set(f"{name} 模板", f"{result.score:.3f}")
-            if (
-                reject_template_on_home
-                and self._passes(result, spec)
-                and self._frame_confirms_home(frame, name)
-            ):
-                # BUG-20260901-02：金色签到弹窗模板在主页/切页帧打出 0.771
-                # 误越过 0.76 阈值，导致脚本在进入公会页前就判定签到成功；
-                # 确认主页三信号的帧不算命中。
-                self.info_set(f"{name} 模板", f"{result.score:.3f} 主页帧误命中，忽略")
-                self.log_info(
-                    f"{task_name}：{spec.name} 模板在主页帧误命中"
-                    f"（{result.score:.3f}），忽略并继续等待。"
-                )
-            elif self._passes(result, spec) or self._keyword_match_count(text, keywords) >= 1:
-                return "target", True, text
-
-            loading = self._match(frame, LOADING_TEMPLATE)
-            self.info_set(f"{task_name}_loading_appear", f"{loading.score:.3f}")
-            if self._passes(loading, LOADING_TEMPLATE):
-                return self._wait_loading_gone_or_template_or_ocr(
-                    task_name,
-                    spec,
-                    keywords,
-                    name,
-                    last_text=last_text,
-                    interval=interval,
-                )
-            self.sleep(interval)
-
-        return "none", False, last_text
-
-    def _wait_loading_gone_or_template_or_ocr(
-        self,
-        task_name: str,
-        spec: TemplateSpec,
-        keywords: list[str],
-        name: str,
-        last_text: str = "",
-        interval: float = 0.5,
-    ) -> tuple[str, bool, str]:
-        end_at = monotonic() + loading_gone_seconds(self.config)
-        while monotonic() <= end_at:
-            frame = self.capture_frame()
-            result = self._match(frame, spec)
-            text = self._ocr_text(frame, name=name)
-            last_text = text
-            self.info_set(f"{name} 模板", f"{result.score:.3f}")
-            if self._passes(result, spec) or self._keyword_match_count(text, keywords) >= 1:
-                return "target", True, text
-
-            loading = self._match(frame, LOADING_TEMPLATE)
-            self.info_set(f"{task_name}_loading_gone", f"{loading.score:.3f}")
-            if not self._passes(loading, LOADING_TEMPLATE):
-                return "loading", False, last_text
-            self.sleep(interval)
-
-        self.log_info(f"{task_name}：UI_loading_black.png 未在限定时间内消失。")
-        return "stuck", False, last_text
-
-    def _wait_for_template(
-        self,
-        spec: TemplateSpec,
-        timeout: float,
-        name: str,
-        interval: float = 0.35,
-    ) -> bool:
-        end_at = monotonic() + max(0.0, timeout)
-        last_score = -1.0
-        while monotonic() <= end_at:
-            frame = self.capture_frame()
-            result = self._match(frame, spec)
-            last_score = result.score
-            self.info_set(name, f"{result.score:.3f}")
-            if self._passes(result, spec):
-                return True
-            self.sleep(interval)
-
-        self.info_set(name, f"{last_score:.3f}")
-        return False
-
-    def _wait_for_ocr_keywords(
-        self,
-        keywords: list[str],
-        timeout: float,
-        minimum_matches: int,
-        name: str,
-        interval: float = 0.5,
-    ) -> tuple[bool, str]:
-        end_at = monotonic() + max(0.0, timeout)
-        last_text = ""
-        while monotonic() <= end_at:
-            frame = self.capture_frame()
-            text = self._ocr_text(frame, name=name)
-            last_text = text
-            count = self._keyword_match_count(text, keywords)
-            self.info_set(f"{name} 关键字", f"{count}/{len(keywords)}")
-            if count >= minimum_matches:
-                return True, text
-            self.sleep(interval)
-        return False, last_text
 
     def _wait_for_home_confirmation(
         self,

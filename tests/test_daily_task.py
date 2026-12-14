@@ -6,15 +6,15 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+from ok.task.exceptions import TaskDisabledException
 from ok.util.config import Config
 
-from src.tasks.BaseBD2Task import RECOGNITION_SETTLE_SECONDS
+from src.tasks.BaseBD2Task import RECOGNITION_SETTLE_SECONDS, TEMPLATE_DIR
 from src.tasks.DailyTask import (
     GUILD_FINISHED_TEMPLATE,
     GUILD_MAIN_ACTIVE_TEMPLATE,
     GUILD_MAIN_FINISHED_TEMPLATE,
     GUILD_PAGE_KEYWORDS,
-    GUILD_SIGNUP_SUCCESS_TEMPLATE,
     GUILD_SUCCESS_KEYWORDS,
     GUILD_TEMPLATE,
     STEP_SKIPPED,
@@ -49,10 +49,10 @@ from src.tasks.quick_hunt import (
 )
 from src.tasks.QuickHuntTask import QuickHuntTask
 from src.tasks.task_vision_mixin import (
-    LOADING_TEMPLATE,
     REFERENCE_HEIGHT,
     REFERENCE_WIDTH,
 )
+from src.utils import task_vision
 from src.utils.image_utils import crop_relative
 
 
@@ -634,76 +634,6 @@ class DailyTaskHelperTest(unittest.TestCase):
         self.assertTrue(DailyTask.run_guild_sign_in(task))
         self.assertEqual([(370, 155), (100, 50)], clicks)
 
-    def test_guild_success_template_on_home_frame_is_rejected(self):
-        # BUG-20260901-02：RPT-20260901-233554 中 0.771 的签到成功模板在
-        # 主页帧越过 0.76 阈值，脚本未进公会就判定签到成功；主页三信号
-        # 通过的帧不得算模板命中。
-        task = object.__new__(DailyTask)
-        task.config = {"loading 出现等待秒数": 0.5}
-        task.info_set = lambda *_args, **_kwargs: None
-        task.log_info = lambda *_args, **_kwargs: None
-        task.capture_frame = lambda: object()
-        task._ocr_text = lambda _frame, name: ""
-        task._home_confirmation_signals = lambda _frame, _name: (True, 3, 255.0, "抽抽乐")
-        task.sleep = lambda *_args, **_kwargs: None
-
-        def fake_match(_frame, spec):
-            if spec is GUILD_SIGNUP_SUCCESS_TEMPLATE:
-                return MatchResult(0.771, (0, 0), (1, 1), pixel_score=0.771)
-            return MatchResult(-1.0, (0, 0), (0, 0))
-
-        task._match = fake_match
-
-        with patch(
-            "src.tasks.task_vision_mixin.monotonic",
-            side_effect=[0.0, 0.1, 10.0],
-        ):
-            state, found, _text = DailyTask._wait_loading_or_template_or_ocr(
-                task,
-                "公会签到",
-                GUILD_SIGNUP_SUCCESS_TEMPLATE,
-                GUILD_SUCCESS_KEYWORDS,
-                name="guild_sign_in_early",
-                reject_template_on_home=True,
-            )
-
-        self.assertEqual("none", state)
-        self.assertFalse(found)
-
-    def test_guild_success_template_on_guild_popup_frame_is_accepted(self):
-        # 同一模板在非主页帧（真实弹窗）必须照常命中。
-        task = object.__new__(DailyTask)
-        task.config = {"loading 出现等待秒数": 0.5}
-        task.info_set = lambda *_args, **_kwargs: None
-        task.log_info = lambda *_args, **_kwargs: None
-        task.capture_frame = lambda: object()
-        task._ocr_text = lambda _frame, name: ""
-        task._home_confirmation_signals = lambda _frame, _name: (False, 0, 120.0, "-")
-        task.sleep = lambda *_args, **_kwargs: None
-
-        def fake_match(_frame, spec):
-            if spec is GUILD_SIGNUP_SUCCESS_TEMPLATE:
-                return MatchResult(0.771, (0, 0), (1, 1), pixel_score=0.771)
-            return MatchResult(-1.0, (0, 0), (0, 0))
-
-        task._match = fake_match
-
-        with patch(
-            "src.tasks.task_vision_mixin.monotonic",
-            side_effect=[0.0, 0.1],
-        ):
-            state, found, _text = DailyTask._wait_loading_or_template_or_ocr(
-                task,
-                "公会签到",
-                GUILD_SIGNUP_SUCCESS_TEMPLATE,
-                GUILD_SUCCESS_KEYWORDS,
-                name="guild_sign_in_early",
-                reject_template_on_home=True,
-            )
-
-        self.assertEqual("target", state)
-        self.assertTrue(found)
-
     def test_guild_return_home_retries_back_click_while_guild_page_detected(self):
         # BUG-20260901-02：返回键被切页动画吞掉时，只要全帧 OCR 仍读到公会
         # 页面关键字就补点返回键，最多 3 次。
@@ -867,78 +797,39 @@ class DailyTaskHelperTest(unittest.TestCase):
         )
 
     def test_new_main_templates_use_720p_assets_and_green_mask(self):
-        task = object.__new__(DailyTask)
-        task._templates = {}
-
         for original_spec in (
             GUILD_MAIN_ACTIVE_TEMPLATE,
             GUILD_MAIN_FINISHED_TEMPLATE,
         ):
             spec = replace(original_spec, green_mask=False)
             self.assertTrue(spec.file_name.startswith("image/green/"))
-            template = DailyTask._load_template(task, spec)
-            mask = DailyTask._load_template_mask(task, spec)
+            template, mask = task_vision.load_template(TEMPLATE_DIR, spec)
             self.assertEqual(template.shape, mask.shape)
             self.assertGreater(mask.size, int(np.count_nonzero(mask)))
 
-    def test_loading_wait_prioritizes_next_template(self):
+    def test_guild_wait_accepts_page_after_loading_even_on_dark_frame(self):
         task = object.__new__(DailyTask)
-        task.config = {"loading 出现等待秒数": 1.0, "loading 消失等待秒数": 1.0}
-        task.capture_frame = lambda: np.zeros((10, 10, 3), dtype=np.uint8)
-        task.info_set = lambda *_args, **_kwargs: None
-        task.log_info = lambda *_args, **_kwargs: None
-        task.sleep = lambda *_args, **_kwargs: None
-        calls = []
+        frame = np.zeros((90, 160, 3), dtype=np.uint8)
+        task.capture_frame = lambda: frame
+        sleeps = []
+        task.sleep = sleeps.append
+        text = "公告事项 公会商店"
+        with patch.object(task, "_ocr_text", side_effect=["", text]) as read:
+            self.assertEqual(("page", text), task._wait_guild_page(8.0, load=True))
+        self.assertEqual(2, read.call_count)
+        self.assertEqual([0.5], sleeps)
 
-        def fake_match(_frame, spec):
-            calls.append(spec.name)
-            if spec is LOADING_TEMPLATE:
-                return MatchResult(0.9, (0, 0), (1, 1), pixel_score=0.9)
-            if spec is GUILD_TEMPLATE and calls.count(GUILD_TEMPLATE.name) >= 2:
-                return MatchResult(0.9, (0, 0), (1, 1), pixel_score=0.9)
-            return MatchResult(-1.0, (0, 0), (0, 0))
-
-        task._match = fake_match
-
-        self.assertEqual(
-            ("target", True),
-            DailyTask._wait_loading_or_template(task, "公会签到", GUILD_TEMPLATE, "guild"),
-        )
-        self.assertEqual(
-            [GUILD_TEMPLATE.name, LOADING_TEMPLATE.name, GUILD_TEMPLATE.name],
-            calls,
-        )
-
-    def test_loading_wait_prioritizes_next_ocr(self):
+    def test_guild_wait_stops_during_loading(self):
         task = object.__new__(DailyTask)
-        task.config = {"loading 出现等待秒数": 1.0, "loading 消失等待秒数": 1.0}
-        task.capture_frame = lambda: np.zeros((10, 10, 3), dtype=np.uint8)
-        task.info_set = lambda *_args, **_kwargs: None
-        task.log_info = lambda *_args, **_kwargs: None
-        task.sleep = lambda *_args, **_kwargs: None
-        calls = []
-
-        def fake_match(_frame, spec):
-            calls.append(spec.name)
-            if spec is LOADING_TEMPLATE:
-                return MatchResult(0.9, (0, 0), (1, 1), pixel_score=0.9)
-            return MatchResult(-1.0, (0, 0), (0, 0))
-
-        task._match = fake_match
-        task._ocr_text = lambda *_args, **_kwargs: (
-            "签到成功" if calls.count(LOADING_TEMPLATE.name) >= 1 else ""
-        )
-
-        self.assertEqual(
-            ("target", True, "签到成功"),
-            DailyTask._wait_loading_or_template_or_ocr(
-                task,
-                "公会签到",
-                GUILD_SIGNUP_SUCCESS_TEMPLATE,
-                GUILD_SUCCESS_KEYWORDS,
-                "guild_sign_in",
-            ),
-        )
+        task.capture_frame = lambda: np.zeros((90, 160, 3), dtype=np.uint8)
+        sleeps = []
+        task.sleep = sleeps.append
+        stop = TaskDisabledException("stop")
+        with patch.object(task, "_ocr_text", side_effect=["", stop]):
+            with self.assertRaises(TaskDisabledException) as raised:
+                task._wait_guild_page(8.0, load=True)
+        self.assertIs(stop, raised.exception)
+        self.assertEqual([0.5], sleeps)
 
     def test_mf_reference_click_uses_1280_by_720_ratios(self):
         task = object.__new__(QuickHuntTask)
@@ -2114,6 +2005,24 @@ class GuildSignInProofTest(unittest.TestCase):
         taps = []
         task.operate_click = lambda *args, **_kwargs: taps.append(args)
         return task, taps
+
+    def test_home_then_event_popup_needs_actual_guild_page(self):
+        task, taps = self._page_task("")
+        page = "签到成功 公会商店"
+        texts = iter(["主页 邮件 公会", "七日登录 签到成功", page])
+        task._ocr_text = lambda _frame, name: next(texts)
+        sleeps = []
+        task.sleep = sleeps.append
+        self.assertEqual(("toast", page), task._wait_guild_page(8.0))
+        self.assertEqual(1, len(taps))
+        self.assertEqual([0.5, 0.5], sleeps)
+
+    def test_loading_timeout_does_not_confirm_guild(self):
+        task, taps = self._page_task("")
+        task.sleep = lambda _: self.fail("past the loading deadline")
+        with patch("src.tasks.DailyTask.monotonic", side_effect=[0, 0, 9999]):
+            self.assertEqual((None, ""), task._wait_guild_page(8.0, load=True))
+        self.assertEqual([], taps)
 
     def test_sign_in_words_on_another_popup_are_not_the_guild_sign_in(self):
         task, taps = self._page_task("七日登录 签到成功 领取")

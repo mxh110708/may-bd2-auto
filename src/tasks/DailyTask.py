@@ -15,7 +15,7 @@ from src.utils.home_confirmation import (
 )
 from src.utils.press_confirm import wait_for
 from src.utils.stop_exc import reraise_if_stopping
-from src.utils.wait_limits import LOADING_MAX_SECONDS, is_loading_dark, load_wait, scene_at_press
+from src.utils.wait_limits import is_loading_dark, load_wait, scene_at_press
 
 GUILD_TEMPLATE = TemplateSpec(
     name="guild",
@@ -52,13 +52,6 @@ GUILD_ENTRY_TEMPLATES = (
     GUILD_MAIN_ACTIVE_TEMPLATE,
     GUILD_FINISHED_TEMPLATE,
     GUILD_MAIN_FINISHED_TEMPLATE,
-)
-
-GUILD_SIGNUP_SUCCESS_TEMPLATE = TemplateSpec(
-    name="guild_signup_success",
-    file_name="guild-singup-success.png",
-    threshold_key="公会签到成功阈值",
-    default_threshold=0.76,
 )
 
 # OCR 只识别简体中文（2026-08-29 用户决策，取消繁体识别），关键字按国服
@@ -127,23 +120,16 @@ class DailyTask(TaskVisionMixin, BaseBD2Task):
         "公会入口模板",
         "公会入口红点",
         "公会入口阈值",
-        "公会签到 loading 状态",
-        "公会签到_loading_appear",
-        "公会签到_loading_gone",
-        "guild_sign_in_early 模板",
-        "guild_sign_in 模板",
         "公会签到成功",
-        "公会签到成功阈值",
         "公会签到 OCR",
-        "公会签到返回主页 小屋按钮",
-        "公会签到返回主页 亮度",
-        "公会签到返回主页 抽抽乐 OCR",
+        "公会签到返回主页 左列关键词",
+        "公会签到返回主页 亮度p95",
+        "公会签到返回主页 主页确认 OCR",
         "公会签到返回主页结果",
         "加载页面阈值",
         "主页压暗阈值",
         "日常 OCR 阈值",
         "loading 出现等待秒数",
-        "loading 消失等待秒数",
         "公会签到成功等待秒数",
         "主页确认等待秒数",
         "完成",
@@ -155,12 +141,6 @@ class DailyTask(TaskVisionMixin, BaseBD2Task):
         "Error",
     ]
 
-    status_key_labels = {
-        "公会签到_loading_appear": "公会 loading 出现",
-        "公会签到_loading_gone": "公会 loading 消失",
-        "guild_sign_in_early 模板": "公会签到成功早期模板",
-        "guild_sign_in 模板": "公会签到成功模板",
-    }
     # Reset both fields before each sign-in attempt.
     _step_why = ""
     _home_lost_after_done = False
@@ -177,12 +157,10 @@ class DailyTask(TaskVisionMixin, BaseBD2Task):
         self.default_config.update(
             {
                 '公会入口阈值': 0.78,
-                '公会签到成功阈值': 0.76,
                 '加载页面阈值': 0.72,
                 '主页压暗阈值': HOME_DIMMED_P95_THRESHOLD_DEFAULT,
                 '日常 OCR 阈值': 0.2,
                 'loading 出现等待秒数': 6.0,
-                'loading 消失等待秒数': LOADING_MAX_SECONDS,
                 '公会签到成功等待秒数': 8.0,
                 '主页确认等待秒数': 10.0,
             }

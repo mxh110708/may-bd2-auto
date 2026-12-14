@@ -107,37 +107,19 @@ class DailyLoginVisionTest(unittest.TestCase):
         )
 
         for label, task_cls in TASK_CASES:
-            with self.subTest(load_order=label):
+            with self.subTest(task=label):
+                task, _, _ = self._make_task(task_cls)
                 with mock.patch.object(task_vision.image_io, "read", return_value=bgra) as read:
-                    task_gray_first, _, _ = self._make_task(task_cls)
-                    gray1 = task_gray_first._load_template(spec)
+                    hit = task._match(frame, spec)
+                    # Change only pixels hidden by the transparent border.
+                    changed = frame.copy()
+                    changed[18:30, 28:40] = 255
+                    changed[20:28, 30:38] = frame[20:28, 30:38]
+                    second = task._match(changed, spec)
                     self.assertEqual(read.call_count, 1)
-                    mask1 = task_gray_first._load_template_mask(spec)
-                    self.assertEqual(read.call_count, 1)
-                    hit1 = task_gray_first._match(frame, spec)
-                    self.assertEqual(read.call_count, 1)
-
-                self.assertEqual(gray1.ndim, 2)
-                self.assertIsNotNone(mask1)
-                self.assertEqual(mask1.shape, gray1.shape)
-                self.assertTrue(np.any(mask1 == 0))
-                self.assertTrue(np.any(mask1 == 255))
-                self.assertGreaterEqual(hit1.score, 0.99)
-                self.assertEqual(hit1.position, (28, 18))
-
-                with mock.patch.object(task_vision.image_io, "read", return_value=bgra) as read:
-                    task_mask_first, _, _ = self._make_task(task_cls)
-                    mask2 = task_mask_first._load_template_mask(spec)
-                    self.assertEqual(read.call_count, 1)
-                    gray2 = task_mask_first._load_template(spec)
-                    self.assertEqual(read.call_count, 1)
-                    hit2 = task_mask_first._match(frame, spec)
-                    self.assertEqual(read.call_count, 1)
-
-                self.assertTrue(np.array_equal(gray2, gray1))
-                self.assertTrue(np.array_equal(mask2, mask1))
-                self.assertGreaterEqual(hit2.score, 0.99)
-                self.assertEqual(hit2.position, (28, 18))
+                for result in (hit, second):
+                    self.assertGreaterEqual(result.score, 0.99)
+                    self.assertEqual(result.position, (28, 18))
 
         shared_frame, pat_a = _pattern_frame(111, (60, 80), (8, 8), (10, 12))
         pat_b = np.random.default_rng(222).integers(0, 256, size=(8, 8), dtype=np.uint8)

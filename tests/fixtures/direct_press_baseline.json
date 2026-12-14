@@ -49,7 +49,7 @@
     "src/tasks/map_trade/vision.py": 2,
     "src/tasks/quick_hunt.py": 0,
     "src/tasks/recovery.py": 1,
-    "src/tasks/task_vision_mixin.py": 6,
+    "src/tasks/task_vision_mixin.py": 0,
     "src/utils/clone_desktop.py": 1
   },
   "hand_waits": {
@@ -82,7 +82,7 @@
     "src/tasks/map_trade/vision.py": 2,
     "src/tasks/quick_hunt.py": 9,
     "src/tasks/recovery.py": 3,
-    "src/tasks/task_vision_mixin.py": 7,
+    "src/tasks/task_vision_mixin.py": 1,
     "src/utils/clone_desktop.py": 1,
     "src/utils/game_size.py": 1
   },

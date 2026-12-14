@@ -53,7 +53,7 @@ class TemplateMatchMixin:
 
 
 class DailyTemplateMixin(TemplateMatchMixin):
-    """Daily tasks and login also read gray images and masks separately."""
+    """Daily tasks and login select the best of several templates."""
 
     _min_template_size = 8
 
@@ -70,9 +70,3 @@ class DailyTemplateMixin(TemplateMatchMixin):
                 best = result
                 best_spec = spec
         return best, best_spec
-
-    def _load_template(self, spec: TemplateSpec) -> np.ndarray:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)[0]
-
-    def _load_template_mask(self, spec: TemplateSpec) -> np.ndarray | None:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)[1]
