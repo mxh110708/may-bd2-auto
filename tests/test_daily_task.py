@@ -487,11 +487,16 @@ class DailyTaskHelperTest(unittest.TestCase):
         self.assertFalse(DailyTask.run_guild_sign_in(task))
         self.assertEqual(["公会签到入口前主页确认"], confirmations)
 
-    def test_business_collect_requires_home_confirmation_before_entry(self):
-        task, confirmations = self._guard_task({})
-
-        self.assertFalse(DailyTask.run_business_collect(task))
-        self.assertEqual(["一键收菜入口前主页确认"], confirmations)
+    def test_daily_settle_requires_home_confirmation_before_entry(self):
+        task = object.__new__(QuickHuntTask)
+        task.info_set = lambda *_args: None
+        task.log_info = lambda *_args: None
+        task._wait_for_home_confirmation = lambda *_args, **_kwargs: False
+        task._click_reference = lambda *_a, **_kw: self.fail("未确认主页不得点每日结算")
+        task._settle_quick_hunt_on_page = lambda: self.fail("未确认主页不得执行结算")
+        with patch("src.tasks.recovery.recover_to_home", return_value=False) as recover:
+            self.assertFalse(task.run_settle_quick_hunt())
+        recover.assert_called_once_with(task)
 
     def test_daily_run_counts_home_confirmation_failure_without_clicks(self):
         task = object.__new__(DailyTask)
@@ -1436,7 +1441,6 @@ class DailyTaskHelperTest(unittest.TestCase):
         task.default_config = {}
         task.config_description = {}
         task.config_type = {}
-        task.include_quick_hunt_config = True
         task._install_quick_hunt_config()
         for key in ("快速狩猎米饭分配", "快速狩猎双倍策略", "快速狩猎资源倾向"):
             self.assertNotIn(key, task.default_config)
@@ -1936,32 +1940,17 @@ class DailyTaskHelperTest(unittest.TestCase):
             return guild_result
 
         task.run_guild_sign_in = guild
-        task.run_business_collect = lambda: calls.append("business") or True
-        task.run_content_rewards = lambda: calls.append("content") or True
         task._wait_for_home_confirmation = lambda name, **_kwargs: (
             calls.append(name) or home_back
         )
         return task, calls, infos
 
-    def test_daily_run_goes_on_after_a_failed_step_back_on_home(self):
-        # Finding 24: a failed guild step no longer drops 一键收菜.
-        # A failed step back on home is now tried once more (player
-        # 2026-10-12), so the guild step runs twice before 一键收菜.
+    def test_guild_failure_after_retry_never_starts_settlement(self):
         task, calls, infos = self._run_task(False, home_back=True)
-
-        self.assertFalse(DailyTask.run(task))
-        self.assertEqual(
-            [
-                "guild",
-                "公会签到失败后主页确认",
-                "guild",
-                "公会签到失败后主页确认",
-                "business",
-                "content",
-            ],
-            calls,
-        )
+        self.assertFalse(task.run())
+        self.assertEqual(["guild", "公会签到失败后主页确认", "guild"], calls)
         self.assertEqual("['公会签到']", infos["失败"])
+        self.assertEqual("[]", infos["完成"])
 
     def test_a_failed_step_back_on_home_is_tried_once_more(self):
         # Player 2026-10-12 (v0.1.24): the announcement board covered home
@@ -1972,32 +1961,28 @@ class DailyTaskHelperTest(unittest.TestCase):
 
         self.assertTrue(DailyTask.run(task))
         self.assertEqual(
-            ["guild", "公会签到失败后主页确认", "guild", "business", "content"], calls
+            ["guild", "公会签到失败后主页确认", "guild"], calls
         )
-        self.assertEqual("['公会签到', '一键收菜', '游戏内容奖励']", infos["完成"])
+        self.assertEqual("['公会签到']", infos["完成"])
 
     def test_a_failed_step_off_home_is_not_tried_again(self):
         task, calls, _infos = self._run_task(False, home_back=False)
 
-        with patch("src.tasks.DailyTask.recover_to_home", return_value=True):
-            self.assertFalse(DailyTask.run(task))
-        self.assertEqual(1, calls.count("guild"))
-
-    def test_daily_run_goes_home_after_a_failed_step_left_elsewhere(self):
-        task, calls, _infos = self._run_task(RuntimeError("boom"), home_back=False)
-
-        with patch("src.tasks.DailyTask.recover_to_home", return_value=True) as recover:
-            self.assertFalse(DailyTask.run(task))
-        recover.assert_called_once_with(task)
-        self.assertEqual(["business", "content"], calls[-2:])
-
-    def test_daily_run_stops_when_home_cannot_be_confirmed_after_a_failure(self):
-        task, calls, infos = self._run_task(False, home_back=False)
-
-        with patch("src.tasks.DailyTask.recover_to_home", return_value=False):
-            self.assertFalse(DailyTask.run(task))
+        self.assertFalse(task.run())
         self.assertEqual(["guild", "公会签到失败后主页确认"], calls)
-        self.assertEqual("['一键收菜', '游戏内容奖励']", infos["跳过"])
+
+    def test_guild_exception_preserves_reason_when_off_home(self):
+        task, calls, infos = self._run_task(RuntimeError("boom"), home_back=False)
+        self.assertFalse(task.run())
+        self.assertEqual(["guild", "公会签到失败后主页确认"], calls)
+        self.assertIn("程序出错（boom）", task._why)
+        self.assertEqual("['公会签到']", infos["失败"])
+
+    def test_guild_exception_on_home_can_retry_once(self):
+        task, calls, infos = self._run_task(RuntimeError("boom"), home_back=True)
+        self.assertFalse(task.run())
+        self.assertEqual(["guild", "公会签到失败后主页确认", "guild"], calls)
+        self.assertIn("boom", infos["状态"])
 
     def test_my_room_visit_is_gone_from_the_daily_steps(self):
         # 2026-12-03 game update: the daily mission 「参观我的小屋」 was removed,
@@ -2005,15 +1990,15 @@ class DailyTaskHelperTest(unittest.TestCase):
         task, calls, infos = self._run_task(True, home_back=True)
 
         self.assertTrue(DailyTask.run(task))
-        self.assertEqual(["guild", "business", "content"], calls)
-        self.assertEqual("['公会签到', '一键收菜', '游戏内容奖励']", infos["完成"])
+        self.assertEqual(["guild"], calls)
+        self.assertEqual("['公会签到']", infos["完成"])
         self.assertFalse(hasattr(DailyTask, "run_my_home_sign_in"))
 
     def test_daily_run_counts_no_guild_entry_as_skipped(self):
         task, calls, infos = self._run_task(STEP_SKIPPED, home_back=True)
 
         self.assertTrue(DailyTask.run(task))
-        self.assertEqual(["guild", "business", "content"], calls)
+        self.assertEqual(["guild"], calls)
         self.assertEqual("['公会签到']", infos["跳过"])
         self.assertEqual("[]", infos["失败"])
 
@@ -2029,10 +2014,10 @@ class DailyTaskHelperTest(unittest.TestCase):
         self.assertFalse(DailyTask.run(task))
         self.assertEqual("公会签到：公会入口按了2次都没进入公会页面", task._why)
         self.assertEqual(
-            "公会、小屋、酒馆失败：公会签到：公会入口按了2次都没进入公会页面。", infos["状态"]
+            "任务失败：公会签到：公会入口按了2次都没进入公会页面。", infos["状态"]
         )
 
-    def test_done_step_that_cannot_reach_home_stops_the_rest(self):
+    def test_guild_done_but_home_unconfirmed_keeps_completion(self):
         task, calls, infos = self._run_task(True, home_back=True)
 
         def guild():
@@ -2043,9 +2028,9 @@ class DailyTaskHelperTest(unittest.TestCase):
         task.run_guild_sign_in = guild
         self.assertFalse(DailyTask.run(task))
         self.assertEqual(["guild"], calls)
-        self.assertEqual("公会签到做完后没能回到主页，后面的没做", task._why)
+        self.assertEqual("公会签到已完成，但未能返回主页", task._why)
         self.assertEqual("['公会签到']", infos["完成"])
-        self.assertEqual("['一键收菜', '游戏内容奖励']", infos["跳过"])
+        self.assertEqual("[]", infos["跳过"])
 
 
 class GuildSignInProofTest(unittest.TestCase):

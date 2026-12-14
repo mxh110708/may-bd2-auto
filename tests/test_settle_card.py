@@ -206,17 +206,14 @@ class GuildCardTest(unittest.TestCase):
     """Leo 12-03 「把工会签到拆出来一个小卡 预设打开」「不要跑在里面每日结算
     里面 因为他们是不同东西」: the card signs in at the guild, nothing else."""
 
-    def test_saved_switches_from_before_become_guild_only(self):
-        from src.tasks.BaseBD2Task import BaseBD2Task
+    def test_guild_card_has_no_independent_substep_switches(self):
         from src.tasks.DailyTask import DailyTask
 
-        task = DailyTask.__new__(DailyTask)
-        task.config = {"执行公会签到": False, "执行一键收菜": True, "执行游戏内容奖励": True}
-        with mock.patch.object(BaseBD2Task, "load_config", lambda self: None):
-            DailyTask.load_config(task)
-        self.assertEqual(
-            {"执行公会签到": True, "执行一键收菜": False, "执行游戏内容奖励": False}, task.config
-        )
+        task = DailyTask(SimpleNamespace(scene=None), None)
+        for key in ("执行公会签到", "执行一键收菜", "执行游戏内容奖励"):
+            self.assertNotIn(key, task.default_config)
+            self.assertNotIn(key, task.config_type)
+            self.assertNotIn(key, task.config_description)
 
     def test_guild_is_its_own_card_on_by_default(self):
         self.assertEqual("公会签到", data.CHILD_META["公会、小屋、酒馆"][0])

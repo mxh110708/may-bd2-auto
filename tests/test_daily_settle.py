@@ -311,11 +311,29 @@ class SettleRowTest(unittest.TestCase):
         return task, task._settle_rows(rows)
 
     def test_lit_rows_are_pressed_once_each(self):
-        page = FakePage(PAGE_ROWS, lit={635, 878})
+        page = FakePage(PAGE_ROWS, lit={635, 754, 878, 1352})
         task, results = self.run_rows(page, (RESTAURANT_SALES, FISH_TRAP))
         self.assertEqual({"餐馆营业额": ROW_CLAIMED, "渔笼": ROW_CLAIMED}, results)
         self.assertEqual([635, 878], page.presses)
         task._leave_to_home.assert_called_once()
+
+    def test_content_rewards_ignores_other_lit_rows(self):
+        page = FakePage(PAGE_ROWS, lit={635, 1352})
+        _, results = self.run_rows(page, (CONTENT_REWARDS,))
+        self.assertEqual({CONTENT_REWARDS.label: ROW_CLAIMED}, results)
+        self.assertEqual([1352], page.presses)
+
+    def test_empty_page_marks_both_collection_rows_missing(self):
+        page = FakePage([])
+        _, results = self.run_rows(page, (RESTAURANT_SALES, FISH_TRAP))
+        self.assertEqual({"餐馆营业额": ROW_MISSING, "渔笼": ROW_MISSING}, results)
+        self.assertEqual([], page.presses)
+
+    def test_unlit_regulars_does_not_interfere_with_collection(self):
+        page = FakePage(PAGE_ROWS, lit={635, 878})
+        _, results = self.run_rows(page, (RESTAURANT_SALES, FISH_TRAP))
+        self.assertEqual({"餐馆营业额": ROW_CLAIMED, "渔笼": ROW_CLAIMED}, results)
+        self.assertEqual([635, 878], page.presses)
 
     def test_grey_button_is_not_pressed(self):
         page = FakePage(PAGE_ROWS, lit={878})
@@ -815,50 +833,6 @@ class TasksUseThePageTest(unittest.TestCase):
         task.log_warning = lambda *_a, **_k: None
         self.assertFalse(task.run_claim())
         self.assertIn("格鲁菲餐厅", task.info["状态"])
-
-    def _daily(self, page):
-        from src.tasks.DailyTask import DailyTask
-
-        source, patcher = settle_task(page)
-        self.addCleanup(patcher.stop)
-        task = object.__new__(DailyTask)
-        for name in (
-            "config", "info", "info_set", "log_info", "sleep", "capture_frame",
-            "_reference_boxes", "_roi_boxes", "_click_box", "scroll_client",
-            "_sleep_after_recognition", "_save_flow_diagnostic", "_settle_after_claim",
-            "_leave_to_home", "_open_page_from_home", "_wait_for_home_confirmation",
-            "press_and_confirm", "claim_log_name",
-        ):
-            setattr(task, name, getattr(source, name))
-        task._status_set = task.info_set
-        task._step_why = ""
-        return task
-
-    def test_collect_presses_restaurant_sales_and_fish_trap(self):
-        from src.tasks.DailyTask import DailyTask
-
-        page = FakePage(PAGE_ROWS, lit={635, 754, 878, 1352})
-        task = self._daily(page)
-        self.assertTrue(DailyTask.run_business_collect(task))
-        self.assertEqual([635, 878], page.presses)  # not the 格鲁菲餐厅 row
-        self.assertEqual("餐馆营业额：已领取，渔笼：已领取", task.info["一键收菜结果"])
-
-    def test_content_rewards_presses_complete(self):
-        from src.tasks.DailyTask import DailyTask
-
-        page = FakePage(PAGE_ROWS, lit={635, 1352})
-        task = self._daily(page)
-        self.assertTrue(DailyTask.run_content_rewards(task))
-        self.assertEqual([1352], page.presses)
-
-    def test_failed_collect_notes_why_into_the_step(self):
-        from src.tasks.DailyTask import DailyTask
-
-        page = FakePage([])
-        task = self._daily(page)
-        self.assertFalse(DailyTask.run_business_collect(task))
-        self.assertIn("餐馆营业额", task._step_why)
-
 
 class MissionRewardOnSettlePageTest(unittest.TestCase):
     """领取任务奖励 presses 每日结算's 任务奖励 row (Leo 12-03 「任务奖励也可以在

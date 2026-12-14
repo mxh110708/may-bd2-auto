@@ -24,7 +24,6 @@ class QuickHuntTask(
     start_from_home = True
     frozen_retry = True
 
-    include_quick_hunt_config = True
     ocr_threshold_key = "快速狩猎 OCR 阈值"
     status_keys = [
         "状态",
