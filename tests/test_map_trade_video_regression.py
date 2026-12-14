@@ -10,6 +10,7 @@ from src.tasks.map_trade.action_icons import (
     SUMMON_ICON,
     ActionIconDetector,
     ActionIconState,
+    selected_skill_group,
 )
 from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.vision import Vision
@@ -80,12 +81,9 @@ class MapTradeVideoRegressionTest(unittest.TestCase):
             "story_sandbox_used.png",
         ):
             with self.subTest(fixture=fixture_name):
-                confirmation = self.navigator._match_story_sandbox_signals(
-                    load_fhd_bgr(FIXTURE_ROOT / fixture_name)
-                )
-
-                self.assertTrue(confirmation.passed)
-                self.assertEqual(1, confirmation.skill_group)
+                frame = load_fhd_bgr(FIXTURE_ROOT / fixture_name)
+                self.assertTrue(self.navigator.sandbox_cues_shown(frame))
+                self.assertEqual(1, selected_skill_group(frame))
 
     def test_teleport_map_keeps_two_enabled_candidates_and_selects_lower_left(self) -> None:
         frame = load_fhd_bgr(FIXTURE_ROOT / "teleport_map_multiple_enabled.png")

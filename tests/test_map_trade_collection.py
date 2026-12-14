@@ -44,11 +44,9 @@ from src.tasks.map_trade.navigator import (
     QUICK_SWITCH_SCROLL_UP_COUNT,
     QUICK_SWITCH_TEMPLATE,
     STORY_CATEGORY_POINT,
-    STORY_SANDBOX_STABLE_HITS,
     LocatedStoryCard,
     Navigator,
     ProbedStoryCard,
-    SandboxConfirmation,
     StoryBadgeCandidate,
     StoryBadgeDetection,
 )
@@ -782,12 +780,6 @@ class CollectionCardTest(unittest.TestCase):
         )
         navigator = Navigator(task, vision)
         navigator.classify = lambda _frame=None: next(states)
-        navigator._match_story_sandbox_signals = lambda _frame: SandboxConfirmation(
-            2,
-            2,
-            3,
-            1,
-        )
 
         result = navigator._wait_for_story_sandbox(12, timeout=2.0, interval=0.0)
 
@@ -918,12 +910,6 @@ class CollectionCardTest(unittest.TestCase):
             )
         )
         navigator.classify = lambda _frame=None: next(states)
-        navigator._match_story_sandbox_signals = lambda _frame: SandboxConfirmation(
-            2,
-            2,
-            3,
-            1,
-        )
 
         result = navigator._wait_for_story_sandbox(12, timeout=2.0, interval=0.0)
 
@@ -951,15 +937,8 @@ class CollectionCardTest(unittest.TestCase):
         navigator = Navigator(task, vision)
         navigator.classify = lambda _frame=None: next(states)
         navigator._handle_story_card_intermediate = lambda _frame: False
-        navigator._match_story_sandbox_signals = lambda _frame: SandboxConfirmation(
-            2,
-            2,
-            3,
-            1,
-        )
 
         result = navigator._wait_for_story_sandbox(1, timeout=2.0, interval=0.0)
 
         self.assertTrue(result.success)
-        self.assertEqual(STORY_SANDBOX_STABLE_HITS, 2)
         self.assertEqual(6, len(captures))

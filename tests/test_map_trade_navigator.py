@@ -44,7 +44,6 @@ from src.tasks.map_trade.navigator_constants import (
     TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI,
     TELEPORT_MAP_TRAVEL_SETTLE_SECONDS,
     AreaMapContext,
-    SandboxConfirmation,
 )
 from src.tasks.map_trade.navigator_sandbox import NOT_BY_CIRCLE_MESSAGE
 from src.tasks.map_trade.vision import Vision
@@ -1620,12 +1619,6 @@ class NavigatorTest(unittest.TestCase):
             SimpleNamespace(capture=lambda: captures.append(frame) or frame),
         )
         navigator.classify = lambda _frame=None: next(states)
-        navigator._match_story_sandbox_signals = lambda _frame: SandboxConfirmation(
-            2,
-            2,
-            3,
-            1,
-        )
 
         result = navigator._wait_for_current_sandbox(timeout=2.0, interval=0.0)
 
