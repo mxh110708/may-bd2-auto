@@ -725,7 +725,8 @@ class CollectorSkillTest(unittest.TestCase):
             ),
         )
         progress = ProgressStore(
-            Path(tempfile.mkdtemp(prefix="ok-bd2-skill-")) / "progress.json",
+            Path(unittest.enterModuleContext(tempfile.TemporaryDirectory(prefix="ok-bd2-skill-")))
+            / "progress.json",
             lambda: datetime(2026, 8, 11, 12, tzinfo=UTC_PLUS_8),
         )
         progress.load()
@@ -1522,7 +1523,8 @@ class CollectorSkillTest(unittest.TestCase):
         count_detections = []
         clicks = []
         progress = ProgressStore(
-            Path(tempfile.mkdtemp(prefix="ok-bd2-post-click-")) / "progress.json",
+            Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ok-bd2-post-click-")))
+            / "progress.json",
             lambda: datetime(2026, 8, 11, 12, tzinfo=UTC_PLUS_8),
         )
         progress.load()
@@ -1825,7 +1827,8 @@ class CollectorSkillTest(unittest.TestCase):
             info_set=lambda *_args: None,
         )
         progress = ProgressStore(
-            Path(tempfile.mkdtemp(prefix="ok-bd2-missing-action-")) / "progress.json",
+            Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ok-bd2-missing-action-")))
+            / "progress.json",
             lambda: datetime(2026, 8, 11, 12, tzinfo=UTC_PLUS_8),
         )
         progress.load()

@@ -15,16 +15,6 @@ from PySide6.QtWidgets import QApplication
 from src.tasks import run_report
 from src.ui.shell import actions, clone_flow, data, guide_page, hotkeys
 
-_SEEN = mock.patch.object(guide_page, "SEEN_FILE", Path(tempfile.mkdtemp()) / "ui_guide.json")
-
-
-def setUpModule():
-    _SEEN.start()
-
-
-def tearDownModule():
-    _SEEN.stop()
-
 
 class _Task(SimpleNamespace):
     def disable(self):
@@ -40,7 +30,7 @@ class HomeStopTest(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.task = _Task(name="领取邮件", enabled=True, paused=False, info={}, config={})
         self.current = self.task
         self.remote = None
@@ -64,6 +54,7 @@ class HomeStopTest(unittest.TestCase):
             mock.patch.object(clone_flow, "remote_control", self.sent.append),
             mock.patch.object(clone_flow, "drop_waiting_job", lambda: False),
             mock.patch.object(actions, "stop", stop),
+            mock.patch.object(guide_page, "SEEN_FILE", self.root / "ui_guide.json"),
             mock.patch.object(hotkeys, "KEYS_FILE", self.root / "hotkeys.json"),
         ):
             patch.start()

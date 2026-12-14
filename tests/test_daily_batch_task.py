@@ -28,28 +28,18 @@ from src.tasks.MapCollectionTask import MapCollectionTask
 from src.tasks.run_history import BEIJING_TZ, RunHistoryStore, set_default_store
 from src.tasks.task_notifications import log_task_completion
 
-_report_dir = None
-_TICKS = mock.patch.object(
-    weekly_ticks, "STATE_FILE", Path(tempfile.mkdtemp()) / "weekly_ticks.json"
-)
-
 
 def setUpModule():
     # Simulating a clone for shutdown checks must not resize a live game window.
     unittest.enterModuleContext(mock.patch("src.tasks.DailyBatchTask.game_size.fixed_for_run"))
     unittest.enterModuleContext(mock.patch("src.tasks.setup_check.look", return_value=""))
-    # Batches save a run report; keep it out of the real configs folder.
-    global _report_dir
-    _report_dir = tempfile.TemporaryDirectory()
-    run_report.set_report_file(f"{_report_dir.name}/run_reports.json")
-    # 周常 ticks too.
-    _TICKS.start()
-
-
-def tearDownModule():
-    run_report.set_report_file(None)
-    _TICKS.stop()
-    _report_dir.cleanup()
+    folder = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory()))
+    unittest.enterModuleContext(
+        mock.patch.object(weekly_ticks, "STATE_FILE", folder / "weekly_ticks.json")
+    )
+    unittest.enterModuleContext(
+        mock.patch.object(run_report, "_report_file", str(folder / "run_reports.json"))
+    )
 
 
 def _beijing_ts(year, month, day, hour, minute=0) -> float:

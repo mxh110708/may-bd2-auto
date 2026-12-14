@@ -87,7 +87,7 @@ class JoinedNameTest(unittest.TestCase):
 
 class RunHistoryStoreTest(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = self.enterContext(tempfile.TemporaryDirectory())
         self.path = os.path.join(self.dir, "task_run_history.json")
         self.store = RunHistoryStore(self.path)
 

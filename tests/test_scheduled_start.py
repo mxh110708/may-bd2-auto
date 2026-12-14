@@ -536,7 +536,7 @@ class FailureReportTest(UiTest):
         from src.tasks import run_report
 
         self.run_report = run_report
-        folder = tempfile.mkdtemp()
+        folder = self.enterContext(tempfile.TemporaryDirectory())
         run_report.set_report_file(os.path.join(folder, "reports.json"))
         self.addCleanup(run_report.set_report_file, None)
         self.finished = []

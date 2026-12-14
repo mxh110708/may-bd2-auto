@@ -37,7 +37,7 @@ class GuidePageTest(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def setUp(self):
-        folder = tempfile.mkdtemp()
+        folder = self.enterContext(tempfile.TemporaryDirectory())
         patcher = mock.patch.object(guide_page, "SEEN_FILE", Path(folder) / "ui_guide.json")
         patcher.start()
         self.addCleanup(patcher.stop)

@@ -53,7 +53,7 @@ class NextAnchorTest(unittest.TestCase):
 
 class TaskScheduleStoreTest(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = self.enterContext(tempfile.TemporaryDirectory())
         self.path = os.path.join(self.dir, "task_schedule.json")
         self.store = scheduler.TaskScheduleStore(self.path)
 

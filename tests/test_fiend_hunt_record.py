@@ -188,7 +188,7 @@ class ChartEditTest(unittest.TestCase):
     """Turns the player changed on the chart (Leo 2026-10-06)."""
 
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         save_record(sample_record(), self.folder / "record.json")
 
     def test_edited_units_are_saved_and_loaded(self):
