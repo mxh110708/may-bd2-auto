@@ -78,6 +78,7 @@ class _TradeConfig(RecognitionConfig):
     """Migrate raw selections before framework defaults can look like saved ticks."""
 
     clone_reload_failed = False
+    coupled_keys = frozenset((*SALE_DAY_KEYS, SALE_TABLE_KEY))
 
     def prepare(self, saved, default_config):
         self.read_only_reason = sale_config_issue(saved) or self._prepare_checklists(

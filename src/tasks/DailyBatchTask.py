@@ -1512,7 +1512,8 @@ class _DailyConfig(TaskConfig):
         missing = [key for key in keys if key not in saved]
         if missing:
             try:
-                weekly = read_settings(Path(self.config_file).with_name("WeeklyBatchTask.json"))
+                path = Path(self.config_file).with_name("WeeklyBatchTask.json")
+                weekly = read_settings(path) or {}
             except (OSError, ValueError):
                 # Retry after repair without persisting defaults over missing decisions.
                 self.read_only_reason = "旧周常配置无法读取，请修复后重试"

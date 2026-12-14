@@ -5,9 +5,14 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
+import time
 from collections import ChainMap
+from contextlib import contextmanager
+from copy import deepcopy
 from pathlib import Path
 
+import ok.util.config as framework
 from ok.util.config import Config
 from ok.util.file import get_relative_path
 
@@ -26,12 +31,53 @@ def seconds_or(value, default):
     return seconds if math.isfinite(seconds) and seconds >= 0 else default
 
 
-def read_settings(path: Path) -> dict:
-    """Only a missing file represents a fresh install."""
+@contextmanager
+def _writer_lock(folder: Path):
+    """Serialize cooperating writers across desktop sessions, including first launch."""
+    folder.mkdir(parents=True, exist_ok=True)
+    # Keep a stable inode across replacements. Closing the handle releases the lock,
+    # including when a process crashes. Never delete a lock another writer may use.
+    with (folder / ".task-config.lock").open("a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+
+            def acquire():
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            def acquire():
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+        for attempt in range(11):
+            try:
+                acquire()
+                break
+            except OSError:
+                if attempt == 10:
+                    raise
+                time.sleep(0.025)
+        yield
+
+
+def _different(left, right):
+    # In JSON, false, 0 and 0.0 are distinct settings.
+    return left is not right and (type(left) is not type(right) or left != right)
+
+
+def _changed(left, right):
+    if left is None or right is None:
+        return left is not right
+    return left.keys() != right.keys() or any(_different(left[k], right[k]) for k in left)
+
+
+def read_settings(path: Path) -> dict | None:
+    """Return None only for a missing file. A JSON null is an invalid root."""
     try:
         saved = json.loads(read_text_retrying(path))
     except FileNotFoundError:
-        return {}
+        return None
     except ValueError:
         backup_corrupt(path)
         raise
@@ -50,6 +96,8 @@ class TaskConfig(Config):
     """Keep ok-script validation and persistence, but hydrate from one snapshot."""
 
     read_only_reason = ""
+    coupled_keys = frozenset()
+    disable_key = None
 
     def __init__(self, name, default, validator):
         # Config.__init__ resets both missing files and JSON null to defaults
@@ -61,8 +109,12 @@ class TaskConfig(Config):
         try:
             current = read_settings(Path(self.config_file))
         except (OSError, ValueError):
-            current = None
-        if self.verify_config(current, default):
+            modified = self.verify_config(None, default)
+        else:
+            modified = self.verify_config(current or {}, default)
+            if current is None:
+                self._source = None
+        if modified:
             self.save_file()
         if self.read_only_reason:
             logger.warning("%s：%s", name, self.read_only_reason)
@@ -77,12 +129,9 @@ class TaskConfig(Config):
         saved = current.copy()
         defaults = self.prepare(saved, default_config)
         modified = super().verify_config(saved, defaults)
-        # 0 == 0.0 and False == 0, but the JSON types must also be repaired.
-        return not self.read_only_reason and (
-            modified
-            or saved != current
-            or any(type(value) is not type(current[key]) for key, value in saved.items())
-        )
+        self._source = deepcopy(current)
+        self._baseline = deepcopy(dict(self))
+        return not self.read_only_reason and (modified or _changed(saved, current))
 
     def prepare(self, saved, defaults):
         """Normalize a private copy before the framework fills missing keys."""
@@ -92,5 +141,44 @@ class TaskConfig(Config):
         """Subclasses can disable actions whose defaults would imply consent."""
 
     def save_file(self):
-        if not self.read_only_reason and not getattr(self, "clone_reload_failed", False):
-            super().save_file()
+        if self.read_only_reason or getattr(self, "clone_reload_failed", False):
+            return
+        path = Path(self.config_file)
+        try:
+            with _writer_lock(path.parent):
+                latest = read_settings(path)
+                if _changed(latest, self._source):
+                    if latest is None:
+                        raise FileNotFoundError(path)
+                    if not self._merge_changes(latest):
+                        return
+                framework.write_json_file(self.config_file, self)
+                self._source = self._baseline = deepcopy(dict(self))
+        except (OSError, ValueError, TypeError) as exc:
+            dict.clear(self)
+            dict.update(self, deepcopy(self._baseline))
+            self.read_only_reason = "配置保存失败，请检查文件后重新加载"
+            logger.warning("%s：%s (%s)", path.name, self.read_only_reason, type(exc).__name__)
+
+    def _merge_changes(self, latest):
+        """Refresh stale settings. Reapply only independent edits to unchanged fields."""
+        before = self._baseline
+        edits = {k: v for k, v in self.items() if _different(before.get(k), v)}
+        self.verify_config(latest, self.default)
+        if self.read_only_reason:
+            logger.warning("%s：%s", Path(self.config_file).name, self.read_only_reason)
+            return False
+        check = set(edits)
+        # A request to turn paid use off remains safe even if the count changed.
+        disabling = self.disable_key and edits == {self.disable_key: False}
+        if check & self.coupled_keys and not disabling:
+            check.update(self.coupled_keys)
+        if any(_different(before.get(k), self.get(k)) for k in check):
+            logger.warning(
+                "%s：另一进程已更改相关配置，保留磁盘设置，请重新确认", Path(self.config_file).name
+            )
+            return False
+        if not edits:
+            return False
+        dict.update(self, edits)
+        return True

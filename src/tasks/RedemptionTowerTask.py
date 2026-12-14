@@ -198,6 +198,13 @@ class _TowerConfig(RecognitionConfig):
     """Normalize before ok-script fills defaults, on both startup and clone reload."""
 
     clone_reload_failed = False
+    disable_key = QUICK_BATTLE_USE_PAID_KEYS_KEY
+    coupled_keys = frozenset((
+        QUICK_BATTLE_MODE_KEY,
+        QUICK_BATTLE_MANUAL_COUNT_KEY,
+        QUICK_BATTLE_USE_PAID_KEYS_KEY,
+        QUICK_BATTLE_COUNT_KEY,
+    ))
 
     def on_invalid_file(self):
         dict.update(self, {
