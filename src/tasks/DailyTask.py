@@ -203,7 +203,8 @@ class DailyTask(TaskVisionMixin, BaseBD2Task):
         elif result:
             completed.append("公会签到")
             if self._home_lost_after_done:
-                self._why = "公会签到已完成，但未能返回主页"
+                # Allow failure cleanup to return home without repeating a completed sign-in.
+                self.no_redo("公会签到已完成，但未能返回主页")
         else:
             failed.append("公会签到")
             self._why = "公会签到：" + (self._step_why or "原因没有记录到，请看摘要里的游戏画面")

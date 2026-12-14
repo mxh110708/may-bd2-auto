@@ -370,6 +370,20 @@ class GuildSettleContractsTest(unittest.TestCase):
         self.assertNotIn("公会签到", str(task.info.get("完成", "")))
         self.assertTrue(bool(task._why))
 
+    def test_late_home_recovery_does_not_repeat_completed_sign_in(self):
+        # Initial home succeeds, immediate return fails, outer recovery succeeds.
+        env = self._isolate_runtime(recover_to_home=[True, False, True, True])
+        task, _, _ = self._make_daily_task()
+        with mock.patch.object(
+            task, "run_guild_sign_in", side_effect=lambda: task._home_after_done("公会签到")
+        ) as sign_in:
+            result = task.run()
+        sign_in.assert_called_once_with()
+        self.assertFalse(result)
+        self.assertIn("公会签到", task.info["完成"])
+        self.assertIn("主页", task._why)
+        self.assertEqual(env.recover_mock.call_count, 3)
+
     def test_sign_in_done_but_return_home_failed(self):
         dummy_frame = np.zeros((16, 16, 3), dtype=np.uint8)
         self._isolate_runtime(recover_to_home=[True, False, False, False])
