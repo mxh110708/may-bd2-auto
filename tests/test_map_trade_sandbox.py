@@ -154,6 +154,26 @@ class FieldSignalsTest(unittest.TestCase):
         self.assertEqual(hits, nav._story_badge_template_candidates(None, object(), peak_radius=6))
         vision.match_all.assert_not_called()
 
+    def test_badge_slot_fallback_only_accepts_candidates_in_the_anchor_slot(self):
+        from src.tasks.map_trade.navigator_constants import StoryBadgeGrid
+
+        frame = np.zeros((540, 960, 3), dtype=np.uint8)
+        anchor = MatchResult(0.9, (95, 95), (10, 10), pixel_score=0.95, zncc_score=0.92)
+        neighbor = MatchResult(0.99, (195, 95), (10, 10), pixel_score=1, zncc_score=1)
+        hit = StoryBadgeDetection(best=StoryBadgeCandidate(5, anchor), runner_up=None)
+        for evidence in (None, Mock(return_value=()), Mock(side_effect=ValueError)):
+            with self.subTest(evidence=evidence):
+                vision = SimpleNamespace(
+                    match_slot_evidence=evidence, match_all=Mock(return_value=[neighbor, anchor])
+                )
+                nav = Navigator(SimpleNamespace(), vision)
+                spec = dict(nav._badge_specs())[5]
+                nav._badge_specs = lambda: ((5, spec),)
+                nav._story_badge_grid = lambda *_: StoryBadgeGrid(100, 0, 100, 1)
+                detections = nav._story_badge_grid_detections(frame, (hit,), (5,))
+                self.assertEqual([d.best.result for d in detections], [anchor])
+                vision.match_all.assert_called_once()
+
     def test_empty_slot_evidence_is_definitive_but_unsupported_matcher_falls_back(self):
         frame = np.zeros((540, 960, 3), dtype=np.uint8)
         cases = ((None, 1), (Mock(side_effect=TypeError), 1), (Mock(return_value=()), 0))
