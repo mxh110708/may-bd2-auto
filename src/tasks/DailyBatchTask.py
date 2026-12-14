@@ -181,8 +181,6 @@ def item_limit_seconds(config_key: str) -> float:
 # new 「!」 gear first.
 GACHA_CHILD_KEY = "快速狩猎"
 GUILD_CHILD_KEY = "公会、小屋、酒馆"
-# DailyTask's 每日结算 steps, never run by the 公会签到 card (一键进行 does them).
-GUILD_SETTLE_STEPS = ("执行一键收菜", "执行游戏内容奖励")
 
 # 偷窃 rides right behind 每周跑图 (ordered_children).
 STEAL_CHILD_KEY = "偷窃"
@@ -860,11 +858,6 @@ class ChildBatchTask(BaseTask):
                     overlay[with_map_run.DEFER_CATCH_UP_KEY] = self._steal_child_handles_catch_up()
                 if child.task_class is StealTask:
                     overlay[with_map_run.MAP_RUN_STEALS_KEY] = self._map_run_steals()
-                if child.config_key == GUILD_CHILD_KEY:
-                    # The card is 公会签到 only, nothing on 每日结算 (Leo
-                    # 2026-12-03 「不要跑在每日结算里面 因为他们是不同东西」).
-                    overlay["执行公会签到"] = True
-                    overlay.update({key: False for key in GUILD_SETTLE_STEPS})
                 task.config = ChainMap(overlay, original_config or {})
                 task._item_limit_seconds = item_limit_seconds(child.config_key)
                 task.info_clear()
