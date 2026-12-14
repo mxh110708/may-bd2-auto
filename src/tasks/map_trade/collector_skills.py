@@ -1680,28 +1680,6 @@ class SkillExecutionMixin:
             message=f"探查没有开始（{retried.message}），不按吸收以免浪费次数",
         )
 
-    def _verify_search_countdown(self, session: SearchCountdownSession) -> bool:
-        end_at = monotonic() + SEARCH_COUNTDOWN_TIMEOUT
-        last_text = ""
-        while monotonic() <= end_at:
-            last_text = self.vision.ocr_text(
-                self.vision.capture(),
-                "战斗区域1探查倒计时",
-                relative_roi=session.relative_roi,
-                target_height=ocr_size.READ_HEIGHT,
-                ocr_scale=SKILL_OCR_UPSCALE,
-            )
-            countdown = re.sub(r"\D", "", last_text)
-            self._status("探查倒计时", countdown or "-")
-            if SEARCH_COUNTDOWN_PATTERN.fullmatch(countdown):
-                return True
-            self.task.sleep(SEARCH_COUNTDOWN_INTERVAL)
-        self._diagnose(f"战斗区域1探查倒计时未识别到：last_ocr={last_text or '-'}")
-        self.task.log_warning(
-            "地图采集：进入战斗区域1后，探查图标上的倒计时数字不见了（探查可能已经结束）。"
-        )
-        return False
-
     def _suppress_first(self, card_id: str, map_role: CollectionMapRole) -> SkillExecutionResult:
         """压制 on its own, before 探查/吸收/召集 on a battle area (Leo
         2026-12-05 「压制要是最先的 可以减少遇到怪的机率」「探查开著 就 压制 吸收

@@ -270,7 +270,6 @@ class CollectorOrderTest(unittest.TestCase):
                 events.append((map_role.value, "探查"))
                 or SearchCountdownSession((0.1, 0.2, 0.3, 0.4), 87)
             )
-            collector._verify_search_countdown = lambda _value: True
 
             def use_actions(actions, *, card_id, map_role):
                 events.append((map_role.value, *(action.name for action in actions)))

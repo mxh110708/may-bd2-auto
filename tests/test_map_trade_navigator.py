@@ -391,7 +391,7 @@ class NavigatorTest(unittest.TestCase):
         navigator.return_teleport_map_to_sandbox = lambda number: (
             events.append(("return", number)) or NavigationResult(True, ScreenState.SANDBOX)
         )
-        navigator._reset_collection_teleport_map_to_main = lambda *_args: self.fail(
+        navigator._move_area_map = lambda *_args, **_kwargs: self.fail(
             "already-main title must not be paged"
         )
 

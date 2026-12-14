@@ -137,7 +137,6 @@ from src.tasks.map_trade.navigator_constants import (
     TELEPORT_LOADING_DARK_P95,
     TELEPORT_MAP_BACKWARD_TEMPLATE,
     TELEPORT_MAP_DIRECT_HEADER_TEMPLATE,
-    TELEPORT_MAP_FIRST_PAGE_LIMIT,
     TELEPORT_MAP_FORWARD_TEMPLATE,
     TELEPORT_MAP_GENERATE_HEADER_TEMPLATE,
     TELEPORT_MAP_HEADER_OCR_RELATIVE_ROI,
@@ -2955,41 +2954,6 @@ class SandboxNavigationMixin:
             return order
         return keys
 
-    def _reset_collection_teleport_map_to_main(
-        self,
-        card: CardSpec,
-        context: AreaMapContext,
-    ) -> AreaMapContext | NavigationResult:
-        current = context
-        clicks = 0
-        while current.left_arrow is not None:
-            if clicks >= TELEPORT_MAP_FIRST_PAGE_LIMIT:
-                return NavigationResult(
-                    False,
-                    ScreenState.AREA_MAP,
-                    (f"向前点击{TELEPORT_MAP_FIRST_PAGE_LIMIT}次后仍未确认到达安全区第一页"),
-                )
-            changed = self._move_area_map(card, current, "left")
-            if changed is None:
-                return NavigationResult(
-                    False,
-                    ScreenState.AREA_MAP,
-                    "向前翻页后未确认地图名发生变化",
-                )
-            current = changed
-            clicks += 1
-        expected = CollectionMapRole.MAIN_AREA.value
-        if current.resolved_target_key != expected:
-            return NavigationResult(
-                False,
-                ScreenState.AREA_MAP,
-                (
-                    "已到达传送阵地图最前页，但 OCR 未确认安全区："
-                    f"expected={card.targets[0].title}, actual={current.raw_text or '-'}"
-                ),
-            )
-        return current
-
     def _click_collection_destination(
         self,
         card: CardSpec,
@@ -3739,10 +3703,9 @@ class SandboxNavigationMixin:
                 self.task.log_info("跑图：人已经在狩猎场，直接去按传送阵。")
                 self._already_in_hunting_ground = True
                 return HUNTING_GROUND_NAV_ENTRY
-            on_map = self._area_map_title_in(getattr(self, "_nav_menu_frame", None))
-            if choice is not None or press == NAV_MENU_PRESSES or (
-                self._nav_menu_listed(texts) and not on_map
-            ):
+            if choice is not None or press == NAV_MENU_PRESSES:
+                break
+            if self._nav_menu_shown(getattr(self, "_nav_menu_frame", None), texts):
                 break
             # Nothing the menu lists was read: the ≡ press may not have taken
             # (remedy 3, docs/dev-notes/bug-prevention.md).  On a menu that was
@@ -3857,13 +3820,11 @@ class SandboxNavigationMixin:
             for word in NAV_MENU_WORDS
         )
 
-    def _nav_menu_shown(self, frame) -> bool:
+    def _nav_menu_shown(self, frame, texts) -> bool:
         """The ≡ menu is open: a row it lists reads, and no area map is up.
         The area map's place labels 「迪尔索特旅馆」「…酒馆」 sit where the menu
         opens and carry its words (Leo's 2K frame of 第16章 2026-10-30)."""
-        return self._nav_menu_listed(self._nav_menu_entries(frame, ())[1]) and not (
-            self._area_map_title_in(frame)
-        )
+        return self._nav_menu_listed(texts) and not self._area_map_title_in(frame)
 
     def _area_map_title_in(self, frame) -> bool:
         """The area map's 「战斗 …」/「安全 …」 title reads in ``frame``."""

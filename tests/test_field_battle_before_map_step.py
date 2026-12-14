@@ -317,7 +317,6 @@ class ClearMapAfterFleeTest(unittest.TestCase):
             started = SearchCountdownSession((0.1, 0.2, 0.3, 0.4), 87)
             collector._absorb_used_up = lambda **_k: None
             collector._ensure_search = lambda **_k: started
-            collector._verify_search_countdown = lambda _value: True
 
             def use_actions(actions, *, card_id, map_role):
                 events.append(("actions", map_role.value, actions[0].name))

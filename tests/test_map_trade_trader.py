@@ -1736,13 +1736,16 @@ class SellFlowTest(unittest.TestCase):
         self.assertTrue(warnings)
 
     def test_sale_slider_left_edge_represents_selling_one_item(self):
-        left, top, _right, bottom = SALE_SLIDER_REGION
+        entry = CalendarEntry("黄油", "S2", reserve=5500)
+        trader, state, clicks, warnings = self._slider_trader(5501, shift=0)
+        self.assertTrue(trader._choose_sale_quantity(entry, 5501))
+        self.assertEqual([SALE_MAX_POINT[0], SALE_SLIDER_REGION[0]], clicks)
+        self.assertEqual(1, state["selected"])
+        self.assertEqual([], warnings)
 
-        self.assertEqual(
-            (left, (top + bottom) / 2),
-            Trader._sale_slider_point(owned=5501, reserve=5500),
-        )
-        self.assertIsNone(Trader._sale_slider_point(owned=5500, reserve=5500))
+        trader, _, clicks, _ = self._slider_trader(5500, shift=0)
+        self.assertFalse(trader._choose_sale_quantity(entry, 5500))
+        self.assertEqual([SALE_MAX_POINT[0]], clicks)
 
     def test_sale_dialog_title_region_is_ltrb_and_non_empty(self):
         expected = reference_rect_to_relative_roi(

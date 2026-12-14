@@ -1336,18 +1336,6 @@ class ProgressStore:
                 record["covered"] = True
                 record["reservation"] = False
 
-    def _target_reservations(self, card_id: str, target_key: str, action: str) -> int:
-        state = self._require_state()
-        return sum(
-            1
-            for record in state.action_records.values()
-            if str(record.get("card_id", "")) == str(card_id)
-            and str(record.get("map_role", "")) == str(target_key)
-            and str(record.get("action", "")) == str(action)
-            and bool(record.get("reservation", False))
-            and not bool(record.get("covered", False))
-        )
-
     def mark_card_complete_from_badge(self, card_id: str, look_again: bool = False) -> bool:
         """Record a card the game's own 吸取/压制 badges show finished.
 

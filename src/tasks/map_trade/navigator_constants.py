@@ -1071,7 +1071,6 @@ AREA_MAP_BACK_TEMPLATE = TemplateSpec(
     min_pixel_score=0.85,
     minimum_safe_threshold=0.88,
 )
-AREA_MAP_SCAN_LIMIT = 24
 # Where the area map draws the floor and its exit labels (header and footer
 # left out), and the exit icon's offsets under a label (1080p; live 2K
 # 2026-09-30: label centre y 675, its green house icon y 694).
@@ -1109,7 +1108,6 @@ TELEPORT_MAP_TRAVEL_SETTLE_SECONDS = 1.5
 TELEPORT_LOADING_DARK_P95 = 40
 TELEPORT_GENERATION_OCR_TIMEOUT = 8.0
 TELEPORT_GENERATION_OCR_INTERVAL = 0.25
-TELEPORT_MAP_FIRST_PAGE_LIMIT = AREA_MAP_SCAN_LIMIT
 # Pages flipped in one direction while looking for a map by name (chapter 18
 # has 10 pages; a flip that changes nothing ends the direction early).
 TELEPORT_MAP_SEEK_LIMIT = 12

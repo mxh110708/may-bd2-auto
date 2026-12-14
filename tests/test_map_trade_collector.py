@@ -180,9 +180,6 @@ class CollectionRunTest(unittest.TestCase):
             search = SearchCountdownSession((0.1, 0.2, 0.3, 0.4), 87)
             collector._absorb_used_up = lambda **_kwargs: None
             collector._ensure_search = lambda **_kwargs: events.append(("search",)) or search
-            collector._verify_search_countdown = lambda value: (
-                events.append(("countdown", value.value)) or True
-            )
 
             def fake_use_actions(actions, *, card_id, map_role):
                 events.append(("actions", tuple(action.name for action in actions)))
@@ -289,9 +286,6 @@ class CollectionRunTest(unittest.TestCase):
 
             collector._absorb_used_up = absorb_used_up
             collector._ensure_search = lambda **_kwargs: events.append(("search",)) or search
-            collector._verify_search_countdown = lambda value: (
-                events.append(("countdown", value.value)) or True
-            )
 
             def fake_use_actions(actions, *, card_id, map_role):
                 events.append(("actions", tuple(action.name for action in actions)))
@@ -419,7 +413,6 @@ class CollectionRunTest(unittest.TestCase):
                 (0.1, 0.2, 0.3, 0.4),
                 80,
             )
-            collector._verify_search_countdown = lambda _session: True
 
             def fake_use_actions(_actions, *, card_id, map_role):
                 _seed_action_records(progress, card_id, map_role.value)
@@ -479,7 +472,6 @@ class CollectionRunTest(unittest.TestCase):
                 (0.1, 0.2, 0.3, 0.4),
                 80,
             )
-            collector._verify_search_countdown = lambda _session: True
             action_results = iter(
                 (
                     SkillExecutionResult(True),
@@ -554,7 +546,6 @@ class CollectionRunTest(unittest.TestCase):
             collector._ensure_search = lambda **_kwargs: SearchCountdownSession(
                 (0.1, 0.2, 0.3, 0.4), 80
             )
-            collector._verify_search_countdown = lambda _session: True
 
             def use_actions(actions, *, card_id, map_role):
                 for action in actions:
@@ -652,7 +643,6 @@ class CollectionRunTest(unittest.TestCase):
             collector._ensure_search = lambda **_kwargs: SearchCountdownSession(
                 (0.1, 0.2, 0.3, 0.4), 80
             )
-            collector._verify_search_countdown = lambda _session: True
 
             def use_actions(actions, *, card_id, map_role):
                 for action in actions:
@@ -1619,7 +1609,7 @@ class CollectorSkillTest(unittest.TestCase):
             )
             self.assertEqual(ocr_count.LOOKS[0].scale, kwargs["ocr_scale"])
 
-    def test_battle_arrival_checks_search_countdown_without_matching_search_icon(self):
+    def test_search_seconds_left_uses_current_slot_when_countdown_covers_icon(self):
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
         ocr_calls = []
         vision = SimpleNamespace(
@@ -1636,20 +1626,16 @@ class CollectorSkillTest(unittest.TestCase):
             SimpleNamespace(),
             SimpleNamespace(),
         )
-        collector.action_icons = SimpleNamespace(
-            detect=lambda *_args: self.fail(
-                "active search must not be template-matched after map travel"
-            )
-        )
-        session = SearchCountdownSession((0.4, 0.5, 0.6, 0.7), 45)
-
-        self.assertTrue(collector._verify_search_countdown(session))
+        roi = (0.4, 0.5, 0.6, 0.7)
+        collector._countdown_roi = lambda: roi
+        collector._detect = lambda *_: SimpleNamespace(state=ActionIconState.ABSENT)
+        self.assertEqual(44, collector._search_seconds_left())
         self.assertEqual(
             [
                 (
-                    "战斗区域1探查倒计时",
+                    "探查倒计时",
                     {
-                        "relative_roi": session.relative_roi,
+                        "relative_roi": roi,
                         "target_height": 0,
                         "ocr_scale": SKILL_OCR_UPSCALE,
                     },

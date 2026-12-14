@@ -264,7 +264,6 @@ class SearchBattleTest(unittest.TestCase):
             )
             collector._absorb_used_up = lambda **_k: None
             collector._ensure_search = lambda **_k: events.append(("search",)) or next(searches)
-            collector._verify_search_countdown = lambda _value: True
 
             def use_actions(actions, *, card_id, map_role):
                 events.append(("actions", len(actions)))

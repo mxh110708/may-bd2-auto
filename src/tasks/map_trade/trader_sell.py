@@ -3024,17 +3024,3 @@ class SellFlowMixin:
                 return None
             previous = selected
             self.task.sleep(SALE_OCR_INTERVAL)
-
-    @staticmethod
-    def _sale_slider_point(
-        owned: int, reserve: int
-    ) -> tuple[float, float] | None:
-        """Map the desired sale amount onto the one-to-all sale slider."""
-
-        if owned <= reserve or owned <= 0:
-            return None
-        amount = owned - reserve
-        ratio = 0.0 if owned == 1 else (amount - 1) / (owned - 1)
-        ratio = max(0.0, min(1.0, ratio))
-        left, top, right, bottom = SALE_SLIDER_REGION
-        return left + ((right - left) * ratio), (top + bottom) / 2
