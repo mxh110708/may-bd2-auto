@@ -781,9 +781,13 @@ def _run_pending_job() -> None:
         job = clone_desktop.take_job(WAIT_SECONDS)
         if job is None:
             return
-        task = data.task_by_name(job.get("task", ""))
+        name = job.get("task", "")
+        task = data.task_by_name(name)
         if task is None:
-            logger.warning(f"clone job: no task named {job.get('task')!r}")
+            if name in ("免费抽抽乐", "领取常客圣石"):
+                logger.warning(f"桌面分身：「{name}」已并入每日结算，已跳过旧请求。")
+            else:
+                logger.warning(f"桌面分身：未找到任务 {name!r}，已跳过请求。")
             return
         _pending_pause["on"] = False
         run_mode = job.get("run_mode")

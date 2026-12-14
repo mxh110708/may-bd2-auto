@@ -167,17 +167,31 @@ class TaskScheduleStoreTest(unittest.TestCase):
             file.write('{"version": 999, "tasks": {"a": {"next_run": 1}}}')
         self.assertIsNone(scheduler.TaskScheduleStore(self.path).next_run("a"))
 
+    def test_merged_tasks_keep_history_without_rescheduling(self):
+        names = ("免费抽抽乐", "领取常客圣石")
+        records = {name: {"next_run": 333.0, "ok": True} for name in names}
+        with open(self.path, "w", encoding="utf-8") as file:
+            json.dump({"version": scheduler.STORE_VERSION, "tasks": records}, file)
+        store = scheduler.TaskScheduleStore(self.path)
+        for name in names:
+            self.assertIsNone(scheduler.policy_for(name))
+            self.assertIsNone(store.delay_after_run(name, ok=True, now=100))
+            self.assertEqual(333.0, store.next_run(name))
+        store.delay_after_run("快速狩猎", ok=True, now=100)
+        with open(self.path, encoding="utf-8") as file:
+            saved = json.load(file)["tasks"]
+        for name in names:
+            self.assertEqual(records[name], saved[name])
+
     def test_policy_registry_covers_batch_children(self):
         for name in (
             "公会、小屋、酒馆",
             "快速狩猎",
-            "免费抽抽乐",
             "广场女神像",
             "镜中之战",
             "每日跑商",
             "活动每日战斗",
             "救赎之塔",
-            "领取常客圣石",
             "每日精炼一次",
             "低星装备强化分解",
             "领取任务奖励",
