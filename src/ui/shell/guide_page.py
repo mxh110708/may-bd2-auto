@@ -388,13 +388,6 @@ class GuidePage(Page):
             row.addWidget(Text(line, "guide", wrap=True), 1)
             column.addLayout(row)
 
-    def _numbered(self, column, lines) -> None:
-        for number, line in enumerate(lines, 1):
-            row = hbox(None, (0, 0, 0, 0), 10)
-            row.addWidget(StepNumber(number), 0, Qt.AlignTop)
-            row.addWidget(Text(line, "guide", wrap=True), 1)
-            column.addLayout(row)
-
     def _go(self, key: str) -> None:
         if self._navigate is not None:
             self._navigate(key)

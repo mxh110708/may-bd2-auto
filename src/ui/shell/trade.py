@@ -449,7 +449,6 @@ class TradePage(Page):
 
     def __init__(self):
         super().__init__("shellTrade", "跑商", "每日流程：采购 → 制作料理 → 出售")
-        self._hints: list[tuple[QWidget, IconLabel, str]] = []
         self.status = self.add_action(pill(""))
         self.place = self.add_action(PlaceSwitch())
         self.place.changed.connect(lambda value: self._set(TRADE_PLACE_KEY, value))
@@ -489,30 +488,6 @@ class TradePage(Page):
 
     def task(self):
         return data.task_by_name(TASK_NAME)
-
-    def _hint_label(self, text: str, key: str) -> QWidget:
-        """A setting's name with an ⓘ that shows only once its hint is known."""
-        box = QWidget()
-        row = hbox(box, (0, 0, 0, 0), 4)
-        row.addWidget(Text(text, "sub"))
-        info = IconLabel("info", 13, "ink3")
-        info.hide()
-        row.addWidget(info)
-        self._hints.append((box, info, key))
-        self._fill_hints()
-        return box
-
-    def _fill_hints(self) -> None:
-        # The task can still be loading when the page is built: fill on refresh.
-        task = self.task()
-        if task is None:
-            return
-        descriptions = getattr(task, "config_description", None) or {}
-        for box, info, key in self._hints:
-            if box.toolTip():
-                continue
-            hint = str(descriptions.get(key) or "").strip()
-            info.setVisible(attach_hint(box, t(hint)) if hint else False)
 
     # ---------------------------------------------------------------- steps
 
@@ -1149,7 +1124,6 @@ class TradePage(Page):
     # ---------------------------------------------------------------- refresh
 
     def refresh(self) -> None:
-        self._fill_hints()
         task = self.task()
         if task is None:
             self.start_button.setEnabled(False)
