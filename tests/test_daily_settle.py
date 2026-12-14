@@ -830,8 +830,22 @@ class SettleRowTest(unittest.TestCase):
             [entry(), entry(), entry()],
         )
 
-    def test_one_key_run_all_is_never_pressed(self):
-        # 一键进行 costs a paid currency: nothing here may press its spot.
+    def test_challenge_shortcuts_do_not_match_settlement_or_claim_actions(self):
+        from src.tasks.QuickHuntTask import QuickHuntTask
+
+        task = object.__new__(QuickHuntTask)
+        task._status_set = mock.Mock()
+        task._settle_quick_hunt_on_page = mock.Mock()
+        task._leave_to_home = mock.Mock()
+        task._open_page_from_home = lambda label, entry, titles: task._title_matches(
+            "挑战玩法", titles
+        )
+        self.assertTrue(task._title_matches("每日结算", daily_settle.TITLE_KEYWORDS))
+        self.assertFalse(task.run_settle_quick_hunt())
+        task._settle_quick_hunt_on_page.assert_not_called()
+        task._leave_to_home.assert_not_called()
+        for action in ("立刻前往", "立即前往", "一键进行"):
+            self.assertFalse(any(word in action for word in daily_settle.BUTTON_WORDS))
         self.assertNotIn("进行", "".join(daily_settle.BUTTON_WORDS))
 
 
