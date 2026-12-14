@@ -4,6 +4,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+from scripts import check_commit_attribution as checker
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKER = ROOT / "scripts" / "check_commit_attribution.py"
@@ -52,14 +55,12 @@ class CommitAttributionTest(unittest.TestCase):
 
     def test_rejects_claude_coauthor_trailer(self):
         result = self.run_checker(
-            "fix(ui): example\n\n"
-            "Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>\n"
+            "fix(ui): example\n\nCo-Authored-By: Claude Fable 5 <noreply@anthropic.com>\n"
         )
 
         self.assertEqual(1, result.returncode)
         self.assertIn("Prohibited commit attribution found", result.stderr)
         self.assertIn("Co-Authored-By: Claude Fable 5", result.stderr)
-
 
     def test_rejects_claude_identity_on_the_new_commit(self):
         result = self.run_checker("fix: example\n", identity="Claude <noreply@anthropic.com>")
@@ -67,69 +68,65 @@ class CommitAttributionTest(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("Author: Claude", result.stderr)
 
-    def test_old_dev_history_is_left_alone(self):
-        # dev already holds commits with old trailers and is never rewritten;
-        # if they still counted, every run would be red and hide new ones.
-        start = self._checked_after()
-        if self._git("rev-parse", "--is-shallow-repository") == "false":
-            old = self._git("log", "--format=%B", start)
-            self.assertRegex(old, r"(?im)^co-authored-by:.*claude")
-
-        result = self.run_history_check(start)
-
+    def test_repository_history(self):
+        # A fork may lack the original dev commit even in a full clone.
+        # Keep the real boundary when available. Otherwise check our HEAD.
+        start = checker.CHECKED_AFTER
+        if checker._known_commit(start):
+            if checker._git("rev-parse", "--is-shallow-repository").strip() == "false":
+                old = checker._git("log", "--format=%B", start)
+                self.assertRegex(old, r"(?im)^co-authored-by:.*claude")
+            revision = start
+        else:
+            revision = "HEAD^!"
+        result = self.run_history_check(revision)
         self.assertEqual(0, result.returncode, result.stderr)
 
-    def test_new_history_is_still_checked(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            env = {
-                **os.environ,
-                "GIT_AUTHOR_NAME": "Player",
-                "GIT_AUTHOR_EMAIL": "player@example.com",
-                "GIT_COMMITTER_NAME": "Player",
-                "GIT_COMMITTER_EMAIL": "player@example.com",
-            }
-            for args in (
-                ["init", "-q"],
-                [
-                    "commit",
-                    "-q",
-                    "--allow-empty",
-                    "-m",
-                    "fix: x\n\nCo-Authored-By: Claude Fable 5 <noreply@anthropic.com>",
-                ],
-            ):
-                subprocess.run(["git", *args], cwd=temp_dir, env=env, check=True)
-            result = subprocess.run(
-                [sys.executable, str(CHECKER), "--revision", "HEAD"],
-                cwd=temp_dir,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=False,
-            )
-
-        self.assertEqual(1, result.returncode)
-        self.assertIn("Co-Authored-By: Claude Fable 5", result.stderr)
-
-    def _git(self, *args: str) -> str:
-        return subprocess.run(
-            ["git", *args],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=True,
-        ).stdout.strip()
-
-    def _checked_after(self) -> str:
-        checker = CHECKER.read_text(encoding="utf-8")
-        start = checker.split('CHECKED_AFTER = "', 1)[1].split('"', 1)[0]
-        known = subprocess.run(
-            ["git", "cat-file", "-e", f"{start}^{{commit}}"], cwd=ROOT, capture_output=True
+    def _history(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # Never inherit a hook's worktree, index, signing or hook configuration.
+        self.enterContext(mock.patch.dict(os.environ))
+        for key in list(os.environ):
+            if key.startswith("GIT_"):
+                del os.environ[key]
+        os.environ.update(
+            GIT_CONFIG_GLOBAL=os.devnull,
+            GIT_CONFIG_NOSYSTEM="1",
+            GIT_AUTHOR_NAME="Player",
+            GIT_AUTHOR_EMAIL="player@example.com",
+            GIT_COMMITTER_NAME="Player",
+            GIT_COMMITTER_EMAIL="player@example.com",
         )
-        if known.returncode != 0:
-            self.skipTest("shallow clone without the commit the check starts after")
-        return start
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        os.environ.update(GIT_DIR=str(root / ".git"), GIT_WORK_TREE=str(root))
+
+        def commit(message):
+            checker._git("commit", "-q", "--allow-empty", "-m", message)
+            return checker._git("rev-parse", "HEAD").strip()
+
+        return commit
+
+    def test_old_dev_history_is_left_alone(self):
+        commit = self._history()
+        trailer = "Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
+        old = commit(f"old\n\n{trailer}")
+        start = commit(f"boundary\n\n{trailer}")
+        clean = commit("regular commit")
+        with mock.patch.object(checker, "CHECKED_AFTER", start):
+            self.assertEqual([], checker._check_history(clean))
+            new = commit(f"new\n\n{trailer}")
+            self.assertEqual([f"{new}: {trailer}"], checker._check_history("HEAD"))
+            self.assertEqual([], checker._check_history(old))
+
+    def test_missing_boundary_checks_the_entire_requested_history(self):
+        commit = self._history()
+        trailer = "Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
+        old = commit(f"old\n\n{trailer}")
+        commit("regular commit")
+        result = self.run_history_check("HEAD")
+        self.assertEqual(1, result.returncode, result.stderr)
+        self.assertIn(f"{old}: {trailer}", result.stderr)
+        self.assertEqual([], checker._check_history(f"{old}..HEAD"))
 
 
 if __name__ == "__main__":
