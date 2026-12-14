@@ -188,6 +188,10 @@ class MissionRewardTask(daily_settle.DailySettleMixin, _ClaimTaskBase):
         results = self._settle_rows(
             self._settle_rows_to_press(), one_click_first="任务奖励" if again else ""
         )
+        # A cancelled or unconfirmed 一键进行 deliberately skips every row.
+        # Treating the absent mission row as a missing page would start a second claim.
+        if results.get(daily_settle.ONE_CLICK_KEY) == daily_settle.ROW_FAILED:
+            return self._claim_fail("每日结算一键进行")
         row = results.get(daily_settle.MISSION_REWARDS.label)
         if row in (daily_settle.ROW_CLAIMED, daily_settle.ROW_DONE):
             self.info_set("任务奖励结果", daily_settle.results_text(results))

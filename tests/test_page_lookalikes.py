@@ -116,8 +116,6 @@ CHECKS = {
         lambda nav, frame: known_popups.server_error(nav.task.ocr(frame=frame)) is not None,
         {"server_error"},
     ),
-    # 白嫖抽抽乐 presses back once more, then Esc, then the arrow, only while
-    # the draw result reads (player 2026-11-02: one back press did nothing).
     # Recovery never presses its top-left back there: the field's 「Ch.<n>」
     # opens 选择频道 (player v0.2.29 2026-11-03, square buttons hidden).
     "频道按钮": (
@@ -284,9 +282,26 @@ def _channel_dialog(nav, frame):
 
 
 def _gacha_result(nav, frame):
-    from src.tasks.FreeGachaTask import gacha_result_page
+    """Identify the archived draw fixture without loading an obsolete action task."""
+    from src.utils.ocr_count import count_values
+    from src.utils.ocr_utils import keyword_match_count
 
-    return gacha_result_page(" ".join(box.name for box in nav.task.ocr(frame=frame)))
+    text = " ".join(box.name for box in nav.task.ocr(frame=frame))
+    # A dimmed home shop under a pass level (20/24) is not a currency counter.
+    if not count_values(text) or not keyword_match_count(
+        text.replace("付费商店", " "), ("付费", "免费")
+    ):
+        return False
+    pool = (
+        "服装抽抽乐", "装备抽抽乐", "服装", "装备", "查看概率", "抽抽乐记录",
+        "本抽抽乐的Pickup对象及日程可能会在后续有所变动",
+        "角色和装备在未来可能会通过其他方式重新贩售或发放",
+    )
+    ticket = ("抽抽乐券", "可免费抽1次的抽抽乐券", "查看获取途径")
+    return (
+        keyword_match_count(text, pool, fuzzy_ratio=0.9) < 3
+        and keyword_match_count(text, ticket, fuzzy_ratio=0.9) < 2
+    )
 
 
 def _trader(nav):
@@ -387,6 +402,18 @@ class PageLookalikeTest(unittest.TestCase):
                 with self.subTest(check=name, picture=path):
                     said = bool(check(self.navigator, self.frame(path)))
                     self.assertEqual(page in pages, said, f"「{name}」 on a {page} picture")
+
+    def test_old_draw_result_is_not_a_daily_settlement_reward(self):
+        from src.tasks.RewardClaimTasks import MissionRewardTask
+
+        task = object.__new__(MissionRewardTask)
+        task._reference_boxes = lambda frame, *_: self.navigator.task.ocr(frame=frame)
+        samples = [path for path, page in self.pages.items() if page == "gacha_result"]
+        self.assertTrue(samples)
+        for path in samples:
+            task.capture_frame = lambda path=path: self.frame(path)
+            reward, _, _ = task._settle_reward_seen()
+            self.assertFalse(reward, path)
 
     def test_trade_screen_names_each_page(self):
         for path, page in self.pages.items():

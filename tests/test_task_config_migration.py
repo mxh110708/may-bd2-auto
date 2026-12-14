@@ -22,12 +22,6 @@ from src.tasks.BaseBD2Task import (
     RECOGNITION_SETTLE_SECONDS,
 )
 from src.tasks.DailyBatchTask import DailyBatchTask
-from src.tasks.FreeGachaTask import (
-    LEGACY_RESULT_SKIP_BURST_SECONDS,
-    RESULT_SKIP_BURST_KEY,
-    RESULT_SKIP_BURST_SECONDS,
-    FreeGachaTask,
-)
 from src.tasks.map_trade import sale_days
 from src.tasks.MapTradeTask import MapTradeTask
 from src.tasks.PVPTask import PVPTask
@@ -110,8 +104,6 @@ class _ConfigAssertMixin:
         def check(actual):
             if isinstance(expected, bool):
                 self._assert_strict_bool(actual, expected)
-            elif expected is None:
-                self._assert_finite_non_negative_float(actual)
             else:
                 self._assert_finite_float_equal(actual, expected)
 
@@ -154,13 +146,6 @@ class _ConfigAssertMixin:
         )
         self.assertTrue(math.isfinite(actual), f"expected finite float, got {actual!r}")
         self.assertEqual(expected, actual)
-
-    def _assert_finite_non_negative_float(self, actual) -> None:
-        self.assertIs(
-            type(actual), float, f"expected float, got {type(actual).__name__}: {actual!r}"
-        )
-        self.assertTrue(math.isfinite(actual), f"expected finite float, got {actual!r}")
-        self.assertGreaterEqual(actual, 0.0)
 
     def _assert_strict_bool(self, actual, expected: bool) -> None:
         self.assertIs(type(actual), bool, f"expected bool, got {type(actual).__name__}: {actual!r}")
@@ -331,33 +316,13 @@ class DailyBatchWeeklyInheritanceTest(_ConfigAssertMixin, unittest.TestCase):
             self.assertFalse(task.config.clone_reload_failed)
 
 
-class FreeGachaBurstMigrationTest(_ConfigAssertMixin, unittest.TestCase):
-    """Group 3: FreeGachaTask RESULT_SKIP_BURST_KEY migration and reload only."""
+class SettlementSettingsTest(_ConfigAssertMixin, unittest.TestCase):
+    def test_weekly_and_recheck_switches_preserve_explicit_choices(self):
+        from src.tasks.RewardClaimTasks import SETTLE_AGAIN_KEY, MissionRewardTask
 
-    def _check_burst_case(self, case_name, raw_value, expected):
-        self._check_migration(
-            FreeGachaTask,
-            case_name,
-            {RESULT_SKIP_BURST_KEY: raw_value},
-            RESULT_SKIP_BURST_KEY,
-            expected,
-            6.0,
-        )
-
-    def test_current_4_0_and_custom_5_0_preserved(self):
-        self._check_burst_case("current_4_0", RESULT_SKIP_BURST_SECONDS, 4.0)
-        self._check_burst_case("custom_5_0", 5.0, 5.0)
-
-    def test_legacy_3_0_upgrades_to_4_0(self):
-        self._check_burst_case(
-            "legacy_3_0", LEGACY_RESULT_SKIP_BURST_SECONDS, RESULT_SKIP_BURST_SECONDS
-        )
-
-    def test_numeric_variants_and_pos_inf_handling(self):
-        self._check_burst_case("int_2", 2, 2.0)
-        self._check_burst_case("str_2_0", "2.0", 2.0)
-        self._check_burst_case("int_0", 0, 0.0)
-        self._check_burst_case("pos_inf", float("inf"), None)
+        for key in (SETTLE_AGAIN_KEY, "领取每周任务"):
+            for value in (False, True):
+                self._check_migration(MissionRewardTask, key, {key: value}, key, value, not value)
 
 
 class SingleCommitAndRecoveryTest(_ConfigAssertMixin, unittest.TestCase):
@@ -383,12 +348,12 @@ class SingleCommitAndRecoveryTest(_ConfigAssertMixin, unittest.TestCase):
             "bool",
         ),
         (
-            "free_gacha_old_3_0",
-            FreeGachaTask,
-            {RESULT_SKIP_BURST_KEY: LEGACY_RESULT_SKIP_BURST_SECONDS},
+            "trade_old_wait",
+            MapTradeTask,
+            {OLD_RECOGNITION_SETTLE_KEY: 0.7},
             {},
-            RESULT_SKIP_BURST_KEY,
-            RESULT_SKIP_BURST_SECONDS,
+            RECOGNITION_SETTLE_KEY,
+            0.7,
             "float",
         ),
     )

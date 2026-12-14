@@ -481,7 +481,6 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
 
     def test_display_names_and_about_page_cleanup(self):
         from src.tasks.DailyBatchTask import DAILY_BATCH_CHILDREN
-        from src.tasks.FreeGachaTask import FreeGachaTask
         from src.tasks.JunkGearTask import LABEL as JUNK_GEAR_LABEL
         from src.tasks.scheduler import TASK_POLICIES
         from src.ui.shell import about_page, data
@@ -497,7 +496,6 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         self.assertNotIn("领取常客圣石", TASK_POLICIES)
         self.assertNotIn("白嫖抽抽乐", TASK_POLICIES)
         self.assertNotIn("烂装强化分解", TASK_POLICIES)
-        self.assertEqual("免费抽抽乐", FreeGachaTask.__init__.__code__.co_consts[1])
 
         page = about_page.AboutPage(SimpleNamespace(about_tab=None))
         self.assertEqual(0, page.interval)

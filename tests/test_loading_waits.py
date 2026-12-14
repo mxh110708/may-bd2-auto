@@ -12,10 +12,10 @@ from unittest import mock
 import numpy as np
 
 from src.tasks.DailyTask import DailyTask
-from src.tasks.FreeGachaTask import FreeGachaTask
 from src.tasks.map_trade.models import ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.tasks.PVPTask import PVPTask
+from src.tasks.RewardClaimTasks import MissionRewardTask
 from src.utils.frozen_screen import FrozenScreen, FrozenWatch
 from src.utils.wait_limits import LOADING_MAX_SECONDS, STUCK_SECONDS, load_wait
 
@@ -182,18 +182,20 @@ class PvpHomeReturnTest(unittest.TestCase):
         self.assertLess(clock.t, 6.0)
 
 
-class GachaPageTest(unittest.TestCase):
-    def test_gacha_page_after_20_s_of_loading(self):
+class SettlePageTest(unittest.TestCase):
+    def test_settlement_page_after_20_s_of_loading(self):
         clock = Clock()
-        task = object.__new__(FreeGachaTask)
-        task.config = {"抽卡页面等待秒数": 10.0, "抽卡页面关键词最低命中数": 1}
+        task = object.__new__(MissionRewardTask)
+        task.config = {"页面等待秒数": 10.0}
         task.capture_frame = screens(clock, 20.0, TARGET)
         task.sleep = clock.sleep
         task.info_set = lambda *_a, **_k: None
         task.log_info = lambda *_a, **_k: None
-        task._ocr_text = lambda frame, name: "服装 抽抽乐" if frame is TARGET else ""
-        with mock.patch("src.tasks.FreeGachaTask.monotonic", clock):
-            self.assertTrue(FreeGachaTask._wait_for_gacha_page(task, "进入抽卡页"))
+        task._page_title_text = lambda frame, name: "每日结算" if frame is TARGET else ""
+        task._match = lambda frame, spec: SimpleNamespace(score=0.0)
+        task._passes = lambda *_: False
+        with mock.patch("src.tasks.claim_page.monotonic", clock):
+            self.assertTrue(task._wait_for_title("每日结算", ("每日结算",)))
         self.assertGreaterEqual(clock.t, 20.0)
 
 

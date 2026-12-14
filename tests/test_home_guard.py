@@ -82,15 +82,15 @@ class HomeGuardTest(unittest.TestCase):
 
     def test_daily_tasks_opt_in(self):
         from src.tasks.DailyTask import DailyTask
-        from src.tasks.FreeGachaTask import FreeGachaTask
         from src.tasks.GearTasks import DailyRefineTask
         from src.tasks.JunkGearTask import JunkGearTask
         from src.tasks.MapTradeTask import MapTradeTask
         from src.tasks.PVPTask import PVPTask
         from src.tasks.QuickHuntTask import QuickHuntTask
+        from src.tasks.RewardClaimTasks import MissionRewardTask
         from src.tasks.SquareGoddessTask import SquareGoddessTask
 
-        for cls in (DailyTask, FreeGachaTask, DailyRefineTask, JunkGearTask, MapTradeTask,
+        for cls in (DailyTask, MissionRewardTask, DailyRefineTask, JunkGearTask, MapTradeTask,
                     PVPTask, QuickHuntTask, SquareGoddessTask):
             with self.subTest(cls=cls.__name__):
                 self.assertTrue(cls.recover_home_on_failure)
