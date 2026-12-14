@@ -1,16 +1,8 @@
-"""Enhance freshly acquired junk gear to +7 with auto-dismantle (低星装备处理).
+"""Select eligible R/SR gear for enhancement and auto-dismantling.
 
-Flow calibrated on the 简体 client, 2026-09-26, from the user's demonstration:
-bag → equipment → sort by acquisition time (newest first) → open each new
-item's detail to classify it → 一键强化 selection mode → select the junk
-cells → ✓ → 强化设置: target 7, 自动分解 ON → 强化 → result → restore the
-user's original sort.
-
-Only items carrying the yellow "!" new-item badge are considered (the game
-shows it on gear acquired since the bag was last opened); with the bag sorted
-newest first they sit at the top, and the scan stops at the first unmarked
-cell.  If the bag was already opened by hand that day nothing is processed.
-Classification rules live in src/utils/junk_gear.py.
+Check grid labels and protection markers before selection. By default SR
+requires two consistent detail reads. Keep the player's filter and sorting
+when returning from the bag.
 """
 
 from __future__ import annotations
@@ -60,11 +52,11 @@ from src.utils.colour_check import (
 )
 from src.utils.image_utils import template_match_response
 from src.utils.junk_gear import (
+    FILTER_GRADES,
     POPUP_CLOSE_REFERENCE_Y,
     GearItem,
     agreed_rarity,
     badge_shown,
-    classify,
     classify_low_grade,
     grid_label_colour_certain,
     grid_label_rarity,
@@ -159,8 +151,6 @@ GRID_LOCK_TEMPLATE = (
 )
 GRID_LOCK_MIN_SCORE = 0.7
 MAX_ITEMS_PER_RUN = 10
-# The bag filter shows one grade at a time (single-select 级别 row).
-FILTER_GRADES = ("R", "SR")
 # Opened before dismantling: SR comes as 5★ exclusives (翼角头盔 SR of
 # 格兰希特 in Leo's bag); R is not opened (Leo 2026-10-11 「r不点开 5星sr不拆」).
 OPENED_GRADES = ("SR",)
@@ -1089,17 +1079,6 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         )
         return " ".join(str(b.name) for b in line)
 
-    def _classify_detail(self, item: GearItem, stars: dict[str, int]) -> tuple[bool, str]:
-        return classify(
-            item,
-            stars,
-            dismantle_r_sr=True,
-            # UR is no longer dismantled (Leo 2026-10-11 「只拆 R/SR」); this
-            # verdict only serves tools/dev/junk_observe.py.
-            dismantle_low_star_ur=False,
-            exclusive_owners=_exclusive_owners(),
-        )
-
     def _detail_open(self) -> bool:
         boxes = self._reference_boxes(self.capture_frame(), DETAIL_WIDE_ROI, "详情是否打开")
         return DETAIL_OPEN_KEYWORD in normalize_ocr_text(self._boxes_text(boxes))
@@ -1252,8 +1231,8 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
                 continue
             self._grid_colour = None
             rarity = self._grid_rarity(frame, (row, column)) if frame is not None else None
-            wanted = grade or (rarity if rarity in FILTER_GRADES else None)
-            if wanted is None or rarity != wanted:
+            wanted = rarity if grade is None else grade
+            if wanted not in FILTER_GRADES or rarity != wanted:
                 shown = rarity or (
                     "UR" if getattr(self, "_grid_colour", None) == "UR" else None
                 )

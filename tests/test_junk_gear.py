@@ -8,7 +8,7 @@ import numpy as np
 from src.utils.junk_gear import (
     GearItem,
     agreed_rarity,
-    classify,
+    classify_low_grade,
     colour_rarity,
     leading_new_cells,
     load_exclusive_stars,
@@ -56,28 +56,28 @@ class JunkRulesTest(unittest.TestCase):
         return GearItem(name, rarity, flags.get("equipped", False),
                         flags.get("locked", False), flags.get("enhanced", False))
 
-    def test_live_items_from_2026_09_26(self):
-        self.assertTrue(classify(self.item("掠夺之手", "R"), self.STARS)[0])
-        self.assertTrue(classify(self.item("飞翅骷髅", "R"), self.STARS)[0])
-        self.assertTrue(classify(self.item("卢戈制衬衫", "UR"), self.STARS)[0])
-        self.assertFalse(classify(self.item("噬血者", "UR"), self.STARS)[0])
+    def test_low_grade_rules_require_the_matching_grade(self):
+        item = self.item("飞翅骷髅", "R")
+        self.assertTrue(classify_low_grade(item, "R", self.STARS, {})[0])
+        self.assertFalse(classify_low_grade(item, "SR", self.STARS, {})[0])
 
     def test_uncertain_items_are_kept(self):
-        self.assertFalse(classify(self.item("未知装备", "UR"), self.STARS)[0])
-        self.assertFalse(classify(self.item("掠夺之手", None), self.STARS)[0])
-        self.assertFalse(classify(self.item("某装备", "N"), self.STARS)[0])
+        for rarity in ("UR", None, "N"):
+            item = self.item("未知装备", rarity)
+            self.assertFalse(classify_low_grade(item, "R", self.STARS, {})[0])
 
     def test_equipped_locked_or_enhanced_are_never_junk(self):
         for flag in ("equipped", "locked", "enhanced"):
-            self.assertFalse(classify(self.item("掠夺之手", "R", **{flag: True}), self.STARS)[0])
+            item = self.item("飞翅骷髅", "R", **{flag: True})
+            self.assertFalse(classify_low_grade(item, "R", self.STARS, {})[0])
 
-    def test_toggles(self):
-        self.assertFalse(
-            classify(self.item("掠夺之手", "SR"), self.STARS, dismantle_r_sr=False)[0]
-        )
-        self.assertFalse(
-            classify(self.item("卢戈制衬衫", "UR"), self.STARS, dismantle_low_star_ur=False)[0]
-        )
+    def test_ur_cannot_be_enabled_by_the_sr_option(self):
+        item = GearItem("卢戈制衬衫", "UR", False, False, False, owner_line="角色")
+        owners = {item.name: frozenset({"角色"})}
+        for enabled in (True, False):
+            self.assertFalse(
+                classify_low_grade(item, "UR", self.STARS, owners, five_star_sr=enabled)[0]
+            )
 
 
 class RarityReadingTest(unittest.TestCase):
@@ -605,6 +605,20 @@ class GridShortcutTest(unittest.TestCase):
             with mock.patch("src.tasks.JunkGearTask.grid_cell_locked", return_value=False):
                 self.assertEqual([], task._classify_cells([(0, 0)], {}, _blank(), grade="SR"))
             self.assertEqual([], task.clicks)
+
+    def test_unexpected_filter_cannot_authorize_ur_or_unknown_grades(self):
+        from unittest import mock
+
+        from src.tasks.JunkGearTask import FIVE_STAR_SR_KEY
+
+        for grade in ("UR", "N", "future"):
+            with self.subTest(grade=grade):
+                task = self._task()
+                task.config = {FIVE_STAR_SR_KEY: True}
+                _grid_passes(task, rarity=grade)
+                with mock.patch("src.tasks.JunkGearTask.grid_cell_locked", return_value=False):
+                    self.assertEqual([], task._classify_cells([(0, 0)], {}, _blank(), grade=grade))
+                self.assertEqual([], task.clicks)
 
     def test_a_grid_sr_is_opened_before_it_counts(self):
         # SR comes as 5★ exclusives too (翼角头盔 SR, Leo's bag 2026-10-11).

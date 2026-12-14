@@ -1,13 +1,7 @@
-"""Classify freshly pulled equipment as junk (enhance to +7 and dismantle).
+"""Read equipment and verify R/SR details for low-grade dismantling.
 
-User rule (2026-09-26): keep only UR exclusive gear of 5★ characters; every
-R and SR item, and UR exclusive gear of 3★/4★ characters, is junk.  Owner
-stars come from assets/gear/exclusive_gear.json (built from the community
-database browndust2-db.souseha.com: exclusive item -> character -> star).
-
-Only gear carrying the new-item badge is considered.  Anything uncertain is
-kept: rarity OCR and label colour must agree, a UR not found in the table is
-kept, and equipped, locked or enhanced items are never touched.
+The task checks the grid first. Neither the bag filter nor the optional
+five-star SR setting authorizes any grade outside FILTER_GRADES.
 """
 
 from __future__ import annotations
@@ -20,6 +14,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+FILTER_GRADES = ("R", "SR")
 EXCLUSIVE_TABLE = Path(__file__).resolve().parents[2] / "assets" / "gear" / "exclusive_gear.json"
 
 # OCR sometimes reads the gradient "U" of UR as J/I/L (seen live: "JR").
@@ -220,50 +215,6 @@ def agreed_rarity(token: str, label_bgr: np.ndarray) -> str | None:
     return by_text if by_text is not None and by_text == by_colour else None
 
 
-def classify(
-    item: GearItem,
-    exclusive_stars: dict[str, int],
-    *,
-    dismantle_r_sr: bool = True,
-    dismantle_low_star_ur: bool = True,
-    exclusive_owners: dict[str, frozenset[str]] | None = None,
-) -> tuple[bool, str]:
-    """Return (is_junk, reason).
-
-    With ``exclusive_owners``, a 3★/4★ UR exclusive is junk only when the
-    popup's owner line also names its 3★/4★ owner: a 5★ exclusive shows a
-    5★ name there, and an unread line keeps the item (Leo 2026-10-11
-    「点开装备是五星 一定不要拆」「宁愿不拆也不要误拆」).
-    """
-    if item.equipped:
-        return False, "穿戴中"
-    if item.locked:
-        return False, "已上锁"
-    if item.enhanced:
-        return False, "已强化"
-    if item.rarity is None:
-        return False, "品质无法确认"
-    if item.rarity in {"R", "SR"}:
-        return (True, f"{item.rarity}") if dismantle_r_sr else (False, "未开启分解R/SR")
-    if item.rarity == "UR":
-        star = exclusive_stars.get(normalize_name(item.name))
-        if star is None:
-            return False, "UR 不在专用装备表中"
-        if star >= 5:
-            return False, "5★角色UR专用"
-        if not dismantle_low_star_ur:
-            return False, "未开启分解3★/4★专用UR"
-        if exclusive_owners is not None:
-            names = exclusive_owners.get(normalize_name(item.name), frozenset())
-            line = normalize_name(item.owner_line or "")
-            if not line:
-                return False, "详情未识别到专用角色"
-            if not any(name in line for name in names):
-                return False, f"详情的专用角色不是{star}★角色"
-        return True, f"{star}★角色UR专用"
-    return False, f"{item.rarity} 不在规则内"
-
-
 EXCLUSIVE_TEXT = ("专用",)
 
 
@@ -291,6 +242,8 @@ def classify_low_grade(
         return False, "已上锁"
     if item.enhanced:
         return False, "已强化"
+    if grade not in FILTER_GRADES:
+        return False, "仅分解 R 和 SR 装备"
     if item.rarity != grade:
         return False, f"详情稀有度{item.rarity or '?'}不是{grade}"
     name = normalize_name(item.name)
