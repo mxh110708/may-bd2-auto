@@ -35,6 +35,9 @@ _TICKS = mock.patch.object(
 
 
 def setUpModule():
+    # Simulating a clone for shutdown checks must not resize a live game window.
+    unittest.enterModuleContext(mock.patch("src.tasks.DailyBatchTask.game_size.fixed_for_run"))
+    unittest.enterModuleContext(mock.patch("src.tasks.setup_check.look", return_value=""))
     # Batches save a run report; keep it out of the real configs folder.
     global _report_dir
     _report_dir = tempfile.TemporaryDirectory()
