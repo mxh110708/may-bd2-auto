@@ -23,8 +23,8 @@ from src.tasks import (
 from src.tasks.BaseBD2Task import BaseBD2Task, PlayerSteppedIn
 from src.tasks.DailyBatchTask import (
     DAILY_BATCH_CHILDREN,
-    GACHA_CHILD_KEY,
     GUILD_CHILD_KEY,
+    QUICK_HUNT_KEY,
     RUN_MODE_ALL,
     DailyBatchTask,
 )
@@ -502,10 +502,10 @@ class GuildSettleContractsTest(unittest.TestCase):
 
     def test_guild_and_settle_card_independence_and_counterexamples(self):
         self._isolate_runtime()
-        subset = self._production_children(GACHA_CHILD_KEY, GUILD_CHILD_KEY, MISSION_CHILD_KEY)
+        subset = self._production_children(QUICK_HUNT_KEY, GUILD_CHILD_KEY, MISSION_CHILD_KEY)
         self.assertEqual(
             tuple(c.config_key for c in subset),
-            (GACHA_CHILD_KEY, GUILD_CHILD_KEY, MISSION_CHILD_KEY),
+            (QUICK_HUNT_KEY, GUILD_CHILD_KEY, MISSION_CHILD_KEY),
         )
 
         def run_subset(batch_ticks: dict, *, slot_tasks: list[str] | None = None) -> list[str]:
@@ -519,7 +519,7 @@ class GuildSettleContractsTest(unittest.TestCase):
                 )
             )
             children = {
-                QuickHuntTask: _RecordingChild(GACHA_CHILD_KEY, executed),
+                QuickHuntTask: _RecordingChild(QUICK_HUNT_KEY, executed),
                 DailyTask: guild_task,
                 MissionRewardTask: _RecordingChild(MISSION_CHILD_KEY, executed),
             }
@@ -533,7 +533,7 @@ class GuildSettleContractsTest(unittest.TestCase):
             self.assertEqual(
                 run_subset(
                     {
-                        GACHA_CHILD_KEY: False,
+                        QUICK_HUNT_KEY: False,
                         MISSION_CHILD_KEY: False,
                         GUILD_CHILD_KEY: True,
                     }
@@ -543,42 +543,42 @@ class GuildSettleContractsTest(unittest.TestCase):
 
         # Counterexample ruling out "all settlement disabled": ticking a single settle member
         # in a legacy slot runs BOTH settle members in production order and skips guild.
-        for slot_pick in (GACHA_CHILD_KEY, MISSION_CHILD_KEY):
+        for slot_pick in (QUICK_HUNT_KEY, MISSION_CHILD_KEY):
             with self.subTest(case="legacy_slot_single_settle_member", slot_pick=slot_pick):
                 self.assertEqual(
                     run_subset(
                         {
-                            GACHA_CHILD_KEY: False,
+                            QUICK_HUNT_KEY: False,
                             MISSION_CHILD_KEY: False,
                             GUILD_CHILD_KEY: True,
                         },
                         slot_tasks=[slot_pick],
                     ),
-                    [GACHA_CHILD_KEY, MISSION_CHILD_KEY],
+                    [QUICK_HUNT_KEY, MISSION_CHILD_KEY],
                 )
 
         with self.subTest(case="both_cards_enabled_run_in_production_order"):
             self.assertEqual(
                 run_subset(
                     {
-                        GACHA_CHILD_KEY: True,
+                        QUICK_HUNT_KEY: True,
                         MISSION_CHILD_KEY: True,
                         GUILD_CHILD_KEY: True,
                     }
                 ),
-                [GACHA_CHILD_KEY, GUILD_CHILD_KEY, MISSION_CHILD_KEY],
+                [QUICK_HUNT_KEY, GUILD_CHILD_KEY, MISSION_CHILD_KEY],
             )
 
         with self.subTest(case="single_settle_member_in_config_runs_both_settle_only"):
             self.assertEqual(
                 run_subset(
                     {
-                        GACHA_CHILD_KEY: False,
+                        QUICK_HUNT_KEY: False,
                         MISSION_CHILD_KEY: True,
                         GUILD_CHILD_KEY: False,
                     }
                 ),
-                [GACHA_CHILD_KEY, MISSION_CHILD_KEY],
+                [QUICK_HUNT_KEY, MISSION_CHILD_KEY],
             )
 
     def test_guild_stop_exceptions_propagate(self):

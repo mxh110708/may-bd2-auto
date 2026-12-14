@@ -20,7 +20,7 @@ from src.tasks.DoomBookTask import DoomBookTask
 from src.tasks.EventBattleTask import EventBattleTask
 from src.tasks.EventRewardTask import EventRewardTask
 from src.tasks.GearTasks import DailyRefineTask
-from src.tasks.JunkGearTask import AFTER_GACHA_KEY, JunkGearTask
+from src.tasks.JunkGearTask import AFTER_SETTLE_KEY, JunkGearTask
 from src.tasks.map_trade.phase_ledger import ONLY_INCOMPLETE_KEY
 from src.tasks.MapCollectionTask import MapCollectionTask
 from src.tasks.MapTradeTask import MapTradeTask
@@ -179,35 +179,17 @@ def item_limit_seconds(config_key: str) -> float:
     return 60.0 * ITEM_LIMIT_MINUTES_BY_KEY.get(config_key, ITEM_LIMIT_MINUTES)
 
 
-# The item whose 一键进行 does the free 抽抽乐 (Leo 12-03 「我用了新帐号测试了
-# 点一键进行 也会抽抽乐 所以抽抽乐也可以移除了」): 低星装备 after it looks at the
-# new 「!」 gear first.
-GACHA_CHILD_KEY = "快速狩猎"
+# 保留配置和旧时段使用的子任务名。游戏内的一键进行由快速狩猎触发。
+QUICK_HUNT_KEY = "快速狩猎"
 GUILD_CHILD_KEY = "公会、小屋、酒馆"
 
 # 偷窃 rides right behind 每周跑图 (ordered_children).
 STEAL_CHILD_KEY = "偷窃"
 
 DAILY_BATCH_CHILDREN = (
-    # Order (Leo 2026-12-03 「你没有抽抽乐 怎么强化分解低星装备」, then 「每日结算
-    # 先好了 而且你怎么又把低星装备分解排在抽抽乐前面」): the 每日结算 card first
-    # (快速狩猎's 一键进行 with the free 抽抽乐) and 公会签到, so the gear it
-    # gives is
-    # there for 低星装备 later; then the battles, 低星装备 on all that gear, 精炼 on
-    # what it gave, the other mission items, and 任务奖励 (the card's last
-    # item) after all of them so every mission of the run is claimed; then
-    # 通行证 (it needs the missions claimed), mail, 活动, and the map run.
-    # 快速狩猎's 一键进行 also does both 免费抽抽乐 rows, 收菜, 任务奖励 and
-    # 游戏内容奖励 in one press (the old 抽抽乐 item is gone); the 每日结算
-    # items after it press whatever row is still lit.
-    DailyBatchChild(GACHA_CHILD_KEY, QuickHuntTask),
-    # 2026-12-03 game update: 每日结算's 游戏内容奖励 hands out the 派遣 and
-    # 广场女神像 rewards, so the square walk is gone from the daily run (Leo
-    # 12-03 「所以以后不用等小精灵派遣 也不用去领女神像了」); 广场女神像
-    # stays as a task of its own.  一键进行 does 收菜, 内容奖励 and 常客 too
-    # (Leo 12-03 「里面的 公会酒馆 常客 已经可以都拿掉了」): 常客圣石 is no
-    # longer an item, and 公会、小屋、酒馆 is its own small card 公会签到,
-    # on by default, outside 每日结算 (「把工会签到拆出来一个小卡 预设打开」).
+    # 先做每日结算，后续分解可处理免费抽取和战斗获得的新装备。
+    # 领取任务奖励留在日常后段，补领本轮新完成的任务。公会签到单独控制。
+    DailyBatchChild(QUICK_HUNT_KEY, QuickHuntTask),
     DailyBatchChild(GUILD_CHILD_KEY, DailyTask),
     DailyBatchChild("自动PVP", PVPTask),
     DailyBatchChild("活动每日战斗", EventBattleTask),
@@ -257,7 +239,7 @@ MAP_CHILD_KEY = "每周跑图"
 # (Leo 「要看到完成才点开 不然都不用管」); nothing is waited for.
 PVP_FINISH_BEFORE_KEYS = ("领取任务奖励", "领取人气投票")
 # The 每日结算 card's items (src.ui.shell.data.SETTLE_PARTS): one switch.
-SETTLE_CHILD_KEYS = (GACHA_CHILD_KEY, "领取任务奖励")
+SETTLE_CHILD_KEYS = (QUICK_HUNT_KEY, "领取任务奖励")
 VOTE_CHILD_KEY = "领取人气投票"
 MAP_FIRST_KEY = "每周跑图最先跑"
 
@@ -736,7 +718,7 @@ class ChildBatchTask(BaseTask):
         # counts them done this week, as the unticked box already does
         # (Leo 2026-12-07: 偷窃 「跑图期间已完成本周全部偷窃」 left its card 本周未完成).
         self._week_done_already: dict[str, str] = {}
-        self._gacha_finished: set[str] = set()  # GACHA_CHILD_KEY once it finished
+        quick_hunt_finished = False
         self._title_screen_hit = False
         self._game_crashed = False
         # 闪退 is only told when the game ran at the start: a game that was not
@@ -862,10 +844,7 @@ class ChildBatchTask(BaseTask):
                 own = (getattr(self, "_slot_settings", None) or {}).get(child.config_key) or {}
                 overlay = {**own, ONLY_INCOMPLETE_KEY: only_incomplete}
                 if child.task_class is JunkGearTask:
-                    # 一键进行 (抽抽乐) finished earlier in this run (not
-                    # right before: the battles' gear comes in between, all
-                    # of it marked 「!」 as new too).
-                    overlay[AFTER_GACHA_KEY] = GACHA_CHILD_KEY in self._gacha_finished
+                    overlay[AFTER_SETTLE_KEY] = quick_hunt_finished
                 if child.task_class is MapCollectionTask:
                     overlay[with_map_run.DEFER_CATCH_UP_KEY] = self._steal_child_handles_catch_up()
                 if child.task_class is StealTask:
@@ -876,8 +855,8 @@ class ChildBatchTask(BaseTask):
                 task.done_already_note = ""
                 with suppress_task_completion_notifications(task):
                     child_ok = bool(task.run())
-                    if child_ok and child.config_key == GACHA_CHILD_KEY:
-                        self._gacha_finished.add(GACHA_CHILD_KEY)
+                    if child_ok and child.config_key == QUICK_HUNT_KEY:
+                        quick_hunt_finished = True
                     self._raise_if_stopped()
                     self._child_finished[child.config_key] = time.time()
                     already = child_ok and getattr(task, "done_already_note", "")

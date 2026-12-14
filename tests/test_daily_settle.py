@@ -240,7 +240,7 @@ class FakePage:
     def frame(self):
         image = np.zeros((1080, 1920, 3), np.uint8)
         for text, x, y, w, h in self.rows:
-            if text in daily_settle.BUTTON_WORDS:
+            if text in daily_settle.BUTTON_WORDS or text == "抽抽乐":
                 shown_y = y - self.offset
                 if 0 <= shown_y < 1080:
                     image[shown_y : shown_y + h, x : x + w] = 218 if y in self.lit else 50
@@ -316,6 +316,31 @@ class SettleRowTest(unittest.TestCase):
         self.assertEqual({"餐馆营业额": ROW_CLAIMED, "渔笼": ROW_CLAIMED}, results)
         self.assertEqual([635, 878], page.presses)
         task._leave_to_home.assert_called_once()
+
+    def test_simplified_settlement_does_not_press_draws_or_locked_rows(self):
+        # Simplified client, scrolled view. The two free draws belong to 一键进行.
+        page = FakePage([
+            ("任务奖励", 260, 166, 130, 30),
+            ("领取", 1740, 207, 50, 30),
+            ("格鲁菲餐厅", 260, 287, 160, 30),
+            ("完成", 1740, 327, 50, 30),
+            ("免费抽抽乐－服装", 260, 407, 210, 30),
+            ("抽抽乐", 1730, 445, 80, 30),
+            ("免费抽抽乐－装备", 260, 527, 210, 30),
+            ("抽抽乐", 1730, 565, 80, 30),
+            ("玩法奖励", 260, 647, 130, 30),
+            ("完成", 1740, 687, 50, 30),
+            ("渔笼收获情况", 260, 767, 170, 30),
+            ("钓鱼玩法中，将船只升级至2级后方可解锁。", 260, 810, 490, 30),
+            ("助手工作情况", 260, 887, 170, 30),
+            ("为助手分配工作后解锁。", 260, 927, 300, 30),
+        ], lit={207, 445, 565}, height=880)
+        _, results = self.run_rows(page, (MISSION_REWARDS, *SETTLE_AGAIN_ROWS))
+        self.assertEqual([207], page.presses)
+        self.assertEqual(ROW_CLAIMED, results[MISSION_REWARDS.label])
+        self.assertEqual(ROW_DONE, results[REGULARS.label])
+        self.assertEqual(ROW_DONE, results[CONTENT_REWARDS.label])
+        self.assertEqual(ROW_DONE, results[FISH_TRAP.label])
 
     def test_content_rewards_ignores_other_lit_rows(self):
         page = FakePage(PAGE_ROWS, lit={635, 1352})

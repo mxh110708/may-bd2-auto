@@ -60,6 +60,16 @@ class CardsTest(unittest.TestCase):
         self.assertNotIn("免费抽抽乐", data.SETTLE_PARTS)
         self.assertTrue(card.included)
 
+    def test_live_batch_settlement_matches_card_and_precedes_gear(self):
+        from src.tasks.DailyBatchTask import DAILY_BATCH_CHILDREN, SETTLE_CHILD_KEYS
+
+        keys = [child.config_key for child in DAILY_BATCH_CHILDREN]
+        self.assertEqual(("快速狩猎", "领取任务奖励"), SETTLE_CHILD_KEYS)
+        self.assertEqual(SETTLE_CHILD_KEYS, data.SETTLE_PARTS)
+        self.assertLess(keys.index("快速狩猎"), keys.index("低星装备强化分解"))
+        self.assertLess(keys.index("跑商"), keys.index("领取任务奖励"))
+        self.assertFalse({"免费抽抽乐", "领取常客圣石", "广场女神像"}.intersection(keys))
+
     def test_card_ticked_while_any_item_is(self):
         off = set(data.SETTLE_PARTS) - {"领取任务奖励"}
         card = data.cards_of(_children(off))[0]

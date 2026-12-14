@@ -2024,7 +2024,7 @@ class JunkAfterGachaFlagTest(unittest.TestCase):
     「!」 items first; otherwise it goes straight to the filter."""
 
     def _run(self, gacha_on=True, gacha_ok=True):
-        from src.tasks.JunkGearTask import AFTER_GACHA_KEY, JunkGearTask
+        from src.tasks.JunkGearTask import AFTER_SETTLE_KEY, JunkGearTask
         from src.tasks.PVPTask import PVPTask
         from src.tasks.QuickHuntTask import QuickHuntTask
 
@@ -2041,7 +2041,7 @@ class JunkAfterGachaFlagTest(unittest.TestCase):
                 pass
 
             def run(self):
-                seen.append((self.name, self.config.get(AFTER_GACHA_KEY)))
+                seen.append((self.name, self.config.get(AFTER_SETTLE_KEY)))
                 return self.result
 
         tasks = {

@@ -167,8 +167,8 @@ OPENED_GRADES = ("SR",)
 # Live 2026-09-26, bag grid vs 一键强化 selection mode: the same cell scored
 # 0.85-1.0, a different item 0.14-0.47.
 SELECTION_MATCH_MIN = 0.75
-# Set by 一键日常 when this runs right after a finished 免费抽抽乐.
-AFTER_GACHA_KEY = "_紧接抽抽乐"
+# 仅由本轮一键日常临时传入，不写入用户配置。
+AFTER_SETTLE_KEY = "_本轮快速狩猎已完成"
 # Leo 2026-10-11: the player chooses whether 5★ characters' SR exclusives go
 # too (the R/SR switch is gone: R and SR are always the junk grades).
 FIVE_STAR_SR_KEY = "分解5★角色的SR专用装备"
@@ -402,7 +402,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         super().__init__(*args, **kwargs)
         self.name = "低星装备强化分解"
         self.description = (
-            "一键日常里紧接免费抽抽乐时，先只处理带黄色!的新装备，不动背包筛选和排序；"
+            "本轮日常已完成快速狩猎时，优先处理带黄色叹号的新装备，不动背包筛选和排序；"
             "没有拆到时，背包先筛选出 R、再筛选出 SR（按获得时间排序），看最前面几件："
             "强化到 +7 并自动分解；"
             "SR 会点开核对，只拆 3★/4★ 角色专用的；设定里开启 5★ 后，SR 不点开直接拆；"
@@ -457,7 +457,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
                 self.log_warning(f"{LABEL}：上次中断的背包筛选未能恢复，本次不处理。")
                 return self._claim_fail("恢复上次的背包筛选")
             self._clear_saved_filter()
-        if self.config.get(AFTER_GACHA_KEY, False):
+        if self.config.get(AFTER_SETTLE_KEY, False):
             ok, failed_stage, dismantled = self._dismantle_new_marked(stars, colours_distorted)
             if not ok:
                 return self._claim_fail(failed_stage)
@@ -588,7 +588,7 @@ class JunkGearTask(BagFilterMixin, NGearCraftMixin, EnhanceDialogMixin, DailyRef
         return True, "", False
 
     def _dismantle_new_marked(self, stars, colours_distorted) -> tuple[bool, str, bool]:
-        """Right after 抽抽乐 (Leo 2026-10-11): only the items with the yellow
+        """After daily settlement, only the items with the yellow
         「!」, the bag's filter and sort as the player left them.  Fresh gear
         is always first in the bag (Leo 「它一定会在最前面」), so read from the
         top-left and stop at the first cell without 「!」.  Each is

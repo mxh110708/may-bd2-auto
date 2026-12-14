@@ -1281,10 +1281,10 @@ class AfterGachaNewMarkedTest(unittest.TestCase):
     def _task(self, marked, after_gacha=True, dismantle_ok=True):
         from unittest import mock
 
-        from src.tasks.JunkGearTask import AFTER_GACHA_KEY, JunkGearTask
+        from src.tasks.JunkGearTask import AFTER_SETTLE_KEY, JunkGearTask
 
         task = object.__new__(JunkGearTask)
-        task.config = {AFTER_GACHA_KEY: after_gacha}
+        task.config = {AFTER_SETTLE_KEY: after_gacha}
         task.info_set = lambda *a: None
         task.log_info = lambda *a, **k: None
         task.log_warning = lambda *a, **k: None
