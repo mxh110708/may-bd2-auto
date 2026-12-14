@@ -53,6 +53,20 @@ class TradePageAssetsTest(unittest.TestCase):
         page.refresh()
         return page, task
 
+    def test_future_table_is_read_only_until_a_supported_config_is_loaded(self):
+        page, task = self.page(AFTER, **{sale_days.SALE_TABLE_KEY: "future"})
+        self.assertIn("价表", page.status.toolTip())
+        self.assertFalse(page.clone_button.isEnabled())
+        self.assertFalse(page.start_button.isEnabled())
+        self.assertFalse(page.day_panel.isEnabled())
+        self.assertFalse(page.sell_card.isEnabled())
+        self.assertFalse(page._ticked(task.config, 2, sale_days.bundled_sale_days(AFTER)[2], None))
+        task.config[sale_days.SALE_TABLE_KEY] = sale_days.NEXT_TABLE
+        page.refresh()
+        self.assertTrue(page.start_button.isEnabled())
+        self.assertTrue(page.day_panel.isEnabled())
+        self.assertTrue(page.sell_card.isEnabled())
+
     # ------------------------------------------------------------ the boxes
 
     def test_nothing_is_filled_in_and_empty_means_not_sold(self):

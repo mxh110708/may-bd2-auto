@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from ok import Config
 from ok.task.exceptions import FinishedException, TaskDisabledException
-from ok.util.file import get_relative_path
 from qfluentwidgets import FluentIcon
 
 from src.tasks import problem_report, run_report
-from src.tasks.BaseBD2Task import BaseBD2Task, stuck_reason
+from src.tasks.BaseBD2Task import (
+    RECOGNITION_SETTLE_KEY,
+    BaseBD2Task,
+    recognition_settle_from_old,
+    stuck_reason,
+)
 from src.tasks.map_trade import trade_detail
 from src.tasks.map_trade.asset_keep import (
     CONTRACT_KEEP_KEY,
@@ -27,12 +28,14 @@ from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.phase_ledger import ONLY_INCOMPLETE_KEY, PhaseDeferred, PhaseLedger
 from src.tasks.map_trade.progress import ProgressStore
 from src.tasks.map_trade.sale_days import (
+    OLD_TABLE,
     SALE_TABLE_KEY,
     bundled_sale_days,
     carry_checklists_over,
     day_items,
     describe_entry,
     every_sale_day,
+    sale_config_issue,
     sale_day_key,
     table_for,
 )
@@ -54,18 +57,6 @@ MAP_OCR_THRESHOLD_KEY = "跑图 OCR 阈值"
 STATUS_WHY_CHARS = 120
 
 
-def _config_path(name: str) -> Path:
-    return Path(get_relative_path(Config.config_folder, f"{name}.json"))
-
-
-def _read_config(path: Path) -> dict:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, TypeError, ValueError):
-        return {}
-    return value if isinstance(value, dict) else {}
-
-
 # Hidden setting (ok-script hides "_" keys): the 额外料理 the saved ticks were
 # chosen from, so a dish added later starts ticked like the first ones did.
 EXTRA_COOKING_OPTIONS_KEY = "_额外料理选项"
@@ -84,6 +75,62 @@ def _tick_new_extra_dishes(saved_cfg: dict, config) -> None:
         ticked += [dish for dish in EXTRA_COOKING_RECIPES if dish not in known]
         config[EXTRA_COOKING_KEY] = list(dict.fromkeys(ticked))
     config[EXTRA_COOKING_OPTIONS_KEY] = list(EXTRA_COOKING_RECIPES)
+
+
+SALE_DAY_KEYS = tuple(sale_day_key(day) for day in range(1, 32))
+
+
+class _TradeConfig(Config):
+    """Migrate raw selections before framework defaults can look like saved ticks."""
+
+    clone_reload_failed = False
+    read_only_reason = ""
+
+    def reset_to_default(self):
+        # The framework skips verify_config on first launch.
+        if not any(key in self.default for key in SALE_DAY_KEYS):
+            self.read_only_reason = "出售价表读取失败，请恢复价表后重启程序"
+        super().reset_to_default()
+
+    def verify_config(self, current, default_config):
+        saved = current.copy() if isinstance(current, dict) else {}
+        self.read_only_reason = sale_config_issue(saved)
+        if not isinstance(current, dict):
+            self.read_only_reason = "跑商配置格式错误，请检查配置"
+        elif not self.read_only_reason:
+            self.read_only_reason = self._prepare_checklists(saved, default_config)
+
+        if self.read_only_reason:
+            # Do not fill missing days or overwrite a file we cannot migrate.
+            defaults = default_config.copy()
+            for key in SALE_DAY_KEYS:
+                defaults.pop(key, None)
+                if isinstance(saved.get(key), list):
+                    defaults[key] = []
+            defaults[SALE_TABLE_KEY] = saved.get(SALE_TABLE_KEY, OLD_TABLE)
+            super().verify_config(saved, defaults)
+            return False
+
+        carried = recognition_settle_from_old(saved)
+        if carried is not None:
+            saved[RECOGNITION_SETTLE_KEY] = carried
+        _tick_new_extra_dishes(current, saved)
+        return super().verify_config(saved, default_config) or saved != current
+
+    @staticmethod
+    def _prepare_checklists(saved, defaults) -> str:
+        if not any(key in defaults for key in SALE_DAY_KEYS):
+            return "出售价表读取失败，请恢复价表后重启程序"
+        if SALE_TABLE_KEY not in saved and not any(key in saved for key in SALE_DAY_KEYS):
+            return ""  # Fresh install, use the current defaults.
+        carry_checklists_over(saved)
+        if saved.get(SALE_TABLE_KEY, OLD_TABLE) != table_for():
+            return "无法读取迁移所需的出售价表，请恢复价表后重启程序"
+        return ""
+
+    def save_file(self):
+        if not sale_config_issue(self):
+            super().save_file()
 
 
 class MapAutomationTaskBase(BaseBD2Task):
@@ -431,7 +478,7 @@ class MapTradeTask(MapAutomationTaskBase):
         # Two tables are bundled (the game's 2026-11-19 update): the one that
         # sells now gives the options; a date only the other one has still
         # gets its setting, so its saved ticks are not dropped as unknown.
-        self._sale_day_keys = []
+        sale_day_keys = []
         today = bundled_sale_days()
         # Unreadable right now: no checklist at all (load_config keeps the
         # saved ones), never an empty one that would read as "sell nothing".
@@ -439,7 +486,7 @@ class MapTradeTask(MapAutomationTaskBase):
         for day in sale_days:
             entries = today.get(day, ())
             key = sale_day_key(day)
-            self._sale_day_keys.append(key)
+            sale_day_keys.append(key)
             self.default_config[key] = day_items(entries)
             self.config_description[key] = (
                 "、".join(describe_entry(entry) for entry in entries)
@@ -461,7 +508,7 @@ class MapTradeTask(MapAutomationTaskBase):
                 },
                 "卖": {
                     "sub_configs": {
-                        True: [*self._sale_day_keys, SELL_CONTRACTS_KEY, SELL_SLIMES_KEY]
+                        True: [*sale_day_keys, SELL_CONTRACTS_KEY, SELL_SLIMES_KEY]
                     }
                 },
                 SELL_CONTRACTS_KEY: {"sub_configs": {True: [CONTRACT_KEEP_KEY]}},
@@ -478,17 +525,11 @@ class MapTradeTask(MapAutomationTaskBase):
                 "加载页面等待秒数": {"min": 10.0, "max": 120.0, "step": 1.0},
             }
         )
+
     def load_config(self):
-        saved_cfg = _read_config(_config_path(self.__class__.__name__))
-        if not self._sale_day_keys:
-            # 价格表未加载时保留已保存的每日出售配置。
-            for day in range(1, 32):
-                key = sale_day_key(day)
-                if isinstance(saved_cfg.get(key), list):
-                    self.default_config[key] = saved_cfg[key]
-        super().load_config()
-        carry_checklists_over(self.config)
-        _tick_new_extra_dishes(saved_cfg, self.config)
+        self.config = _TradeConfig(
+            self.__class__.__name__, self.default_config, validator=self.validate
+        )
 
     def _once_more_from_home(self, navigator, trader, name, run, again):
         """Run a phase; a failed one goes home and runs once more.
@@ -523,6 +564,10 @@ class MapTradeTask(MapAutomationTaskBase):
 
     def run(self):
         self._no_redo_why = ""
+        if reason := sale_config_issue(self.config):
+            self.no_redo(reason)
+            self.log_warning(f"跑商已停止，{reason}。")
+            return False
         vision = Vision(self)
         navigator = Navigator(self, vision)
         progress = ProgressStore()

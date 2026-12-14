@@ -1009,7 +1009,15 @@ class TradePage(Page):
     @staticmethod
     def _ticked(config, day: int, entries, change: date | None) -> set[str]:
         """The items of ``day`` that will be sold, as the settings stand."""
-        from src.tasks.map_trade.sale_days import day_items, sale_day_key, ticks_after_change
+        from src.tasks.map_trade.sale_days import (
+            day_items,
+            sale_config_issue,
+            sale_day_key,
+            ticks_after_change,
+        )
+
+        if sale_config_issue(config):
+            return set()
 
         if change is not None and day >= change.day:
             return set(ticks_after_change(config, day))
@@ -1148,11 +1156,18 @@ class TradePage(Page):
             self.clone_button.setVisible(clone_flow.available())
             self.clone_button.setEnabled(False)
             return
+        from src.tasks.map_trade.sale_days import sale_config_issue
+
         config = task.config
+        issue = sale_config_issue(config)
+        for widget in (self.place, self.buy_card, self.cook_card, self.sell_card, self.day_panel):
+            widget.setEnabled(not issue)
         current = data.current_task()
         phases = data.trade_phases_done()
         running = current is task
-        if running:
+        if issue:
+            set_pill(self.status, "配置只读", "warn")
+        elif running:
             set_pill(self.status, "运行中", "run")
         elif data.done_today(TASK_NAME):
             set_pill(self.status, "今日已完成", "ok")
@@ -1160,9 +1175,12 @@ class TradePage(Page):
             set_pill(self.status, "今日已完成部分", "warn")
         else:
             set_pill(self.status, "今日尚未运行")
-        self.start_button.setEnabled(actions.can_start())
+        self.status.setToolTip(t(issue) if issue else "")
+        self.start_button.setEnabled(not issue and actions.can_start())
         self.clone_button.setVisible(clone_flow.available())
-        self.clone_button.setEnabled(actions.can_start() and not clone_flow.busy_in_clone())
+        self.clone_button.setEnabled(
+            not issue and actions.can_start() and not clone_flow.busy_in_clone()
+        )
         place = trade_place(config)
         self.place.set_value(place)
         self.favorites_row.set_picture(data.cartridge_picture(PLACE_PICTURES[place]))

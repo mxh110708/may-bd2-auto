@@ -39,12 +39,16 @@ from src.tasks.map_trade.models import (
 )
 from src.tasks.map_trade.phase_ledger import PhaseDeferred
 from src.tasks.map_trade.sale_days import (
+    OLD_TABLE,
+    SALE_TABLE_KEY,
     apply_sale_checklist,
     bundled_sale_days,
     carry_checklists_over,
     describe_entry,
     every_bundled_entry,
     price_list_items,
+    sale_config_issue,
+    table_for,
 )
 from src.tasks.map_trade.sold_today import SoldToday
 from src.tasks.map_trade.trader_constants import (
@@ -528,6 +532,9 @@ class SellFlowMixin:
         return self._sell_resolved_entries(entries)
 
     def _resolve_sale_entries(self) -> list[CalendarEntry] | None:
+        if reason := sale_config_issue(self.task.config):
+            self.task.log_info(f"卖：{reason}，停止出售。")
+            return None
         try:
             market_now = self._current_market_time()
             calendar_date = sale_price_calendar_date(market_now)
@@ -757,11 +764,18 @@ class SellFlowMixin:
     ) -> list[CalendarEntry]:
         """Drop what the user unticked for this date and say what will be sold."""
 
+        if reason := sale_config_issue(self.task.config):
+            self.task.log_info(f"卖：{reason}，停止出售。")
+            return []
         sale_date = getattr(self, "_sale_calendar_date", None)
         # The app may have been open since before the table changed.
         for key in carry_checklists_over(self.task.config, sale_date):
             self.task.log_info(f"卖：出售日历换成新的了，{key}的勾选已经跟着更新。")
-        bundled = bundled_sale_days(sale_date).get(day, ())
+        days = bundled_sale_days(sale_date)
+        if not days or self.task.config.get(SALE_TABLE_KEY, OLD_TABLE) != table_for(sale_date):
+            self.task.log_info("卖：出售价表读取或迁移失败，停止出售。")
+            return []
+        bundled = days.get(day, ())
         keep, dropped = apply_sale_checklist(self.task.config, day, entries, bundled)
         for entry in dropped:
             self.task.log_info(f"卖：{entry.item}在{day}号出售清单中未勾选，不卖。")
