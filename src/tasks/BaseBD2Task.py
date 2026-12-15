@@ -3526,14 +3526,9 @@ class BaseBD2Task(BaseTask):
         would otherwise stay stuck behind it.
         """
         end_at = monotonic() + max(0.0, float(timeout))
-        handled: set[str] = set()
-        # A page still there after its press gets one more (the game dropped
-        # it; Leo 2026-11-02 「说了10次以上」), not counted as a new page.
-        presses: dict[str, int] = {}
-        # When each page was pressed, stamped by the loop's own clock read.
-        pressed_at: dict[str, float | None] = {}
-        last_now: float | None = None
-        action_count = 0
+        # 只记录实际按过的页面及其帧末时间。同一页最多补按一次，不占新页面名额。
+        presses: dict[str, tuple[int, float]] = {}
+        last_now = 0.0
         reward_pending: str | None = None
         reward_clear_frames = 0
 
@@ -3575,56 +3570,25 @@ class BaseBD2Task(BaseTask):
                 )
             self.info_set("最近卡带特殊页面 OCR", text or "-")
 
-            if (
-                action_name
-                and (
-                    action_name not in presses
-                    or (
-                        presses[action_name] < 2
-                        and last_now is not None
-                        and pressed_at.get(action_name) is not None
-                        and last_now - pressed_at[action_name] >= DISMISS_REPRESS_SECONDS
-                    )
-                )
-                and target_box is not None
-                and (
-                    action_name in handled
-                    or action_count < RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS
-                )
-            ):
-                point = self._ocr_box_center(target_box)
-                if point is not None:
-                    frame_width = max(1, int(self.width))
-                    frame_height = max(1, int(self.height))
-                    self.info_set("当前阶段", f"处理最近卡带{action_name}")
-                    if presses.get(action_name):
-                        # press_dismiss waits out the page's fade first.
-                        self.info_set(
-                            "最近卡带特殊页面", f"点击{action_name}后界面未关闭，重试一次"
-                        )
-                    pressed = self.press_dismiss(  # 不用确认：页面还在会再点一次（最多两次）
-                        max(0.0, min(1.0, point[0] / frame_width)),
-                        max(0.0, min(1.0, point[1] / frame_height)),
-                        0.5,
-                        action_name,
-                    )
-                if point is not None and pressed:
-                    presses[action_name] = presses.get(action_name, 0) + 1
-                    pressed_at[action_name] = None
-                    if action_name not in handled:
-                        action_count += 1
-                    handled.add(action_name)
-                    if action_name in (FIEND_HUNT_REWARD_TITLE, GOLDEN_ARENA_REWARD_TITLE):
-                        end_at = max(end_at, monotonic() + max(0.0, float(timeout)))
+            count, pressed_at = presses.get(action_name, (0, 0.0))
+            can_press = (
+                len(presses) < RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS
+                if count == 0
+                else count == 1 and last_now - pressed_at >= DISMISS_REPRESS_SECONDS
+            )
+            pressed = bool(action_name) and target_box is not None and can_press and (
+                self._dismiss_recent_page(action_name, target_box, retry=count == 1)
+            )
+            if pressed and action_name in (FIEND_HUNT_REWARD_TITLE, GOLDEN_ARENA_REWARD_TITLE):
+                end_at = max(end_at, monotonic() + max(0.0, float(timeout)))
 
             last_now = monotonic()
-            for name, at in pressed_at.items():
-                if at is None:
-                    pressed_at[name] = last_now
+            if pressed:
+                presses[action_name] = count + 1, last_now
             if (
                 last_now >= end_at
                 or (
-                    action_count >= RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS
+                    len(presses) >= RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS
                     and not reward_pending
                 )
             ):
@@ -3636,7 +3600,23 @@ class BaseBD2Task(BaseTask):
             return CartridgeSpecialPageResult.BLOCKED
         return (
             CartridgeSpecialPageResult.HANDLED
-            if handled else CartridgeSpecialPageResult.ABSENT
+            if presses else CartridgeSpecialPageResult.ABSENT
+        )
+
+    def _dismiss_recent_page(self, action_name: str, target_box, *, retry: bool) -> bool:
+        point = self._ocr_box_center(target_box)
+        if point is None:
+            return False
+        frame_width = max(1, int(self.width))
+        frame_height = max(1, int(self.height))
+        self.info_set("当前阶段", f"处理最近卡带{action_name}")
+        if retry:
+            self.info_set("最近卡带特殊页面", f"点击{action_name}后界面未关闭，重试一次")
+        return self.press_dismiss(  # 不用确认：调用方逐帧复核，最多补按一次
+            max(0.0, min(1.0, point[0] / frame_width)),
+            max(0.0, min(1.0, point[1] / frame_height)),
+            0.5,
+            action_name,
         )
 
     @classmethod
