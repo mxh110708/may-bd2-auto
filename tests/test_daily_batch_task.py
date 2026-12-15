@@ -295,6 +295,44 @@ class DailyBatchTaskTest(unittest.TestCase):
         self.assertEqual(["第一项"], observed)
         self.assertEqual("第一项、第二项", task.info.get("完成"))
 
+    def test_child_result_is_visible_before_recovery_and_config_is_restored_after(self):
+        for result, note in ((False, "未找到入口"), (RuntimeError("bad"), "程序出错")):
+            with self.subTest(result=result):
+                child = _ChildTask("样本", [])
+                child.info = {"状态": "样本失败：未找到入口。"}
+                child.run = mock.Mock(side_effect=[result])
+                original = child.config
+                spec = DailyBatchChild("样本", _ChildTask)
+                task, resets = self.make_task({_ChildTask: child}, (spec,), {"样本": True})
+                events = []
+
+                def recover(item, entry, store, crashed):
+                    events.append((task.info["失败"], item.config is original, crashed))
+                    return False
+
+                with (
+                    mock.patch(
+                        "src.tasks.DailyBatchTask.game_process.game_running", return_value=True
+                    ),
+                    mock.patch.object(task, "_after_child_failed", side_effect=recover),
+                    mock.patch.object(task, "_sync_weekly_ticks"),
+                    mock.patch.object(task, "_finish_background_pvp"),
+                    mock.patch.object(task, "_maybe_shutdown_after_failures"),
+                    mock.patch.object(task, "_maybe_close_game_after_failures"),
+                    mock.patch.object(task, "_plan_close_clone"),
+                    mock.patch.object(run_report, "row_started"),
+                    mock.patch.object(
+                        run_report, "row_ended", side_effect=lambda *args: events.append(args)
+                    ),
+                ):
+                    ok = task._run_children(RUN_MODE_ALL)
+                self.assertFalse(ok)
+                self.assertEqual([("样本", run_report.FAIL, note), ("样本", False, False)], events)
+                self.assertEqual(run_report.ENDED_FAILED, task._report_ended)
+                self.assertIs(child.config, original)
+                self.assertEqual(0, child._item_limit_seconds)
+                self.assertEqual([{"check_enabled": False}], resets)
+
     def test_failure_stops_later_children_and_disabled_switch_is_skipped(self):
         class Skipped:
             pass
