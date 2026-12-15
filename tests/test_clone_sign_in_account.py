@@ -2,7 +2,6 @@
 2026-10-14): a local account that also signed in to the Store / Xbox was
 offered its Microsoft account, so the PC's own password never worked."""
 
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,9 +41,9 @@ class SignInAccountTest(unittest.TestCase):
             self.assertIsNone(clone_desktop._internet_identity())
 
     def test_no_windows_no_identity(self):
-        if sys.platform == "win32":
-            self.skipTest("real Windows answers")
-        self.assertIsNone(clone_desktop._windows_identity())
+        # ctypes on non-Windows platforms has no windll.
+        with mock.patch.object(clone_desktop, "ctypes", object()):
+            self.assertIsNone(clone_desktop._windows_identity())
 
     def test_saved_sign_in_reads_the_viewer_target(self):
         for found in (0, 1):

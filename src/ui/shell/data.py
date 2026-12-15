@@ -517,7 +517,7 @@ def sale_refresh_clock() -> str:
     moment = datetime.now(GAME_TZ).replace(
         hour=SALE_PRICE_REFRESH_HOUR, minute=0, second=0, microsecond=0
     )
-    return moment.astimezone().strftime("%H:%M")
+    return _local(moment.timestamp()).strftime("%H:%M")
 
 
 WEEKDAYS = "一二三四五六日"

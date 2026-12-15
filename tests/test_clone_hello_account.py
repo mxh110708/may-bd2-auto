@@ -89,9 +89,9 @@ class HelloOnlyAccountTest(unittest.TestCase):
         self.assertEqual((True, True), self._run(linked=True, provider="Local"))
 
     def test_internet_identity_without_windows(self):
-        if sys.platform == "win32":
-            self.skipTest("real Windows answers")
-        self.assertIsNone(clone_desktop._internet_identity())
+        # ctypes on non-Windows platforms has no windll.
+        with mock.patch.object(clone_desktop, "ctypes", object()):
+            self.assertIsNone(clone_desktop._internet_identity())
 
     def test_sid_from_whoami(self):
         clone_desktop._current_user_sid.cache_clear()
