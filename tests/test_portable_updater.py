@@ -112,6 +112,28 @@ class ProxyAndConfigTest(unittest.TestCase):
 
 
 class UpdateCheckAndApplyTest(unittest.TestCase):
+    def test_official_update_channel_ignores_copied_branch_and_keeps_proxy(self):
+        for channel, copied in (("beta", "main"), ("main", "beta")):
+            with (
+                self.subTest(channel=channel),
+                tempfile.TemporaryDirectory() as folder,
+                mock.patch.object(portable_updater, "DEFAULT_BRANCH", channel),
+            ):
+                root = Path(folder)
+                self.assertEqual(channel, portable_updater.load_updater_config(root)["branch"])
+                path = root / portable_updater.CONFIG_REL_PATH
+                path.parent.mkdir()
+                raw = json.dumps({"branch": copied, "proxy_mode": "direct"}).encode()
+                path.write_bytes(raw)
+                cfg = portable_updater.load_updater_config(root)
+                self.assertEqual(channel, cfg["branch"])
+                self.assertEqual("direct", cfg["proxy_mode"])
+                self.assertEqual(raw, path.read_bytes())
+                saved = portable_updater.save_updater_config({**cfg, "branch": copied}, root)
+                self.assertEqual(channel, saved["branch"])
+                custom = portable_updater.save_updater_config({"branch": "dev"}, root)
+                self.assertEqual("dev", custom["branch"])
+
     def test_updater_leaves_legacy_user_folders_untouched(self):
         self.assertIn("plugins", portable_updater.PROTECTED_TOP_LEVEL)
         self.assertFalse(portable_updater.is_update_path("plugins/local/settings.json"))
@@ -169,6 +191,9 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
                 session=fake_session,
             )
             self.assertTrue(result["has_update"])
+            self.assertIn(
+                f"sha={portable_updater.DEFAULT_BRANCH}&", fake_session.get.call_args.args[0]
+            )
             self.assertEqual(2, result["behind_count"])
             self.assertTrue(result["can_apply"])
             self.assertEqual("3333333", result["remote"].short_sha)
@@ -736,6 +761,24 @@ class PortableUpdaterUiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+
+    def test_channel_selection_persists_and_invalidates_stale_download(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            panel = PortableUpdaterPanel(app_dir=root)
+            self.addCleanup(panel.close)
+            first = panel.channel.value()
+            other = "main" if first == "beta" else "beta"
+            panel.apply_check_result({"has_update": True, "remote": object()})
+            panel.channel._buttons[other].click()
+            self.assertIsNone(panel._last_result)
+            self.assertEqual(other, portable_updater.load_updater_config(root)["branch"])
+            panel._checking = True
+            panel.channel._buttons[first].click()
+            self.assertEqual(other, panel.channel.value())
+            panel._checking = False
+            panel.channel._buttons[first].click()
+            self.assertEqual(first, portable_updater.load_updater_config(root)["branch"])
 
     def test_about_page_shows_portable_updater_and_saves_proxy(self):
         with tempfile.TemporaryDirectory() as folder:

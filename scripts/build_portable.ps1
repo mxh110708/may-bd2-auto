@@ -111,13 +111,17 @@ New-Item -ItemType Directory -Path (Join-Path $absOut "configs") -Force | Out-Nu
 New-Item -ItemType Directory -Path (Join-Path $absOut "logs") -Force | Out-Null
 
 # Write .portable_version.json from current git HEAD for built-in updater
+$updateBranch = & $runtimePython -c "import sys,tomllib; print('beta' if '-beta.' in tomllib.load(open(sys.argv[1], 'rb'))['project']['version'] else 'main')" (Join-Path $absOut 'pyproject.toml')
+if ($LASTEXITCODE -ne 0 -or $updateBranch -notin @('main', 'beta')) {
+    throw 'Could not determine portable update channel.'
+}
 $gitMeta = & git -C $repoRoot log -1 --format="%H`n%h`n%an`n%cI`n%s" 2>$null
 if ($LASTEXITCODE -eq 0 -and $gitMeta) {
     $lines = @($gitMeta -split "`r?`n")
     if ($lines.Count -ge 5) {
         $metaObj = [ordered]@{
             repo      = "mxh110708/may-bd2-auto"
-            branch    = "main"
+            branch    = $updateBranch
             sha       = $lines[0].Trim()
             short_sha = $lines[1].Trim()
             author    = $lines[2].Trim()

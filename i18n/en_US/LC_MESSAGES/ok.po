@@ -4694,6 +4694,25 @@ msgstr "Updater"
 msgid "网络代理"
 msgstr "Network Proxy"
 
+
+msgid "更新通道"
+msgstr "Update channel"
+
+msgid "正式版"
+msgstr "Stable"
+
+msgid "测试版"
+msgstr "Beta"
+
+msgid "测试版仍在实机验证中。切换前请备份配置，切回正式版可能会安装较早版本。"
+msgstr "Beta testing is ongoing. Back up your settings before switching. Returning to Stable may install an earlier version."
+
+msgid "无法保存更新通道，请检查配置目录权限"
+msgstr "Cannot save the update channel. Check config folder permissions."
+
+msgid "通道已切换，请重新检查更新"
+msgstr "Channel changed. Check for updates again."
+
 msgid "系统代理"
 msgstr "System Proxy"
 

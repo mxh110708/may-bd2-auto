@@ -88,6 +88,7 @@ class LinkRow(QWidget):
 class PortableUpdaterPanel(Card):
     """Portable updater controls with proxy settings and download progress."""
 
+    channel_changed = Signal()
     check_started = Signal()
     check_finished = Signal(dict)
     check_failed = Signal(str)
@@ -114,6 +115,24 @@ class PortableUpdaterPanel(Card):
         self._download_status_text = ""
 
         root = vbox(self, (20, 16, 20, 16), 10)
+
+        self.channel = Segmented(
+            ["main", "beta"], self._cfg["branch"], labels={"main": "正式版", "beta": "测试版"}
+        )
+        self.channel.changed.connect(self._on_channel_changed)
+        if self._cfg["repo"] == portable_updater.DEFAULT_REPO and self._cfg["branch"] in (
+            "main", "beta"
+        ):
+            channel_row = hbox(None, (0, 0, 0, 0), 10)
+            channel_row.addWidget(Text("更新通道", "sub"))
+            channel_row.addStretch(1)
+            channel_row.addWidget(self.channel)
+            root.addLayout(channel_row)
+            root.addWidget(Text(
+                "测试版仍在实机验证中。切换前请备份配置，切回正式版可能会安装较早版本。",
+                "muted", wrap=True,
+            ))
+            root.addWidget(Separator())
 
         # Proxy controls row
         proxy_row = hbox(None, (0, 0, 0, 0), 10)
@@ -179,6 +198,25 @@ class PortableUpdaterPanel(Card):
         self.update_staged.connect(self._on_update_staged)
         self.update_failed.connect(self._on_update_failed)
 
+    def _on_channel_changed(self, channel: str) -> None:
+        previous = self._cfg["branch"]
+        if self._checking or self._updating or channel not in ("main", "beta"):
+            self.channel.set_value(previous)
+            return
+        if channel == previous:
+            return
+        try:
+            self._cfg = portable_updater.save_updater_config(
+                {**self._cfg, "channel": channel}, self._app_dir
+            )
+        except OSError:
+            self.channel.set_value(previous)
+            self.status_hint.set_text(t("无法保存更新通道，请检查配置目录权限"))
+            return
+        self._last_result = None
+        self.status_hint.set_text(t("通道已切换，请重新检查更新"))
+        self.channel_changed.emit()
+
     def _sync_proxy_ui(self) -> None:
         manual = self._cfg["proxy_mode"] == "manual"
         self.proxy_input.setVisible(manual)
@@ -229,6 +267,7 @@ class PortableUpdaterPanel(Card):
             return
         self._on_proxy_input_saved()
         self._checking = True
+        self.channel.setEnabled(False)
         self.status_hint.set_text(t("正在检查更新…"))
         self.check_started.emit()
         cfg_snapshot = dict(self._cfg)
@@ -246,10 +285,12 @@ class PortableUpdaterPanel(Card):
 
     def _on_check_finished(self, result: dict) -> None:
         self._checking = False
+        self.channel.setEnabled(True)
         self.apply_check_result(result)
 
     def _on_check_failed(self, _message: str) -> None:
         self._checking = False
+        self.channel.setEnabled(True)
         self.status_hint.set_text(t("检查更新失败，请检查网络连接或代理设置"))
 
     def start_update(self) -> None:
@@ -264,6 +305,7 @@ class PortableUpdaterPanel(Card):
             )
             return
         self._updating = True
+        self.channel.setEnabled(False)
         self._download_status_text = ""
         self.progress_label.set_text(t("正在准备下载更新包…"))
         self.progress_label.show()
@@ -314,6 +356,7 @@ class PortableUpdaterPanel(Card):
 
     def _on_update_failed(self, _message: str) -> None:
         self._updating = False
+        self.channel.setEnabled(True)
         self.progress_label.hide()
 
 
@@ -435,11 +478,19 @@ class AboutPage(Page):
         self.body.addWidget(Text("更新器", "eyebrow"))
         self.portable_updater = PortableUpdaterPanel()
         self.body.addWidget(self.portable_updater)
+        self.portable_updater.channel_changed.connect(self._clear_channel_result)
         self.portable_updater.check_started.connect(self._portable_check_started)
         self.portable_updater.check_finished.connect(self._portable_check_finished)
         self.portable_updater.check_failed.connect(self._portable_check_failed)
         self.portable_updater.update_staged.connect(self._portable_update_staged)
         self.portable_updater.update_failed.connect(self._portable_update_failed)
+
+    def _clear_channel_result(self) -> None:
+        self._update_available(False)
+        self.portable_update_button.hide()
+        self.status_text.hide()
+        self.status_icon.hide()
+        self.error_text.hide()
 
     def schedule_portable_check(self) -> None:
         if self.portable_updater is None:
