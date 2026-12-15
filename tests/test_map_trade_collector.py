@@ -504,10 +504,13 @@ class CollectionRunTest(unittest.TestCase):
             events,
         )
 
-    def test_badge_only_skip_and_final_check_with_one_card_limit(self):
+    def test_badge_only_skip_and_final_check_at_card_or_skill_limit(self):
         cards = tuple(CARD_BY_ID[f"Q_sp{i}"] for i in (1, 2, 3))
-        for confirmed in (True, False):
-            with self.subTest(confirmed=confirmed), tempfile.TemporaryDirectory() as folder:
+        for confirmed, limit in ((True, 1), (False, 1), (False, 0)):
+            with (
+                self.subTest(confirmed=confirmed, limit=limit),
+                tempfile.TemporaryDirectory() as folder,
+            ):
                 path = Path(folder) / "progress.json"
 
                 def now():
@@ -531,7 +534,7 @@ class CollectionRunTest(unittest.TestCase):
                     return NavigationResult(confirmed, ScreenState.CARD_MENU, "复核")
 
                 task = SimpleNamespace(
-                    config={"本次最多卡带数": 1},
+                    config={"本次最多卡带数": limit},
                     info_set=lambda *_: None,
                     log_warning=lambda *_: None,
                     log_info=lambda *_: None,
@@ -546,6 +549,9 @@ class CollectionRunTest(unittest.TestCase):
                     inspect_collection_card_completion=inspect,
                 )
                 collector = Collector(task, object(), navigator, ProgressStore(path, now))
+                if not limit:
+                    # 首次复核后额度不足，不能重试。保留此前的失败原因。
+                    collector._can_finish_card_today = lambda *_: not inspected
                 collector._absorb_used_up = lambda **_: None
                 collector._ensure_search = lambda **_: SearchCountdownSession((0, 0, 1, 1), 80)
                 collector._leave_battle = lambda *_: "none"
@@ -559,6 +565,8 @@ class CollectionRunTest(unittest.TestCase):
                 self.assertEqual(["Q_sp2"], inspected)
                 self.assertEqual(0, result.completed_submaps)
                 state = ProgressStore(path, now).load()
+                self.assertEqual(limit == 0, result.depleted)
+                self.assertEqual(limit == 0, state.depleted_today)
                 self.assertIn("Q_sp1", state.badge_days)
                 self.assertNotIn("Q_sp2", state.badge_days)
                 self.assertEqual(confirmed, state.card_verified("Q_sp2"))
