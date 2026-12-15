@@ -4,6 +4,7 @@ from unittest import mock
 
 from PySide6.QtWidgets import QApplication, QLabel
 
+from src.tasks import run_report
 from src.ui.shell import actions, clone_flow, data
 from src.ui.shell import overview_page as overview
 from src.utils import clone_desktop
@@ -18,7 +19,7 @@ class OverviewPageTest(unittest.TestCase):
         self.current = self.enterContext(mock.patch.object(data, "current_task", return_value=None))
         self.tasks = self.enterContext(mock.patch.object(data, "onetime_tasks", return_value=[]))
         self.report = self.enterContext(
-            mock.patch.object(overview.run_report, "active", return_value=None)
+            mock.patch.object(run_report, "active", return_value=None)
         )
         self.remote = self.enterContext(
             mock.patch.object(clone_flow, "remote_task", return_value=None)
@@ -57,6 +58,37 @@ class OverviewPageTest(unittest.TestCase):
         self.assertIn("待运行队列", labels)
         self.assertNotIn("推剧情", labels)
         self.assertFalse(page.stop_button.isEnabled())
+
+    def test_parallel_runs_keep_local_focus_then_hand_over_to_clone(self):
+        local = SimpleNamespace(name="推剧情", enabled=True, paused=True)
+        self.current.return_value = local
+        self.tasks.return_value = [local, SimpleNamespace(name="跑商", _start_after_login=True)]
+        self.remote.return_value = clone_flow.RemoteTask({
+            "task": "塔洛斯教材", "log_run_id": "clone", "stage": "战斗中",
+            "queued": ["塔洛斯教材", "每周跑图"], "waiting_for_login": ["每周跑图"],
+        })
+        with (
+            mock.patch.object(overview.problem_report, "active_log_id", return_value="local"),
+            mock.patch.object(overview.autorun, "pending_runs", return_value=[]),
+            mock.patch.object(data, "trigger_tasks", return_value=[]),
+        ):
+            page = self.page()
+            self.assertEqual("推剧情", page.active_name.text())
+            self.assertEqual("local", page._log_run_id)
+            self.assertIn("继续", page.pause_button.text())
+            self.assertEqual("2 项", page.running_count.text())
+            self.assertEqual("2 项", page.queue_count.text())
+            labels = self.labels(page.queue_rows)
+            self.assertLess(labels.index("跑商"), labels.index("每周跑图"))
+            self.assertEqual(2, sum("等待自动登录完成" in text for text in labels))
+            first = page.running_rows.itemAt(0).widget()
+            page.refresh()
+            self.assertIs(first, page.running_rows.itemAt(0).widget())
+            self.current.return_value = None
+            self.tasks.return_value = []
+            page.refresh()
+            self.assertEqual("塔洛斯教材", page.active_name.text())
+            self.assertEqual("clone", page._log_run_id)
 
     def test_real_batch_and_pending_queue(self):
         self.report.return_value = {

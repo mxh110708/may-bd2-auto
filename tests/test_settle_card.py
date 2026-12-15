@@ -244,7 +244,7 @@ class GuildCardTest(unittest.TestCase):
     def test_guild_label_and_old_route_share_one_disabled_setting(self):
         from src.tasks.DailyBatchTask import DailyBatchTask
         from src.tasks.DailyTask import DailyTask
-        from src.ui.shell import overview_page
+        from src.ui.shell import overview_queue
 
         key = "公会、小屋、酒馆"
         task = DailyTask(SimpleNamespace(scene=None), None)
@@ -258,7 +258,7 @@ class GuildCardTest(unittest.TestCase):
             self.assertFalse(card.included)
             for name in (key, "公会签到"):
                 self.assertIs(task, data.task_by_name(name))
-                self.assertEqual("task:" + key, overview_page._task_page(name))
+                self.assertEqual("task:" + key, overview_queue.task_page(name))
 
     def test_guild_is_its_own_card_on_by_default(self):
         self.assertEqual("公会签到", data.CHILD_META["公会、小屋、酒馆"][0])
