@@ -113,8 +113,10 @@ class BuildWorkflowTest(unittest.TestCase):
         )
         self.assertIn('if ($Mode -eq "Release")', self.run_checks_script)
         self.assertIn('"check_dependency_exports.ps1"', self.run_checks_script)
+        self.assertIn("$env:UV_PROJECT_ENVIRONMENT = $prefix", self.run_checks_script)
+        self.assertIn("$env:UV_PROJECT_ENVIRONMENT = $previousEnvironment", self.run_checks_script)
         self.assertIn(
-            '@("pip", "check", "--python", $pythonExecutable)',
+            '@("sync", "--locked", "--check", "--python", $pythonExecutable)',
             self.run_checks_script,
         )
         self.assertIn('"may-bd2-ruff-cache"', self.run_checks_script)

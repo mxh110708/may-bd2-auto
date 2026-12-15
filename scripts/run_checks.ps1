@@ -133,10 +133,23 @@ try {
     if ($Mode -eq "Release") {
         Write-Host "==> Dependency lock and export validation"
         & (Join-Path $PSScriptRoot "check_dependency_exports.ps1")
-        Invoke-NativeCommand `
-            -FilePath "uv" `
-            -Arguments @("pip", "check", "--python", $pythonExecutable) `
-            -Description "Installed dependency consistency"
+        # Check the selected environment against the project lock, including
+        # the deliberate PySide6-Addons override. Never sync or repair it here.
+        $prefix = & $pythonExecutable -c "import sys; print(sys.prefix)"
+        if ($LASTEXITCODE -ne 0 -or -not $prefix) {
+            throw "Cannot resolve the Python environment for dependency validation."
+        }
+        $previousEnvironment = $env:UV_PROJECT_ENVIRONMENT
+        try {
+            $env:UV_PROJECT_ENVIRONMENT = $prefix
+            Invoke-NativeCommand `
+                -FilePath "uv" `
+                -Arguments @("sync", "--locked", "--check", "--python", $pythonExecutable) `
+                -Description "Installed environment matches the project lock"
+        }
+        finally {
+            $env:UV_PROJECT_ENVIRONMENT = $previousEnvironment
+        }
     }
 
     Write-Host "$Mode checks passed."
