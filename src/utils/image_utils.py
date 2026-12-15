@@ -239,8 +239,8 @@ def stabilize_template_match(
 def sanitize_template_response(response: np.ndarray) -> np.ndarray:
     """Reject non-finite and mathematically invalid normalized scores in place."""
 
-    np.nan_to_num(response, copy=False, nan=-1.0, posinf=-1.0, neginf=-1.0)
-    response[(response < -1.000001) | (response > 1.000001)] = -1.0
+    # NaN fails both comparisons. The inclusive bounds also exclude both infinities.
+    response[~((response >= -1.000001) & (response <= 1.000001))] = -1.0
     return response
 
 
