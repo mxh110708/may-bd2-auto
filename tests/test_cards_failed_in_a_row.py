@@ -76,7 +76,10 @@ class CardsFailedInARowTest(unittest.TestCase):
         with mock.patch.object(collector_module, "COLLECTABLE_CARDS", tuple(cards)), mock.patch(
             "src.tasks.problem_report.forget_skip", lambda: None
         ):
-            for card in collector._cards_with_one_retry():
+            for card, retry in collector._cards_with_one_retry():
+                self.assertEqual(card.card_id in ran, retry)
+                if retry:
+                    collector._forget_card_problems(card)
                 ran.append(card.card_id)
                 if card.card_id == done_after:
                     done += 1

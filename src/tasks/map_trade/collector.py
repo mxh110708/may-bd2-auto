@@ -194,7 +194,7 @@ class Collector(SkillExecutionMixin):
         allowed = chapter_filter(self.task.config.get("跑图章节", ""))
         self._badges_unfinished: set[str] = set()
         self._badge_only: list[str] = []
-        for card in self._cards_with_one_retry():
+        for card, retry in self._cards_with_one_retry():
             if allowed is not None and card.filter_key not in allowed:
                 continue
             if card.number in UNSUPPORTED_COLLECTION_CARD_NUMBERS:
@@ -221,6 +221,8 @@ class Collector(SkillExecutionMixin):
                 # not read (Leo 2026-10-21 「假设我第五章 安全区 战斗1 战斗2 都
                 # 进行过了 那么这张就不再跑」, 「第六章确认跑过一遍就算完成」:
                 # a player's 跑图 kept walking cards it had finished).
+                if retry:
+                    self._forget_card_problems(card)
                 if not state.card_verified(card.card_id):
                     self.progress.mark_card_verified(card.card_id)
                 continue
@@ -229,7 +231,11 @@ class Collector(SkillExecutionMixin):
                 return CollectionResult(
                     True,
                     completed_submaps=completed_this_run,
-                    message=f"已完成本次设定的{card_limit}张卡带",
+                    message=(
+                        f"已达到本次设定的{card_limit}张卡带上限，未完成的卡带留待下次"
+                        if retry or self._skipped_cards
+                        else f"已完成本次设定的{card_limit}张卡带"
+                    ),
                 )
 
             if not self._can_finish_card_today(card, completed):
@@ -241,6 +247,11 @@ class Collector(SkillExecutionMixin):
                     message="今日剩余吸取/召集/压制次数不足以安全完成下一张卡带",
                 )
 
+            # 只有重试实际获准后才能清理上次失败，达到上限或额度不足时保留原因。
+            if retry:
+                self._status("采集进度", f"{card.card_id}没有完成，照游戏画面再跑一次")
+                self.task.log_warning(f"地图采集：{card.label}没有完成，再跑一次。")
+                self._forget_card_problems(card)
             # What _skip_card needs to tell whether a later card follows.
             self._follow_args = (cards_this_run, card_limit, allowed)
             selected = None
@@ -846,7 +857,7 @@ class Collector(SkillExecutionMixin):
         that cannot be entered at all is not retried."""
         retried: set[str] = set()
         for card in COLLECTABLE_CARDS:
-            yield card
+            yield card, False
             if card.card_id in retried or not self._card_left_unfinished(card):
                 continue
             in_a_row = len(getattr(self, "_failed_in_a_row", ()))
@@ -860,10 +871,7 @@ class Collector(SkillExecutionMixin):
                 )
                 continue
             retried.add(card.card_id)
-            self._status("采集进度", f"{card.card_id}没有完成，照游戏画面再跑一次")
-            self.task.log_warning(f"地图采集：{card.label}没有完成，再跑一次。")
-            self._forget_card_problems(card)
-            yield card
+            yield card, True
 
     @staticmethod
     def _card_entry_failure_reason(selected) -> str:

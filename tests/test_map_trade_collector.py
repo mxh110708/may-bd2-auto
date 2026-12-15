@@ -504,6 +504,70 @@ class CollectionRunTest(unittest.TestCase):
             events,
         )
 
+    def test_badge_only_skip_and_final_check_with_one_card_limit(self):
+        cards = tuple(CARD_BY_ID[f"Q_sp{i}"] for i in (1, 2, 3))
+        for confirmed in (True, False):
+            with self.subTest(confirmed=confirmed), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "progress.json"
+
+                def now():
+                    return datetime(2026, 8, 11, 12, tzinfo=UTC_PLUS_8)
+
+                selected, inspected = [], []
+
+                def select(card_id, **kwargs):
+                    selected.append(card_id)
+                    outcome = CollectionCardSelectionOutcome
+                    return CollectionCardSelectionResult(
+                        outcome.VISUALLY_COMPLETE if card_id == "Q_sp1" else outcome.ENTERED,
+                        NavigationResult(
+                            True,
+                            ScreenState.CARD_MENU if card_id == "Q_sp1" else ScreenState.SANDBOX,
+                        ),
+                    )
+
+                def inspect(card_id):
+                    inspected.append(card_id)
+                    return NavigationResult(confirmed, ScreenState.CARD_MENU, "复核")
+
+                task = SimpleNamespace(
+                    config={"本次最多卡带数": 1},
+                    info_set=lambda *_: None,
+                    log_warning=lambda *_: None,
+                    log_info=lambda *_: None,
+                )
+                navigator = SimpleNamespace(
+                    select_collection_card=select,
+                    current_collection_target=lambda card: card.targets[0].key,
+                    advance_collection_map=lambda *_: NavigationResult(True, ScreenState.SANDBOX),
+                    open_story_quick_switcher_from_sandbox=lambda **_: NavigationResult(
+                        True, ScreenState.CARD_MENU
+                    ),
+                    inspect_collection_card_completion=inspect,
+                )
+                collector = Collector(task, object(), navigator, ProgressStore(path, now))
+                collector._absorb_used_up = lambda **_: None
+                collector._ensure_search = lambda **_: SearchCountdownSession((0, 0, 1, 1), 80)
+                collector._leave_battle = lambda *_: "none"
+                collector._use_actions = lambda *_a, **_k: SkillExecutionResult(
+                    False, message="未确认"
+                )
+                with patch("src.tasks.map_trade.collector.COLLECTABLE_CARDS", cards):
+                    result = collector.run()
+
+                self.assertEqual(["Q_sp1", "Q_sp2"], selected)
+                self.assertEqual(["Q_sp2"], inspected)
+                self.assertEqual(0, result.completed_submaps)
+                state = ProgressStore(path, now).load()
+                self.assertIn("Q_sp1", state.badge_days)
+                self.assertNotIn("Q_sp2", state.badge_days)
+                self.assertEqual(confirmed, state.card_verified("Q_sp2"))
+                self.assertFalse(state.card_verified("Q_sp3"))
+                self.assertEqual(confirmed, result.success, result.message)
+                if not confirmed:
+                    self.assertIn("未确认", result.message)
+                    self.assertNotIn("已完成本次设定", result.message)
+
     def test_an_ordinary_card_is_done_once_its_three_maps_are_done(self):
         # Leo 2026-10-21 「明明三张图都有纪录有吸收 就完成了」: badges read
         # open after all three maps no longer send the card round again.
