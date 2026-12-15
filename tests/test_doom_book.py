@@ -12,6 +12,11 @@ def load(path):
     return cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
 
 
+# Lossless BGR samples from 1920×1080 client frames, excluding the window
+# border, balances and scores. Place each region at its original client offset.
+SAMPLES = Path(__file__).parent / "fixtures" / "doom" / "field_and_skip_1080.npz"
+
+
 def field_with_marker(centre):
     frame = np.full((1080, 1920, 3), (70, 80, 90), dtype=np.uint8)
     x, y = centre
@@ -74,19 +79,25 @@ class MarkerTest(unittest.TestCase):
         self.assertLess(predict_after_step((900, 300), WalkStep("s", 0.3))[1], 300)
         self.assertGreater(predict_after_step((900, 300), WalkStep("a", 0.3))[0], 900)
 
-    def test_live_field_frames_if_available(self):
-        cases = {
-            ".local-dev/shots/f1.png": (1477, 346),  # spawn
-            ".local-dev/shots/f2.png": (1195, 321),  # after D 0.5 s
-            ".local-dev/demo/012_134318.png": (1016, 323),
-            ".local-dev/shots/w2.png": (1875, 133),  # kept position, marker at the edge
-        }
-        if not all(Path(p).exists() for p in cases):
-            self.skipTest("live field frames not present")
-        for path, expected in cases.items():
-            found = find_marker(load(path))
-            self.assertIsNotNone(found, path)
-            self.assertLess(abs(found[0] - expected[0]) + abs(found[1] - expected[1]), 4, path)
+    def test_live_field_frames(self):
+        cases = {"spawn": (1477, 346), "walking": (1157, 424), "near": (1021, 469)}
+        with np.load(SAMPLES, allow_pickle=False) as samples:
+            frame = np.zeros((1080, 1920, 3), np.uint8)
+            for name, expected in cases.items():
+                with self.subTest(name=name):
+                    frame[240:660, 760:1540] = samples[name]
+                    found = find_marker(frame)
+                    self.assertIsNotNone(found)
+                    self.assertLess(abs(found[0] - expected[0]) + abs(found[1] - expected[1]), 4)
+
+    def test_real_marker_translated_to_right_edge(self):
+        # Reproduce the old edge case with the spawn icon at a known offset.
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        with np.load(SAMPLES, allow_pickle=False) as samples:
+            frame[101:165, 1843:1907] = samples["spawn"][75:139, 686:750]
+        found = find_marker(frame)
+        self.assertIsNotNone(found)
+        self.assertLess(abs(found[0] - 1875) + abs(found[1] - 133), 4)
 
 
 class NeighbourSlotTest(unittest.TestCase):
@@ -108,12 +119,13 @@ class SkipButtonTest(unittest.TestCase):
         frame[y + 10 : y + 35, x + 5 : x + 40] = 255
         self.assertTrue(skip_ready(frame))
 
-    def test_live_battle_frames_if_available(self):
-        grey, white = Path(".local-dev/demo/017_134325.png"), Path(".local-dev/demo/018_134326.png")
-        if not (grey.exists() and white.exists()):
-            self.skipTest("live battle frames not present")
-        self.assertFalse(skip_ready(load(grey)))
-        self.assertTrue(skip_ready(load(white)))
+    def test_live_battle_frames(self):
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        with np.load(SAMPLES, allow_pickle=False) as samples:
+            frame[15:95, 1540:1640] = samples["grey"]
+            self.assertFalse(skip_ready(frame))
+            frame[15:95, 1540:1640] = samples["white"]
+            self.assertTrue(skip_ready(frame))
 
 
 class HoldKeyForegroundTest(unittest.TestCase):
