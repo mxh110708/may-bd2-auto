@@ -201,6 +201,15 @@ class BuildWorkflowTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return (repo / "release-notes.md").read_text(encoding="utf-8-sig")
 
+    def test_beta_release_is_separate_from_latest(self):
+        self.assertIn("prerelease: ${{ contains(github.ref_name, '-') }}", self.workflow)
+        self.assertIn("make_latest: ${{ !contains(github.ref_name, '-') }}", self.workflow)
+        tag = "v0.1.2-beta.1"
+        notes = self._release_notes([("旧版", "v0.1.1"), ("内部调整", tag)], tag)
+        self.assertIn("公开测试版", notes)
+        self.assertIn("独立目录", notes)
+        self.assertIn(f"releases/download/{tag}/", notes)
+
     def test_release_notes_for_the_first_release(self):
         notes = self._release_notes([("May BD2 Auto", "v0.1.1")], "v0.1.1")
 

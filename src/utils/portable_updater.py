@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import tomllib
 import urllib.parse
 import urllib.request
 import zipfile
@@ -21,7 +22,10 @@ from typing import Any
 from src.compat.safe_json import write_text_atomic
 
 DEFAULT_REPO = "mxh110708/may-bd2-auto"
-DEFAULT_BRANCH = "main"
+# Prelaunch runs before src.config and its UI hooks are loaded.
+with (Path(__file__).resolve().parents[2] / "pyproject.toml").open("rb") as _project:
+    DEFAULT_BRANCH = "beta" if "-beta." in tomllib.load(_project)["project"]["version"] else "main"
+
 VERSION_META_FILE = ".portable_version.json"
 UPDATE_MANIFEST_FILE = ".update_manifest.json"
 CONFIG_REL_PATH = Path("configs") / "updater.json"
@@ -202,6 +206,15 @@ def detect_system_proxy() -> str:
     return ""
 
 
+def _update_branch(cfg: dict[str, Any]) -> str:
+    # Keep copied settings from switching official builds between channels.
+    name = str(cfg.get("branch") or "").strip()
+    if cfg["repo"] == DEFAULT_REPO and name in ("", "main", "beta"):
+        channel = cfg.get("channel")
+        return channel if channel in ("main", "beta") else DEFAULT_BRANCH
+    return name or "main"
+
+
 def _default_config() -> dict[str, Any]:
     return {
         "proxy_mode": "system",
@@ -228,7 +241,7 @@ def load_updater_config(app_dir: Path | None = None) -> dict[str, Any]:
         cfg["proxy_mode"] = "system"
     cfg["proxy_url"] = str(cfg.get("proxy_url") or "").strip()
     cfg["repo"] = str(cfg.get("repo") or DEFAULT_REPO).strip() or DEFAULT_REPO
-    cfg["branch"] = str(cfg.get("branch") or DEFAULT_BRANCH).strip() or DEFAULT_BRANCH
+    cfg["branch"] = _update_branch(cfg)
     cfg["auto_check_on_start"] = bool(cfg.get("auto_check_on_start", True))
     cfg["auto_update_on_start"] = bool(cfg.get("auto_update_on_start", False))
     return cfg
@@ -242,7 +255,7 @@ def save_updater_config(cfg: dict[str, Any], app_dir: Path | None = None) -> dic
         merged["proxy_mode"] = "system"
     merged["proxy_url"] = str(merged.get("proxy_url") or "").strip()
     merged["repo"] = str(merged.get("repo") or DEFAULT_REPO).strip() or DEFAULT_REPO
-    merged["branch"] = str(merged.get("branch") or DEFAULT_BRANCH).strip() or DEFAULT_BRANCH
+    merged["branch"] = _update_branch(merged)
     merged["auto_check_on_start"] = bool(merged.get("auto_check_on_start", True))
     merged["auto_update_on_start"] = bool(merged.get("auto_update_on_start", False))
     path = base / CONFIG_REL_PATH
@@ -436,7 +449,7 @@ def check_updates(
     local = read_local_commit(base)
     commits = fetch_remote_commits(
         repo=settings["repo"],
-        branch=settings["branch"],
+        branch=_update_branch(settings),
         proxy_url=proxy_url,
         limit=limit,
         timeout=timeout,

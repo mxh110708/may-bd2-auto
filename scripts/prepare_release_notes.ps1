@@ -18,6 +18,8 @@ if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($releaseCommit)) {
 $releaseCommit = "$releaseCommit".Trim()
 
 function Test-PublishedRelease([string]$Tag) {
+    # A stable release summarizes changes since the last stable release.
+    if ($ReleaseTag -notmatch '-' -and $Tag -match '-beta\.') { return $false }
     # A tag whose build failed has no release page; players never got it.
     if (-not $env:GH_TOKEN -or -not (Get-Command gh -ErrorAction SilentlyContinue)) {
         return $true
@@ -74,7 +76,25 @@ if ($entries.Count -eq 0) {
 $releaseNotes = @(
     "## May BD2 Auto $ReleaseTag"
     ""
-    if ($previousTag) {
+    if ($ReleaseTag -match '-beta\.\d+$') {
+        "### 公开测试版"
+        ""
+        "本版已通过离线回归，仍需实机验证。正式版用户可继续使用稳定版。"
+        ""
+        "请下载下方 Windows 便携包，解压到独立目录。先备份配置，请勿覆盖正式版或同时运行两个版本。测试版跟踪 beta 分支，回到正式版时请启动原目录中的程序。"
+        ""
+        "### 重点验证"
+        ""
+        "- 一键日常、每日结算、公会签到、定时启动和多账号切换。"
+        "- 推剧情战败暂停后继续、同排卡带推进、跑图遇怪恢复和跑商配置升级。"
+        "- 桌面分身、总览队列、日志及问题摘要。遇到异常请保留问题摘要和复现步骤。"
+    } elseif ($ReleaseTag -eq "v0.6.19") {
+        "### 更新通道"
+        ""
+        "在「系统 → 版本与更新 → 更新通道」中选择正式版或测试版。默认继续使用正式版，本次不包含测试中的任务重构。"
+        ""
+        "切换后请重新检查更新。若已开启启动时自动更新，下次启动时会检查所选通道。测试前请备份配置，切回正式版可能会安装较早版本。"
+    } elseif ($previousTag) {
         "### 更新内容 $previousTag -> $ReleaseTag"
         ""
         if ($entries.Count -gt 0) { $entries -join "`n" } else { "- 小修正" }
