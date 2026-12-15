@@ -472,7 +472,7 @@ def environment(executor) -> dict:
     except Exception:
         reraise_if_stopping()
     try:
-        from src.ui.shell.settings import LANGUAGE_LABELS, language_mode
+        from src.utils.ui_language import LANGUAGE_LABELS, language_mode
 
         mode = language_mode()
         if mode and mode != "auto":

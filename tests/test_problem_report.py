@@ -7,6 +7,7 @@ import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
@@ -27,6 +28,28 @@ class Task:
         self.name = name
         self.executor = found or executor()
         self.info = {"当前阶段": stage} if stage else {}
+
+
+class LanguageTest(unittest.TestCase):
+    def test_report_only_names_explicit_supported_languages(self):
+        from ok.ui.qt.common.config import Language, cfg
+
+        with (
+            mock.patch("src.utils.fps_tools.running", return_value=[]),
+            mock.patch("src.utils.clone_desktop.in_clone", return_value=False),
+            mock.patch.object(cfg, "get") as get,
+        ):
+            for language, expected in (
+                (Language.CHINESE_SIMPLIFIED, "简体中文"),
+                (Language.ENGLISH, "English"),
+                (Language.AUTO, None),
+                (object(), None),
+            ):
+                with self.subTest(language=language):
+                    get.return_value = language
+                    self.assertEqual(expected, problem_report.environment(None).get("ui_language"))
+            get.side_effect = OSError("unavailable")
+            self.assertNotIn("ui_language", problem_report.environment(None))
 
 
 class RecordTest(unittest.TestCase):
