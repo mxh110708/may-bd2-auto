@@ -2278,6 +2278,42 @@ class PatrolCatchTest(unittest.TestCase):
         navigator._close_map_left_open_by_walk = lambda: False
         return navigator
 
+    def test_reopened_map_uses_fresh_icon_then_one_edge_retry(self):
+        nav = self._circle_walk_navigator("")
+        nav.task.log_info = lambda *_: None
+        points = []
+        nav.vision.click_client = lambda point, *_a, **_k: points.append(point)
+        icons = iter([SimpleNamespace(center=(500, 300)), SimpleNamespace(center=(700, 300))])
+        nav._sandbox_navigation_teleport = lambda frame: next(icons)
+        nav._undo_map_icon_press = nav.vision.capture
+        nav._circle_press_left_nothing = lambda frame: SimpleNamespace(center=(715, 300))
+
+        def follow():
+            nav._circle_menu_ignored = len(points) == 1
+            return len(points) == 3, False
+
+        nav._follow_teleport_icon_press = follow
+        nav._wait_auto_move_finished = lambda _: "done"
+        result = nav._walk_to_sandbox_teleport_interaction()
+        self.assertTrue(result.success, result.message)
+        self.assertEqual([(500, 300), (700, 300), (715, 300)], points)
+
+    def test_stop_after_icon_press_never_reopens_or_interacts(self):
+        from ok.task.exceptions import TaskDisabledException
+
+        nav = self._circle_walk_navigator("")
+        stop = TaskDisabledException()
+        with (
+            patch.object(nav, "_follow_teleport_icon_press", side_effect=stop),
+            patch.object(nav, "_undo_map_icon_press") as reopen,
+            patch.object(nav, "_click_sandbox_teleport_interaction") as interact,
+            self.assertRaises(TaskDisabledException) as caught,
+        ):
+            nav._walk_to_sandbox_teleport_interaction()
+        self.assertIs(stop, caught.exception)
+        reopen.assert_not_called()
+        interact.assert_not_called()
+
     def test_caught_before_the_walk_banner_shows_waits_and_goes_on(self):
         # Live 2K: "被发现了！！" 3 s after the click, no "自动移动中" read yet.
         navigator = self._circle_walk_navigator("被发现了")

@@ -1322,39 +1322,12 @@ class SandboxNavigationMixin:
         more (``redo``)."""
 
         self._status("导航状态", "改用导航/徒步前往传送阵")
-        # A battle that started inside the step (live 2K 2026-11-18, PR #574:
-        # caught again 8 s after running from the first one, then the
-        # minimap press landed on the battle screen).
-        battle = self.leave_field_battle_first("走去传送门")
-        if battle is not None:
-            return battle
-        # The minimap itself opens the area map (as M does).  The icon
-        # templates matched beside the ≡ button in 阿尔卡迪亚居住区域 and opened
-        # the navigation menu instead (live 2K 2026-09-30).
-        opened_map = self._open_field_map()
-        if opened_map is None:
-            # The map did not open because a battle began meanwhile (live 2K
-            # 2026-11-18, b3f332d: the footer read 「TURN. 1 BATTLE」 and the
-            # second entry was pressed on the battle, ~12 s lost): run from
-            # it, then open the map once more.
-            fled_before = getattr(self, "fled_battles", 0)
-            battle = self.leave_field_battle_first("走去传送门")
-            if battle is not None:
-                return battle
-            if getattr(self, "fled_battles", 0) > fled_before:
-                opened_map = self._open_field_map()
-        if (
-            opened_map is None and not self._click_sandbox_navigation_map()  # 不用确认：小地图补救
-        ):
-            return NavigationResult(
-                False,
-                ScreenState.SANDBOX,
-                "未识别到左上导航地图入口，无法转入徒步回退",
-            )
+        failed = self._open_portal_walk_map()
+        if failed is not None:
+            return failed
 
         end_at = monotonic() + SANDBOX_NAVIGATION_MAP_TIMEOUT
         teleport = None
-        teleport_frame = None
         ever_confirmed = False
         while monotonic() <= end_at:
             frame = self.vision.capture()
@@ -1362,11 +1335,13 @@ class SandboxNavigationMixin:
             ever_confirmed = ever_confirmed or page_confirmed
             teleport = self._sandbox_navigation_teleport(frame) if page_confirmed else None
             if page_confirmed and teleport is not None:
-                teleport_frame = frame
                 break
             self.task.sleep(SANDBOX_NAVIGATION_OCR_INTERVAL)
-        destination_confirmed = caught_early = False
-        if teleport is None:
+        if teleport is not None:
+            destination_confirmed, caught_early = self._press_portal_destination(
+                teleport, frame
+            )  # 不用确认：内部逐次确认目的地，菜单失效重开地图，图标无响应补按边缘
+        else:
             # The circle drawn under another icon (第16章 迪尔索特港口城市: the
             # inn's icon covers it, player report 2026-10-29): pressing that
             # icon lists 「魔法阵 / 旅馆」.
@@ -1404,12 +1379,62 @@ class SandboxNavigationMixin:
                     map_page_mode=MapPageMode.SANDBOX_LARGE_MAP,
                 )
             destination_confirmed, caught_early = under
+        if not destination_confirmed:
+            frame = self.vision.capture()
+            if self._sandbox_navigation_page_has_keyword(frame):
+                self._close_confirmed_map_page(
+                    {MapPageMode.SANDBOX_LARGE_MAP},
+                    timeout=SANDBOX_NAVIGATION_CONFIRM_TIMEOUT,
+                )
+            self._close_field_map_if_open()
+            return NavigationResult(
+                False,
+                ScreenState.UNKNOWN,
+                "箱庭大地图选择传送阵后未确认目的地按钮，已停止等待交互",
+            )
+
+        return self._finish_portal_walk(caught_early, redo)
+
+    def _open_portal_walk_map(self) -> NavigationResult | None:
+        """返回失败结果，或在打开地图后交由调用方逐帧确认。"""
+        # A battle that started inside the step (live 2K 2026-11-18, PR #574:
+        # caught again 8 s after running from the first one, then the
+        # minimap press landed on the battle screen).
+        battle = self.leave_field_battle_first("走去传送门")
+        if battle is not None:
+            return battle
+        # The minimap itself opens the area map (as M does).  The icon
+        # templates matched beside the ≡ button in 阿尔卡迪亚居住区域 and opened
+        # the navigation menu instead (live 2K 2026-09-30).
+        opened_map = self._open_field_map()
+        if opened_map is None:
+            # The map did not open because a battle began meanwhile (live 2K
+            # 2026-11-18, b3f332d: the footer read 「TURN. 1 BATTLE」 and the
+            # second entry was pressed on the battle, ~12 s lost): run from
+            # it, then open the map once more.
+            fled_before = getattr(self, "fled_battles", 0)
+            battle = self.leave_field_battle_first("走去传送门")
+            if battle is not None:
+                return battle
+            if getattr(self, "fled_battles", 0) > fled_before:
+                opened_map = self._open_field_map()
+        if (
+            opened_map is None and not self._click_sandbox_navigation_map()  # 不用确认：小地图补救
+        ):
+            return NavigationResult(
+                False,
+                ScreenState.SANDBOX,
+                "未识别到左上导航地图入口，无法转入徒步回退",
+            )
+        return None
+
+    def _press_portal_destination(self, teleport, teleport_frame) -> tuple[bool, bool]:
+        """返回是否确认目的地、是否在自动移动提示前就被发现。"""
         map_reopens = 0
         press = 0
-        while press < TELEPORT_ICON_PRESSES:
+        caught_early = False
+        while teleport is not None and press < TELEPORT_ICON_PRESSES:
             press += 1
-            if teleport is None:
-                break
             self.vision.click_client(
                 teleport.center,
                 teleport_frame.shape,
@@ -1417,7 +1442,7 @@ class SandboxNavigationMixin:
             )
             destination_confirmed, caught_early = self._follow_teleport_icon_press()
             if destination_confirmed:
-                break
+                return True, caught_early
             if getattr(self, "_circle_menu_ignored", False):
                 # The game ignored the menu's 魔法阵 (first menu after a
                 # cartridge switch): a closed and reopened map gives a menu
@@ -1444,20 +1469,9 @@ class SandboxNavigationMixin:
                 break
             self._status("导航状态", "区域地图上的传送阵未响应，改点图标边缘重试")
             self.task.log_info("跑图：区域地图上的传送阵未响应，改点图标边缘重试（图标中心可能被角色头像挡住）。")
-        if not destination_confirmed:
-            frame = self.vision.capture()
-            if self._sandbox_navigation_page_has_keyword(frame):
-                self._close_confirmed_map_page(
-                    {MapPageMode.SANDBOX_LARGE_MAP},
-                    timeout=SANDBOX_NAVIGATION_CONFIRM_TIMEOUT,
-                )
-            self._close_field_map_if_open()
-            return NavigationResult(
-                False,
-                ScreenState.UNKNOWN,
-                "箱庭大地图选择传送阵后未确认目的地按钮，已停止等待交互",
-            )
+        return False, caught_early
 
+    def _finish_portal_walk(self, caught_early: bool, redo: bool) -> NavigationResult:
         self._status(
             "导航状态",
             "已选择导航地图传送阵，等待自动移动后重新识别交互按钮",
