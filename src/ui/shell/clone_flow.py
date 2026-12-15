@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import functools
 import json
-import math
 import os
 import threading
 import time
@@ -30,7 +29,7 @@ from src.compat.safe_json import write_text_atomic
 from src.ui.shell import data
 from src.ui.shell.safe import guarded
 from src.ui.shell.widgets import shell_buttons, t, tf
-from src.utils import clone_desktop, player_call, unified_log
+from src.utils import clone_desktop, clone_logs, player_call
 
 logger = Logger.get_logger(__name__)
 
@@ -1231,7 +1230,7 @@ def run_status() -> dict:
             stage = f"已暂停（{stage}）"
         else:
             stage = "已暂停，点击「继续」后开始"
-    recent = _published_logs("vision")
+    recent = clone_logs.publish("vision")
     return {
         "at": time.time(),
         "version": own_version(),
@@ -1344,7 +1343,7 @@ class RemoteTask:
         self.paused = bool(status.get("paused"))
         self.start_time = status.get("started") or 0
         self.info = {"状态": status.get("stage") or "", "Log": status.get("log") or ""}
-        self.remote_logs = list(_log_rows(status))
+        self.remote_logs = list(clone_logs.raw_rows(status))
         self.remote = True
 
     def info_snapshot(self) -> dict:
@@ -1426,80 +1425,11 @@ def relay_notices(window) -> int:
     return shown
 
 
-_log_cursors: dict[str, tuple[tuple, int]] = {}
-
-
-def _published_logs(category: str) -> list[list]:
-    return [
-        [entry.seq, entry.at, entry.level, entry.text, entry.source, entry.run_id, entry.starts_run]
-        for entry in unified_log.entries(category=category, limit=500)
-    ]
-
-
-def _log_rows(status: dict):
-    rows = status.get("logs")
-    return rows if isinstance(rows, (list, tuple)) else ()
-
-
-def _decode_log(entry):
-    # Legacy rows omit the source, run ID or start marker. Keep their original width.
-    if not isinstance(entry, (list, tuple)) or not 4 <= len(entry) <= 7:
-        return None
-    seq, at, level, text, *source = entry
-    if not isinstance(text, str) or not text.strip():
-        return None
-    if any(not isinstance(field, str) for field in source[:2]):
-        return None
-    if len(source) == 3 and not isinstance(source[2], bool):
-        return None
-    if any(type(field) not in (int, str) for field in (seq, level)) or isinstance(at, bool):
-        return None
-    try:
-        seq, at, level = int(seq), float(at), int(level)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    if seq <= 0 or not math.isfinite(at) or at < 0:
-        return None
-    return seq, at, level, text.strip(), source
-
-
-def _relay_logs(status: dict | None, category: str) -> int:
-    if not status:
-        return 0
-    entries = [row for entry in _log_rows(status) if (row := _decode_log(entry))]
-    if not entries:
-        return 0
-    entries.sort(key=lambda entry: entry[0])
-    identity = status.get("pid"), status.get("session")
-    previous, last = _log_cursors.get(category, (identity, 0))
-    if identity != previous:
-        last = 0
-    elif entries[-1][0] < last:
-        if len(entries[-1][4]) > 1:
-            return 0  # Older snapshot of the same publisher, not a new run.
-        last = 0  # Legacy publishers reset the counter on a new task.
-    count = 0
-    for seq, at, level, text, source in entries:
-        if seq <= last:
-            continue
-        last = seq
-        if text.startswith(("info_set:", "DEBUG:")):
-            continue
-        label = (source and source[0]) or "未标注来源"
-        run_id = source[1] if len(source) > 1 else ""
-        starts_run = bool(run_id and len(source) > 2 and source[2] is True)
-        unified_log.emit(text, source=f"{label} (分身)", level=level, category=category,
-                         at=at, run_id=run_id, starts_run=starts_run)
-        count += 1
-    _log_cursors[category] = identity, last
-    return count
-
-
 def relay_clone_logs() -> int:
     """Replay the visual log once per clone process and sequence."""
     if clone_desktop.in_clone():
         return 0
-    return _relay_logs(clone_desktop.read_status(FRESH_SECONDS), "vision")
+    return clone_logs.relay(clone_desktop.read_status(FRESH_SECONDS), "vision")
 
 
 def watch_clone_notices(window) -> None:
