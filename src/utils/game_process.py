@@ -16,6 +16,36 @@ from src.game_path import get_game_exe_names
 CLOSE_WAIT_SECONDS = 15.0
 
 
+def find_game_window() -> int | None:
+    import win32gui
+
+    found: list[int] = []
+
+    def visit(hwnd, _):
+        if not (
+            win32gui.IsWindowVisible(hwnd) and win32gui.GetClassName(hwnd) == "UnityWndClass"
+        ):
+            return
+        # By title, or by the game's exe for clients whose title differs
+        # (Leo 2026-10-06: it must work on other players' PCs too).
+        if win32gui.GetWindowText(hwnd) == "BrownDust II" or _is_game_process(hwnd):
+            found.append(hwnd)
+
+    win32gui.EnumWindows(visit, None)
+    return found[0] if found else None
+
+
+def _is_game_process(hwnd) -> bool:
+    try:
+        import psutil
+        import win32process
+
+        _thread, pid = win32process.GetWindowThreadProcessId(hwnd)
+        return psutil.Process(pid).name().lower() == "browndust ii.exe"
+    except Exception:
+        return False
+
+
 def _game_processes() -> list | None:
     """The game's processes on this Windows session; None when it cannot tell."""
     try:

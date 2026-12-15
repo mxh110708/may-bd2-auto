@@ -755,7 +755,7 @@ class StartTest(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "src/ui/shell/actions.py").read_text(
             encoding="utf-8"
         )
-        self.assertEqual(source.count("bring_game_to_front()") - 1, source.count('"stays_behind"'))
+        self.assertEqual(source.count("bring_game_to_front()"), source.count('"stays_behind"'))
 
 
 class ArrivedTest(unittest.TestCase):

@@ -29,7 +29,7 @@ from src.compat.safe_json import write_text_atomic
 from src.ui.shell import data
 from src.ui.shell.safe import guarded
 from src.ui.shell.widgets import shell_buttons, t, tf
-from src.utils import clone_desktop, clone_logs, player_call
+from src.utils import clone_desktop, clone_logs, game_process, player_call
 
 logger = Logger.get_logger(__name__)
 
@@ -958,36 +958,6 @@ _publish_timer: QTimer | None = None
 _clone_running = {"running": False}
 
 
-def _game_window() -> int | None:
-    import win32gui
-
-    found: list[int] = []
-
-    def visit(hwnd, _):
-        if not (
-            win32gui.IsWindowVisible(hwnd) and win32gui.GetClassName(hwnd) == "UnityWndClass"
-        ):
-            return
-        # By title, or by the game's exe for clients whose title differs
-        # (Leo 2026-10-06: it must work on other players' PCs too).
-        if win32gui.GetWindowText(hwnd) == "BrownDust II" or _is_game_process(hwnd):
-            found.append(hwnd)
-
-    win32gui.EnumWindows(visit, None)
-    return found[0] if found else None
-
-
-def _is_game_process(hwnd) -> bool:
-    try:
-        import psutil
-        import win32process
-
-        _thread, pid = win32process.GetWindowThreadProcessId(hwnd)
-        return psutil.Process(pid).name().lower() == "browndust ii.exe"
-    except Exception:
-        return False
-
-
 # No Alt+Enter in the clone any more (player 2026-12-05: 「怎么会把我游戏搞全屏，
 # 怎么设置都换不回来窗口化」): it changed the game's own 画面模式, put it back
 # to fullscreen after the player chose 窗口模式, and the game most likely keeps
@@ -1002,7 +972,7 @@ _play_games_check = {"at": 0.0}
 
 def _close_play_games_error() -> None:
     """Once the game window is up, close Play Games' SE102 launcher in the clone."""
-    if time.time() - _play_games_check["at"] < 5 or _game_window() is None:
+    if time.time() - _play_games_check["at"] < 5 or game_process.find_game_window() is None:
         return
     _play_games_check["at"] = time.time()
     was_waiting = clone_desktop.play_games_waiting
@@ -1093,7 +1063,7 @@ def _keep_game_in_front() -> None:
     import win32gui
     import win32process
 
-    game = _game_window()
+    game = game_process.find_game_window()
     if game is None:
         return
     front = win32gui.GetForegroundWindow()

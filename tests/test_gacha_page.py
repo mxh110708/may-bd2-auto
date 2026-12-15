@@ -262,7 +262,7 @@ class HereStartTest(unittest.TestCase):
             ),
             mock.patch("src.ui.shell.clone_flow.end_idle_clone", lambda *a: True),
             mock.patch.object(actions, "rearm_login_for_closed_game", lambda: None),
-            mock.patch("src.ui.shell.clone_flow._game_window", return_value=None),
+            mock.patch("src.utils.game_process.find_game_window", return_value=None),
             mock.patch.object(actions, "bring_game_to_front", lambda: True),
         ):
             actions.start(task, None, here=here)

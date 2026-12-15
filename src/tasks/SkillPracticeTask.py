@@ -114,7 +114,7 @@ class SkillPracticeTask(MapAutomationTaskBase):
             return True
         import win32gui
 
-        from src.ui.shell.actions import bring_game_to_front
+        from src.tasks.game_window import bring_game_to_front
 
         self.info_set("当前阶段", "切换到游戏窗口")
         bring_game_to_front()

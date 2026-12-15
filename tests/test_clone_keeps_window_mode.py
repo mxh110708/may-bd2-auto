@@ -143,7 +143,6 @@ class CloneCoverForRunTest(unittest.TestCase):
         import win32con
 
         from src.ui import manual_resolution
-        from src.ui.shell import clone_flow
         from src.utils import clone_desktop
 
         hwnd, bounds = 77, (-1920, 0, 0, 1080)
@@ -162,7 +161,7 @@ class CloneCoverForRunTest(unittest.TestCase):
         backend.set_style.side_effect = set_style
         with (
             mock.patch.object(clone_desktop, "in_clone", return_value=True),
-            mock.patch.object(clone_flow, "_game_window", return_value=hwnd),
+            mock.patch("src.utils.game_process.find_game_window", return_value=hwnd),
             mock.patch.object(manual_resolution, "Win32WindowBackend", return_value=backend),
         ):
             self.assertTrue(game_size.ensure_clone_screen_covered())

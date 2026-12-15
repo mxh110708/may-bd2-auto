@@ -738,7 +738,7 @@ class SkillPracticeTaskStartupTests(unittest.TestCase):
         window = SimpleNamespace(is_foreground=mock.Mock(side_effect=[False, False, True]))
         task = _FakeTask()
         task.executor = SimpleNamespace(device_manager=SimpleNamespace(hwnd_window=window))
-        with mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=True) as front:
+        with mock.patch("src.tasks.game_window.bring_game_to_front", return_value=True) as front:
             self.assertTrue(SkillPracticeTask.ensure_practice_window(task))
         front.assert_called_once_with()
         self.assertEqual(task.sleeps, [0.05])
@@ -750,7 +750,7 @@ class SkillPracticeTaskStartupTests(unittest.TestCase):
                 task = _FakeTask()
                 task.executor = SimpleNamespace(device_manager=SimpleNamespace(hwnd_window=window))
                 with (
-                    mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=False),
+                    mock.patch("src.tasks.game_window.bring_game_to_front", return_value=False),
                     mock.patch(
                         "src.tasks.SkillPracticeTask.time.monotonic",
                         side_effect=[0.0, 0.01, 0.06, 0.25],
@@ -769,7 +769,7 @@ class SkillPracticeTaskStartupTests(unittest.TestCase):
         task = SkillPracticeTask(executor, SimpleNamespace(debug=False))
         self.assertFalse(task.visible)
         with (
-            mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=True) as front,
+            mock.patch("src.tasks.game_window.bring_game_to_front", return_value=True) as front,
             mock.patch.object(BaseBD2Task, "_go_home_before_run") as home,
         ):
             order = mock.Mock()
