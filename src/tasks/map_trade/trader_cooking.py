@@ -333,11 +333,12 @@ class CookingFlowMixin:
                     flow_success = False
                     break
         finally:
+            stopped = _stopping()
             exited = True
-            if self._cooking_opened:
+            if self._cooking_opened and not stopped:
                 exited = self._leave_cooking_to_q_sp6()
                 flow_success = flow_success and exited
-            self._restore_skill_group(stopped=_stopping(), on_field=exited)
+            self._restore_skill_group(stopped=stopped, on_field=exited)
             if unavailable:
                 self.task.log_info(
                     "料理：材料不足（图标变灰或按钮不可用），这次跳过："

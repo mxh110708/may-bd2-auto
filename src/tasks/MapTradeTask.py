@@ -39,7 +39,7 @@ from src.tasks.map_trade.trader_constants import split_items
 from src.tasks.map_trade.trader_cooking import MAIN_COOKING_RECIPES
 from src.tasks.map_trade.vision import Vision
 from src.utils.frozen_screen import FrozenScreen, FrozenWatch
-from src.utils.stop_exc import reraise_if_stopping
+from src.utils.stop_exc import reraise_if_stopping, stopping
 from src.utils.wait_limits import LOADING_MAX_SECONDS
 
 TRADE_VISION_THRESHOLD_KEY = "跑商识图阈值"
@@ -228,7 +228,8 @@ class MapAutomationTaskBase(BaseBD2Task):
                     after_home()
                 self.log_warning(f"{self.task_log_name}：{name}失败，已回到主页，继续后续阶段。")
         finally:
-            if stranded or not self._return_home_after_phases(navigator):
+            # 停止时执行器已解除当前任务，不能再发起导航或重复被中断的回主页操作。
+            if not stopping() and (stranded or not self._return_home_after_phases(navigator)):
                 failed.append("返回章节主页")
 
         self.info_set("完成", "、".join(completed) or "-")

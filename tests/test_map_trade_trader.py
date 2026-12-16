@@ -4605,6 +4605,49 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         task._recover_home_after_trade = lambda: actions.append("recover") or recovered
         return task
 
+    def test_stop_never_starts_or_repeats_home_recovery(self):
+        from ok.task.exceptions import FinishedException, TaskDisabledException
+
+        from src.tasks.BaseBD2Task import PlayerSteppedIn
+
+        for error in (TaskDisabledException(), FinishedException(), PlayerSteppedIn()):
+            for during_return in (False, True):
+                with self.subTest(error=type(error), during_return=during_return):
+                    actions = []
+                    task = self._phase_task({}, actions)
+
+                    def home():
+                        actions.append("home")
+                        raise error
+
+                    def cook():
+                        if during_return:
+                            return False
+                        raise error
+
+                    phases = (
+                        ("制作料理", None, cook),
+                        ("卖", None, lambda: actions.append("sell")),
+                    )
+                    with self.assertRaises(type(error)) as caught:
+                        task._run_phases(SimpleNamespace(return_home=home), phases)
+                    self.assertIs(error, caught.exception)
+                    self.assertEqual(["home"] if during_return else [], actions)
+
+    def test_stop_in_price_list_does_not_press_close(self):
+        from ok.task.exceptions import TaskDisabledException
+
+        from src.tasks.map_trade.trader_price_list import PriceListMixin
+
+        trader = PriceListMixin()
+        trader._open_price_list = lambda: True
+        trader._close_price_list = lambda: self.fail("停止后不应关闭价目表")
+        with (
+            patch.object(trader, "_ticked_within", side_effect=TaskDisabledException()),
+            self.assertRaises(TaskDisabledException),
+        ):
+            trader.owned_items_at_max_rate()
+
     def test_a_failed_buy_still_sells_from_home(self):
         # Audit #14: a failed 买 or 料理 stopped the day's 120% sale too.
         # 料理 still runs first: skipping it let 卖 sell the ingredients

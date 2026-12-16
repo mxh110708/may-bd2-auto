@@ -21,6 +21,7 @@ import numpy as np
 from src.tasks.map_trade.vision import normalize_text
 from src.utils.image_utils import relative_roi_frame
 from src.utils.press_confirm import press_and_confirm
+from src.utils.stop_exc import stopping
 
 REF_W, REF_H = 1920, 1080
 PRICE_LIST_BUTTON_REGION = (1300, 975, 1560, 1040)  # 价目表 (never 一键出售)
@@ -416,7 +417,7 @@ class PriceListMixin:
                 return None
             return found
         finally:
-            if not self._close_price_list():
+            if not stopping() and not self._close_price_list():
                 # Selling under the list would press its rows (run_sell stops).
                 self._price_list_left_open = True
                 self.task.log_warning(
