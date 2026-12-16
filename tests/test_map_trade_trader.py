@@ -6363,12 +6363,27 @@ class CookAfterBuyTest(unittest.TestCase):
             log_warning=lambda *a, **k: calls.append("warn"),
         )
         trader.navigator = SimpleNamespace(
-            leave_shop_to_merchant=lambda: calls.append("leave")
+            leave_shop_to_merchant=lambda *, for_cooking: calls.append(
+                "leave" if for_cooking else "wrong"
+            )
             or SimpleNamespace(success=left_ok, message="x")
         )
         trader._selected_cooking_recipes = lambda: ("冰镇甜点",)
         trader._enter_cooking_list = lambda: calls.append("enter") or False
         return trader, calls
+
+    def test_cooking_after_buy_checks_field_without_navigating_again(self):
+        trader, calls = self._trader()
+        del trader._enter_cooking_list
+        trader._buy_completed_in_current_shop = True
+        trader.navigator.go_to_trade_merchant = lambda: self.fail("不应重新进广场")
+        trader.navigator.wait_for_q_sp6_sandbox = lambda timeout, *, require_prompt: (
+            calls.append(("field", require_prompt)) or True
+        )
+        trader._open_cooking_skill = lambda: calls.append("skill") or False
+        self.assertFalse(trader.run_cooking())
+        self.assertEqual(["leave", ("field", False), "skill"], calls[:3])
+        self.assertFalse(trader._cooking_after_buy)
 
     def test_cooking_after_buy_leaves_the_shop_first(self):
         trader, calls = self._trader()

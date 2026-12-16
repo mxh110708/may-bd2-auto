@@ -1288,8 +1288,9 @@ class TradeNavigationMixin:
         timeout: float,
         *,
         interval: float = 0.25,
+        require_prompt: bool = True,
     ) -> bool:
-        """Confirm the field with the merchant's interaction prompt on screen."""
+        """Only cooking immediately after shopping can rely on the field alone."""
 
         self._status("导航状态", "等待商人旁确认")
         end_at = monotonic() + max(0.0, timeout)
@@ -1305,6 +1306,8 @@ class TradeNavigationMixin:
                 self.close_merchant_menu()
                 end_at = monotonic() + max(0.0, timeout)  # the field is waited for from now
                 continue
+            if not require_prompt and last_state == ScreenState.SANDBOX:
+                return True
             at_merchant = self._merchant_prompt_box(frame) is not None
             self._status(
                 "商人旁确认",
@@ -1988,7 +1991,7 @@ class TradeNavigationMixin:
         )
         return closed.reached
 
-    def leave_shop_to_merchant(self) -> NavigationResult:
+    def leave_shop_to_merchant(self, *, for_cooking: bool = False) -> NavigationResult:
         """After buying, stand beside the merchant again (cooking follows)."""
 
         closed = self._close_shop_to_field()
@@ -2000,6 +2003,10 @@ class TradeNavigationMixin:
             return NavigationResult(
                 False, ScreenState.MERCHANT_DIALOG, "关闭商店后商人的对话/商店菜单关不掉"
             )
+        # 刚买完时其他玩家可能挡住商人名字。料理只需箱庭，仍须排除菜单和过渡帧。
+        if for_cooking and all(self.classify_trade() == ScreenState.SANDBOX for _ in range(2)):
+            self.task.log_info("料理：已关闭商店并连续确认箱庭，直接查找料理技能。")
+            return NavigationResult(True, ScreenState.SANDBOX, "已关闭商店，确认箱庭")
         if self._wait_for_merchant_prompt(MERCHANT_NAV_LANDMARK_TIMEOUT):
             return NavigationResult(True, ScreenState.SANDBOX, "已关闭商店，回到商人旁")
         return NavigationResult(False, self.classify(), "关闭商店后未回到商人旁")
