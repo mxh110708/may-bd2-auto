@@ -41,6 +41,7 @@
 
 using System;
 using System.Drawing;
+using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -503,10 +504,71 @@ static class Program
     // Same name as END_REQUEST in clone_desktop.py.
     static readonly string endRequestPath = Path.Combine(dataDir, "end-request.txt");
 
+    static readonly object logLock = new object();
     internal static void Log(string message)
     {
-        try { File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + message + Environment.NewLine); }
+        try { lock (logLock) File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + message + Environment.NewLine); }
         catch { }
+    }
+
+    // Pin the first graphics negotiation after Connect. Later encoder events
+    // must belong to that activity. Never log the event XML or server name.
+    internal sealed class EncoderTrace
+    {
+        Guid? activity;
+        string previous;
+        public string Observe(int id, Guid? current, string hardware, string name)
+        {
+            if (!current.HasValue || current == Guid.Empty) return null;
+            if (id == 162 && !activity.HasValue) activity = current;
+            if (id != 170 || activity != current || String.IsNullOrEmpty(name)) return null;
+            string value = "hardware=" + hardware + ", encoder=" + name;
+            if (previous == value) return null;
+            previous = value;
+            return "RDP AVC " + value;
+        }
+    }
+
+    static EventLogWatcher WatchEncoder()
+    {
+        EventLogWatcher watcher = null;
+        try
+        {
+            var trace = new EncoderTrace();
+            watcher = new EventLogWatcher(new EventLogQuery(
+                "Microsoft-Windows-RemoteDesktopServices-RdpCoreTS/Operational",
+                PathType.LogName, "*[System[(EventID=162 or EventID=170)]]"));
+            watcher.EventRecordWritten += (sender, args) =>
+            {
+                try
+                {
+                    using (var record = args.EventRecord)
+                    {
+                        if (record == null) { Log("RDP encoder events unavailable"); return; }
+                        var fields = record.Properties;
+                        string entry = trace.Observe(record.Id, record.ActivityId,
+                            fields.Count > 0 ? Convert.ToString(fields[0].Value) : null,
+                            fields.Count > 1 ? Convert.ToString(fields[1].Value) : null);
+                        if (entry != null) Log(entry);
+                    }
+                }
+                catch (Exception ex) { Log("RDP encoder event: " + ex.GetType().Name); }
+            };
+            watcher.Enabled = true;
+            return watcher;
+        }
+        catch (Exception ex)
+        {
+            Log("RDP encoder monitoring unavailable: " + ex.GetType().Name);
+            StopEncoderWatch(watcher);
+            return null;
+        }
+    }
+
+    static void StopEncoderWatch(EventLogWatcher watcher)
+    {
+        try { if (watcher != null) watcher.Dispose(); }
+        catch (Exception ex) { Log("RDP encoder monitor cleanup: " + ex.GetType().Name); }
     }
 
     public static Size FitDisplay(Size desktop, Size available, bool native)
@@ -1694,12 +1756,39 @@ static class Program
         };
         form.ClientSizeChanged += delegate { layoutViewer(); };
         form.ResizeEnd += delegate { logDisplay(); };
+        // Let the ActiveX child windows finish their restore/layout first.
+        var repaint = new Timer { Interval = 250 };
+        string paintReason = null;
+        Action<string> requestPaint = source =>
+        {
+            repaint.Stop();
+            paintReason = source;
+            repaint.Start();
+        };
+        repaint.Tick += delegate
+        {
+            repaint.Stop();
+            if (form.IsDisposed || !form.Visible || form.WindowState == FormWindowState.Minimized ||
+                !rdp.IsHandleCreated || rdp.ClientSize.IsEmpty) return;
+            try
+            {
+                if ((int)ocx.Connected != 1) { Log("RDP repaint skipped: disconnected"); return; }
+                // RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW
+                bool ok = RedrawWindow(rdp.Handle, IntPtr.Zero, IntPtr.Zero, 0x181);
+                Log("RDP viewer repaint: " + paintReason + ", requested=" + ok);
+            }
+            catch (Exception ex) { Log("RDP repaint: " + ex.GetType().Name); }
+        };
         FormWindowState lastWindowState = form.WindowState;
         form.Resize += delegate
         {
             if (lastWindowState == form.WindowState) return;
+            bool restored = lastWindowState == FormWindowState.Minimized;
             lastWindowState = form.WindowState;
-            if (lastWindowState != FormWindowState.Minimized) { layoutViewer(); logDisplay(); }
+            if (lastWindowState == FormWindowState.Minimized) { repaint.Stop(); return; }
+            layoutViewer();
+            logDisplay();
+            if (restored) requestPaint("restore");
         };
 
         bool closingForReal = false;
@@ -1719,6 +1808,7 @@ static class Program
         var timer = new Timer { Interval = 2000 };
         var wallpaper = new WallpaperGuard();
 
+        EventLogWatcher encoderWatch = null;
         Action connect = delegate
         {
             lastAttempt = DateTime.Now;
@@ -1765,6 +1855,8 @@ static class Program
                 }
                 catch (Exception ex) { Log("RDP performance flags: " + ex.GetType().Name); }
                 Log("connecting");
+                StopEncoderWatch(encoderWatch);
+                encoderWatch = WatchEncoder();
                 ocx.Connect();
             }
             catch (Exception ex) { Log("connect failed: " + ex.Message); }
@@ -1804,6 +1896,11 @@ static class Program
         };
         var menu = new ContextMenuStrip();
         menu.Items.Add("显示窗口", null, delegate { show(); });
+        menu.Items.Add("刷新画面", null, delegate
+        {
+            if (form.WindowState == FormWindowState.Minimized) show();
+            requestPaint("manual");
+        });
         menu.Items.Add("重新连接", null, delegate
         {
             Log("manual reconnect");
@@ -2019,6 +2116,8 @@ static class Program
         // 「你的凭据不工作」 box (Leo 2026-11-30 「不能直接修好？」).
         connect();
         Application.Run(form);
+        repaint.Dispose();
+        StopEncoderWatch(encoderWatch);
         tray.Visible = false;
         Log("viewer exit");
         return 0;

@@ -10,10 +10,12 @@ REPO = Path(__file__).resolve().parents[1]
 
 def main():
     source = (REPO / "tools/clone_desktop/CloneDesktop.cs").read_text(encoding="utf-8")
-    # Test only geometry and rotation logic without shell, registry or COM calls.
+    # Test geometry, rotation and encoder tracking without shell, registry or COM calls.
     begin = source.index("internal sealed class RotationCheck")
     end = source.index("static bool LenovoRotation()", begin)
     guard = source[begin:end]
+    begin = source.index("internal sealed class EncoderTrace")
+    guard += source[begin:source.index("static EventLogWatcher WatchEncoder", begin)]
     begin = source.index("public static Size FitDisplay")
     guard += source[begin:source.index("static string PolicyValue", begin)]
     compiler = (
@@ -27,6 +29,17 @@ using System.Drawing;
 class Check {
 """ + guard + """
 static int Main() {
+    var trace = new EncoderTrace();
+    Guid a = Guid.NewGuid(), b = Guid.NewGuid();
+    if (trace.Observe(170, a, "1", "GPU") != null) return 16;
+    trace.Observe(162, a, null, null);
+    trace.Observe(162, b, null, null);
+    if (trace.Observe(170, b, "0", "CPU") != null) return 17;
+    if (trace.Observe(170, a, "1", "GPU") != "RDP AVC hardware=1, encoder=GPU") return 18;
+    if (trace.Observe(170, a, "1", "GPU") != null) return 19;
+    if (trace.Observe(170, a, "0", "CPU") == null) return 20;
+    if (trace.Observe(170, a, "1", "GPU") == null) return 21;
+    if (trace.Observe(170, null, "0", "CPU") != null) return 22;
     var guard = new RotationCheck();
     DateTime t = new DateTime(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
     if (guard.ShouldAdvance(t, t, true, true)) return 1;
