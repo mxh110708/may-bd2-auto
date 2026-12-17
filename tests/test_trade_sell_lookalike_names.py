@@ -68,6 +68,17 @@ PLAYER_MARKERS = (marker(1491, 175), marker(493, 555))
 
 
 class LookalikeNameTests(unittest.TestCase):
+    def test_smoothie_star_is_not_a_third_stack_of_rice(self):
+        frame = np.zeros((1080, 1920, 3), np.uint8)
+        star = text_box("米", 1230, 173, 10, 10)
+        rice = [text_box("米", x, 169, 28, 26) for x in (596, 926)]
+        markers = [marker(x, 173) for x in (493, 825, 1157)]
+        for stacks in (rice, []):
+            with self.subTest(stacks=len(stacks)):
+                trader, _ = sale_trader([star, *stacks], markers)
+                found = trader._locate_sale_items(CalendarEntry("米", "S5"), frame)
+                self.assertEqual([(box.x + 14, 182) for box in stacks], [c.center for c in found])
+
     def test_player_page_never_offers_the_cocktail_for_chocolate(self):
         trader, _ = sale_trader(PLAYER_PAGE, PLAYER_MARKERS)
         found = trader._locate_sale_items(

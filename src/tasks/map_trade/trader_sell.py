@@ -2008,6 +2008,11 @@ class SellFlowMixin:
                 text = str(getattr(box, "name", ""))
                 normalized = self._normal(text)
                 if self._sale_name_matches(normalized, normalized_names):
+                    # 1080p 下食物星标会被 OCR 读成 10px 高的「米」，真米字约 26px。
+                    if len(normalized) == 1:
+                        geometry = self._ocr_box_geometry(box)
+                        if not geometry or geometry[3] < 14 * frame.shape[0] / FHD_1080.height:
+                            continue
                     if self._is_another_goods_name(entry, normalized):
                         continue
                     name_boxes.append(box)

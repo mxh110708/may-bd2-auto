@@ -8,6 +8,7 @@ date picks one, and the saved per-day ticks follow the table in use.
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -100,7 +101,7 @@ class TablePickedByDateTest(unittest.TestCase):
             "黑啤酒炖锅": "R6",
             "土豆汤": "S8",  # 剧情游戏卡 8, on the 11th
             "凯洛养身汤": "E1",
-            "水果冰沙": "E1",
+            "水果冰沙": "S5",
             "巧克力面包": "E1",
             "三文鱼芥末寿司": "S5",
         }
@@ -340,14 +341,18 @@ class PotatoSoupOnThe11thTest(unittest.TestCase):
         # 繁中 game name
         self.assertEqual(("马铃薯汤",), soup[0].aliases)
 
-    def test_the_second_and_third_tables_differ_only_there(self):
+    def test_only_soup_day_and_smoothie_shop_changed(self):
         second = sale_days._table_days(sale_days.SECOND_NEXT_TABLE)
         third = sale_days._table_days(NEXT_TABLE)
         changed = {
             day for day in set(second) | set(third)
             if list(second.get(day, ())) != list(third.get(day, ()))
         }
-        self.assertEqual({8, 11}, changed)
+        self.assertEqual({8, 11, 17}, changed)
+        self.assertEqual(
+            [replace(e, shop="S5:沙漠之花") if e.item == "水果冰沙" else e for e in second[17]],
+            list(third[17]),
+        )
         self.assertEqual(
             [e for e in second[8] if e.item != "土豆汤"], list(third[8])
         )

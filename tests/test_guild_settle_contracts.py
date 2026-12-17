@@ -673,6 +673,9 @@ class GuildSettleContractsTest(unittest.TestCase):
             config_overrides={"失败后继续": True, GUILD_CHILD_KEY: True, MISSION_CHILD_KEY: True},
         )
 
+        now = [0.0]
+        guild.sleep.side_effect = lambda seconds: now.__setitem__(0, now[0] + seconds)
+
         def delayed_sign_in():
             # 启动前仅回主页一次，超时之后不允许再次恢复。
             env.recover_mock.assert_called_once_with(guild)
@@ -682,12 +685,15 @@ class GuildSettleContractsTest(unittest.TestCase):
             mock.patch.object(problem_report, "run_scope", real_scope),
             mock.patch.object(problem_report, "_ring", None),
             mock.patch.object(game_size, "keep_fixed", return_value=False),
-            mock.patch.object(guild, "next_frame", return_value=sample("mail")) as capture,
+            mock.patch("src.utils.network_delay.monotonic", side_effect=lambda: now[0]),
+            mock.patch.object(
+                guild.executor, "next_frame", create=True, return_value=sample("mail")
+            ) as capture,
             mock.patch.object(guild, "run_guild_sign_in", side_effect=delayed_sign_in),
         ):
             self.assertFalse(batch.run(RUN_MODE_ALL))
-        self.assertEqual(4, capture.call_count)
-        self.assertEqual([mock.call(1), mock.call(30), mock.call(30)], guild.sleep.call_args_list)
+        self.assertEqual(39, capture.call_count)
+        self.assertEqual(60, now[0])
         self.assertIs(guild.config, original)
         self.assertEqual([{"check_enabled": False}], resets)
         self.assertEqual([], later)

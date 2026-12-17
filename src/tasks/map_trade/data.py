@@ -267,8 +267,6 @@ SHOP_CARTRIDGE_PAGES: tuple[ShopCartridgePage, ...] = (
             "E3",
             "E5",
         ),
-        # R7 rather than E5 (角色游戏卡16 now): the E crops still hold the old
-        # 「活动游戏卡」 label, so E5 was never seen (解放版 live 12-03).
         confirmation_shop_ids=("R2", "R7"),
     ),
     ShopCartridgePage(

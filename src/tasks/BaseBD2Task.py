@@ -966,6 +966,7 @@ class BaseBD2Task(BaseTask):
             if top:
                 self.player_stepped_in = False  # left by a run stopped while paused
             with (
+                network_delay.track_run(logger),
                 problem_report.run_scope(self, keep) as scope,
                 keep_awake.released_after(top),
                 contextlib.ExitStack() as size_scope,
