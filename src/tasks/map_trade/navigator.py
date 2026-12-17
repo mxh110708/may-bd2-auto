@@ -128,6 +128,7 @@ from src.utils.wait_limits import (
     STUCK_SECONDS,
     is_loading_dark,
     load_wait,
+    logo_loading_dark,
     scene_at_press,
 )
 
@@ -211,6 +212,16 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         self.task = task
         self.vision = vision
         self.card_status = CardStatusDetector(vision)
+
+    def _who(self) -> str:
+        """The task a shared log line belongs to.  The ways home and the
+        screen checks here also run inside 领取人气投票、快速狩猎、每周跑图 and
+        every recovery; logged as 「跑商：」 there, a 问题摘要 of the vote
+        task read like a 跑商 problem (Leo's 4K log 2026-12-14 01:15)."""
+        name = getattr(self.task, "name", "")
+        if not isinstance(name, str) or not name or "跑商" in name or "砍价" in name:
+            return "跑商"
+        return name
 
     def _map_page_template_signal(
         self,
@@ -478,7 +489,9 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
                     )
                 )
             )
-        if "browndust" in loading_text:
+        if "browndust" in loading_text and logo_loading_dark(frame):
+            # The logo word on black; on a bright page it is the page's own
+            # art (人气投票's 「BROWNDUST2 CHARACTER VOTE」 marquee).
             return ScreenState.LOADING
         # The game has more than one loading screen (Leo 2026-11-05 「还有转圈圈
         # 不能一言堂」); any of these is one, beside the logo above (4K PC
@@ -807,7 +820,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
                     continue
             self.task.sleep(interval)
         self.task.log_warning(
-            "跑商：未确认主页（左侧按钮、画面亮度与主页入口文字未同时匹配），"
+            f"{self._who()}：未确认主页（左侧按钮、画面亮度与主页入口文字未同时匹配），"
             f"left={last_left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}, "
             f"p95={last_p95:.0f}/{HOME_DIMMED_P95_THRESHOLD:.0f}, ocr={last_gacha_text or '-'}。"
         )
@@ -851,7 +864,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
             )
             return True
         self.task.log_info(
-            "跑商：返回主页时确认更新公告遮挡，点击公告清理位置后重新严格确认主页，"
+            f"{self._who()}：返回主页时确认更新公告遮挡，点击公告清理位置后重新严格确认主页，"
             f"keywords={'+'.join(matched_group)}, p95={brightness:.0f}。"
         )
         self.task.operate_click(
@@ -944,7 +957,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
                 return True
             self.task.sleep(interval)
         if not quiet:
-            self.task.log_warning(f"跑商：{name} OCR确认超时，OCR={last_text or '-'}。")
+            self.task.log_warning(f"{self._who()}：{name} OCR确认超时，OCR={last_text or '-'}。")
         return False
 
     def _ocr_keywords_in_frame(
