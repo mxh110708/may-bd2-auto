@@ -44,6 +44,7 @@ from src.tasks.task_notifications import (
     suppress_task_completion_notifications,
 )
 from src.utils import game_process, game_size, keep_awake, scheduled_start
+from src.utils.network_delay import NetworkDelay
 from src.utils.stop_exc import reraise_if_stopping
 
 RUN_MODE_ALL = "all"
@@ -585,6 +586,11 @@ class ChildBatchTask(BaseTask):
                 if self._setup_stops():
                     return False
                 return self._run_children(run_mode)
+            except NetworkDelay as exc:
+                self._report_ended = run_report.ENDED_ABORTED
+                self._why = str(exc)
+                self.info_set("状态", self._why)
+                return False
             except (TaskDisabledException, FinishedException):
                 self._report_ended = run_report.ENDED_STOPPED
                 self._record_stopped_progress()
@@ -871,6 +877,11 @@ class ChildBatchTask(BaseTask):
                         stop_remaining = self._record_child_failure(
                             task, child, progress, schedule_store
                         )
+            except NetworkDelay as exc:
+                self._child_finished[child.config_key] = time.time()
+                progress.fail(child.config_key)
+                run_report.row_ended(child.config_key, run_report.FAIL, str(exc))
+                raise
             except (TaskDisabledException, FinishedException):
                 # Stop pressed (or the app finishing): never treat it as a
                 # child failure, or 失败后继续 would recover and carry on.

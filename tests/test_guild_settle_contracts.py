@@ -655,6 +655,50 @@ class GuildSettleContractsTest(unittest.TestCase):
         home_check.assert_not_called()
         self.assertEqual(env.recover_mock.call_count, 2)  # pre-run + _home_after_step_in
 
+    def test_network_timeout_aborts_even_if_continue_on_failure_is_enabled(self):
+        from src.utils.network_delay import TIMEOUT_MESSAGE
+        from tests.test_network_delay import sample
+
+        real_scope = problem_report.run_scope
+        env = self._isolate_runtime()
+        guild, _, _ = self._make_daily_task()
+        original = guild.config
+        later = []
+        batch, resets = self._make_batch(
+            self._production_children(GUILD_CHILD_KEY, MISSION_CHILD_KEY),
+            {
+                DailyTask: guild,
+                MissionRewardTask: _RecordingChild(MISSION_CHILD_KEY, later),
+            },
+            config_overrides={"失败后继续": True, GUILD_CHILD_KEY: True, MISSION_CHILD_KEY: True},
+        )
+
+        def delayed_sign_in():
+            # 启动前仅回主页一次，超时之后不允许再次恢复。
+            env.recover_mock.assert_called_once_with(guild)
+            return guild.capture_frame()
+
+        with (
+            mock.patch.object(problem_report, "run_scope", real_scope),
+            mock.patch.object(problem_report, "_ring", None),
+            mock.patch.object(game_size, "keep_fixed", return_value=False),
+            mock.patch.object(guild, "next_frame", return_value=sample("mail")) as capture,
+            mock.patch.object(guild, "run_guild_sign_in", side_effect=delayed_sign_in),
+        ):
+            self.assertFalse(batch.run(RUN_MODE_ALL))
+        self.assertEqual(4, capture.call_count)
+        self.assertEqual([mock.call(1), mock.call(30), mock.call(30)], guild.sleep.call_args_list)
+        self.assertIs(guild.config, original)
+        self.assertEqual([{"check_enabled": False}], resets)
+        self.assertEqual([], later)
+        self.assertEqual(run_report.ENDED_ABORTED, batch._report_ended)
+        rows = run_report.load(batch.batch_label)["rows"]
+        self.assertEqual(run_report.FAIL, rows[0]["state"])
+        self.assertEqual(TIMEOUT_MESSAGE, rows[0]["note"])
+        env.recover_mock.assert_called_once_with(guild)
+        env.close_game.assert_not_called()
+        env.shutdown.assert_not_called()
+
     def test_batch_stop_restores_original_config(self):
         stop_cases = (
             ("stop", TaskDisabledException("stop")),

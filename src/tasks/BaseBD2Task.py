@@ -28,6 +28,7 @@ from src.utils import (
     image_io,
     keep_awake,
     known_popups,
+    network_delay,
     ocr_reread,
     ocr_size,
     wait_tally,
@@ -65,7 +66,7 @@ from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.press_confirm import POLL_SECONDS as LOOK_AGAIN_POLL_SECONDS
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, PressOutcome, wait_for
 from src.utils.press_confirm import press_and_confirm as _press_and_confirm
-from src.utils.stop_exc import reraise_if_stopping
+from src.utils.stop_exc import reraise_if_stopping, stopping
 from src.utils.template_resolution import offline_template_scale
 from src.utils.wait_limits import STUCK_SECONDS, scene, set_loading_reader, set_popup_closer
 
@@ -937,6 +938,15 @@ class BaseBD2Task(BaseTask):
             return
 
         def guarded_run(self, *args, **run_kwargs):
+            try:
+                return run_in_scope(self, *args, **run_kwargs)
+            except network_delay.NetworkDelay:
+                # 子任务须让批任务一起中止。最外层正常交还执行器，避免再次调度。
+                if problem_report.depth():
+                    raise
+                return False
+
+        def run_in_scope(self, *args, **run_kwargs):
             # Only fully constructed tasks (the executor's); bare test doubles
             # made with object.__new__ have no screen to recover.
             constructed = "_action_interval_lock" in getattr(self, "__dict__", {})
@@ -1215,6 +1225,19 @@ class BaseBD2Task(BaseTask):
             frame = self.next_frame()
             if frame is None:
                 raise RuntimeError("未能从 BD2 截取画面。")
+
+        # 仅在执行任务时等待，后台触发器与停止清理不发起新的等待。
+        if (
+            problem_report.depth()
+            and not stopping()
+            and network_delay.visible(frame)
+            and not problem_report.is_trigger(self)
+        ):
+            try:
+                frame = network_delay.wait_until_clear(self)
+            except network_delay.NetworkDelay as exc:
+                problem_report.note_problem(self, "network", str(exc))
+                raise
 
         # Every wait asks the task looking at the game whether a still screen
         # shows the loading ring or a loading word before calling it stuck.
