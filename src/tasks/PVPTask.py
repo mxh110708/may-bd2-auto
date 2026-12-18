@@ -70,6 +70,8 @@ from src.utils.pvp_repeat import (
     RUNNING,
     RepeatState,
     background_row_read,
+    has_repeat_word,
+    icon_press_point,
     merge_states,
     parse_repeat_state,
     started_toast_read,
@@ -189,7 +191,6 @@ PVP_RESULT_BASE_MINUTES = 20.0
 # bottom right reads 「重复战斗中 0/3」 / 「重复战斗完成 3/3」.
 PVP_REPEAT_ICON_REFERENCE_ROI = (110, 135, 450, 190)
 PVP_REPEAT_CARD_REFERENCE_ROI = (1630, 935, 200, 60)
-PVP_REPEAT_ICON_PATTERNS = [r"重复战斗", r"反复战斗", r"自动战斗"]
 # The 一键日常 report row says how far the background battles got (Leo
 # 2026-12-05 「报表出来时还没打完 报表要写进度」「镜中之战 17/20 类似这样」).
 PVP_REPORT_ROW = "自动PVP"
@@ -2618,12 +2619,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         self.log_info(f"镜中之战：主页显示{repeat.words()}，点开看结果再关掉。")
         opened = self.press_and_confirm(
             "镜中之战「重复战斗完成」图标",
-            lambda: self._click_ocr_pattern_center(
-                PVP_REPEAT_ICON_PATTERNS,
-                name="PVP 重复战斗图标",
-                roi=PVP_REPEAT_ICON_REFERENCE_ROI,
-                after_sleep=1.0,
-            ),
+            lambda: self._click_repeat_icon(after_sleep=1.0),
             self._repeat_result_up,
             still_before=lambda: self._repeat_now() is not None and not self._repeat_result_up(),
             timeout=PVP_REPEAT_RESULT_SECONDS,
@@ -2631,6 +2627,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         )
         if not opened:
             self.log_info("镜中之战：点了「重复战斗」图标没看到结果，留给玩家自己点开。")
+            self._back_home_after_repeat_press()
             return False
         closed = self.press_and_confirm(
             "镜中之战「后台战斗结果」✕",
@@ -2649,6 +2646,52 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         else:
             self.log_warning("镜中之战：后台战斗结果按 ✕ 没关掉。")
         return bool(closed)
+
+    def _click_repeat_icon(self, after_sleep: float = 1.0) -> bool:
+        """Press the 重复战斗 icon at its word's own place in the OCR box,
+        not the box's centre: 「公会联合战重复战斗」 came as one box on the 2K
+        daily 2026-12-18 and its centre (405,196) opened the 亲密度 page."""
+        frame = self.capture_frame()
+        if frame is None:
+            return False
+        roi = PVP_REPEAT_ICON_REFERENCE_ROI
+        boxes = self._ocr_boxes(frame, name="PVP 重复战斗图标", roi=roi)
+        left, top, _ = self._roi_frame(frame, roi)
+        frame_height, frame_width = frame.shape[:2]
+        for box in boxes:
+            text = normalize_ocr_text(getattr(box, "name", ""))
+            if not has_repeat_word(text):
+                continue
+            local_point = icon_press_point(box, text)
+            if local_point is None:
+                continue
+            point = (left + local_point[0], top + local_point[1])
+            self.info_set("PVP 重复战斗图标点击", f"({point[0]:.0f},{point[1]:.0f}) 字：{text}")
+            self._click_client(  # 不用确认：调用处 press_and_confirm 等结果弹窗
+                int(round(point[0])),
+                int(round(point[1])),
+                frame_width,
+                frame_height,
+                after_sleep=after_sleep,
+            )
+            return True
+        return False
+
+    def _back_home_after_repeat_press(self) -> None:
+        """The press may have opened another page (2K 2026-12-18: 亲密度);
+        the next item starts from 主页, so go back now."""
+        try:
+            if self._repeat_now() is not None:
+                return  # 有备案：图标还读得到 = 还在主页
+            from src.tasks.recovery import recover_to_home
+
+            self.log_info("镜中之战：未检测到重复战斗结果，先回主页。")
+            recover_to_home(self)
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as exc:
+            reraise_if_stopping()
+            self.log_info(f"镜中之战：点击重复战斗后返回主页失败：{exc!r}")
 
     def finish_background_battle(self, why: str = "") -> bool:
         """一键日常 calls this before 领取任务奖励 and at its end: one look at

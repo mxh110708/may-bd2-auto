@@ -29,7 +29,7 @@ from src.compat.safe_json import write_text_atomic
 from src.ui.shell import data
 from src.ui.shell.safe import guarded
 from src.ui.shell.widgets import shell_buttons, t, tf
-from src.utils import clone_desktop, clone_logs, game_process, player_call
+from src.utils import clone_desktop, clone_logs, game_process, login_waiters, player_call
 
 logger = Logger.get_logger(__name__)
 
@@ -686,6 +686,20 @@ def _has_pending_start() -> bool:
     )
 
 
+def _waiting_job_name() -> str:
+    """The task waiting here for the auto-login ("" when none)."""
+    job = _waiting_job
+    if not job:
+        return ""
+    return str(getattr(job.get("task"), "name", "") or "")
+
+
+# The auto-login keeps looking (and goes home) while this task waits for it,
+# as for a waiting 一键日常 (live 2K 桌面分身 2026-12-18: it stopped looking
+# after a minute and 回到主页 waited its full time).
+login_waiters.register(_waiting_job_name)
+
+
 def drop_waiting_job() -> bool:
     """停止: forget the task waiting here for the login, and the start that
     would be tried again; True when a task was waiting."""
@@ -813,6 +827,13 @@ def _run_pending_job() -> None:
             # ok's start, so 停止 meanwhile cancels it (finding 43).
             logger.info(f"clone job: opening the game before {task.name}")
             _open_game_only()
+        elif single and _login_pending() and _executor_paused():
+            # Live 4K 桌面分身 2026-12-11 (自动钓鱼): the game was already up,
+            # so nothing started the paused executor and the auto-login never
+            # ran; the task waited its full ten minutes.  Start the executor
+            # (the game stays as it is) so the login can see the screen.
+            logger.info(f"分身任务：游戏已启动，先恢复自动登录，再执行「{task.name}」。")
+            _open_game_only()
         if single and (opening or _login_pending()):
             _waiting_job.update(
                 task=task,
@@ -910,6 +931,14 @@ def _ran_since_started(task) -> bool:
     try:
         return float(getattr(task, "start_time", 0) or 0) >= float(_started_job.get("at") or 0)
     except (TypeError, ValueError):
+        return False
+
+
+def _executor_paused() -> bool:
+    """ok's executor is not running its trigger tasks (the auto-login)."""
+    try:
+        return bool(getattr(data.executor(), "paused", False))
+    except Exception:
         return False
 
 
