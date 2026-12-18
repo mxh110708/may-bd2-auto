@@ -15,7 +15,7 @@ def main():
     end = source.index("static bool LenovoRotation()", begin)
     guard = source[begin:end]
     begin = source.index("internal sealed class EncoderTrace")
-    guard += source[begin:source.index("static EventLogWatcher WatchEncoder", begin)]
+    guard += source[begin:source.index("static readonly System.Diagnostics.Stopwatch", begin)]
     begin = source.index("public static Size FitDisplay")
     guard += source[begin:source.index("static string PolicyValue", begin)]
     compiler = (
@@ -40,6 +40,24 @@ static int Main() {
     if (trace.Observe(170, a, "0", "CPU") == null) return 20;
     if (trace.Observe(170, a, "1", "GPU") == null) return 21;
     if (trace.Observe(170, null, "0", "CPU") != null) return 22;
+    // Software-only startup and a brief fallback must not cause reconnection.
+    var recovery = new EncoderTrace();
+    recovery.Observe(162, a, null, null);
+    recovery.Observe(170, a, "0", "CPU", 0);
+    if (recovery.Due(180)) return 23;
+    recovery.Observe(170, a, "1", "GPU", 181);
+    recovery.Observe(170, a, "0", "CPU", 190);
+    recovery.Observe(170, a, "1", "GPU", 191);
+    if (recovery.Due(260)) return 24;
+    recovery.Observe(170, a, "0", "CPU", 300);
+    recovery.Observe(170, b, "1", "GPU", 350);
+    if (recovery.Due(359.99) || !recovery.Due(360)) return 25;
+    if (recovery.Due(599, 600) || !recovery.Due(600, 600)) return 26;
+    long sec = TimeSpan.TicksPerSecond;
+    if (recovery.TakeRecovery(600, sec) || recovery.TakeRecovery(602, sec)) return 27;
+    if (recovery.TakeRecovery(604, 0) || recovery.TakeRecovery(606, 7*sec)) return 28;
+    if (recovery.TakeRecovery(612, 13*sec) || !recovery.TakeRecovery(614, 15*sec)) return 29;
+    if (recovery.TakeRecovery(616, 17*sec) || recovery.Due(1800)) return 30;
     var guard = new RotationCheck();
     DateTime t = new DateTime(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
     if (guard.ShouldAdvance(t, t, true, true)) return 1;
