@@ -93,7 +93,7 @@ def policy_hint(fps: int, applied: bool | None = None) -> str:
         return "未完成系统优化，请检查管理员授权和写入权限"
     if actual is None:
         return "无法核实系统策略，请检查读取权限"
-    expected = (FPS_INTERVAL_MS[fps], 1, 1, 1, 1)
+    expected = (FPS_INTERVAL_MS[fps], 1, 0, 1, 1)
     if actual == expected:
         return "系统策略已更新，请重开分身" if applied else "系统策略与当前设置一致"
     names = ("帧间隔", "GPU", "硬件编码", "WDDM", "AVC444")

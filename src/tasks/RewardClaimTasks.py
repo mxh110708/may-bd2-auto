@@ -107,8 +107,6 @@ class _ClaimTaskBase(ClaimPageMixin, BaseBD2Task):
 
 class MailRewardTask(_ClaimTaskBase):
     claim_log_name = "mail"
-    # The reward popups go to the 跑完的结算 page's 邮件领到的.
-    report_picture_kind = "mail"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -61,10 +61,11 @@ class CloneDisplayTest(unittest.TestCase):
 
     def test_policy(self):
         with patch.object(q, "read_policy", return_value=(33, 1, 1, 1, 0)):
+            self.assertIn("硬件编码 1 → 0", q.policy_hint(60))
             self.assertIn("33 → 15 ms", q.policy_hint(60))
             self.assertIn("AVC444 0 → 1", q.policy_hint(60))
             self.assertIn("仍不一致", q.policy_hint(60, True))
-        with patch.object(q, "read_policy", return_value=(15, 1, 1, 1, 1)):
+        with patch.object(q, "read_policy", return_value=(15, 1, 0, 1, 1)):
             self.assertIn("已更新", q.policy_hint(60, True))
             self.assertIn("未完成", q.policy_hint(60, False))
         with patch.object(q, "read_policy", return_value=None):

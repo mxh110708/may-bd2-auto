@@ -16,7 +16,7 @@ $tsPolicyKey = 'mock-policy'
 $clientKey = 'mock-client'
 $tsKey = 'mock-service'
 $DataDir = Join-Path $PSScriptRoot 'mock-display-fixtures'
-$values = @{ DWMFRAMEINTERVAL = 33; AVC444ModePreferred = 0 }
+$values = @{ DWMFRAMEINTERVAL = 33; AVC444ModePreferred = 0; AVCHardwareEncodePreferred = 1 }
 $removed = [System.Collections.Generic.List[string]]::new()
 function Get-ItemProperty($Path, $Name) { [pscustomobject]$values }
 function Set-ItemProperty($Path, $Name, $Value, $Type) { $values[$Name] = $Value }
@@ -32,13 +32,15 @@ function Invoke-Elevated { $authorized }
 $state = @{}
 foreach ($pair in @(@(30,33), @(60,15), @(90,11), @(120,8))) {
     Apply-RdpQualityPolicies $state $pair[0]
-    if ($values.DWMFRAMEINTERVAL -ne $pair[1] -or $values.AVC444ModePreferred -ne 1) {
+    if ($values.DWMFRAMEINTERVAL -ne $pair[1] -or $values.AVC444ModePreferred -ne 1 -or
+        $values.AVCHardwareEncodePreferred -ne 0 -or $values.bEnumerateHWBeforeSW -ne 1 -or
+        $values.fEnableWddmDriver -ne 1) {
         throw 'Wrong display policy'
     }
 }
 $state.rdpPolicyBefore = $state.rdpPolicyBefore | ConvertTo-Json | ConvertFrom-Json
 Restore-RdpQualityPolicies $state
-if ($values.DWMFRAMEINTERVAL -ne 33 -or $values.AVC444ModePreferred -ne 0 -or $values.Count -ne 2) {
+if ($values.DWMFRAMEINTERVAL -ne 33 -or $values.AVC444ModePreferred -ne 0 -or $values.AVCHardwareEncodePreferred -ne 1 -or $values.Count -ne 3) {
     throw 'Original policies did not survive repeated apply and restore'
 }
 $authorized = $false
@@ -49,7 +51,9 @@ if (($removed -join ',') -ne 'CloneDesktop.exe,quality.txt,display.txt,display-s
     throw 'Viewer settings were not cleared before removing the backup'
 }
 Apply-RdpQualityPolicies @{} 60
-if ($values.DWMFRAMEINTERVAL -ne 15 -or $values.AVC444ModePreferred -ne 1) {
+if ($values.DWMFRAMEINTERVAL -ne 15 -or $values.AVC444ModePreferred -ne 1 -or
+        $values.AVCHardwareEncodePreferred -ne 0 -or $values.bEnumerateHWBeforeSW -ne 1 -or
+        $values.fEnableWddmDriver -ne 1) {
     throw 'Reactivation failed'
 }
 Write-Output 'Offline policy and restore checks passed'

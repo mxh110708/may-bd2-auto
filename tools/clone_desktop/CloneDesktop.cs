@@ -517,28 +517,7 @@ static class Program
     {
         Guid? activity;
         string previous;
-        bool hardwareSeen;
-        double? fallback;
-        long idleStamp;
-        internal bool Due(double now, double nextRecovery = 0)
-        {
-            return now >= nextRecovery && fallback.HasValue && now - fallback.Value >= 60;
-        }
-
-        internal bool TakeRecovery(double now, long stamp)
-        {
-            if (!Due(now) || stamp == 0) { idleStamp = 0; return false; }
-            if (idleStamp == 0 || stamp <= idleStamp ||
-                stamp - idleStamp > TimeSpan.FromSeconds(5).Ticks)
-            {
-                idleStamp = stamp;
-                return false;
-            }
-            fallback = null;
-            return true;
-        }
-
-        public string Observe(int id, Guid? current, string hardware, string name, double now = 0)
+        public string Observe(int id, Guid? current, string hardware, string name)
         {
             if (!current.HasValue || current == Guid.Empty) return null;
             if (id == 162 && !activity.HasValue) activity = current;
@@ -546,52 +525,16 @@ static class Program
             string value = "hardware=" + hardware + ", encoder=" + name;
             if (previous == value) return null;
             previous = value;
-            if (hardware == "0" && hardwareSeen)
-            {
-                if (!fallback.HasValue) fallback = now;
-            }
-            else
-            {
-                hardwareSeen = hardware == "1";
-                fallback = null;
-                idleStamp = 0;
-            }
             return "RDP AVC " + value;
         }
     }
 
-    static readonly System.Diagnostics.Stopwatch uptime = System.Diagnostics.Stopwatch.StartNew();
-
-    static long IdleStamp()
-    {
-        try
-        {
-            string path = Path.Combine(dataDir, "clone-status.json");
-            DateTime written = File.GetLastWriteTimeUtc(path);
-            double age = (DateTime.UtcNow - written).TotalSeconds;
-            if (age < 0 || age > 4 || File.Exists(Path.Combine(dataDir, "pending-run.json")) ||
-                File.Exists(endRequestPath)) return 0;
-            var json = new System.Web.Script.Serialization.JavaScriptSerializer();
-            var status = json.Deserialize<System.Collections.Generic.Dictionary<string, object>>(
-                File.ReadAllText(path));
-            if (!Object.Equals(status["reconnect_idle"], true) ||
-                File.GetLastWriteTimeUtc(path) != written) return 0;
-            uint session;
-            using (var tool = System.Diagnostics.Process.GetProcessById((int)status["pid"]))
-            {
-                if (!WTSGetChildSessionId(out session) || session == 0 || session != tool.SessionId)
-                    return 0;
-            }
-            return written.Ticks;
-        }
-        catch (Exception) { return 0; } // Missing, stale or unreadable: never assume idle.
-    }
-
-    static EventLogWatcher WatchEncoder(EncoderTrace trace)
+    static EventLogWatcher WatchEncoder()
     {
         EventLogWatcher watcher = null;
         try
         {
+            var trace = new EncoderTrace();
             watcher = new EventLogWatcher(new EventLogQuery(
                 "Microsoft-Windows-RemoteDesktopServices-RdpCoreTS/Operational",
                 PathType.LogName, "*[System[(EventID=162 or EventID=170)]]"));
@@ -603,10 +546,9 @@ static class Program
                     {
                         if (record == null) { Log("RDP encoder events unavailable"); return; }
                         var fields = record.Properties;
-                        string entry;
-                        lock (trace) entry = trace.Observe(record.Id, record.ActivityId,
+                        string entry = trace.Observe(record.Id, record.ActivityId,
                             fields.Count > 0 ? Convert.ToString(fields[0].Value) : null,
-                            fields.Count > 1 ? Convert.ToString(fields[1].Value) : null, uptime.Elapsed.TotalSeconds);
+                            fields.Count > 1 ? Convert.ToString(fields[1].Value) : null);
                         if (entry != null) Log(entry);
                     }
                 }
@@ -1867,18 +1809,6 @@ static class Program
         var wallpaper = new WallpaperGuard();
 
         EventLogWatcher encoderWatch = null;
-        EncoderTrace encoder = null;
-        double nextRecovery = 0;
-        Action<bool> reconnect = automatic =>
-        {
-            Log(automatic ? "automatic reconnect: RDP AVC software fallback >=60s, idle" : "manual reconnect");
-            nextRecovery = uptime.Elapsed.TotalSeconds + 600;
-            failedReconnects = 0;
-            wantReconnect = true;
-            lastAttempt = DateTime.MinValue;
-            try { if ((int)ocx.Connected != 0) ocx.Disconnect(); }
-            catch (Exception ex) { Log("disconnect failed: " + ex.GetType().Name); }
-        };
         Action connect = delegate
         {
             lastAttempt = DateTime.Now;
@@ -1926,8 +1856,7 @@ static class Program
                 catch (Exception ex) { Log("RDP performance flags: " + ex.GetType().Name); }
                 Log("connecting");
                 StopEncoderWatch(encoderWatch);
-                encoder = new EncoderTrace();
-                encoderWatch = WatchEncoder(encoder);
+                encoderWatch = WatchEncoder();
                 ocx.Connect();
             }
             catch (Exception ex) { Log("connect failed: " + ex.Message); }
@@ -1974,7 +1903,11 @@ static class Program
         });
         menu.Items.Add("重新连接", null, delegate
         {
-            reconnect(false);
+            Log("manual reconnect");
+            failedReconnects = 0;
+            wantReconnect = true;
+            lastAttempt = DateTime.MinValue;
+            try { if ((int)ocx.Connected != 0) ocx.Disconnect(); } catch { }
         });
         menu.Items.Add("关闭桌面分身（退出游戏与工具）", null, delegate { form.Close(); });
         tray.ContextMenuStrip = menu;
@@ -2056,19 +1989,6 @@ static class Program
                 if (state == 1 || everConnected) wallpaper.Check(false);
                 if (state == 1)
                 {
-                    double now = uptime.Elapsed.TotalSeconds;
-                    if (!closingForReal && !launchPending && encoder != null)
-                    {
-                        bool due;
-                        lock (encoder) due = encoder.Due(now, nextRecovery);
-                        if (due)
-                        {
-                            long stamp = IdleStamp();
-                            bool recover;
-                            lock (encoder) recover = encoder.TakeRecovery(now, stamp);
-                            if (recover) { reconnect(true); return; }
-                        }
-                    }
                     failedReconnects = 0;
                     // Connected means Windows accepted the sign-in (network level authentication).
                     everConnected = true;

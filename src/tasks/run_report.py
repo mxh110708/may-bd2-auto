@@ -5,8 +5,8 @@ took and why it was skipped or failed) and saves it when it ends, normally,
 by Stop or by an error.  The UI reads the live copy for the 跑的时候 view and
 the saved one for the summary and the home page's 上次运行 card.
 
-Tasks can add pictures to the report while it runs (the claimed mail
-rewards); they are saved under ``screenshots/run_report/<game day>/`` and only
+Diagnostic and gacha result pictures are saved under
+``screenshots/run_report/<game day>/`` and only
 the last few game days are kept.
 """
 

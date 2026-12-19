@@ -658,7 +658,6 @@ def update_viewer() -> None:
         "/r:Microsoft.CSharp.dll",
         "/r:System.Core.dll",
         "/r:System.Management.dll",
-        "/r:System.Web.Extensions.dll",
         str(VIEWER_SOURCE),
     ]
     try:

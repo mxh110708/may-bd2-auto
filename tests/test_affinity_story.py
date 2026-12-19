@@ -256,7 +256,6 @@ class WatchFlowTest(unittest.TestCase):
         )
         task._settled_detail = lambda key, label: detail
         task._story_reward = lambda frame: [] if frame == "reward" else None
-        task._save_reward_picture = lambda frame: task.notes.append("reward picture")
         # The popup's title still shows under the reward banner.
         task._story_popup_open = lambda frame=None: (
             (screens["now"] if frame is None else frame) in ("popup", "reward")
@@ -279,7 +278,7 @@ class WatchFlowTest(unittest.TestCase):
         self.assertIs(task._read_new_story(card, detail), detail)
         self.assertEqual(task.sent, [0x71, 0x0D, 0x1B, 0x1B])  # F2, Enter, Esc reward, Esc popup
         self.assertNotIn(story.STORY_CLOSE_POINT, task.clicks)
-        self.assertEqual(task.notes, ["reward picture"])
+        self.assertEqual(task.notes, [])
         self.assertTrue(any("奖励弹窗" in line for line in task.logs))
         self.assertEqual(task.screens["now"], "panel")
 

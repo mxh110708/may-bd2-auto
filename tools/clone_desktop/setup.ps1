@@ -82,10 +82,10 @@ function Apply-RdpQualityPolicies([hashtable]$state, [int]$fps) {
         New-Item -Path $tsPolicyKey -Force | Out-Null
     }
     Set-ItemProperty -Path $tsPolicyKey -Name bEnumerateHWBeforeSW -Value 1 -Type DWord
-    Set-ItemProperty -Path $tsPolicyKey -Name AVCHardwareEncodePreferred -Value 1 -Type DWord
+    Set-ItemProperty -Path $tsPolicyKey -Name AVCHardwareEncodePreferred -Value 0 -Type DWord
     Set-ItemProperty -Path $tsPolicyKey -Name fEnableWddmDriver -Value 1 -Type DWord
     Set-ItemProperty -Path $tsPolicyKey -Name AVC444ModePreferred -Value 1 -Type DWord
-    Say "已应用桌面分身画质策略：$fps FPS（DWMFRAMEINTERVAL=$interval, GPU=1, AVC444=1）"
+    Say "已应用桌面分身画质策略：$fps FPS（DWMFRAMEINTERVAL=$interval, GPU=1, H.264 软件编码, AVC444=1）"
 }
 
 function Restore-RdpQualityPolicies([hashtable]$state) {
@@ -300,7 +300,6 @@ function Install {
         '/r:Microsoft.CSharp.dll',
         '/r:System.Core.dll',
         '/r:System.Management.dll',
-        '/r:System.Web.Extensions.dll',
         $source
     )
     $output = Invoke-Native { & $csc @cscArgs }

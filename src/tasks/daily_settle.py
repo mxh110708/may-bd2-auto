@@ -34,7 +34,6 @@ from dataclasses import dataclass
 from time import monotonic
 
 import cv2
-import numpy as np
 
 from src.tasks.claim_page import (
     CLAIM_GREY,
@@ -45,7 +44,6 @@ from src.tasks.claim_page import (
 )
 from src.utils.list_end import ListEnd
 from src.utils.ocr_utils import normalize_ocr_text
-from src.utils.stop_exc import reraise_if_stopping
 
 LABEL = "每日结算"
 TITLE_KEYWORDS = ("每日结算",)
@@ -116,122 +114,7 @@ PAID_WORDS = ("钻石", "购买", "付费", "花费")
 PAID_CANCEL_POINT = (848, 821)
 CANCEL_WORDS = ("取消",)
 # Key of _settle_rows' result for the 一键进行 pressed first.
-# 跑完的结算 page: 「一键进行领到的」 pictures.
-SETTLE_PICTURE_KIND = "settle"
-# The REWARD item row (Leo 12-03 4K 繁中, 「获得24种」 = two screens): ~16 items
-# a screen; dragged right to left on its middle line.
-REWARD_ROW_BAND = (0, 500, 1920, 100)  # x, y, w, h in REFERENCE_SIZE
-REWARD_DRAG_FROM = (1700, 550)
-REWARD_DRAG_TO = (260, 550)
-REWARD_DRAG_SECONDS = 0.6
-REWARD_DRAG_SETTLE_SECONDS = 1.0
-# The row's background has blue chevrons that slide by themselves (Leo 12-04
-# 2K: 「获得3种」 saved 5 times, chevrons moved, items did not), so only the
-# item pixels are compared: anything clearly blue is background.
-REWARD_ROW_BLUE_MARGIN = 25  # blue minus max(red, green) at or above this: background
-REWARD_ROW_ITEM_MIN_SHARE = 0.01  # fewer item pixels than this: nothing to compare
-REWARD_ROW_END_DIFF = 8.0  # mean grey change on the item pixels below this: the row did not move
-REWARD_MAX_PAGES = 5
-# 「获得N种」 (N kinds): 16 fit one 4K/2K screen and a drag brings ~12 new
-# ones (12-03 4K 「获得24种」 = 2 pages); both counted low so a page is never
-# missed.  No N read: only the item check above stops the drags.
-REWARD_KINDS_ONE_SCREEN = 14
-REWARD_KINDS_PER_DRAG = 10
-# The REWARD row opens with a reveal effect: tiles flash pure white one after
-# another (Leo 12-10 简中 「获得33种」 picture: tiles 11-14 still white, 「可能要等个
-# 一秒 在截图 因为太快 他特效还没跑完」).  Wait at least REVEAL_MIN, then until
-# two looks REVEAL_LOOK apart show the items still and no white tiles; at
-# REVEAL_MAX the picture is saved anyway.  White share of the row band: 0.16
-# with 4 flashing tiles, at most 0.008 on revealed rows (12-10 4K pictures).
-REWARD_REVEAL_MIN_SECONDS = 1.0
-REWARD_REVEAL_LOOK_SECONDS = 0.3
-REWARD_REVEAL_MAX_SECONDS = 4.0
-REWARD_FLASH_WHITE_MIN = 235  # every channel at or above this: a flashing tile
-REWARD_FLASH_SHARE = 0.03  # white share of the row band at or above this: still revealing
 ONE_CLICK_KEY = "一键进行"
-
-
-def reference_to_client(point: tuple[int, int], size: tuple[int, int]) -> tuple[int, int]:
-    return round(point[0] * size[0] / REFERENCE_SIZE[0]), round(
-        point[1] * size[1] / REFERENCE_SIZE[1]
-    )
-
-
-def reward_row(frame) -> np.ndarray:
-    """The REWARD item row, colour, at REFERENCE_SIZE (to see if a drag moved it)."""
-    height, width = frame.shape[:2]
-    if (width, height) != REFERENCE_SIZE:
-        frame = cv2.resize(frame, REFERENCE_SIZE, interpolation=cv2.INTER_AREA)
-    x, y, w, h = REWARD_ROW_BAND
-    band = frame[y : y + h, x : x + w]
-    if band.ndim == 2:
-        band = cv2.cvtColor(band, cv2.COLOR_GRAY2BGR)
-    return band.astype(np.int16)
-
-
-def reward_item_mask(row: np.ndarray) -> np.ndarray:
-    """Pixels of ``reward_row`` that are not the blue background (items, their tiles)."""
-    blue, green, red = row[..., 0], row[..., 1], row[..., 2]
-    return (blue - np.maximum(green, red)) < REWARD_ROW_BLUE_MARGIN
-
-
-def reward_row_moved(before: np.ndarray, after: np.ndarray) -> bool:
-    """Did a drag move the items?  The sliding chevrons behind them do not count."""
-    items = reward_item_mask(before) | reward_item_mask(after)
-    if float(np.mean(items)) < REWARD_ROW_ITEM_MIN_SHARE:
-        return False
-    grey = np.abs(np.mean(before, axis=2) - np.mean(after, axis=2))
-    return float(np.mean(grey[items])) >= REWARD_ROW_END_DIFF
-
-
-def reward_flashing(row: np.ndarray) -> bool:
-    """Are tiles of ``reward_row`` still flashing white (the reveal effect)?"""
-    white = np.min(row, axis=2) >= REWARD_FLASH_WHITE_MIN
-    return float(np.mean(white)) >= REWARD_FLASH_SHARE
-
-
-def wait_reward_revealed(task, label: str):
-    """Let the REWARD reveal effect finish; returns the frame to save.
-
-    ``task`` needs ``capture_frame``, ``sleep`` and ``log_info``.  Done when
-    two looks in a row show the item row still and no flashing tile, after
-    at least REWARD_REVEAL_MIN_SECONDS; at REWARD_REVEAL_MAX_SECONDS the last
-    frame is used (a picture mid-effect beats no picture)."""
-    started = monotonic()
-    task.sleep(REWARD_REVEAL_MIN_SECONDS)
-    frame = task.capture_frame()
-    before = reward_row(frame)
-    while True:
-        if (
-            monotonic() - started >= REWARD_REVEAL_MAX_SECONDS
-        ):  # 自己等：特效最多等这么久，到了照样截图
-            why = "还有物品在闪白光" if reward_flashing(before) else "物品还在动"
-            task.log_info(f"{label}：奖励特效等了{REWARD_REVEAL_MAX_SECONDS:g}秒还没停（{why}），照样截图。")
-            return frame
-        task.sleep(REWARD_REVEAL_LOOK_SECONDS)
-        frame = task.capture_frame()
-        row = reward_row(frame)
-        if (
-            not reward_flashing(row)
-            and not reward_flashing(before)
-            and not reward_row_moved(before, row)
-        ):
-            return frame
-        before = row
-
-
-def reward_kinds(text: str) -> int | None:
-    """N of 「获得N种」 on the REWARD screen, None when it was not read."""
-    match = REWARD_COUNT.search(normalize_ocr_text(text or ""))
-    return int(match.group(1)) if match else None
-
-
-def reward_pages(kinds: int | None) -> int:
-    """At most this many REWARD pictures for N kinds (a short row: one, no drag)."""
-    if kinds is None:
-        return REWARD_MAX_PAGES
-    extra = max(0, kinds - REWARD_KINDS_ONE_SCREEN)
-    return min(REWARD_MAX_PAGES, 1 + -(-extra // REWARD_KINDS_PER_DRAG))
 
 
 def one_click_lit(frame) -> bool:
@@ -519,8 +402,6 @@ class DailySettleMixin(ClaimPageMixin):
                 self._save_flow_diagnostic("settle_quick_hunt_no_reward")
                 return False
             self.sleep(1.0)
-        self._save_settle_pictures(label, text)  # waits for the reveal effect itself
-        # A drag the game took as a tap already closed it: nothing to press.
         closed = not self._settle_reward_seen()[0] or self.press_and_confirm(
             f"{label}：关掉奖励",
             lambda: self._click_reference(960, 1000, after_sleep=0.8),
@@ -535,55 +416,6 @@ class DailySettleMixin(ClaimPageMixin):
         if who == "快速狩猎":
             self._status_set("快速狩猎米饭", "已一键进行")
         return True
-
-    def _save_settle_pictures(self, label: str, text: str = "") -> None:
-        """What 一键进行 gave (抽抽乐 too) goes to the 完成的结算 page, like
-        the old free gacha's result (Leo 2026-12-03 「一键运行获得的物品也要
-        截图起来 和旧版抽抽乐同理」).
-
-        The row shows ~16 items; more (3.5 周年 gacha + 圣石 …, 「获得24种」
-        Leo 12-03 「要往右滑 才可以截图到所有获得的物品」) are dragged into
-        view and saved page by page, until the items stop moving.  ``text``:
-        the REWARD screen's words; 「获得N种」 caps the pages (a short row
-        fits one screen and is not dragged at all)."""
-        from src.tasks import run_report
-
-        kinds = reward_kinds(text)
-        pages = reward_pages(kinds)
-        before = None
-        size = REFERENCE_SIZE
-        for page in range(pages):
-            if page:
-                if not self.drag_client(
-                    reference_to_client(REWARD_DRAG_FROM, size),
-                    reference_to_client(REWARD_DRAG_TO, size),
-                    duration=REWARD_DRAG_SECONDS,
-                    after_sleep=REWARD_DRAG_SETTLE_SECONDS,
-                ):
-                    self.log_info(f"{label}：奖励列往右拉没拉成，只存了{page}张。")
-                    return
-            try:
-                # The first page opens with the reveal effect (Leo 12-10
-                # 「特效还没跑完」); a dragged page is only waited on by the drag.
-                frame = self.capture_frame() if page else wait_reward_revealed(self, label)
-            except Exception as exc:
-                reraise_if_stopping()
-                self.log_info(f"{label}：奖励画面截图失败（{exc}），不影响领取。")
-                return
-            if page and not self._settle_reward_seen()[0]:
-                self.log_info(f"{label}：往右拉后奖励画面关掉了，存了{page}张。")
-                return
-            size = (frame.shape[1], frame.shape[0])
-            row = reward_row(frame)
-            if before is not None and not reward_row_moved(before, row):
-                self.log_info(f"{label}：奖励列到底了（物品没动），存了{page}张。")
-                return
-            run_report.save_picture(frame, SETTLE_PICTURE_KIND)
-            before = row
-        if kinds is not None and pages < REWARD_MAX_PAGES:
-            self.log_info(f"{label}：奖励共{kinds}种，{pages}张就拍全了，不再往右拉。")
-        else:
-            self.log_info(f"{label}：奖励列存满{pages}张，不再往右拉。")
 
     def _settle_press_cancel(self) -> None:
         boxes = self._reference_boxes(self.capture_frame(), REWARD_ROI, "取消按钮")

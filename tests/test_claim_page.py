@@ -185,6 +185,23 @@ class SettleEscapeTest(unittest.TestCase):
         )
         return task, presses
 
+    def test_mail_reward_is_dismissed_without_a_report_picture(self):
+        from unittest.mock import patch
+
+        from src.tasks.RewardClaimTasks import MailRewardTask
+
+        task, presses = self._task(closes_on_escape=True)
+        task.claim_log_name = "mail"
+        task._box_with = lambda *_: None if presses else object()
+        task._click_box = lambda *_a, **_k: presses.append("dismiss")
+        task._title_visible = lambda *_: bool(presses)
+        task._frame_brightness = lambda _: 80.0
+        self.assertFalse(getattr(MailRewardTask, "report_picture_kind", None))
+        with patch("src.tasks.run_report.save_picture") as save:
+            self.assertTrue(ClaimPageMixin._settle_after_claim(task, "邮件", ("邮件",), 80.0))
+            save.assert_not_called()
+        self.assertEqual(presses, ["dismiss"])
+
     def test_an_overlay_the_taps_leave_is_closed_by_escape(self):
         task, presses = self._task(closes_on_escape=True)
         self.assertTrue(ClaimPageMixin._settle_after_claim(task, "通行证", ("通行证",), 80.0))
@@ -250,7 +267,6 @@ class SettleSlowPcTest(unittest.TestCase):
             _box_with=lambda boxes, keywords: next(
                 (b for b in boxes if any(k in b.name for k in keywords)), None
             ),
-            _save_reward_picture=lambda *a, **k: None,
             _click_box=click_box,
             _frame_brightness=lambda frame: 20.0 if covered() else 80.0,
             _title_visible=lambda *a: not covered(),

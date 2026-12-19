@@ -243,7 +243,7 @@ class CloneDisplayControls:
             else "随窗口等比放大或缩小，重开分身生效"
         )
         hint = self.model.policy_hint(profile.fps, applied)
-        self.boost.set_sub(f"优先使用 GPU 硬件编码和 AVC444 · {hint}")
+        self.boost.set_sub(f"RDP 软件编码 · GPU 渲染 · AVC444 · {hint}")
 
 
 class SettingsPage(Page):
@@ -434,7 +434,7 @@ class SettingsPage(Page):
             HubRow(
                 "image",
                 "截图文件夹",
-                "查看结算截图与问题诊断截图（每次启动自动清理 15 天前文件）",
+                "查看问题诊断、战斗及抽抽乐结果截图（每次启动自动清理 15 天前文件）",
                 on_click=lambda: actions.open_folder("screenshots"),
             )
         )

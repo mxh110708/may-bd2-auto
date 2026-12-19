@@ -664,7 +664,6 @@ class AffinityTalkTask(_ClaimTaskBase):
         line = self._story_reward(frame)
         if line is None:
             return False
-        self._save_reward_picture(frame)
         self.log_info(f"{LABEL}：关闭看故事的奖励弹窗。")
         self.tap_escape(after_sleep=1.0)
         if self._poll(lambda: self._story_reward(self.capture_frame()) is None, 2.0):
@@ -1137,7 +1136,6 @@ class AffinityTalkTask(_ClaimTaskBase):
             press = self._box_with(boxes, (CONFIRM_TEXT,))
         if press is None:
             return False
-        self._save_reward_picture(frame)
         self.log_info(f"{LABEL}：关闭奖励弹窗（{getattr(press, 'name', '')}）。")
         self._click_box(press, after_sleep=0.8)  # 不用确认：调用处循环，弹窗还在下一轮再关
         return True

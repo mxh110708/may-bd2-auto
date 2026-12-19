@@ -152,7 +152,6 @@ class SettlementGraceTest(unittest.TestCase):
                 task.capture_frame = lambda: None
                 task.press_and_confirm = mock.Mock(return_value=True)
                 task._settle_press_cancel = mock.Mock()
-                task._save_settle_pictures = mock.Mock()
                 task._settle_reward_seen = mock.Mock(side_effect=[
                     (False, False, "进行中"), (False, False, ""),
                     (not paid, paid, "购买" if paid else "REWARD"),
@@ -165,7 +164,6 @@ class SettlementGraceTest(unittest.TestCase):
                     self.assertIs(task._settle_one_click([]), not paid)
                 self.assertEqual(2, clock.now)
                 self.assertEqual(int(paid), task._settle_press_cancel.call_count)
-                self.assertEqual(int(not paid), task._save_settle_pictures.call_count)
                 task.press_and_confirm.assert_called_once()
 
 

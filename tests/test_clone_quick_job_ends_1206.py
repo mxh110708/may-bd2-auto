@@ -58,24 +58,6 @@ class QuickCloneJobTest(unittest.TestCase):
         self.assertFalse(status["running"])
         self.assertNotEqual("正在打开游戏", status["stage"])
 
-    def test_reconnect_only_after_jobs_and_login_are_idle(self):
-        with (
-            mock.patch("src.tasks.run_report.active", return_value=None),
-            mock.patch.object(clone_flow, "_login_pending", return_value=False) as login,
-            mock.patch.dict(clone_flow._pending_pause, on=False),
-        ):
-            self.assertFalse(clone_flow._reconnect_idle(clone_flow.run_status()))
-            clone_flow._started_job.clear()
-            idle = clone_flow.run_status()
-            self.assertTrue(clone_flow._reconnect_idle(idle))
-            for key in ("running", "paused", "queued", "waiting_for_login"):
-                self.assertFalse(clone_flow._reconnect_idle({**idle, key: True}))
-            login.return_value = True
-            self.assertFalse(clone_flow._reconnect_idle(idle))
-            login.return_value = False
-            clone_flow._pending_pause["on"] = True
-            self.assertFalse(clone_flow._reconnect_idle(idle))
-
     def test_an_earlier_run_does_not_count(self):
         self.task.start_time = 900.0  # ran before this press
         self.state["now"] = 1005.0

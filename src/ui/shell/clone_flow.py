@@ -1047,17 +1047,6 @@ def remote_tool_left_text(program: str) -> str:
     )
 
 
-def _reconnect_idle(status: dict) -> bool:
-    return (
-        not status["running"]
-        and not status["paused"]
-        and not status["queued"]
-        and not status["waiting_for_login"]
-        and not _pending_pause.get("on")
-        and not _login_pending()
-    )
-
-
 def _publish() -> None:
     """In the clone: write the run state for the tool outside."""
     try:
@@ -1071,7 +1060,6 @@ def _publish() -> None:
     try:
         _apply_control()
         status = run_status()
-        status["reconnect_idle"] = _reconnect_idle(status)
         clone_desktop.STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
         write_text_atomic(clone_desktop.STATUS_FILE, json.dumps(status, ensure_ascii=False))
         _clone_running["running"] = status["running"]
