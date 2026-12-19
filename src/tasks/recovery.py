@@ -153,7 +153,7 @@ def _handle_dialog(task, vision: Vision) -> str:
     center = task._ocr_box_center(press.box)
     if center is None:
         return "none"
-    quit_dialog = known_popups.is_quit_dialog(boxes)
+    quit_dialog = press.label != known_popups.LOBBY_LABEL and known_popups.is_quit_dialog(boxes)
     error = known_popups.server_error(boxes)
     if quit_dialog:
         task.log_info("恢复主页：游戏问要不要关闭游戏，点击「取消」，不再按 Esc。")
@@ -162,6 +162,8 @@ def _handle_dialog(task, vision: Vision) -> str:
             f"恢复主页：{known_popups.server_error_note(error)}，点击「确认」关闭。",
             notify=True,
         )
+    elif press.label == known_popups.LOBBY_LABEL:
+        task.log_info("恢复主页：识别到「是否前往大厅」，点击「确认」返回大厅。")
     else:
         task.log_info(f"恢复主页：点击「{press.label}」关闭弹窗。")
     with click_jitter.area(task, click_jitter.relative_box(press.box, width, height)):

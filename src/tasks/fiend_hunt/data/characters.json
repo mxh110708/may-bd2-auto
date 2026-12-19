@@ -1,6 +1,6 @@
 {
  "source": "https://browndust2-db.souseha.com",
- "fetched": "2026-12-03",
+ "fetched": "2026-12-18",
  "note": "names, skills and SP; portraits in costumes/; refresh with tools/fetch_souseha_characters.py",
  "characters": [
   {
@@ -2902,6 +2902,23 @@
       1
      ],
      "added": "2026-11-05"
+    },
+    {
+     "id": "Valze_2",
+     "name_zh_cn": "禁忌圣诞",
+     "name_en": "Dominant Santa",
+     "skill_zh_cn": "不许哭哦",
+     "skill_en": "Better Not Cry",
+     "sp": [
+      4,
+      3
+     ],
+     "burst_sp": [
+      1,
+      1,
+      1
+     ],
+     "added": "2026-12-18"
     }
    ]
   },

@@ -606,9 +606,30 @@ NOT_IN_POOL = frozenset(
     }
 )
 
+# The day the 查看概率 list above was read.  A costume the character-list job
+# first saw after it (斐杰 禁忌圣诞 2026-12-18, and every later one the
+# nightly update adds) came out after this pull started, so it is not in the
+# pool: left out by its date, with no hand-kept entry above (2026-12-19:
+# Valze_2 had joined the picker until it was listed by hand).
+POOL_READ_ON = "2026-12-05"
+
 
 def in_pool(costume) -> bool:
-    return not costume.temporary and costume.id not in NOT_IN_POOL
+    if costume.temporary or costume.id in NOT_IN_POOL:
+        return False
+    return not (costume.added and costume.added > POOL_READ_ON)
+
+
+def left_out(costume_id: str) -> bool:
+    """A costume id the 抽抽乐 can't give: listed above, or in the tool's
+    list with a first-seen date after the pool was read.  An id the list
+    doesn't know is not judged here."""
+    if costume_id in NOT_IN_POOL:
+        return True
+    from src.tasks.fiend_hunt import costumes
+
+    costume = costumes.book().costume(costume_id)
+    return costume is not None and not in_pool(costume)
 
 
 def every_costume() -> tuple[str, ...]:
