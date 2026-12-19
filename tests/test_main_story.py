@@ -755,7 +755,7 @@ class StartTest(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "src/ui/shell/actions.py").read_text(
             encoding="utf-8"
         )
-        self.assertEqual(source.count("bring_game_to_front()") - 1, source.count('"stays_behind"'))
+        self.assertEqual(source.count("bring_game_to_front()"), source.count('"stays_behind"'))
 
 
 class ArrivedTest(unittest.TestCase):
@@ -796,10 +796,14 @@ class ClickNeverPinsTest(unittest.TestCase):
         task = story.MainStoryTask.__new__(story.MainStoryTask)
         order = []
         task._mouse_quiet = lambda: order.append("quiet")
-        with mock.patch.object(story.borrow, "borrow_foreground") as borrowed, \
-                mock.patch.object(story.borrow, "pin_on_top") as pinned, \
-                mock.patch("src.tasks.task_vision_mixin.TaskVisionMixin._click_reference",
-                           lambda self, x, y, after_sleep=0.0: order.append("click")):
+        with (
+            mock.patch.object(story.borrow, "borrow_foreground") as borrowed,
+            mock.patch.object(story.borrow, "pin_on_top") as pinned,
+            mock.patch(
+                "src.tasks.task_vision_mixin.TaskVisionMixin._click_reference",
+                lambda self, x, y, after_sleep=0.0: order.append("click"),
+            ),
+        ):
             task._click_reference(10, 20)
         self.assertEqual(["quiet", "click"], order)
         borrowed.assert_not_called()
@@ -1153,10 +1157,12 @@ class DarkOtherLoopTest(unittest.TestCase):
         }.items():
             setattr(task, name, value)
         other = screen.Reading(Kind.OTHER, None, "")
-        with mock.patch.object(screen, "read_pictures", return_value=None), \
-                mock.patch.object(screen, "read", lambda *_a: other), \
-                mock.patch.object(story.time, "monotonic", lambda: clock["t"]), \
-                mock.patch.object(screen, "moved", return_value=False):
+        with (
+            mock.patch.object(screen, "read_pictures", return_value=None),
+            mock.patch.object(screen, "read", lambda *_a: other),
+            mock.patch.object(story.time, "monotonic", lambda: clock["t"]),
+            mock.patch.object(screen, "moved", return_value=False),
+        ):
             with self.assertRaises(Stop):
                 task.run_state()
         return pressed
@@ -1169,14 +1175,101 @@ class DarkOtherLoopTest(unittest.TestCase):
         self.assertEqual(["Enter"], self.run_on([box("NOW", 1590, 929), box("LOADING", 1590, 979)]))
 
 
+class MovingPopupLadderTest(unittest.TestCase):
+    """Player 2026-12-12 (v0.5.41, 2560x1440 全屏, HDR): 「推图经常停在奖励…必须得
+    手动点一下」.  Log: 「奖励（点击画面即可返回。）→ 点 奖励 (960,990)」 eight
+    times with no 「第 2 次」, then Esc after 70 s, and the Esc took it away.
+    REWARD's band and sparkles move by themselves; every look took that for
+    progress and started the ladder over, so Enter was never tried."""
+
+    def run_on(self, kind, word, looks=120, still=False):
+        task = story.MainStoryTask.__new__(story.MainStoryTask)
+        clock = {"t": 0.0}
+        seen = {"n": 0}
+        pressed = []
+        popup = live("full/reward_popup_tw.jpg")
+        glow = popup.copy()
+        glow[425:655] = np.roll(glow[425:655], 60, axis=1)  # the chevrons slide
+
+        def sleep(seconds):
+            clock["t"] += seconds
+
+        def frame():
+            seen["n"] += 1
+            if seen["n"] > looks or "pause" in pressed:
+                raise Stop
+            clock["t"] += 0.1
+            return popup if still or seen["n"] % 2 else glow
+
+        for name, value in {
+            "capture_frame": frame,
+            "sleep": sleep,
+            "_reference_boxes": lambda *a: [],
+            "info_set": lambda *a: None,
+            "log_info": lambda *a, **k: None,
+            "log_warning": lambda *a, **k: None,
+            "_test_shot": lambda *a: None,
+            "_home_confirmation_ok": lambda *a: False,
+            "pause": lambda: pressed.append("pause"),
+            "_call_player": lambda *a: None,
+            "_in_clone": lambda: False,
+            "tap_key": lambda key, *a: pressed.append(key) or True,
+            "_key": lambda code, label: pressed.append(label) or True,
+            "_click_reference": lambda *a, **k: pressed.append("click"),
+        }.items():
+            setattr(task, name, value)
+        reading = screen.Reading(
+            kind, screen.REWARD_TAP_POINT if kind == Kind.REWARD else (960, 600), word
+        )
+        with (
+            mock.patch.object(screen, "read_pictures", return_value=None),
+            mock.patch.object(screen, "read", lambda *_a: reading),
+            mock.patch.object(story.time, "monotonic", lambda: clock["t"]),
+        ):
+            with self.assertRaises(Stop):
+                task.run_state()
+        return pressed, clock["t"]
+
+    def test_the_popup_really_moves_by_itself(self):
+        popup = live("full/reward_popup_tw.jpg")
+        glow = popup.copy()
+        glow[425:655] = np.roll(glow[425:655], 60, axis=1)
+        self.assertTrue(screen.moved(popup, glow))
+
+    def test_reward_gets_every_way_in_seconds_both_languages(self):
+        for word in ("点击画面即可返回。", "點擊畫面將回到上一個畫面。"):
+            pressed, seconds = self.run_on(Kind.REWARD, word)
+            self.assertEqual(["click", "Enter", "Esc", "pause"], pressed, word)
+            self.assertLess(seconds, 30, word)  # was 8 clicks over 70 s
+
+    def test_a_still_reward_is_unchanged(self):
+        pressed, _seconds = self.run_on(Kind.REWARD, "点击画面即可返回。", still=True)
+        self.assertEqual(["click", "Enter", "Esc", "pause"], pressed)
+
+    def test_dialogs_over_a_playing_scene_too(self):
+        for kind in (Kind.SKIP_DIALOG, Kind.QUICK_ASK):
+            pressed, _seconds = self.run_on(kind, "-")
+            ladder = [step[0] for step in story.LADDERS[kind]]
+            self.assertEqual(len(ladder) + 2, len(pressed), kind)
+            self.assertEqual(["Esc", "pause"], pressed[-2:], kind)
+
+    def test_a_new_skip_row_still_starts_over(self):
+        """F2 that worked brings the next scene with its own row: F2 again."""
+        self.assertNotIn(Kind.SKIP, getattr(story, "POPUP_KINDS", ()))
+        self.assertNotIn(Kind.DIALOG, getattr(story, "POPUP_KINDS", ()))
+
+
 class HardStepListTest(unittest.TestCase):
     def test_the_players_hard_list(self):
         # 「眼镜与猫·困难」 (player 2026-12-04, 简中): the words as OCR read them from
         # the report picture, 前往当前探索 read wrong; 当前战斗力 tells it.
         boxes = [
-            box("眼镜与猫-困难", 236, 28, 280, 40), box("当前战斗力X44801", 1192, 32, 216, 26),
-            box("推荐战斗力X12862", 1422, 34, 212, 20), box("1.寻找通跑的", 266, 135, 124, 26),
-            box("前往当前提累", 186, 997, 128, 27), box("自动进行", 1608, 991, 106, 35),
+            box("眼镜与猫-困难", 236, 28, 280, 40),
+            box("当前战斗力X44801", 1192, 32, 216, 26),
+            box("推荐战斗力X12862", 1422, 34, 212, 20),
+            box("1.寻找通跑的", 266, 135, 124, 26),
+            box("前往当前提累", 186, 997, 128, 27),
+            box("自动进行", 1608, 991, 106, 35),
         ]
         reading = screen.read(BLACK, boxes)
         self.assertEqual(Kind.LIST_AUTO, reading.kind)
@@ -1485,15 +1578,18 @@ class StoryHomeRecognitionTest(unittest.TestCase):
 class NextCartridgeLoopTest(unittest.TestCase):
     """The state with the two #119 choices, screen after screen."""
 
-    def run_on(self, looks, next_on=True, stay_on=False, home_ok=True):
+    def run_on(self, looks, next_on=True, stay_on=False, home_ok=True, *, task=None, stop=None):
         """``looks``: (frame, Reading, boxes) per look; returns (presses, logs, ended)."""
-        task = story.MainStoryTask.__new__(story.MainStoryTask)
+        if task is None:
+            task = story.MainStoryTask.__new__(story.MainStoryTask)
         clock = {"t": 0.0}
         seen = {"n": 0}
         pressed, logs = [], []
 
         def capture():
             if seen["n"] >= len(looks):
+                if stop is not None:
+                    raise stop
                 raise Stop
             seen["n"] += 1
             clock["t"] += 5.0
@@ -1520,14 +1616,18 @@ class NextCartridgeLoopTest(unittest.TestCase):
         }.items():
             setattr(task, name, value)
         task._bars = None
-        with mock.patch(
-            "src.tasks.home_cartridge_guard._open_collection",
-            side_effect=lambda *_: pressed.append("collection") or True,
-        ), mock.patch.object(screen, "read_pictures", return_value=None), \
-                mock.patch.object(screen, "read", lambda small, boxes: looks[seen["n"] - 1][1]), \
-                mock.patch.object(story.time, "monotonic", lambda: clock["t"]), \
-                mock.patch.object(story.options, "next_cartridge", return_value=next_on), \
-                mock.patch.object(story.options, "book_stay", return_value=stay_on):
+        get_next = next_on if callable(next_on) else lambda: next_on
+        with (
+            mock.patch(
+                "src.tasks.home_cartridge_guard._open_collection",
+                side_effect=lambda *_: pressed.append("collection") or True,
+            ),
+            mock.patch.object(screen, "read_pictures", return_value=None),
+            mock.patch.object(screen, "read", lambda small, boxes: looks[seen["n"] - 1][1]),
+            mock.patch.object(story.time, "monotonic", lambda: clock["t"]),
+            mock.patch.object(story.options, "next_cartridge", get_next),
+            mock.patch.object(story.options, "book_stay", return_value=stay_on),
+        ):
             try:
                 ended = task.run_state()
             except Stop:
@@ -1621,15 +1721,106 @@ class NextCartridgeLoopTest(unittest.TestCase):
         quest = [box("再次挑战主线任务", 1640, 165)]
         done = screen.read(BLACK, quest)
         self.assertEqual(Kind.CHAPTER_DONE, done.kind)
-        pressed, logs, ended = self.run_on([
-            (BLACK, screen.Reading(Kind.DEFEAT, None, "DEFEAT"), []),
-            (BLACK, done, quest),
-            (BLACK, screen.Reading(Kind.OTHER, None, ""), []),
-            (frame, playing, []),
-            (frame, playing, []),
-        ])
+        pressed, logs, ended = self.run_on(
+            [
+                (BLACK, screen.Reading(Kind.DEFEAT, None, "DEFEAT"), []),
+                (BLACK, done, quest),
+                (BLACK, screen.Reading(Kind.OTHER, None, ""), []),
+                (frame, playing, []),
+                (frame, playing, []),
+            ]
+        )
         self.assertIsNone(ended)
         self.assertEqual(["pause", "H", "collection", (1391, STORY_ROW_Y)], pressed, logs)
+
+    def test_resume_after_defeat_skips_transition_and_selects_adjacent_card(self):
+        # 15 → 16 的相邻卡位。章节编号不参与识别，使用实拍珍藏集的同排图标。
+        frame = shelf()
+        current = (551, STORY_ROW_Y)
+        following = (831, STORY_ROW_Y)
+        put_icon(frame, icon_from(frame, *PLAYING_SHELF), *following)
+        quest = [box("再次挑战主线任务", 1640, 165)]
+        playing = (frame, screen.Reading(Kind.SHELF, current), [])
+        pressed, logs, ended = self.run_on(
+            [
+                (BLACK, screen.Reading(Kind.DEFEAT), []),
+                (BLACK, screen.read(BLACK, quest), quest),
+                (BLACK, screen.Reading(Kind.LOADING), []),
+                (BLACK, screen.Reading(Kind.OTHER), []),
+                (frame, screen.Reading(Kind.SHELF), []),
+                playing,
+                playing,
+            ]
+        )
+        self.assertIsNone(ended)
+        self.assertEqual(["pause", "H", "collection", following], pressed, logs)
+        self.assertTrue(any("进入下一张卡带" in line for line in logs))
+
+    def test_unmarked_shelf_pauses_then_manual_entry_resumes_without_reopening(self):
+        quest = [box("再次挑战主线任务", 1640, 165)]
+        missing = (BLACK, screen.Reading(Kind.SHELF), [])
+        pressed, logs, ended = self.run_on(
+            [(BLACK, screen.read(BLACK, quest), quest)]
+            + [missing] * story.SHELF_SETTLE_LOOKS
+            + [(BLACK, screen.Reading(Kind.LOADING), []), (BLACK, self.BOOK_DONE, [])]
+        )
+        self.assertIsNone(ended)
+        self.assertEqual(["H", "collection", "pause", "Enter"], pressed, logs)
+        self.assertTrue(any("未识别到标有" in line for line in logs))
+
+    def test_uncertain_frame_after_cancelling_replay_pauses_without_enter(self):
+        prompt = [
+            box("再次挑战主线任务", 1640, 165),
+            box("再次挑战任务", 860, 300),
+            box("同意", 1060, 715),
+        ]
+        pressed, logs, ended = self.run_on(
+            [
+                (BLACK, screen.read(BLACK, prompt), prompt),
+                (BLACK, screen.Reading(Kind.LOADING), []),
+                (BLACK, screen.Reading(Kind.OTHER), []),
+            ]
+        )
+        self.assertIsNone(ended)
+        self.assertEqual(["Esc", "pause"], pressed, logs)
+        self.assertIn("取消重挑战后未能确认", logs[-1])
+
+    def test_turning_off_advancement_during_return_stops_before_input(self):
+        quest = [box("再次挑战主线任务", 1640, 165)]
+        enabled = True
+
+        def on_collection(*args):
+            nonlocal enabled
+            enabled = False
+            return True
+
+        with mock.patch.object(story.MainStoryTask, "_open_story_collection", on_collection):
+            pressed, logs, ended = self.run_on(
+                [
+                    (BLACK, screen.read(BLACK, quest), quest),
+                    (BLACK, screen.Reading(Kind.OTHER), []),
+                ],
+                next_on=lambda: enabled,
+            )
+        self.assertTrue(ended)
+        self.assertEqual([], pressed)
+        self.assertIn("已关闭自动推进", logs[-1])
+
+    def test_stop_during_return_then_restart_same_task_for_unfinished_cartridge(self):
+        from ok.task.exceptions import TaskDisabledException
+
+        quest = [box("再次挑战主线任务", 1640, 165)]
+        task = story.MainStoryTask.__new__(story.MainStoryTask)
+        stop = TaskDisabledException()
+        with self.assertRaises(TaskDisabledException) as caught:
+            self.run_on([(BLACK, screen.read(BLACK, quest), quest)], task=task, stop=stop)
+        self.assertIs(stop, caught.exception)
+        self.assertFalse(task.player_plays_along)
+        self.assertFalse(task.waiting_for_player)
+        playing = (shelf(), screen.Reading(Kind.SHELF, PLAYING_SHELF), [])
+        pressed, logs, ended = self.run_on([playing, playing], task=task)
+        self.assertIsNone(ended)
+        self.assertEqual([PLAYING_SHELF], pressed, logs)
 
     def test_replay_dialog_cancel_then_field_and_unconfirmed_home(self):
         quest = [box("再次挑战主线任务", 1640, 165)]

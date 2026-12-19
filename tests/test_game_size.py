@@ -698,6 +698,7 @@ class BatchTest(unittest.TestCase):
             executor = found
 
         batch = object.__new__(Batch)
+        batch.next_frame = lambda: None
         batch.config = {"启用": True}
         batch.info = {}
         batch.log_info = mock.Mock()
@@ -732,6 +733,7 @@ class BatchTest(unittest.TestCase):
             executor = found
 
         batch = object.__new__(Batch)
+        batch.next_frame = lambda: None
         batch.config = {"启用": True}
         batch.info = {}
         batch.log_info = mock.Mock()

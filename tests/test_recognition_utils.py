@@ -17,6 +17,7 @@ from src.utils.image_utils import (
     pixel_similarity,
     reference_roi_frame,
     resize_mask,
+    sanitize_template_response,
     scale_reference_roi,
     stabilize_template_match,
     stable_match_consensus,
@@ -31,6 +32,22 @@ from src.utils.vision_models import MatchResult, TemplateSpec
 
 
 class ImageRecognitionUtilsTest(unittest.TestCase):
+    def test_normalized_score_bounds_and_nonfinite_values_on_strided_view(self):
+        for dtype in (np.float32, np.float64):
+            with self.subTest(dtype=dtype):
+                limit = dtype(1.000001)
+                outside = np.nextafter(limit, dtype(np.inf))
+                data = np.full((2, 18), 0.25, dtype=dtype)
+                scores = data[:, ::2]
+                scores[0] = [-np.inf, -outside, -limit, -0.5, 0, limit, outside, np.inf, np.nan]
+                result = sanitize_template_response(scores)
+                self.assertIs(result, scores)
+                np.testing.assert_array_equal(
+                    result[0], [-1, -1, -limit, -0.5, 0, limit, -1, -1, -1]
+                )
+                np.testing.assert_array_equal(data[:, 1::2], 0.25)
+                np.testing.assert_array_equal(result[1], 0.25)
+
     def test_stable_match_consensus_prefers_persistent_cluster_over_peak_score(self):
         observations = [
             StableMatchObservation(0, (500, 500), 0.99, 0.99),

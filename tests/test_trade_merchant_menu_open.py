@@ -104,6 +104,25 @@ class CookingWaitTest(unittest.TestCase):
 
 
 class LeaveShopTest(unittest.TestCase):
+    def test_after_buy_cooking_only_accepts_confirmed_field_without_merchant_text(self):
+        nav, _, _ = menu_navigator(closes_after=0)
+        nav._close_shop_to_field = lambda: NavigationResult(True, ScreenState.SANDBOX)
+        nav._wait_for_merchant_prompt = lambda _: False
+        nav._merchant_prompt_box = lambda _: None
+        self.assertFalse(nav.leave_shop_to_merchant().success)
+        self.assertTrue(nav.leave_shop_to_merchant(for_cooking=True).success)
+        self.assertFalse(nav.wait_for_q_sp6_sandbox(0))
+        self.assertTrue(nav.wait_for_q_sp6_sandbox(0, require_prompt=False))
+        for state in (ScreenState.UNKNOWN, ScreenState.HOME, ScreenState.SHOP,
+                      ScreenState.LOADING, ScreenState.MERCHANT_DIALOG):
+            with self.subTest(state=state):
+                nav.classify_trade = mock.Mock(side_effect=[ScreenState.SANDBOX, state])
+                self.assertFalse(nav.leave_shop_to_merchant(for_cooking=True).success)
+                nav._classify_trade_frame = lambda frame: state
+                self.assertFalse(nav.wait_for_q_sp6_sandbox(0, require_prompt=False))
+                nav._classify_trade_frame = lambda frame: ScreenState.SANDBOX
+
+
     def test_leaving_the_shop_closes_the_menu_before_the_prompt_counts(self):
         navigator, _task, presses = menu_navigator(closes_after=1)
         navigator._close_shop_to_field = lambda: NavigationResult(True, ScreenState.SANDBOX)

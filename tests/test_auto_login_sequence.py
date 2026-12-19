@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from src.tasks.BaseBD2Task import TEMPLATE_DIR
 from src.tasks.trigger.AutoLoginTask import (
     BROWNDUSTX_TEMPLATE,
     CONFIRM_TEMPLATE,
@@ -662,15 +663,10 @@ class AutoLoginSequenceTest(unittest.TestCase):
         self.assertTrue(AutoLoginTask.should_trigger(task))
 
     def test_home_button_templates_use_720p_assets_and_green_mask(self):
-        task = self._task()
-        task._templates = {}
-        task._template_masks = {}
-
         for original_spec in HOME_BUTTON_TEMPLATES[1:]:
             spec = replace(original_spec, green_mask=False)
             self.assertTrue(spec.file_name.startswith("image/green/"))
-            template = AutoLoginTask._load_template(task, spec)
-            mask = AutoLoginTask._load_template_mask(task, spec)
+            template, mask = task_vision.load_template(TEMPLATE_DIR, spec)
             self.assertEqual(template.shape, mask.shape)
             self.assertGreater(mask.size, int(np.count_nonzero(mask)))
 

@@ -236,7 +236,7 @@ class AutoProblemTest(unittest.TestCase):
 
 class JobTest(unittest.TestCase):
     def setUp(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for patch in (
             mock.patch.object(clone_desktop, "DATA_DIR", folder),
             mock.patch.object(clone_desktop, "JOB_FILE", folder / "job.json"),

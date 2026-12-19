@@ -289,8 +289,9 @@ class CookingFlowMixin:
 
         # Buying now comes first (user, 2026-09-28: today's ingredients are
         # cooked the same day), and it leaves the shop open.
-        if getattr(self, "_buy_completed_in_current_shop", False):
-            left = self.navigator.leave_shop_to_merchant()
+        after_buy = getattr(self, "_buy_completed_in_current_shop", False)
+        if after_buy:
+            left = self.navigator.leave_shop_to_merchant(for_cooking=True)
             self._buy_completed_in_current_shop = False
             if not left.success:
                 self.task.log_warning(f"料理：{left.message}")
@@ -299,6 +300,7 @@ class CookingFlowMixin:
         pending = selected
 
         self._cooking_opened = False
+        self._cooking_after_buy = after_buy
         if not getattr(self, "_group_switched", False):
             self._group_before_cooking = None
         # else: an earlier try switched the player's group and could not put
@@ -333,11 +335,15 @@ class CookingFlowMixin:
                     flow_success = False
                     break
         finally:
+            stopped = _stopping()
             exited = True
-            if self._cooking_opened:
-                exited = self._leave_cooking_to_q_sp6()
-                flow_success = flow_success and exited
-            self._restore_skill_group(stopped=_stopping(), on_field=exited)
+            try:
+                if self._cooking_opened and not stopped:
+                    exited = self._leave_cooking_to_q_sp6()
+                    flow_success = flow_success and exited
+            finally:
+                self._cooking_after_buy = False
+            self._restore_skill_group(stopped=stopped, on_field=exited)
             if unavailable:
                 self.task.log_info(
                     "料理：材料不足（图标变灰或按钮不可用），这次跳过："
@@ -412,12 +418,18 @@ class CookingFlowMixin:
         # 额外料理 have the lowest priority: after everything else.
         return (*main, *optional, *final, *self._extra_cooking_recipes())
 
+    def _wait_for_cooking_field(self, timeout: float) -> bool:
+        if getattr(self, "_cooking_after_buy", False):
+            return self.navigator.wait_for_q_sp6_sandbox(timeout, require_prompt=False)
+        return self.navigator.wait_for_q_sp6_sandbox(timeout)
+
     def _enter_cooking_list(self) -> bool:
-        arrived = self.navigator.go_to_trade_merchant()
-        if not arrived.success:
-            self.task.log_warning(f"料理：{arrived.message}")
-            return False
-        if not self.navigator.wait_for_q_sp6_sandbox(COOKING_EXIT_TIMEOUT):
+        if not getattr(self, "_cooking_after_buy", False):
+            arrived = self.navigator.go_to_trade_merchant()
+            if not arrived.success:
+                self.task.log_warning(f"料理：{arrived.message}")
+                return False
+        if not self._wait_for_cooking_field(COOKING_EXIT_TIMEOUT):
             self.task.log_warning("料理：未确认站在商人旁的箱庭。")
             return False
         if not self._open_cooking_skill():
@@ -1103,7 +1115,7 @@ class CookingFlowMixin:
         while True:
             if self._cooking_list_snapshot(
                 quick=True
-            ) is None and self.navigator.wait_for_q_sp6_sandbox(0.0):
+            ) is None and self._wait_for_cooking_field(0.0):
                 return True
             if monotonic() >= end_at:
                 return False
@@ -1154,7 +1166,7 @@ class CookingFlowMixin:
         # 2026-12-04: 08:37:58 → 08:38:04 before 返回 was pressed).
         list_snapshot = self._cooking_list_snapshot(quick=True)
         if list_snapshot is None:
-            if self.navigator.wait_for_q_sp6_sandbox(0.0):
+            if self._wait_for_cooking_field(0.0):
                 self._cooking_opened = False
                 return True
             if not self._recover_cooking_list():
@@ -1174,9 +1186,9 @@ class CookingFlowMixin:
             if still is not None:
                 self.task.log_info("料理：按返回后料理列表还在，再按一次返回。")
                 self._click_cooking_back(still, context="料理列表补按")  # 不用确认：这就是补按
-        if not self.navigator.wait_for_q_sp6_sandbox(COOKING_EXIT_TIMEOUT) and not (
+        if not self._wait_for_cooking_field(COOKING_EXIT_TIMEOUT) and not (
             self._escape_cooking_page(self._list_still_shown, "按返回后料理列表还在")
-            and self.navigator.wait_for_q_sp6_sandbox(COOKING_EXIT_TIMEOUT)
+            and self._wait_for_cooking_field(COOKING_EXIT_TIMEOUT)
         ):
             self.task.log_warning("料理：退出后未确认回到商人旁的箱庭。")
             return False

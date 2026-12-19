@@ -137,7 +137,8 @@ def _collector(game, *, progress=None):
     )
     if progress is None:
         progress = ProgressStore(
-            Path(tempfile.mkdtemp(prefix="ok-bd2-count-")) / "progress.json",
+            Path(unittest.enterModuleContext(tempfile.TemporaryDirectory(prefix="ok-bd2-count-")))
+            / "progress.json",
             lambda: datetime(2026, 10, 28, 12, tzinfo=UTC_PLUS_8),
         )
         progress.load()

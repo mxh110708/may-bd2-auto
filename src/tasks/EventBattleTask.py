@@ -1200,18 +1200,6 @@ class EventBattleTask(_ClaimTaskBase):
         x = sum(rows[number][0] for number in numbers) / len(numbers)
         return "at", (round(x), round(y))
 
-    def _stage_list_point(self, target: int) -> tuple[int, int] | None:
-        """Where stage ``target`` sits in the left list (reference coordinates).
-
-        The numbers' art reads about half the time (Leo's frames: 5, 6, 8, 10
-        and 11 read, 2-4, 7 and 9 not), so a number not read is placed on the
-        line through the read ones; rows are evenly spaced.  None when fewer
-        than two read, the read ones do not lie on one line (a misread), or
-        the stage is scrolled out of the list.
-        """
-        found = self._find_stage_in_list(target)
-        return found[1] if found and found[0] == "at" else None
-
     def _select_unfinished_stage(self, mode: str, state: dict) -> dict:
         """With a cleared stage selected, select the next one until 自动战斗 shows.
 

@@ -45,7 +45,6 @@ class RankPageEveryEntryTest(unittest.TestCase):
         task._executor = SimpleNamespace(method=SimpleNamespace(width=1920, height=1080))
         task.info_set = Mock()
         task._sleep_after_recognition = lambda: None
-        task._is_beijing_monday = lambda: False
         task._save_flow_diagnostic = Mock()
         self.now = 0.0
         self.clicks = []
@@ -70,6 +69,29 @@ class RankPageEveryEntryTest(unittest.TestCase):
         clock.start()
         self.addCleanup(clock.stop)
         return task
+
+    def test_only_successful_presses_count_and_one_retry_after_delay(self):
+        task = self.make_task([rank_page()])
+        attempts = []
+
+        def press(*args):
+            attempts.append(self.now)
+            return len(attempts) > 1
+
+        task.press_dismiss = press
+        result = task._handle_recent_cartridge_special_pages(timeout=8.0, interval=0.25)
+        self.assertIs(CartridgeSpecialPageResult.HANDLED, result)
+        # 首次被同位置保护拦下。成功后按上一帧时间判断，最多补按一次。
+        self.assertEqual([0.0, 0.25, 3.5], attempts)
+
+    def test_empty_ocr_interrupts_confirmation_before_rank_page(self):
+        reward = [box("黄金竞技场体验赛季", 800, 300), box("奖励已通过邮件发放", 900, 720)]
+        task = self.make_task([reward, rank_page(), [], rank_page(), rank_page()])
+        frames = []
+        task.press_dismiss = lambda *_: frames.append(self.index) or True
+        result = task._handle_recent_cartridge_special_pages(timeout=1.0, interval=0.25)
+        self.assertIs(CartridgeSpecialPageResult.HANDLED, result)
+        self.assertEqual([1, 5], frames)
 
     def test_rank_page_closed_when_picture_check_said_not_pvp(self):
         # Before: allow_pvp_pages=False (picture check 「非 PVP」) left it alone.

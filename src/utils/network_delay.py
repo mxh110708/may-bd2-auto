@@ -1,0 +1,161 @@
+"""游戏画面中上方的三段旋转加载圈。普通转场和右下角百分比由原流程处理。"""
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from time import monotonic
+
+import cv2
+import numpy as np
+from ok.task.exceptions import TaskDisabledException
+
+TIMEOUT_SECONDS = 60
+TIMEOUT_MESSAGE = "网络加载延迟：60 秒内未确认加载结束，已中止任务。请检查网络后重试。"
+
+
+@dataclass
+class _Stats:
+    count: int = 0
+    total: float = 0
+    longest: float = 0
+    timeouts: int = 0
+
+
+_stats: ContextVar[_Stats | None] = ContextVar("network_delay_stats", default=None)
+
+
+@contextmanager
+def track_run(logger):
+    """子任务共用外层统计，单跑和一键日常均只汇总一次。"""
+    if _stats.get() is not None:
+        yield
+        return
+    stats = _Stats()
+    token = _stats.set(stats)
+    try:
+        yield
+    finally:
+        _stats.reset(token)
+        if stats.count:
+            logger.info(
+                f"网络加载统计：触发 {stats.count} 次，累计 {stats.total:.1f} 秒，"
+                f"平均 {stats.total / stats.count:.1f} 秒，最长 {stats.longest:.1f} 秒，"
+                f"超时中止 {stats.timeouts} 次。"
+            )
+
+
+class NetworkDelay(TaskDisabledException):
+    """停止整个执行链，不能按普通失败恢复主页或重试交易。"""
+
+
+# 1080p 圆心 (960, 420)。每段取 24 个方向，对比半径 22 的弧与内外背景。
+_ANGLES = np.arange(72) * (np.pi / 36)
+_RADII = np.array([10, 16, 22, 28])[:, None]
+_Y = np.rint(29.5 + _RADII * np.sin(_ANGLES)).astype(int)
+_X = np.rint(29.5 + _RADII * np.cos(_ANGLES)).astype(int)
+
+
+def visible(frame) -> bool:
+    if not isinstance(frame, np.ndarray) or frame.ndim not in (2, 3):
+        return False
+    h, w = frame.shape[:2]
+    scale = min(w / 1920, h / 1080)
+    if scale < 0.4:
+        return False
+    x, y = round(w / 2), round(h / 2 - 120 * scale)
+    r = round(30 * scale)
+    patch = frame[y - r : y + r, x - r : x + r]
+    if r != 30:
+        patch = cv2.resize(patch, (60, 60), interpolation=cv2.INTER_AREA)
+    if patch.ndim == 3:
+        if patch.shape[2] not in (3, 4):
+            return False
+        patch = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
+    if patch[30, 30] < 145:
+        return False
+    inner, inside, arc, outside = patch[_Y, _X].astype(np.float32)
+    if patch[28:32, 28:32].mean() - inner.mean() < 20:
+        return False
+    # 三个相隔 120° 的亮端必须同时突出。均匀圆环没有这种明暗起伏。
+    contrast = (arc - (inside + outside) / 2).reshape(3, 24)
+    peaks = (contrast > 18) & (arc.reshape(3, 24) > 160)
+    return bool(peaks.all(axis=0).sum() >= 3 and np.ptp(contrast.mean(axis=0)) > 30)
+
+
+def wait_until_clear(task):
+    """暂停输入，连续两次取得无加载圈的新帧才交回任务。"""
+    started = monotonic()
+    stats = _stats.get()
+    try:
+        return _poll(task, started)
+    except NetworkDelay:
+        if stats is not None:
+            stats.timeouts += 1
+        raise
+    finally:
+        if stats is not None:
+            elapsed = monotonic() - started
+            stats.count += 1
+            stats.total += elapsed
+            stats.longest = max(stats.longest, elapsed)
+
+
+def _poll(task, started):
+    deadline = started + TIMEOUT_SECONDS
+    hold_guard = getattr(task, "_hold_guard", None)
+    confirming = False
+    notice = 0
+    available = True
+    while (now := monotonic()) < deadline:
+        elapsed = now - started
+        interval = 0.5 if elapsed < 3 else 1.0 if elapsed < 10 else 2.0
+        # 最后一轮留出取帧和二次确认的时间，避免直接从 58 秒睡到超时。
+        remaining = deadline - now
+        if not confirming and 0.5 < remaining <= interval:
+            interval = remaining - 0.5
+        delay = min(0.3 if confirming else interval, remaining)
+        if callable(hold_guard):
+            hold_guard(delay)
+        task.sleep(delay)
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            break
+        # 执行器默认可等待 6 秒，取帧也必须计入本次网络等待。
+        frame = task.executor.next_frame(time_out=min(1.0, remaining))
+        available = (
+            isinstance(frame, np.ndarray)
+            and frame.size > 0
+            and (frame.ndim == 2 or (frame.ndim == 3 and frame.shape[2] in (3, 4)))
+        )
+        elapsed = monotonic() - started
+        if elapsed >= TIMEOUT_SECONDS:
+            break
+        if available and not visible(frame):
+            if confirming:
+                if notice:
+                    task.info_set("网络加载", "加载圈已消失")
+                    task.log_info(f"网络加载结束，等待 {elapsed:.1f} 秒，按最新画面继续。")
+                return frame
+            confirming = True
+            continue
+        confirming = False
+        level = 30 if elapsed >= 30 else 3 if elapsed >= 3 else 0
+        if level > notice:
+            notice = level
+            message = (
+                "网络延迟较高，已等待 30 秒，继续检测。"
+                if level == 30
+                else "网络加载中，暂停操作。"
+            )
+            task.info_set("网络加载", message)
+            task.log_info(message)
+
+    reason = (
+        TIMEOUT_MESSAGE
+        if available
+        else "网络加载延迟：60 秒后仍无法获取游戏画面，已中止任务。请检查网络和游戏窗口。"
+    )
+    task._why = reason
+    task.info_set("状态", reason)
+    task.log_warning(reason, notify=True)
+    raise NetworkDelay(reason)

@@ -1736,13 +1736,16 @@ class SellFlowTest(unittest.TestCase):
         self.assertTrue(warnings)
 
     def test_sale_slider_left_edge_represents_selling_one_item(self):
-        left, top, _right, bottom = SALE_SLIDER_REGION
+        entry = CalendarEntry("黄油", "S2", reserve=5500)
+        trader, state, clicks, warnings = self._slider_trader(5501, shift=0)
+        self.assertTrue(trader._choose_sale_quantity(entry, 5501))
+        self.assertEqual([SALE_MAX_POINT[0], SALE_SLIDER_REGION[0]], clicks)
+        self.assertEqual(1, state["selected"])
+        self.assertEqual([], warnings)
 
-        self.assertEqual(
-            (left, (top + bottom) / 2),
-            Trader._sale_slider_point(owned=5501, reserve=5500),
-        )
-        self.assertIsNone(Trader._sale_slider_point(owned=5500, reserve=5500))
+        trader, _, clicks, _ = self._slider_trader(5500, shift=0)
+        self.assertFalse(trader._choose_sale_quantity(entry, 5500))
+        self.assertEqual([SALE_MAX_POINT[0]], clicks)
 
     def test_sale_dialog_title_region_is_ltrb_and_non_empty(self):
         expected = reference_rect_to_relative_roi(
@@ -4602,6 +4605,49 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         task._recover_home_after_trade = lambda: actions.append("recover") or recovered
         return task
 
+    def test_stop_never_starts_or_repeats_home_recovery(self):
+        from ok.task.exceptions import FinishedException, TaskDisabledException
+
+        from src.tasks.BaseBD2Task import PlayerSteppedIn
+
+        for error in (TaskDisabledException(), FinishedException(), PlayerSteppedIn()):
+            for during_return in (False, True):
+                with self.subTest(error=type(error), during_return=during_return):
+                    actions = []
+                    task = self._phase_task({}, actions)
+
+                    def home():
+                        actions.append("home")
+                        raise error
+
+                    def cook():
+                        if during_return:
+                            return False
+                        raise error
+
+                    phases = (
+                        ("制作料理", None, cook),
+                        ("卖", None, lambda: actions.append("sell")),
+                    )
+                    with self.assertRaises(type(error)) as caught:
+                        task._run_phases(SimpleNamespace(return_home=home), phases)
+                    self.assertIs(error, caught.exception)
+                    self.assertEqual(["home"] if during_return else [], actions)
+
+    def test_stop_in_price_list_does_not_press_close(self):
+        from ok.task.exceptions import TaskDisabledException
+
+        from src.tasks.map_trade.trader_price_list import PriceListMixin
+
+        trader = PriceListMixin()
+        trader._open_price_list = lambda: True
+        trader._close_price_list = lambda: self.fail("停止后不应关闭价目表")
+        with (
+            patch.object(trader, "_ticked_within", side_effect=TaskDisabledException()),
+            self.assertRaises(TaskDisabledException),
+        ):
+            trader.owned_items_at_max_rate()
+
     def test_a_failed_buy_still_sells_from_home(self):
         # Audit #14: a failed 买 or 料理 stopped the day's 120% sale too.
         # 料理 still runs first: skipping it let 卖 sell the ingredients
@@ -6317,12 +6363,27 @@ class CookAfterBuyTest(unittest.TestCase):
             log_warning=lambda *a, **k: calls.append("warn"),
         )
         trader.navigator = SimpleNamespace(
-            leave_shop_to_merchant=lambda: calls.append("leave")
+            leave_shop_to_merchant=lambda *, for_cooking: calls.append(
+                "leave" if for_cooking else "wrong"
+            )
             or SimpleNamespace(success=left_ok, message="x")
         )
         trader._selected_cooking_recipes = lambda: ("冰镇甜点",)
         trader._enter_cooking_list = lambda: calls.append("enter") or False
         return trader, calls
+
+    def test_cooking_after_buy_checks_field_without_navigating_again(self):
+        trader, calls = self._trader()
+        del trader._enter_cooking_list
+        trader._buy_completed_in_current_shop = True
+        trader.navigator.go_to_trade_merchant = lambda: self.fail("不应重新进广场")
+        trader.navigator.wait_for_q_sp6_sandbox = lambda timeout, *, require_prompt: (
+            calls.append(("field", require_prompt)) or True
+        )
+        trader._open_cooking_skill = lambda: calls.append("skill") or False
+        self.assertFalse(trader.run_cooking())
+        self.assertEqual(["leave", ("field", False), "skill"], calls[:3])
+        self.assertFalse(trader._cooking_after_buy)
 
     def test_cooking_after_buy_leaves_the_shop_first(self):
         trader, calls = self._trader()

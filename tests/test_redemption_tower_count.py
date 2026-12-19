@@ -123,29 +123,201 @@ class RedemptionTowerCountTests(unittest.TestCase):
         self.assertTrue(spin.isHidden())
         self.assertTrue(paid.isHidden())
 
+    def _load(self, raw):
+        from ok.util.config import Config
+
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(mock.patch.object(Config, "config_folder", folder))
+        path = Path(folder) / "RedemptionTowerTask.json"
+        path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+        self.task.load_config()
+        return path
+
+    def _run_no_free(self):
+        self.effects.reset_mock()
+        self.task._free_keys = lambda: 0
+        self.task._pick_level.return_value = (10, True)
+        self.task._open_dialog.return_value = True
+        self.task._dialog_count.side_effect = range(10, -1, -1)
+        return self.task._quick_battle()
+
     def test_load_migrates_old_counts_once_and_preserves_an_explicit_mode(self):
-        base = "src.tasks.DoomBookTask.CartridgeFieldTask.load_config"
-        with tempfile.TemporaryDirectory() as directory:
-            config_path = Path(directory) / "RedemptionTowerTask.json"
-            for previous, expected in (
-                ({QUICK_BATTLE_COUNT_KEY: "5"}, QUICK_BATTLE_MANUAL),
-                ({QUICK_BATTLE_COUNT_KEY: 5}, QUICK_BATTLE_MANUAL),
-                (
-                    {QUICK_BATTLE_COUNT_KEY: 5, QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_COUNT_MAX},
-                    QUICK_BATTLE_COUNT_MAX,
-                ),
-            ):
-                config_path.write_text(json.dumps(previous, ensure_ascii=False), encoding="utf-8")
-                with (
-                    mock.patch(f"{MODULE}.get_relative_path", return_value=str(config_path)),
-                    mock.patch(base),
-                ):
+        for old in ("5", 5):
+            with self.subTest(old=old):
+                path = self._load({QUICK_BATTLE_COUNT_KEY: old})
+                original = path.read_bytes()
+                self.task.load_config()
+                self.assertEqual(original, path.read_bytes())
+                saved = json.loads(original)
+                self.assertEqual(saved[QUICK_BATTLE_MODE_KEY], QUICK_BATTLE_MANUAL)
+                self.assertEqual(saved[QUICK_BATTLE_MANUAL_COUNT_KEY], 5)
+                self.assertIs(saved[QUICK_BATTLE_USE_PAID_KEYS_KEY], False)
+        self._load({QUICK_BATTLE_COUNT_KEY: 5, QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_COUNT_MAX})
+        self.assertEqual(self.task.config[QUICK_BATTLE_MODE_KEY], QUICK_BATTLE_COUNT_MAX)
+
+    def test_paid_numeric_string_never_expands_to_default(self):
+        path = self._load({
+            QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+            QUICK_BATTLE_MANUAL_COUNT_KEY: "2",
+            QUICK_BATTLE_USE_PAID_KEYS_KEY: True,
+            "识别成功后等待秒数": 0.7,
+        })
+        self.assertEqual(self.task.config["识别后等待秒数"], 0.7)
+        for _ in range(2):
+            self.assertTrue(self._run_no_free())
+            self.assert_sweep("已扫荡救赎之塔LV10 2场", minus_clicks=8)
+            self.assertEqual(json.loads(path.read_bytes())[QUICK_BATTLE_MANUAL_COUNT_KEY], 2)
+            self.task.load_config()
+
+    def test_missing_or_bad_paid_count_stops_before_level_selection(self):
+        for count in (None, 0, -2, True, "bad", "2.0", 2.5):
+            with self.subTest(count=count):
+                raw = {QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+                       QUICK_BATTLE_USE_PAID_KEYS_KEY: True}
+                if count is not None:
+                    raw[QUICK_BATTLE_MANUAL_COUNT_KEY] = count
+                self._load(raw)
+                for _ in range(2):
+                    self.assertFalse(self._run_no_free())
+                    self.task._pick_level.assert_not_called()
+                    self.assertEqual([], self.positions())
+                    self.assertIn("手动战斗次数无效", self.task._no_redo_why)
                     self.task.load_config()
-                current = json.loads(config_path.read_text(encoding="utf-8"))
-                self.assertEqual(expected, current[QUICK_BATTLE_MODE_KEY])
-                if expected == QUICK_BATTLE_MANUAL:
-                    self.assertEqual(5, current[QUICK_BATTLE_MANUAL_COUNT_KEY])
-                    self.assertIs(current[QUICK_BATTLE_USE_PAID_KEYS_KEY], False)
+
+    def test_non_object_config_does_not_get_overwritten_or_start_battle(self):
+        path = self._load([])
+        self.assertFalse(self._run_no_free())
+        self.assertEqual(self.positions(), [])
+        self.assertEqual(json.loads(path.read_bytes()), [])
+
+    def test_invalid_count_is_visible_and_requires_new_authorization(self):
+        from PySide6.QtWidgets import QApplication
+
+        from src.ui.shell.config_form import ConfigForm
+
+        QApplication.instance() or QApplication([])
+        self._load({QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+                    QUICK_BATTLE_MANUAL_COUNT_KEY: False, QUICK_BATTLE_USE_PAID_KEYS_KEY: True})
+        form = ConfigForm(self.task)
+        self.addCleanup(form.close)
+        spin = form._rows[QUICK_BATTLE_MANUAL_COUNT_KEY][1]
+        paid = form._rows[QUICK_BATTLE_USE_PAID_KEYS_KEY][1]
+        self.assertEqual(spin.value(), 0)
+        self.assertFalse(paid.isChecked())
+        spin.setValue(1)
+        self._run_no_free()
+        self.assertEqual(self.positions(), [])
+        paid.click()
+        self.assertTrue(self._run_no_free())
+        self.assert_sweep("已扫荡救赎之塔LV10 1场", minus_clicks=9)
+
+    def test_legacy_paid_flag_does_not_authorize_migrated_mode(self):
+        for own in ({}, {QUICK_BATTLE_MANUAL_COUNT_KEY: 3}):
+            with self.subTest(own=own):
+                self._load({QUICK_BATTLE_COUNT_KEY: 5, QUICK_BATTLE_USE_PAID_KEYS_KEY: True, **own})
+                self.assertIs(self.task.config[QUICK_BATTLE_USE_PAID_KEYS_KEY], False)
+                self._run_no_free()
+                self.assertEqual([], self.positions())
+
+    def test_scheduled_override_checks_effective_count_without_changing_base(self):
+        from collections import ChainMap
+
+        base = {QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+                QUICK_BATTLE_USE_PAID_KEYS_KEY: True, QUICK_BATTLE_MANUAL_COUNT_KEY: 4}
+        for count in (False, 0, None, "x", "2"):
+            with self.subTest(count=count):
+                overlay = {QUICK_BATTLE_MANUAL_COUNT_KEY: count}
+                self.task.config = ChainMap(overlay, base)
+                result = self._run_no_free()
+                if count == "2":
+                    self.assertTrue(result)
+                    self.assert_sweep("已扫荡救赎之塔LV10 2场", minus_clicks=8)
+                else:
+                    self.assertFalse(result)
+                    self.assertEqual([], self.positions())
+                self.assertEqual(base[QUICK_BATTLE_MANUAL_COUNT_KEY], 4)
+                self.assertEqual(overlay, {QUICK_BATTLE_MANUAL_COUNT_KEY: count})
+
+    def test_clone_failed_reload_blocks_old_authorization_until_success(self):
+        from collections import ChainMap
+
+        from src.utils.clone_desktop import reload_config
+
+        raw = {QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+               QUICK_BATTLE_USE_PAID_KEYS_KEY: True, QUICK_BATTLE_MANUAL_COUNT_KEY: 4}
+        path = self._load(raw)
+        config = self.task.config
+        for bad in ("{", "[]", None):
+            with self.subTest(bad=bad):
+                saved = dict(config)
+                if bad is None:
+                    path.unlink()
+                else:
+                    path.write_text(bad, encoding="utf-8")
+                self.assertFalse(reload_config(config))
+                self.assertEqual(dict(config), saved)
+                for effective in (config, ChainMap({QUICK_BATTLE_USE_PAID_KEYS_KEY: True}, config)):
+                    self.task.config = effective
+                    self.assertFalse(self._run_no_free())
+                    self.assertIn("分身未能重新读取", self.task._no_redo_why)
+                    self.assertEqual([], self.positions())
+                if bad is None:
+                    self.assertFalse(path.exists())
+                else:
+                    self.assertEqual(path.read_text(encoding="utf-8"), bad)
+                raw[QUICK_BATTLE_MANUAL_COUNT_KEY] = "2"
+                text = json.dumps(raw)
+                path.write_text(text, encoding="utf-8")
+                self.assertTrue(reload_config(config))
+                self.assertEqual(path.read_text(encoding="utf-8"), text)
+                self.task.config = config
+                self.assertTrue(self._run_no_free())
+                self.assert_sweep("已扫荡救赎之塔LV10 2场", minus_clicks=8)
+
+    def test_reload_failure_is_local_and_free_only_mode_still_respects_free_limit(self):
+        from src.utils.clone_desktop import reload_config
+
+        raw = {QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+               QUICK_BATTLE_MANUAL_COUNT_KEY: 2, QUICK_BATTLE_USE_PAID_KEYS_KEY: True}
+        path = self._load(raw)
+        stale = self.task.config
+        path.write_text("{", encoding="utf-8")
+        self.assertFalse(reload_config(stale))
+        self._load(raw)
+        self.assertTrue(self._run_no_free())
+        self.assert_sweep("已扫荡救赎之塔LV10 2场", minus_clicks=8)
+        path.write_text(json.dumps({QUICK_BATTLE_COUNT_KEY: "5"}), encoding="utf-8")
+        self.assertTrue(reload_config(stale))
+        self.assertEqual(stale[QUICK_BATTLE_MANUAL_COUNT_KEY], 5)
+        self.assertIs(stale[QUICK_BATTLE_USE_PAID_KEYS_KEY], False)
+        self.task.config = stale
+        self.assertTrue(self._run_no_free())
+        self.assertEqual([], self.positions())
+
+    def test_clone_job_rechecks_authorization_on_each_reload(self):
+        from src.ui.shell import clone_flow
+
+        raw = {QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+               QUICK_BATTLE_MANUAL_COUNT_KEY: 2, QUICK_BATTLE_USE_PAID_KEYS_KEY: True}
+        path = self._load(raw)
+        config = self.task.config
+        with (
+            mock.patch.object(clone_flow.data, "onetime_tasks", return_value=[self.task]),
+            mock.patch.object(clone_flow.data, "trigger_tasks", return_value=[]),
+            mock.patch.object(clone_flow.data, "executor", return_value=SimpleNamespace()),
+        ):
+            with mock.patch.object(config, "verify_config", side_effect=ValueError("bad")):
+                clone_flow._reload_settings()
+            self.assertFalse(self._run_no_free())
+            self.assertEqual([], self.positions())
+            path.write_text(json.dumps({**raw, QUICK_BATTLE_USE_PAID_KEYS_KEY: False}))
+            clone_flow._reload_settings()
+            self.assertTrue(self._run_no_free())
+            self.assertEqual([], self.positions())
+            path.write_text(json.dumps(raw))
+            clone_flow._reload_settings()
+            self.assertTrue(self._run_no_free())
+            self.assert_sweep("已扫荡救赎之塔LV10 2场", minus_clicks=8)
 
     def test_max_free_caps_paid_balance_and_reserves_a_free_key_below_top(self):
         for maximum, free in ((15, 10), (12, 7), (6, 6)):
@@ -175,7 +347,7 @@ class RedemptionTowerCountTests(unittest.TestCase):
         for top in (True, False):
             for mode in (QUICK_BATTLE_COUNT_MAX, QUICK_BATTLE_MANUAL):
                 with self.subTest(top=top, mode=mode):
-                    self.assertFalse(self.battle([None], top=top, mode=mode))
+                    self.assertFalse(self.battle([None], top=top, mode=mode, manual=5))
                     self.assert_cancelled()
                     self.task._save_flow_diagnostic.assert_called_once_with(
                         "redemption_tower_count_unread"

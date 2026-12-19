@@ -10,17 +10,6 @@ import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.tasks.BaseBD2Task import CartridgeSpecialPageResult
-from src.tasks.map_trade.action_icons import (
-    ACTION_SLOT_CENTERS_REFERENCE,
-    ACTION_SLOT_RELATIVE_ROIS,
-    ACTION_SLOT_SEARCH_RADII_REFERENCE,
-    SKILL_REFERENCE_HEIGHT,
-    SKILL_REFERENCE_WIDTH,
-    ActionIconDetection,
-    ActionIconDetector,
-    ActionIconState,
-)
-from src.tasks.map_trade.collector_constants import SEARCH_COUNTDOWN_RELATIVE_ROI
 from src.tasks.map_trade.field_circle import find_field_circle
 from src.tasks.map_trade.models import (
     CARD_BY_ID,
@@ -106,19 +95,11 @@ from src.tasks.map_trade.navigator_constants import (
     MINIMAP_SMALL_TEMPLATE,
     OVERLAP_ARROW_TEMPLATE,
     POSITION_MAP_LOOKS,
-    SANDBOX_CONFIRM_ACTION_TEMPLATES,
-    SANDBOX_EMPTY_SLOT_TEMPLATES,
     SANDBOX_INTERACTION_PROBE_INTERVAL,
     SANDBOX_INTERACTION_PROBE_TIMEOUT,
     SANDBOX_LARGE_MAP_RETURN_REFERENCE_POINT,
     SANDBOX_LARGE_MAP_RETURN_RELATIVE_POINT,
     SANDBOX_MAP_BATTLE_EXIT_MIN_RED,
-    SANDBOX_MAP_EVIDENCE_MIN_COMPOSITE,
-    SANDBOX_MAP_EVIDENCE_MIN_EDGE,
-    SANDBOX_MAP_EVIDENCE_MIN_GRADIENT,
-    SANDBOX_MAP_EVIDENCE_MIN_PIXEL,
-    SANDBOX_MAP_EVIDENCE_MIN_SCORE,
-    SANDBOX_MAP_EVIDENCE_MIN_ZNCC,
     SANDBOX_MAP_LABEL_ICON_REACH,
     SANDBOX_MAP_SETTLE_SECONDS,
     SANDBOX_MAP_TELEPORT_GLYPH_RADIUS,
@@ -136,22 +117,7 @@ from src.tasks.map_trade.navigator_constants import (
     SANDBOX_NAVIGATION_OPEN_TIMEOUT,
     SANDBOX_NAVIGATION_TELEPORT_SETTLE_SECONDS,
     SANDBOX_NAVIGATION_WALK_TIMEOUT,
-    SANDBOX_SKILL_ACTION_ICONS,
-    SANDBOX_SKILL_GROUP_SWITCH_SETTLE_SECONDS,
-    SANDBOX_SKILL_SELECTED_YELLOW_MIN_RATIO,
-    SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER,
-    SANDBOX_SKILL_SLOT_1_RELATIVE_POINT,
-    SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_2_SELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE,
-    SANDBOX_SKILL_STATE_TEMPLATES,
-    SANDBOX_SKILL_UNSELECTED_YELLOW_MAX_RATIO,
     SANDBOX_TELEPORT_SKILL_FAILURE_GROUPS,
-    SANDBOX_TEMPLATES,
-    STORY_SANDBOX_STABLE_HITS,
-    STORY_SANDBOX_SWITCH_WINDOW,
-    STORY_SANDBOX_SWITCH_WINDOW_HITS,
     TALK_DIALOG_CAP_TEMPLATES,
     TALK_DIALOG_SKIP_KEY,
     TALK_DIALOG_SKIP_PRESSES,
@@ -171,7 +137,6 @@ from src.tasks.map_trade.navigator_constants import (
     TELEPORT_LOADING_DARK_P95,
     TELEPORT_MAP_BACKWARD_TEMPLATE,
     TELEPORT_MAP_DIRECT_HEADER_TEMPLATE,
-    TELEPORT_MAP_FIRST_PAGE_LIMIT,
     TELEPORT_MAP_FORWARD_TEMPLATE,
     TELEPORT_MAP_GENERATE_HEADER_TEMPLATE,
     TELEPORT_MAP_HEADER_OCR_RELATIVE_ROI,
@@ -196,7 +161,6 @@ from src.tasks.map_trade.navigator_constants import (
     WALK_LABEL_READ_TIMEOUT,
     WALK_MAP_OPEN_TIMEOUT,
     AreaMapContext,
-    SandboxConfirmation,
     area_map_header_named,
     teleport_map_header_read,
 )
@@ -361,703 +325,6 @@ MINIMAP_STILL_LOOKS = 2
 
 
 class SandboxNavigationMixin:
-    @staticmethod
-    def _format_sandbox_matches(
-        matches: tuple[tuple[str, MatchResult, bool], ...],
-    ) -> str:
-        return "; ".join(
-            (
-                f"{name}={'pass' if passed else 'miss'}"
-                f"(m={result.score:.3f},p={result.pixel_score:.3f},"
-                f"z={result.zncc_score:.3f})"
-            )
-            for name, result, passed in matches
-        )
-
-    @staticmethod
-    def _sandbox_evidence_rank(candidate) -> tuple[float, ...]:
-        result = getattr(candidate, "result", candidate)
-        values = (
-            float(getattr(result, "score", -1.0)),
-            float(getattr(result, "pixel_score", -1.0)),
-            float(getattr(result, "zncc_score", -1.0)),
-            float(getattr(result, "gradient_zncc_score", -1.0)),
-            float(getattr(result, "edge_score", -1.0)),
-        )
-        finite = tuple(value for value in values if np.isfinite(value) and value > -1.0)
-        composite = sum(finite) / len(finite) if finite else -1.0
-        return (composite, *values)
-
-    def _sandbox_has_evidence_matcher(self) -> bool:
-        return callable(getattr(self.vision, "match_evidence_all", None)) and callable(
-            getattr(self.vision, "match_slot_evidence", None)
-        )
-
-    def _sandbox_frame_geometry(self, frame: np.ndarray):
-        assess = getattr(self.vision, "assess_frame", None)
-        if not callable(assess):
-            return None
-        try:
-            return assess(
-                frame,
-                required_relative_rois=tuple(ACTION_SLOT_RELATIVE_ROIS.values()),
-                purpose="箱庭技能栏",
-            )
-        except (AttributeError, TypeError, ValueError) as exc:
-            self._status("箱庭画面几何", f"检查异常：{exc}")
-            return False
-
-    def _sandbox_evidence_spec_match(
-        self,
-        frame: np.ndarray,
-        spec: TemplateSpec,
-        *,
-        purpose: str,
-        geometry=None,
-        allow_map_composite: bool = False,
-    ) -> tuple[MatchResult, bool]:
-        """Return the strongest retained candidate and apply the old spec gate."""
-
-        matcher = getattr(self.vision, "match_evidence_all", None)
-        candidates = ()
-        if callable(matcher):
-            try:
-                candidates = tuple(
-                    matcher(
-                        frame,
-                        spec,
-                        minimum_score=0.30,
-                        peak_radius=4,
-                        max_results=6,
-                        geometry=geometry,
-                        purpose=purpose,
-                    )
-                )
-            except (AttributeError, TypeError, ValueError):
-                candidates = ()
-        if candidates:
-            selected = max(candidates, key=self._sandbox_evidence_rank)
-            result = getattr(selected, "result", selected)
-        else:
-            try:
-                result = self.vision.match(frame, spec)
-            except (AttributeError, TypeError, ValueError):
-                result = MatchResult(-1.0, (0, 0), (0, 0))
-        try:
-            passed = bool(self.vision.passes(result, spec))
-        except (AttributeError, TypeError, ValueError):
-            passed = False
-        if not passed and allow_map_composite:
-            values = (
-                result.score,
-                result.pixel_score,
-                result.zncc_score,
-                result.gradient_zncc_score,
-                result.edge_score,
-            )
-            finite = all(np.isfinite(value) for value in values)
-            composite = sum(values) / len(values) if finite else -1.0
-            passed = bool(
-                finite
-                and result.score >= SANDBOX_MAP_EVIDENCE_MIN_SCORE
-                and result.pixel_score >= SANDBOX_MAP_EVIDENCE_MIN_PIXEL
-                and result.zncc_score >= SANDBOX_MAP_EVIDENCE_MIN_ZNCC
-                and result.gradient_zncc_score >= SANDBOX_MAP_EVIDENCE_MIN_GRADIENT
-                and result.edge_score >= SANDBOX_MAP_EVIDENCE_MIN_EDGE
-                and composite >= SANDBOX_MAP_EVIDENCE_MIN_COMPOSITE
-            )
-        return result, passed
-
-    def _sandbox_skill_group_evidence(self, frame: np.ndarray, geometry):
-        skill_matches = tuple(
-            (
-                spec.name,
-                *self._sandbox_evidence_spec_match(
-                    frame,
-                    spec,
-                    purpose="箱庭技能组确认",
-                    geometry=geometry,
-                ),
-            )
-            for spec in SANDBOX_SKILL_STATE_TEMPLATES
-        )
-        skill_state_hits = sum(1 for _name, _result, passed in skill_matches if passed)
-        slot_states = (
-            self._sandbox_skill_slot_state(
-                frame,
-                SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-                skill_matches[0][1],
-                skill_matches[0][2],
-                SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-                skill_matches[3][1],
-                skill_matches[3][2],
-            ),
-            self._sandbox_skill_slot_state(
-                frame,
-                SANDBOX_SKILL_SLOT_2_SELECTED_TEMPLATE,
-                skill_matches[2][1],
-                skill_matches[2][2],
-                SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE,
-                skill_matches[1][1],
-                skill_matches[1][2],
-            ),
-        )
-        skill_group = None
-        if slot_states == ("selected", "unselected"):
-            skill_group = 1
-        elif slot_states == ("unselected", "selected"):
-            skill_group = 2
-        self._status(
-            "箱庭技能组状态",
-            (
-                f"命中={skill_state_hits}/4；颜色状态={slot_states}；"
-                f"状态={'技能组' + str(skill_group) if skill_group else '未知/冲突'}；"
-                f"{self._format_sandbox_matches(skill_matches)}"
-            ),
-        )
-        return skill_matches, skill_state_hits, skill_group
-
-    @staticmethod
-    def _sandbox_action_state_is_hit(detection: ActionIconDetection) -> bool:
-        return detection.state in {
-            ActionIconState.AVAILABLE,
-            ActionIconState.USED,
-        } and detection.semantic_state not in {
-            "countdown",
-            "empty",
-            "wrong_group",
-        }
-
-    def _sandbox_empty_slot_detected(
-        self,
-        frame: np.ndarray,
-        icon,
-        geometry,
-    ) -> bool:
-        if icon.slot_name is None:
-            return False
-        empty_spec = dict(SANDBOX_EMPTY_SLOT_TEMPLATES).get(icon.slot_name)
-        if empty_spec is None:
-            return False
-        center_reference = ACTION_SLOT_CENTERS_REFERENCE[icon.slot_name]
-        if geometry is None:
-            height, width = frame.shape[:2]
-            center = (
-                round(width * center_reference[0] / SKILL_REFERENCE_WIDTH),
-                round(height * center_reference[1] / SKILL_REFERENCE_HEIGHT),
-            )
-            scale = min(width / SKILL_REFERENCE_WIDTH, height / SKILL_REFERENCE_HEIGHT)
-        else:
-            center = (
-                geometry.content_left
-                + round(geometry.content_width * center_reference[0] / SKILL_REFERENCE_WIDTH),
-                geometry.content_top
-                + round(geometry.content_height * center_reference[1] / SKILL_REFERENCE_HEIGHT),
-            )
-            scale = geometry.client_scale
-        radius = tuple(
-            max(5, round(value * scale))
-            for value in ACTION_SLOT_SEARCH_RADII_REFERENCE[icon.slot_name]
-        )
-        matcher = getattr(self.vision, "match_slot_evidence", None)
-        if callable(matcher):
-            try:
-                candidates = tuple(
-                    matcher(
-                        frame,
-                        empty_spec,
-                        center,
-                        radius=radius,
-                        geometry=geometry,
-                        minimum_score=0.35,
-                        max_results=3,
-                        purpose=f"{icon.name}空槽",
-                    )
-                )
-            except (AttributeError, TypeError, ValueError):
-                candidates = ()
-            for candidate in candidates:
-                result = getattr(candidate, "result", candidate)
-                try:
-                    if self.vision.passes(result, empty_spec):
-                        return True
-                except (AttributeError, TypeError, ValueError):
-                    continue
-        return False
-
-    def _sandbox_action_semantic_state(
-        self,
-        frame: np.ndarray,
-        icon,
-        detection: ActionIconDetection,
-        geometry,
-    ) -> str:
-        if icon.slot_name == "search":
-            try:
-                text = self.vision.simplify(
-                    self.vision.ocr_text(
-                        frame,
-                        "箱庭探查倒计时",
-                        relative_roi=SEARCH_COUNTDOWN_RELATIVE_ROI,
-                    )
-                )
-            except (AttributeError, TypeError, ValueError):
-                text = ""
-            if re.fullmatch(r"\s*\d{1,3}\s*", str(text)):
-                return "countdown"
-        if self._sandbox_empty_slot_detected(frame, icon, geometry):
-            return "empty"
-        if detection.state is not ActionIconState.ABSENT:
-            return detection.semantic_state or detection.state.value
-        return "unknown"
-
-    def _match_story_sandbox_signals_with_evidence(
-        self,
-        frame: np.ndarray,
-        geometry,
-    ) -> SandboxConfirmation:
-        map_matches = tuple(
-            (
-                spec.name,
-                *self._sandbox_evidence_spec_match(
-                    frame,
-                    spec,
-                    purpose="箱庭地图确认",
-                    geometry=geometry,
-                    allow_map_composite=True,
-                ),
-            )
-            for spec in SANDBOX_TEMPLATES
-        )
-        map_signal_hits = sum(1 for _name, _result, passed in map_matches if passed)
-        self._status(
-            "箱庭确认信号",
-            f"命中={map_signal_hits}/2；{self._format_sandbox_matches(map_matches)}",
-        )
-
-        skill_matches, skill_state_hits, skill_group = self._sandbox_skill_group_evidence(
-            frame,
-            geometry,
-        )
-
-        action_states: list[tuple[str, str]] = []
-        action_detections: list[ActionIconDetection] = []
-        if skill_group != 1:
-            action_hits = 0
-            action_states = [
-                (icon.name, "wrong_group") for icon in SANDBOX_SKILL_ACTION_ICONS
-            ]
-        else:
-            detector = ActionIconDetector(self.vision)
-            for icon in SANDBOX_SKILL_ACTION_ICONS:
-                detection = detector.detect(frame, icon, geometry=geometry)
-                semantic = self._sandbox_action_semantic_state(
-                    frame,
-                    icon,
-                    detection,
-                    geometry,
-                )
-                if semantic != detection.semantic_state:
-                    detection = replace(
-                        detection,
-                        semantic_state=semantic,
-                        reason=(
-                            f"{detection.reason}；语义={semantic}"
-                            if detection.reason
-                            else f"语义={semantic}"
-                        ),
-                    )
-                action_detections.append(detection)
-                action_states.append((icon.name, semantic))
-            action_hits = sum(
-                self._sandbox_action_state_is_hit(detection)
-                for detection in action_detections
-            )
-
-        self._status(
-            "箱庭进一步确认",
-            "动作图标命中="
-            f"{action_hits}/{len(SANDBOX_SKILL_ACTION_ICONS)}；"
-            + "; ".join(
-                f"{name}={state}" for name, state in action_states
-            ),
-        )
-        confirmation = SandboxConfirmation(
-            map_signal_hits=map_signal_hits,
-            skill_state_hits=skill_state_hits,
-            action_hits=action_hits,
-            skill_group=skill_group,
-            geometry=geometry,
-            action_states=tuple(action_states),
-            reason=(
-                "错误技能组：" + str(skill_group)
-                if skill_group not in {None, 1}
-                else ("技能组无法唯一确认" if skill_group is None else "")
-            ),
-        )
-        self._status(
-            "箱庭复合确认",
-            (
-                f"{'pass' if confirmation.passed else 'miss'}；"
-                f"地图={map_signal_hits}/2(至少1)，"
-                f"技能组={skill_state_hits}/4(至少2)，"
-                f"动作={action_hits}/{len(SANDBOX_SKILL_ACTION_ICONS)}(至少3)"
-            ),
-        )
-        return confirmation
-
-    def _match_story_sandbox_signals(
-        self,
-        frame: np.ndarray,
-    ) -> SandboxConfirmation:
-        if not self._sandbox_has_evidence_matcher():
-            return self._match_story_sandbox_signals_legacy(frame)
-        geometry = self._sandbox_frame_geometry(frame)
-        if geometry is False:
-            return SandboxConfirmation(
-                0,
-                0,
-                0,
-                None,
-                reason="画面几何检查异常",
-            )
-        if geometry is not None and not geometry.accepted:
-            reason = "画面几何拒绝：" + "|".join(geometry.rejection_reasons)
-            self._status("箱庭复合确认", reason)
-            return SandboxConfirmation(
-                0,
-                0,
-                0,
-                None,
-                geometry=geometry,
-                reason=reason,
-            )
-        return self._match_story_sandbox_signals_with_evidence(frame, geometry)
-
-    def _match_story_sandbox_signals_legacy(
-        self,
-        frame: np.ndarray,
-    ) -> SandboxConfirmation:
-        """Match all story-sandbox confirmation signals on one frame."""
-
-        map_matches = tuple(
-            (
-                spec.name,
-                result := self.vision.match(frame, spec),
-                self.vision.passes(result, spec),
-            )
-            for spec in SANDBOX_TEMPLATES
-        )
-        map_signal_hits = sum(1 for _name, _result, passed in map_matches if passed)
-        self._status(
-            "箱庭确认信号",
-            (
-                f"命中={map_signal_hits}/2；"
-                f"{self._format_sandbox_matches(map_matches)}"
-            ),
-        )
-
-        skill_matches = tuple(
-            (
-                spec.name,
-                result := self.vision.match(frame, spec),
-                self.vision.passes(result, spec),
-            )
-            for spec in SANDBOX_SKILL_STATE_TEMPLATES
-        )
-        skill_state_hits = sum(1 for _name, _result, passed in skill_matches if passed)
-        slot_states = (
-            self._sandbox_skill_slot_state(
-                frame,
-                SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-                skill_matches[0][1],
-                skill_matches[0][2],
-                SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-                skill_matches[3][1],
-                skill_matches[3][2],
-            ),
-            self._sandbox_skill_slot_state(
-                frame,
-                SANDBOX_SKILL_SLOT_2_SELECTED_TEMPLATE,
-                skill_matches[2][1],
-                skill_matches[2][2],
-                SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE,
-                skill_matches[1][1],
-                skill_matches[1][2],
-            ),
-        )
-        skill_group = None
-        if slot_states == ("selected", "unselected"):
-            skill_group = 1
-        elif slot_states == ("unselected", "selected"):
-            skill_group = 2
-        self._status(
-            "箱庭技能组状态",
-            (
-                f"命中={skill_state_hits}/4；"
-                f"颜色状态={slot_states}；"
-                f"状态={'技能组' + str(skill_group) if skill_group else '未知/冲突'}；"
-                f"{self._format_sandbox_matches(skill_matches)}"
-            ),
-        )
-
-        if skill_group == 1:
-            action_matches = tuple(
-                (
-                    name,
-                    result := self.vision.match(frame, spec),
-                    self.vision.passes(result, spec),
-                )
-                for name, spec in SANDBOX_CONFIRM_ACTION_TEMPLATES
-            )
-        else:
-            action_matches = tuple(
-                (
-                    name,
-                    MatchResult(-1.0, (0, 0), (0, 0)),
-                    False,
-                )
-                for name, _spec in SANDBOX_CONFIRM_ACTION_TEMPLATES
-            )
-        action_hits = sum(1 for _name, _result, passed in action_matches if passed)
-        self._status(
-            "箱庭进一步确认",
-            (
-                f"动作图标命中={action_hits}/5；"
-                f"{self._format_sandbox_matches(action_matches)}"
-            ),
-        )
-        confirmation = SandboxConfirmation(
-            map_signal_hits=map_signal_hits,
-            skill_state_hits=skill_state_hits,
-            action_hits=action_hits,
-            skill_group=skill_group,
-            action_states=tuple(
-                (name, "available" if passed else "wrong_group")
-                for name, _result, passed in action_matches
-            ),
-            reason=(
-                "错误技能组：" + str(skill_group)
-                if skill_group not in {None, 1}
-                else ("技能组无法唯一确认" if skill_group is None else "")
-            ),
-        )
-        self._status(
-            "箱庭复合确认",
-            (
-                f"{'pass' if confirmation.passed else 'miss'}；"
-                f"地图={map_signal_hits}/2(至少1)，"
-                f"技能组={skill_state_hits}/4(至少2)，"
-                f"动作={action_hits}/5(至少3)"
-            ),
-        )
-        return confirmation
-
-    def _sandbox_skill_slot_state(
-        self,
-        frame: np.ndarray,
-        selected_spec: TemplateSpec,
-        selected_result: MatchResult,
-        selected_passed: bool,
-        unselected_spec: TemplateSpec,
-        unselected_result: MatchResult,
-        unselected_passed: bool,
-    ) -> str:
-        """Classify one skill slot from structure plus masked HSV semantics."""
-
-        color_ratios = self.vision.template_hsv_color_ratios
-        candidates = (
-            (
-                selected_spec,
-                selected_result,
-                selected_passed,
-            ),
-            (
-                unselected_spec,
-                unselected_result,
-                unselected_passed,
-            ),
-        )
-        colors = tuple(
-            (
-                spec,
-                color_ratios(frame, spec, result),
-            )
-            for spec, result, passed in candidates
-            if passed
-        )
-
-        selected_colors = next(
-            (values for spec, values in colors if spec is selected_spec),
-            None,
-        )
-        unselected_colors = next(
-            (values for spec, values in colors if spec is unselected_spec),
-            None,
-        )
-        def format_colors(values: tuple[float, float, float] | None) -> str:
-            if values is None:
-                return "missing"
-            return f"y={values[0]:.3f},n={values[1]:.3f},b={values[2]:.3f}"
-        self._status(
-            "箱庭技能槽颜色",
-            (
-                f"{selected_spec.name}[{format_colors(selected_colors)}]；"
-                f"{unselected_spec.name}[{format_colors(unselected_colors)}]"
-            ),
-        )
-        selected_is_yellow = any(
-            values[0] >= SANDBOX_SKILL_SELECTED_YELLOW_MIN_RATIO
-            for _spec, values in colors
-            if values is not None
-        )
-        unselected_is_gray = any(
-            values[0] <= SANDBOX_SKILL_UNSELECTED_YELLOW_MAX_RATIO
-            and values[1] >= 0.20
-            for _spec, values in colors
-            if values is not None
-        )
-        if selected_is_yellow and not unselected_is_gray:
-            return "selected"
-        if unselected_is_gray and not selected_is_yellow:
-            return "unselected"
-        return "unknown"
-
-    def _click_sandbox_skill_group_1(self) -> None:
-        """Switch to the first sandbox skill group using its calibrated center."""
-
-        self._status(
-            "箱庭技能组切换",
-            (
-                "技能组2已选中，点击技能组1默认中心"
-                f"({SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER[0]}"
-                f",{SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER[1]})"
-            ),
-        )
-        self.task.operate_click(
-            *SANDBOX_SKILL_SLOT_1_RELATIVE_POINT,
-            after_sleep=SANDBOX_SKILL_GROUP_SWITCH_SETTLE_SECONDS,
-        )
-
-    def _wait_for_confirmed_sandbox(
-        self,
-        *,
-        timeout: float,
-        interval: float,
-        success_message: str,
-        failure_message: str,
-        handle_intermediate: bool = False,
-    ) -> NavigationResult:
-        end_at = monotonic() + max(0.0, timeout)
-        last_state = ScreenState.UNKNOWN
-        sandbox_hits = 0
-        skill_group_switch_attempted = False
-        skill_group_repressed = False
-        switch_group_one_history: list[bool] = []
-        group_two_streak = 0
-        while monotonic() <= end_at:
-            frame = self.vision.capture()
-            last_state = self.classify(frame)
-            self._status("导航状态", last_state.value)
-            if last_state == ScreenState.SANDBOX:
-                confirmation = self._match_story_sandbox_signals(frame)
-                if (
-                    confirmation.skill_group == 2
-                    and not skill_group_switch_attempted
-                ):
-                    self._click_sandbox_skill_group_1()  # 不用确认：还是技能组2会再点一次
-                    skill_group_switch_attempted = True
-                    sandbox_hits = 0
-                    switch_group_one_history.clear()
-                    continue
-                if skill_group_switch_attempted and confirmation.skill_group != 1:
-                    switch_group_one_history.append(False)
-                    del switch_group_one_history[:-STORY_SANDBOX_SWITCH_WINDOW]
-                    self._status(
-                        "箱庭技能组切换",
-                        (
-                            "点击技能组1后仍未确认技能组1状态，"
-                            f"切换窗口={sum(switch_group_one_history)}"
-                            f"/{STORY_SANDBOX_SWITCH_WINDOW}"
-                        ),
-                    )
-                    sandbox_hits = 0
-                    if confirmation.skill_group == 2:
-                        group_two_streak += 1
-                        if (
-                            group_two_streak >= STORY_SANDBOX_SWITCH_WINDOW
-                            and not skill_group_repressed
-                        ):
-                            # Still group 2: the press was dropped.  Once more
-                            # (Leo 2026-11-02 「说了10次以上」).
-                            skill_group_repressed = True
-                            group_two_streak = 0
-                            switch_group_one_history.clear()
-                            self._status("箱庭技能组切换", "点了技能组1还是技能组2，再点一次")
-                            self._click_sandbox_skill_group_1()  # 不用确认：只补这一次，下面再看
-                            continue
-                        if group_two_streak >= STORY_SANDBOX_SWITCH_WINDOW:
-                            self._status(
-                                "箱庭技能组切换",
-                                (
-                                    f"点击技能组1后连续{group_two_streak}帧"
-                                    "仍识别为技能组2，切换失败"
-                                ),
-                            )
-                            return NavigationResult(
-                                False,
-                                last_state,
-                                (
-                                    f"点击技能组1后连续"
-                                    f"{STORY_SANDBOX_SWITCH_WINDOW}"
-                                    "帧仍识别为技能组2，切换失败"
-                                ),
-                            )
-                    else:
-                        group_two_streak = 0
-                elif skill_group_switch_attempted:
-                    group_two_streak = 0
-                    switch_group_one_history.append(confirmation.passed)
-                    del switch_group_one_history[:-STORY_SANDBOX_SWITCH_WINDOW]
-                    window_hits = sum(switch_group_one_history)
-                    self._status(
-                        "箱庭稳定确认",
-                        (
-                            f"切换窗口={window_hits}"
-                            f"/{STORY_SANDBOX_SWITCH_WINDOW_HITS}"
-                            f"（{len(switch_group_one_history)}帧）"
-                        ),
-                    )
-                    if (
-                        len(switch_group_one_history) >= STORY_SANDBOX_SWITCH_WINDOW
-                        and window_hits >= STORY_SANDBOX_SWITCH_WINDOW_HITS
-                    ):
-                        return NavigationResult(True, last_state, success_message)
-                elif confirmation.passed:
-                    sandbox_hits += 1
-                    self._status(
-                        "箱庭稳定确认",
-                        f"{sandbox_hits}/{STORY_SANDBOX_STABLE_HITS}",
-                    )
-                    if sandbox_hits >= STORY_SANDBOX_STABLE_HITS:
-                        return NavigationResult(True, last_state, success_message)
-                else:
-                    sandbox_hits = 0
-            else:
-                sandbox_hits = 0
-            if handle_intermediate and last_state not in {
-                ScreenState.LOADING,
-                ScreenState.SANDBOX,
-            }:
-                handled = self._handle_story_card_intermediate(frame)
-                if isinstance(handled, NavigationResult):
-                    return handled
-                if handled:
-                    continue
-            if interval > 0:
-                self.task.sleep(interval)
-        return NavigationResult(False, last_state, failure_message)
-
     def _wait_for_field_hud(
         self,
         *,
@@ -2055,39 +1322,12 @@ class SandboxNavigationMixin:
         more (``redo``)."""
 
         self._status("导航状态", "改用导航/徒步前往传送阵")
-        # A battle that started inside the step (live 2K 2026-11-18, PR #574:
-        # caught again 8 s after running from the first one, then the
-        # minimap press landed on the battle screen).
-        battle = self.leave_field_battle_first("走去传送门")
-        if battle is not None:
-            return battle
-        # The minimap itself opens the area map (as M does).  The icon
-        # templates matched beside the ≡ button in 阿尔卡迪亚居住区域 and opened
-        # the navigation menu instead (live 2K 2026-09-30).
-        opened_map = self._open_field_map()
-        if opened_map is None:
-            # The map did not open because a battle began meanwhile (live 2K
-            # 2026-11-18, b3f332d: the footer read 「TURN. 1 BATTLE」 and the
-            # second entry was pressed on the battle, ~12 s lost): run from
-            # it, then open the map once more.
-            fled_before = getattr(self, "fled_battles", 0)
-            battle = self.leave_field_battle_first("走去传送门")
-            if battle is not None:
-                return battle
-            if getattr(self, "fled_battles", 0) > fled_before:
-                opened_map = self._open_field_map()
-        if (
-            opened_map is None and not self._click_sandbox_navigation_map()  # 不用确认：小地图补救
-        ):
-            return NavigationResult(
-                False,
-                ScreenState.SANDBOX,
-                "未识别到左上导航地图入口，无法转入徒步回退",
-            )
+        failed = self._open_portal_walk_map()
+        if failed is not None:
+            return failed
 
         end_at = monotonic() + SANDBOX_NAVIGATION_MAP_TIMEOUT
         teleport = None
-        teleport_frame = None
         ever_confirmed = False
         while monotonic() <= end_at:
             frame = self.vision.capture()
@@ -2095,11 +1335,13 @@ class SandboxNavigationMixin:
             ever_confirmed = ever_confirmed or page_confirmed
             teleport = self._sandbox_navigation_teleport(frame) if page_confirmed else None
             if page_confirmed and teleport is not None:
-                teleport_frame = frame
                 break
             self.task.sleep(SANDBOX_NAVIGATION_OCR_INTERVAL)
-        destination_confirmed = caught_early = False
-        if teleport is None:
+        if teleport is not None:
+            destination_confirmed, caught_early = self._press_portal_destination(
+                teleport, frame
+            )  # 不用确认：内部逐次确认目的地，菜单失效重开地图，图标无响应补按边缘
+        else:
             # The circle drawn under another icon (第16章 迪尔索特港口城市: the
             # inn's icon covers it, player report 2026-10-29): pressing that
             # icon lists 「魔法阵 / 旅馆」.
@@ -2137,12 +1379,62 @@ class SandboxNavigationMixin:
                     map_page_mode=MapPageMode.SANDBOX_LARGE_MAP,
                 )
             destination_confirmed, caught_early = under
+        if not destination_confirmed:
+            frame = self.vision.capture()
+            if self._sandbox_navigation_page_has_keyword(frame):
+                self._close_confirmed_map_page(
+                    {MapPageMode.SANDBOX_LARGE_MAP},
+                    timeout=SANDBOX_NAVIGATION_CONFIRM_TIMEOUT,
+                )
+            self._close_field_map_if_open()
+            return NavigationResult(
+                False,
+                ScreenState.UNKNOWN,
+                "箱庭大地图选择传送阵后未确认目的地按钮，已停止等待交互",
+            )
+
+        return self._finish_portal_walk(caught_early, redo)
+
+    def _open_portal_walk_map(self) -> NavigationResult | None:
+        """返回失败结果，或在打开地图后交由调用方逐帧确认。"""
+        # A battle that started inside the step (live 2K 2026-11-18, PR #574:
+        # caught again 8 s after running from the first one, then the
+        # minimap press landed on the battle screen).
+        battle = self.leave_field_battle_first("走去传送门")
+        if battle is not None:
+            return battle
+        # The minimap itself opens the area map (as M does).  The icon
+        # templates matched beside the ≡ button in 阿尔卡迪亚居住区域 and opened
+        # the navigation menu instead (live 2K 2026-09-30).
+        opened_map = self._open_field_map()
+        if opened_map is None:
+            # The map did not open because a battle began meanwhile (live 2K
+            # 2026-11-18, b3f332d: the footer read 「TURN. 1 BATTLE」 and the
+            # second entry was pressed on the battle, ~12 s lost): run from
+            # it, then open the map once more.
+            fled_before = getattr(self, "fled_battles", 0)
+            battle = self.leave_field_battle_first("走去传送门")
+            if battle is not None:
+                return battle
+            if getattr(self, "fled_battles", 0) > fled_before:
+                opened_map = self._open_field_map()
+        if (
+            opened_map is None and not self._click_sandbox_navigation_map()  # 不用确认：小地图补救
+        ):
+            return NavigationResult(
+                False,
+                ScreenState.SANDBOX,
+                "未识别到左上导航地图入口，无法转入徒步回退",
+            )
+        return None
+
+    def _press_portal_destination(self, teleport, teleport_frame) -> tuple[bool, bool]:
+        """返回是否确认目的地、是否在自动移动提示前就被发现。"""
         map_reopens = 0
         press = 0
-        while press < TELEPORT_ICON_PRESSES:
+        caught_early = False
+        while teleport is not None and press < TELEPORT_ICON_PRESSES:
             press += 1
-            if teleport is None:
-                break
             self.vision.click_client(
                 teleport.center,
                 teleport_frame.shape,
@@ -2150,7 +1442,7 @@ class SandboxNavigationMixin:
             )
             destination_confirmed, caught_early = self._follow_teleport_icon_press()
             if destination_confirmed:
-                break
+                return True, caught_early
             if getattr(self, "_circle_menu_ignored", False):
                 # The game ignored the menu's 魔法阵 (first menu after a
                 # cartridge switch): a closed and reopened map gives a menu
@@ -2177,20 +1469,9 @@ class SandboxNavigationMixin:
                 break
             self._status("导航状态", "区域地图上的传送阵未响应，改点图标边缘重试")
             self.task.log_info("跑图：区域地图上的传送阵未响应，改点图标边缘重试（图标中心可能被角色头像挡住）。")
-        if not destination_confirmed:
-            frame = self.vision.capture()
-            if self._sandbox_navigation_page_has_keyword(frame):
-                self._close_confirmed_map_page(
-                    {MapPageMode.SANDBOX_LARGE_MAP},
-                    timeout=SANDBOX_NAVIGATION_CONFIRM_TIMEOUT,
-                )
-            self._close_field_map_if_open()
-            return NavigationResult(
-                False,
-                ScreenState.UNKNOWN,
-                "箱庭大地图选择传送阵后未确认目的地按钮，已停止等待交互",
-            )
+        return False, caught_early
 
+    def _finish_portal_walk(self, caught_early: bool, redo: bool) -> NavigationResult:
         self._status(
             "导航状态",
             "已选择导航地图传送阵，等待自动移动后重新识别交互按钮",
@@ -3687,41 +2968,6 @@ class SandboxNavigationMixin:
             return order
         return keys
 
-    def _reset_collection_teleport_map_to_main(
-        self,
-        card: CardSpec,
-        context: AreaMapContext,
-    ) -> AreaMapContext | NavigationResult:
-        current = context
-        clicks = 0
-        while current.left_arrow is not None:
-            if clicks >= TELEPORT_MAP_FIRST_PAGE_LIMIT:
-                return NavigationResult(
-                    False,
-                    ScreenState.AREA_MAP,
-                    (f"向前点击{TELEPORT_MAP_FIRST_PAGE_LIMIT}次后仍未确认到达安全区第一页"),
-                )
-            changed = self._move_area_map(card, current, "left")
-            if changed is None:
-                return NavigationResult(
-                    False,
-                    ScreenState.AREA_MAP,
-                    "向前翻页后未确认地图名发生变化",
-                )
-            current = changed
-            clicks += 1
-        expected = CollectionMapRole.MAIN_AREA.value
-        if current.resolved_target_key != expected:
-            return NavigationResult(
-                False,
-                ScreenState.AREA_MAP,
-                (
-                    "已到达传送阵地图最前页，但 OCR 未确认安全区："
-                    f"expected={card.targets[0].title}, actual={current.raw_text or '-'}"
-                ),
-            )
-        return current
-
     def _click_collection_destination(
         self,
         card: CardSpec,
@@ -4471,10 +3717,9 @@ class SandboxNavigationMixin:
                 self.task.log_info("跑图：人已经在狩猎场，直接去按传送阵。")
                 self._already_in_hunting_ground = True
                 return HUNTING_GROUND_NAV_ENTRY
-            on_map = self._area_map_title_in(getattr(self, "_nav_menu_frame", None))
-            if choice is not None or press == NAV_MENU_PRESSES or (
-                self._nav_menu_listed(texts) and not on_map
-            ):
+            if choice is not None or press == NAV_MENU_PRESSES:
+                break
+            if self._nav_menu_shown(getattr(self, "_nav_menu_frame", None), texts):
                 break
             # Nothing the menu lists was read: the ≡ press may not have taken
             # (remedy 3, docs/dev-notes/bug-prevention.md).  On a menu that was
@@ -4512,7 +3757,7 @@ class SandboxNavigationMixin:
             return None
         outcome = self._confirm_travel()
         if outcome == "stuck":
-            self._nav_failure = "前往确认窗的「确认」读不到"
+            self._nav_failure = getattr(self, "_travel_stuck_why", "") or "未识别到确认按钮"
             return None
         if outcome == "unreachable":
             self._nav_refused = True
@@ -4537,8 +3782,21 @@ class SandboxNavigationMixin:
             success_message=entry,
             failure_message=f"前往{entry}后未确认箱庭",
         ).success
+        if not arrived and self.press_travel_dialog_left_up():  # 不用确认：内部检查弹窗关闭
+            # The 立即前往 dialog was still up over the field (player v0.5.39
+            # 2026-12-13, 第6章 ≡商店: 45 s on the dimmed field, then the
+            # area-map fallback; the menu behind it still open).
+            arrived = self._wait_for_field_hud(
+                timeout=self._loading_timeout(),
+                interval=0.5,
+                success_message=entry,
+                failure_message=f"前往{entry}后未确认箱庭",
+            ).success
         if not arrived:
-            self._nav_failure = f"前往{entry}后未识别出地图画面"
+            stuck = getattr(self, "_travel_stuck_why", "")
+            self._nav_failure = (
+                f"前往{entry}时{stuck}" if stuck else f"前往{entry}后未识别到地图画面"
+            )
             return None
         # An NPC entry walks on to the NPC after the loading screen.
         self._wait_auto_move_finished(SANDBOX_NAVIGATION_WALK_TIMEOUT)
@@ -4589,13 +3847,11 @@ class SandboxNavigationMixin:
             for word in NAV_MENU_WORDS
         )
 
-    def _nav_menu_shown(self, frame) -> bool:
+    def _nav_menu_shown(self, frame, texts) -> bool:
         """The ≡ menu is open: a row it lists reads, and no area map is up.
         The area map's place labels 「迪尔索特旅馆」「…酒馆」 sit where the menu
         opens and carry its words (Leo's 2K frame of 第16章 2026-10-30)."""
-        return self._nav_menu_listed(self._nav_menu_entries(frame, ())[1]) and not (
-            self._area_map_title_in(frame)
-        )
+        return self._nav_menu_listed(texts) and not self._area_map_title_in(frame)
 
     def _area_map_title_in(self, frame) -> bool:
         """The area map's 「战斗 …」/「安全 …」 title reads in ``frame``."""
@@ -5369,8 +4625,38 @@ class SandboxNavigationMixin:
                 return NavigationResult(
                     True, ScreenState.SANDBOX, f"经{town_npc}到达{next_target.title}"
                 )
-            self._status("导航状态", f"{self._npc_trip_failure}，改用传送阵地图")
-            self._log_info(f"跑图：{card.label}{self._npc_trip_failure}，改用传送阵地图。")
+            npc_why = self._npc_trip_failure
+            if self._town_has_no_circle(card, next_target):
+                # 第18章 科库托斯暗黑神殿 has no circle at all: its teleport
+                # page always reads 「没有已激活的魔法阵」, so that fallback
+                # only failed ~30 s later and its 「疑似未开齐地图传送阵」
+                # replaced the trip's own cause (YES-BD2 #137, Leo
+                # 2026-12-16 「這張是傳艾琳 那是不是要改描述」).
+                self._status("导航状态", f"{npc_why}；{next_target.title}没有可用的传送阵")
+                return NavigationResult(
+                    False,
+                    ScreenState.SANDBOX,
+                    f"{npc_why}（{next_target.title}没有传送阵，请通过{town_npc}返回）",
+                )
+            self._status("导航状态", f"{npc_why}，改用传送阵地图")
+            self._log_info(f"跑图：{card.label}{npc_why}，改用传送阵地图。")
+            return self._with_npc_trip_failure(
+                self._advance_by_teleport_map(card, current_target, next_target), npc_why
+            )
+        return self._advance_by_teleport_map(card, current_target, next_target)
+
+    @staticmethod
+    def _town_has_no_circle(card, target: CollectionMapTarget) -> bool:
+        """The town the ≡ trip goes to has no teleport circle (CIRCLE_EXIT_WALKS)."""
+        walk = CIRCLE_EXIT_WALKS.get(card.card_id)
+        return walk is not None and walk[0] == target.title
+
+    def _advance_by_teleport_map(
+        self,
+        card,
+        current_target: CollectionMapTarget,
+        next_target: CollectionMapTarget,
+    ) -> NavigationResult:
         opened = self._open_teleport_map_anywhere(card)
         if not opened.success:
             return NavigationResult(

@@ -52,6 +52,8 @@ TRADE_STATES = {
     "price_list": ScreenState.SHOP,
     "teleport_map": ScreenState.AREA_MAP,
     "field_map": ScreenState.SANDBOX_MAP,
+    # The area map with its 「自动移动」 travel dialog over it.
+    "field_map_travel_dialog": ScreenState.SANDBOX_MAP,
     # The 珍藏集 page and the quick-switch bar both show the 剧情游戏卡 tab.
     "card_collection": ScreenState.CARD_MENU,
     "quick_switch_bar": ScreenState.CARD_MENU,
@@ -74,13 +76,21 @@ CHECKS = {
     # 「beside him on the field」 is the prompt with the menu closed.
     "商人互动按钮": (
         lambda nav, frame: nav._merchant_prompt_box(frame) is not None,
-        {"merchant_field", "merchant_menu"},
+        # Beside 洛兹, his prompt reads through the dimmed 立即前往 dialog.
+        {"merchant_field", "merchant_menu", "travel_dialog_square"},
     ),
     # 跑图 presses ≡ once more only while no menu row reads, and a tab once
     # more only while the bar's tab names show.
     "≡菜单": (
-        lambda nav, frame: nav._nav_menu_shown(frame),
-        {"field_nav_menu"},
+        lambda nav, frame: nav._nav_menu_shown(frame, nav._nav_menu_entries(frame, ())[1]),
+        # The 立即前往 dialog opens over the still-listed menu.
+        {"field_nav_menu", "travel_dialog_nav_menu", "travel_dialog_square"},
+    ),
+    # 确认 is pressed again only while it reads (player v0.5.39 2026-12-13:
+    # left up over the field, the field wait ran out after 45 s).
+    "立即前往确认窗": (
+        lambda nav, frame: nav._travel_dialog_shown(frame),
+        {"travel_dialog_nav_menu", "travel_dialog_square", "field_map_travel_dialog"},
     ),
     "快速切换栏": (
         lambda nav, frame: nav._story_category_read(frame, "story")[1],
@@ -116,13 +126,12 @@ CHECKS = {
         lambda nav, frame: known_popups.server_error(nav.task.ocr(frame=frame)) is not None,
         {"server_error"},
     ),
-    # 白嫖抽抽乐 presses back once more, then Esc, then the arrow, only while
-    # the draw result reads (player 2026-11-02: one back press did nothing).
     # Recovery never presses its top-left back there: the field's 「Ch.<n>」
     # opens 选择频道 (player v0.2.29 2026-11-03, square buttons hidden).
     "频道按钮": (
         lambda nav, frame: _channel_button(nav, frame),
-        {"field_nav_menu", "square_hud_hidden"},
+        # The square's 「Ch.<n>」 stays readable under the 立即前往 dialog.
+        {"field_nav_menu", "square_hud_hidden", "travel_dialog_square"},
     ),
     # The dialog that button opens is the second cue: recovery never
     # presses the top-left spot again once it shows (player report
@@ -284,9 +293,31 @@ def _channel_dialog(nav, frame):
 
 
 def _gacha_result(nav, frame):
-    from src.tasks.FreeGachaTask import gacha_result_page
+    """Identify the archived draw fixture without loading an obsolete action task."""
+    from src.utils.ocr_count import count_values
+    from src.utils.ocr_utils import keyword_match_count
 
-    return gacha_result_page(" ".join(box.name for box in nav.task.ocr(frame=frame)))
+    text = " ".join(box.name for box in nav.task.ocr(frame=frame))
+    # A dimmed home shop under a pass level (20/24) is not a currency counter.
+    if not count_values(text) or not keyword_match_count(
+        text.replace("付费商店", " "), ("付费", "免费")
+    ):
+        return False
+    pool = (
+        "服装抽抽乐",
+        "装备抽抽乐",
+        "服装",
+        "装备",
+        "查看概率",
+        "抽抽乐记录",
+        "本抽抽乐的Pickup对象及日程可能会在后续有所变动",
+        "角色和装备在未来可能会通过其他方式重新贩售或发放",
+    )
+    ticket = ("抽抽乐券", "可免费抽1次的抽抽乐券", "查看获取途径")
+    return (
+        keyword_match_count(text, pool, fuzzy_ratio=0.9) < 3
+        and keyword_match_count(text, ticket, fuzzy_ratio=0.9) < 2
+    )
 
 
 def _trader(nav):
@@ -319,8 +350,12 @@ def navigator_with_real_ocr():
                 ys = [p[1] for p in points]
                 boxes.append(
                     SimpleNamespace(
-                        name=fixture_text(text), x=min(xs), y=min(ys),
-                        width=max(xs) - min(xs), height=max(ys) - min(ys), confidence=score,
+                        name=fixture_text(text),
+                        x=min(xs),
+                        y=min(ys),
+                        width=max(xs) - min(xs),
+                        height=max(ys) - min(ys),
+                        confidence=score,
                     )
                 )
             cache[key] = boxes
@@ -375,7 +410,8 @@ class PageLookalikeTest(unittest.TestCase):
                 # The checks were written on 1920x1080 game pictures.
                 shrink = image.shape[1] > 1920
                 image = cv2.resize(
-                    image, (1920, 1080),
+                    image,
+                    (1920, 1080),
                     interpolation=cv2.INTER_AREA if shrink else cv2.INTER_CUBIC,
                 )
             self.frames[path] = image
@@ -387,6 +423,18 @@ class PageLookalikeTest(unittest.TestCase):
                 with self.subTest(check=name, picture=path):
                     said = bool(check(self.navigator, self.frame(path)))
                     self.assertEqual(page in pages, said, f"「{name}」 on a {page} picture")
+
+    def test_old_draw_result_is_not_a_daily_settlement_reward(self):
+        from src.tasks.RewardClaimTasks import MissionRewardTask
+
+        task = object.__new__(MissionRewardTask)
+        task._reference_boxes = lambda frame, *_: self.navigator.task.ocr(frame=frame)
+        samples = [path for path, page in self.pages.items() if page == "gacha_result"]
+        self.assertTrue(samples)
+        for path in samples:
+            task.capture_frame = lambda path=path: self.frame(path)
+            reward, _, _ = task._settle_reward_seen()
+            self.assertFalse(reward, path)
 
     def test_trade_screen_names_each_page(self):
         for path, page in self.pages.items():

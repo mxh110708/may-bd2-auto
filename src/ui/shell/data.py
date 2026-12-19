@@ -15,6 +15,7 @@ from pathlib import Path
 
 from ok import Logger
 
+from src.tasks.task_names import GUILD_CHILD_KEY, GUILD_NAME, task_label
 from src.ui.shell.widgets import t, tf
 
 logger = Logger.get_logger(__name__)
@@ -28,7 +29,7 @@ WEEKLY_BATCH = "一键完成周常"
 # The kind (theme.KINDS) tints the icon in 深色.
 CHILD_META = {
     "每日结算": ("每日结算", "calendar-check", "claim"),
-    "公会、小屋、酒馆": ("公会签到", "house", "claim"),
+    GUILD_CHILD_KEY: (GUILD_NAME, "house", "claim"),
     "领取常客圣石": ("常客圣石", "gem", "claim"),
     "快速狩猎": ("快速狩猎和一键进行", "crosshair", "fight"),
     "免费抽抽乐": ("免费抽抽乐", "gift", "claim"),
@@ -76,13 +77,13 @@ def trigger_tasks() -> list:
 
 
 def task_display_name(name: str) -> str:
-    return "天赋技能练习" if name == "技能练习" else name
+    return "天赋技能练习" if name == "技能练习" else task_label(name)
 
 
 def task_by_name(name: str):
     name = task_display_name(name)
     for task in onetime_tasks() + trigger_tasks():
-        if str(getattr(task, "name", "")) == name:
+        if task_display_name(str(getattr(task, "name", ""))) == name:
             return task
     return None
 
@@ -205,7 +206,7 @@ def batch_children(batch) -> list[Child]:
                     continue  # a time-limited item whose event ended (人气投票)
             except Exception:
                 pass
-        name = str(getattr(task, "name", None) or child.config_key)
+        name = task_label(str(getattr(task, "name", None) or child.config_key))
         short, icon, kind = CHILD_META.get(child.config_key, (name, "circle-dashed", "plain"))
         children.append(
             Child(
@@ -516,7 +517,7 @@ def sale_refresh_clock() -> str:
     moment = datetime.now(GAME_TZ).replace(
         hour=SALE_PRICE_REFRESH_HOUR, minute=0, second=0, microsecond=0
     )
-    return moment.astimezone().strftime("%H:%M")
+    return _local(moment.timestamp()).strftime("%H:%M")
 
 
 WEEKDAYS = "一二三四五六日"

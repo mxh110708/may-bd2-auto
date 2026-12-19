@@ -41,6 +41,7 @@
 
 using System;
 using System.Drawing;
+using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -503,10 +504,129 @@ static class Program
     // Same name as END_REQUEST in clone_desktop.py.
     static readonly string endRequestPath = Path.Combine(dataDir, "end-request.txt");
 
+    static readonly object logLock = new object();
     internal static void Log(string message)
     {
-        try { File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + message + Environment.NewLine); }
+        try { lock (logLock) File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + message + Environment.NewLine); }
         catch { }
+    }
+
+    // Pin the first graphics negotiation after Connect. Later encoder events
+    // must belong to that activity. Never log the event XML or server name.
+    internal sealed class EncoderTrace
+    {
+        Guid? activity;
+        string previous;
+        bool hardwareSeen;
+        double? fallback;
+        long idleStamp;
+        internal bool Due(double now, double nextRecovery = 0)
+        {
+            return now >= nextRecovery && fallback.HasValue && now - fallback.Value >= 60;
+        }
+
+        internal bool TakeRecovery(double now, long stamp)
+        {
+            if (!Due(now) || stamp == 0) { idleStamp = 0; return false; }
+            if (idleStamp == 0 || stamp <= idleStamp ||
+                stamp - idleStamp > TimeSpan.FromSeconds(5).Ticks)
+            {
+                idleStamp = stamp;
+                return false;
+            }
+            fallback = null;
+            return true;
+        }
+
+        public string Observe(int id, Guid? current, string hardware, string name, double now = 0)
+        {
+            if (!current.HasValue || current == Guid.Empty) return null;
+            if (id == 162 && !activity.HasValue) activity = current;
+            if (id != 170 || activity != current || String.IsNullOrEmpty(name)) return null;
+            string value = "hardware=" + hardware + ", encoder=" + name;
+            if (previous == value) return null;
+            previous = value;
+            if (hardware == "0" && hardwareSeen)
+            {
+                if (!fallback.HasValue) fallback = now;
+            }
+            else
+            {
+                hardwareSeen = hardware == "1";
+                fallback = null;
+                idleStamp = 0;
+            }
+            return "RDP AVC " + value;
+        }
+    }
+
+    static readonly System.Diagnostics.Stopwatch uptime = System.Diagnostics.Stopwatch.StartNew();
+
+    static long IdleStamp()
+    {
+        try
+        {
+            string path = Path.Combine(dataDir, "clone-status.json");
+            DateTime written = File.GetLastWriteTimeUtc(path);
+            double age = (DateTime.UtcNow - written).TotalSeconds;
+            if (age < 0 || age > 4 || File.Exists(Path.Combine(dataDir, "pending-run.json")) ||
+                File.Exists(endRequestPath)) return 0;
+            var json = new System.Web.Script.Serialization.JavaScriptSerializer();
+            var status = json.Deserialize<System.Collections.Generic.Dictionary<string, object>>(
+                File.ReadAllText(path));
+            if (!Object.Equals(status["reconnect_idle"], true) ||
+                File.GetLastWriteTimeUtc(path) != written) return 0;
+            uint session;
+            using (var tool = System.Diagnostics.Process.GetProcessById((int)status["pid"]))
+            {
+                if (!WTSGetChildSessionId(out session) || session == 0 || session != tool.SessionId)
+                    return 0;
+            }
+            return written.Ticks;
+        }
+        catch (Exception) { return 0; } // Missing, stale or unreadable: never assume idle.
+    }
+
+    static EventLogWatcher WatchEncoder(EncoderTrace trace)
+    {
+        EventLogWatcher watcher = null;
+        try
+        {
+            watcher = new EventLogWatcher(new EventLogQuery(
+                "Microsoft-Windows-RemoteDesktopServices-RdpCoreTS/Operational",
+                PathType.LogName, "*[System[(EventID=162 or EventID=170)]]"));
+            watcher.EventRecordWritten += (sender, args) =>
+            {
+                try
+                {
+                    using (var record = args.EventRecord)
+                    {
+                        if (record == null) { Log("RDP encoder events unavailable"); return; }
+                        var fields = record.Properties;
+                        string entry;
+                        lock (trace) entry = trace.Observe(record.Id, record.ActivityId,
+                            fields.Count > 0 ? Convert.ToString(fields[0].Value) : null,
+                            fields.Count > 1 ? Convert.ToString(fields[1].Value) : null, uptime.Elapsed.TotalSeconds);
+                        if (entry != null) Log(entry);
+                    }
+                }
+                catch (Exception ex) { Log("RDP encoder event: " + ex.GetType().Name); }
+            };
+            watcher.Enabled = true;
+            return watcher;
+        }
+        catch (Exception ex)
+        {
+            Log("RDP encoder monitoring unavailable: " + ex.GetType().Name);
+            StopEncoderWatch(watcher);
+            return null;
+        }
+    }
+
+    static void StopEncoderWatch(EventLogWatcher watcher)
+    {
+        try { if (watcher != null) watcher.Dispose(); }
+        catch (Exception ex) { Log("RDP encoder monitor cleanup: " + ex.GetType().Name); }
     }
 
     public static Size FitDisplay(Size desktop, Size available, bool native)
@@ -1694,12 +1814,39 @@ static class Program
         };
         form.ClientSizeChanged += delegate { layoutViewer(); };
         form.ResizeEnd += delegate { logDisplay(); };
+        // Let the ActiveX child windows finish their restore/layout first.
+        var repaint = new Timer { Interval = 250 };
+        string paintReason = null;
+        Action<string> requestPaint = source =>
+        {
+            repaint.Stop();
+            paintReason = source;
+            repaint.Start();
+        };
+        repaint.Tick += delegate
+        {
+            repaint.Stop();
+            if (form.IsDisposed || !form.Visible || form.WindowState == FormWindowState.Minimized ||
+                !rdp.IsHandleCreated || rdp.ClientSize.IsEmpty) return;
+            try
+            {
+                if ((int)ocx.Connected != 1) { Log("RDP repaint skipped: disconnected"); return; }
+                // RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW
+                bool ok = RedrawWindow(rdp.Handle, IntPtr.Zero, IntPtr.Zero, 0x181);
+                Log("RDP viewer repaint: " + paintReason + ", requested=" + ok);
+            }
+            catch (Exception ex) { Log("RDP repaint: " + ex.GetType().Name); }
+        };
         FormWindowState lastWindowState = form.WindowState;
         form.Resize += delegate
         {
             if (lastWindowState == form.WindowState) return;
+            bool restored = lastWindowState == FormWindowState.Minimized;
             lastWindowState = form.WindowState;
-            if (lastWindowState != FormWindowState.Minimized) { layoutViewer(); logDisplay(); }
+            if (lastWindowState == FormWindowState.Minimized) { repaint.Stop(); return; }
+            layoutViewer();
+            logDisplay();
+            if (restored) requestPaint("restore");
         };
 
         bool closingForReal = false;
@@ -1719,6 +1866,19 @@ static class Program
         var timer = new Timer { Interval = 2000 };
         var wallpaper = new WallpaperGuard();
 
+        EventLogWatcher encoderWatch = null;
+        EncoderTrace encoder = null;
+        double nextRecovery = 0;
+        Action<bool> reconnect = automatic =>
+        {
+            Log(automatic ? "automatic reconnect: RDP AVC software fallback >=60s, idle" : "manual reconnect");
+            nextRecovery = uptime.Elapsed.TotalSeconds + 600;
+            failedReconnects = 0;
+            wantReconnect = true;
+            lastAttempt = DateTime.MinValue;
+            try { if ((int)ocx.Connected != 0) ocx.Disconnect(); }
+            catch (Exception ex) { Log("disconnect failed: " + ex.GetType().Name); }
+        };
         Action connect = delegate
         {
             lastAttempt = DateTime.Now;
@@ -1765,6 +1925,9 @@ static class Program
                 }
                 catch (Exception ex) { Log("RDP performance flags: " + ex.GetType().Name); }
                 Log("connecting");
+                StopEncoderWatch(encoderWatch);
+                encoder = new EncoderTrace();
+                encoderWatch = WatchEncoder(encoder);
                 ocx.Connect();
             }
             catch (Exception ex) { Log("connect failed: " + ex.Message); }
@@ -1804,13 +1967,14 @@ static class Program
         };
         var menu = new ContextMenuStrip();
         menu.Items.Add("显示窗口", null, delegate { show(); });
+        menu.Items.Add("刷新画面", null, delegate
+        {
+            if (form.WindowState == FormWindowState.Minimized) show();
+            requestPaint("manual");
+        });
         menu.Items.Add("重新连接", null, delegate
         {
-            Log("manual reconnect");
-            failedReconnects = 0;
-            wantReconnect = true;
-            lastAttempt = DateTime.MinValue;
-            try { if ((int)ocx.Connected != 0) ocx.Disconnect(); } catch { }
+            reconnect(false);
         });
         menu.Items.Add("关闭桌面分身（退出游戏与工具）", null, delegate { form.Close(); });
         tray.ContextMenuStrip = menu;
@@ -1892,6 +2056,19 @@ static class Program
                 if (state == 1 || everConnected) wallpaper.Check(false);
                 if (state == 1)
                 {
+                    double now = uptime.Elapsed.TotalSeconds;
+                    if (!closingForReal && !launchPending && encoder != null)
+                    {
+                        bool due;
+                        lock (encoder) due = encoder.Due(now, nextRecovery);
+                        if (due)
+                        {
+                            long stamp = IdleStamp();
+                            bool recover;
+                            lock (encoder) recover = encoder.TakeRecovery(now, stamp);
+                            if (recover) { reconnect(true); return; }
+                        }
+                    }
                     failedReconnects = 0;
                     // Connected means Windows accepted the sign-in (network level authentication).
                     everConnected = true;
@@ -2019,6 +2196,8 @@ static class Program
         // 「你的凭据不工作」 box (Leo 2026-11-30 「不能直接修好？」).
         connect();
         Application.Run(form);
+        repaint.Dispose();
+        StopEncoderWatch(encoderWatch);
         tray.Visible = false;
         Log("viewer exit");
         return 0;

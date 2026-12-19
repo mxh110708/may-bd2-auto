@@ -12,7 +12,7 @@ import win32api
 import win32con
 import win32gui
 from ok.util.logger import Logger
-from PySide6.QtCore import QObject, QTimer, Signal, Slot
+from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal, Slot
 from PySide6.QtWidgets import QWidget
 
 from src.ui.i18n import ui_text
@@ -488,6 +488,7 @@ def resize_game_window(
         while True:
             _check_cancelled(cancel_event)
             actual = backend.get_client_size(hwnd)
+            _check_cancelled(cancel_event)
             if actual == target:
                 if hwnd_window is not None:
                     hwnd_window.do_update_window_size()
@@ -629,7 +630,6 @@ class ManualResolutionController(QObject):
         self.resizer = resizer
         self._busy = False
         self._job: _ResizeJob | None = None
-        self._worker_thread: threading.Thread | None = None
         self._timed_out = False
         self._shutting_down = False
         # The running resize was started by the saved-size watch, not a press.
@@ -638,6 +638,10 @@ class ManualResolutionController(QObject):
         self._watchdog.setSingleShot(True)
         self._watchdog.setInterval(RESIZE_UI_TIMEOUT_MS)
         self._watchdog.timeout.connect(self._resize_timed_out)
+        widget.destroyed.connect(self._shutdown)
+        app = QCoreApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self._shutdown)
 
     @property
     def busy(self) -> bool:
@@ -694,7 +698,6 @@ class ManualResolutionController(QObject):
             daemon=True,
         )
         self._job = job
-        self._worker_thread = worker
         try:
             worker.start()
             self._watchdog.start()
@@ -775,29 +778,16 @@ class ManualResolutionController(QObject):
         if not self._shutting_down:
             self.widget.apply_button.setEnabled(True)
         self._job = None
-        self._worker_thread = None
         self._timed_out = False
         self._quiet = False
 
     @Slot()
     def _shutdown(self) -> None:
-        if getattr(self, "_shutting_down", True):
+        if self._shutting_down:
             return
         self._shutting_down = True
-        if self._watchdog.isActive():
-            self._watchdog.stop()
-        job = self._job
-        if job is not None:
-            job.cancel()
-            for signal, slot in (
-                (job.signals.succeeded, self._resize_succeeded),
-                (job.signals.failed, self._resize_failed),
-            ):
-                try:
-                    signal.disconnect(slot)
-                except (RuntimeError, TypeError):
-                    pass
-        self._busy = False
-        self._job = None
-        self._worker_thread = None
-
+        # Never join a blocked system call on the UI thread. The worker
+        # checks cancellation between calls and queued slots ignore late results.
+        if self._job is not None:
+            self._job.cancel()
+        self._finish()

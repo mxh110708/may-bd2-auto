@@ -380,13 +380,6 @@ DELETE_SIZE = 34
 OPTION_GAP = 24
 
 
-def _delete_button(on_click) -> Button:
-    button = Button("", "ghost", "trash-2", on_click=on_click)
-    button.setFixedSize(DELETE_SIZE, DELETE_SIZE)
-    button.setToolTip(t("删除这个时段"))
-    return button
-
-
 TIME_BOX_WIDTH = 76
 HOURS = range(24)
 MINUTES = range(0, 60, scheduled_start.MINUTE_STEP)

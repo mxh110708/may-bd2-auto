@@ -156,6 +156,7 @@ class StartTest(unittest.TestCase):
             mock.patch("src.ui.shell.clone_flow.end_idle_clone", lambda *a: True),
             mock.patch("src.ui.shell.fps_notice.go_ahead", note),
             mock.patch.object(actions, "rearm_login_for_closed_game", lambda: None),
+            mock.patch("src.utils.game_process.find_game_window", return_value=None),
             mock.patch.object(actions, "bring_game_to_front", lambda: True),
         ):
             result = actions.start(task, window)

@@ -32,6 +32,11 @@ class WaitAfterRecognitionTest(unittest.TestCase):
         self.assertEqual([], _slept({RECOGNITION_SETTLE_KEY: 0}))
 
 
+    def test_bad_runtime_overrides_cannot_sleep_forever(self):
+        for value in (True, "NaN", float("inf"), -2, 10**400):
+            self.assertEqual([0.3], _slept({RECOGNITION_SETTLE_KEY: value}))
+
+
 class MigrationTest(unittest.TestCase):
     def test_old_default_takes_the_new_one(self):
         self.assertIsNone(recognition_settle_from_old({OLD_KEY: 1.0}))

@@ -422,7 +422,13 @@ class RealStartFlowTest(unittest.TestCase):
             start=mock.Mock(),
             feature_set=None,
         )
-        capture = SimpleNamespace(connected=lambda: True, get_frame=lambda: release.wait(5))
+        executor.check_frame_and_resolution = lambda *_: (True, (1920, 1080))
+
+        def delayed_frame():
+            release.wait(5)
+            return SimpleNamespace(shape=(1080, 1920, 3))
+
+        capture = SimpleNamespace(connected=lambda: True, get_frame=delayed_frame)
         refreshes = []
         device_manager = SimpleNamespace(
             do_refresh=watchdog._step(watchdog.STEP_REFRESH, refreshes.append),

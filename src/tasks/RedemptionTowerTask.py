@@ -18,19 +18,17 @@ tried once more.
 
 from __future__ import annotations
 
-import json
 import re
+from collections import ChainMap
 from pathlib import Path
 from time import monotonic
 
 import cv2
 import numpy as np
-from ok.util.config import Config
-from ok.util.file import get_relative_path
 from qfluentwidgets import FluentIcon
 
-from src.compat.safe_json import write_text_atomic
 from src.tasks import run_report
+from src.tasks.BaseBD2Task import RecognitionConfig
 from src.tasks.DoomBookTask import (
     CARTRIDGE_SLOT_POINT,
     COLLECTION_TITLE_KEYWORDS,
@@ -187,11 +185,54 @@ FALLBACK_TEST_KEY = "_试跑走备用方案"
 def quick_battle_count(value) -> int | None:
     if isinstance(value, bool) or not isinstance(value, (int, str)):
         return None
+    if isinstance(value, str) and not value.strip().isdecimal():
+        return None
     try:
         count = int(value)
     except ValueError:
         return None
     return min(99, count) if count > 0 else None
+
+
+class _TowerConfig(RecognitionConfig):
+    """Normalize before ok-script fills defaults, on both startup and clone reload."""
+
+    clone_reload_failed = False
+    disable_key = QUICK_BATTLE_USE_PAID_KEYS_KEY
+    coupled_keys = frozenset((
+        QUICK_BATTLE_MODE_KEY,
+        QUICK_BATTLE_MANUAL_COUNT_KEY,
+        QUICK_BATTLE_USE_PAID_KEYS_KEY,
+        QUICK_BATTLE_COUNT_KEY,
+    ))
+
+    def on_invalid_file(self):
+        dict.update(self, {
+            QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+            QUICK_BATTLE_MANUAL_COUNT_KEY: 0,
+            QUICK_BATTLE_USE_PAID_KEYS_KEY: False,
+        })
+
+    def prepare(self, saved, defaults):
+        if QUICK_BATTLE_MODE_KEY not in saved:
+            legacy = quick_battle_count(saved.get(QUICK_BATTLE_COUNT_KEY))
+            if legacy is not None:
+                saved[QUICK_BATTLE_MODE_KEY] = QUICK_BATTLE_MANUAL
+                saved.setdefault(QUICK_BATTLE_MANUAL_COUNT_KEY, legacy)
+            # Old counts never granted permission to spend paid keys.
+            saved[QUICK_BATTLE_USE_PAID_KEYS_KEY] = False
+
+        if (
+            QUICK_BATTLE_MANUAL_COUNT_KEY in saved
+            or saved.get(QUICK_BATTLE_MODE_KEY) == QUICK_BATTLE_MANUAL
+        ):
+            count = quick_battle_count(saved.get(QUICK_BATTLE_MANUAL_COUNT_KEY))
+            # Zero persists across reloads until an explicit count replaces it.
+            saved[QUICK_BATTLE_MANUAL_COUNT_KEY] = count or 0
+            if count is None:
+                saved[QUICK_BATTLE_USE_PAID_KEYS_KEY] = False
+
+        return super().prepare(saved, defaults)
 
 
 def parse_free_keys(names) -> int | None:
@@ -423,6 +464,9 @@ class RedemptionTowerTask(CartridgeFieldTask):
         self.config_type[QUICK_BATTLE_MANUAL_COUNT_KEY] = {
             "widget": "stepper", "hidden": False, "min": 1, "max": 99, "step": 1,
         }
+        self.config_description[QUICK_BATTLE_MANUAL_COUNT_KEY] = (
+            "请设置 1 至 99 场。显示 0 表示原次数无效，重新设置前不会战斗。"
+        )
         self.config_description[QUICK_BATTLE_MODE_KEY] = (
             "默认按可用免费钥匙扫荡。手动填写次数可设置扫荡场数。未通关最高难度时会保留 1 把钥匙。"
         )
@@ -430,20 +474,13 @@ class RedemptionTowerTask(CartridgeFieldTask):
             "默认关闭，只使用免费钥匙。开启后，免费钥匙不足时可使用付费钥匙。"
         )
 
+    config_class = _TowerConfig
+
     def load_config(self):
-        path = Path(get_relative_path(Config.config_folder, f"{type(self).__name__}.json"))
-        try:
-            saved = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            saved = {}
-        if isinstance(saved, dict) and QUICK_BATTLE_MODE_KEY not in saved:
-            legacy = quick_battle_count(saved.get(QUICK_BATTLE_COUNT_KEY))
-            if legacy is not None:
-                saved[QUICK_BATTLE_MODE_KEY] = QUICK_BATTLE_MANUAL
-                saved[QUICK_BATTLE_MANUAL_COUNT_KEY] = legacy
-                saved.setdefault(QUICK_BATTLE_USE_PAID_KEYS_KEY, False)
-                write_text_atomic(path, json.dumps(saved, ensure_ascii=False, indent=2))
         super().load_config()
+        # Don't display an invalid saved zero as an authorized one-battle request.
+        invalid = self.config[QUICK_BATTLE_MANUAL_COUNT_KEY] == 0
+        self.config_type[QUICK_BATTLE_MANUAL_COUNT_KEY]["min"] = 0 if invalid else 1
 
     # -- entry --------------------------------------------------------------------
 
@@ -754,18 +791,23 @@ class RedemptionTowerTask(CartridgeFieldTask):
             return False
         if getattr(self, "done_already_note", "") == SETTLING_NOTE:
             return True
-        mode = self.config.get(QUICK_BATTLE_MODE_KEY)
+        config = self.config
+        base = config.maps[-1] if isinstance(config, ChainMap) else config
+        mode = config.get(QUICK_BATTLE_MODE_KEY)
         manual = None
+        use_paid_keys = False
         if mode == QUICK_BATTLE_MANUAL:
-            manual = (
-                quick_battle_count(self.config.get(QUICK_BATTLE_MANUAL_COUNT_KEY)) or MAX_FREE_KEYS
-            )
+            manual = quick_battle_count(config.get(QUICK_BATTLE_MANUAL_COUNT_KEY))
+            use_paid_keys = config.get(QUICK_BATTLE_USE_PAID_KEYS_KEY) is True
+            if manual is None:
+                self.no_redo("手动战斗次数无效，已取消战斗。请重新设置次数并确认付费钥匙开关。")
+                return False
+            if use_paid_keys and getattr(base, "clone_reload_failed", False):
+                self.no_redo("分身未能重新读取救赎之塔配置，已取消战斗，避免沿用旧的付费授权。")
+                return False
         elif mode is None:
-            manual = quick_battle_count(self.config.get(QUICK_BATTLE_COUNT_KEY))
+            manual = quick_battle_count(config.get(QUICK_BATTLE_COUNT_KEY))
 
-        use_paid_keys = (
-            manual is not None and self.config.get(QUICK_BATTLE_USE_PAID_KEYS_KEY) is True
-        )
         dry_run = bool(self.config.get(DRY_RUN_KEY, False))
         free_keys = None if self._fallback_test() else self._free_keys()
         if not use_paid_keys and free_keys == 0:

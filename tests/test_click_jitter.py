@@ -265,7 +265,6 @@ class CallerTest(unittest.TestCase):
 
     def test_protected_tasks_always_click_exactly(self):
         from src.tasks.BargainLoopTask import BargainLoopTask
-        from src.tasks.FreeGachaTask import FreeGachaTask
         from src.tasks.InfiniteGachaTask import InfiniteGachaTask
         from src.tasks.MapTradeTask import MapTradeTask
         from src.tasks.RedemptionTowerTask import RedemptionTowerTask
@@ -273,7 +272,6 @@ class CallerTest(unittest.TestCase):
 
         for cls in (
             InfiniteGachaTask,
-            FreeGachaTask,
             RedemptionTowerTask,
             BargainLoopTask,
             MapTradeTask,

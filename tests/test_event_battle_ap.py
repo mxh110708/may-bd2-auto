@@ -404,20 +404,22 @@ class StageListTest(unittest.TestCase):
         return task
 
     def test_a_read_number_is_clicked_where_it_was_read(self):
-        self.assertEqual((280, 1036), self._task(LEO_STAGE10_LIST)._stage_list_point(11))
+        self.assertEqual(("at", (280, 1036)), self._task(LEO_STAGE10_LIST)._find_stage_in_list(11))
 
     def test_a_number_not_read_is_placed_between_read_ones(self):
-        x, y = self._task(LEO_STAGE10_LIST)._stage_list_point(9)
+        state, (x, y) = self._task(LEO_STAGE10_LIST)._find_stage_in_list(9)
+        self.assertEqual("at", state)
+        self.assertEqual(280, x)
         self.assertAlmostEqual(837, y, delta=6)
 
-    def test_below_the_list_is_none(self):
-        self.assertIsNone(self._task(LEO_STAGE10_LIST)._stage_list_point(12))
+    def test_below_the_list_requires_scrolling(self):
+        self.assertEqual(("below", None), self._task(LEO_STAGE10_LIST)._find_stage_in_list(12))
 
     def test_a_misread_number_off_the_line_is_none(self):
-        self.assertIsNone(self._task({"5": 441, "3": 738, "10": 936})._stage_list_point(11))
+        self.assertIsNone(self._task({"5": 441, "3": 738, "10": 936})._find_stage_in_list(11))
 
     def test_one_read_number_is_not_enough(self):
-        self.assertIsNone(self._task({"8": 738})._stage_list_point(11))
+        self.assertIsNone(self._task({"8": 738})._find_stage_in_list(11))
 
 
 class ClearedStageSelectedTest(unittest.TestCase):

@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import datetime
 
 from PySide6.QtCore import QObject, Qt, Signal, Slot
@@ -20,8 +19,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QFrame, QScrollArea, QSizePolicy, QTextEdit, QWidget
 
-from src.tasks import problem_report, run_report
-from src.ui.shell import actions, autorun, clone_flow, data, theme
+from src.tasks import problem_report
+from src.ui.shell import actions, autorun, clone_flow, data, overview_queue, theme
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.widgets import (
     Button,
@@ -47,78 +46,6 @@ _FILTER_LABELS = {
     _FILTER_VISION: "视觉任务",
     _FILTER_WARN: "警告与错误",
 }
-
-
-_SPECIAL = {
-    "story": ("推剧情", "MainStoryTask"),
-    "talos": ("塔洛斯教材", "TalosTask"),
-    "gacha": ("无限抽抽乐", "InfiniteGachaTask"),
-    "skill_practice": ("天赋技能练习", "SkillPracticeTask"),
-}
-
-
-@dataclass(frozen=True)
-class _RunRow:
-    title: str
-    page: str
-    remote: bool = False
-    detail: str = ""
-    paused: bool = False
-    run_id: str = ""
-
-    def state(self, *, queued: bool = False) -> str:
-        if queued:
-            return "排队中（桌面分身）" if self.remote else "排队中"
-        if self.paused:
-            return "已暂停（桌面分身）" if self.remote else "已暂停"
-        return "桌面分身运行中" if self.remote else "运行中"
-
-
-def _task_page(name: str, task=None) -> str:
-    name = data.task_display_name(name)
-    task = task or data.task_by_name(name)
-    for key, (title, class_name) in _SPECIAL.items():
-        if name == title or type(task).__name__ == class_name:
-            return key
-    if name == "塔洛斯战术教材":
-        return "talos"
-    if name in ("每日跑商", "跑商", "循环砍价"):
-        return "trade"
-    if name == "每周跑图":
-        return "map"
-    if name in (data.DAILY_BATCH, data.WEEKLY_BATCH):
-        return "daily"
-    # Standalone runs report task names, while the settings page uses batch keys.
-    if name not in data.CHILD_META:
-        for label in (data.DAILY_BATCH, data.WEEKLY_BATCH):
-            for child in data.batch_children(data.task_by_name(label)):
-                if child.name == name:
-                    return f"task:{child.key}"
-    return f"task:{name}" if name else "daily"
-
-
-def _visual_row(report: dict, task, stage: str, *, remote: bool) -> _RunRow:
-    label = data.task_display_name(report.get("label") or getattr(task, "name", "") or "日常任务")
-    paused = bool(getattr(task, "paused", False))
-    run_id = task.status.get("log_run_id", "") if remote else problem_report.active_log_id()
-    key = report.get("current")
-    if label in (data.DAILY_BATCH, data.WEEKLY_BATCH) and key:
-        child = next((row for row in report.get("rows", ()) if row.get("key") == key), {})
-        name = data.task_display_name(child.get("name") or key)
-        if key == "公会、小屋、酒馆" and name == key:
-            name = data.CHILD_META[key][0]
-        detail = stage if stage and stage not in (key, name, "-") else label
-        return _RunRow(name, _task_page(key), remote, detail, paused, run_id=run_id)
-    return _RunRow(
-        label, _task_page(label, task), remote, stage or "视觉自动化执行中", paused, run_id=run_id
-    )
-
-
-def _local_pending(current) -> list:
-    return [
-        task for task in data.onetime_tasks() if task is not current
-        and (getattr(task, "enabled", False) or getattr(task, "_start_after_login", False))
-    ]
 
 
 class _LogBridge(QObject):
@@ -509,7 +436,7 @@ class OverviewPage(Page):
 
     def _stop_active(self) -> None:
         current = data.current_task()
-        queued = _local_pending(current)
+        queued = overview_queue.local_pending_tasks(current)
         waiting = data.waiting_for_login()
         in_clone = clone_desktop.in_clone()
         pending_clone = None if in_clone else clone_desktop.read_job()
@@ -531,107 +458,12 @@ class OverviewPage(Page):
             clone_flow.remote_control("stop")
         self.refresh()
 
-    @staticmethod
-    def _batch_queue(report: dict, remote: bool) -> list[_RunRow]:
-        label = report.get("label")
-        if label not in (data.DAILY_BATCH, data.WEEKLY_BATCH):
-            return []
-        already_done = set()
-        if not remote and report.get("mode") == "仅执行今日未完成":
-            batch = data.task_by_name(label)
-            already_done = {
-                child.key for child in data.batch_children(batch) if data.child_done(child)
-            }
-        return [
-            _RunRow(row.get("name") or row["key"], _task_page(row["key"]), remote, label)
-            for row in report.get("rows", ())
-            if row.get("state") == run_report.WAIT
-            and row.get("key") != report.get("current") and row["key"] not in already_done
-        ]
-
     def refresh(self) -> None:
-        current = data.current_task()
-        local_report = run_report.active() or {}
-        remote = clone_flow.remote_task()
-        remote_status = remote.status if remote else {}
-        remote_report = remote_status.get("report") or {}
-        running: list[_RunRow] = []
-        queued: list[_RunRow] = []
-        if local_report or (
-            current is not None and not any(current is item for item in data.trigger_tasks())
-        ):
-            from src.tasks.BaseBD2Task import task_info_snapshot
-
-            shown = current
-            if key := local_report.get("current"):
-                batch = data.task_by_name(local_report.get("label") or "")
-                shown = next(
-                    (child.task for child in data.batch_children(batch) if child.key == key), None
-                )
-            info = task_info_snapshot(shown) if shown is not None else {}
-            stage = str(info.get("当前阶段") or info.get("状态") or "")
-            running.append(_visual_row(local_report, current, stage, remote=False))
-        queued.extend(self._batch_queue(local_report, False))
-        local_pending = _local_pending(current)
-        queued.extend(
-            _RunRow(data.task_display_name(task.name), _task_page(task.name, task),
-                    detail="等待自动登录完成" if getattr(task, "_start_after_login", False) else "")
-            for task in local_pending
-        )
-
-        scheduled = autorun.pending_runs()
-        if scheduled:
-            from src.utils import accounts
-
-            account_names = {
-                account.id: account.name or f"账号 {account.id}" for account in accounts.accounts()
-            }
-            for account_id, details in scheduled:
-                account_name = account_names.get(account_id)
-                if account_name:
-                    details = f"{account_name} · {details}"
-                queued.append(_RunRow(data.DAILY_BATCH, "daily", detail=details))
-
-        if remote is not None:
-            stage = remote_status.get("stage") or (
-                "等待启动" if remote_status.get("visual_pending") else ""
-            )
-            row = _visual_row(remote_report, remote, str(stage), remote=True)
-            (queued if remote_status.get("visual_pending") else running).append(row)
-            queued.extend(self._batch_queue(remote_report, True))
-            waiting_names = set(remote_status.get("waiting_for_login", ()))
-            queued.extend(
-                _RunRow(
-                    data.task_display_name(name),
-                    _task_page(name),
-                    True,
-                    "等待自动登录完成" if name in waiting_names else "",
-                )
-                for name in remote_status.get("queued", ())
-                if data.task_display_name(name)
-                not in (row.title, remote.name, remote_report.get("label"))
-            )
-
-        job = None if clone_desktop.in_clone() else clone_desktop.read_job()
-        if job and (name := job.get("task")):
-            queued.append(_RunRow(data.task_display_name(name), _task_page(name), True))
-        self._refresh_scheduler(running, queued, stop_enabled=bool(
-            running or data.waiting_for_login() or local_pending or scheduled
-            or remote is not None or job or clone_flow.busy_in_clone()
-        ))
-        self._refresh_run_cards(running, queued)
-        # An active snapshot takes precedence over a late relay from another feature.
-        focus = running[0].run_id if running else ""
-        if running and not focus:
-            source = running[0].title + (" (分身)" if running[0].remote else "")
-            if source != self._last_start_source:
-                focus = "pending"
-        if not running and queued and (job or local_pending or remote):
-            focus = "pending"
-        if focus:
-            self._focus_logs(focus)
-        elif self._log_run_id == "pending" and not (running or queued):
-            self._focus_logs("")
+        view = overview_queue.snapshot()
+        self._refresh_scheduler(view.running, view.queued, stop_enabled=view.stop_enabled)
+        self._refresh_run_cards(view.running, view.queued)
+        focus = view.log_focus(self._last_start_source, self._log_run_id)
+        self._focus_logs(focus)
 
     def _refresh_scheduler(self, running, queued, *, stop_enabled: bool) -> None:
         self.stop_button.setEnabled(stop_enabled)
@@ -655,7 +487,9 @@ class OverviewPage(Page):
             if window["connected"] else "未连接游戏"
         )
 
-    def _add_run_row(self, layout, row: _RunRow, label: str, state: str, button: str) -> None:
+    def _add_run_row(
+        self, layout, row: overview_queue.RunRow, label: str, state: str, button: str
+    ) -> None:
         widget = QWidget()
         line = hbox(widget, (0, 2, 0, 2), 6)
         line.addWidget(StateIcon(state, 11, colour="warn" if row.paused else None))
@@ -673,7 +507,7 @@ class OverviewPage(Page):
         layout.addWidget(widget)
 
     def _refresh_run_cards(self, running, queued) -> None:
-        view = tuple(running), tuple(queued)
+        view = running, queued
         if view == self._run_view:
             return
         self._run_view = view

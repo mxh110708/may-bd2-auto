@@ -53,6 +53,8 @@ def place(frame) -> str | None:
         path = code.co_filename.replace("\\", "/")
         if "/src/" in path:
             name = path.rsplit("/", 1)[-1]
+            if name == "network_delay.py":  # 加载等待由整轮网络统计单独计时。
+                return None
             if name not in PASS_ON_FILES:
                 found.append(f"{name}:{frame.f_lineno}")
                 if len(found) == 2:

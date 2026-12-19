@@ -1,11 +1,4 @@
-"""烂装强化分解: a UR is dismantled only when it is a 3★/4★ exclusive twice
-over (Leo 2026-10-11 「点开装备是五星 一定不要拆」「宁愿不拆也不要误拆」).
-
-The item name must be on the 3★/4★ list, and the popup's owner line (the
-star badge and name above 「专用装备」) must name that 3★/4★ owner.  A 5★
-exclusive shows a 5★ name there; an unread line keeps the item.  Frame:
-the real 4K popup of 首席勋章 (艾玛's exclusive), 2026-10-10.
-"""
+"""Verify the owner line of low-grade exclusive gear against the equipment table."""
 
 import json
 import unittest
@@ -17,7 +10,7 @@ import cv2
 from src.utils.junk_gear import (
     EXCLUSIVE_TABLE,
     GearItem,
-    classify,
+    classify_low_grade,
     load_exclusive_owners,
     load_exclusive_stars,
 )
@@ -30,8 +23,8 @@ except ImportError:  # pragma: no cover - the tool always ships onnxocr
     ONNXPaddleOcr = None
 
 
-def _ur(name, owner_line):
-    return GearItem(name, "UR", False, False, False, owner_line=owner_line)
+def _sr(name, owner_line):
+    return GearItem(name, "SR", False, False, False, owner_line=owner_line)
 
 
 class OwnerRuleTest(unittest.TestCase):
@@ -40,22 +33,22 @@ class OwnerRuleTest(unittest.TestCase):
         self.owners = load_exclusive_owners()
 
     def _junk(self, item):
-        return classify(item, self.stars, exclusive_owners=self.owners)[0]
+        return classify_low_grade(item, "SR", self.stars, self.owners)[0]
 
     def test_the_owner_named_on_the_popup_allows_the_dismantle(self):
-        self.assertTrue(self._junk(_ur("首席勋章", "☆艾玛")))
-        self.assertFalse(self._junk(_ur("首席徽章", "艾玛")))  # 未登记的别名不可分解
+        self.assertTrue(self._junk(_sr("首席勋章", "☆艾玛")))
+        self.assertFalse(self._junk(_sr("首席徽章", "艾玛")))  # 未登记的别名不可分解
 
     def test_a_5_star_name_on_the_popup_keeps_it(self):
-        self.assertFalse(self._junk(_ur("首席勋章", "☆悠丝缇亚")))
+        self.assertFalse(self._junk(_sr("首席勋章", "☆悠丝缇亚")))
 
     def test_an_unread_owner_line_keeps_it(self):
-        self.assertFalse(self._junk(_ur("首席勋章", None)))
-        self.assertFalse(self._junk(_ur("首席勋章", "")))
-        self.assertFalse(self._junk(_ur("首席勋章", "艾")))
+        self.assertFalse(self._junk(_sr("首席勋章", None)))
+        self.assertFalse(self._junk(_sr("首席勋章", "")))
+        self.assertFalse(self._junk(_sr("首席勋章", "艾")))
 
     def test_a_5_star_exclusive_is_kept_whatever_the_owner_line(self):
-        self.assertFalse(self._junk(_ur("皇家钢剑", "☆艾玛")))
+        self.assertFalse(self._junk(_sr("皇家钢剑", "☆艾玛")))
 
 
 class TableTest(unittest.TestCase):
@@ -89,7 +82,7 @@ class RealPopupTest(unittest.TestCase):
         line = JunkGearTask._owner_line(boxes)
         self.assertIn("艾玛", line)
         stars, owners = load_exclusive_stars(), load_exclusive_owners()
-        self.assertTrue(classify(_ur("首席勋章", line), stars, exclusive_owners=owners)[0])
+        self.assertTrue(classify_low_grade(_sr("首席勋章", line), "SR", stars, owners)[0])
 
 
 if __name__ == "__main__":

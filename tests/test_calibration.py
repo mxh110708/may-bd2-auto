@@ -88,21 +88,14 @@ class ReferenceCalibrationTest(unittest.TestCase):
             action_icons.SKILL_GROUP_CENTERS_REFERENCE,
             collector_constants.SKILL_GROUP_REFERENCE_POINTS,
         )
-        self.assertEqual(
-            action_icons.SKILL_GROUP_CENTERS_REFERENCE[1],
-            navigator_constants.SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER,
-        )
-        self.assertEqual(
-            action_icons.SKILL_GROUP_CENTERS_REFERENCE[2],
-            navigator_constants.SANDBOX_SKILL_SLOT_2_REFERENCE_CENTER,
-        )
+        for group, (x, y) in action_icons.SKILL_GROUP_CENTERS_REFERENCE.items():
+            self.assertEqual(
+                (x / 1920, y / 1080),
+                collector_constants.SKILL_GROUP_RELATIVE_POINTS[group],
+            )
         self.assertEqual(
             action_icons.ACTION_SLOT_CENTERS_REFERENCE["teleport"],
             navigator_constants.SANDBOX_TELEPORT_SKILL_REFERENCE_CENTER,
-        )
-        self.assertEqual(
-            (1671 / 1920, 1011 / 1080),
-            navigator_constants.SANDBOX_SKILL_SLOT_1_RELATIVE_POINT,
         )
         self.assertEqual(
             (1795 / 1920, 788 / 1080),
@@ -162,7 +155,6 @@ class RecentPvpGuardOwnershipTest(unittest.TestCase):
             "_load_recent_pvp_cartridge_template",
             "_handle_recent_cartridge_special_pages",
             "_pvp_special_page_action",
-            "_is_beijing_monday",
             "_pvp_special_page_ocr_boxes",
             "_recent_cartridge_ocr_boxes",
         )

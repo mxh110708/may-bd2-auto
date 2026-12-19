@@ -5,19 +5,17 @@ import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
-from src.tasks import daily_settle
 from src.tasks.BaseBD2Task import BaseBD2Task
 from src.tasks.map_trade.models import TemplateSpec
-from src.tasks.quick_hunt import QuickHuntConfigMixin
-from src.tasks.recovery import recover_to_home
-from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH
+from src.tasks.task_names import GUILD_NAME
+from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH, TaskVisionMixin
 from src.utils.home_confirmation import (
     HOME_ANNOUNCEMENT_CLEAR_RELATIVE_POINT,
     HOME_DIMMED_P95_THRESHOLD_DEFAULT,
 )
 from src.utils.press_confirm import wait_for
 from src.utils.stop_exc import reraise_if_stopping
-from src.utils.wait_limits import LOADING_MAX_SECONDS, is_loading_dark, load_wait, scene_at_press
+from src.utils.wait_limits import is_loading_dark, load_wait, scene_at_press
 
 GUILD_TEMPLATE = TemplateSpec(
     name="guild",
@@ -54,13 +52,6 @@ GUILD_ENTRY_TEMPLATES = (
     GUILD_MAIN_ACTIVE_TEMPLATE,
     GUILD_FINISHED_TEMPLATE,
     GUILD_MAIN_FINISHED_TEMPLATE,
-)
-
-GUILD_SIGNUP_SUCCESS_TEMPLATE = TemplateSpec(
-    name="guild_signup_success",
-    file_name="guild-singup-success.png",
-    threshold_key="公会签到成功阈值",
-    default_threshold=0.76,
 )
 
 # OCR 只识别简体中文（2026-08-29 用户决策，取消繁体识别），关键字按国服
@@ -112,15 +103,10 @@ GUILD_TOAST_LINGER_SECONDS = 3.0
 GUILD_POPUP_TAP_SECONDS = 1.5
 
 
-# The 每日结算 steps (一键收菜, 游戏内容奖励): kept for tests, never run any more.
-SETTLE_STEP_KEYS = ("执行一键收菜", "执行游戏内容奖励")
-
-
-class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task):
+class DailyTask(TaskVisionMixin, BaseBD2Task):
     recover_home_on_failure = True
     start_from_home = True
     frozen_retry = True
-    include_quick_hunt_config = False
 
     vision_threshold_key = "快速狩猎模板阈值"
 
@@ -129,33 +115,21 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
     status_keys = [
         "状态",
         "当前任务",
-        "执行公会签到",
         "公会判断",
         "公会入口",
         "公会入口模板",
         "公会入口红点",
         "公会入口阈值",
-        "公会签到 loading 状态",
-        "公会签到_loading_appear",
-        "公会签到_loading_gone",
-        "guild_sign_in_early 模板",
-        "guild_sign_in 模板",
         "公会签到成功",
-        "公会签到成功阈值",
         "公会签到 OCR",
-        "公会签到返回主页 小屋按钮",
-        "公会签到返回主页 亮度",
-        "公会签到返回主页 抽抽乐 OCR",
+        "公会签到返回主页 左列关键词",
+        "公会签到返回主页 亮度p95",
+        "公会签到返回主页 主页确认 OCR",
         "公会签到返回主页结果",
-        "执行一键收菜",
-        "一键收菜结果",
-        "执行游戏内容奖励",
-        "游戏内容奖励结果",
         "加载页面阈值",
         "主页压暗阈值",
         "日常 OCR 阈值",
         "loading 出现等待秒数",
-        "loading 消失等待秒数",
         "公会签到成功等待秒数",
         "主页确认等待秒数",
         "完成",
@@ -167,161 +141,70 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
         "Error",
     ]
 
-    status_key_labels = {
-        "公会签到_loading_appear": "公会 loading 出现",
-        "公会签到_loading_gone": "公会 loading 消失",
-        "guild_sign_in_early 模板": "公会签到成功早期模板",
-        "guild_sign_in 模板": "公会签到成功模板",
-    }
-    # Per sub-step: why it failed, and whether home was lost after it was done.
+    # Reset both fields before each sign-in attempt.
     _step_why = ""
     _home_lost_after_done = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = "公会、小屋、酒馆"
+        self.name = GUILD_NAME
         self.description = "进入公会领取每日签到奖励。"
         self.icon = FluentIcon.CAR
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
         self.visible = True
         self._init_vision_state()
-        self._install_quick_hunt_config()
         self.default_config.update(
             {
-                '执行公会签到': True,
-                '执行一键收菜': False,
-                '执行游戏内容奖励': False,
                 '公会入口阈值': 0.78,
-                '公会签到成功阈值': 0.76,
                 '加载页面阈值': 0.72,
                 '主页压暗阈值': HOME_DIMMED_P95_THRESHOLD_DEFAULT,
                 '日常 OCR 阈值': 0.2,
                 'loading 出现等待秒数': 6.0,
-                'loading 消失等待秒数': LOADING_MAX_SECONDS,
                 '公会签到成功等待秒数': 8.0,
                 '主页确认等待秒数': 10.0,
             }
         )
-        self.config_description.update(
-            {
-                '执行公会签到': "从主页进入公会，领取每日签到奖励。",
-                '执行一键收菜': "打开每日结算，按「餐馆营业额」的结算和「渔笼」的回收。",
-                '执行游戏内容奖励': (
-                    "打开每日结算，按「游戏内容奖励」的完成：派遣、末日之书、恶魔城、"
-                    "广场女神像的奖励一次领完（12/3 游戏更新）。"
-                ),
-            }
-        )
-        # The card is only 公会签到 now: 每日结算's 一键进行 does 收菜 and 内容
-        # 奖励 (Leo 2026-12-03 「里面的 公会酒馆 常客 已经可以都拿掉了」), so no
-        # switches are shown; the card's own switch is the one.
-        for key in ("执行公会签到", "执行一键收菜", "执行游戏内容奖励"):
-            self.config_type[key] = {**(self.config_type.get(key) or {}), "hidden": True}
-
-    def load_config(self):
-        super().load_config()
-        # 公会签到 only, 每日结算 is a different thing (Leo 2026-12-03 「把工会
-        # 签到拆出来一个小卡 预设打开」「不要跑在里面每日结算里面」): 一键进行
-        # does 收菜 and 内容奖励, so a saved True from before is dropped.
-        for key in SETTLE_STEP_KEYS:
-            self.config[key] = False
-        # Its switch is hidden too (the card's own is the one): never stuck off.
-        self.config["执行公会签到"] = True
 
     def run(self):
-        self.info_set("状态", "公会、小屋、酒馆启动。")
         self._why = ""
-        steps = [
-            ("公会签到", "执行公会签到", self.run_guild_sign_in),
-            ("一键收菜", "执行一键收菜", self.run_business_collect),
-            ("游戏内容奖励", "执行游戏内容奖励", self.run_content_rewards),
-        ]
+        self.info_set("状态", "公会签到启动。")
+        self.info_set("当前任务", "公会签到")
+        self.log_info("开始日常子任务：公会签到")
+        result = self._attempt_sign_in()
+        if not result and self._wait_for_home_confirmation("公会签到失败后主页确认", timeout=3.0):
+            self.log_info("公会签到：没成功，已回到主页，再试一次。")
+            result = self._attempt_sign_in()
 
-        enabled = [name for name, key, _func in steps if bool(self.config.get(key, True))]
-        success = []
-        failed = []
-        skipped = []
-        # Why each failed step failed, for the 问题摘要: without it the
-        # summary took the run's last log line, which belonged to a later
-        # step (player 2026-10-17: 「失败：一键收菜：关闭经营管理弹窗」 while
-        # 一键收菜 was done and 公会签到 had failed).
-        reasons = {}
-        stuck_after = ""
-        stop_remaining = False
-        for name, config_key, func in steps:
-            if name not in enabled:
-                skipped.append(name)
-                continue
-            if stop_remaining:
-                skipped.append(name)
-                continue
+        completed, failed, skipped = [], [], []
+        if result == STEP_SKIPPED:
+            skipped.append("公会签到")
+        elif result:
+            completed.append("公会签到")
+            if self._home_lost_after_done:
+                # Allow failure cleanup to return home without repeating a completed sign-in.
+                self.no_redo("公会签到已完成，但未能返回主页")
+        else:
+            failed.append("公会签到")
+            self._why = "公会签到：" + (self._step_why or "原因没有记录到，请看摘要里的游戏画面")
 
-            self.info_set("当前任务", name)
-            self.log_info(f"开始日常子任务：{name}")
-            self._step_why = ""
-            self._home_lost_after_done = False
-            result = self._run_step(name, func)
-            # A failed step is tried once more from home (player 2026-10-12,
-            # v0.1.24: right after 08:00 the game's announcement board
-            # covered home under 公会/小屋 and all three steps failed).
-            home_lost = False
-            if not result:
-                if self._wait_for_home_confirmation(f"{name}失败后主页确认", timeout=3.0):
-                    self.log_info(f"{name}：没成功，已回到主页，再试一次。")
-                    self._step_why = ""
-                    self._home_lost_after_done = False
-                    result = self._run_step(name, func)
-                else:
-                    home_lost = True
-            if result == STEP_SKIPPED:
-                skipped.append(name)
-            elif result:
-                success.append(name)
-                if self._home_lost_after_done:
-                    stop_remaining = True
-                    stuck_after = name
-                    self.log_info(f"{name} 完成后未能确认回到主页，停止剩余子任务。")
-            else:
-                failed.append(name)
-                reasons[name] = self._step_why or "原因没有记录到，请看摘要里的游戏画面"
-                # The steps are independent: only a game that is not back
-                # on home stops the rest (finding 24).
-                if name == enabled[-1]:
-                    continue
-                back_home = (
-                    self._recover_home_after_failed_step(name)
-                    if home_lost
-                    else self._home_after_failed_step(name)
-                )
-                if not back_home:
-                    stop_remaining = True
-                    self.log_info(f"{name} 失败后未能确认回到主页，停止剩余子任务。")
-
-        self.info_set("完成", str(success))
+        self.info_set("完成", str(completed))
         self.info_set("失败", str(failed))
         self.info_set("跳过", str(skipped))
-        whys = [f"{name}：{reasons[name]}" for name in failed]
-        if stuck_after:
-            whys.append(f"{stuck_after}做完后没能回到主页，后面的没做")
-        if whys:
-            self._why = "；".join(whys)
-            self.info_set("状态", f"公会、小屋、酒馆失败：{self._why}。")
-        else:
-            self.info_set("状态", "公会、小屋、酒馆结束。")
-        self.log_completion(
-            f"公会、小屋、酒馆结束：完成={success}, 失败={failed}, 跳过={skipped}"
-        )
-        return not whys
+        self.info_set("状态", f"任务失败：{self._why}。" if self._why else "公会签到结束。")
+        self.log_completion(f"公会签到结束：完成={completed}, 失败={failed}, 跳过={skipped}")
+        return not self._why
 
-    def _run_step(self, name: str, func):
+    def _attempt_sign_in(self) -> bool | str:
+        self._step_why = ""
+        self._home_lost_after_done = False
         try:
-            return func()
+            return self.run_guild_sign_in()
         except (TaskDisabledException, FinishedException):
             raise
         except Exception as exc:
             reraise_if_stopping()
-            self.log_error(f"日常子任务失败：{name}", exc)
+            self.log_error("日常子任务失败：公会签到", exc)
             return self._step_failed(f"程序出错（{exc}）")
 
     def _step_failed(self, why: str) -> bool:
@@ -331,31 +214,10 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
         return False
 
     def _home_after_done(self, name: str) -> bool:
-        """The step's work is done but the back press did not show home.
-
-        A step is judged on its own work (2K 桌面分身 2026-10-16 and a player
-        2026-10-17: the sign-in had worked, then an event popup over home
-        failed the home check and 公会签到 was reported failed).  Home is
-        reached through the recovery flow, which closes popups; only when
-        that fails too do the remaining steps stop.
-        """
+        """签到成功与返回主页的结果分开记录，避免重复签到。"""
         if not self.home_after_done(name):
             self._home_lost_after_done = True
         return True
-
-    def _home_after_failed_step(self, name: str) -> bool:
-        """True once home is confirmed again after a failed sub-step.
-
-        A step that clicked nothing left home up; one that ended on another
-        page (a player without a guild lands on a join page) goes home first.
-        """
-        if self._wait_for_home_confirmation(f"{name}失败后主页确认", timeout=3.0):
-            return True
-        return self._recover_home_after_failed_step(name)
-
-    def _recover_home_after_failed_step(self, name: str) -> bool:
-        self.log_info(f"{name}：失败后不在主页，先返回主页再继续。")
-        return bool(recover_to_home(self))
 
     def _find_guild_entry(self):
         """Best guild entry match, looked for on a few frames."""
@@ -607,49 +469,6 @@ class DailyTask(daily_settle.DailySettleMixin, QuickHuntConfigMixin, BaseBD2Task
             )
         self._status_set("公会签到返回主页结果", "通过" if home_ok else "失败")
         return home_ok
-
-    def run_business_collect(self) -> bool:
-        """一键收菜 on the 每日结算 page (game update 2026-12-03): the
-        餐馆营业额 row's 结算 and the 渔笼 row's 回收 (src/tasks/daily_settle)."""
-        if not self._wait_for_home_confirmation("一键收菜入口前主页确认"):
-            return self._step_failed("开始前不在主页（可能被弹窗挡住）")
-        rows = (daily_settle.RESTAURANT_SALES, daily_settle.FISH_TRAP)
-        results = self._settle_rows(rows)
-        self._status_set("一键收菜结果", daily_settle.results_text(results) or "没进到每日结算")
-        if not results:
-            return self._step_failed("没进到「每日结算」页面")
-        row_results = [results.get(row.label) for row in rows]
-        if daily_settle.ROW_FAILED in row_results:
-            return self._step_failed("每日结算里按了收菜，没确认领到")
-        if all(result == daily_settle.ROW_MISSING for result in row_results):
-            return self._step_failed("每日结算页面上没找到「餐馆营业额」和「渔笼」两行")
-        if results.get(daily_settle.HOME_KEY) == daily_settle.ROW_FAILED:
-            return self._home_after_done("一键收菜")
-        return True
-
-    def run_content_rewards(self) -> bool:
-        """每日结算's 游戏内容奖励 row (game update 2026-12-03): its 完成 hands
-        out the day's 派遣, 末日之书, 恶魔城 and 广场·众女神像 rewards at once
-        (Leo 12-03 「所以以后不用等小精灵派遣 也不用去领女神像了」)."""
-        if not self._wait_for_home_confirmation("游戏内容奖励入口前主页确认"):
-            return self._step_failed("开始前不在主页（可能被弹窗挡住）")
-        row = daily_settle.CONTENT_REWARDS
-        results = self._settle_rows((row,))
-        self._status_set("游戏内容奖励结果", daily_settle.results_text(results) or "没进到每日结算")
-        if not results:
-            return self._step_failed("没进到「每日结算」页面")
-        result = results.get(row.label)
-        if result == daily_settle.ROW_FAILED:
-            return self._step_failed("每日结算里按了「游戏内容奖励」的完成，没确认领到")
-        if result == daily_settle.ROW_MISSING:
-            return self._step_failed("每日结算页面上没找到「游戏内容奖励」这一行")
-        if results.get(daily_settle.HOME_KEY) == daily_settle.ROW_FAILED:
-            return self._home_after_done("游戏内容奖励")
-        return True
-
-    def _note_why(self, why: str) -> None:
-        """The shared page helpers (claim_page) note why into this step."""
-        self._step_failed(why)
 
     def _home_still_showing(self, looks: int = 2) -> bool:
         """Home on ``looks`` frames in a row, read only (never clicks)."""

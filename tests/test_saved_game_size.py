@@ -143,6 +143,74 @@ class ControllerQuietTest(unittest.TestCase):
 
         return WindowResizeResult(2560, 1440, changed=changed)
 
+    def _start_pending(self, controller):
+        import ok
+
+        og = SimpleNamespace(executor=None, device_manager=object())
+        with (
+            mock.patch.object(ok, "og", og),
+            mock.patch("src.ui.manual_resolution.threading.Thread") as worker,
+        ):
+            self.assertTrue(controller.apply_saved_resolution((2560, 1440)))
+            worker.return_value.start.assert_called_once_with()
+        self.assertTrue(controller.busy)
+        return controller._job
+
+    def test_quit_cancels_resize_and_ignores_already_queued_results(self):
+        from PySide6.QtCore import QObject, Signal
+
+        from src.ui import manual_resolution
+
+        class App(QObject):
+            aboutToQuit = Signal()
+
+        app = App()
+        # Isolate the quit signal from the real test application's subscribers.
+        with mock.patch.object(manual_resolution, "QCoreApplication") as core:
+            core.instance.return_value = app
+            controller = manual_resolution.ManualResolutionController(self.widget)
+        job = self._start_pending(controller)
+        self.widget.set_status.reset_mock()
+        app.aboutToQuit.emit()
+        app.aboutToQuit.emit()
+        self.assertTrue(job.cancel_event.is_set())
+        self.assertFalse(controller._watchdog.isActive())
+        self.assertFalse(controller.busy)
+        controller._resize_succeeded(self.result())
+        controller._resize_failed("late")
+        self.assertFalse(controller.apply_saved_resolution((2560, 1440)))
+        self.widget.set_status.assert_not_called()
+        self.widget.remember_resolution.assert_not_called()
+        self.info.assert_not_called()
+        self.error.assert_not_called()
+
+    def test_widget_destruction_cancels_pending_resize(self):
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QWidget
+
+        from src.ui.manual_resolution import ManualResolutionController
+
+        widget = QWidget()
+        widget.apply_button = mock.Mock()
+        widget.set_status = mock.Mock()
+        controller = ManualResolutionController(widget)
+        job = self._start_pending(controller)
+        widget.deleteLater()
+        self.app.sendPostedEvents(widget, QEvent.Type.DeferredDelete)
+        self.assertTrue(job.cancel_event.is_set())
+
+    def test_timeout_blocks_reentry_until_the_worker_returns(self):
+        job = self._start_pending(self.controller)
+        self.controller._resize_timed_out()
+        self.assertTrue(job.cancel_event.is_set())
+        self.assertTrue(self.controller.busy)
+        self.assertFalse(self.controller.apply_saved_resolution((2560, 1440)))
+        job.signals.succeeded.emit(self.result())
+        self.assertFalse(self.controller.busy)
+        self.widget.remember_resolution.assert_not_called()
+        self.info.assert_not_called()
+        self.error.assert_not_called()
+
     def test_a_press_that_works_is_remembered_and_shown(self):
         self.controller._quiet = False
         self.controller._resize_succeeded(self.result())

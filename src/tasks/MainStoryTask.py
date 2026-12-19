@@ -24,8 +24,8 @@ not a 主页 task: it neither goes home first nor goes home when it ends.
   quest line changes or a story, battle or step list shows; then it goes on
   by itself (Leo 「程式有显示已暂停 但我操作到完」 had to press 继续 before).
 - 「用户要做的就是选卡带 然后 放开双手 接著让程式推完同卡带的三个难度」: a
-  cleared difficulty's 冒险指南 book leads to the shelf, the cartridge marked
-  游戏中 is pressed (no other one); the book with all three 完成 ends it.
+  cleared difficulty leads back to 游戏中. With automatic advancement enabled,
+  verify Ⅲ before selecting an unfinished cartridge on the same row.
 - Leo 2026-11-07: a battle still on TURN 1 sixty seconds after it was first
   seen gets the game's auto battle pressed, once (a second way only if that
   press did nothing).  Otherwise battles stay the player's.
@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import os
 import time
+from enum import Enum, auto
 from pathlib import Path
 
 from qfluentwidgets import FluentIcon
@@ -137,6 +138,12 @@ LADDERS: dict[Kind, tuple[tuple, ...]] = {
     Kind.OTHER: (("key", ENTER), ("key", ENTER), ("key", SPACE)),
 }
 WAITS = {Kind.WALKING, Kind.LOADING, Kind.BATTLE, Kind.FIELD, Kind.MANUAL}
+# Popups that a working press takes away, over a picture that moves by itself
+# (REWARD's glowing band and sparkles, a dialog over a playing scene).  The
+# picture moving there is no sign the press did something: it started the
+# ladder over, so 奖励 got its first press only, eight times over 70 s, Enter
+# never (player 2026-12-12 「推图经常停在奖励…必须得手动点一下」).
+POPUP_KINDS = {Kind.REWARD, Kind.SKIP_DIALOG, Kind.QUICK_ASK}
 
 
 # While the player does a step by hand these screens say nothing yet: the
@@ -363,6 +370,221 @@ def spend_words_on(boxes) -> str:
     return next((word for word in SPEND_WORDS if normalize_ocr_text(word) in text), "")
 
 
+class _Transition(Enum):
+    WAIT = auto()
+    OPENED_COLLECTION = auto()
+    SCROLLED = auto()
+    STOP = auto()
+
+
+class _CartridgeFlow:
+    """一次推剧情运行的卡带状态。暂停期间保留，重新启动时重新建立。"""
+
+    def __init__(self, task: MainStoryTask):
+        self.task = task
+        self.seeking_next = False
+        self.replay_return = False
+        self.resumed_on_shelf = False
+        self.replay_esc = False
+        self.shelf_misses = 0
+        self.picked_at: tuple[int, int] | None = None
+        self._reset_row()
+
+    def _reset_row(self) -> None:
+        self.shelf_anchor: tuple[int, int] | None = None
+        self.shelf_scrolled = None  # 拖动前画面、行高和锚点横坐标
+        self.shelf_prev = None
+        self.shelf_scrolls = self.shelf_still_drags = self.shelf_settle = 0
+
+    def _wait_for_evidence(self, reason: str) -> _Transition:
+        self.shelf_misses += 1
+        if self.shelf_misses >= SHELF_SETTLE_LOOKS:
+            self.task._pause_next(reason)
+            self.resumed_on_shelf = True
+            self.shelf_misses = 0
+        self.task.sleep(LOOK_GAP)
+        return _Transition.WAIT
+
+    def look(
+        self, reading: screen.Reading, boxes, small, frame_size
+    ) -> screen.Reading | _Transition:
+        """返回可交给普通按键流程的读数，或要求主循环结束、重新取帧。"""
+        kind = reading.kind
+        if self.resumed_on_shelf and kind not in (Kind.LOADING, Kind.OTHER, Kind.SHELF):
+            # 玩家已手动进入剧情，恢复普通识别；停在珍藏集时仍需核对Ⅲ。
+            self.replay_return = self.resumed_on_shelf = False
+        if self.replay_return:
+            # 打开珍藏集后的过渡帧不能走 OTHER → Enter 或误选原卡带。
+            if not options.next_cartridge():
+                self.task.log_info(f"{LABEL}：已关闭自动推进，停止查找下一张卡带。")
+                return _Transition.STOP
+            if kind != Kind.SHELF or reading.point is None:
+                return self._wait_for_evidence("珍藏集未识别到标有「游戏中」的卡带")
+        if self.replay_esc and kind not in (Kind.CHAPTER_DONE, Kind.LOADING):
+            self.replay_esc = False
+            if kind == Kind.OTHER:
+                self.task._pause_next("取消重挑战后未能确认当前画面")
+                return _Transition.WAIT
+        replay = kind == Kind.CHAPTER_DONE or (
+            kind in (Kind.GUIDE, Kind.FIELD, Kind.PROMPT)
+            and screen.replay_quest(boxes)
+            and options.next_cartridge()
+        )
+        if replay:
+            return self._replay(reading, boxes)
+        if kind == Kind.BOOK and reading.why == screen.ALL_DONE:
+            if not options.next_cartridge():
+                self.task.info_set("状态", "全部难度已通关")
+                self.task.log_info(
+                    f"{LABEL}：当前卡带三个难度均已通关。"
+                    "「全部难度通关后自动推进下一张卡带」未开启，推剧情结束。"
+                    "如需继续同排卡带，请在「推剧情」页面的「设置」中开启该选项。",
+                    notify=True,
+                )
+                return _Transition.STOP
+            if not self.seeking_next:
+                self.seeking_next = True
+                self.task.log_info(
+                    f"{LABEL}：当前卡带的全部难度均已通关，前往珍藏集查找下一张卡带。"
+                )
+        if kind == Kind.SHELF and options.next_cartridge():
+            return self._shelf(reading, small, frame_size)
+        if kind != Kind.SHELF:
+            self._reset_row()
+        return reading
+
+    def _replay(self, reading, boxes) -> _Transition:
+        kind = reading.kind
+        if not options.next_cartridge():
+            self.task.info_set("状态", "当前章节已通关")
+            self.task.log_info(
+                f"{LABEL}：当前章节已通关（{reading.why}），自动推进下一张卡带未开启，推剧情结束。",
+                notify=True,
+            )
+            return _Transition.STOP
+        # 重挑战弹窗只能取消。回到任务栏后再按 H，不能在箱庭直接按 P。
+        if kind == Kind.CHAPTER_DONE and not screen.replay_on_field(boxes):
+            if not self.replay_esc:
+                self.task.log_info(f"{LABEL}：检测到重挑战提示，按 Esc 取消，不重复挑战。")
+                self.task._key(ESC, "Esc")
+                self.replay_esc = True
+                self.task.sleep(1.0)
+                return _Transition.WAIT
+            self.task._pause_next("无法确认重挑战提示已关闭")
+            self.replay_esc = False
+            return _Transition.WAIT
+        self.replay_esc = False
+        self.task.log_info(
+            f"{LABEL}：检测到主线重挑战入口，不重复挑战。"
+            "自动推进已开启，返回游戏主页并从珍藏集确认当前卡带进度。"
+        )
+        if not self.task._open_story_collection():
+            self.task._pause_next("未能确认游戏主页或打开游戏卡珍藏集")
+            return _Transition.WAIT
+        self.replay_return = True
+        self.shelf_misses = 0
+        self._reset_row()
+        return _Transition.OPENED_COLLECTION
+
+    def _shelf(self, reading, small, frame_size) -> screen.Reading | _Transition:
+        playing = reading.point
+        row_y = (
+            self.shelf_anchor[1]
+            if self.shelf_anchor is not None
+            else (playing[1] if playing else None)
+        )
+        # The shelf slides after it opens and after each drag (it glides on
+        # for a moment): nothing is measured or pressed until the row stands
+        # still from one look to the next (2K 12-10: a drag's glide read as
+        # the next drag's -19 px and ended the row seven cartridges early).
+        if row_y is not None and self.shelf_settle < SHELF_SETTLE_LOOKS:
+            moved = (
+                screen.row_shift(self.shelf_prev, small, row_y)
+                if self.shelf_prev is not None
+                else None
+            )
+            self.shelf_prev = small
+            if moved is None or abs(moved) > SHELF_STEADY:
+                self.shelf_settle += 1
+                self.task.info_set("状态", "等待珍藏集滚动结束")
+                self.task.sleep(LOOK_GAP)
+                return _Transition.WAIT
+        self.shelf_prev, self.shelf_settle = small, 0
+        if self.shelf_scrolled is not None:
+            # The row was dragged: 游戏中 may be out of sight now.
+            before_drag, drag_y, anchor_x = self.shelf_scrolled
+            shift = screen.row_shift(before_drag, small, drag_y)
+            self.shelf_scrolled = None
+            self.shelf_anchor = (anchor_x + shift, drag_y) if shift is not None else None
+            self.task.log_info(
+                f"{LABEL}：这一排移动了 {shift if shift is not None else '?'} 像素。"
+            )
+            # Dragged twice and nothing moved: the row's last cartridge is in
+            # sight (故事 20 stands at the right edge).  Once is not enough:
+            # the game let one drag of three pass by (2K 12-10).
+            self.shelf_still_drags = (
+                self.shelf_still_drags + 1 if shift is not None and abs(shift) < SHELF_STILL else 0
+            )
+            if shift is None and playing is None:
+                # Which cartridges came in is unknown now: none is pressed by guess.
+                self.task.info_set("状态", "未识别到下一张卡带")
+                self.task.log_info(
+                    f"{LABEL}：珍藏集滚动后无法确认原卡带的位置，为避免误选已停止。",
+                    notify=True,
+                )
+                return _Transition.STOP
+        if playing is not None and (
+            self.shelf_anchor is None or abs(playing[1] - self.shelf_anchor[1]) > 40
+        ):
+            done, score = screen.cartridge_done(small, playing)
+            if self.replay_return and not done:
+                return self._wait_for_evidence("无法确认当前卡带的Ⅲ通关标记，避免重打或跳关")
+            self.replay_return = self.resumed_on_shelf = False
+            self.shelf_anchor = playing if done else None
+        else:
+            score = 1.0  # 游戏中 was done before the drag
+        if self.shelf_anchor is None:
+            return reading
+        return self._pick(small, frame_size, score)
+
+    def _pick(self, small, frame_size, score: float) -> screen.Reading | _Transition:
+        pick = screen.next_cartridge(small, self.shelf_anchor)
+        if pick.point is None and pick.past_edge and self.shelf_still_drags >= SHELF_STILL_DRAGS:
+            pick = screen.NextCartridge(
+                None,
+                f"已滚动到本排末尾，未找到待通关卡带（已跳过 {pick.skipped} 张）",
+            )
+        if pick.point is None and pick.past_edge and self.shelf_scrolls < SHELF_SCROLLS:
+            self.shelf_scrolls += 1
+            self.shelf_scrolled = (small, self.shelf_anchor[1], self.shelf_anchor[0])
+            self.task._scroll_shelf_row(self.shelf_anchor[1], frame_size)
+            self.task.log_info(
+                f"{LABEL}：当前卡带已通关，{pick.why}，继续向右查找（第 {self.shelf_scrolls} 次）。"
+            )
+            return _Transition.SCROLLED
+        if pick.point is None:
+            if pick.past_edge:
+                self.task.info_set("状态", "已达查找次数上限")
+                self.task.log_info(
+                    f"{LABEL}：向右查找 {self.shelf_scrolls} 次后仍无法确认下一张卡带，"
+                    "已达到查找次数上限，推剧情停止。请检查珍藏集当前行。",
+                    notify=True,
+                )
+                return _Transition.STOP
+            self.task.info_set("状态", "没有下一张卡带")
+            self.task.log_info(
+                f"{LABEL}：当前卡带的全部难度均已通关，{pick.why}，推剧情结束。",
+                notify=True,
+            )
+            return _Transition.STOP
+        if pick.point != self.picked_at:
+            self.picked_at = pick.point
+            self.task.log_info(
+                f"{LABEL}：当前卡带已通关（Ⅲ 匹配度 {score:.2f}），进入下一张卡带（{pick.why}）。"
+            )
+        return screen.Reading(Kind.SHELF, pick.point, f"下一张卡带（{pick.why}）")
+
+
 class MainStoryTask(_ClaimTaskBase):
     claim_log_name = "main_story"
     # A state, not a 主页 task (see the module note).
@@ -571,22 +793,7 @@ class MainStoryTask(_ClaimTaskBase):
         esc_at: float | None = None  # the last-remedy Esc on this screen
         loading_at = -BATTLE_HOLD
         progress = ProgressWatch()
-        seeking_next = (
-            False  # the book said all three done; the shelf is next (options.next_cartridge)
-        )
-        replay_return = False
-        resumed_on_shelf = False
-        replay_esc = False
-        shelf_misses = 0
-        picked_at: tuple[int, int] | None = None
-        shelf_scrolls = 0
-        shelf_anchor: tuple[int, int] | None = (
-            None  # 游戏中 (done) on the shelf, maybe scrolled out of sight
-        )
-        shelf_scrolled = None  # (picture before the drag, row y, anchor x) after a drag
-        shelf_still_drags = 0  # drags in a row that moved nothing
-        shelf_prev = None  # the shelf at the last look (does the row still slide?)
-        shelf_settle = 0  # looks waited for the row to stand still
+        cartridges = _CartridgeFlow(self)
         try:
             while True:
                 frame = self._game_part(self.capture_frame())
@@ -606,8 +813,11 @@ class MainStoryTask(_ClaimTaskBase):
                     changed = screen.party_walking(last_small, small)
                 if changed:
                     last_change = now
-                    step = 0
-                    esc_at = None
+                    # A popup's own glow and sparkles are no progress: its
+                    # ladder goes on until the popup itself goes away.
+                    if reading.kind not in POPUP_KINDS:
+                        step = 0
+                        esc_at = None
                 last_small = small
                 new_line = False
                 if reading.kind == Kind.DIALOG:
@@ -678,193 +888,19 @@ class MainStoryTask(_ClaimTaskBase):
                     self.waiting_for_player = False
                     last_change = now
                     step = 0
-                if resumed_on_shelf and kind not in (Kind.LOADING, Kind.OTHER, Kind.SHELF):
-                    # 玩家已手动进入剧情，恢复普通识别；停在珍藏集时仍需核对Ⅲ。
-                    replay_return = resumed_on_shelf = False
-                if replay_return:
-                    # 打开珍藏集后的过渡帧不能走 OTHER → Enter 或误选原卡带。
-                    if not options.next_cartridge():
-                        self.log_info(f"{LABEL}：已关闭自动推进，停止查找下一张卡带。")
-                        return True
-                    if kind != Kind.SHELF or reading.point is None:
-                        shelf_misses += 1
-                        if shelf_misses >= SHELF_SETTLE_LOOKS:
-                            self._pause_next("珍藏集未识别到标有「游戏中」的卡带")
-                            resumed_on_shelf = True
-                            shelf_misses = 0
-                        self.sleep(LOOK_GAP)
-                        continue
-                if replay_esc and kind not in (Kind.CHAPTER_DONE, Kind.LOADING):
-                    replay_esc = False
-                    if kind == Kind.OTHER:
-                        self._pause_next("取消重挑战后未能确认当前画面")
-                        continue
-                replay = kind == Kind.CHAPTER_DONE or (
-                    kind in (Kind.GUIDE, Kind.FIELD, Kind.PROMPT)
-                    and screen.replay_quest(boxes)
-                    and options.next_cartridge()
-                )
-                if replay:
-                    if not options.next_cartridge():
-                        self.info_set("状态", "当前章节已通关")
-                        self.log_info(
-                            f"{LABEL}：当前章节已通关（{reading.why}），"
-                            "自动推进下一张卡带未开启，推剧情结束。",
-                            notify=True,
-                        )
-                        return True
-                    # 重挑战弹窗只能取消。回到任务栏后再按 H，不能在箱庭直接按 P。
-                    if kind == Kind.CHAPTER_DONE and not screen.replay_on_field(boxes):
-                        if not replay_esc:
-                            self.log_info(f"{LABEL}：检测到重挑战提示，按 Esc 取消，不重复挑战。")
-                            self._key(ESC, "Esc")
-                            replay_esc = True
-                            self.sleep(1.0)
-                            continue
-                        self._pause_next("无法确认重挑战提示已关闭")
-                        replay_esc = False
-                        continue
-                    replay_esc = False
-                    self.log_info(
-                        f"{LABEL}：检测到主线重挑战入口，不重复挑战。"
-                        "自动推进已开启，返回游戏主页并从珍藏集确认当前卡带进度。"
-                    )
-                    if not self._open_story_collection():
-                        self._pause_next("未能确认游戏主页或打开游戏卡珍藏集")
-                        continue
-                    replay_return = True
-                    shelf_misses = 0
-                    shelf_anchor = shelf_scrolled = shelf_prev = None
-                    shelf_scrolls = shelf_still_drags = shelf_settle = 0
+                result = cartridges.look(reading, boxes, small, frame.shape[:2])
+                if result is _Transition.STOP:
+                    return True
+                if result is _Transition.OPENED_COLLECTION:
                     last_small, step, last_change = None, 0, time.monotonic()
                     continue
-                if kind == Kind.BOOK and reading.why == screen.ALL_DONE:
-                    if not options.next_cartridge():
-                        self.info_set("状态", "全部难度已通关")
-                        self.log_info(
-                            f"{LABEL}：当前卡带三个难度均已通关。"
-                            "「全部难度通关后自动推进下一张卡带」未开启，推剧情结束。"
-                            "如需继续同排卡带，请在「推剧情」页面的「设置」中开启该选项。",
-                            notify=True,
-                        )
-                        return True
-                    if not seeking_next:
-                        seeking_next = True
-                        self.log_info(
-                            f"{LABEL}：当前卡带的全部难度均已通关，前往珍藏集查找下一张卡带。"
-                        )
-                if kind == Kind.SHELF and options.next_cartridge():
-                    playing = reading.point
-                    row_y = (
-                        shelf_anchor[1]
-                        if shelf_anchor is not None
-                        else (playing[1] if playing else None)
-                    )
-                    # The shelf slides after it opens and after each drag (it glides on
-                    # for a moment): nothing is measured or pressed until the row stands
-                    # still from one look to the next (2K 12-10: a drag's glide read as
-                    # the next drag's -19 px and ended the row seven cartridges early).
-                    if row_y is not None and shelf_settle < SHELF_SETTLE_LOOKS:
-                        moved = (
-                            screen.row_shift(shelf_prev, small, row_y)
-                            if shelf_prev is not None
-                            else None
-                        )
-                        shelf_prev = small
-                        if moved is None or abs(moved) > SHELF_STEADY:
-                            shelf_settle += 1
-                            self.info_set("状态", "等待珍藏集滚动结束")
-                            self.sleep(LOOK_GAP)
-                            continue
-                    shelf_prev, shelf_settle = small, 0
-                    if shelf_scrolled is not None:
-                        # The row was dragged: 游戏中 may be out of sight now.
-                        before_drag, drag_y, anchor_x = shelf_scrolled
-                        shift = screen.row_shift(before_drag, small, drag_y)
-                        shelf_scrolled = None
-                        shelf_anchor = (anchor_x + shift, drag_y) if shift is not None else None
-                        self.log_info(
-                            f"{LABEL}：这一排移动了 {shift if shift is not None else '?'} 像素。"
-                        )
-                        # Dragged twice and nothing moved: the row's last cartridge is in
-                        # sight (故事 20 stands at the right edge).  Once is not enough:
-                        # the game let one drag of three pass by (2K 12-10).
-                        shelf_still_drags = (
-                            shelf_still_drags + 1
-                            if shift is not None and abs(shift) < SHELF_STILL
-                            else 0
-                        )
-                        if shift is None and playing is None:
-                            # Which cartridges came in is unknown now: none is pressed by guess.
-                            self.info_set("状态", "未识别到下一张卡带")
-                            self.log_info(
-                                f"{LABEL}：珍藏集滚动后无法确认原卡带的位置，为避免误选已停止。",
-                                notify=True,
-                            )
-                            return True
-                    if playing is not None and (
-                        shelf_anchor is None or abs(playing[1] - shelf_anchor[1]) > 40
-                    ):
-                        done, score = screen.cartridge_done(small, playing)
-                        if replay_return and not done:
-                            shelf_misses += 1
-                            if shelf_misses >= SHELF_SETTLE_LOOKS:
-                                self._pause_next("无法确认当前卡带的Ⅲ通关标记，避免重打或跳关")
-                                resumed_on_shelf = True
-                                shelf_misses = 0
-                            self.sleep(LOOK_GAP)
-                            continue
-                        replay_return = resumed_on_shelf = False
-                        shelf_anchor = playing if done else None
-                    elif shelf_anchor is not None:
-                        score = 1.0  # 游戏中 was done before the drag
-                    if shelf_anchor is not None:
-                        pick = screen.next_cartridge(small, shelf_anchor)
-                        if (
-                            pick.point is None
-                            and pick.past_edge
-                            and shelf_still_drags >= SHELF_STILL_DRAGS
-                        ):
-                            pick = screen.NextCartridge(
-                                None,
-                                f"已滚动到本排末尾，未找到待通关卡带（已跳过 {pick.skipped} 张）",
-                            )
-                        if pick.point is None and pick.past_edge and shelf_scrolls < SHELF_SCROLLS:
-                            shelf_scrolls += 1
-                            shelf_scrolled = (small, shelf_anchor[1], shelf_anchor[0])
-                            self._scroll_shelf_row(shelf_anchor[1], frame.shape[:2])
-                            self.log_info(
-                                f"{LABEL}：当前卡带已通关，{pick.why}，"
-                                f"继续向右查找（第 {shelf_scrolls} 次）。"
-                            )
-                            last_small, step = None, 0
-                            self.sleep(LOOK_GAP)
-                            continue
-                        if pick.point is None:
-                            if pick.past_edge:
-                                self.info_set("状态", "已达查找次数上限")
-                                self.log_info(
-                                    f"{LABEL}：向右查找 {shelf_scrolls} 次后仍无法确认下一张卡带，"
-                                    "已达到查找次数上限，推剧情停止。请检查珍藏集当前行。",
-                                    notify=True,
-                                )
-                                return True
-                            self.info_set("状态", "没有下一张卡带")
-                            self.log_info(
-                                f"{LABEL}：当前卡带的全部难度均已通关，{pick.why}，推剧情结束。",
-                                notify=True,
-                            )
-                            return True
-                        if pick.point != picked_at:
-                            picked_at = pick.point
-                            self.log_info(
-                                f"{LABEL}：当前卡带已通关（Ⅲ 匹配度 "
-                                f"{score:.2f}），进入下一张卡带（{pick.why}）。"
-                            )
-                        reading = screen.Reading(kind, pick.point, f"下一张卡带（{pick.why}）")
-                elif kind != Kind.SHELF:
-                    shelf_anchor = shelf_scrolled = shelf_prev = None
-                    shelf_scrolls = shelf_still_drags = shelf_settle = 0
+                if result is _Transition.SCROLLED:
+                    last_small, step = None, 0
+                    self.sleep(LOOK_GAP)
+                    continue
+                if result is _Transition.WAIT:
+                    continue
+                reading = result
                 if kind == Kind.SHELF and reading.point is None:
                     note = "收藏集中未识别出「游戏中」的卡带，等待画面切换"
                     if note != idle_noted:
@@ -970,10 +1006,8 @@ class MainStoryTask(_ClaimTaskBase):
                     if esc_at is None:
                         esc_at = now
                         self._key(ESC, "Esc")
-                        self.log_info(
-                            f"{LABEL}：{kind.value}已尝试全部 "
-                            f"{len(ladder)} 种操作仍无变化，按下 Esc。"
-                        )
+                        tried = f"{len(ladder)} 种方法" if step >= len(ladder) else f"{presses} 次"
+                        self.log_info(f"{LABEL}：{kind.value}尝试 {tried} 后无变化，按 Esc。")
                     elif now - esc_at >= ESC_WAIT:
                         self._pause_stuck(kind)
                         last_small, step, esc_at = None, 0, None

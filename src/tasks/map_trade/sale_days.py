@@ -19,6 +19,7 @@ adds is sold while an item the player unticked stays unticked.
 from __future__ import annotations
 
 import json
+from collections import ChainMap
 from collections.abc import Iterable, Mapping, MutableMapping
 from datetime import date, datetime
 from functools import lru_cache
@@ -74,13 +75,32 @@ def table_for(sale_date: date | None = None) -> str:
     return NEXT_TABLE if sale_date >= NEXT_CALENDAR_FROM else OLD_TABLE
 
 
+def sale_config_issue(config: Mapping) -> str:
+    """A scheduled override must not hide an incompatible underlying file."""
+    if isinstance(config, ChainMap):
+        for layer in config.maps:
+            if reason := sale_config_issue(layer):
+                return reason
+        return ""
+    if getattr(config, "clone_reload_failed", False):
+        return "分身读取跑商配置失败，请检查配置后重试"
+    if reason := getattr(config, "read_only_reason", ""):
+        return reason
+    marker = config.get(SALE_TABLE_KEY, OLD_TABLE)
+    if marker not in (OLD_TABLE, NEXT_TABLE, *_EARLIER_NEXT_FILES):
+        return "不支持此出售价表版本，请更新程序，原配置已保留"
+    return ""
+
+
 def table_file(table: str) -> Path:
     if table == NEXT_TABLE:
         return NEXT_CALENDAR_FILE
     if table in _EARLIER_NEXT_FILES:
         # Only read to carry ticks saved for it over to NEXT_TABLE.
         return _EARLIER_NEXT_FILES[table]
-    return BUNDLED_CALENDAR_FILE
+    if table == OLD_TABLE:
+        return BUNDLED_CALENDAR_FILE
+    raise ValueError("未知出售价表版本")
 
 
 def bundled_calendar_file(sale_date: date | None = None) -> Path:
@@ -156,14 +176,18 @@ def carry_checklists_over(
     both tables have keeps its tick, an item only the new one has is ticked.
     """
 
+    if sale_config_issue(config):
+        return []
     target = table_for(sale_date)
-    saved = str(config.get(SALE_TABLE_KEY) or OLD_TABLE)
+    saved = config.get(SALE_TABLE_KEY, OLD_TABLE)
     if saved == target:
         return []
     after = _table_days(target)
     if not after:
         return []  # unreadable now: nothing changed, tried again next time
     before = _table_days(saved)
+    if not before:
+        return []  # Cannot distinguish moved items from new ones. Retry later.
     unticked = _unticked_items(config, before)
     changed = []
     for day, entries in after.items():
@@ -201,9 +225,7 @@ def _carried(
     items = day_items(entries)
     if not isinstance(ticked, list):
         return [item for item in items if item not in unticked]
-    # Without the old table nobody can tell new from unticked: only what was
-    # ticked stays ticked (never sell what was switched off).
-    known = set(day_items(before.get(day, ()))) if before else set(items)
+    known = set(day_items(before.get(day, ())))
     return [
         item
         for item in items
@@ -241,14 +263,18 @@ def ticks_after_change(config: Mapping, day: int) -> list[str]:
     """The items of ``day`` that will be ticked once the new table is in use
     (the same rule ``carry_checklists_over`` applies on that day)."""
 
+    if sale_config_issue(config):
+        return []
     entries = _table_days(NEXT_TABLE).get(day, ())
-    saved = str(config.get(SALE_TABLE_KEY) or OLD_TABLE)
+    saved = config.get(SALE_TABLE_KEY, OLD_TABLE)
     if saved == NEXT_TABLE:
         ticked = config.get(sale_day_key(day))
         return day_items(entries) if not isinstance(ticked, list) else [
             item for item in day_items(entries) if item in ticked
         ]
     before = _table_days(saved)
+    if not before:
+        return []
     return _carried(
         config.get(sale_day_key(day)), entries, before, day, _unticked_items(config, before)
     )
@@ -272,6 +298,8 @@ def apply_sale_checklist(
     """Split today's entries into (to sell, unticked by the user)."""
 
     entries = list(entries)
+    if sale_config_issue(config):
+        return [], entries
     options = set(day_items(bundled_entries))
     key = sale_day_key(day)
     if key not in config:

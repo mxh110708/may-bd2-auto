@@ -14,7 +14,7 @@ class WeeklyTicksTest(unittest.TestCase):
     # Leo 2026-10-09: done this week = tick taken away; next week it comes back.
 
     def setUp(self):
-        self.path = Path(tempfile.mkdtemp()) / "weekly_ticks.json"
+        self.path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "weekly_ticks.json"
         self.now = week_start_ts() + 3 * 86400
         self.runs = {}
 

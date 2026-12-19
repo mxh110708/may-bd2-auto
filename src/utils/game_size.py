@@ -352,10 +352,10 @@ _clone_cover_lock = threading.Lock()
 
 def _cover_clone_window(executor=None) -> bool:
     from src.ui.manual_resolution import cover_monitor
-    from src.ui.shell.clone_flow import _game_window
+    from src.utils.game_process import find_game_window
 
     window = getattr(getattr(executor, "device_manager", None), "hwnd_window", None)
-    hwnd = getattr(window, "hwnd", 0) or getattr(executor, "hwnd", 0) or _game_window()
+    hwnd = getattr(window, "hwnd", 0) or getattr(executor, "hwnd", 0) or find_game_window()
     if not hwnd:
         return False
     with _clone_cover_lock:

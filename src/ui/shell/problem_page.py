@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from src.tasks import problem_report
 from src.ui.shell import data, problem_image, theme
 from src.ui.shell.page import Page
+from src.ui.shell.picture_dialog import PictureDialog
 from src.ui.shell.progress_button import ProgressButton
 from src.ui.shell.widgets import (
     SHADOW_MARGINS,
@@ -214,10 +215,6 @@ class ReportActions(QWidget):
     def _show_picture(self) -> None:
         if self._record is None:
             return
-        from PySide6.QtGui import QPixmap
-
-        from src.ui.shell.home import PictureDialog
-
         PictureDialog("", self, pixmap=QPixmap.fromImage(self.image())).exec()
 
 

@@ -1,4 +1,3 @@
-import importlib.util
 import unittest
 
 from src.tasks.fiend_hunt.names import settle_name, snap_name
@@ -31,9 +30,8 @@ class SnapNameTest(unittest.TestCase):
         self.assertEqual("艾尼尔二", snap_name("艾尼尔二", ["艾尼尔", "艾尼尔二"]))
         self.assertEqual("艾尼尔二", snap_name("X艾尼尔二", ["艾尼尔", "艾尼尔二"]))
 
-    @unittest.skipUnless(importlib.util.find_spec("opencc"), "opencc not installed")
     def test_traditional_name_matches_the_simplified_client(self):
-        self.assertEqual("马莫尼勒", snap_name("马莫尼勒", TEAM))
+        self.assertEqual("马莫尼勒", snap_name("馬莫尼勒", TEAM))
 
 
 class SettleNameTest(unittest.TestCase):

@@ -1,20 +1,20 @@
 import re
 from datetime import datetime
-from pathlib import Path
 from time import monotonic
 from time import time as wall_time
 
 import cv2
-import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
-from src.tasks.BaseBD2Task import BaseBD2Task
+from src.tasks.BaseBD2Task import TEMPLATE_DIR, BaseBD2Task
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
+from src.tasks.template_matching import DailyTemplateMixin
 from src.utils import (
     click_jitter,
     game_no_picture,
     game_process,
+    login_waiters,
     maintenance_notice,
     ocr_size,
     scheduled_start,
@@ -37,6 +37,7 @@ from src.utils.home_confirmation import (
     grey_picture_gain,
     home_confirmation_passes,
     home_gacha_ocr_with_fallback,
+    home_temporary_announcement_detected,
     screen_whitest,
 )
 from src.utils.image_utils import (
@@ -48,8 +49,6 @@ from src.utils.wait_limits import HeldFor
 
 REFERENCE_WIDTH = FHD_1080.width
 REFERENCE_HEIGHT = FHD_1080.height
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
 # Clear clicks without reaching home before checking whether the game is already in.
 CLEAR_CLICKS_BEFORE_RECOVERY = 5
 PRELOGIN_STATES = frozenset(
@@ -131,7 +130,7 @@ DOWNLOAD_PROGRESS_PATTERN = re.compile(
 )
 
 
-class AutoLoginTask(BaseBD2Task):
+class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
     # Polled by the executor every second; keeps no 问题摘要 record.
     runs_by_itself = True
 
@@ -223,8 +222,7 @@ class AutoLoginTask(BaseBD2Task):
         for key in self.default_config:
             if key.endswith("百分比"):
                 self.config_type[key] = {"hidden": True}
-        self._templates: dict[str, np.ndarray] = {}
-        self._template_masks: dict[str, np.ndarray | None] = {}
+        self._init_vision_state()
         self._state = "waiting"
         self._home_bright_since: float | None = None
         self._login_clicked_at: float | None = None
@@ -244,9 +242,6 @@ class AutoLoginTask(BaseBD2Task):
         self._wake_failed_warned = False
         self._finished = False
         self._game_gone_since: float | None = None
-        self._missing_template_names: set[str] = set()
-        self._match_error_names: set[str] = set()
-        self._match_pause_until = 0.0
         self._terms_hits = 0
         self._terms_warned = False
         self._maintenance_hits = 0
@@ -296,7 +291,7 @@ class AutoLoginTask(BaseBD2Task):
         rest = getattr(self, "_rest_pids", None)
         if rest is None:
             return False
-        if self._gated_batch_waiting():
+        if self._run_waits_for_login():
             reason = "有任务在等登录，重新开始识别登录画面。"
         else:
             opened = game_process.game_opened()
@@ -322,7 +317,7 @@ class AutoLoginTask(BaseBD2Task):
         since = getattr(self, "_no_login_signal_since", None)
         if since is None or monotonic() - since < IDLE_REST_QUIET_SECONDS:
             return False
-        if self._gated_batch_waiting():
+        if self._run_waits_for_login():
             return False
         opened = game_process.game_opened()
         if opened is None:
@@ -441,6 +436,8 @@ class AutoLoginTask(BaseBD2Task):
                     "自动登录：主页按钮、亮度和主页入口文字已同时命中，跳过登录流程。",
                     notify=True,
                 )
+                return False
+            if self._clear_covered_home_for_waiting_run(_button, _spec, _ratio, _gacha_text):
                 return False
 
         if self._state in ("clearing", "waiting_loading", "loading", "waiting_home"):
@@ -792,7 +789,7 @@ class AutoLoginTask(BaseBD2Task):
         if since is None:
             self._no_login_signal_since = now
             return False
-        if now - since < PRELOGIN_QUIET_RECOVERY_SECONDS or not self._gated_batch_waiting():
+        if now - since < PRELOGIN_QUIET_RECOVERY_SECONDS or not self._run_waits_for_login():
             return False
         # Re-armed: at most one check per quiet span, never a loop of presses.
         self._no_login_signal_since = now
@@ -804,7 +801,7 @@ class AutoLoginTask(BaseBD2Task):
             return True
         self.log_warning(
             "自动登录：长时间未识别到登录页，也未确认在游戏内；"
-            "一键日常/周常仍在等待登录完成，请检查游戏画面。",
+            f"{self._waiting_run_name()}仍在等待登录完成，请检查游戏画面。",
             notify=True,
         )
         return False
@@ -819,6 +816,53 @@ class AutoLoginTask(BaseBD2Task):
             if batch is not None and getattr(batch, "_start_after_login", False):
                 return True
         return False
+
+    def _run_waits_for_login(self) -> bool:
+        """A run waits for this login: 一键日常/周常, or a single task sent to
+        the 桌面分身 (clone_flow waits for the login before starting it).
+
+        Only for looking on and going home (the rest, the quiet check, a
+        covered 主页).  Cancelling and closing the game stay with the batches
+        (_gated_batch_waiting): the 桌面分身 ends its own wait.
+        """
+        return self._gated_batch_waiting() or bool(login_waiters.waiting_task())
+
+    def _waiting_run_name(self) -> str:
+        """The single 桌面分身 task waiting, else the batches as before."""
+        return login_waiters.waiting_task() or "一键日常/周常"
+
+    def _clear_covered_home_for_waiting_run(self, button, spec, ratio, gacha_text) -> bool:
+        """主页 is up but dimmed under a popup (the day's 登入活动 / 成长支援
+        reward popups after a login done elsewhere), and a run waits: clear
+        the popups now, the way it does after its own login (True).
+
+        Live 2K 桌面分身 2026-12-18 12:26: 小屋按钮 0.912 and 抽抽乐 read, the
+        brightness 0.413 under the 「成长支援30日」 popup; before the login only
+        waited for a login screen that never comes, then stopped looking.
+        Never with nobody waiting: the player may have that popup open.
+        """
+        if button is None or spec is None or not self._run_waits_for_login():
+            return False
+        if not home_temporary_announcement_detected(
+            left_hits=int(bool(self._passes(button, spec))),
+            required_left_hits=1,
+            brightness=ratio,
+            brightness_threshold=self._home_ratio_threshold(),
+            gacha_ocr_text=gacha_text,
+        ):
+            return False
+        title = self._page_title_over_home()
+        if title:
+            # A page over the dimmed 主页 (通行证): no popup to clear; the
+            # quiet check goes home the recovery way.
+            return False
+        self._no_login_signal_since = None
+        self.log_info(
+            f"自动登录：检测到主页被弹窗遮挡（亮度 {ratio:.3f}），"
+            f"「{self._waiting_run_name()}」正在等待登录，尝试关闭弹窗。"
+        )
+        self._clear_home_popup(ratio)
+        return True
 
     def _handle_browndustx_confirm_match(self, confirm: MatchResult) -> None:
         self._state = "waiting_update"
@@ -1516,67 +1560,8 @@ class AutoLoginTask(BaseBD2Task):
             cache=self._templates,
         )
 
-    @staticmethod
-    def _empty_match() -> MatchResult:
-        return MatchResult(-1.0, (0, 0), (0, 0))
-
-    def _match_best(
-        self,
-        frame,
-        specs: tuple[TemplateSpec, ...],
-    ) -> tuple[MatchResult, TemplateSpec]:
-        best = self._empty_match()
-        best_spec = specs[0]
-        for spec in specs:
-            result = self._match(frame, spec)
-            if result.score > best.score:
-                best = result
-                best_spec = spec
-        return best, best_spec
-
     def _match_home_button(self, frame) -> tuple[MatchResult, TemplateSpec]:
         return self._match_best(frame, HOME_BUTTON_TEMPLATES)
-
-    def _match(self, frame, spec: TemplateSpec) -> MatchResult:
-        empty = self._empty_match()
-        if monotonic() < self._match_pause_until:
-            return empty
-
-        try:
-            return task_vision.match_template(
-                frame,
-                spec,
-                self.config,
-                TEMPLATE_DIR,
-                cache=self._templates,
-                min_size=8,
-                loader=lambda _template_dir, spec: (
-                    self._load_template(spec),
-                    self._load_template_mask(spec),
-                ),
-            )
-        except RuntimeError as exc:
-            if spec.name not in self._missing_template_names:
-                self._missing_template_names.add(spec.name)
-                self.log_warning(str(exc), notify=True)
-            return empty
-        except (cv2.error, MemoryError) as exc:
-            self._match_pause_until = monotonic() + 2.0
-            message = f"图像匹配内存不足，暂停识别2秒：{spec.name}"
-            self.info_set("匹配错误", message)
-            if spec.name not in self._match_error_names:
-                self._match_error_names.add(spec.name)
-                self.log_warning(f"{message}；{exc}", notify=True)
-            return empty
-
-    def _load_template(self, spec: TemplateSpec) -> np.ndarray:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)[0]
-
-    def _load_template_mask(self, spec: TemplateSpec) -> np.ndarray | None:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)[1]
-
-    def _passes(self, result: MatchResult, spec: TemplateSpec) -> bool:
-        return task_vision.passes_match(result, spec, self.config)
 
     def _passes_strict(self, result: MatchResult, spec: TemplateSpec) -> bool:
         if not self._passes(result, spec):

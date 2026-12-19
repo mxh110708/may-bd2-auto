@@ -121,6 +121,19 @@ class CookingFlowTest(unittest.TestCase):
         trader._leave_cooking_to_q_sp6 = lambda: calls.append("exit") or exit_ok
         return trader, progress, calls
 
+    def test_stop_during_cooking_does_not_leave_page(self):
+        from ok.task.exceptions import TaskDisabledException
+
+        trader, _, calls = self._orchestrated_trader(selected=DEFAULT_RECIPES[:1])
+
+        def stop(recipe):
+            raise TaskDisabledException()
+
+        trader._cook_one_recipe = stop
+        with self.assertRaises(TaskDisabledException):
+            trader.run_cooking()
+        self.assertEqual(["enter"], calls)
+
     def test_each_run_cooks_again_and_keeps_unavailable_retryable(self):
         first, second, third = DEFAULT_RECIPES[:3]
         trader, progress, calls = self._orchestrated_trader(

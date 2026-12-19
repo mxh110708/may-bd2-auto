@@ -39,12 +39,16 @@ from src.tasks.map_trade.models import (
 )
 from src.tasks.map_trade.phase_ledger import PhaseDeferred
 from src.tasks.map_trade.sale_days import (
+    OLD_TABLE,
+    SALE_TABLE_KEY,
     apply_sale_checklist,
     bundled_sale_days,
     carry_checklists_over,
     describe_entry,
     every_bundled_entry,
     price_list_items,
+    sale_config_issue,
+    table_for,
 )
 from src.tasks.map_trade.sold_today import SoldToday
 from src.tasks.map_trade.trader_constants import (
@@ -528,6 +532,9 @@ class SellFlowMixin:
         return self._sell_resolved_entries(entries)
 
     def _resolve_sale_entries(self) -> list[CalendarEntry] | None:
+        if reason := sale_config_issue(self.task.config):
+            self.task.log_info(f"卖：{reason}，停止出售。")
+            return None
         try:
             market_now = self._current_market_time()
             calendar_date = sale_price_calendar_date(market_now)
@@ -757,11 +764,18 @@ class SellFlowMixin:
     ) -> list[CalendarEntry]:
         """Drop what the user unticked for this date and say what will be sold."""
 
+        if reason := sale_config_issue(self.task.config):
+            self.task.log_info(f"卖：{reason}，停止出售。")
+            return []
         sale_date = getattr(self, "_sale_calendar_date", None)
         # The app may have been open since before the table changed.
         for key in carry_checklists_over(self.task.config, sale_date):
             self.task.log_info(f"卖：出售日历换成新的了，{key}的勾选已经跟着更新。")
-        bundled = bundled_sale_days(sale_date).get(day, ())
+        days = bundled_sale_days(sale_date)
+        if not days or self.task.config.get(SALE_TABLE_KEY, OLD_TABLE) != table_for(sale_date):
+            self.task.log_info("卖：出售价表读取或迁移失败，停止出售。")
+            return []
+        bundled = days.get(day, ())
         keep, dropped = apply_sale_checklist(self.task.config, day, entries, bundled)
         for entry in dropped:
             self.task.log_info(f"卖：{entry.item}在{day}号出售清单中未勾选，不卖。")
@@ -1994,6 +2008,11 @@ class SellFlowMixin:
                 text = str(getattr(box, "name", ""))
                 normalized = self._normal(text)
                 if self._sale_name_matches(normalized, normalized_names):
+                    # 1080p 下食物星标会被 OCR 读成 10px 高的「米」，真米字约 26px。
+                    if len(normalized) == 1:
+                        geometry = self._ocr_box_geometry(box)
+                        if not geometry or geometry[3] < 14 * frame.shape[0] / FHD_1080.height:
+                            continue
                     if self._is_another_goods_name(entry, normalized):
                         continue
                     name_boxes.append(box)
@@ -3010,17 +3029,3 @@ class SellFlowMixin:
                 return None
             previous = selected
             self.task.sleep(SALE_OCR_INTERVAL)
-
-    @staticmethod
-    def _sale_slider_point(
-        owned: int, reserve: int
-    ) -> tuple[float, float] | None:
-        """Map the desired sale amount onto the one-to-all sale slider."""
-
-        if owned <= reserve or owned <= 0:
-            return None
-        amount = owned - reserve
-        ratio = 0.0 if owned == 1 else (amount - 1) / (owned - 1)
-        ratio = max(0.0, min(1.0, ratio))
-        left, top, right, bottom = SALE_SLIDER_REGION
-        return left + ((right - left) * ratio), (top + bottom) / 2

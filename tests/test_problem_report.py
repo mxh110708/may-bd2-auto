@@ -7,6 +7,7 @@ import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
@@ -27,6 +28,28 @@ class Task:
         self.name = name
         self.executor = found or executor()
         self.info = {"当前阶段": stage} if stage else {}
+
+
+class LanguageTest(unittest.TestCase):
+    def test_report_only_names_explicit_supported_languages(self):
+        from ok.ui.qt.common.config import Language, cfg
+
+        with (
+            mock.patch("src.utils.fps_tools.running", return_value=[]),
+            mock.patch("src.utils.clone_desktop.in_clone", return_value=False),
+            mock.patch.object(cfg, "get") as get,
+        ):
+            for language, expected in (
+                (Language.CHINESE_SIMPLIFIED, "简体中文"),
+                (Language.ENGLISH, "English"),
+                (Language.AUTO, None),
+                (object(), None),
+            ):
+                with self.subTest(language=language):
+                    get.return_value = language
+                    self.assertEqual(expected, problem_report.environment(None).get("ui_language"))
+            get.side_effect = OSError("unavailable")
+            self.assertNotIn("ui_language", problem_report.environment(None))
 
 
 class RecordTest(unittest.TestCase):
@@ -78,6 +101,19 @@ class RecordTest(unittest.TestCase):
             texts,
         )
 
+    def test_terminal_network_delay_replaces_a_recovered_failure(self):
+        from src.utils.network_delay import TIMEOUT_MESSAGE, NetworkDelay
+
+        task = Task(stage="出售白糖")
+        with self.assertRaises(NetworkDelay), problem_report.run_scope(task):
+            problem_report.note_problem(task, "fail", "买失败")
+            problem_report.note_problem(task, "network", TIMEOUT_MESSAGE)
+            raise NetworkDelay(TIMEOUT_MESSAGE)
+        record, = self.saved()
+        self.assertEqual(problem_report.ABORTED, record["ended"])
+        self.assertEqual(TIMEOUT_MESSAGE, record["problem"]["note"])
+        self.assertEqual("出售白糖", record["problem"]["stage"])
+
     def test_stop_keeps_where_it_stopped(self):
         task = Task(stage="找第 12 章卡带")
         with self.assertRaises(TaskDisabledException):
@@ -97,6 +133,16 @@ class RecordTest(unittest.TestCase):
         [record] = self.saved()
         self.assertEqual("error", record["ended"])
         self.assertEqual("磁盘满了", record["problem"]["note"])
+
+    def test_same_timestamp_previous_run_stays_out_of_summary(self):
+        task = Task()
+        with mock.patch.object(problem_report.time, "time", return_value=1700000000.0):
+            with mock.patch("logging.time.time_ns", return_value=1700000000000000000):
+                self.log.info("DailyTask:上一轮")
+                with problem_report.run_scope(task):
+                    self.log.info("DailyTask:当前轮")
+        record, = self.saved()
+        self.assertEqual(["当前轮"], [line["text"] for line in record["logs"]])
 
     def test_a_good_run_keeps_facts_but_no_frame(self):
         task = Task()

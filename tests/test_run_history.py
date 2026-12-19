@@ -55,12 +55,18 @@ class DayBoundaryTest(unittest.TestCase):
         anchor = day_start_ts(_beijing_ts(2026, 8, 18, 8, 1))
         self.assertEqual(anchor, _beijing_ts(2026, 8, 18, 8, 0))
 
-    def test_week_starts_monday_4am(self):
+    def test_week_starts_monday_8am(self):
         # Wednesday noon -> this Monday 08:00.
         anchor = week_start_ts(_beijing_ts(2026, 8, 19, 12, 0))
         self.assertEqual(anchor, _beijing_ts(2026, 8, 17, 8, 0))
 
-    def test_monday_before_4am_belongs_to_previous_week(self):
+    def test_week_changes_exactly_at_monday_reset(self):
+        reset = _beijing_ts(2026, 8, 17, 8, 0)
+        self.assertEqual(_beijing_ts(2026, 8, 10, 8, 0), week_start_ts(reset - 1))
+        self.assertEqual(reset, week_start_ts(reset))
+        self.assertEqual(reset, week_start_ts(_beijing_ts(2026, 8, 18, 9, 0)))
+
+    def test_monday_before_8am_belongs_to_previous_week(self):
         anchor = week_start_ts(_beijing_ts(2026, 8, 17, 7, 59))
         self.assertEqual(anchor, _beijing_ts(2026, 8, 10, 8, 0))
 
@@ -81,9 +87,25 @@ class JoinedNameTest(unittest.TestCase):
 
 class RunHistoryStoreTest(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp()
+        self.dir = self.enterContext(tempfile.TemporaryDirectory())
         self.path = os.path.join(self.dir, "task_run_history.json")
         self.store = RunHistoryStore(self.path)
+
+    def test_old_guild_history_and_new_batch_label_share_a_record(self):
+        old, name = "公会、小屋、酒馆", "公会签到"
+        start = _beijing_ts(2026, 8, 18, 9, 0)
+        self.store.record_task_done(_TaskStub(old, {"状态": "完成"}), finished=start)
+        store = RunHistoryStore(self.path)
+        self.assertTrue(store.is_completed_today(name, now=start + 1))
+        batch = _TaskStub(
+            "一键完成日常", {"完成": name, "失败": "-"},
+            child_tasks=[_ChildSpec(old, object)],
+            executor=_ExecutorStub({object: _ChildTaskStub(name)}),
+        )
+        store.record_task_done(batch, finished=start + 86400)
+        again = RunHistoryStore(self.path)
+        self.assertEqual(again.last_run(old), again.last_run(name))
+        self.assertEqual([True, True], again.recent_days(name, count=2, now=start + 86401))
 
     def test_record_and_reload_roundtrip(self):
         task = _TaskStub("快速狩猎", info={"状态": "快速狩猎完成。"}, start_time=1000.0)

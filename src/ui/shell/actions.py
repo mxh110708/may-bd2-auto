@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 from ok import Logger
 
+from src.tasks.game_window import bring_game_to_front
 from src.ui.shell import data
 
 logger = Logger.get_logger(__name__)
@@ -163,9 +164,9 @@ def show_minimized_game(pressed: bool = False, sleep=None) -> str:
         import win32con
         import win32gui
 
-        from src.ui.shell.clone_flow import _game_window
+        from src.utils.game_process import find_game_window
 
-        hwnd = _game_window()
+        hwnd = find_game_window()
         if hwnd is None or not win32gui.IsIconic(hwnd):
             return ""
         win32gui.ShowWindow(hwnd, win32con.SW_SHOWNOACTIVATE)
@@ -210,32 +211,6 @@ def _warn(window, text: str) -> None:
         )
     except Exception as exc:
         logger.error("start warning failed", exc)
-
-
-def bring_game_to_front() -> bool:
-    """Leo 2026-10-06: after pressing start, show the game, not the tool.
-
-    Done right at the click, while the tool still owns the foreground, so
-    Windows lets it hand the foreground over.  A game that is not open yet
-    comes up in front by itself when the start opens it.
-    """
-    try:
-        import win32con
-        import win32gui
-
-        from src.tasks.BaseBD2Task import _set_foreground_attached
-        from src.ui.shell.clone_flow import _game_window
-
-        hwnd = _game_window()
-        if hwnd is None:
-            return False
-        if win32gui.IsIconic(hwnd):
-            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-        _set_foreground_attached(hwnd)
-        return True
-    except Exception as exc:  # never let this block a start
-        logger.error(f"bring game to front failed: {exc}")
-        return False
 
 
 def game_running() -> bool:

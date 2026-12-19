@@ -967,6 +967,45 @@ class SimplifiedShopCartridgeTest(unittest.TestCase):
         )
         return trader
 
+    def test_character_shops_13_to_17_match_unselected_live_rows(self):
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        with Image.open(ROOT / "tests/fixtures/shop_character_13_17.png") as rows:
+            frame[620:1068, 224:458] = np.asarray(rows.convert("RGB"))[:, :, ::-1]
+        shops = ("E1", "E2", "E3", "E5", "E7")
+        boxes = []
+        for index, shop in enumerate(shops):
+            y = 634 + 94 * index
+            boxes.extend(
+                [
+                    SimpleNamespace(
+                        name=f"角色游戏卡 {13 + index}",
+                        confidence=0.99,
+                        x=318,
+                        y=y,
+                        width=136,
+                        height=20,
+                    ),
+                    SimpleNamespace(
+                        name=SHOP_CARTRIDGE_LABELS[shop].split()[-1],
+                        confidence=0.99,
+                        x=318,
+                        y=y + 28,
+                        width=85,
+                        height=20,
+                    ),
+                ]
+            )
+        trader = object.__new__(Trader)
+        trader.task = SimpleNamespace(
+            info_set=lambda *_: None, config={}, vision_threshold_key="跑商识图阈值"
+        )
+        trader.vision = Vision(trader.task)
+        trader.vision.ocr_boxes = lambda *_args, **_kwargs: boxes
+        confirmed = trader._confirmed_shop_cartridge_detections(frame)
+        self.assertEqual(set(shops), confirmed.keys())
+        for index, shop in enumerate(shops):
+            self.assertAlmostEqual(confirmed[shop].best.result.center[1], 656 + 94 * index, delta=3)
+
     def test_every_shop_has_a_readable_simplified_crop(self):
         templates = ROOT / "recognition-assets" / "template-assets"
         for shop_id, reference in SHOP_PURCHASE_REFERENCES.items():

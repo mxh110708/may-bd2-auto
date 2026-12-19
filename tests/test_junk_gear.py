@@ -8,8 +8,10 @@ import numpy as np
 from src.utils.junk_gear import (
     GearItem,
     agreed_rarity,
-    classify,
+    classify_low_grade,
     colour_rarity,
+    grid_label_colour_certain,
+    grid_label_rarity,
     leading_new_cells,
     load_exclusive_stars,
     new_marker_ratio,
@@ -27,6 +29,12 @@ def label(hues):
     return cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
 
 
+
+def _grid(name):
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    crop = cv2.imread(str(Path(__file__).parent / "fixtures" / "junk_gear" / name))
+    frame[140 : 140 + crop.shape[0], 700 : 700 + crop.shape[1]] = crop
+    return frame
 
 def _blank():
     return np.zeros((1080, 1920, 3), np.uint8)
@@ -56,28 +64,28 @@ class JunkRulesTest(unittest.TestCase):
         return GearItem(name, rarity, flags.get("equipped", False),
                         flags.get("locked", False), flags.get("enhanced", False))
 
-    def test_live_items_from_2026_09_26(self):
-        self.assertTrue(classify(self.item("掠夺之手", "R"), self.STARS)[0])
-        self.assertTrue(classify(self.item("飞翅骷髅", "R"), self.STARS)[0])
-        self.assertTrue(classify(self.item("卢戈制衬衫", "UR"), self.STARS)[0])
-        self.assertFalse(classify(self.item("噬血者", "UR"), self.STARS)[0])
+    def test_low_grade_rules_require_the_matching_grade(self):
+        item = self.item("飞翅骷髅", "R")
+        self.assertTrue(classify_low_grade(item, "R", self.STARS, {})[0])
+        self.assertFalse(classify_low_grade(item, "SR", self.STARS, {})[0])
 
     def test_uncertain_items_are_kept(self):
-        self.assertFalse(classify(self.item("未知装备", "UR"), self.STARS)[0])
-        self.assertFalse(classify(self.item("掠夺之手", None), self.STARS)[0])
-        self.assertFalse(classify(self.item("某装备", "N"), self.STARS)[0])
+        for rarity in ("UR", None, "N"):
+            item = self.item("未知装备", rarity)
+            self.assertFalse(classify_low_grade(item, "R", self.STARS, {})[0])
 
     def test_equipped_locked_or_enhanced_are_never_junk(self):
         for flag in ("equipped", "locked", "enhanced"):
-            self.assertFalse(classify(self.item("掠夺之手", "R", **{flag: True}), self.STARS)[0])
+            item = self.item("飞翅骷髅", "R", **{flag: True})
+            self.assertFalse(classify_low_grade(item, "R", self.STARS, {})[0])
 
-    def test_toggles(self):
-        self.assertFalse(
-            classify(self.item("掠夺之手", "SR"), self.STARS, dismantle_r_sr=False)[0]
-        )
-        self.assertFalse(
-            classify(self.item("卢戈制衬衫", "UR"), self.STARS, dismantle_low_star_ur=False)[0]
-        )
+    def test_ur_cannot_be_enabled_by_the_sr_option(self):
+        item = GearItem("卢戈制衬衫", "UR", False, False, False, owner_line="角色")
+        owners = {item.name: frozenset({"角色"})}
+        for enabled in (True, False):
+            self.assertFalse(
+                classify_low_grade(item, "UR", self.STARS, owners, five_star_sr=enabled)[0]
+            )
 
 
 class RarityReadingTest(unittest.TestCase):
@@ -98,13 +106,14 @@ class RarityReadingTest(unittest.TestCase):
         self.assertIsNone(agreed_rarity("R", label([30, 60, 100, 140, 160])))
         self.assertEqual("R", agreed_rarity("R", label([106])))
 
-    def test_live_label_crops_if_available(self):
-        shots = Path(".local-dev/shots")
-        cases = {"label_it0.png": "R", "label_it_904.png": "UR", "label_it_lock.png": "UR"}
-        if not all((shots / name).exists() for name in cases):
-            self.skipTest("live label crops not present")
-        for name, expected in cases.items():
-            self.assertEqual(expected, colour_rarity(cv2.imread(str(shots / name))), name)
+    def test_live_label_crops(self):
+        folder = Path(__file__).parent / "fixtures" / "junk_gear"
+        for grade in ("R", "SR", "UR"):
+            path = folder / f"grid_label_{grade.lower()}_2k.png"
+            with self.subTest(grade=grade):
+                crop = cv2.imread(str(path))
+                self.assertEqual(grade, colour_rarity(crop))
+                self.assertEqual(grade, agreed_rarity(grade, crop))
 
 
 class NewMarkerTest(unittest.TestCase):
@@ -136,17 +145,18 @@ class NewMarkerTest(unittest.TestCase):
         frame = self.frame_with_markers([])
         self.assertEqual([], leading_new_cells(frame, self.COLUMNS, self.ROWS, cap=10))
 
-    def test_live_bag_frames_if_available(self):
-        # Both frames (star sort and newest-first sort) had one new item.
-        for name in ("bn2.png", "so4.png"):
-            path = Path(".local-dev/shots") / name
-            if not path.exists():
-                self.skipTest("live bag frames not present")
-            frame = cv2.imread(str(path))
-            self.assertGreater(new_marker_ratio(frame, (778, 207)), 0.2, name)
-            self.assertEqual(
-                [(0, 0)], leading_new_cells(frame, self.COLUMNS, self.ROWS, cap=10), name
-            )
+    def test_live_bag_frames(self):
+        for name, count in (
+            ("grid_one_new_r_after_gacha_leo_4k_at_1080.jpg", 1),
+            ("grid_new_marked_leo_4k_at_1080.jpg", 5),
+        ):
+            with self.subTest(name=name):
+                frame = _grid(name)
+                self.assertGreater(new_marker_ratio(frame, (778, 207)), 0.2)
+                self.assertEqual(
+                    [(0, col) for col in range(count)],
+                    leading_new_cells(frame, self.COLUMNS, self.ROWS, cap=10),
+                )
 
     def test_table_covers_the_live_items(self):
         stars = load_exclusive_stars()
@@ -557,8 +567,6 @@ class GridShortcutTest(unittest.TestCase):
         return frame
 
     def test_live_labels(self):
-        from src.utils.junk_gear import grid_label_rarity
-
         sr = cv2.imread(str(FIXTURES / "grid_label_sr.png"))
         ur = cv2.imread(str(FIXTURES / "grid_label_ur.png"))
         self.assertEqual("SR", grid_label_rarity(sr))  # beside golden gauntlet art
@@ -605,6 +613,20 @@ class GridShortcutTest(unittest.TestCase):
             with mock.patch("src.tasks.JunkGearTask.grid_cell_locked", return_value=False):
                 self.assertEqual([], task._classify_cells([(0, 0)], {}, _blank(), grade="SR"))
             self.assertEqual([], task.clicks)
+
+    def test_unexpected_filter_cannot_authorize_ur_or_unknown_grades(self):
+        from unittest import mock
+
+        from src.tasks.JunkGearTask import FIVE_STAR_SR_KEY
+
+        for grade in ("UR", "N", "future"):
+            with self.subTest(grade=grade):
+                task = self._task()
+                task.config = {FIVE_STAR_SR_KEY: True}
+                _grid_passes(task, rarity=grade)
+                with mock.patch("src.tasks.JunkGearTask.grid_cell_locked", return_value=False):
+                    self.assertEqual([], task._classify_cells([(0, 0)], {}, _blank(), grade=grade))
+                self.assertEqual([], task.clicks)
 
     def test_a_grid_sr_is_opened_before_it_counts(self):
         # SR comes as 5★ exclusives too (翼角头盔 SR, Leo's bag 2026-10-11).
@@ -708,8 +730,6 @@ class NewBadgeLabelTest(unittest.TestCase):
     """Live 2026-09-27: the yellow "!" beside a new item's label hid its R."""
 
     def test_labels_next_to_the_new_badge(self):
-        from src.utils.junk_gear import grid_label_rarity
-
         r_new = cv2.imread(str(FIXTURES / "grid_label_r_new.png"))
         ur_new = cv2.imread(str(FIXTURES / "grid_label_ur_new.png"))
         self.assertEqual("R", grid_label_rarity(r_new))
@@ -805,8 +825,6 @@ class GridLabelCertaintyTest(unittest.TestCase):
         self.assertFalse(grid_label_colour_certain(self._label(110, 110, 110, 110, 110, 60), "R"))
 
     def test_cyan_tinted_r_at_2k(self):
-        from src.utils.junk_gear import grid_label_colour_certain, grid_label_rarity
-
         # Live 2K: R letters span hue 90-109 (the old 35-95 green band made
         # every R unsure).
         cyan_r = self._label(92, 97, 102, 106, 106, 106)
@@ -814,8 +832,6 @@ class GridLabelCertaintyTest(unittest.TestCase):
         self.assertTrue(grid_label_colour_certain(cyan_r, "R"))
 
     def test_new_r_with_a_red_trace_from_its_badge(self):
-        from src.utils.junk_gear import grid_label_colour_certain, grid_label_rarity
-
         # Live 2K 2026-10-22: 「绿0.00 青蓝0.94 紫0.00」 beside the new 「!」
         # (6 % red) was left 「认不出」 and the R kept.
         r_with_red = self._label(*([106] * 16 + [3]))
@@ -825,8 +841,6 @@ class GridLabelCertaintyTest(unittest.TestCase):
         self.assertFalse(grid_label_colour_certain(self._label(*([106] * 14 + [3, 140, 140])), "R"))
 
     def test_ur_gradient_or_green_n_is_never_r(self):
-        from src.utils.junk_gear import grid_label_colour_certain, grid_label_rarity
-
         gradient = self._label(40, 70, 90, 100, 105, 110, 130, 150)
         self.assertNotIn(grid_label_rarity(gradient), ("R", "SR"))
         self.assertFalse(grid_label_colour_certain(gradient, "R"))
@@ -835,8 +849,6 @@ class GridLabelCertaintyTest(unittest.TestCase):
         self.assertFalse(grid_label_colour_certain(green_n, "R"))
 
     def test_live_2k_labels(self):
-        from src.utils.junk_gear import grid_label_colour_certain, grid_label_rarity
-
         # 珍藏集 at 2560x1440 resized to 1080 like the bag frame (2026-09-30).
         r = cv2.imread(str(FIXTURES / "grid_label_r_2k.png"))
         sr = cv2.imread(str(FIXTURES / "grid_label_sr_2k.png"))
@@ -1281,10 +1293,10 @@ class AfterGachaNewMarkedTest(unittest.TestCase):
     def _task(self, marked, after_gacha=True, dismantle_ok=True):
         from unittest import mock
 
-        from src.tasks.JunkGearTask import AFTER_GACHA_KEY, JunkGearTask
+        from src.tasks.JunkGearTask import AFTER_SETTLE_KEY, JunkGearTask
 
         task = object.__new__(JunkGearTask)
-        task.config = {AFTER_GACHA_KEY: after_gacha}
+        task.config = {AFTER_SETTLE_KEY: after_gacha}
         task.info_set = lambda *a: None
         task.log_info = lambda *a, **k: None
         task.log_warning = lambda *a, **k: None
@@ -1417,17 +1429,26 @@ class NewMarkedLiveTest(unittest.TestCase):
     row 1 (SR bow, locked UR, R, R, UR), read from the front up to the
     first item without one; a bag of enhanced UR has none."""
 
-    def _grid(self, name):
-        frame = np.zeros((1080, 1920, 3), np.uint8)
-        crop = cv2.imread(str(Path(__file__).parent / "fixtures" / "junk_gear" / name))
-        frame[140 : 140 + crop.shape[0], 700 : 700 + crop.shape[1]] = crop
-        return frame
+    def test_locked_ur_and_neighbouring_labels(self):
+        from src.tasks.GearTasks import GRID_COLUMNS, GRID_ROWS
+        from src.tasks.JunkGearTask import GRID_LABEL_BOX, grid_cell_locked
+
+        frame = _grid("grid_new_marked_leo_4k_at_1080.jpg")
+        self.assertTrue(grid_cell_locked(frame, (0, 1)))
+        dx, dy, w, h = GRID_LABEL_BOX
+        y = GRID_ROWS[0] + dy
+        for col, grade in enumerate(("SR", "UR", "R", "R", "UR")):
+            x = GRID_COLUMNS[col] + dx
+            label = frame[y : y + h, x : x + w]
+            self.assertEqual(grade, grid_label_rarity(label))
+            if col == 1:
+                self.assertEqual("UR", colour_rarity(label))
 
     def test_the_five_new_items_and_no_other(self):
         from src.tasks.GearTasks import GRID_COLUMNS, GRID_ROWS
         from src.utils.junk_gear import leading_new_cells
 
-        frame = self._grid("grid_new_marked_leo_4k_at_1080.jpg")
+        frame = _grid("grid_new_marked_leo_4k_at_1080.jpg")
         self.assertEqual(
             [(0, c) for c in range(5)], leading_new_cells(frame, GRID_COLUMNS, GRID_ROWS, 40)
         )
@@ -1437,14 +1458,14 @@ class NewMarkedLiveTest(unittest.TestCase):
         from src.tasks.GearTasks import GRID_COLUMNS, GRID_ROWS
         from src.utils.junk_gear import leading_new_cells
 
-        frame = self._grid("grid_one_new_r_after_gacha_leo_4k_at_1080.jpg")
+        frame = _grid("grid_one_new_r_after_gacha_leo_4k_at_1080.jpg")
         self.assertEqual([(0, 0)], leading_new_cells(frame, GRID_COLUMNS, GRID_ROWS, 40))
 
     def test_colourful_ur_labels_are_not_marks(self):
         from src.tasks.GearTasks import GRID_COLUMNS, GRID_ROWS
         from src.utils.junk_gear import leading_new_cells
 
-        frame = self._grid("grid_ur_no_marks_leo_4k_at_1080.jpg")
+        frame = _grid("grid_ur_no_marks_leo_4k_at_1080.jpg")
         self.assertEqual([], leading_new_cells(frame, GRID_COLUMNS, GRID_ROWS, 40))
 
 

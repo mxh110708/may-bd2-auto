@@ -1,45 +1,42 @@
 """一键日常's 完成日常后关闭游戏 (Leo 2026-10-20 「全部完成无异常错误才关 让用户选择
 预设做完不关 更新后提醒用户有改动」): the one-time notice and the close itself."""
 
+import json
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from ok import BaseTask
+from ok.util.config import Config
 
-from src.tasks import DailyBatchTask as batch_module
 from src.tasks.DailyBatchTask import CLOSE_GAME_KEY, DailyBatchTask
 from src.utils import game_process
 
 
-def _load(saved: dict | None) -> DailyBatchTask:
-    task = DailyBatchTask(executor=SimpleNamespace(scene=None), app=SimpleNamespace())
-
-    def load(_self):
-        _self.config = {**_self.default_config, **(saved or {})}
-
-    def read(path):
-        return dict(saved or {}) if "DailyBatchTask" in str(path) else {}
-
-    with (
-        mock.patch.object(batch_module, "_read_json", side_effect=read),
-        mock.patch.object(BaseTask, "load_config", load),
-    ):
-        task.load_config()
-    return task
-
-
 class DefaultOptionTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(mock.patch.object(Config, "config_folder", str(self.folder)))
+
+    def _load(self):
+        task = DailyBatchTask(executor=SimpleNamespace(scene=None), app=SimpleNamespace())
+        task.load_config()
+        return task.config[CLOSE_GAME_KEY]
+
     def test_new_install_is_off_by_default(self):
-        config = _load(None).config
-        self.assertIs(False, config[CLOSE_GAME_KEY])
+        self.assertIs(self._load(), False)
+        self.assertIs(self._load(), False)
 
     def test_saved_choice_is_preserved(self):
-        config = _load({CLOSE_GAME_KEY: True}).config
-        self.assertTrue(config[CLOSE_GAME_KEY])
+        path = self.folder / "DailyBatchTask.json"
+        path.write_text(json.dumps({CLOSE_GAME_KEY: True}), encoding="utf-8")
+        self.assertIs(self._load(), True)
+        self.assertIs(json.loads(path.read_text(encoding="utf-8"))[CLOSE_GAME_KEY], True)
+        self.assertIs(self._load(), True)
 
 
 class ConfirmWindowTest(unittest.TestCase):

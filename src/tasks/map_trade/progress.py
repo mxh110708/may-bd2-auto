@@ -161,7 +161,12 @@ class ProgressStore:
         now = self.now_provider()
         week = weekly_cycle_key(now)
         day = daily_cycle_key(now)
+        # Invalidate a previous load before any failure or rollover can write it back.
+        self.state = None
         raw = self._read_json()
+        schema_version = self._safe_nonnegative_int(raw.get("schema_version", 0))
+        if schema_version > STATE_SCHEMA_VERSION:
+            raise ProgressFileError("跑图进度由更高版本保存，请升级软件后再试。")
 
         if raw.get("weekly_key") != week:
             # Weekly rollover must retain unresolved action evidence for
@@ -175,7 +180,6 @@ class ProgressStore:
             self.save()
             return self.state
 
-        schema_version = self._safe_nonnegative_int(raw.get("schema_version", 0))
         # Schema 1/2 stored collection progress in incompatible forms.  Keep
         # the historical safe reset for those files, but migrate schema 3
         # losslessly: cards, verified cards, daily counters, favorites and
@@ -669,7 +673,12 @@ class ProgressStore:
                 CollectionActionState.ARCHIVED.value,
             }
         )
-        return max(lower_bound, observed) + reservations
+        used = max(lower_bound, observed) + reservations
+        # Shown on 首页 and in the log: the game never counts past its limit,
+        # so presses still unsettled on top of a full count did not use one
+        # (player 2026-12-15: 「吸收 24/20」「召集 15/14」).
+        limit = self.limit_of(action_name)
+        return min(used, limit) if limit else used
 
     def effective_daily_counts(self) -> dict[str, int]:
         return {
@@ -1331,18 +1340,6 @@ class ProgressStore:
             ):
                 record["covered"] = True
                 record["reservation"] = False
-
-    def _target_reservations(self, card_id: str, target_key: str, action: str) -> int:
-        state = self._require_state()
-        return sum(
-            1
-            for record in state.action_records.values()
-            if str(record.get("card_id", "")) == str(card_id)
-            and str(record.get("map_role", "")) == str(target_key)
-            and str(record.get("action", "")) == str(action)
-            and bool(record.get("reservation", False))
-            and not bool(record.get("covered", False))
-        )
 
     def mark_card_complete_from_badge(self, card_id: str, look_again: bool = False) -> bool:
         """Record a card the game's own 吸取/压制 badges show finished.

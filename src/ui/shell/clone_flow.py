@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import functools
 import json
-import math
 import os
 import threading
 import time
@@ -30,7 +29,7 @@ from src.compat.safe_json import write_text_atomic
 from src.ui.shell import data
 from src.ui.shell.safe import guarded
 from src.ui.shell.widgets import shell_buttons, t, tf
-from src.utils import clone_desktop, player_call, unified_log
+from src.utils import clone_desktop, clone_logs, game_process, login_waiters, player_call
 
 logger = Logger.get_logger(__name__)
 
@@ -687,6 +686,20 @@ def _has_pending_start() -> bool:
     )
 
 
+def _waiting_job_name() -> str:
+    """The task waiting here for the auto-login ("" when none)."""
+    job = _waiting_job
+    if not job:
+        return ""
+    return str(getattr(job.get("task"), "name", "") or "")
+
+
+# The auto-login keeps looking (and goes home) while this task waits for it,
+# as for a waiting 一键日常 (live 2K 桌面分身 2026-12-18: it stopped looking
+# after a minute and 回到主页 waited its full time).
+login_waiters.register(_waiting_job_name)
+
+
 def drop_waiting_job() -> bool:
     """停止: forget the task waiting here for the login, and the start that
     would be tried again; True when a task was waiting."""
@@ -781,9 +794,13 @@ def _run_pending_job() -> None:
         job = clone_desktop.take_job(WAIT_SECONDS)
         if job is None:
             return
-        task = data.task_by_name(job.get("task", ""))
+        name = job.get("task", "")
+        task = data.task_by_name(name)
         if task is None:
-            logger.warning(f"clone job: no task named {job.get('task')!r}")
+            if name in ("免费抽抽乐", "领取常客圣石"):
+                logger.warning(f"桌面分身：「{name}」已并入每日结算，已跳过旧请求。")
+            else:
+                logger.warning(f"桌面分身：未找到任务 {name!r}，已跳过请求。")
             return
         _pending_pause["on"] = False
         run_mode = job.get("run_mode")
@@ -809,6 +826,13 @@ def _run_pending_job() -> None:
             # auto-login runs once it is up.  The task waits here, not in
             # ok's start, so 停止 meanwhile cancels it (finding 43).
             logger.info(f"clone job: opening the game before {task.name}")
+            _open_game_only()
+        elif single and _login_pending() and _executor_paused():
+            # Live 4K 桌面分身 2026-12-11 (自动钓鱼): the game was already up,
+            # so nothing started the paused executor and the auto-login never
+            # ran; the task waited its full ten minutes.  Start the executor
+            # (the game stays as it is) so the login can see the screen.
+            logger.info(f"分身任务：游戏已启动，先恢复自动登录，再执行「{task.name}」。")
             _open_game_only()
         if single and (opening or _login_pending()):
             _waiting_job.update(
@@ -910,6 +934,14 @@ def _ran_since_started(task) -> bool:
         return False
 
 
+def _executor_paused() -> bool:
+    """ok's executor is not running its trigger tasks (the auto-login)."""
+    try:
+        return bool(getattr(data.executor(), "paused", False))
+    except Exception:
+        return False
+
+
 def _open_game_only() -> None:
     """Start the game (and the trigger tasks, the auto-login among them)
     without a one-time task."""
@@ -955,36 +987,6 @@ _publish_timer: QTimer | None = None
 _clone_running = {"running": False}
 
 
-def _game_window() -> int | None:
-    import win32gui
-
-    found: list[int] = []
-
-    def visit(hwnd, _):
-        if not (
-            win32gui.IsWindowVisible(hwnd) and win32gui.GetClassName(hwnd) == "UnityWndClass"
-        ):
-            return
-        # By title, or by the game's exe for clients whose title differs
-        # (Leo 2026-10-06: it must work on other players' PCs too).
-        if win32gui.GetWindowText(hwnd) == "BrownDust II" or _is_game_process(hwnd):
-            found.append(hwnd)
-
-    win32gui.EnumWindows(visit, None)
-    return found[0] if found else None
-
-
-def _is_game_process(hwnd) -> bool:
-    try:
-        import psutil
-        import win32process
-
-        _thread, pid = win32process.GetWindowThreadProcessId(hwnd)
-        return psutil.Process(pid).name().lower() == "browndust ii.exe"
-    except Exception:
-        return False
-
-
 # No Alt+Enter in the clone any more (player 2026-12-05: 「怎么会把我游戏搞全屏，
 # 怎么设置都换不回来窗口化」): it changed the game's own 画面模式, put it back
 # to fullscreen after the player chose 窗口模式, and the game most likely keeps
@@ -999,7 +1001,7 @@ _play_games_check = {"at": 0.0}
 
 def _close_play_games_error() -> None:
     """Once the game window is up, close Play Games' SE102 launcher in the clone."""
-    if time.time() - _play_games_check["at"] < 5 or _game_window() is None:
+    if time.time() - _play_games_check["at"] < 5 or game_process.find_game_window() is None:
         return
     _play_games_check["at"] = time.time()
     was_waiting = clone_desktop.play_games_waiting
@@ -1045,6 +1047,17 @@ def remote_tool_left_text(program: str) -> str:
     )
 
 
+def _reconnect_idle(status: dict) -> bool:
+    return (
+        not status["running"]
+        and not status["paused"]
+        and not status["queued"]
+        and not status["waiting_for_login"]
+        and not _pending_pause.get("on")
+        and not _login_pending()
+    )
+
+
 def _publish() -> None:
     """In the clone: write the run state for the tool outside."""
     try:
@@ -1058,6 +1071,7 @@ def _publish() -> None:
     try:
         _apply_control()
         status = run_status()
+        status["reconnect_idle"] = _reconnect_idle(status)
         clone_desktop.STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
         write_text_atomic(clone_desktop.STATUS_FILE, json.dumps(status, ensure_ascii=False))
         _clone_running["running"] = status["running"]
@@ -1090,7 +1104,7 @@ def _keep_game_in_front() -> None:
     import win32gui
     import win32process
 
-    game = _game_window()
+    game = game_process.find_game_window()
     if game is None:
         return
     front = win32gui.GetForegroundWindow()
@@ -1227,7 +1241,7 @@ def run_status() -> dict:
             stage = f"已暂停（{stage}）"
         else:
             stage = "已暂停，点击「继续」后开始"
-    recent = _published_logs("vision")
+    recent = clone_logs.publish("vision")
     return {
         "at": time.time(),
         "version": own_version(),
@@ -1340,7 +1354,7 @@ class RemoteTask:
         self.paused = bool(status.get("paused"))
         self.start_time = status.get("started") or 0
         self.info = {"状态": status.get("stage") or "", "Log": status.get("log") or ""}
-        self.remote_logs = list(status.get("logs") or [])
+        self.remote_logs = list(clone_logs.raw_rows(status))
         self.remote = True
 
     def info_snapshot(self) -> dict:
@@ -1422,62 +1436,11 @@ def relay_notices(window) -> int:
     return shown
 
 
-_log_cursors: dict[str, tuple[tuple, int]] = {}
-
-
-def _published_logs(category: str) -> list[list]:
-    return [
-        [entry.seq, entry.at, entry.level, entry.text, entry.source, entry.run_id, entry.starts_run]
-        for entry in unified_log.entries(category=category, limit=500)
-    ]
-
-
-def _relay_logs(status: dict | None, category: str) -> int:
-    if not status:
-        return 0
-    entries = []
-    for entry in status.get("logs") or ():
-        try:
-            seq, at, level, text, *source = entry
-            at = float(at)
-            seq = int(seq)
-            if seq > 0 and math.isfinite(at) and at >= 0:
-                entries.append((seq, at, int(level), str(text or "").strip(), source))
-        except (TypeError, ValueError):
-            continue
-    if not entries:
-        return 0
-    entries.sort(key=lambda entry: entry[0])
-    identity = status.get("pid"), status.get("session")
-    previous, last = _log_cursors.get(category, (identity, 0))
-    if identity != previous:
-        last = 0
-    elif entries[-1][0] < last:
-        if len(entries[-1][4]) > 1:
-            return 0  # Older snapshot of the same publisher, not a new run.
-        last = 0  # Legacy publishers reset the counter on a new task.
-    count = 0
-    for seq, at, level, text, source in entries:
-        if seq <= last:
-            continue
-        last = seq
-        if not text or text.startswith(("info_set:", "DEBUG:")):
-            continue
-        label = (source and source[0]) or "未标注来源"
-        run_id = source[1] if len(source) > 1 and isinstance(source[1], str) else ""
-        starts_run = bool(run_id and len(source) > 2 and source[2] is True)
-        unified_log.emit(text, source=f"{label} (分身)", level=level, category=category,
-                         at=at, run_id=run_id, starts_run=starts_run)
-        count += 1
-    _log_cursors[category] = identity, last
-    return count
-
-
 def relay_clone_logs() -> int:
     """Replay the visual log once per clone process and sequence."""
     if clone_desktop.in_clone():
         return 0
-    return _relay_logs(clone_desktop.read_status(FRESH_SECONDS), "vision")
+    return clone_logs.relay(clone_desktop.read_status(FRESH_SECONDS), "vision")
 
 
 def watch_clone_notices(window) -> None:

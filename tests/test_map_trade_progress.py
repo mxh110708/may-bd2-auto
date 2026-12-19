@@ -33,6 +33,26 @@ from tests.helpers.map_trade import _seed_action_records
 
 
 class ProgressTest(unittest.TestCase):
+    def test_newer_progress_survives_reload_rollover_and_late_save(self):
+        now = datetime(2026, 12, 13, 12, tzinfo=UTC_PLUS_8)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "progress.json"
+            store = ProgressStore(path, lambda: now)
+            store.load()
+            for week in (weekly_cycle_key(now), "previous"):
+                raw = {"schema_version": STATE_SCHEMA_VERSION + 1, "weekly_key": week,
+                       "daily_key": daily_cycle_key(now), "daily_submaps": 9, "future": [42]}
+                original = json.dumps(raw).encode()
+                path.write_bytes(original)
+                for _ in range(2):
+                    with self.assertRaisesRegex(ProgressFileError, "升级"):
+                        store.load()
+                    self.assertIsNone(store.state)
+                    store.save()
+                    self.assertEqual(original, path.read_bytes())
+            path.unlink()
+            self.assertEqual(0, store.load().daily_submaps)
+
     def test_weekly_collection_completion_uses_verified_supported_cards(self):
         from src.tasks.map_trade.progress import ProgressState
 

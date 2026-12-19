@@ -180,9 +180,6 @@ class CollectionRunTest(unittest.TestCase):
             search = SearchCountdownSession((0.1, 0.2, 0.3, 0.4), 87)
             collector._absorb_used_up = lambda **_kwargs: None
             collector._ensure_search = lambda **_kwargs: events.append(("search",)) or search
-            collector._verify_search_countdown = lambda value: (
-                events.append(("countdown", value.value)) or True
-            )
 
             def fake_use_actions(actions, *, card_id, map_role):
                 events.append(("actions", tuple(action.name for action in actions)))
@@ -289,9 +286,6 @@ class CollectionRunTest(unittest.TestCase):
 
             collector._absorb_used_up = absorb_used_up
             collector._ensure_search = lambda **_kwargs: events.append(("search",)) or search
-            collector._verify_search_countdown = lambda value: (
-                events.append(("countdown", value.value)) or True
-            )
 
             def fake_use_actions(actions, *, card_id, map_role):
                 events.append(("actions", tuple(action.name for action in actions)))
@@ -419,7 +413,6 @@ class CollectionRunTest(unittest.TestCase):
                 (0.1, 0.2, 0.3, 0.4),
                 80,
             )
-            collector._verify_search_countdown = lambda _session: True
 
             def fake_use_actions(_actions, *, card_id, map_role):
                 _seed_action_records(progress, card_id, map_role.value)
@@ -479,7 +472,6 @@ class CollectionRunTest(unittest.TestCase):
                 (0.1, 0.2, 0.3, 0.4),
                 80,
             )
-            collector._verify_search_countdown = lambda _session: True
             action_results = iter(
                 (
                     SkillExecutionResult(True),
@@ -511,6 +503,78 @@ class CollectionRunTest(unittest.TestCase):
             [("advance", "main_area", "battle_area_1")],
             events,
         )
+
+    def test_badge_only_skip_and_final_check_at_card_or_skill_limit(self):
+        cards = tuple(CARD_BY_ID[f"Q_sp{i}"] for i in (1, 2, 3))
+        for confirmed, limit in ((True, 1), (False, 1), (False, 0)):
+            with (
+                self.subTest(confirmed=confirmed, limit=limit),
+                tempfile.TemporaryDirectory() as folder,
+            ):
+                path = Path(folder) / "progress.json"
+
+                def now():
+                    return datetime(2026, 8, 11, 12, tzinfo=UTC_PLUS_8)
+
+                selected, inspected = [], []
+
+                def select(card_id, **kwargs):
+                    selected.append(card_id)
+                    outcome = CollectionCardSelectionOutcome
+                    return CollectionCardSelectionResult(
+                        outcome.VISUALLY_COMPLETE if card_id == "Q_sp1" else outcome.ENTERED,
+                        NavigationResult(
+                            True,
+                            ScreenState.CARD_MENU if card_id == "Q_sp1" else ScreenState.SANDBOX,
+                        ),
+                    )
+
+                def inspect(card_id):
+                    inspected.append(card_id)
+                    return NavigationResult(confirmed, ScreenState.CARD_MENU, "复核")
+
+                task = SimpleNamespace(
+                    config={"本次最多卡带数": limit},
+                    info_set=lambda *_: None,
+                    log_warning=lambda *_: None,
+                    log_info=lambda *_: None,
+                )
+                navigator = SimpleNamespace(
+                    select_collection_card=select,
+                    current_collection_target=lambda card: card.targets[0].key,
+                    advance_collection_map=lambda *_: NavigationResult(True, ScreenState.SANDBOX),
+                    open_story_quick_switcher_from_sandbox=lambda **_: NavigationResult(
+                        True, ScreenState.CARD_MENU
+                    ),
+                    inspect_collection_card_completion=inspect,
+                )
+                collector = Collector(task, object(), navigator, ProgressStore(path, now))
+                if not limit:
+                    # 首次复核后额度不足，不能重试。保留此前的失败原因。
+                    collector._can_finish_card_today = lambda *_: not inspected
+                collector._absorb_used_up = lambda **_: None
+                collector._ensure_search = lambda **_: SearchCountdownSession((0, 0, 1, 1), 80)
+                collector._leave_battle = lambda *_: "none"
+                collector._use_actions = lambda *_a, **_k: SkillExecutionResult(
+                    False, message="未确认"
+                )
+                with patch("src.tasks.map_trade.collector.COLLECTABLE_CARDS", cards):
+                    result = collector.run()
+
+                self.assertEqual(["Q_sp1", "Q_sp2"], selected)
+                self.assertEqual(["Q_sp2"], inspected)
+                self.assertEqual(0, result.completed_submaps)
+                state = ProgressStore(path, now).load()
+                self.assertEqual(limit == 0, result.depleted)
+                self.assertEqual(limit == 0, state.depleted_today)
+                self.assertIn("Q_sp1", state.badge_days)
+                self.assertNotIn("Q_sp2", state.badge_days)
+                self.assertEqual(confirmed, state.card_verified("Q_sp2"))
+                self.assertFalse(state.card_verified("Q_sp3"))
+                self.assertEqual(confirmed, result.success, result.message)
+                if not confirmed:
+                    self.assertIn("未确认", result.message)
+                    self.assertNotIn("已完成本次设定", result.message)
 
     def test_an_ordinary_card_is_done_once_its_three_maps_are_done(self):
         # Leo 2026-10-21 「明明三张图都有纪录有吸收 就完成了」: badges read
@@ -554,7 +618,6 @@ class CollectionRunTest(unittest.TestCase):
             collector._ensure_search = lambda **_kwargs: SearchCountdownSession(
                 (0.1, 0.2, 0.3, 0.4), 80
             )
-            collector._verify_search_countdown = lambda _session: True
 
             def use_actions(actions, *, card_id, map_role):
                 for action in actions:
@@ -652,7 +715,6 @@ class CollectionRunTest(unittest.TestCase):
             collector._ensure_search = lambda **_kwargs: SearchCountdownSession(
                 (0.1, 0.2, 0.3, 0.4), 80
             )
-            collector._verify_search_countdown = lambda _session: True
 
             def use_actions(actions, *, card_id, map_role):
                 for action in actions:
@@ -735,7 +797,8 @@ class CollectorSkillTest(unittest.TestCase):
             ),
         )
         progress = ProgressStore(
-            Path(tempfile.mkdtemp(prefix="ok-bd2-skill-")) / "progress.json",
+            Path(unittest.enterModuleContext(tempfile.TemporaryDirectory(prefix="ok-bd2-skill-")))
+            / "progress.json",
             lambda: datetime(2026, 8, 11, 12, tzinfo=UTC_PLUS_8),
         )
         progress.load()
@@ -1532,7 +1595,8 @@ class CollectorSkillTest(unittest.TestCase):
         count_detections = []
         clicks = []
         progress = ProgressStore(
-            Path(tempfile.mkdtemp(prefix="ok-bd2-post-click-")) / "progress.json",
+            Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ok-bd2-post-click-")))
+            / "progress.json",
             lambda: datetime(2026, 8, 11, 12, tzinfo=UTC_PLUS_8),
         )
         progress.load()
@@ -1619,7 +1683,7 @@ class CollectorSkillTest(unittest.TestCase):
             )
             self.assertEqual(ocr_count.LOOKS[0].scale, kwargs["ocr_scale"])
 
-    def test_battle_arrival_checks_search_countdown_without_matching_search_icon(self):
+    def test_search_seconds_left_uses_current_slot_when_countdown_covers_icon(self):
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
         ocr_calls = []
         vision = SimpleNamespace(
@@ -1636,20 +1700,16 @@ class CollectorSkillTest(unittest.TestCase):
             SimpleNamespace(),
             SimpleNamespace(),
         )
-        collector.action_icons = SimpleNamespace(
-            detect=lambda *_args: self.fail(
-                "active search must not be template-matched after map travel"
-            )
-        )
-        session = SearchCountdownSession((0.4, 0.5, 0.6, 0.7), 45)
-
-        self.assertTrue(collector._verify_search_countdown(session))
+        roi = (0.4, 0.5, 0.6, 0.7)
+        collector._countdown_roi = lambda: roi
+        collector._detect = lambda *_: SimpleNamespace(state=ActionIconState.ABSENT)
+        self.assertEqual(44, collector._search_seconds_left())
         self.assertEqual(
             [
                 (
-                    "战斗区域1探查倒计时",
+                    "探查倒计时",
                     {
-                        "relative_roi": session.relative_roi,
+                        "relative_roi": roi,
                         "target_height": 0,
                         "ocr_scale": SKILL_OCR_UPSCALE,
                     },
@@ -1839,7 +1899,8 @@ class CollectorSkillTest(unittest.TestCase):
             info_set=lambda *_args: None,
         )
         progress = ProgressStore(
-            Path(tempfile.mkdtemp(prefix="ok-bd2-missing-action-")) / "progress.json",
+            Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ok-bd2-missing-action-")))
+            / "progress.json",
             lambda: datetime(2026, 8, 11, 12, tzinfo=UTC_PLUS_8),
         )
         progress.load()

@@ -4,7 +4,10 @@ import os
 import subprocess
 import time
 from collections import ChainMap
-from dataclasses import dataclass
+from collections.abc import Callable
+from contextlib import nullcontext
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from ok import BaseTask
 from ok.task.exceptions import FinishedException, TaskDisabledException
@@ -18,7 +21,7 @@ from src.tasks.DoomBookTask import DoomBookTask
 from src.tasks.EventBattleTask import EventBattleTask
 from src.tasks.EventRewardTask import EventRewardTask
 from src.tasks.GearTasks import DailyRefineTask
-from src.tasks.JunkGearTask import AFTER_GACHA_KEY, JunkGearTask
+from src.tasks.JunkGearTask import AFTER_SETTLE_KEY, JunkGearTask
 from src.tasks.map_trade.phase_ledger import ONLY_INCOMPLETE_KEY
 from src.tasks.MapCollectionTask import MapCollectionTask
 from src.tasks.MapTradeTask import MapTradeTask
@@ -34,11 +37,14 @@ from src.tasks.RewardClaimTasks import (
 from src.tasks.run_history import day_start_ts
 from src.tasks.steal import with_map_run
 from src.tasks.StealTask import StealTask
+from src.tasks.task_config import TaskConfig, config_issue, read_settings
+from src.tasks.task_names import GUILD_CHILD_KEY, task_label
 from src.tasks.task_notifications import (
     log_task_completion,
     suppress_task_completion_notifications,
 )
 from src.utils import game_process, game_size, keep_awake, scheduled_start
+from src.utils.network_delay import NetworkDelay
 from src.utils.stop_exc import reraise_if_stopping
 
 RUN_MODE_ALL = "all"
@@ -163,6 +169,33 @@ class DailyBatchChild:
     weekly: bool = False
 
 
+@dataclass
+class _BatchProgress:
+    """保留配置键用于调度与重启，仅在发布进度时转换为显示名。"""
+
+    info_set: Callable[[str, str], None]
+    completed: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    # 运行跨过日界时仍按开始时已完成的项目判定关机，不能重新查询今日记录。
+    pre_completed: list[str] = field(default_factory=list)
+
+    def publish(self) -> None:
+        self.info_set("完成", "、".join(map(task_label, self.completed)) or "-")
+        self.info_set("失败", "、".join(map(task_label, self.failed)) or "-")
+        self.info_set("跳过", "、".join(map(task_label, self.skipped)) or "-")
+
+    def skip(self, key: str, *, already_done: bool = False) -> None:
+        self.skipped.append(key)
+        if already_done:
+            self.pre_completed.append(key)
+        self.publish()
+
+    def fail(self, key: str) -> None:
+        self.failed.append(key)
+        self.publish()
+
+
 # 暂停和等待鼠标的时间不计入单项运行时限。
 ITEM_LIMIT_MINUTES = 45
 ITEM_LIMIT_MINUTES_BY_KEY = {
@@ -176,37 +209,16 @@ def item_limit_seconds(config_key: str) -> float:
     return 60.0 * ITEM_LIMIT_MINUTES_BY_KEY.get(config_key, ITEM_LIMIT_MINUTES)
 
 
-# The item whose 一键进行 does the free 抽抽乐 (Leo 12-03 「我用了新帐号测试了
-# 点一键进行 也会抽抽乐 所以抽抽乐也可以移除了」): 低星装备 after it looks at the
-# new 「!」 gear first.
-GACHA_CHILD_KEY = "快速狩猎"
-GUILD_CHILD_KEY = "公会、小屋、酒馆"
-# DailyTask's 每日结算 steps, never run by the 公会签到 card (一键进行 does them).
-GUILD_SETTLE_STEPS = ("执行一键收菜", "执行游戏内容奖励")
+# 保留配置和旧时段使用的子任务名。游戏内的一键进行由快速狩猎触发。
+QUICK_HUNT_KEY = "快速狩猎"
 
 # 偷窃 rides right behind 每周跑图 (ordered_children).
 STEAL_CHILD_KEY = "偷窃"
 
 DAILY_BATCH_CHILDREN = (
-    # Order (Leo 2026-12-03 「你没有抽抽乐 怎么强化分解低星装备」, then 「每日结算
-    # 先好了 而且你怎么又把低星装备分解排在抽抽乐前面」): the 每日结算 card first
-    # (快速狩猎's 一键进行 with the free 抽抽乐) and 公会签到, so the gear it
-    # gives is
-    # there for 低星装备 later; then the battles, 低星装备 on all that gear, 精炼 on
-    # what it gave, the other mission items, and 任务奖励 (the card's last
-    # item) after all of them so every mission of the run is claimed; then
-    # 通行证 (it needs the missions claimed), mail, 活动, and the map run.
-    # 快速狩猎's 一键进行 also does both 免费抽抽乐 rows, 收菜, 任务奖励 and
-    # 游戏内容奖励 in one press (the old 抽抽乐 item is gone); the 每日结算
-    # items after it press whatever row is still lit.
-    DailyBatchChild(GACHA_CHILD_KEY, QuickHuntTask),
-    # 2026-12-03 game update: 每日结算's 游戏内容奖励 hands out the 派遣 and
-    # 广场女神像 rewards, so the square walk is gone from the daily run (Leo
-    # 12-03 「所以以后不用等小精灵派遣 也不用去领女神像了」); 广场女神像
-    # stays as a task of its own.  一键进行 does 收菜, 内容奖励 and 常客 too
-    # (Leo 12-03 「里面的 公会酒馆 常客 已经可以都拿掉了」): 常客圣石 is no
-    # longer an item, and 公会、小屋、酒馆 is its own small card 公会签到,
-    # on by default, outside 每日结算 (「把工会签到拆出来一个小卡 预设打开」).
+    # 先做每日结算，后续分解可处理免费抽取和战斗获得的新装备。
+    # 领取任务奖励留在日常后段，补领本轮新完成的任务。公会签到单独控制。
+    DailyBatchChild(QUICK_HUNT_KEY, QuickHuntTask),
     DailyBatchChild(GUILD_CHILD_KEY, DailyTask),
     DailyBatchChild("自动PVP", PVPTask),
     DailyBatchChild("活动每日战斗", EventBattleTask),
@@ -256,7 +268,7 @@ MAP_CHILD_KEY = "每周跑图"
 # (Leo 「要看到完成才点开 不然都不用管」); nothing is waited for.
 PVP_FINISH_BEFORE_KEYS = ("领取任务奖励", "领取人气投票")
 # The 每日结算 card's items (src.ui.shell.data.SETTLE_PARTS): one switch.
-SETTLE_CHILD_KEYS = (GACHA_CHILD_KEY, "领取任务奖励")
+SETTLE_CHILD_KEYS = (QUICK_HUNT_KEY, "领取任务奖励")
 VOTE_CHILD_KEY = "领取人气投票"
 MAP_FIRST_KEY = "每周跑图最先跑"
 
@@ -358,7 +370,7 @@ class ChildBatchTask(BaseTask):
                     "游戏没开会自己打开并登录。"
                 ),
                 **{
-                    key: f"是否在{self.batch_label}中执行{key}。"
+                    key: f"是否在{self.batch_label}中执行{task_label(key)}。"
                     for key in child_keys
                 },
             }
@@ -512,8 +524,12 @@ class ChildBatchTask(BaseTask):
         return login_task.finish_in_game()
 
     def run(self, run_mode: str | None = None):
+        config = getattr(self, "config", None)
+        reason = config_issue(config)
+        if isinstance(config, _DailyConfig) and config.clone_reload_failed:
+            reason = "分身读取日常配置失败，请检查配置后重试"
         self.player_stepped_in = False  # left by a run stopped while paused
-        if self._auto_login_pending() and not self._settle_login_in_game():
+        if not reason and self._auto_login_pending() and not self._settle_login_in_game():
             # 门控期间不消费注入的 run_mode，放行后的正式运行再取。
             self._start_after_login = True
             self.info_set("状态", "等待自动登录完成，完成后自动开始。")
@@ -546,7 +562,7 @@ class ChildBatchTask(BaseTask):
         # The 问题摘要 record of the whole batch; its children's problems go in it.
         # ok-script's display request is given back however the run ends.
         with (
-            game_size.fixed_for_run(self),
+            nullcontext() if reason else game_size.fixed_for_run(self),
             problem_report.run_scope(self),
             keep_awake.released_after(True),
         ):
@@ -562,9 +578,19 @@ class ChildBatchTask(BaseTask):
                 run_report.mark("scheduled", True)
             self._report_ended = run_report.ENDED_ERROR
             try:
+                if reason:
+                    self._why = reason
+                    self.info_set("状态", reason)
+                    self.log_warning(reason)
+                    return False
                 if self._setup_stops():
                     return False
                 return self._run_children(run_mode)
+            except NetworkDelay as exc:
+                self._report_ended = run_report.ENDED_ABORTED
+                self._why = str(exc)
+                self.info_set("状态", self._why)
+                return False
             except (TaskDisabledException, FinishedException):
                 self._report_ended = run_report.ENDED_STOPPED
                 self._record_stopped_progress()
@@ -664,7 +690,8 @@ class ChildBatchTask(BaseTask):
             if not self._ticked(child.config_key):
                 continue
             task = self._child_task(child.task_class)
-            rows.append((child.config_key, str(getattr(task, "name", None) or child.config_key)))
+            name = str(getattr(task, "name", None) or child.config_key)
+            rows.append((child.config_key, task_label(name)))
         run_report.begin(
             self.batch_label,
             "仅执行今日未完成" if run_mode == RUN_MODE_INCOMPLETE else "全部已启用子任务",
@@ -698,25 +725,17 @@ class ChildBatchTask(BaseTask):
         from src.tasks import scheduler as task_scheduler
         from src.tasks.run_history import default_store
 
-        history = (
-            default_store() if only_incomplete else None
-        )
+        history = default_store() if only_incomplete else None
         # A 周常 done this week has had its tick taken away (and one from last
         # week gets it back); the ticks then decide, so a 周常 the player
         # ticks again runs again (Leo 2026-10-09).
         self._sync_weekly_ticks(default_store())
         schedule_store = task_scheduler.default_store()
 
-        completed: list[str] = []
-        # Read by _restart_after_crash: what the run after the restart skips.
-        self._completed_keys = completed
+        progress = _BatchProgress(self.info_set)
+        # Crash recovery needs the live list, including every successful child so far.
+        self._completed_keys = progress.completed
         done_before_crash = set(getattr(self, "_done_before_crash", None) or ())
-        # 运行前就已完成而跳过的子任务：关机判定不能依赖运行结束后的
-        # is_completed_today 重算，否则运行跨过 08:00（UTC+8）日界后
-        # 这些记录不再算「今日」，会漏关机。
-        pre_completed: list[str] = []
-        failed: list[str] = []
-        skipped: list[str] = []
         stop_remaining = False
         # Each child's own finish time: run_history stamps children with it,
         # not with the batch's end (a child done at 07:58 is yesterday's).
@@ -726,20 +745,12 @@ class ChildBatchTask(BaseTask):
         # counts them done this week, as the unticked box already does
         # (Leo 2026-12-07: 偷窃 「跑图期间已完成本周全部偷窃」 left its card 本周未完成).
         self._week_done_already: dict[str, str] = {}
-        self._gacha_finished: set[str] = set()  # GACHA_CHILD_KEY once it finished
+        quick_hunt_finished = False
         self._title_screen_hit = False
         self._game_crashed = False
         # 闪退 is only told when the game ran at the start: a game that was not
         # open (or a PC where this cannot be told) never counts as one.
         self._game_seen = game_process.game_running() is True
-
-        def publish_outcome() -> None:
-            # Live per-child progress feeds the run panel's segments and
-            # cells during the run; the same keys are written once more with
-            # the final values after the loop.
-            self.info_set("完成", "、".join(completed) or "-")
-            self.info_set("失败", "、".join(failed) or "-")
-            self.info_set("跳过", "、".join(skipped) or "-")
 
         self.info_set("状态", f"{self.batch_label}启动。")
         self.info_set(
@@ -748,10 +759,10 @@ class ChildBatchTask(BaseTask):
         )
 
         for child in self.child_tasks:
+            label = task_label(child.config_key)
             self._raise_if_stopped()
             if not self._ticked(child.config_key) or stop_remaining:
-                skipped.append(child.config_key)
-                publish_outcome()
+                progress.skip(child.config_key)
                 if stop_remaining:
                     run_report.row_ended(child.config_key, run_report.SKIP, self._stopped_note())
                 if (
@@ -768,30 +779,25 @@ class ChildBatchTask(BaseTask):
 
             task = self._child_task(child.task_class)
             if task is None:
-                failed.append(child.config_key)
-                publish_outcome()
+                progress.fail(child.config_key)
                 run_report.row_ended(child.config_key, run_report.FAIL, "找不到这个任务")
                 stop_remaining = True
-                self.log_error(f"{self.batch_label}：未找到子任务 {child.config_key}。")
+                self.log_error(f"{self.batch_label}：未找到子任务 {label}。")
                 continue
 
             if child.config_key in done_before_crash:
                 # Done before the game closed (or went to the title screen):
                 # the run after the login goes on from where it was, in the
                 # mode the player picked.
-                skipped.append(child.config_key)
-                pre_completed.append(child.config_key)
-                publish_outcome()
+                progress.skip(child.config_key, already_done=True)
                 run_report.row_ended(child.config_key, run_report.SKIP, CRASH_DONE_NOTE)
-                self.log_info(f"{self.batch_label}：{child.config_key} 中断前已做完，跳过。")
+                self.log_info(f"{self.batch_label}：{label} 中断前已做完，跳过。")
                 continue
 
             if history is not None and self._completed_this_period(history, str(task.name)):
-                skipped.append(child.config_key)
-                pre_completed.append(child.config_key)
-                publish_outcome()
+                progress.skip(child.config_key, already_done=True)
                 run_report.row_ended(child.config_key, run_report.SKIP, self.period_done_note)
-                self.log_info(f"{self.batch_label}：{child.config_key} 本期已完成，跳过。")
+                self.log_info(f"{self.batch_label}：{label} 本期已完成，跳过。")
                 continue
 
             waiting = only_incomplete and not schedule_store.is_due(str(task.name))
@@ -806,20 +812,19 @@ class ChildBatchTask(BaseTask):
                 # 雪见璃, 2026-10-10: 「一键日常还设置了5分钟的cd」).
                 waiting = False
                 self.log_info(
-                    f"{self.batch_label}：{child.config_key} 上次失败，"
+                    f"{self.batch_label}：{label} 上次失败，"
                     "这次是你按的开始，现在就再跑一次。"
                 )
             if waiting:
                 remaining = schedule_store.backoff_remaining_minutes(str(task.name))
-                skipped.append(child.config_key)
-                publish_outcome()
+                progress.skip(child.config_key)
                 run_report.row_ended(
                     child.config_key,
                     run_report.SKIP,
                     f"上次失败，约 {remaining:.0f} 分钟后再试",
                 )
                 self.log_info(
-                    f"{self.batch_label}：{child.config_key} 调度未到期"
+                    f"{self.batch_label}：{label} 调度未到期"
                     f"（约 {remaining:.0f} 分钟后可执行），跳过。"
                 )
                 continue
@@ -828,15 +833,14 @@ class ChildBatchTask(BaseTask):
                 # Closed after the last child ended: nothing to run it on.
                 stop_remaining = True
                 self._restart_after_crash()
-                skipped.append(child.config_key)
-                publish_outcome()
+                progress.skip(child.config_key)
                 run_report.row_ended(child.config_key, run_report.SKIP, self._stopped_note())
                 continue
 
             if child.config_key in PVP_FINISH_BEFORE_KEYS:
-                self._finish_background_pvp(f"{child.config_key}之前")
-            self.info_set("当前子任务", child.config_key)
-            self.log_info(f"{self.batch_label}：开始 {child.config_key}。")
+                self._finish_background_pvp(f"{label}之前")
+            self.info_set("当前子任务", label)
+            self.log_info(f"{self.batch_label}：开始 {label}。")
             self._child_started[child.config_key] = time.time()
             run_report.row_started(child.config_key)
             original_config = task.config
@@ -852,70 +856,32 @@ class ChildBatchTask(BaseTask):
                 own = (getattr(self, "_slot_settings", None) or {}).get(child.config_key) or {}
                 overlay = {**own, ONLY_INCOMPLETE_KEY: only_incomplete}
                 if child.task_class is JunkGearTask:
-                    # 一键进行 (抽抽乐) finished earlier in this run (not
-                    # right before: the battles' gear comes in between, all
-                    # of it marked 「!」 as new too).
-                    overlay[AFTER_GACHA_KEY] = GACHA_CHILD_KEY in self._gacha_finished
+                    overlay[AFTER_SETTLE_KEY] = quick_hunt_finished
                 if child.task_class is MapCollectionTask:
                     overlay[with_map_run.DEFER_CATCH_UP_KEY] = self._steal_child_handles_catch_up()
                 if child.task_class is StealTask:
                     overlay[with_map_run.MAP_RUN_STEALS_KEY] = self._map_run_steals()
-                if child.config_key == GUILD_CHILD_KEY:
-                    # The card is 公会签到 only, nothing on 每日结算 (Leo
-                    # 2026-12-03 「不要跑在每日结算里面 因为他们是不同东西」).
-                    overlay["执行公会签到"] = True
-                    overlay.update({key: False for key in GUILD_SETTLE_STEPS})
                 task.config = ChainMap(overlay, original_config or {})
                 task._item_limit_seconds = item_limit_seconds(child.config_key)
                 task.info_clear()
                 task.done_already_note = ""
                 with suppress_task_completion_notifications(task):
                     child_ok = bool(task.run())
-                    if child_ok and child.config_key == GACHA_CHILD_KEY:
-                        self._gacha_finished.add(GACHA_CHILD_KEY)
+                    if child_ok and child.config_key == QUICK_HUNT_KEY:
+                        quick_hunt_finished = True
                     self._raise_if_stopped()
                     self._child_finished[child.config_key] = time.time()
-                    already = child_ok and getattr(task, "done_already_note", "")
-                    if already:
-                        # Done before this run (seen on screen): 跳过, and
-                        # counted as done today like a skip from history.
-                        skipped.append(child.config_key)
-                        pre_completed.append(child.config_key)
-                        if child.weekly:
-                            self._week_done_already[child.config_key] = str(already)
-                        publish_outcome()
-                        run_report.row_ended(child.config_key, run_report.SKIP, already)
-                        self.log_info(f"{self.batch_label}：{child.config_key} {already}，跳过。")
-                    elif child_ok:
-                        completed.append(child.config_key)
-                        publish_outcome()
-                        run_report.row_ended(child.config_key, run_report.DONE)
-                        self.log_info(f"{self.batch_label}：{child.config_key} 完成。")
                     if child_ok:
-                        # Counted for the game day (and week) it started in.
-                        started = self._child_started[child.config_key]
-                        self._delay_child_schedule(
-                            schedule_store, str(task.name), True, now=started
-                        )
-                        if child.weekly and self.untick_weekly_done:
-                            weekly_ticks.mark_done(
-                                self.config,
-                                child.config_key,
-                                self._child_finished[child.config_key],
-                                started=started,
-                            )
+                        self._record_child_success(task, child, progress, schedule_store)
                     else:
-                        failed.append(child.config_key)
-                        publish_outcome()
-                        crashed = self._game_closed()
-                        run_report.row_ended(
-                            child.config_key,
-                            run_report.FAIL,
-                            CRASH_NOTE if crashed else failure_note(task),
+                        stop_remaining = self._record_child_failure(
+                            task, child, progress, schedule_store
                         )
-                        stop_remaining = self._after_child_failed(
-                            task, child, schedule_store, crashed
-                        )
+            except NetworkDelay as exc:
+                self._child_finished[child.config_key] = time.time()
+                progress.fail(child.config_key)
+                run_report.row_ended(child.config_key, run_report.FAIL, str(exc))
+                raise
             except (TaskDisabledException, FinishedException):
                 # Stop pressed (or the app finishing): never treat it as a
                 # child failure, or 失败后继续 would recover and carry on.
@@ -924,14 +890,9 @@ class ChildBatchTask(BaseTask):
                 reraise_if_stopping()
                 self._raise_if_stopped()
                 self._child_finished[child.config_key] = time.time()
-                failed.append(child.config_key)
-                publish_outcome()
-                crashed = self._game_closed()
-                run_report.row_ended(
-                    child.config_key, run_report.FAIL, CRASH_NOTE if crashed else "程序出错"
+                stop_remaining = self._record_child_failure(
+                    task, child, progress, schedule_store, error=exc
                 )
-                self.log_error(f"{self.batch_label}：{child.config_key} 异常。", exc)
-                stop_remaining = self._after_child_failed(task, child, schedule_store, crashed)
             finally:
                 task.config = original_config
                 task._item_limit_seconds = 0  # the same task run on its own has no limit
@@ -941,7 +902,61 @@ class ChildBatchTask(BaseTask):
         if not self._game_crashed and not self._game_closed():
             # Opens a finished 重复战斗's result; one still running is left.
             self._finish_background_pvp(f"{self.batch_label}结束前")
-        publish_outcome()
+        progress.publish()
+        return self._finish_batch(progress, stop_remaining)
+
+    def _record_child_success(
+        self, task, child: DailyBatchChild, progress: _BatchProgress, schedule_store
+    ) -> None:
+        key = child.config_key
+        label = task_label(key)
+        already = getattr(task, "done_already_note", "")
+        if already:
+            # A screen-confirmed prior completion counts for shutdown and weekly history.
+            if child.weekly:
+                self._week_done_already[key] = str(already)
+            progress.skip(key, already_done=True)
+            run_report.row_ended(key, run_report.SKIP, already)
+            self.log_info(f"{self.batch_label}：{label} {already}，跳过。")
+        else:
+            progress.completed.append(key)
+            progress.publish()
+            run_report.row_ended(key, run_report.DONE)
+            self.log_info(f"{self.batch_label}：{label} 完成。")
+
+        # Counted for the game day (and week) it started in.
+        started = self._child_started[key]
+        self._delay_child_schedule(schedule_store, str(task.name), True, now=started)
+        if child.weekly and self.untick_weekly_done:
+            weekly_ticks.mark_done(self.config, key, self._child_finished[key], started=started)
+
+    def _record_child_failure(
+        self,
+        task,
+        child: DailyBatchChild,
+        progress: _BatchProgress,
+        schedule_store,
+        *,
+        error: Exception | None = None,
+    ) -> bool:
+        progress.fail(child.config_key)
+        crashed = self._game_closed()
+        if crashed:
+            note = CRASH_NOTE
+        elif error is not None:
+            note = "程序出错"
+        else:
+            note = failure_note(task)
+        run_report.row_ended(child.config_key, run_report.FAIL, note)
+        if error is not None:
+            self.log_error(f"{self.batch_label}：{task_label(child.config_key)} 异常。", error)
+        return self._after_child_failed(task, child, schedule_store, crashed)
+
+    def _finish_batch(self, progress: _BatchProgress, stop_remaining: bool) -> bool:
+        completed = progress.completed
+        pre_completed = progress.pre_completed
+        failed = progress.failed
+        skipped = progress.skipped
         if self._game_crashed:
             # The status says whether the game is being opened again.
             self._report_ended = run_report.ENDED_ABORTED
@@ -1171,12 +1186,13 @@ class ChildBatchTask(BaseTask):
 
     def _continue_after_failure(self, task, child: DailyBatchChild) -> bool:
         """Return True when the batch may go on after ``child`` failed."""
+        label = task_label(child.config_key)
         if not bool(self.config.get("失败后继续", True)):
-            self.log_warning(f"{self.batch_label}：{child.config_key} 失败，停止后续子任务。")
+            self.log_warning(f"{self.batch_label}：{label} 失败，停止后续子任务。")
             return False
         if self._recover_home(task):
             self.log_warning(
-                f"{self.batch_label}：{child.config_key} 失败，已回到主页，继续后续子任务。"
+                f"{self.batch_label}：{label} 失败，已回到主页，继续后续子任务。"
             )
             return True
         if getattr(task, "_recovery_saw_title", False) and self._auto_login_pending():
@@ -1195,7 +1211,7 @@ class ChildBatchTask(BaseTask):
             )
             return False
         self.log_warning(
-            f"{self.batch_label}：{child.config_key} 失败且无法确认回到主页，停止后续子任务。"
+            f"{self.batch_label}：{label} 失败且无法确认回到主页，停止后续子任务。"
         )
         return False
 
@@ -1244,7 +1260,8 @@ class ChildBatchTask(BaseTask):
                 continue
             if not history.is_completed_today(name):
                 self.log_info(
-                    f"{self.batch_label}：{child.config_key} 今日未完成，不执行{action}。"
+                    f"{self.batch_label}：{task_label(child.config_key)} 今日未完成，"
+                    f"不执行{action}。"
                 )
                 return False
         return True
@@ -1261,10 +1278,10 @@ class ChildBatchTask(BaseTask):
         """定时启动's own 做完关闭游戏 / 做完关机, for the run it started."""
         if not getattr(self, "_scheduled_run", False):
             return False
-        return bool(getattr(scheduled_start.load(), name, False))
+        return getattr(scheduled_start.load(), name, False) is True
 
     def _close_game_wanted(self) -> bool:
-        return bool(self.config.get(CLOSE_GAME_KEY, False)) or self._scheduled_option(
+        return self.config.get(CLOSE_GAME_KEY) is True or self._scheduled_option(
             "close_game"
         )
 
@@ -1341,7 +1358,7 @@ class ChildBatchTask(BaseTask):
         全部成功才关 only a clean run with every ticked item done; with
         跑失败也关 also after failures, but never before a re-login that runs
         on, nor after the player's own Stop (that path never gets here)."""
-        if not getattr(self, "config", None) or not self.config.get(CLOSE_CLONE_KEY, False):
+        if not getattr(self, "config", None) or self.config.get(CLOSE_CLONE_KEY) is not True:
             return
         from src.utils import clone_desktop
 
@@ -1392,7 +1409,7 @@ class ChildBatchTask(BaseTask):
             )
 
     def _shutdown_wanted(self) -> bool:
-        return bool(self.config.get("完成日常后自动关机", False)) or self._scheduled_option(
+        return self.config.get("完成日常后自动关机") is True or self._scheduled_option(
             "shutdown"
         )
 
@@ -1496,33 +1513,32 @@ class DailyBatchTask(ChildBatchTask):
         self.__dict__["child_tasks"] = tuple(value)
 
     def load_config(self):
-        # The 周常 switches used to live on 一键完成周常: keep what the player set.
-        own = _read_json(_config_file(self.__class__.__name__))
-        weekly = _read_json(_config_file(WeeklyBatchTask.__name__))
-        super().load_config()
-        for child in self.child_tasks:
-            key = child.config_key
-            if child.weekly and key not in own and isinstance(weekly.get(key), bool):
-                self.config[key] = weekly[key]
+        self.config = _DailyConfig(type(self).__name__, self.default_config, self.validate)
 
 
-def _config_file(name: str):
-    from pathlib import Path
+class _DailyConfig(TaskConfig):
+    clone_reload_failed = False
 
-    from ok.util.config import Config
-    from ok.util.file import get_relative_path
-
-    return Path(get_relative_path(Config.config_folder, f"{name}.json"))
-
-
-def _read_json(path) -> dict:
-    import json
-
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, TypeError, ValueError):
-        return {}
-    return value if isinstance(value, dict) else {}
+    def prepare(self, saved, defaults):
+        keys = [child.config_key for child in WEEKLY_BATCH_CHILDREN if child.config_key in defaults]
+        missing = [key for key in keys if key not in saved]
+        if missing:
+            try:
+                path = Path(self.config_file).with_name("WeeklyBatchTask.json")
+                weekly = read_settings(path) or {}
+            except (OSError, ValueError):
+                # Retry after repair without persisting defaults over missing decisions.
+                self.read_only_reason = "旧周常配置无法读取，请修复后重试"
+                saved.update(dict.fromkeys(missing, False))
+                saved["打开工具时自动开始"] = False
+            else:
+                for key in missing:
+                    if key in weekly:
+                        saved[key] = weekly[key]
+        for key in keys:
+            if key in saved:
+                saved[key] = saved[key] is True
+        return defaults
 
 
 WEEKLY_BATCH_CHILDREN = tuple(child for child in DAILY_BATCH_CHILDREN if child.weekly)

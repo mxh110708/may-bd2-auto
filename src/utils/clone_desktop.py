@@ -658,6 +658,7 @@ def update_viewer() -> None:
         "/r:Microsoft.CSharp.dll",
         "/r:System.Core.dll",
         "/r:System.Management.dll",
+        "/r:System.Web.Extensions.dll",
         str(VIEWER_SOURCE),
     ]
     try:
@@ -964,6 +965,10 @@ def reload_config(config) -> bool:
     he switched 舞台移动方式 to the keyboard).  Missing or broken files are
     left alone.
     """
+    # Opt-in configs must not trust old authorization if reading or validation fails.
+    track_reload = hasattr(config, "clone_reload_failed")
+    if track_reload:
+        config.clone_reload_failed = True
     path = getattr(config, "config_file", None)
     if not path:
         return False
@@ -974,6 +979,8 @@ def reload_config(config) -> bool:
     if not isinstance(current, dict):
         return False
     config.verify_config(current, config.default)
+    if track_reload:
+        config.clone_reload_failed = False
     return True
 
 

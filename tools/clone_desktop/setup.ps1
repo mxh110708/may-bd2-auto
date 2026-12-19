@@ -300,6 +300,7 @@ function Install {
         '/r:Microsoft.CSharp.dll',
         '/r:System.Core.dll',
         '/r:System.Management.dll',
+        '/r:System.Web.Extensions.dll',
         $source
     )
     $output = Invoke-Native { & $csc @cscArgs }

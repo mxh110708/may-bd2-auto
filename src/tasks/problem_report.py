@@ -36,6 +36,7 @@ from ok.util.file import get_relative_path
 from src.compat.safe_json import write_text_atomic
 from src.utils import image_io, unified_log
 from src.utils.game_day import GAME_TZ
+from src.utils.network_delay import NetworkDelay
 from src.utils.plain_text import DIAGNOSTIC_PREFIX, plain
 from src.utils.stop_exc import reraise_if_stopping
 
@@ -259,14 +260,18 @@ def fold(lines: list[tuple[float, int, str]]) -> list[dict]:
     return folded
 
 
-def recent_lines(since: float | None, thread: int | None = None) -> list[tuple[float, int, str]]:
+def recent_lines(
+    since: float | None, thread: int | None = None, *, after_seq: int = 0
+) -> list[tuple[float, int, str]]:
     """Log lines (time, level, text) since ``since`` from one thread, oldest first."""
     if _ring is None:
         return []
     found = []
     for entry in list(_ring.lines):
         if len(entry) == 5:
-            _seq, at, level, ident, message = entry
+            seq, at, level, ident, message = entry
+            if seq <= after_seq:
+                continue
         else:
             at, level, ident, message = entry
         if since is not None and at < since:
@@ -472,7 +477,7 @@ def environment(executor) -> dict:
     except Exception:
         reraise_if_stopping()
     try:
-        from src.ui.shell.settings import LANGUAGE_LABELS, language_mode
+        from src.utils.ui_language import LANGUAGE_LABELS, language_mode
 
         mode = language_mode()
         if mode and mode != "auto":
@@ -1137,7 +1142,9 @@ class run_scope:
             log_control(self.task, "运行结束")
             _drop()
             return False
-        if kind is not None and issubclass(kind, TaskDisabledException):
+        if isinstance(error, NetworkDelay):
+            end(self.task, ABORTED, str(error))
+        elif kind is not None and issubclass(kind, TaskDisabledException):
             end(self.task, STOPPED)
         elif kind is not None:
             end(self.task, ERROR, str(error or ""))
@@ -1164,6 +1171,7 @@ def begin(task) -> None:
         _before.clear()
         _current = {
             "run_id": unified_log.new_run_id(),
+            "start_seq": _ring._seq if _ring is not None else 0,
             "label": str(getattr(task, "name", "") or ""),
             "started": time.time(),
             "thread": threading.get_ident(),
@@ -1199,12 +1207,11 @@ def _drop() -> None:
 def note_problem(task, how: str, note: str = "") -> None:
     """A task inside the run failed, threw or was stopped: keep that moment.
 
-    Only the first problem of a run is kept (a later one is often the
-    recovery after it).
+    Keep the first problem unless a network timeout terminates the entire run.
     """
     with _lock:
         current = _current
-        if current is None or current.get("problem") is not None:
+        if current is None or (current.get("problem") is not None and how != "network"):
             return
         try:
             current["problem"] = _capture(task, how, note, current)
@@ -1285,7 +1292,9 @@ def _steps(current: dict, until: float) -> list[dict]:
 
 def _logs(current: dict, until: float, count: int = LOG_LINES) -> list[dict]:
     lines = [
-        line for line in recent_lines(current.get("started"), current.get("thread"))
+        line for line in recent_lines(
+            current.get("started"), current.get("thread"), after_seq=current.get("start_seq", 0)
+        )
         if line[0] <= until + 0.5
     ]
     folded = fold(lines)[-count:]

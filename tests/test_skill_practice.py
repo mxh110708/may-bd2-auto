@@ -118,6 +118,13 @@ class SkillPracticeModelAndDetectorTests(unittest.TestCase):
         config[models.PRACTICE_MODE_KEY] = "custom_count"
         self.assertEqual(models.practice_mode(config), "custom_count")
 
+    def test_each_skill_has_one_key_in_both_modes(self):
+        config = {spec.enable_key: True for spec in models.PRACTICE_SKILLS}
+        config.update({spec.config_key: 1 for spec in models.PRACTICE_SKILLS})
+        selected = models.build_selected_skills(config)
+        self.assertEqual(list(models.build_plan(config)), selected)
+        self.assertEqual(list(models.PRACTICE_SKILLS_BY_KEY), selected)
+
     def test_build_plan_and_clamping(self):
         plan = models.build_plan(
             {
@@ -127,7 +134,7 @@ class SkillPracticeModelAndDetectorTests(unittest.TestCase):
                 "练习_砍价次数": "25",
             }
         )
-        self.assertEqual(plan, {"search": 10, "hide": models.MAX_SKILL_ROUNDS, "bargain": 25})
+        self.assertEqual(plan, {"search": 10, "stealth": models.MAX_SKILL_ROUNDS, "bargain": 25})
         self.assertEqual(models.clamp_interval(0.1), 0.5)
         self.assertEqual(models.clamp_interval(5.0), 2.0)
         self.assertEqual(models.clamp_interval("invalid"), models.SKILL_INTERVAL_DEFAULT)
@@ -199,6 +206,56 @@ class FieldSkillTemplateTests(unittest.TestCase):
         left, top = round(x * sx) - width // 2, round(y * sy) - height // 2
         frame[top:top + height, left:left + width][mask] = image[mask]
 
+    def test_both_modes_locate_sprint_and_stealth_from_saved_chinese_settings(self):
+        config = {"练习飞奔": True, "练习隐身": True, "练习_飞奔次数": 2, "练习_隐身次数": 1}
+        original = config.copy()
+        first, second, third = tuple(ACTION_SLOT_CENTERS_REFERENCE)[:3]
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        self._place_template(frame, first, other_skills.TEMPLATE_DIR / "dash.png")
+        self._place_template(frame, second, other_skills.TEMPLATE_DIR / "hide.png")
+        moved = np.zeros_like(frame)
+        self._place_template(moved, third, other_skills.TEMPLATE_DIR / "dash.png")
+
+        for mode in (models.MAX_LEVEL_MODE, models.CUSTOM_COUNT_MODE):
+            with self.subTest(mode=mode):
+                task, nav = _FakeTask(frame), _FakeNavigator()
+                runner = SkillPracticeRunner(
+                    task, Vision(None), nav, models.build_plan(config), mode=mode,
+                    selected_skills=models.build_selected_skills(config),
+                )
+                casts = []
+
+                def cast(item):
+                    casts.append(item.slot)
+                    if mode == models.MAX_LEVEL_MODE:
+                        return "max_rank", "传说"
+                    if len(casts) == 2:
+                        task.frame = moved
+                    return "cast", "已确认"
+
+                with (
+                    mock.patch(
+                        "src.tasks.skill_practice.runner.selected_skill_group", return_value=1
+                    ),
+                    mock.patch.object(runner, "_cast_field_skill", side_effect=cast),
+                ):
+                    ok, summary = runner.run()
+                self.assertTrue(ok, summary)
+                self.assertEqual(runner.progress.skipped, {})
+                self.assertEqual(casts[:2], sorted((first, second)))
+                if mode == models.MAX_LEVEL_MODE:
+                    self.assertEqual(casts[2:], [])
+                    self.assertEqual(nav.cards, ["Q_sp1"])
+                    self.assertEqual(
+                        summary, "飞奔 已施放 0 次（已满级）、隐身 已施放 0 次（已满级）"
+                    )
+                else:
+                    self.assertEqual(casts[2:], [third])
+                    self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
+                    self.assertEqual(summary, "飞奔 2/2、隐身 1/1")
+                self.assertEqual(task.info["技能进度"], summary)
+                self.assertEqual(config, original)
+
     def test_real_vision_detects_all_five_field_skills_with_real_templates(self):
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
         vision = Vision(None)
@@ -225,7 +282,7 @@ class FieldSkillTemplateTests(unittest.TestCase):
             detector.detect_field_skill_slots(frame, {"search"})["search"].slot, "search"
         )
         self.assertEqual(
-            detector.detect_field_skill_slots(frame, {"dash"}, vision=vision)["dash"].slot,
+            detector.detect_field_skill_slots(frame, {"sprint"}, vision=vision)["sprint"].slot,
             expected["sprint"],
         )
 
@@ -331,13 +388,13 @@ class SkillPracticeRunnerTests(unittest.TestCase):
             task,
             vision=None,
             navigator=nav,
-            plan={"search": 2, "dash": 1, "bargain": 2},
+            plan={"search": 2, "sprint": 1, "bargain": 2},
             interval=0.8,
         )
 
         hits = {
             "search": detector.FieldSlotHit("search", "search", (0.82, 0.92), 0.95, 1.0),
-            "dash": detector.FieldSlotHit("dash", "absorb", (0.80, 0.81), 0.94, 1.0),
+            "sprint": detector.FieldSlotHit("sprint", "absorb", (0.80, 0.81), 0.94, 1.0),
         }
         next_chapter_hits = {
             "search": detector.FieldSlotHit("search", "search", (0.83, 0.90), 0.96, 1.0)
@@ -365,7 +422,7 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         self.assertEqual(nav.cards, ["Q_sp1", "Q_sp2"])
         self.assertEqual(task.clicks[-1], (0.83, 0.90))
         self.assertEqual(runner.progress.chapter_switches, 1)
-        self.assertEqual(runner.progress.done, {"search": 2, "dash": 1, "bargain": 2})
+        self.assertEqual(runner.progress.done, {"search": 2, "sprint": 1, "bargain": 2})
         self.assertEqual(nav.bargains, ["enter", "menu"])
         self.assertIn("探查 2/2", summary)
         self.assertIn("飞奔 1/1", summary)
@@ -375,9 +432,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         task = _FakeTask()
         nav = _FakeNavigator()
         runner = SkillPracticeRunner(
-            task, vision=None, navigator=nav, plan={"dash": 5, "bargain": 3}, interval=0.8
+            task, vision=None, navigator=nav, plan={"sprint": 5, "bargain": 3}, interval=0.8
         )
-        hits = {"dash": detector.FieldSlotHit("dash", "absorb", (0.80, 0.81), 0.94, 1.0)}
+        hits = {"sprint": detector.FieldSlotHit("sprint", "absorb", (0.80, 0.81), 0.94, 1.0)}
         with (
             mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1),
             mock.patch(
@@ -399,9 +456,9 @@ class SkillPracticeRunnerTests(unittest.TestCase):
         task = _FakeTask()
         nav = _FakeNavigator()
         runner = SkillPracticeRunner(
-            task, vision=None, navigator=nav, plan={"hide": 3}, interval=0.8
+            task, vision=None, navigator=nav, plan={"stealth": 3}, interval=0.8
         )
-        hits = {"hide": detector.FieldSlotHit("hide", "absorb", (0.80, 0.81), 0.94, 1.0)}
+        hits = {"stealth": detector.FieldSlotHit("stealth", "absorb", (0.80, 0.81), 0.94, 1.0)}
         with (
             mock.patch("src.tasks.skill_practice.runner.selected_skill_group", return_value=1),
             mock.patch(
@@ -681,7 +738,7 @@ class SkillPracticeTaskStartupTests(unittest.TestCase):
         window = SimpleNamespace(is_foreground=mock.Mock(side_effect=[False, False, True]))
         task = _FakeTask()
         task.executor = SimpleNamespace(device_manager=SimpleNamespace(hwnd_window=window))
-        with mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=True) as front:
+        with mock.patch("src.tasks.game_window.bring_game_to_front", return_value=True) as front:
             self.assertTrue(SkillPracticeTask.ensure_practice_window(task))
         front.assert_called_once_with()
         self.assertEqual(task.sleeps, [0.05])
@@ -693,7 +750,7 @@ class SkillPracticeTaskStartupTests(unittest.TestCase):
                 task = _FakeTask()
                 task.executor = SimpleNamespace(device_manager=SimpleNamespace(hwnd_window=window))
                 with (
-                    mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=False),
+                    mock.patch("src.tasks.game_window.bring_game_to_front", return_value=False),
                     mock.patch(
                         "src.tasks.SkillPracticeTask.time.monotonic",
                         side_effect=[0.0, 0.01, 0.06, 0.25],
@@ -712,7 +769,7 @@ class SkillPracticeTaskStartupTests(unittest.TestCase):
         task = SkillPracticeTask(executor, SimpleNamespace(debug=False))
         self.assertFalse(task.visible)
         with (
-            mock.patch("src.ui.shell.actions.bring_game_to_front", return_value=True) as front,
+            mock.patch("src.tasks.game_window.bring_game_to_front", return_value=True) as front,
             mock.patch.object(BaseBD2Task, "_go_home_before_run") as home,
         ):
             order = mock.Mock()

@@ -17,7 +17,7 @@ from src.tasks.map_trade.trade_place import (
     trade_place,
 )
 from src.ui.shell import actions, clone_flow, data, motion, theme
-from src.ui.shell.config_form import ConfigForm
+from src.ui.shell.batch_options import BatchOptionsCard
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.trade_assets import (
     AssetBlock,
@@ -449,7 +449,6 @@ class TradePage(Page):
 
     def __init__(self):
         super().__init__("shellTrade", "跑商", "每日流程：采购 → 制作料理 → 出售")
-        self._hints: list[tuple[QWidget, IconLabel, str]] = []
         self.status = self.add_action(pill(""))
         self.place = self.add_action(PlaceSwitch())
         self.place.changed.connect(lambda value: self._set(TRADE_PLACE_KEY, value))
@@ -463,13 +462,11 @@ class TradePage(Page):
             t("纯后台执行：游戏在独立分身窗口中运行，最小化也不中断，不占用当前键鼠")
         )
         self.clone_button.setVisible(clone_flow.available())
+        self.more = BatchOptionsCard(BATCH_KEY)
         self.more_button = self.add_action(
-            Button("", "icon", "ellipsis", on_click=self._toggle_more)
+            Button("", "icon", "ellipsis", on_click=self.more.toggle)
         )
-        self.more = Card()
-        self.more.hide()
         self.body.addWidget(self.more)
-        self._more_built = False
 
         # Leo 2026-11-10: the three cards are equally tall; 做料理 and 卖
         # hold more than 买 and get more of the width.
@@ -491,30 +488,6 @@ class TradePage(Page):
 
     def task(self):
         return data.task_by_name(TASK_NAME)
-
-    def _hint_label(self, text: str, key: str) -> QWidget:
-        """A setting's name with an ⓘ that shows only once its hint is known."""
-        box = QWidget()
-        row = hbox(box, (0, 0, 0, 0), 4)
-        row.addWidget(Text(text, "sub"))
-        info = IconLabel("info", 13, "ink3")
-        info.hide()
-        row.addWidget(info)
-        self._hints.append((box, info, key))
-        self._fill_hints()
-        return box
-
-    def _fill_hints(self) -> None:
-        # The task can still be loading when the page is built: fill on refresh.
-        task = self.task()
-        if task is None:
-            return
-        descriptions = getattr(task, "config_description", None) or {}
-        for box, info, key in self._hints:
-            if box.toolTip():
-                continue
-            hint = str(descriptions.get(key) or "").strip()
-            info.setVisible(attach_hint(box, t(hint)) if hint else False)
 
     # ---------------------------------------------------------------- steps
 
@@ -1011,7 +984,15 @@ class TradePage(Page):
     @staticmethod
     def _ticked(config, day: int, entries, change: date | None) -> set[str]:
         """The items of ``day`` that will be sold, as the settings stand."""
-        from src.tasks.map_trade.sale_days import day_items, sale_day_key, ticks_after_change
+        from src.tasks.map_trade.sale_days import (
+            day_items,
+            sale_config_issue,
+            sale_day_key,
+            ticks_after_change,
+        )
+
+        if sale_config_issue(config):
+            return set()
 
         if change is not None and day >= change.day:
             return set(ticks_after_change(config, day))
@@ -1126,18 +1107,6 @@ class TradePage(Page):
         self.favorites_card.setVisible(show)
         self.favorites_row.set_open(show)
 
-    def _toggle_more(self) -> None:
-        if not self._more_built:
-            column = vbox(self.more, (20, 16, 20, 16), 12)
-            column.addWidget(Text("其他设置", "h3"))
-            batch = data.task_by_name(data.DAILY_BATCH)
-            if batch is not None and BATCH_KEY in batch.config:
-                column.addWidget(
-                    ConfigForm(batch, keys=[BATCH_KEY], labels={BATCH_KEY: "加入一键完成日常"})
-                )
-            self._more_built = True
-        self.more.setVisible(not self.more.isVisible())
-
     def _start(self) -> None:
         actions.start(self.task(), self.window())
         self.refresh()
@@ -1155,18 +1124,24 @@ class TradePage(Page):
     # ---------------------------------------------------------------- refresh
 
     def refresh(self) -> None:
-        self._fill_hints()
         task = self.task()
         if task is None:
             self.start_button.setEnabled(False)
             self.clone_button.setVisible(clone_flow.available())
             self.clone_button.setEnabled(False)
             return
+        from src.tasks.map_trade.sale_days import sale_config_issue
+
         config = task.config
+        issue = sale_config_issue(config)
+        for widget in (self.place, self.buy_card, self.cook_card, self.sell_card, self.day_panel):
+            widget.setEnabled(not issue)
         current = data.current_task()
         phases = data.trade_phases_done()
         running = current is task
-        if running:
+        if issue:
+            set_pill(self.status, "配置只读", "warn")
+        elif running:
             set_pill(self.status, "运行中", "run")
         elif data.done_today(TASK_NAME):
             set_pill(self.status, "今日已完成", "ok")
@@ -1174,9 +1149,12 @@ class TradePage(Page):
             set_pill(self.status, "今日已完成部分", "warn")
         else:
             set_pill(self.status, "今日尚未运行")
-        self.start_button.setEnabled(actions.can_start())
+        self.status.setToolTip(t(issue) if issue else "")
+        self.start_button.setEnabled(not issue and actions.can_start())
         self.clone_button.setVisible(clone_flow.available())
-        self.clone_button.setEnabled(actions.can_start() and not clone_flow.busy_in_clone())
+        self.clone_button.setEnabled(
+            not issue and actions.can_start() and not clone_flow.busy_in_clone()
+        )
         place = trade_place(config)
         self.place.set_value(place)
         self.favorites_row.set_picture(data.cartridge_picture(PLACE_PICTURES[place]))

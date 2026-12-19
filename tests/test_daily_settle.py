@@ -27,8 +27,7 @@ from src.tasks.daily_settle import (
     button_roi,
     row_title_y,
 )
-from src.tasks.RestaurantTask import RestaurantStoneTask
-from src.tasks.RewardClaimTasks import SETTLE_AGAIN_ROWS
+from src.tasks.RewardClaimTasks import SETTLE_AGAIN_ROWS, MissionRewardTask
 from src.utils.press_confirm import press_and_confirm
 
 
@@ -240,7 +239,7 @@ class FakePage:
     def frame(self):
         image = np.zeros((1080, 1920, 3), np.uint8)
         for text, x, y, w, h in self.rows:
-            if text in daily_settle.BUTTON_WORDS:
+            if text in daily_settle.BUTTON_WORDS or text == "抽抽乐":
                 shown_y = y - self.offset
                 if 0 <= shown_y < 1080:
                     image[shown_y : shown_y + h, x : x + w] = 218 if y in self.lit else 50
@@ -276,8 +275,8 @@ PAGE_ROWS = [
 
 def settle_task(page):
     clock = Clock()
-    task = object.__new__(RestaurantStoneTask)
-    task.name = "领取常客圣石"
+    task = object.__new__(MissionRewardTask)
+    task.name = "领取任务奖励"
     task.config = {}
     task.claim_log_name = "test"
     task.info = {}
@@ -311,11 +310,54 @@ class SettleRowTest(unittest.TestCase):
         return task, task._settle_rows(rows)
 
     def test_lit_rows_are_pressed_once_each(self):
-        page = FakePage(PAGE_ROWS, lit={635, 878})
+        page = FakePage(PAGE_ROWS, lit={635, 754, 878, 1352})
         task, results = self.run_rows(page, (RESTAURANT_SALES, FISH_TRAP))
         self.assertEqual({"餐馆营业额": ROW_CLAIMED, "渔笼": ROW_CLAIMED}, results)
         self.assertEqual([635, 878], page.presses)
         task._leave_to_home.assert_called_once()
+
+    def test_simplified_settlement_does_not_press_draws_or_locked_rows(self):
+        # Simplified client, scrolled view. The two free draws belong to 一键进行.
+        page = FakePage([
+            ("任务奖励", 260, 166, 130, 30),
+            ("领取", 1740, 207, 50, 30),
+            ("格鲁菲餐厅", 260, 287, 160, 30),
+            ("完成", 1740, 327, 50, 30),
+            ("免费抽抽乐－服装", 260, 407, 210, 30),
+            ("抽抽乐", 1730, 445, 80, 30),
+            ("免费抽抽乐－装备", 260, 527, 210, 30),
+            ("抽抽乐", 1730, 565, 80, 30),
+            ("玩法奖励", 260, 647, 130, 30),
+            ("完成", 1740, 687, 50, 30),
+            ("渔笼收获情况", 260, 767, 170, 30),
+            ("钓鱼玩法中，将船只升级至2级后方可解锁。", 260, 810, 490, 30),
+            ("助手工作情况", 260, 887, 170, 30),
+            ("为助手分配工作后解锁。", 260, 927, 300, 30),
+        ], lit={207, 445, 565}, height=880)
+        _, results = self.run_rows(page, (MISSION_REWARDS, *SETTLE_AGAIN_ROWS))
+        self.assertEqual([207], page.presses)
+        self.assertEqual(ROW_CLAIMED, results[MISSION_REWARDS.label])
+        self.assertEqual(ROW_DONE, results[REGULARS.label])
+        self.assertEqual(ROW_DONE, results[CONTENT_REWARDS.label])
+        self.assertEqual(ROW_DONE, results[FISH_TRAP.label])
+
+    def test_content_rewards_ignores_other_lit_rows(self):
+        page = FakePage(PAGE_ROWS, lit={635, 1352})
+        _, results = self.run_rows(page, (CONTENT_REWARDS,))
+        self.assertEqual({CONTENT_REWARDS.label: ROW_CLAIMED}, results)
+        self.assertEqual([1352], page.presses)
+
+    def test_empty_page_marks_both_collection_rows_missing(self):
+        page = FakePage([])
+        _, results = self.run_rows(page, (RESTAURANT_SALES, FISH_TRAP))
+        self.assertEqual({"餐馆营业额": ROW_MISSING, "渔笼": ROW_MISSING}, results)
+        self.assertEqual([], page.presses)
+
+    def test_unlit_regulars_does_not_interfere_with_collection(self):
+        page = FakePage(PAGE_ROWS, lit={635, 878})
+        _, results = self.run_rows(page, (RESTAURANT_SALES, FISH_TRAP))
+        self.assertEqual({"餐馆营业额": ROW_CLAIMED, "渔笼": ROW_CLAIMED}, results)
+        self.assertEqual([635, 878], page.presses)
 
     def test_grey_button_is_not_pressed(self):
         page = FakePage(PAGE_ROWS, lit={878})
@@ -471,7 +513,7 @@ class SettleRowTest(unittest.TestCase):
         self.assertLessEqual(len(page.scrolls), daily_settle.MAX_SCROLLS + 1)
 
     def test_grey_one_click_with_no_hunt_is_nothing_left(self):
-        task = object.__new__(RestaurantStoneTask)
+        task = object.__new__(MissionRewardTask)
         task.info = {}
         task._status_set = lambda *_a: None
         task.log_info = lambda *_a, **_k: None
@@ -486,7 +528,7 @@ class SettleRowTest(unittest.TestCase):
         task.press_and_confirm.assert_not_called()
 
     def _reward_task(self, frames, reward=lambda: (True, False, "REWARD 获得24种")):
-        task = object.__new__(RestaurantStoneTask)
+        task = object.__new__(MissionRewardTask)
         task.info = {}
         task._status_set = lambda *_a: None
         task.log_info = mock.Mock()
@@ -530,7 +572,7 @@ class SettleRowTest(unittest.TestCase):
 
     def test_reward_progress_and_paid_words_on_both_clients(self):
         # Leo 12-03 4K 繁中 REWARD (获得24种) and the 简中 解放版 words.
-        task = object.__new__(RestaurantStoneTask)
+        task = object.__new__(MissionRewardTask)
         task.capture_frame = lambda: None
         cases = (
             ([("REWARD", 900, 320, 180, 60), ("获得24种", 950, 380, 100, 30)], True, (True, False)),
@@ -554,7 +596,7 @@ class SettleRowTest(unittest.TestCase):
     def test_paid_window_cancel_is_pressed_where_it_reads(self):
         # A window's buttons move with its height (the 快速狩猎 ☰ windows:
         # 取消 at y 821 or 616), so 取消 is pressed where it is read.
-        task = object.__new__(RestaurantStoneTask)
+        task = object.__new__(MissionRewardTask)
         task.capture_frame = lambda: None
         clicks = []
         task._click_reference = lambda x, y, after_sleep=0.0: clicks.append((x, y))
@@ -787,77 +829,83 @@ class SettleRowTest(unittest.TestCase):
             [entry(), entry(), entry()],
         )
 
-    def test_one_key_run_all_is_never_pressed(self):
-        # 一键进行 costs a paid currency: nothing here may press its spot.
+    def test_settlement_uses_reference_ratios_and_normalized_ocr(self):
+        task = object.__new__(MissionRewardTask)
+        task.operate_click = mock.Mock()
+        task._click_reference(347, 973, after_sleep=0.5)
+        task.operate_click.assert_called_once_with(347 / 1920, 973 / 1080, after_sleep=0.5)
+        self.assertEqual(
+            2, task._keyword_match_count("ReWaRd 每 日 结 算", ["reward", "每日结算", "其他"])
+        )
+
+    def test_challenge_shortcuts_do_not_match_settlement_or_claim_actions(self):
+        from src.tasks.QuickHuntTask import QuickHuntTask
+
+        task = object.__new__(QuickHuntTask)
+        task._status_set = mock.Mock()
+        task._settle_quick_hunt_on_page = mock.Mock()
+        task._leave_to_home = mock.Mock()
+        task._open_page_from_home = lambda label, entry, titles: task._title_matches(
+            "挑战玩法", titles
+        )
+        self.assertTrue(task._title_matches("每日结算", daily_settle.TITLE_KEYWORDS))
+        self.assertFalse(task.run_settle_quick_hunt())
+        task._settle_quick_hunt_on_page.assert_not_called()
+        task._leave_to_home.assert_not_called()
+        for action in ("立刻前往", "立即前往", "一键进行"):
+            self.assertFalse(any(word in action for word in daily_settle.BUTTON_WORDS))
         self.assertNotIn("进行", "".join(daily_settle.BUTTON_WORDS))
 
 
-class TasksUseThePageTest(unittest.TestCase):
-    def test_regulars_task_presses_the_restaurant_row(self):
-        page = FakePage(PAGE_ROWS, lit={754})
+class SettlementFollowUpTest(unittest.TestCase):
+    def follow_up(self, page):
         task, patcher = settle_task(page)
         self.addCleanup(patcher.stop)
+        task._settle_one_click = mock.Mock(return_value=True)
+        task._claim_on_mission_page = mock.Mock(return_value=True)
         self.assertTrue(task.run_claim())
-        self.assertEqual([754], page.presses)
-        self.assertEqual("已领取", task.info["常客圣石结果"])
+        task._settle_one_click.assert_called_once_with([], who="任务奖励")
+        task._claim_on_mission_page.assert_not_called()
+        task._leave_to_home.assert_called_once()
+        return task.info["任务奖励结果"]
 
-    def test_regulars_task_with_nothing_to_collect_is_done(self):
+    def test_regulars_still_lit_after_one_click(self):
+        page = FakePage(PAGE_ROWS, lit={754})
+        self.assertIn("格鲁菲餐厅常客：已领取", self.follow_up(page))
+        self.assertEqual([754], page.presses)
+
+    def test_regulars_already_claimed(self):
         page = FakePage(PAGE_ROWS)
-        task, patcher = settle_task(page)
-        self.addCleanup(patcher.stop)
-        self.assertTrue(task.run_claim())
+        self.assertIn("格鲁菲餐厅常客：没有可领的", self.follow_up(page))
         self.assertEqual([], page.presses)
 
-    def test_regulars_row_missing_is_a_failure_with_its_reason(self):
-        rows = [row for row in PAGE_ROWS if row[0] != "格鲁菲餐厅"]
-        task, patcher = settle_task(FakePage(rows))
+    def test_missing_regulars_does_not_invalidate_mission_rewards(self):
+        page = FakePage([row for row in PAGE_ROWS if row[0] != "格鲁菲餐厅"], lit={1233})
+        self.assertIn("任务奖励：已领取", self.follow_up(page))
+        self.assertEqual([1233], page.presses)
+
+    def test_purchase_prompt_cancels_without_claiming_rows_or_opening_old_page(self):
+        page = FakePage(PAGE_ROWS, lit={754, 1233})
+        task, patcher = settle_task(page)
         self.addCleanup(patcher.stop)
-        task.log_warning = lambda *_a, **_k: None
-        self.assertFalse(task.run_claim())
-        self.assertIn("格鲁菲餐厅", task.info["状态"])
-
-    def _daily(self, page):
-        from src.tasks.DailyTask import DailyTask
-
-        source, patcher = settle_task(page)
-        self.addCleanup(patcher.stop)
-        task = object.__new__(DailyTask)
-        for name in (
-            "config", "info", "info_set", "log_info", "sleep", "capture_frame",
-            "_reference_boxes", "_roi_boxes", "_click_box", "scroll_client",
-            "_sleep_after_recognition", "_save_flow_diagnostic", "_settle_after_claim",
-            "_leave_to_home", "_open_page_from_home", "_wait_for_home_confirmation",
-            "press_and_confirm", "claim_log_name",
-        ):
-            setattr(task, name, getattr(source, name))
-        task._status_set = task.info_set
-        task._step_why = ""
-        return task
-
-    def test_collect_presses_restaurant_sales_and_fish_trap(self):
-        from src.tasks.DailyTask import DailyTask
-
-        page = FakePage(PAGE_ROWS, lit={635, 754, 878, 1352})
-        task = self._daily(page)
-        self.assertTrue(DailyTask.run_business_collect(task))
-        self.assertEqual([635, 878], page.presses)  # not the 格鲁菲餐厅 row
-        self.assertEqual("餐馆营业额：已领取，渔笼：已领取", task.info["一键收菜结果"])
-
-    def test_content_rewards_presses_complete(self):
-        from src.tasks.DailyTask import DailyTask
-
-        page = FakePage(PAGE_ROWS, lit={635, 1352})
-        task = self._daily(page)
-        self.assertTrue(DailyTask.run_content_rewards(task))
-        self.assertEqual([1352], page.presses)
-
-    def test_failed_collect_notes_why_into_the_step(self):
-        from src.tasks.DailyTask import DailyTask
-
-        page = FakePage([])
-        task = self._daily(page)
-        self.assertFalse(DailyTask.run_business_collect(task))
-        self.assertIn("餐馆营业额", task._step_why)
+        task._status_set = mock.Mock()
+        task._claim_on_mission_page = mock.Mock(return_value=True)
+        task._save_settle_pictures = mock.Mock()
+        task._click_reference = mock.Mock()
+        task._reference_boxes = mock.Mock(return_value=read([
+            ("REWARD", 900, 320, 180, 60),
+            ("要使用钻石购买吗？", 760, 500, 400, 30),
+            ("取消", 818, 596, 58, 40),
+        ]))
+        with mock.patch.object(daily_settle, "one_click_lit", side_effect=[True, False]):
+            self.assertFalse(task.run_claim())
+        self.assertEqual([daily_settle.ONE_CLICK_POINT, (847, 616)],
+                         [call.args for call in task._click_reference.call_args_list])
+        self.assertEqual([], page.presses)
+        task._claim_on_mission_page.assert_not_called()
+        task._save_settle_pictures.assert_not_called()
+        task._leave_to_home.assert_called_once()
+        self.assertIn("已取消", task.info["状态"])
 
 
 class MissionRewardOnSettlePageTest(unittest.TestCase):
@@ -865,8 +913,6 @@ class MissionRewardOnSettlePageTest(unittest.TestCase):
     每日结算里面领吧」); the old 任务 page only when that row is not there."""
 
     def task(self, results):
-        from src.tasks.RewardClaimTasks import MissionRewardTask
-
         task = object.__new__(MissionRewardTask)
         task.name = "领取任务奖励"
         task.config = {}

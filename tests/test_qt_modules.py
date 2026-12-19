@@ -21,19 +21,9 @@ QT_MODULE = re.compile(r"\bPySide6\.(Qt\w+)")
 
 
 class QtModulesTest(unittest.TestCase):
-    def test_qt_properties_survive_use_and_are_released_at_shutdown(self):
+    def _check_shutdown(self, code):
         # unittest finishes before CPython emits its final GC diagnostics.
         # Check a fresh process with resource warnings explicitly enabled.
-        code = """
-import qfluentwidgets
-from PySide6.QtWidgets import QApplication
-from src.ui.shell.widgets import Toggle
-app = QApplication([])
-control = Toggle()
-control.knob = 0.5
-assert control.knob == 0.5
-control.close()
-"""
         result = subprocess.run(
             [sys.executable, "-Walways::ResourceWarning", "-c", code],
             cwd=ROOT,
@@ -44,6 +34,28 @@ control.close()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn(b"uncollectable objects at shutdown", result.stderr)
         self.assertNotIn(b"Exception ignored", result.stderr)
+
+    def test_task_icons_release_qt_properties_without_loading_the_shell(self):
+        self._check_shutdown("""
+import sys
+from src.tasks.PVPTask import PVPTask
+from src.tasks.SquareGoddessTask import SquareGoddessTask
+if "src.ui" in sys.modules:
+    raise RuntimeError("task-only imports unexpectedly loaded the UI")
+""")
+
+    def test_qt_properties_survive_use_and_are_released_at_shutdown(self):
+        code = """
+import qfluentwidgets
+from PySide6.QtWidgets import QApplication
+from src.ui.shell.widgets import Toggle
+app = QApplication([])
+control = Toggle()
+control.knob = 0.5
+assert control.knob == 0.5
+control.close()
+"""
+        self._check_shutdown(code)
 
     def test_code_uses_only_essentials_modules(self):
         used = {}

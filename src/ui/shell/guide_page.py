@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from src.compat.safe_json import write_text_atomic
 from src.ui.shell import motion, theme
 from src.ui.shell.page import Page, pill
+from src.ui.shell.picture_dialog import PictureDialog
 from src.ui.shell.widgets import (
     Button,
     Card,
@@ -96,8 +97,6 @@ class GuidePicture(Picture):
         return QSize(120, round(120 * self._ratio))
 
     def _enlarge(self) -> None:
-        from src.ui.shell.home import PictureDialog
-
         PictureDialog(self._path, self).exec()
 
     def set_path(self, path: str | None) -> None:
@@ -173,8 +172,6 @@ class SlidePicture(Picture):
         painter.drawPixmap(0, 0, self._scaled[1])
 
     def _enlarge(self) -> None:
-        from src.ui.shell.home import PictureDialog
-
         PictureDialog(self._path, self).exec()
 
     def set_path(self, path: str | None) -> None:
@@ -388,13 +385,6 @@ class GuidePage(Page):
             # as wide as the dot needs (a fixed 12 px cut it at 16 px text)
             dot = Text("•", "guide")
             row.addWidget(dot, 0, Qt.AlignTop)
-            row.addWidget(Text(line, "guide", wrap=True), 1)
-            column.addLayout(row)
-
-    def _numbered(self, column, lines) -> None:
-        for number, line in enumerate(lines, 1):
-            row = hbox(None, (0, 0, 0, 0), 10)
-            row.addWidget(StepNumber(number), 0, Qt.AlignTop)
             row.addWidget(Text(line, "guide", wrap=True), 1)
             column.addLayout(row)
 

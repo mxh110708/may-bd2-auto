@@ -1,10 +1,14 @@
+import atexit
 import os
 
 # Unit tests never touch the real PC (keys, game window, registry, shutdown …);
 # does nothing in the tool players run.  See src/compat/real_pc_guard.py.
 from src.compat import real_pc_guard as _real_pc_guard
+from src.compat.qt_lifecycle import release_qt_properties
 
 _real_pc_guard.install()
+# Tasks import Qt icons even when the shell is never loaded.
+atexit.register(release_qt_properties)
 
 from src.game_path import (  # noqa: E402
     get_game_exe_config_value,

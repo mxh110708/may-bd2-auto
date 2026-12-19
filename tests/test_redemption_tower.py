@@ -579,6 +579,7 @@ class PickLevelTest(unittest.TestCase):
         task = self.task([grey, grey, frame], badge=7)
         task.config = {
             QUICK_BATTLE_MODE_KEY: QUICK_BATTLE_MANUAL,
+            QUICK_BATTLE_MANUAL_COUNT_KEY: 3,
             QUICK_BATTLE_USE_PAID_KEYS_KEY: True,
         }
         task._open_tower = lambda: True

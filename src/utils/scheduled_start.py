@@ -173,7 +173,7 @@ class Slot:
     def from_json(cls, value: dict) -> Slot | None:
         if not isinstance(value, dict):
             return None
-        on = bool(value.get("on", True))
+        on = value.get("on", True) is True
         if value.get("kind") == KIND_RESET:
             # 「游戏每天重置后」 is gone (Leo 2026-10-22 「预设每天重制那个要去掉」).
             return None
@@ -183,7 +183,10 @@ class Slot:
         hour, minute = int(match.group(1)), int(match.group(2))
         if hour > 23 or minute > 59:
             return None
-        days = sorted({d for d in value.get("days", []) if isinstance(d, int) and 0 <= d <= 6})
+        stored_days = value.get("days", [])
+        if not isinstance(stored_days, list):
+            return None
+        days = sorted({d for d in stored_days if type(d) is int and 0 <= d <= 6})
         account = value.get("account", "")
         account = account if isinstance(account, str) else ""
         tasks = value.get("tasks")
@@ -264,24 +267,43 @@ class Settings:
         if not isinstance(value, dict):
             return cls()
         stored = value.get("slots", [])
+        paused = value.get("paused", [])
+        if not isinstance(stored, list) or not isinstance(paused, list):
+            return cls()
+        # Only rewrite known legacy formats. Preserve malformed data for manual repair.
+        can_migrate = all(
+            isinstance(value[key], bool)
+            for key in ("enabled", "wake", "close_game", "shutdown", "in_clone")
+            if key in value
+        )
         slots, per_account = [], {}
-        for slot in (Slot.from_json(v) for v in stored):
-            if slot and per_account.get(slot.account, 0) < MAX_SLOTS:
+        for raw in stored:
+            slot = Slot.from_json(raw)
+            if slot is None:
+                if not isinstance(raw, dict) or raw.get("kind") != KIND_RESET:
+                    can_migrate = False
+                continue
+            if (
+                not isinstance(raw.get("on", True), bool)
+                or len(raw.get("days", [])) != len(slot.days)
+            ):
+                can_migrate = False
+            if per_account.get(slot.account, 0) < MAX_SLOTS:
                 per_account[slot.account] = per_account.get(slot.account, 0) + 1
                 slots.append(slot)
         slots = slots[:MAX_ALL_SLOTS]
         settings = cls(
-            bool(value.get("enabled", False)),
-            bool(value.get("wake", True)),
+            value.get("enabled", False) is True,
+            value.get("wake", True) is True,
             slots,
-            bool(value.get("close_game", True)),
-            bool(value.get("shutdown", False)),
-            [str(each) for each in value.get("paused") or [] if each],
-            bool(value.get("in_clone", False)),
+            value.get("close_game", True) is True,
+            value.get("shutdown", False) is True,
+            [str(each) for each in paused if each],
+            value.get("in_clone", False) is True,
         )
         # A dropped 「游戏每天重置后」 or a minute moved to its quarter: the
         # file and the Windows task are written again (schedule_ui).
-        settings.migrated = [slot.to_json() for slot in slots] != stored
+        settings.migrated = can_migrate and [slot.to_json() for slot in slots] != stored
         return settings
 
     def active_slots(self) -> list[Slot]:

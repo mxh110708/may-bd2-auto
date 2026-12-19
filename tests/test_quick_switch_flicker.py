@@ -13,10 +13,11 @@ import numpy as np
 
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.map_trade.vision import Vision
-from src.tasks.PVPTask import QUICK_PACK_TEMPLATE, PVPTask
+from src.tasks.PVPTask import PVPTask
 from src.tasks.SquareGoddessTask import QUICK_SWITCH_TEMPLATE, SquareGoddessTask
 from src.utils.image_utils import STABLE_MATCH_MAX_SAMPLES
 from tests.helpers.map_trade import FakeTask
+from tests.helpers.strict_quick_switch import QUICK_PACK_TEMPLATE
 
 # Every other frame a chef covers the button: no 5-of-6 window can form.
 FLICKER = [index % 2 == 0 for index in range(STABLE_MATCH_MAX_SAMPLES)]

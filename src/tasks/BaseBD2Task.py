@@ -1,11 +1,9 @@
 import contextlib
-import json
 import re
 import sys
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 from time import monotonic
@@ -13,14 +11,14 @@ from typing import Any, Callable
 
 import cv2
 import numpy as np
-from ok import BaseTask, Box, Config, Logger
+from ok import BaseTask, Box, Logger
 from ok.task.exceptions import FinishedException, TaskDisabledException
-from ok.util.file import get_relative_path
 from PIL import Image
 
 from src.scene.BD2Scene import BD2Scene
 from src.scene.ScreenPosition import ScreenPosition
 from src.tasks import failure_reason, hang_watch, problem_report
+from src.tasks.task_config import TaskConfig, config_issue, seconds_or
 from src.tasks.task_notifications import log_task_completion
 from src.utils import (
     click_jitter,
@@ -30,6 +28,7 @@ from src.utils import (
     image_io,
     keep_awake,
     known_popups,
+    network_delay,
     ocr_reread,
     ocr_size,
     wait_tally,
@@ -44,7 +43,6 @@ from src.utils.frozen_screen import (
     ring_crop,
     ring_percent,
 )
-from src.utils.game_day import DAILY_REFRESH_HOUR
 from src.utils.home_confirmation import (
     HOME_ANNOUNCEMENT_CLEAR_RELATIVE_POINT,
     PAGE_TITLE_BRIGHT_MIN,
@@ -68,7 +66,7 @@ from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.press_confirm import POLL_SECONDS as LOOK_AGAIN_POLL_SECONDS
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, PressOutcome, wait_for
 from src.utils.press_confirm import press_and_confirm as _press_and_confirm
-from src.utils.stop_exc import reraise_if_stopping
+from src.utils.stop_exc import reraise_if_stopping, stopping
 from src.utils.template_resolution import offline_template_scale
 from src.utils.wait_limits import STUCK_SECONDS, scene, set_loading_reader, set_popup_closer
 
@@ -172,7 +170,6 @@ FIEND_HUNT_REWARD_TITLE = "魔兽追踪者赛季奖励"
 FIEND_HUNT_REWARD_DISMISS_TEXT = "奖励已发放至背包"
 GOLDEN_ARENA_REWARD_TITLE = "黄金竞技场体验赛季"
 GOLDEN_ARENA_REWARD_DISMISS_TEXT = "奖励已通过邮件发放"
-BEIJING_TIMEZONE = timezone(timedelta(hours=8))
 RECENT_PVP_CARTRIDGE_TEMPLATE_FILE = "cartridge-image2-left-lower-cutout.png"
 RECENT_PVP_CARTRIDGE_TEMPLATE_THRESHOLD = 0.95
 RECENT_PVP_CARTRIDGE_PIXEL_THRESHOLD = 0.95
@@ -199,11 +196,19 @@ def recognition_settle_from_old(saved: dict):
     None (nothing saved, the new key already saved, or the old default)."""
     if not isinstance(saved, dict) or RECOGNITION_SETTLE_KEY in saved:
         return None
-    try:
-        old = float(saved[OLD_RECOGNITION_SETTLE_KEY])
-    except (KeyError, TypeError, ValueError):
-        return None
+    old = seconds_or(saved.get(OLD_RECOGNITION_SETTLE_KEY), None)
     return None if old == OLD_RECOGNITION_SETTLE_SECONDS else old
+
+
+class RecognitionConfig(TaskConfig):
+    def prepare(self, saved, defaults):
+        if RECOGNITION_SETTLE_KEY in saved:
+            saved[RECOGNITION_SETTLE_KEY] = seconds_or(
+                saved[RECOGNITION_SETTLE_KEY], RECOGNITION_SETTLE_SECONDS
+            )
+        elif (old := recognition_settle_from_old(saved)) is not None:
+            saved[RECOGNITION_SETTLE_KEY] = old
+        return defaults
 
 
 class PlayerSteppedIn(TaskDisabledException):
@@ -933,6 +938,15 @@ class BaseBD2Task(BaseTask):
             return
 
         def guarded_run(self, *args, **run_kwargs):
+            try:
+                return run_in_scope(self, *args, **run_kwargs)
+            except network_delay.NetworkDelay:
+                # 子任务须让批任务一起中止。最外层正常交还执行器，避免再次调度。
+                if problem_report.depth():
+                    raise
+                return False
+
+        def run_in_scope(self, *args, **run_kwargs):
             # Only fully constructed tasks (the executor's); bare test doubles
             # made with object.__new__ have no screen to recover.
             constructed = "_action_interval_lock" in getattr(self, "__dict__", {})
@@ -952,10 +966,16 @@ class BaseBD2Task(BaseTask):
             if top:
                 self.player_stepped_in = False  # left by a run stopped while paused
             with (
+                network_delay.track_run(logger),
                 problem_report.run_scope(self, keep) as scope,
                 keep_awake.released_after(top),
                 contextlib.ExitStack() as size_scope,
             ):
+                if reason := config_issue(getattr(self, "config", None)):
+                    self.no_redo(reason)
+                    self.log_warning(reason)
+                    scope.ended = problem_report.SETUP
+                    return False
                 # An unreadable account list: whose records these are is unknown.
                 if keep and self._accounts_stop():
                     scope.ended = problem_report.SETUP
@@ -1104,17 +1124,10 @@ class BaseBD2Task(BaseTask):
             }
         )
 
+    config_class = RecognitionConfig
+
     def load_config(self):
-        try:
-            path = Path(get_relative_path(Config.config_folder, f"{self.__class__.__name__}.json"))
-            saved = json.loads(path.read_text(encoding="utf-8"))
-        except Exception:
-            reraise_if_stopping()
-            saved = {}
-        carried = recognition_settle_from_old(saved)
-        super().load_config()
-        if carried is not None:
-            self.config[RECOGNITION_SETTLE_KEY] = carried
+        self.config = self.config_class(type(self).__name__, self.default_config, self.validate)
 
     def log_completion(self, message: str) -> None:
         """Publish a completion popup unless this task is running as a batch child."""
@@ -1214,6 +1227,19 @@ class BaseBD2Task(BaseTask):
             if frame is None:
                 raise RuntimeError("未能从 BD2 截取画面。")
 
+        # 仅在执行任务时等待，后台触发器与停止清理不发起新的等待。
+        if (
+            problem_report.depth()
+            and not stopping()
+            and network_delay.visible(frame)
+            and not problem_report.is_trigger(self)
+        ):
+            try:
+                frame = network_delay.wait_until_clear(self)
+            except network_delay.NetworkDelay as exc:
+                problem_report.note_problem(self, "network", str(exc))
+                raise
+
         # Every wait asks the task looking at the game whether a still screen
         # shows the loading ring or a loading word before calling it stuck.
         set_loading_reader(self._loading_words_on)
@@ -1288,8 +1314,8 @@ class BaseBD2Task(BaseTask):
         a frame shrunk to 720 high read 战斗 as 战门.
         """
         kwargs["target_height"] = ocr_size.READ_HEIGHT
-        hang_watch.note_ocr()
-        boxes = super().ocr(*args, **kwargs)
+        with hang_watch.ocr_call():
+            boxes = super().ocr(*args, **kwargs)
         if not reread or args or ocr_reread.trusted(boxes):
             return boxes
         frame = kwargs.get("frame")
@@ -1304,8 +1330,8 @@ class BaseBD2Task(BaseTask):
         shorter = None  # a sure read shorter than the first one: last resort
         for attempt in ocr_reread.reread_images(frame):
             retry = dict(kwargs, frame=attempt.image, target_height=0, screenshot=False)
-            hang_watch.note_ocr()
-            found = ocr_reread.trusted(super().ocr(**retry))
+            with hang_watch.ocr_call():
+                found = ocr_reread.trusted(super().ocr(**retry))
             if found and not ocr_reread.keeps_first_read(boxes, found):
                 shorter = shorter or (found, attempt)
             elif found:
@@ -2735,7 +2761,7 @@ class BaseBD2Task(BaseTask):
         self.sleep(after_sleep)
 
     def _sleep_after_recognition(self) -> None:
-        seconds = float(self.config.get(RECOGNITION_SETTLE_KEY, RECOGNITION_SETTLE_SECONDS))
+        seconds = seconds_or(self.config.get(RECOGNITION_SETTLE_KEY), RECOGNITION_SETTLE_SECONDS)
         if seconds > 0:
             self.sleep(seconds)
 
@@ -3524,14 +3550,9 @@ class BaseBD2Task(BaseTask):
         would otherwise stay stuck behind it.
         """
         end_at = monotonic() + max(0.0, float(timeout))
-        handled: set[str] = set()
-        # A page still there after its press gets one more (the game dropped
-        # it; Leo 2026-11-02 「说了10次以上」), not counted as a new page.
-        presses: dict[str, int] = {}
-        # When each page was pressed, stamped by the loop's own clock read.
-        pressed_at: dict[str, float | None] = {}
-        last_now: float | None = None
-        action_count = 0
+        # 只记录实际按过的页面及其帧末时间。同一页最多补按一次，不占新页面名额。
+        presses: dict[str, tuple[int, float]] = {}
+        last_now = 0.0
         reward_pending: str | None = None
         reward_clear_frames = 0
 
@@ -3573,56 +3594,25 @@ class BaseBD2Task(BaseTask):
                 )
             self.info_set("最近卡带特殊页面 OCR", text or "-")
 
-            if (
-                action_name
-                and (
-                    action_name not in presses
-                    or (
-                        presses[action_name] < 2
-                        and last_now is not None
-                        and pressed_at.get(action_name) is not None
-                        and last_now - pressed_at[action_name] >= DISMISS_REPRESS_SECONDS
-                    )
-                )
-                and target_box is not None
-                and (
-                    action_name in handled
-                    or action_count < RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS
-                )
-            ):
-                point = self._ocr_box_center(target_box)
-                if point is not None:
-                    frame_width = max(1, int(self.width))
-                    frame_height = max(1, int(self.height))
-                    self.info_set("当前阶段", f"处理最近卡带{action_name}")
-                    if presses.get(action_name):
-                        # press_dismiss waits out the page's fade first.
-                        self.info_set(
-                            "最近卡带特殊页面", f"点击{action_name}后界面未关闭，重试一次"
-                        )
-                    pressed = self.press_dismiss(  # 不用确认：页面还在会再点一次（最多两次）
-                        max(0.0, min(1.0, point[0] / frame_width)),
-                        max(0.0, min(1.0, point[1] / frame_height)),
-                        0.5,
-                        action_name,
-                    )
-                if point is not None and pressed:
-                    presses[action_name] = presses.get(action_name, 0) + 1
-                    pressed_at[action_name] = None
-                    if action_name not in handled:
-                        action_count += 1
-                    handled.add(action_name)
-                    if action_name in (FIEND_HUNT_REWARD_TITLE, GOLDEN_ARENA_REWARD_TITLE):
-                        end_at = max(end_at, monotonic() + max(0.0, float(timeout)))
+            count, pressed_at = presses.get(action_name, (0, 0.0))
+            can_press = (
+                len(presses) < RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS
+                if count == 0
+                else count == 1 and last_now - pressed_at >= DISMISS_REPRESS_SECONDS
+            )
+            pressed = bool(action_name) and target_box is not None and can_press and (
+                self._dismiss_recent_page(action_name, target_box, retry=count == 1)
+            )
+            if pressed and action_name in (FIEND_HUNT_REWARD_TITLE, GOLDEN_ARENA_REWARD_TITLE):
+                end_at = max(end_at, monotonic() + max(0.0, float(timeout)))
 
             last_now = monotonic()
-            for name, at in pressed_at.items():
-                if at is None:
-                    pressed_at[name] = last_now
+            if pressed:
+                presses[action_name] = count + 1, last_now
             if (
                 last_now >= end_at
                 or (
-                    action_count >= RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS
+                    len(presses) >= RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS
                     and not reward_pending
                 )
             ):
@@ -3634,7 +3624,23 @@ class BaseBD2Task(BaseTask):
             return CartridgeSpecialPageResult.BLOCKED
         return (
             CartridgeSpecialPageResult.HANDLED
-            if handled else CartridgeSpecialPageResult.ABSENT
+            if presses else CartridgeSpecialPageResult.ABSENT
+        )
+
+    def _dismiss_recent_page(self, action_name: str, target_box, *, retry: bool) -> bool:
+        point = self._ocr_box_center(target_box)
+        if point is None:
+            return False
+        frame_width = max(1, int(self.width))
+        frame_height = max(1, int(self.height))
+        self.info_set("当前阶段", f"处理最近卡带{action_name}")
+        if retry:
+            self.info_set("最近卡带特殊页面", f"点击{action_name}后界面未关闭，重试一次")
+        return self.press_dismiss(  # 不用确认：调用方逐帧复核，最多补按一次
+            max(0.0, min(1.0, point[0] / frame_width)),
+            max(0.0, min(1.0, point[1] / frame_height)),
+            0.5,
+            action_name,
         )
 
     @classmethod
@@ -3671,13 +3677,6 @@ class BaseBD2Task(BaseTask):
         if "段位下滑" in normalized and "确认" in normalized:
             return text, "段位下滑", cls._find_ocr_box(boxes, "确认")
         return text, "", None
-
-    @staticmethod
-    def _is_beijing_monday(now: datetime | None = None) -> bool:
-        if now is None:
-            now = datetime.now(timezone.utc)
-        game_day = now.astimezone(BEIJING_TIMEZONE) - timedelta(hours=DAILY_REFRESH_HOUR)
-        return game_day.weekday() == 0
 
     def _pvp_special_page_ocr_boxes(
         self,

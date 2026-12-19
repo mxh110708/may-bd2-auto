@@ -1,5 +1,4 @@
 import re
-from pathlib import Path
 from time import monotonic
 
 import cv2
@@ -15,8 +14,8 @@ from src.tasks.BaseBD2Task import (
     RECENT_CARTRIDGE_SPECIAL_PAGE_MAX_ACTIONS,
     BaseBD2Task,
 )
-from src.tasks.map_trade.models import MatchResult, TemplateSpec
-from src.utils import known_popups, ocr_size, task_vision
+from src.tasks.cartridge_vision import CartridgeVisionMixin
+from src.utils import known_popups
 from src.utils.calibration import FHD_1080, HD_720, QHD_1440
 from src.utils.cartridge_collection import (
     BATTLE_ROW_PATTERNS,
@@ -37,17 +36,7 @@ from src.utils.cartridge_collection import (
     headers_agree,
     row_card_point,
 )
-from src.utils.cartridge_quick_switch import (
-    BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION,
-    BATTLE_GAMEPLAY_CATEGORY_LABEL,
-    BATTLE_GAMEPLAY_CATEGORY_OCR_ROI,
-    GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
-    QUICK_SWITCH_SEARCH_REGIONS,
-    QUICK_SWITCH_STABLE_FRAMES,
-    RECENT_CATEGORY_LABEL,
-    STORY_CATEGORY_LABEL,
-    lit_tab_ratio,
-)
+from src.utils.cartridge_quick_switch import QUICK_SWITCH_STABLE_FRAMES
 from src.utils.colour_rules import switch_knob_side, switch_yellow_ratio
 from src.utils.free_switch import ensure_free_switch_on
 from src.utils.home_confirmation import (
@@ -64,7 +53,7 @@ from src.utils.image_utils import (
     reference_roi_frame,
     stabilize_template_match,
 )
-from src.utils.ocr_utils import keyword_read, normalize_ocr_text
+from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.pvp_dialog import (
     MULTIPLIER_RANGE,
     adjust_step,
@@ -81,6 +70,8 @@ from src.utils.pvp_repeat import (
     RUNNING,
     RepeatState,
     background_row_read,
+    has_repeat_word,
+    icon_press_point,
     merge_states,
     parse_repeat_state,
     started_toast_read,
@@ -112,6 +103,7 @@ from src.utils.stage_walk import (
     view_shift,
 )
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.vision_models import TemplateSpec
 from src.utils.wait_limits import (
     LOADING_MAX_SECONDS,
     STUCK_SECONDS,
@@ -155,8 +147,6 @@ PVP_SUCCESS_LEAVE_REFERENCE_ROI = (1594, 987, 240, 66)  # 1920×1080 参考
 PVP_BACK_HOME_REFERENCE_POINT = (1797, 63)  # 1920×1080 参考
 # Top-left back arrow of the pre-battle stage screen (same as every page's).
 PVP_STAGE_BACK_REFERENCE_POINT = (150, 50)
-# Card 1 of the quick bar (40 px higher since 2026-12-03).
-PVP_CARTRIDGE_SLOT_POINT = (152 / REFERENCE_WIDTH, 930 / REFERENCE_HEIGHT)
 PVP_AUTO_BATTLE_SCREEN_ROI = (1470, 910, 170, 150)
 # Reference ROI for the multiplier value in the main auto-battle popup. The value
 # sits directly left of the settings gear (reference x ≈ 868 at 1280x720); the ROI
@@ -201,7 +191,6 @@ PVP_RESULT_BASE_MINUTES = 20.0
 # bottom right reads 「重复战斗中 0/3」 / 「重复战斗完成 3/3」.
 PVP_REPEAT_ICON_REFERENCE_ROI = (110, 135, 450, 190)
 PVP_REPEAT_CARD_REFERENCE_ROI = (1630, 935, 200, 60)
-PVP_REPEAT_ICON_PATTERNS = [r"重复战斗", r"反复战斗", r"自动战斗"]
 # The 一键日常 report row says how far the background battles got (Leo
 # 2026-12-05 「报表出来时还没打完 报表要写进度」「镜中之战 17/20 类似这样」).
 PVP_REPORT_ROW = "自动PVP"
@@ -387,14 +376,7 @@ def battle_count_setting(value) -> int:
     except ValueError:
         return 0
 PVP_HUB_SPECIAL_PAGE_GRACE_SECONDS = 2.0
-QUICK_SWITCH_PAGE_PATTERNS = (
-    RECENT_CATEGORY_LABEL,
-    STORY_CATEGORY_LABEL,
-    BATTLE_GAMEPLAY_CATEGORY_LABEL,
-)
 HOME_GACHA_OCR_ROI = HOME_GACHA_OCR_REFERENCE_ROI
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-TEMPLATE_DIR = PROJECT_ROOT / "recognition-assets" / "template-assets"
 
 
 def _distance(a, b) -> float:
@@ -427,7 +409,8 @@ def _moved_both_ways(before, after, steps) -> bool:
     return True
 
 
-class PVPTask(BaseBD2Task):
+class PVPTask(CartridgeVisionMixin, BaseBD2Task):
+    OCR_THRESHOLD_KEY = "PVP OCR 阈值"
     recover_home_on_failure = True
     start_from_home = True
     frozen_retry = True
@@ -438,11 +421,9 @@ class PVPTask(BaseBD2Task):
         "主页确认 OCR 尝试",
         "主页亮度p95",
         "主页确认 OCR",
-        "快速切换按钮",
-        "卡带选择页 OCR",
-        "卡带选择页 OCR 命中",
-        "战斗玩法游戏卡带 OCR",
-        "战斗玩法类别高亮",
+        "主页卡带机按键",
+        "游戏卡珍藏集 OCR",
+        "战斗玩法卡带位置",
         "PVP 箱庭",
         "PVP 入场特殊页面模式",
         "PVP 入场特殊页面 OCR",
@@ -471,7 +452,6 @@ class PVPTask(BaseBD2Task):
     ]
 
     status_key_labels = {
-        "快速切换按钮": "快速切换按钮模板",
         "PVP 箱庭": "PVP 箱庭模板",
         "PVP 舞台": "PVP 舞台模板",
     }
@@ -484,21 +464,14 @@ class PVPTask(BaseBD2Task):
         self.group_name = "日常/周常"
         self.group_icon = FluentIcon.CALENDAR
         self.visible = True
-        self._templates: dict[str, tuple[np.ndarray, np.ndarray | None]] = {}
-        self._missing_template_names: set[str] = set()
-        self._match_error_names: set[str] = set()
-        self._match_pause_until = 0.0
         self.default_config.update(
             {
                 "竞技场战斗倍数": 40,
-                "加载页面阈值": 0.72,
                 "主页压暗阈值": HOME_DIMMED_P95_THRESHOLD_DEFAULT,
-                "PVP OCR 阈值": 0.2,
+                self.OCR_THRESHOLD_KEY: 0.2,
                 "主页确认等待秒数": 10.0,
                 "快速卡带等待秒数": 10.0,
                 "卡带选择页确认等待秒数": 10.0,
-                "玩法类别高亮确认秒数": 3.0,
-                "玩法类别高亮像素比例": GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
                 "PVP 入场等待秒数": LOADING_MAX_SECONDS,
                 "PVP 菜单等待秒数": STUCK_SECONDS,
                 "PVP 战斗开始等待秒数": STUCK_SECONDS,
@@ -506,14 +479,11 @@ class PVPTask(BaseBD2Task):
                 "PVP 离开等待秒数": LOADING_MAX_SECONDS,
                 "PVP 返回箱庭等待秒数": 10.0,
                 "PVP 返回主页等待秒数": STUCK_SECONDS,
-                "快速切换按钮阈值": 0.88,
                 "PVP 箱庭阈值": 0.78,
                 "PVP 舞台阈值": 0.72,
                 "舞台移动方式": STAGE_MOVE_CLICK,
                 "战斗场数": "1",
                 "PVP 定位修正阈值": 0.76,
-                "loading 出现等待秒数": 6.0,
-                "loading 消失等待秒数": LOADING_MAX_SECONDS,
             }
         )
         self.config_type.update(
@@ -538,7 +508,7 @@ class PVPTask(BaseBD2Task):
                     "游戏设置为点击移动时选「鼠标点击舞台」；用 WASD 移动的玩家选"
                     "「键盘WASD走到舞台」，脚本会用键盘把角色走到红色舞台正中。"
                 ),
-                "PVP OCR 阈值": "镜中之战流程 OCR 使用的最低可信度。",
+                self.OCR_THRESHOLD_KEY: "镜中之战流程 OCR 使用的最低可信度。",
                 "PVP 结算基准等待分钟": (
                     "打 40 场的结算等待时间，实际按场数折算（至少 90 秒）；"
                     "读到「正在进行」时继续等。"
@@ -546,14 +516,7 @@ class PVPTask(BaseBD2Task):
                 "PVP 返回箱庭等待秒数": "离开结算后等待回到 PVP 箱庭的最长时间。",
                 "PVP 返回主页等待秒数": "从 PVP 箱庭返回主页后的主页确认最长时间。",
                 "主页压暗阈值": "主页左列灰度 p99 低于该值视为被公告压暗（0-255）。",
-                "快速切换按钮阈值": "识别 QuickSwitchPlayIco.png 快速切换按钮的模板匹配阈值。",
-                "卡带选择页确认等待秒数": (
-                    "点击快速切换按钮后，等待 OCR 同时识别最近、剧情游戏卡和"
-                    "战斗玩法游戏卡带的时限。"
-                ),
-                "玩法类别高亮像素比例": (
-                    "战斗玩法游戏卡带标签确认为高亮状态所需的最低亮色像素占比。"
-                ),
+                "卡带选择页确认等待秒数": "连续两次识别到游戏卡珍藏集标题的等待时限。",
             }
         )
 
@@ -844,99 +807,6 @@ class PVPTask(BaseBD2Task):
         boxes = self._ocr_boxes(frame, name="游戏卡珍藏集")
         height, width = frame.shape[:2]
         return find_row_header(boxes, patterns, (width, height))
-
-    def _wait_for_battle_gameplay_category(self, interval: float = 0.5) -> bool:
-        end_at = monotonic() + float(self.config.get("玩法类别高亮确认秒数", 3.0))
-        last_text = ""
-        last_highlight_ratio = 0.0
-        looked = False  # 至少看一次：时间已到也先看一眼再说没看到
-        while not looked or monotonic() <= end_at:
-            looked = True
-            frame = self.capture_frame()
-            text = self._ocr_text(
-                frame,
-                name="战斗玩法游戏卡带",
-                roi=BATTLE_GAMEPLAY_CATEGORY_OCR_ROI,
-            )
-            last_text = text or last_text
-            last_highlight_ratio = lit_tab_ratio(
-                frame,
-                BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION,
-            )
-            self.info_set("战斗玩法游戏卡带 OCR", text or "-")
-            self.info_set("战斗玩法类别高亮", f"{last_highlight_ratio:.3f}")
-            if (
-                self._matches_any(text, [BATTLE_GAMEPLAY_CATEGORY_LABEL])
-                and last_highlight_ratio
-                >= float(
-                    self.config.get(
-                        "玩法类别高亮像素比例",
-                        GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO,
-                    )
-                )
-            ):
-                return True
-            self.sleep(interval)
-
-        self.log_info(
-            "镜中之战：未确认战斗玩法游戏卡带类别高亮，"
-            f"highlight={last_highlight_ratio:.3f}, OCR={last_text or '-'}。"
-        )
-        return False
-
-    def _quick_switch_still_shows(self, highlighted: bool, seconds: float) -> bool:
-        """Re-click guard: every frame for ``seconds`` (two at least) must still
-        show the battle category label with the given highlight state."""
-        end_at = monotonic() + max(0.0, seconds)
-        reads = 0
-        threshold = float(
-            self.config.get("玩法类别高亮像素比例", GAMEPLAY_CATEGORY_HIGHLIGHT_MIN_RATIO)
-        )
-        while True:
-            frame = self.capture_frame()
-            text = self._ocr_text(
-                frame, name="战斗玩法游戏卡带", roi=BATTLE_GAMEPLAY_CATEGORY_OCR_ROI
-            )
-            ratio = lit_tab_ratio(frame, BATTLE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION)
-            if not self._matches_any(text, [BATTLE_GAMEPLAY_CATEGORY_LABEL]):
-                return False
-            if (ratio >= threshold) != highlighted:
-                return False
-            reads += 1
-            if reads >= 2 and monotonic() >= end_at:
-                return True
-            self.sleep(0.5)
-
-    def _wait_for_quick_switch_page(self, interval: float = 0.5) -> bool:
-        self.info_set("当前阶段", "确认卡带选择页")
-        end_at = monotonic() + float(self.config.get("卡带选择页确认等待秒数", 10.0))
-        last_text = ""
-        looked = False  # 至少看一次：时间已到也先看一眼再说没看到
-        while not looked or monotonic() <= end_at:
-            looked = True
-            frame = self.capture_frame()
-            text = self._ocr_text(frame, name="卡带选择页")
-            last_text = text or last_text
-            normalized = self._normalize_text(text)
-            match_count = sum(
-                keyword_read(self._normalize_text(pattern), normalized)
-                for pattern in QUICK_SWITCH_PAGE_PATTERNS
-            )
-            self.info_set("卡带选择页 OCR", text or "-")
-            self.info_set(
-                "卡带选择页 OCR 命中",
-                f"{match_count}/{len(QUICK_SWITCH_PAGE_PATTERNS)}",
-            )
-            if match_count == len(QUICK_SWITCH_PAGE_PATTERNS):
-                return True
-            self.sleep(interval)
-
-        self.info_set("卡带选择页 OCR", last_text or "-")
-        self.log_info(
-            "镜中之战：点击快速切换按钮后未确认卡带选择页，"
-            f"OCR={last_text or '-'}。"
-        )
-        return False
 
     def _wait_for_cartridge_home(self, interval: float = 0.35) -> bool:
         self.info_set("当前阶段", "确认主页")
@@ -2749,12 +2619,7 @@ class PVPTask(BaseBD2Task):
         self.log_info(f"镜中之战：主页显示{repeat.words()}，点开看结果再关掉。")
         opened = self.press_and_confirm(
             "镜中之战「重复战斗完成」图标",
-            lambda: self._click_ocr_pattern_center(
-                PVP_REPEAT_ICON_PATTERNS,
-                name="PVP 重复战斗图标",
-                roi=PVP_REPEAT_ICON_REFERENCE_ROI,
-                after_sleep=1.0,
-            ),
+            lambda: self._click_repeat_icon(after_sleep=1.0),
             self._repeat_result_up,
             still_before=lambda: self._repeat_now() is not None and not self._repeat_result_up(),
             timeout=PVP_REPEAT_RESULT_SECONDS,
@@ -2762,6 +2627,7 @@ class PVPTask(BaseBD2Task):
         )
         if not opened:
             self.log_info("镜中之战：点了「重复战斗」图标没看到结果，留给玩家自己点开。")
+            self._back_home_after_repeat_press()
             return False
         closed = self.press_and_confirm(
             "镜中之战「后台战斗结果」✕",
@@ -2780,6 +2646,52 @@ class PVPTask(BaseBD2Task):
         else:
             self.log_warning("镜中之战：后台战斗结果按 ✕ 没关掉。")
         return bool(closed)
+
+    def _click_repeat_icon(self, after_sleep: float = 1.0) -> bool:
+        """Press the 重复战斗 icon at its word's own place in the OCR box,
+        not the box's centre: 「公会联合战重复战斗」 came as one box on the 2K
+        daily 2026-12-18 and its centre (405,196) opened the 亲密度 page."""
+        frame = self.capture_frame()
+        if frame is None:
+            return False
+        roi = PVP_REPEAT_ICON_REFERENCE_ROI
+        boxes = self._ocr_boxes(frame, name="PVP 重复战斗图标", roi=roi)
+        left, top, _ = self._roi_frame(frame, roi)
+        frame_height, frame_width = frame.shape[:2]
+        for box in boxes:
+            text = normalize_ocr_text(getattr(box, "name", ""))
+            if not has_repeat_word(text):
+                continue
+            local_point = icon_press_point(box, text)
+            if local_point is None:
+                continue
+            point = (left + local_point[0], top + local_point[1])
+            self.info_set("PVP 重复战斗图标点击", f"({point[0]:.0f},{point[1]:.0f}) 字：{text}")
+            self._click_client(  # 不用确认：调用处 press_and_confirm 等结果弹窗
+                int(round(point[0])),
+                int(round(point[1])),
+                frame_width,
+                frame_height,
+                after_sleep=after_sleep,
+            )
+            return True
+        return False
+
+    def _back_home_after_repeat_press(self) -> None:
+        """The press may have opened another page (2K 2026-12-18: 亲密度);
+        the next item starts from 主页, so go back now."""
+        try:
+            if self._repeat_now() is not None:
+                return  # 有备案：图标还读得到 = 还在主页
+            from src.tasks.recovery import recover_to_home
+
+            self.log_info("镜中之战：未检测到重复战斗结果，先回主页。")
+            recover_to_home(self)
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as exc:
+            reraise_if_stopping()
+            self.log_info(f"镜中之战：点击重复战斗后返回主页失败：{exc!r}")
 
     def finish_background_battle(self, why: str = "") -> bool:
         """一键日常 calls this before 领取任务奖励 and at its end: one look at
@@ -3636,138 +3548,6 @@ class PVPTask(BaseBD2Task):
 
         return False, last_text
 
-    def _wait_loading_if_present(self, name: str, interval: float = 0.5) -> None:
-        found_loading = self._wait_for_template(
-            LOADING_TEMPLATE,
-            timeout=float(self.config.get("loading 出现等待秒数", 6.0)),
-            name=f"{name}_loading_appear",
-            interval=interval,
-        )
-        if not found_loading:
-            return
-
-        # Only the loading screen is waited for here (Leo 2026-10-15).
-        end_at = monotonic() + self._load_seconds("loading 消失等待秒数")
-        looked = False  # 至少看一次：时间已到也先看一眼再说没看到
-        while not looked or monotonic() <= end_at:
-            looked = True
-            frame = self.capture_frame()
-            result = self._match(frame, LOADING_TEMPLATE)
-            self.info_set(f"{name}_loading_gone", f"{result.score:.3f}")
-            if not self._passes(result, LOADING_TEMPLATE):
-                return
-            self.sleep(interval)
-
-    def _match(self, frame, spec: TemplateSpec) -> MatchResult:
-        empty = MatchResult(-1.0, (0, 0), (0, 0))
-        if monotonic() < self._match_pause_until:
-            return empty
-
-        try:
-            return task_vision.match_template(
-                frame,
-                spec,
-                self.config,
-                TEMPLATE_DIR,
-                cache=self._templates,
-                min_size=5,
-                loader=lambda _template_dir, spec: self._load_template(spec),
-            )
-        except RuntimeError as exc:
-            if spec.name not in self._missing_template_names:
-                self._missing_template_names.add(spec.name)
-                self.log_warning(str(exc), notify=True)
-            return empty
-        except (cv2.error, MemoryError) as exc:
-            self._match_pause_until = monotonic() + 2.0
-            message = f"图像匹配内存不足，暂停识别2秒：{spec.name}"
-            self.info_set("匹配错误", message)
-            if spec.name not in self._match_error_names:
-                self._match_error_names.add(spec.name)
-                self.log_warning(f"{message}；{exc}", notify=True)
-            return empty
-
-    def _load_template(self, spec: TemplateSpec) -> tuple[np.ndarray, np.ndarray | None]:
-        return task_vision.load_template(TEMPLATE_DIR, spec, cache=self._templates)
-
-    def _passes(self, result: MatchResult, spec: TemplateSpec) -> bool:
-        return task_vision.passes_match(result, spec, self.config)
-
-    def _ocr_text(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ) -> str:
-        return " ".join(
-            label
-            for label, _confidence in self._ocr_entries(
-                frame,
-                name,
-                roi,
-                ocr_scale=ocr_scale,
-            )
-        )
-
-    def _ocr_entries(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ) -> list[tuple[str, float]]:
-        boxes = self._ocr_boxes(
-            frame,
-            name=name,
-            roi=roi,
-            ocr_scale=ocr_scale,
-        )
-        entries = []
-        for box in boxes:
-            label = getattr(box, "name", "")
-            if not label:
-                continue
-            confidence = float(getattr(box, "confidence", 1.0))
-            if confidence > 1.0:
-                confidence /= 100.0
-            entries.append((label, confidence))
-        return entries
-
-    def _ocr_boxes(
-        self,
-        frame,
-        name: str,
-        roi: tuple[int, int, int, int] | None = None,
-        ocr_scale: float = 1.0,
-    ):
-        ocr_frame = self._crop_reference(frame, roi) if roi is not None else frame
-        try:
-            if ocr_scale <= 0:
-                raise ValueError("ocr_scale must be positive")
-            if ocr_scale != 1.0:
-                ocr_frame = cv2.resize(
-                    ocr_frame,
-                    None,
-                    fx=ocr_scale,
-                    fy=ocr_scale,
-                    interpolation=cv2.INTER_CUBIC,
-                )
-            return self.ocr(
-                frame=ocr_frame,
-                threshold=float(self.config.get("PVP OCR 阈值", 0.2)),
-                target_height=ocr_size.READ_HEIGHT,
-                log=False,
-                name=name,
-                reread=ocr_scale == 1.0,
-            )
-        except (TaskDisabledException, FinishedException):
-            raise
-        except Exception as exc:
-            reraise_if_stopping()
-            self.info_set(f"{name} OCR 错误", str(exc))
-            return []
-
     def _click_ocr_pattern_center(
         self,
         patterns: list[str],
@@ -3941,29 +3721,6 @@ class PVPTask(BaseBD2Task):
         right = round((x + width) * REFERENCE_WIDTH / ENTRY_REFERENCE_WIDTH)
         bottom = round((y + height) * REFERENCE_HEIGHT / ENTRY_REFERENCE_HEIGHT)
         return left, top, max(1, right - left), max(1, bottom - top)
-
-LOADING_TEMPLATE = TemplateSpec(
-    name="loading",
-    file_name="image/UI_loading_black.png",
-    threshold_key="加载页面阈值",
-    default_threshold=0.72,
-)
-
-QUICK_PACK_TEMPLATE = TemplateSpec(
-    name="quick_pack",
-    file_name="image/green/QuickSwitchPlayIco.png",
-    threshold_key="快速切换按钮阈值",
-    default_threshold=0.88,
-    relative_rois=QUICK_SWITCH_SEARCH_REGIONS,
-    green_mask=True,
-    scale_ratios=(0.95, 0.975, 1.0, 1.025, 1.05),
-    min_pixel_score=0.85,
-    minimum_safe_threshold=0.88,
-    # 与 SquareGoddessTask.QUICK_SWITCH_TEMPLATE 同一按钮：梦幻广场内暗色
-    # 圆底样式在 1600x901 实机帧 zncc 最高 0.838（RPT-20260902-225925），
-    # 0.85 门禁确定性误拒；同帧误检 zncc 最高 0.43，0.78 仍有足够余量。
-    min_zncc_score=0.78,
-)
 
 HOME_KEYCAP_P_TEMPLATE = TemplateSpec(
     name="home_keycap_p",

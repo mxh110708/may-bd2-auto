@@ -117,6 +117,7 @@ class TimeTextTest(unittest.TestCase):
 
 class StartHookTest(unittest.TestCase):
     def test_resuming_a_paused_task_runs_the_hook(self):
+        self.enterContext(mock.patch("src.utils.game_process.find_game_window", return_value=None))
         calls = []
         actions.on_started(lambda: calls.append("started"))
         self.addCleanup(actions._started.clear)
@@ -127,8 +128,40 @@ class StartHookTest(unittest.TestCase):
         self.assertEqual(calls, ["started"])
 
 
+class GameWindowLookupTest(unittest.TestCase):
+    def test_window_lookup_filters_and_uses_executable_for_alternate_titles(self):
+        from src.utils import game_process
+
+        def enumerate_windows(visit, arg):
+            for hwnd in range(1, 5):
+                visit(hwnd, arg)
+
+        with (
+            mock.patch("win32gui.EnumWindows", side_effect=enumerate_windows),
+            mock.patch("win32gui.IsWindowVisible", side_effect=lambda h: h != 1),
+            mock.patch(
+                "win32gui.GetClassName",
+                side_effect=lambda h: "other" if h == 2 else "UnityWndClass",
+            ),
+            mock.patch(
+                "win32gui.GetWindowText",
+                side_effect=lambda h: "other" if h == 3 else "BrownDust II",
+            ),
+            mock.patch("win32process.GetWindowThreadProcessId", return_value=(0, 123)),
+            mock.patch("psutil.Process") as process,
+        ):
+            process.return_value.name.return_value = "BrownDust II.exe"
+            self.assertEqual(3, game_process.find_game_window())
+            process.assert_called_once_with(123)
+            process.side_effect = OSError("denied")
+            self.assertEqual(4, game_process.find_game_window())
+
+
 class GameToFrontTest(unittest.TestCase):
     """Leo 2026-10-06: pressing start shows the game, not the tool."""
+
+    def setUp(self):
+        self.enterContext(mock.patch("src.utils.game_process.find_game_window", return_value=None))
 
     def test_start_brings_the_game_to_front(self):
         task = SimpleNamespace(enabled=True, paused=True)
@@ -163,10 +196,8 @@ class GameToFrontTest(unittest.TestCase):
         import win32con
         import win32gui
 
-        from src.ui.shell import clone_flow
-
         with (
-            mock.patch.object(clone_flow, "_game_window", return_value=42),
+            mock.patch("src.utils.game_process.find_game_window", return_value=42),
             mock.patch.object(win32gui, "IsIconic", return_value=True),
             mock.patch.object(win32gui, "ShowWindow") as show,
             mock.patch("src.tasks.BaseBD2Task._set_foreground_attached") as front,
@@ -176,19 +207,28 @@ class GameToFrontTest(unittest.TestCase):
         front.assert_called_once_with(42)
 
     def test_no_game_window_does_nothing(self):
-        from src.ui.shell import clone_flow
-
         with (
-            mock.patch.object(clone_flow, "_game_window", return_value=None),
+            mock.patch("src.utils.game_process.find_game_window", return_value=None),
             mock.patch("src.tasks.BaseBD2Task._set_foreground_attached") as front,
         ):
             self.assertFalse(actions.bring_game_to_front())
         front.assert_not_called()
 
-    def test_a_failure_never_blocks_the_start(self):
-        from src.ui.shell import clone_flow
+    def test_stop_during_window_activation_propagates(self):
+        from ok.task.exceptions import TaskDisabledException
 
-        with mock.patch.object(clone_flow, "_game_window", side_effect=OSError("denied")):
+        stop = TaskDisabledException()
+        with (
+            mock.patch("src.utils.game_process.find_game_window", return_value=42),
+            mock.patch("win32gui.IsIconic", return_value=False),
+            mock.patch("src.tasks.BaseBD2Task._set_foreground_attached", side_effect=stop),
+            self.assertRaises(TaskDisabledException) as raised,
+        ):
+            actions.bring_game_to_front()
+        self.assertIs(stop, raised.exception)
+
+    def test_a_failure_never_blocks_the_start(self):
+        with mock.patch("src.utils.game_process.find_game_window", side_effect=OSError("denied")):
             self.assertFalse(actions.bring_game_to_front())
 
 
@@ -493,7 +533,7 @@ class CloneJobLoginTest(unittest.TestCase):
     closed waited ten minutes for a login nothing could start, then ran on
     the title screen."""
 
-    def _run(self, game_running: bool, login_pending: bool = True):
+    def _run(self, game_running: bool, login_pending: bool = True, paused: bool = False):
         from src.ui.shell import clone_flow
         from src.utils import clone_desktop
 
@@ -507,6 +547,7 @@ class CloneJobLoginTest(unittest.TestCase):
             mock.patch.object(clone_flow, "_reload_settings"),
             mock.patch.object(clone_flow, "log_in_this_run"),
             mock.patch.object(clone_flow, "_login_pending", return_value=login_pending),
+            mock.patch.object(clone_flow, "_executor_paused", return_value=paused),
             mock.patch.object(actions, "game_running", return_value=game_running),
             mock.patch.object(clone_flow, "_open_game_only") as opened,
             mock.patch.object(actions, "start") as started,
@@ -521,6 +562,16 @@ class CloneJobLoginTest(unittest.TestCase):
 
     def test_an_open_game_just_waits_for_the_login(self):
         self.assertEqual((0, 0, True), self._run(game_running=True))
+
+    def test_an_open_game_with_nothing_running_starts_the_login(self):
+        # Live 4K 桌面分身 2026-12-11 (自动钓鱼): the game was up, the
+        # executor paused, so the auto-login never ran and the task waited
+        # ten minutes.
+        self.assertEqual((1, 0, True), self._run(game_running=True, paused=True))
+
+    def test_an_open_game_with_nothing_running_and_no_login_starts_at_once(self):
+        result = self._run(game_running=True, login_pending=False, paused=True)
+        self.assertEqual((0, 1, False), result)
 
     def test_closed_game_without_a_login_still_waits_here(self):
         # Live 4K 2026-10-10: started through ok while the game opened, the
@@ -741,6 +792,7 @@ class CloneStartTest(unittest.TestCase):
                 clone_desktop, "end_clone", side_effect=lambda: self.ended.append(1) or True
             ),
             mock.patch.object(clone_flow, "_launch", None),
+            mock.patch("src.utils.game_process.find_game_window", return_value=None),
             mock.patch.object(clone_flow, "message"),
             mock.patch("qfluentwidgets.MessageBox", box),
             mock.patch.object(data, "busy", return_value=False),
@@ -1009,7 +1061,7 @@ class CloneFrontTest(unittest.TestCase):
         process = mock.Mock()
         process.name.return_value = name
         with (
-            mock.patch.object(clone_flow, "_game_window", return_value=10),
+            mock.patch("src.utils.game_process.find_game_window", return_value=10),
             mock.patch.object(clone_flow, "_login_pending", return_value=login),
             mock.patch("win32gui.GetForegroundWindow", return_value=front),
             mock.patch("win32gui.GetAncestor", side_effect=lambda h, _flag: h),

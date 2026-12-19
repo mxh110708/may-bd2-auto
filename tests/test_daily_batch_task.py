@@ -28,25 +28,18 @@ from src.tasks.MapCollectionTask import MapCollectionTask
 from src.tasks.run_history import BEIJING_TZ, RunHistoryStore, set_default_store
 from src.tasks.task_notifications import log_task_completion
 
-_report_dir = None
-_TICKS = mock.patch.object(
-    weekly_ticks, "STATE_FILE", Path(tempfile.mkdtemp()) / "weekly_ticks.json"
-)
-
 
 def setUpModule():
-    # Batches save a run report; keep it out of the real configs folder.
-    global _report_dir
-    _report_dir = tempfile.TemporaryDirectory()
-    run_report.set_report_file(f"{_report_dir.name}/run_reports.json")
-    # 周常 ticks too.
-    _TICKS.start()
-
-
-def tearDownModule():
-    run_report.set_report_file(None)
-    _TICKS.stop()
-    _report_dir.cleanup()
+    # Simulating a clone for shutdown checks must not resize a live game window.
+    unittest.enterModuleContext(mock.patch("src.tasks.DailyBatchTask.game_size.fixed_for_run"))
+    unittest.enterModuleContext(mock.patch("src.tasks.setup_check.look", return_value=""))
+    folder = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory()))
+    unittest.enterModuleContext(
+        mock.patch.object(weekly_ticks, "STATE_FILE", folder / "weekly_ticks.json")
+    )
+    unittest.enterModuleContext(
+        mock.patch.object(run_report, "_report_file", str(folder / "run_reports.json"))
+    )
 
 
 def _beijing_ts(year, month, day, hour, minute=0) -> float:
@@ -301,6 +294,44 @@ class DailyBatchTaskTest(unittest.TestCase):
         self.assertTrue(DailyBatchTask.run(task))
         self.assertEqual(["第一项"], observed)
         self.assertEqual("第一项、第二项", task.info.get("完成"))
+
+    def test_child_result_is_visible_before_recovery_and_config_is_restored_after(self):
+        for result, note in ((False, "未找到入口"), (RuntimeError("bad"), "程序出错")):
+            with self.subTest(result=result):
+                child = _ChildTask("样本", [])
+                child.info = {"状态": "样本失败：未找到入口。"}
+                child.run = mock.Mock(side_effect=[result])
+                original = child.config
+                spec = DailyBatchChild("样本", _ChildTask)
+                task, resets = self.make_task({_ChildTask: child}, (spec,), {"样本": True})
+                events = []
+
+                def recover(item, entry, store, crashed):
+                    events.append((task.info["失败"], item.config is original, crashed))
+                    return False
+
+                with (
+                    mock.patch(
+                        "src.tasks.DailyBatchTask.game_process.game_running", return_value=True
+                    ),
+                    mock.patch.object(task, "_after_child_failed", side_effect=recover),
+                    mock.patch.object(task, "_sync_weekly_ticks"),
+                    mock.patch.object(task, "_finish_background_pvp"),
+                    mock.patch.object(task, "_maybe_shutdown_after_failures"),
+                    mock.patch.object(task, "_maybe_close_game_after_failures"),
+                    mock.patch.object(task, "_plan_close_clone"),
+                    mock.patch.object(run_report, "row_started"),
+                    mock.patch.object(
+                        run_report, "row_ended", side_effect=lambda *args: events.append(args)
+                    ),
+                ):
+                    ok = task._run_children(RUN_MODE_ALL)
+                self.assertFalse(ok)
+                self.assertEqual([("样本", run_report.FAIL, note), ("样本", False, False)], events)
+                self.assertEqual(run_report.ENDED_FAILED, task._report_ended)
+                self.assertIs(child.config, original)
+                self.assertEqual(0, child._item_limit_seconds)
+                self.assertEqual([{"check_enabled": False}], resets)
 
     def test_failure_stops_later_children_and_disabled_switch_is_skipped(self):
         class Skipped:
@@ -572,6 +603,13 @@ class DailyBatchTaskTest(unittest.TestCase):
         self.assertIs(False, task.config["做完的周常"])
         self.assertIs(False, task.config["没做的周常"])  # the player's own untick stays
 
+    def test_malformed_switches_cannot_request_shutdown_or_close(self):
+        task, _ = self.make_task({}, [], {})
+        for value in ("false", "true", 1, None, False, True):
+            task.config = {"完成日常后自动关机": value, "完成日常后关闭游戏": value}
+            self.assertIs(task._shutdown_wanted(), value is True)
+            self.assertIs(task._close_game_wanted(), value is True)
+
     def test_shutdown_counts_weekly_child_done_earlier_this_week(self):
         from src.tasks.run_history import week_start_ts
 
@@ -611,13 +649,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             (folder / "WeeklyBatchTask.json").write_text(
                 json.dumps({"末日之书": False, "制作装备": True}), encoding="utf-8"
             )
-            with (
-                mock.patch(
-                    "src.tasks.DailyBatchTask._config_file",
-                    side_effect=lambda name: folder / f"{name}.json",
-                ),
-                mock.patch("ok.util.config.Config.config_folder", temp_dir),
-            ):
+            with mock.patch("ok.util.config.Config.config_folder", temp_dir):
                 task = DailyBatchTask(SimpleNamespace(scene=None), SimpleNamespace())
                 task.load_config()
             self.assertFalse(task.config["末日之书"])
@@ -1857,6 +1889,7 @@ class CrashRestartTest(unittest.TestCase):
             mock.patch.object(clone_flow, "restart_outdated_clone", return_value=False),
             mock.patch.object(clone_flow, "hand_to_clone", return_value=False),
             mock.patch.object(clone_flow, "end_idle_clone", return_value=True),
+            mock.patch("src.utils.game_process.find_game_window", return_value=None),
             mock.patch.object(actions, "bring_game_to_front"),
         ):
             self.assertTrue(actions.start(task, None, run_mode, here=True))
@@ -2019,7 +2052,7 @@ class JunkAfterGachaFlagTest(unittest.TestCase):
     「!」 items first; otherwise it goes straight to the filter."""
 
     def _run(self, gacha_on=True, gacha_ok=True):
-        from src.tasks.JunkGearTask import AFTER_GACHA_KEY, JunkGearTask
+        from src.tasks.JunkGearTask import AFTER_SETTLE_KEY, JunkGearTask
         from src.tasks.PVPTask import PVPTask
         from src.tasks.QuickHuntTask import QuickHuntTask
 
@@ -2036,7 +2069,7 @@ class JunkAfterGachaFlagTest(unittest.TestCase):
                 pass
 
             def run(self):
-                seen.append((self.name, self.config.get(AFTER_GACHA_KEY)))
+                seen.append((self.name, self.config.get(AFTER_SETTLE_KEY)))
                 return self.result
 
         tasks = {

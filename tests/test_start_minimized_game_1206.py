@@ -44,7 +44,7 @@ class ShowMinimizedGameTest(unittest.TestCase):
     def run_helper(self, iconic, pressed):
         game = FakeGame(iconic)
         with (
-            mock.patch.object(clone_flow, "_game_window", return_value=42),
+            mock.patch("src.utils.game_process.find_game_window", return_value=42),
             mock.patch.object(win32gui, "IsIconic", side_effect=game.is_iconic),
             mock.patch.object(win32gui, "ShowWindow", side_effect=game.show),
             mock.patch("src.tasks.BaseBD2Task._set_foreground_attached") as front,
@@ -78,9 +78,9 @@ class ShowMinimizedGameTest(unittest.TestCase):
         front.assert_not_called()
 
     def test_no_game_or_an_error_never_blocks_the_start(self):
-        with mock.patch.object(clone_flow, "_game_window", return_value=None):
+        with mock.patch("src.utils.game_process.find_game_window", return_value=None):
             self.assertEqual("", actions.show_minimized_game(True))
-        with mock.patch.object(clone_flow, "_game_window", side_effect=OSError("denied")):
+        with mock.patch("src.utils.game_process.find_game_window", side_effect=OSError("denied")):
             self.assertEqual("", actions.show_minimized_game(True))
 
 

@@ -38,13 +38,12 @@ class StageDetectionTest(unittest.TestCase):
         frame = np.full((1080, 1920, 3), (60, 20, 40), dtype=np.uint8)
         self.assertIsNone(find_stage(frame))
 
-    def test_live_spawn_frame_if_available(self):
-        # Spawn frame from 2026-09-26: stage down-left of the character.
-        path = Path(".local-dev/shots/pvp_fail.png")
-        if not path.exists():
-            self.skipTest("live calibration frame not present")
+    def test_real_stage_down_left_of_party(self):
+        path = Path(__file__).parent / "fixtures" / "pvp" / "hub_dispatch_crowd_leo_1080.jpg"
         center = find_stage(cv2.imread(str(path)))
         self.assertIsNotNone(center)
+        self.assertAlmostEqual(center[0], 505, delta=15)
+        self.assertAlmostEqual(center[1], 595, delta=15)
         self.assertLess(center[0], STAGE_TARGET[0])
         self.assertGreater(center[1], STAGE_TARGET[1])
 

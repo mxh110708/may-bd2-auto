@@ -68,8 +68,6 @@ QUICK_HUNT_CHILD_CONFIG_KEYS = (
     "快速狩猎完整测试",
 )
 
-QUICK_HUNT_CONFIG_KEYS = ("执行快速狩猎", *QUICK_HUNT_CHILD_CONFIG_KEYS)
-
 
 def quick_hunt_cost(text: str) -> int | None:
     """The cost on the start button ("狩猎●6", "狩猎 84")."""
@@ -326,8 +324,6 @@ def _miss_reason(name: str, seen: str, frame) -> str:
 
 
 class QuickHuntConfigMixin:
-    include_quick_hunt_config = False
-
     quick_hunt_default_config = {
         '执行快速狩猎': True,
         **QUICK_HUNT_TARGET_DEFAULTS,
@@ -480,17 +476,11 @@ class QuickHuntConfigMixin:
         }
 
     def _install_quick_hunt_config(self) -> None:
-        if self.include_quick_hunt_config:
-            self._quick_hunt_vision = None
-            self._quick_hunt_test_action = None
+        self._quick_hunt_vision = None
+        self._quick_hunt_test_action = None
         self.default_config.update(self.quick_hunt_default_config)
         self.config_description.update(self.quick_hunt_config_description)
         self.config_type.update(self._quick_hunt_type_config())
-        if not self.include_quick_hunt_config:
-            for key in QUICK_HUNT_CONFIG_KEYS:
-                self.default_config.pop(key, None)
-                self.config_description.pop(key, None)
-                self.config_type.pop(key, None)
 
 
 class QuickHuntFeatureMixin:

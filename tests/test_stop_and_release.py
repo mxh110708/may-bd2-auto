@@ -46,6 +46,7 @@ class _StoppingChild:
 
 def _batch(children, specs, config):
     task = object.__new__(DailyBatchTask)
+    task.next_frame = lambda: None
     task.child_tasks = specs
     task.config = config
     task.info = {}

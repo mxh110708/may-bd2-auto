@@ -17,7 +17,7 @@ import numpy as np
 
 from src.tasks.map_trade.models import MatchResult
 from src.utils.junk_gear import GearItem
-from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, press_and_confirm
+from src.utils.press_confirm import press_and_confirm
 
 
 class Clock:
@@ -138,73 +138,35 @@ class JunkFilteredGridTest(unittest.TestCase):
         self.assertEqual([("R", [(0, 0)])], judged)
 
 
-class FreeGachaGraceTest(unittest.TestCase):
-    def _task(self):
-        from src.tasks.FreeGachaTask import FreeGachaTask
+class SettlementGraceTest(unittest.TestCase):
+    def test_delayed_reward_and_paid_prompt_both_stop_polling(self):
+        from src.tasks import daily_settle
+        from src.tasks.RewardClaimTasks import MissionRewardTask
 
-        task = object.__new__(FreeGachaTask)
-        task.config = {}
-        task.info_set = lambda *a, **k: None
-        task.log_info = lambda *a, **k: None
-        task.clock = Clock()
-        task.sleep = task.clock.sleep
-        return task
-
-    def test_a_free_entry_drawn_late_is_still_pulled(self):
-        task = self._task()
-        looks = iter([(False, "装备抽抽乐 查看概率", True), (True, "所有免费抽抽乐", True)])
-        timeouts = []
-        task._wait_for_free_gacha = lambda name, timeout=None: timeouts.append(timeout) or next(
-            looks
-        )
-        opened = []
-        task._open_confirm_dialog_with_retry = lambda name: opened.append(name) or False
-        task._fail_run = lambda stage: False
-        self.assertFalse(task._run_free_section("服装抽抽乐", verify_finished=True))
-        self.assertEqual(["服装抽抽乐"], opened)
-        self.assertEqual([None, SLOW_PC_GRACE_SECONDS], timeouts)
-
-    def test_no_free_entry_after_the_grace_is_still_a_skip(self):
-        task = self._task()
-        task._wait_for_free_gacha = lambda name, timeout=None: (False, "查看概率", True)
-        task._open_confirm_dialog_with_retry = lambda name: self.fail("opened without a free pull")
-        self.assertTrue(task._run_free_section("服装抽抽乐", verify_finished=True))
-
-    def test_a_free_entry_read_at_once_has_no_second_look(self):
-        task = self._task()
-        timeouts = []
-        task._wait_for_free_gacha = lambda name, timeout=None: timeouts.append(timeout) or (
-            True,
-            "所有免费抽抽乐",
-            True,
-        )
-        task._open_confirm_dialog_with_retry = lambda name: False
-        task._fail_run = lambda stage: False
-        task._run_free_section("服装抽抽乐", verify_finished=True)
-        self.assertEqual([None], timeouts)
-
-    def _dialog_task(self, texts, loading=False):
-        task = self._task()
-        task.capture_frame = lambda: np.zeros((10, 10, 3), dtype=np.uint8)
-        task._match = lambda _frame, _spec: MatchResult(-1.0, (0, 0), (0, 0))
-        task._passes = lambda _result, _spec: loading
-        texts = iter(texts)
-        task._ocr_text = lambda _frame, name: next(texts)
-        return task
-
-    def test_a_dialog_missed_on_one_frame_is_still_open(self):
-        # The skip presses that follow a "closed" dialog would land on it.
-        task = self._dialog_task(["", "确认抽抽乐 是否全部进行"])
-        self.assertTrue(task._confirm_dialog_still_open("服装抽抽乐"))
-
-    def test_a_dialog_gone_on_two_frames_is_submitted(self):
-        task = self._dialog_task(["", ""])
-        self.assertFalse(task._confirm_dialog_still_open("服装抽抽乐"))
-
-    def test_loading_is_believed_at_once(self):
-        task = self._dialog_task([], loading=True)
-        self.assertFalse(task._confirm_dialog_still_open("服装抽抽乐"))
-        self.assertEqual([], task.clock.sleeps)
+        for paid in (False, True):
+            with self.subTest(paid=paid):
+                clock = Clock()
+                task = object.__new__(MissionRewardTask)
+                task.log_info = task._status_set = task._note_why = mock.Mock()
+                task.sleep = clock.sleep
+                task.capture_frame = lambda: None
+                task.press_and_confirm = mock.Mock(return_value=True)
+                task._settle_press_cancel = mock.Mock()
+                task._save_settle_pictures = mock.Mock()
+                task._settle_reward_seen = mock.Mock(side_effect=[
+                    (False, False, "进行中"), (False, False, ""),
+                    (not paid, paid, "购买" if paid else "REWARD"),
+                    (False, False, ""),
+                ])
+                with (
+                    mock.patch.object(daily_settle, "monotonic", clock),
+                    mock.patch.object(daily_settle, "one_click_lit", return_value=True),
+                ):
+                    self.assertIs(task._settle_one_click([]), not paid)
+                self.assertEqual(2, clock.now)
+                self.assertEqual(int(paid), task._settle_press_cancel.call_count)
+                self.assertEqual(int(not paid), task._save_settle_pictures.call_count)
+                task.press_and_confirm.assert_called_once()
 
 
 class RefineGraceTest(unittest.TestCase):

@@ -16,6 +16,7 @@ import time
 from ok import Logger
 from ok.util.file import get_relative_path, read_json_file, write_json_file
 
+from src.tasks.task_names import task_label
 from src.utils import accounts
 from src.utils.game_day import DAILY_REFRESH_HOUR, GAME_TZ
 from src.utils.plain_text import plain
@@ -209,5 +210,5 @@ def group_by_task(day_entries: list[dict]) -> list[tuple[str, list[dict]]]:
     """(task name, its runs oldest first), tasks in the order they first ran."""
     groups: dict[str, list[dict]] = {}
     for entry in day_entries:
-        groups.setdefault(str(entry.get("name") or ""), []).append(entry)
+        groups.setdefault(task_label(str(entry.get("name") or "")), []).append(entry)
     return list(groups.items())

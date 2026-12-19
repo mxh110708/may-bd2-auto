@@ -58,7 +58,7 @@ class TouchGuardTest(unittest.TestCase):
 def _config(values):
     from ok.util.config import Config
 
-    folder = tempfile.mkdtemp()
+    folder = unittest.enterModuleContext(tempfile.TemporaryDirectory())
     return Config("card", dict(values), folder=os.path.abspath(folder))
 
 

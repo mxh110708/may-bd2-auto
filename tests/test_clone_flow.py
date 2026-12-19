@@ -4,14 +4,14 @@ from types import SimpleNamespace
 from unittest import mock
 
 from src.ui.shell import actions, clone_flow
-from src.utils import clone_desktop, unified_log
+from src.utils import clone_desktop, clone_logs, unified_log
 
 
 class CloneLogRelayTest(unittest.TestCase):
     def setUp(self):
         unified_log.clear()
         self.addCleanup(unified_log.clear)
-        self.enterContext(mock.patch.object(clone_flow, "_log_cursors", {}))
+        self.enterContext(mock.patch.object(clone_logs, "_log_cursors", {}))
         self.enterContext(mock.patch.object(clone_desktop, "in_clone", return_value=False))
 
     def test_incremental_visual_logs_include_first_and_terminal_entries(self):
@@ -36,17 +36,58 @@ class CloneLogRelayTest(unittest.TestCase):
         unified_log.emit(
             "进入关卡", source="塔洛斯教材", category="vision", run_id="s1", starts_run=True
         )
-        lines = clone_flow._published_logs("vision")
+        lines = clone_logs.publish("vision")
         unified_log.clear()
         status = {"pid": 1, "session": 2, "task": "每日跑商", "logs": lines}
-        self.assertEqual(1, clone_flow._relay_logs(status, "vision"))
-        self.assertEqual(0, clone_flow._relay_logs(status, "vision"))
+        self.assertEqual(1, clone_logs.relay(status, "vision"))
+        self.assertEqual(0, clone_logs.relay(status, "vision"))
         entry, = unified_log.entries(run_id="s1")
         self.assertTrue(entry.starts_run)
         self.assertEqual(entry.source, "塔洛斯教材 (分身)")
         status["logs"] = [[lines[0][0] + 1, 10, 20, "无来源"]]
-        clone_flow._relay_logs(status, "vision")
+        clone_logs.relay(status, "vision")
         self.assertNotIn("每日跑商", unified_log.entries()[-1].source)
+
+    def test_invalid_entries_neither_emit_nor_consume_sequence(self):
+        for invalid in (42, None, "1234", {"1": "bad"}):
+            self.assertEqual([], clone_flow.RemoteTask({"logs": invalid}).remote_logs)
+            self.assertEqual(0, clone_logs.relay({"logs": invalid}, "vision"))
+        status = {"logs": [
+            "1234", [1, 1, 20, "开始"], [2, 1, float("inf"), "坏等级"],
+            [2, 1, 20, {}], [2, 1, 20, "错误来源", {}], [2, 1, 20, "错误标识", "任务", 1],
+            [2.5, 1, 20, "小数序号"], [2, 1, 20, "结束", "任务", "r", False],
+            [99, float("inf"), 20, "坏时间"], [100, 1, 20, "坏标记", "任务", "r", "false"],
+        ]}
+        self.assertEqual(2, clone_logs.relay(status, "vision"))
+        self.assertEqual(["开始", "结束"], [e.text for e in unified_log.entries()])
+        status["logs"] = [[3, 2, 20, "后续", "任务", "r"]]
+        self.assertEqual(1, clone_logs.relay(status, "vision"))
+        status["logs"] = [[1, 1, 20, "旧快照", "任务", "r"]]
+        self.assertEqual(0, clone_logs.relay(status, "vision"))
+
+    def test_clear_then_replay_only_delivers_new_lines_until_restart(self):
+        status = {"pid": 1, "session": 10, "logs": [
+            [2, 2, 20, "后", "剧情", "a"], [1, 1, 20, "前", "剧情", "a", True],
+        ]}
+        with mock.patch.object(clone_desktop, "read_status", return_value=status):
+            self.assertEqual(2, clone_flow.relay_clone_logs())
+            self.assertEqual(["前", "后"], [e.text for e in unified_log.entries()])
+            unified_log.clear()
+            self.assertEqual(0, clone_flow.relay_clone_logs())
+            status["logs"].append([3, 3, 20, "新", "剧情", "a"])
+            self.assertEqual(1, clone_flow.relay_clone_logs())
+            status["logs"] = [[1, 4, 20, "重启", "剧情", "b", True]]
+            self.assertEqual(0, clone_flow.relay_clone_logs())
+            status["session"] = 11
+            self.assertEqual(1, clone_flow.relay_clone_logs())
+            self.assertEqual(["新", "重启"], [e.text for e in unified_log.entries()])
+
+    def test_malformed_snapshot_cannot_reset_cursor(self):
+        status = {"pid": 1, "session": 2, "logs": [[8, 10, 20, "已转发", "任务", "r"]]}
+        self.assertEqual(1, clone_logs.relay(status, "vision"))
+        bad = {"pid": 2, "session": 3, "logs": [[10, 0, 20, None]]}
+        self.assertEqual(0, clone_logs.relay(bad, "vision"))
+        self.assertEqual(0, clone_logs.relay(status, "vision"))
 
     def test_restart_and_legacy_sequence_rollback(self):
         visual = {"pid": 1, "session": 100, "task": "天赋技能练习",

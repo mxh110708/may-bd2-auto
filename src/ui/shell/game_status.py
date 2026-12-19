@@ -154,7 +154,7 @@ def running_status(
         key = report.get("current")
         index = next((i for i, row in enumerate(rows) if row.get("key") == key), None)
         row = rows[index] if index is not None else None
-        name = str(row.get("name") or "") if row else ""
+        name = data.task_display_name(str(row.get("name") or "")) if row else ""
         icon = data.CHILD_META.get(key or "", ("", "loader-circle", ""))[1]
         started = report.get("started")
         done, skipped, failed = _counts(rows)

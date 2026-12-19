@@ -105,6 +105,7 @@ class TitleScreenBatchTest(unittest.TestCase):
             Later: child("广场女神像"),
         }
         task = object.__new__(DailyBatchTask)
+        task.next_frame = lambda: None
         task.child_tasks = (
             DailyBatchChild("第一项", First),
             DailyBatchChild("失败项", Failed),

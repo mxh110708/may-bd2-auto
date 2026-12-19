@@ -257,7 +257,7 @@ class StoryCardNavigationMixin:
         ):
             return True
         if not quiet:
-            self.task.log_warning("跑商：等待卡带选择页稳定超时，未能确认页面。")
+            self.task.log_warning(f"{self._who()}：等待卡带选择页稳定超时，未能确认页面。")
         return False
 
     def _quick_switch_page_confirmed(self, timeout: float = 10.0) -> bool:

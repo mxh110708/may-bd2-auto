@@ -6,15 +6,9 @@ from dataclasses import dataclass
 import numpy as np
 
 from src.tasks.map_trade.action_icons import (
-    ABSORB_ICON,
     ACTION_SLOT_CENTER_RELATIVE_ROIS,
     ACTION_SLOT_CENTERS_REFERENCE,
     ACTION_SLOT_RELATIVE_ROIS,
-    SANDBOX_ACTION_ICONS,
-    SEARCH_ICON,
-    SKILL_GROUP_CENTERS_REFERENCE,
-    SUBDUE_ICON,
-    SUMMON_ICON,
 )
 from src.tasks.map_trade.card_status import StoryCardCompletion
 from src.tasks.map_trade.models import CardSpec, MapPageMode, MatchResult, TemplateSpec
@@ -29,7 +23,6 @@ from src.utils.cartridge_quick_switch import (
     STORY_TAB_HIGHLIGHT_REGION,
     tab_point,
 )
-from src.utils.vision_models import FrameGeometry
 
 QUICK_SWITCH_TEMPLATE = TemplateSpec(
     "快速切换按钮",
@@ -412,9 +405,6 @@ HOME_DIMMED_P95_THRESHOLD = 185.0
 # shop closed, auto-move, collection event) 43-132.
 PAGE_COVERED_TOP_P99 = 170.0
 PAGE_COVERED_TOP_BAR = (0.0, 0.0, 1.0, 0.06)
-STORY_SANDBOX_STABLE_HITS = 2
-STORY_SANDBOX_SWITCH_WINDOW = 5
-STORY_SANDBOX_SWITCH_WINDOW_HITS = 3
 SANDBOX_TEMPLATES = (
     TemplateSpec(
         "箱庭小地图缩放按钮",
@@ -510,89 +500,6 @@ SANDBOX_MINIMAP_TEMPLATE_NAME = SANDBOX_TEMPLATES[0].name
 # How many of the four caps prove the field (C and H both, as before, or
 # any two once M / Q join).
 FIELD_KEYCAP_MIN_PASSES = 2
-SANDBOX_SKILL_GROUP_TEMPLATE_SCORE = 0.95
-# Structural gates retain candidates in complex backgrounds; HSV semantics
-# below decide whether a slot is selected or unselected.
-SANDBOX_SKILL_GROUP_PIXEL_SCORE = 0.80
-SANDBOX_SKILL_GROUP_ZNCC_SCORE = None
-SANDBOX_SKILL_SELECTED_YELLOW_MIN_RATIO = 0.20
-SANDBOX_SKILL_UNSELECTED_YELLOW_MAX_RATIO = 0.10
-SANDBOX_SKILL_GROUP_SCALE_RATIOS = (0.90, 0.95, 1.0, 1.05, 1.10, 1.15, 1.20, 1.25, 1.30, 1.35)
-SANDBOX_SKILL_GROUP_SEARCH_ROI = (0.80, 0.85, 0.96, 1.0)
-# The map confirmation path is restricted to these two map-only templates.
-# It is intentionally separate from action-slot identity gates: WGC at a
-# small viewport can lower raw template correlation while preserving edges.
-SANDBOX_MAP_EVIDENCE_MIN_SCORE = 0.80
-SANDBOX_MAP_EVIDENCE_MIN_PIXEL = 0.84
-SANDBOX_MAP_EVIDENCE_MIN_ZNCC = 0.78
-SANDBOX_MAP_EVIDENCE_MIN_GRADIENT = 0.50
-SANDBOX_MAP_EVIDENCE_MIN_EDGE = 0.85
-SANDBOX_MAP_EVIDENCE_MIN_COMPOSITE = 0.80
-SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER = SKILL_GROUP_CENTERS_REFERENCE[1]
-SANDBOX_SKILL_SLOT_2_REFERENCE_CENTER = SKILL_GROUP_CENTERS_REFERENCE[2]
-SANDBOX_SKILL_SLOT_1_RELATIVE_POINT = (
-    SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER[0] / FHD_1080.width,
-    SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER[1] / FHD_1080.height,
-)
-SANDBOX_SKILL_SLOT_1_CENTER_ROI = (
-    1620 / FHD_1080.width,
-    950 / FHD_1080.height,
-    1710 / FHD_1080.width,
-    1060 / FHD_1080.height,
-)
-SANDBOX_SKILL_SLOT_2_CENTER_ROI = (
-    1710 / FHD_1080.width,
-    950 / FHD_1080.height,
-    1800 / FHD_1080.width,
-    1060 / FHD_1080.height,
-)
-
-
-def _sandbox_skill_template(
-    name: str,
-    file_name: str,
-    candidate_center_roi: tuple[float, float, float, float],
-) -> TemplateSpec:
-    return TemplateSpec(
-        name,
-        f"image/green/{file_name}",
-        SANDBOX_SKILL_GROUP_TEMPLATE_SCORE,
-        green_mask=True,
-        relative_roi=SANDBOX_SKILL_GROUP_SEARCH_ROI,
-        scale_ratios=SANDBOX_SKILL_GROUP_SCALE_RATIOS,
-        candidate_center_roi=candidate_center_roi,
-        min_pixel_score=SANDBOX_SKILL_GROUP_PIXEL_SCORE,
-        minimum_safe_threshold=SANDBOX_SKILL_GROUP_TEMPLATE_SCORE,
-        min_zncc_score=SANDBOX_SKILL_GROUP_ZNCC_SCORE,
-    )
-
-
-SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE = _sandbox_skill_template(
-    "技能组1号选中",
-    "SandboxSkillSlot1AvailableGE.png",
-    SANDBOX_SKILL_SLOT_1_CENTER_ROI,
-)
-SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE = _sandbox_skill_template(
-    "技能组2号未选中",
-    "SandboxSkillSlot2UsedGE.png",
-    SANDBOX_SKILL_SLOT_2_CENTER_ROI,
-)
-SANDBOX_SKILL_SLOT_2_SELECTED_TEMPLATE = _sandbox_skill_template(
-    "技能组2号选中",
-    "SandboxSkillSlot2AvailableGE.png",
-    SANDBOX_SKILL_SLOT_2_CENTER_ROI,
-)
-SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE = _sandbox_skill_template(
-    "技能组1号未选中",
-    "SandboxSkillSlot1UsedGE.png",
-    SANDBOX_SKILL_SLOT_1_CENTER_ROI,
-)
-SANDBOX_SKILL_STATE_TEMPLATES = (
-    SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_2_SELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-)
 # The BROWN DUST logo of the loading screen comes in two sizes: the larger
 # one is 1.2x as wide (258 vs 215 px at 1080p; 4K PC 1080p clone 2026-11-05,
 # two of three live loading frames were not recognised before).
@@ -650,6 +557,11 @@ MERCHANT_NAV_TOAST_OCR_ROI = (430, 115, 420, 100)
 MERCHANT_TRAVEL_DIALOG_KEYWORDS = ("立即前往", "自动移动")
 MERCHANT_TRAVEL_DIALOG_OCR_ROI = (400, 260, 480, 140)
 MERCHANT_NAV_OUTCOME_TIMEOUT = 4.0
+# After 确认: the dialog seen on this many looks in a row (~0.5 s apart; it
+# fades in 0.8 s after_sleep) is a lost press, and 确认 is pressed again,
+# up to TRAVEL_CONFIRM_PRESSES presses in all (player v0.5.39 2026-12-13).
+TRAVEL_DIALOG_STILL_LOOKS = 2
+TRAVEL_CONFIRM_PRESSES = 2
 # Walks may take this long while the screen moves; a still screen ends the
 # wait after STUCK_SECONDS (Leo 2026-10-14 「顶多等8秒到10秒」).
 MERCHANT_ARRIVAL_TIMEOUT = 40.0
@@ -722,6 +634,10 @@ MERCHANT_NAV_GUIDE_REFERENCE_POINT = (288 * 1280 / 1920, 112 * 720 / 1080)
 # 参考系，由 vision.reference_roi / match 统一缩放（代码质量阶段 B-1 补注）。
 MERCHANT_NAV_MENU_OCR_ROI = (220, 40, 360, 340)
 MERCHANT_NAV_CONFIRM_OCR_ROI = (620, 350, 230, 240)
+# 取消 sits left of 确认 (720p x ~540 vs ~700): the 确认 box above never held
+# it, so a dialog to be cancelled stayed up (2K 桌面分身 2026-12-15, #810 T4).
+# Both buttons and 「不再显示」 fit here; the 取消 pattern is exact.
+MERCHANT_NAV_CANCEL_OCR_ROI = (440, 350, 440, 240)
 MERCHANT_NAV_GUIDE_TIMEOUT = 3.0
 MERCHANT_NAV_MENU_OCR_TIMEOUT = 6.0
 MERCHANT_NAV_MENU_OCR_INTERVAL = 0.5
@@ -912,29 +828,6 @@ class MapPageDetection:
     evidence: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True)
-class SandboxConfirmation:
-    """One-frame evidence used to confirm a story-card sandbox."""
-
-    map_signal_hits: int
-    skill_state_hits: int
-    action_hits: int
-    skill_group: int | None
-    geometry: FrameGeometry | None = None
-    action_states: tuple[tuple[str, str], ...] = ()
-    reason: str = ""
-
-    @property
-    def passed(self) -> bool:
-        return (
-            (self.geometry is None or self.geometry.accepted)
-            and self.map_signal_hits >= 1
-            and self.skill_state_hits >= 2
-            and self.skill_group == 1
-            and self.action_hits >= 3
-        )
-
-
 HAND_TEMPLATE = TemplateSpec(
     "传送阵交互按钮",
     "image/green/IcoHand.png",
@@ -961,40 +854,10 @@ SANDBOX_TELEPORT_SKILL_TEMPLATE = TemplateSpec(
     minimum_safe_threshold=0.95,
     min_zncc_score=0.85,
 )
-# Keep the historical strict TemplateSpec above for compatibility.  The
-# low-resolution sandbox path uses the independent ActionIconSpec set so its
-# local evidence gates can evolve without changing generic callers.
-SANDBOX_SKILL_ACTION_ICONS = SANDBOX_ACTION_ICONS
-
-
-def _sandbox_empty_slot_template(slot_name: str) -> TemplateSpec:
-    return TemplateSpec(
-        f"{slot_name}空技能槽加号",
-        "image/Skill-Nothing.png",
-        0.78,
-        relative_roi=ACTION_SLOT_RELATIVE_ROIS[slot_name],
-        candidate_center_roi=ACTION_SLOT_CENTER_RELATIVE_ROIS[slot_name],
-        scale_ratios=(0.55, 0.65, 0.75, 0.85, 0.95, 1.05, 1.15, 1.25),
-        min_pixel_score=0.70,
-        minimum_safe_threshold=0.78,
-    )
-
-
-SANDBOX_EMPTY_SLOT_TEMPLATES = tuple(
-    (slot_name, _sandbox_empty_slot_template(slot_name))
-    for slot_name in ACTION_SLOT_CENTERS_REFERENCE
-)
 SANDBOX_TELEPORT_SKILL_REFERENCE_CENTER = ACTION_SLOT_CENTERS_REFERENCE["teleport"]
 SANDBOX_TELEPORT_SKILL_RELATIVE_POINT = (
     SANDBOX_TELEPORT_SKILL_REFERENCE_CENTER[0] / FHD_1080.width,
     SANDBOX_TELEPORT_SKILL_REFERENCE_CENTER[1] / FHD_1080.height,
-)
-SANDBOX_CONFIRM_ACTION_TEMPLATES = (
-    ("吸收", ABSORB_ICON.template),
-    ("探查", SEARCH_ICON.template),
-    ("召集", SUMMON_ICON.template),
-    ("压制", SUBDUE_ICON.template),
-    ("传送阵技能", SANDBOX_TELEPORT_SKILL_TEMPLATE),
 )
 # Area-map teleport icon by pixel similarity.  Live 2K: the real icon 0.94
 # (施塔因之塔, others <= 0.62) and 0.955 on 科库托斯研究设施, where the inn and NPC
@@ -1217,7 +1080,6 @@ AREA_MAP_BACK_TEMPLATE = TemplateSpec(
     min_pixel_score=0.85,
     minimum_safe_threshold=0.88,
 )
-AREA_MAP_SCAN_LIMIT = 24
 # Where the area map draws the floor and its exit labels (header and footer
 # left out), and the exit icon's offsets under a label (1080p; live 2K
 # 2026-09-30: label centre y 675, its green house icon y 694).
@@ -1238,7 +1100,6 @@ AREA_MAP_CHANGE_INTERVAL = 0.25
 AREA_MAP_CLICK_SETTLE_SECONDS = 0.5
 AREA_MAP_TELEPORT_CLUSTER_RADIUS = 24
 SANDBOX_MAP_SETTLE_SECONDS = 0.5
-SANDBOX_SKILL_GROUP_SWITCH_SETTLE_SECONDS = 0.5
 SANDBOX_TELEPORT_SKILL_TIMEOUT = 5.0
 SANDBOX_TELEPORT_SKILL_POLL_INTERVAL = 0.25
 TELEPORT_INTERACTION_CLICK_DELAY = 0.5
@@ -1256,7 +1117,6 @@ TELEPORT_MAP_TRAVEL_SETTLE_SECONDS = 1.5
 TELEPORT_LOADING_DARK_P95 = 40
 TELEPORT_GENERATION_OCR_TIMEOUT = 8.0
 TELEPORT_GENERATION_OCR_INTERVAL = 0.25
-TELEPORT_MAP_FIRST_PAGE_LIMIT = AREA_MAP_SCAN_LIMIT
 # Pages flipped in one direction while looking for a map by name (chapter 18
 # has 10 pages; a flip that changes nothing ends the direction early).
 TELEPORT_MAP_SEEK_LIMIT = 12

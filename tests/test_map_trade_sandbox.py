@@ -1,18 +1,19 @@
 """Map-trade sandbox tests (split from test_map_trade.py)."""
 
 import unittest
-from itertools import cycle
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock
 
 import cv2
 import numpy as np
 
 from src.tasks.map_trade.action_icons import (
     ABSORB_ICON,
-    SEARCH_ICON,
-    SUMMON_ICON,
+    SKILL_GROUP_CENTERS_REFERENCE,
+    ActionIconDetector,
+    ActionIconState,
+    selected_skill_group,
 )
 from src.tasks.map_trade.card_status import (
     SUPPRESS_COMPLETED_TEMPLATE,
@@ -20,23 +21,8 @@ from src.tasks.map_trade.card_status import (
 )
 from src.tasks.map_trade.models import (
     MatchResult,
-    ScreenState,
 )
 from src.tasks.map_trade.navigator import (
-    SANDBOX_CONFIRM_ACTION_TEMPLATES,
-    SANDBOX_SKILL_GROUP_PIXEL_SCORE,
-    SANDBOX_SKILL_GROUP_TEMPLATE_SCORE,
-    SANDBOX_SKILL_SELECTED_YELLOW_MIN_RATIO,
-    SANDBOX_SKILL_SLOT_1_CENTER_ROI,
-    SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER,
-    SANDBOX_SKILL_SLOT_1_RELATIVE_POINT,
-    SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_2_CENTER_ROI,
-    SANDBOX_SKILL_SLOT_2_SELECTED_TEMPLATE,
-    SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE,
-    SANDBOX_SKILL_STATE_TEMPLATES,
-    SANDBOX_SKILL_UNSELECTED_YELLOW_MAX_RATIO,
     SANDBOX_TEMPLATES,
     STORY_BADGE_ENCODED_MIN_MARGIN,
     STORY_BADGE_ENCODED_OCR_MARGIN,
@@ -48,9 +34,7 @@ from src.tasks.map_trade.navigator import (
     STORY_BADGE_OCR_MIN_CONFIDENCE,
     STORY_BADGE_PIXEL_SCORE,
     STORY_BADGE_TEMPLATE_SCORE,
-    STORY_SANDBOX_SWITCH_WINDOW,
     Navigator,
-    SandboxConfirmation,
     StoryBadgeCandidate,
     StoryBadgeDetection,
 )
@@ -58,7 +42,7 @@ from src.tasks.map_trade.navigator import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class SandboxConfirmationTest(unittest.TestCase):
+class FieldSignalsTest(unittest.TestCase):
     def test_story_card_state_templates_are_packaged_with_alpha_masks(self):
         template_root = ROOT / "recognition-assets" / "template-assets"
         expected_shapes = {
@@ -109,317 +93,100 @@ class SandboxConfirmationTest(unittest.TestCase):
                 self.assertGreater(np.count_nonzero(template[:, :, 3] == 0), 0)
                 self.assertGreater(np.count_nonzero(template[:, :, 3] == 255), 0)
 
-    def test_sandbox_skill_group_templates_use_strict_slot_specific_gates(self):
-        self.assertEqual(
-            (
-                SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-                SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE,
-                SANDBOX_SKILL_SLOT_2_SELECTED_TEMPLATE,
-                SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-            ),
-            SANDBOX_SKILL_STATE_TEMPLATES,
-        )
-        for spec in SANDBOX_SKILL_STATE_TEMPLATES:
-            with self.subTest(spec=spec.name):
-                self.assertTrue(spec.green_mask)
-                self.assertEqual(SANDBOX_SKILL_GROUP_TEMPLATE_SCORE, spec.threshold)
-                self.assertEqual(SANDBOX_SKILL_GROUP_PIXEL_SCORE, spec.min_pixel_score)
-                self.assertIsNone(spec.min_zncc_score)
-                self.assertEqual(
-                    SANDBOX_SKILL_GROUP_TEMPLATE_SCORE,
-                    spec.minimum_safe_threshold,
-                )
-        self.assertEqual(
-            SANDBOX_SKILL_SLOT_1_CENTER_ROI,
-            SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE.candidate_center_roi,
-        )
-        self.assertEqual(
-            SANDBOX_SKILL_SLOT_2_CENTER_ROI,
-            SANDBOX_SKILL_SLOT_2_SELECTED_TEMPLATE.candidate_center_roi,
-        )
-        self.assertEqual(
-            "image/green/SandboxSkillSlot1AvailableGE.png",
-            SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE.file_name,
-        )
-        self.assertEqual(
-            "image/green/SandboxSkillSlot2UsedGE.png",
-            SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE.file_name,
-        )
-        self.assertLess(
-            SANDBOX_SKILL_UNSELECTED_YELLOW_MAX_RATIO,
-            SANDBOX_SKILL_SELECTED_YELLOW_MIN_RATIO,
-        )
+    def test_each_group_is_recognized_without_other_buttons(self):
+        for group, center in SKILL_GROUP_CENTERS_REFERENCE.items():
+            with self.subTest(group=group):
+                frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+                cv2.circle(frame, center, 18, (0, 220, 255), -1)
+                self.assertEqual(group, selected_skill_group(frame))
 
-    def test_story_sandbox_skill_group_uses_color_when_all_templates_match(self):
+    def test_ambiguous_group_buttons_are_rejected(self):
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        passed_specs = {
-            SANDBOX_TEMPLATES[0],
-            *SANDBOX_SKILL_STATE_TEMPLATES,
-            ABSORB_ICON.template,
-            SEARCH_ICON.template,
-            SUMMON_ICON.template,
-        }
-        result = MatchResult(0.99, (100, 100), (40, 40), 0.96, 0.90)
-        selected_slot_specs = {
-            SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-            SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-        }
+        for group in (1, 2):
+            cv2.circle(frame, SKILL_GROUP_CENTERS_REFERENCE[group], 18, (0, 220, 255), -1)
+        self.assertIsNone(selected_skill_group(frame))
+
+    def test_partly_lit_rival_button_prevents_a_false_selection(self):
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        cv2.circle(frame, SKILL_GROUP_CENTERS_REFERENCE[1], 18, (0, 220, 255), -1)
+        cv2.circle(frame, SKILL_GROUP_CENTERS_REFERENCE[2], 10, (0, 220, 255), -1)
+        self.assertIsNone(selected_skill_group(frame))
+
+    def _field_with(self, *signals):
         vision = SimpleNamespace(
-            match=lambda _frame, _spec: result,
-            passes=lambda _result, spec: spec in passed_specs,
-            template_hsv_color_ratios=lambda _frame, spec, _result: (
-                (0.55, 0.20, 0.90) if spec in selected_slot_specs else (0.01, 0.90, 0.60)
-            ),
+            match=lambda frame, spec: MatchResult(1.0, (0, 0), (1, 1)),
+            passes=lambda match, spec: spec.name in signals,
         )
-        navigator = Navigator(SimpleNamespace(info_set=lambda *_args: None), vision)
+        return Navigator(SimpleNamespace(), vision).sandbox_cues_shown(object())
 
-        confirmation = navigator._match_story_sandbox_signals(frame)
+    def test_quick_switch_with_only_home_key_is_not_the_field(self):
+        self.assertFalse(self._field_with(SANDBOX_TEMPLATES[1].name, "箱庭按键H"))
 
-        self.assertEqual(4, confirmation.skill_state_hits)
-        self.assertEqual(1, confirmation.skill_group)
-        self.assertTrue(confirmation.passed)
+    def test_quick_switch_with_a_field_key_is_enough(self):
+        for key in "CMQ":
+            with self.subTest(key=key):
+                self.assertTrue(self._field_with(SANDBOX_TEMPLATES[1].name, "箱庭按键" + key))
 
-    def test_story_sandbox_skill_group_rejects_ambiguous_slot_color(self):
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        result = MatchResult(0.99, (100, 100), (40, 40), 0.96, 0.90)
+    def test_keycaps_without_map_need_two_hits(self):
+        for key in "CHMQ":
+            self.assertFalse(self._field_with("箱庭按键" + key))
+        self.assertTrue(self._field_with("箱庭按键C", "箱庭按键H"))
+
+    def test_badge_candidates_fall_back_on_missing_empty_or_failed_evidence(self):
+        fallback = MatchResult(0.8, (20, 30), (10, 10))
+        for evidence in (None, Mock(return_value=()), Mock(side_effect=ValueError)):
+            with self.subTest(evidence=evidence):
+                vision = SimpleNamespace(match_all=Mock(return_value=[fallback]))
+                if evidence is not None:
+                    vision.match_evidence_all = evidence
+                nav = Navigator(SimpleNamespace(), vision)
+                hits = nav._story_badge_template_candidates(None, object(), peak_radius=6)
+                self.assertEqual((fallback,), hits)
+                vision.match_all.assert_called_once()
+
+    def test_badge_evidence_preserves_order_without_fallback(self):
+        hits = (MatchResult(0.8, (2, 1), (2, 2)), MatchResult(0.9, (8, 9), (2, 2)))
         vision = SimpleNamespace(
-            template_hsv_color_ratios=lambda _frame, _spec, _result: (
-                0.15,
-                0.15,
-                0.80,
-            )
+            match_evidence_all=Mock(return_value=[SimpleNamespace(result=h) for h in hits]),
+            match_all=Mock(),
         )
-        navigator = Navigator(SimpleNamespace(info_set=lambda *_args: None), vision)
+        nav = Navigator(SimpleNamespace(), vision)
+        self.assertEqual(hits, nav._story_badge_template_candidates(None, object(), peak_radius=6))
+        vision.match_all.assert_not_called()
 
-        state = navigator._sandbox_skill_slot_state(
-            frame,
-            SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-            result,
-            True,
-            SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-            result,
-            True,
-        )
+    def test_badge_slot_fallback_only_accepts_candidates_in_the_anchor_slot(self):
+        from src.tasks.map_trade.navigator_constants import StoryBadgeGrid
 
-        self.assertEqual("unknown", state)
-
-    def test_story_sandbox_skill_group_uses_other_slot_template_when_missing(self):
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        result = MatchResult(0.99, (1644, 983), (55, 55), 0.94, 0.60)
-        vision = SimpleNamespace(
-            template_hsv_color_ratios=lambda _frame, spec, _result: (
-                (0.71, 0.28, 1.0)
-                if spec is SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE
-                else (0.01, 0.99, 0.56)
-            )
-        )
-        navigator = Navigator(SimpleNamespace(info_set=lambda *_args: None), vision)
-
-        state = navigator._sandbox_skill_slot_state(
-            frame,
-            SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-            MatchResult(-1.0, (0, 0), (0, 0)),
-            False,
-            SANDBOX_SKILL_SLOT_1_UNSELECTED_TEMPLATE,
-            result,
-            True,
-        )
-
-        self.assertEqual("selected", state)
-
-    def test_story_sandbox_confirmation_matches_all_signal_groups_and_accepts_three_actions(self):
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        passed_specs = {
-            SANDBOX_TEMPLATES[0],
-            SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE,
-            SANDBOX_SKILL_SLOT_2_UNSELECTED_TEMPLATE,
-            ABSORB_ICON.template,
-            SEARCH_ICON.template,
-            SUMMON_ICON.template,
-        }
-        calls = []
-        result = MatchResult(0.99, (100, 100), (40, 40), 0.96, 0.90)
-        vision = SimpleNamespace(
-            match=lambda received, spec: calls.append((received, spec)) or result,
-            passes=lambda _result, spec: spec in passed_specs,
-            template_hsv_color_ratios=lambda _frame, spec, _result: (
-                (0.55, 0.20, 0.90)
-                if spec is SANDBOX_SKILL_SLOT_1_SELECTED_TEMPLATE
-                else (0.01, 0.90, 0.60)
-            ),
-        )
-        navigator = Navigator(SimpleNamespace(info_set=lambda *_args: None), vision)
-
-        confirmation = navigator._match_story_sandbox_signals(frame)
-
-        self.assertEqual(1, confirmation.map_signal_hits)
-        self.assertEqual(2, confirmation.skill_state_hits)
-        self.assertEqual(3, confirmation.action_hits)
-        self.assertEqual(1, confirmation.skill_group)
-        self.assertTrue(confirmation.passed)
-        self.assertEqual(
-            (
-                *SANDBOX_TEMPLATES,
-                *SANDBOX_SKILL_STATE_TEMPLATES,
-                *(spec for _name, spec in SANDBOX_CONFIRM_ACTION_TEMPLATES),
-            ),
-            tuple(spec for _frame, spec in calls),
-        )
-
-    def test_story_sandbox_confirmation_rejects_missing_group_or_action_evidence(self):
-        self.assertFalse(SandboxConfirmation(1, 2, 3, None).passed)
-        self.assertFalse(SandboxConfirmation(0, 2, 3, 1).passed)
-        self.assertFalse(SandboxConfirmation(1, 1, 3, 1).passed)
-        self.assertFalse(SandboxConfirmation(1, 2, 2, 1).passed)
-        self.assertFalse(SandboxConfirmation(1, 4, 3, None).passed)
-
-    def test_story_sandbox_group_two_switches_to_group_one_once_before_stabilizing(self):
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        confirmations = iter(
-            (
-                SandboxConfirmation(1, 2, 3, 2),
-                SandboxConfirmation(1, 2, 3, 1),
-                SandboxConfirmation(1, 2, 3, None),
-                SandboxConfirmation(1, 2, 3, 1),
-                SandboxConfirmation(1, 2, 3, None),
-                SandboxConfirmation(1, 2, 3, 1),
-            )
-        )
-        captures = []
-        clicks = []
-        task = SimpleNamespace(
-            info_set=lambda *_args: None,
-            operate_click=lambda x, y, after_sleep=0: clicks.append((x, y, after_sleep)),
-            sleep=lambda *_args: None,
-        )
-        navigator = Navigator(
-            task,
-            SimpleNamespace(capture=lambda: captures.append(frame) or frame),
-        )
-        navigator.classify = lambda _frame=None: ScreenState.SANDBOX
-        navigator._match_story_sandbox_signals = lambda _frame: next(confirmations)
-
-        with patch(
-            "src.tasks.map_trade.navigator_sandbox.monotonic",
-            side_effect=[100.0] * 20,
-        ):
-            result = navigator._wait_for_confirmed_sandbox(
-                timeout=2.0,
-                interval=0.0,
-                success_message="已稳定确认剧情卡带箱庭",
-                failure_message="未稳定确认当前剧情卡带箱庭",
-            )
-
-        self.assertTrue(result.success)
-        self.assertEqual(
-            [
-                (
-                    SANDBOX_SKILL_SLOT_1_RELATIVE_POINT[0],
-                    SANDBOX_SKILL_SLOT_1_RELATIVE_POINT[1],
-                    0.5,
+        frame = np.zeros((540, 960, 3), dtype=np.uint8)
+        anchor = MatchResult(0.9, (95, 95), (10, 10), pixel_score=0.95, zncc_score=0.92)
+        neighbor = MatchResult(0.99, (195, 95), (10, 10), pixel_score=1, zncc_score=1)
+        hit = StoryBadgeDetection(best=StoryBadgeCandidate(5, anchor), runner_up=None)
+        for evidence in (None, Mock(return_value=()), Mock(side_effect=ValueError)):
+            with self.subTest(evidence=evidence):
+                vision = SimpleNamespace(
+                    match_slot_evidence=evidence, match_all=Mock(return_value=[neighbor, anchor])
                 )
-            ],
-            clicks,
-        )
-        self.assertEqual(SANDBOX_SKILL_SLOT_1_REFERENCE_CENTER, (1671, 1011))
-        self.assertEqual(6, len(captures))
+                nav = Navigator(SimpleNamespace(), vision)
+                spec = dict(nav._badge_specs())[5]
+                nav._badge_specs = lambda: ((5, spec),)
+                nav._story_badge_grid = lambda *_: StoryBadgeGrid(100, 0, 100, 1)
+                detections = nav._story_badge_grid_detections(frame, (hit,), (5,))
+                self.assertEqual([d.best.result for d in detections], [anchor])
+                vision.match_all.assert_called_once()
 
-    def test_story_sandbox_group_two_does_not_confirm_when_switch_stays_on_group_two(self):
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        captures = []
-        clicks = []
-        task = SimpleNamespace(
-            info_set=lambda *_args: None,
-            operate_click=lambda x, y, after_sleep=0: clicks.append((x, y, after_sleep)),
-            sleep=lambda *_args: None,
-        )
-        navigator = Navigator(
-            task,
-            SimpleNamespace(capture=lambda: captures.append(frame) or frame),
-        )
-        navigator.classify = lambda _frame=None: ScreenState.SANDBOX
-        navigator._match_story_sandbox_signals = lambda _frame: SandboxConfirmation(
-            1,
-            2,
-            3,
-            2,
-        )
-
-        with patch(
-            "src.tasks.map_trade.navigator_sandbox.monotonic",
-            side_effect=[100.0] * 20,
-        ):
-            result = navigator._wait_for_confirmed_sandbox(
-                timeout=2.0,
-                interval=0.0,
-                success_message="已稳定确认剧情卡带箱庭",
-                failure_message="未稳定确认当前剧情卡带箱庭",
-            )
-
-        self.assertFalse(result.success)
-        self.assertIn("点击技能组1后连续", result.message)
-        self.assertIn("帧仍识别为技能组2，切换失败", result.message)
-        # Pressed once more after the first press changed nothing.
-        self.assertEqual(
-            [
-                (
-                    SANDBOX_SKILL_SLOT_1_RELATIVE_POINT[0],
-                    SANDBOX_SKILL_SLOT_1_RELATIVE_POINT[1],
-                    0.5,
+    def test_empty_slot_evidence_is_definitive_but_unsupported_matcher_falls_back(self):
+        frame = np.zeros((540, 960, 3), dtype=np.uint8)
+        cases = ((None, 1), (Mock(side_effect=TypeError), 1), (Mock(return_value=()), 0))
+        for matcher, calls in cases:
+            with self.subTest(matcher=matcher):
+                vision = SimpleNamespace(
+                    match=Mock(return_value=MatchResult(-1, (0, 0), (0, 0))),
+                    passes=Mock(return_value=False),
+                    match_slot_evidence=matcher,
                 )
-            ]
-            * 2,
-            clicks,
-        )
-        self.assertEqual(1 + 2 * STORY_SANDBOX_SWITCH_WINDOW, len(captures))
-
-    def test_story_sandbox_group_two_alternating_with_none_does_not_fail_early(self):
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        confirmations = cycle(
-            (
-                SandboxConfirmation(1, 2, 3, 2),
-                SandboxConfirmation(1, 2, 3, None),
-            )
-        )
-        captures = []
-        clicks = []
-        task = SimpleNamespace(
-            info_set=lambda *_args: None,
-            operate_click=lambda x, y, after_sleep=0: clicks.append((x, y, after_sleep)),
-            sleep=lambda *_args: None,
-        )
-        navigator = Navigator(
-            task,
-            SimpleNamespace(capture=lambda: captures.append(frame) or frame),
-        )
-        navigator.classify = lambda _frame=None: ScreenState.SANDBOX
-        navigator._match_story_sandbox_signals = lambda _frame: next(confirmations)
-
-        with patch(
-            "src.tasks.map_trade.navigator_sandbox.monotonic",
-            side_effect=[100.0] * 9 + [101.0],
-        ):
-            result = navigator._wait_for_confirmed_sandbox(
-                timeout=0.1,
-                interval=0.0,
-                success_message="已稳定确认剧情卡带箱庭",
-                failure_message="未稳定确认当前剧情卡带箱庭",
-            )
-
-        self.assertFalse(result.success)
-        self.assertEqual("未稳定确认当前剧情卡带箱庭", result.message)
-        self.assertNotIn("切换失败", result.message)
-        self.assertEqual(
-            [
-                (
-                    SANDBOX_SKILL_SLOT_1_RELATIVE_POINT[0],
-                    SANDBOX_SKILL_SLOT_1_RELATIVE_POINT[1],
-                    0.5,
-                )
-            ],
-            clicks,
-        )
-        self.assertEqual(8, len(captures))
+                result = ActionIconDetector(vision).detect(frame, ABSORB_ICON)
+                self.assertEqual(ActionIconState.ABSENT, result.state)
+                self.assertEqual(calls, vision.match.call_count)
 
 
 class StoryBadgeTest(unittest.TestCase):
