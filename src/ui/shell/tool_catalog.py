@@ -33,6 +33,14 @@ VISION_TOOLS: tuple[ToolEntry, ...] = (
         "claim",
     ),
     ToolEntry(
+        "fishing",
+        "自动钓鱼",
+        "fish",
+        "选择钓场和抛竿次数，按设置补充鱼饵和整理背包",
+        "vision",
+        "grow",
+    ),
+    ToolEntry(
         "skill_practice",
         "天赋技能练习",
         "flame",
@@ -42,12 +50,14 @@ VISION_TOOLS: tuple[ToolEntry, ...] = (
     ),
 )
 
+
 def tool_live_state(entry: ToolEntry) -> tuple[str, str]:
     report, current = clone_flow.active_run()
     task_map = {
         "story": ("", "MainStoryTask"),
         "talos": ("", "TalosTask"),
         "gacha": ("", "InfiniteGachaTask"),
+        "fishing": ("自动钓鱼", "FishingTask"),
         "skill_practice": ("天赋技能练习", "SkillPracticeTask"),
     }
     name, cls_name = task_map.get(entry.key, ("", ""))

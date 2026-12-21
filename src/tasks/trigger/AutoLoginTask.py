@@ -79,6 +79,7 @@ LOGIN_MAX_CLICKS = 3
 # forever with a gated batch never released: no login-screen signal this long
 # while a batch waits -> check whether the game is already in (once per span).
 PRELOGIN_QUIET_RECOVERY_SECONDS = 180.0
+FISHING_LOOK_SECONDS = 5.0  # s between looks for the fishing boat / 码头 (_already_fishing)
 IDLE_REST_QUIET_SECONDS = 60.0
 # A run waiting for the login while the game is gone (closed by the player,
 # a crash, or it never opened): after the longest the game's opening may take
@@ -125,9 +126,28 @@ TITLE_WAKE_FAILED_MESSAGE = (
 # Two looks at the 公告事项 saying 维护 before the game is closed.
 MAINTENANCE_HITS_NEEDED = 2
 CONFIRM_WORDS = ("确认", "확인", "ok")
-DOWNLOAD_PROGRESS_PATTERN = re.compile(
-    r"(?<!\d)(?:100(?:[.,]0+)?|\d{1,2}(?:[.,]\d+)?)\s*[%％]"
-)
+DOWNLOAD_PROGRESS_PATTERN = re.compile(r"(?<!\d)(?:100(?:[.,]0+)?|\d{1,2}(?:[.,]\d+)?)\s*[%％]")
+
+
+def login_gated_classes() -> tuple:
+    """The runs that wait for this login and that it starts again when it is
+    done: 一键日常/周常, and 自动钓鱼 that met the title screen (4K 12-19:
+    fishing ended there, the login went on alone and the player had to press
+    开始 again)."""
+    classes = []
+    try:
+        from src.tasks.DailyBatchTask import DailyBatchTask, WeeklyBatchTask
+
+        classes += [DailyBatchTask, WeeklyBatchTask]
+    except ImportError:  # pragma: no cover - 任务注册表缺失时的极端场景
+        pass
+    try:
+        from src.tasks.FishingTask import FishingTask
+
+        classes.append(FishingTask)
+    except ImportError:  # pragma: no cover
+        pass
+    return tuple(classes)
 
 
 class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
@@ -270,11 +290,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
 
     def _release_login_gated_batch(self) -> None:
         """放行因等待自动登录而挂起的一键完成日常/周常。"""
-        try:
-            from src.tasks.DailyBatchTask import DailyBatchTask, WeeklyBatchTask
-        except ImportError:  # pragma: no cover - 任务注册表缺失时的极端场景
-            return
-        for batch_class in (DailyBatchTask, WeeklyBatchTask):
+        for batch_class in login_gated_classes():
             batch_class.release_after_login(self.executor)
 
     def should_trigger(self):
@@ -627,6 +643,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._state = "waiting"
             self._set_stage("等待登录页")
             self._set_action("等待 BrownDustX、Confirm、更新下载提示或 TOUCH TO START。")
+        if self._state == "waiting" and self._already_fishing(frame):
+            return False
         if self._state in ("waiting", "browndustx") and (
             self._quiet_prelogin_recovery() or self._rest_when_nobody_waits()
         ):
@@ -728,14 +746,14 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         self._maintenance_hits = 0
 
     def _gated_batch_label(self) -> str:
-        try:
-            from src.tasks.DailyBatchTask import DailyBatchTask, WeeklyBatchTask
-        except ImportError:  # pragma: no cover
-            return "一键完成日常"
-        for batch_class in (DailyBatchTask, WeeklyBatchTask):
+        for batch_class in login_gated_classes():
             batch = self.executor.get_task_by_class(batch_class)
             if batch is not None and getattr(batch, "_start_after_login", False):
-                return str(getattr(batch, "batch_label", "") or "一键完成日常")
+                return str(
+                    getattr(batch, "batch_label", "")
+                    or getattr(batch, "login_wait_label", "")
+                    or "一键完成日常"
+                )
         return "一键完成日常"
 
     def _terms_dialog_blocks(self, boxes: list) -> bool:
@@ -773,11 +791,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         return int(getattr(self, "_terms_hits", 0) or 0) >= TERMS_HITS_NEEDED
 
     def _tell_waiting_batches(self, status: str) -> None:
-        try:
-            from src.tasks.DailyBatchTask import DailyBatchTask, WeeklyBatchTask
-        except ImportError:  # pragma: no cover
-            return
-        for batch_class in (DailyBatchTask, WeeklyBatchTask):
+        for batch_class in login_gated_classes():
             batch = self.executor.get_task_by_class(batch_class)
             if batch is not None and getattr(batch, "_start_after_login", False):
                 batch.info_set("状态", status)
@@ -806,12 +820,47 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         )
         return False
 
-    def _gated_batch_waiting(self) -> bool:
-        try:
-            from src.tasks.DailyBatchTask import DailyBatchTask, WeeklyBatchTask
-        except ImportError:  # pragma: no cover
+    def _already_fishing(self, frame) -> bool:
+        """The game stands on the fishing boat or the 码头: long past login.
+
+        Live 4K clone 2026-12-11 (自动钓鱼 round 10): the tool was opened
+        again while the game stood on the boat; 自动钓鱼 waited the clone's
+        full ten minutes for this login (twice).  Those screens have no login
+        words, no page title and none of the navigator's pages, so only the
+        180 s quiet check with a batch waiting ever looked.  Looked at every
+        FISHING_LOOK_SECONDS; a waiting batch is taken home as before, a
+        single task (自动钓鱼 starts right there) just goes on."""
+        now = monotonic()
+        if now < getattr(self, "_fishing_look_at", 0.0):
             return False
-        for batch_class in (DailyBatchTask, WeeklyBatchTask):
+        self._fishing_look_at = now + FISHING_LOOK_SECONDS
+        from src.tasks import recovery
+
+        try:
+            where = recovery.fishing_screen(recovery.Vision(self), frame)
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception:
+            reraise_if_stopping()
+            return False
+        if not where:
+            return False
+        self.log_info(
+            f"自动登录：游戏已经在钓鱼{'码头' if where == 'dock' else '场景'}，不用登录。"
+        )
+        if self._gated_batch_waiting():
+            return self._finish_by_recovery()
+        self.mark_logged_in()
+        self._finished = True
+        self._state = "done"
+        self._release_login_gated_batch()
+        self._login_retry_not_before = 0.0
+        self._set_stage("已完成")
+        self._set_action("游戏已经在钓鱼画面，结束自动登录。")
+        return True
+
+    def _gated_batch_waiting(self) -> bool:
+        for batch_class in login_gated_classes():
             batch = self.executor.get_task_by_class(batch_class)
             if batch is not None and getattr(batch, "_start_after_login", False):
                 return True
@@ -1284,12 +1333,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
 
     def _cancel_login_gated_batches(self) -> bool:
         """Cancel the 一键日常/周常 still waiting for this login; True when one was."""
-        try:
-            from src.tasks.DailyBatchTask import DailyBatchTask, WeeklyBatchTask
-        except ImportError:  # pragma: no cover
-            return False
         cancelled = False
-        for batch_class in (DailyBatchTask, WeeklyBatchTask):
+        for batch_class in login_gated_classes():
             batch = self.executor.get_task_by_class(batch_class)
             if batch is None or not getattr(batch, "_start_after_login", False):
                 continue

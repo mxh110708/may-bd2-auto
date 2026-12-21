@@ -1,0 +1,68 @@
+"""本机和分身运行时都能从钓鱼页停止。"""
+
+import os
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
+
+from src.ui.shell import fishing_page as ui
+from src.ui.shell import overview_queue
+
+
+class FishingPageTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.task = SimpleNamespace(name="自动钓鱼", config={}, enabled=False)
+        self.enterContext(patch.object(ui.data, "task_by_class_name", return_value=self.task))
+        self.enterContext(patch.object(ui.data, "busy", return_value=False))
+        self.enterContext(patch.object(ui.actions, "can_start", return_value=True))
+        self.enterContext(patch.object(ui.clone_flow, "busy_in_clone", return_value=False))
+        self.enterContext(patch.object(ui.clone_flow, "available", return_value=True))
+        self.remote = self.enterContext(
+            patch.object(ui.clone_flow, "remote_task", return_value=None)
+        )
+        self.page = ui.FishingPage()
+        self.addCleanup(self.page.close)
+
+    def test_defaults_and_route(self):
+        self.page.refresh()
+        self.assertEqual("fishing", overview_queue.task_page(self.task.name, self.task))
+        self.assertTrue(self.page.sell.isChecked())
+        for option in (
+            self.page.sell_rare,
+            self.page.sell_legend,
+            self.page.buy_bait,
+            self.page.buy_rod,
+            self.page.clear_first,
+        ):
+            self.assertFalse(option.isChecked())
+
+    def test_stops_local_and_login_wait(self):
+        with patch.object(ui.actions, "stop") as stop:
+            for waiting in (False, True):
+                self.task.enabled = not waiting
+                self.task._start_after_login = waiting
+                with patch.object(ui.data, "current_task", return_value=self.task):
+                    self.page.refresh()
+                    self.assertEqual("停止钓鱼", self.page.start_button.text())
+                    self.page.start()
+                    stop.assert_called_once_with(self.task)
+                    stop.reset_mock()
+
+    def test_remote_stop(self):
+        self.remote.return_value = SimpleNamespace(name=self.task.name)
+        with (
+            patch.object(ui.clone_flow, "log_remote_press"),
+            patch.object(ui.clone_flow, "remote_control") as stop,
+        ):
+            self.page.refresh()
+            self.assertFalse(self.page.buy_rod.isEnabled())
+            self.page.start()
+            stop.assert_called_once_with("stop")

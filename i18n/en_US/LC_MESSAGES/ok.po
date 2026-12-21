@@ -5696,3 +5696,195 @@ msgstr "Optional if well stocked"
 
 msgid "斜线标记为高价食材（蘑菇、虾、袋装鸡胸肉），若料理制作后库存充裕，可取消收藏以节省金币"
 msgstr "Striped cells mark costly ingredients (mushrooms, shrimp and packaged chicken breast). If you have enough left after cooking, remove them from favorites to save gold."
+
+msgid "自动钓鱼"
+msgstr "Auto Fishing"
+
+msgid "钓鱼"
+msgstr "Fishing"
+
+msgid "开始钓鱼"
+msgstr "Start fishing"
+
+msgid "已钓 {n}/{total}"
+msgstr "Fished {n}/{total}"
+
+msgid "钓完从船上回码头再回主页"
+msgstr "When done, leave the boat for the dock, then go home"
+
+msgid "钓场"
+msgstr "Spot"
+
+msgid "不换"
+msgstr "Stay"
+
+msgid "烟波湖"
+msgstr "Misty Lake"
+
+msgid "浅岸"
+msgstr "Shallow Shore"
+
+msgid "寒霜海峡"
+msgstr "Frost Strait"
+
+msgid "深渊巨口"
+msgstr "Abyss Maw"
+
+msgid "亚特兰蒂斯"
+msgstr "Atlantis"
+
+msgid "天空岛"
+msgstr "Sky Island"
+
+msgid "份"
+msgstr "pcs"
+
+msgid "买到这么多份（一次最多买 100 份，不够下次再补）"
+msgstr "Buy up to this many (100 at most per purchase; the rest next time)"
+
+msgid "{price} 银币的钓竿"
+msgstr "{price} silver rod"
+
+msgid "不买"
+msgstr "Don't buy"
+
+msgid "这一级买哪一支，或不买"
+msgstr "Which rod to buy at this tier, or don't buy"
+
+msgid "通用款"
+msgstr "All-Rounder"
+
+msgid "调息"
+msgstr "Breath Control"
+
+msgid "钢锥"
+msgstr "Steel Awl"
+
+msgid "高性能款"
+msgstr "High Performer"
+
+msgid "觉醒"
+msgstr "Awakening"
+
+msgid "破甲矛钩"
+msgstr "Penetrating Spear"
+
+msgid "典藏款"
+msgstr "Signature"
+
+msgid "忘我"
+msgstr "Bliss"
+
+msgid "黑曜之楔"
+msgstr "Obsidian Wedge"
+
+msgid "命运之丝"
+msgstr "Thread of Fate"
+
+msgid "泰坦征服者"
+msgstr "Titan Trawler"
+
+msgid "领取免费钻石"
+msgstr "Free daily diamonds"
+
+msgid "免费钻石"
+msgstr "Free diamonds"
+
+msgid "请先在游戏中解锁目标钓场。每次拉竿计一次，脱钩也计入次数。"
+msgstr "Unlock the fishing spot in the game first. Each reel attempt counts, even if the fish escapes."
+
+msgid "可从主页、码头或钓场开始。默认仅出售未上锁的一般鱼。"
+msgstr "Start at Home, the dock or a fishing spot. Only unlocked common fish are sold by default."
+
+msgid "按出售设置清理背包后继续钓鱼。关闭后，背包满时停止。"
+msgstr "Sell according to your settings and keep fishing. Turn off to stop when the bag fills up."
+
+msgid "同时出售未上锁的稀有鱼（两颗蓝色贝壳）。"
+msgstr "Also sell unlocked rare fish (two blue shells)."
+
+msgid "同时出售未上锁的传说鱼，包括美人鱼。请先锁定要保留的鱼。"
+msgstr "Also sell unlocked legendary fish, including mermaids. Lock any fish you want to keep first."
+
+msgid "按当前出售设置清理背包后再开始钓鱼。"
+msgstr "Apply your selling rules before the first cast."
+
+msgid "饵团效果到期后在抛竿前使用一份，用尽后继续钓鱼。"
+msgstr "Use bait when its effect expires. Keep fishing if you run out."
+
+msgid "库存不足时用银币购买饵团，每份 300 银币。"
+msgstr "Buy bait for 300 silver each when stock runs low."
+
+msgid "剩下的饵团少于这个数就去买"
+msgstr "Restock when bait falls below this amount."
+
+msgid "银币充足时，按下方设置购买并装备更高级的鱼竿。不会购买同级或低级鱼竿。"
+msgstr "Buy and equip a selected rod only if it is an upgrade and you have enough silver."
+
+msgid "选择「不换」时，从码头出航前往烟波湖，已在钓场则留在原地。"
+msgstr "Keep the current spot or sail to the first lake from the dock."
+
+msgid "在独立桌面中运行，最小化分身后仍可继续钓鱼。"
+msgstr "Keep fishing in a separate desktop even when minimized."
+
+msgid "自动抛竿和收竿，达到指定次数后结束"
+msgstr "Cast and reel automatically until the set count is reached"
+
+msgid "停止钓鱼"
+msgstr "Stop fishing"
+
+msgid "画面识别"
+msgstr "Screen recognition"
+
+msgid "异常时尝试重新进入"
+msgstr "Retry on interruption"
+
+msgid "保留已上锁的鱼"
+msgstr "Keep locked fish"
+
+msgid "等待登录"
+msgstr "Waiting for login"
+
+msgid "拉竿次数"
+msgstr "Reel attempts"
+
+msgid "背包满时卖鱼"
+msgstr "Sell when full"
+
+msgid "结束后回主页"
+msgstr "Return home"
+
+msgid "出售稀有鱼"
+msgstr "Sell rare fish"
+
+msgid "出售传说鱼"
+msgstr "Sell legendary fish"
+
+msgid "开始前卖鱼"
+msgstr "Sell before fishing"
+
+msgid "自动使用鱼饵"
+msgstr "Use bait"
+
+msgid "自动补充鱼饵"
+msgstr "Buy bait"
+
+msgid "低于此数量时补充"
+msgstr "Restock below"
+
+msgid "补充至"
+msgstr "Restock to"
+
+msgid "自动升级鱼竿"
+msgstr "Upgrade rods"
+
+msgid "待运行"
+msgstr "Ready"
+
+msgid "选择钓场和抛竿次数，按设置补充鱼饵和整理背包"
+msgstr "Choose a spot, set the number of attempts and manage bait and inventory"
+
+msgid "在付费商店领取免费钻石礼包，奖励发至商品邮箱。"
+msgstr "Claim free diamond packs in the paid shop. Rewards go to your product mailbox."
+
+msgid "未能从 BD2 截取画面：游戏窗口不存在，游戏可能已关闭。"
+msgstr "Cannot capture BD2. The game window is missing and the game may have closed."

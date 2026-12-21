@@ -1116,7 +1116,7 @@ class HomePage(Page):
             return None
         mode, ticks = picked
         for key, on in data.expand_ticks(ticks).items():
-            if bool(batch.config.get(key, True)) != on:
+            if bool(batch.config.get(key, key != "领取免费钻石")) != on:
                 batch.config[key] = on
         return RUN_MODE_INCOMPLETE if mode == run_confirm.MODE_LEFT else RUN_MODE_ALL
 

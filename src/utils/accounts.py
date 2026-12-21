@@ -300,15 +300,15 @@ def switch(account_id: str, config=None, tick_keys=()) -> bool:
         return False
     all_ticks = dict(state.get("ticks") or {})
     if config is not None:
-        all_ticks[old_id] = {key: bool(config.get(key, True)) for key in tick_keys}
+        all_ticks[old_id] = {key: bool(config.get(key, key != "领取免费钻石")) for key in tick_keys}
     state["ticks"] = all_ticks
     state["current"] = account_id
     state["accounts"] = rows
     _write(state)
     if config is not None:
-        saved = all_ticks.get(account_id) or {}
+        saved = {"领取免费钻石": False, **(all_ticks.get(account_id) or {})}
         for key in tick_keys:
-            if key in saved and bool(config.get(key, True)) != bool(saved[key]):
+            if key in saved and bool(config.get(key, key != "领取免费钻石")) != bool(saved[key]):
                 config[key] = bool(saved[key])
     return True
 

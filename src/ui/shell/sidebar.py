@@ -67,6 +67,7 @@ DAILY_TASK_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("task:亲密度谈心", "亲密度谈心", "message-circle-heart"),
     ("trade", "每日跑商", "coins"),
     ("task:领取通行证", "通行证", "ticket"),
+    ("task:领取免费钻石", "免费钻石", "gem"),
     ("task:领取邮件", "邮件", "mail"),
     ("task:领取活动奖励", "活动奖励", "star"),
     ("task:领取人气投票", "人气投票", "heart"),
@@ -83,6 +84,7 @@ SPECIAL_TOOL_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("story", "推剧情", "scroll-text"),
     ("talos", "塔洛斯教材", "sword"),
     ("gacha", "无限抽抽乐", "roulette"),
+    ("fishing", "自动钓鱼", "fish"),
     ("skill_practice", "天赋技能练习", "flame"),
 )
 
@@ -481,6 +483,7 @@ class Sidebar(QWidget):
         ("story", "推剧情", "scroll-text"),
         ("talos", "塔洛斯教材", "sword"),
         ("gacha", "无限抽抽乐", "roulette"),
+        ("fishing", "自动钓鱼", "fish"),
         ("skill_practice", "天赋技能练习", "flame"),
     )
     BOTTOM = (
@@ -814,6 +817,7 @@ class Sidebar(QWidget):
             ("story", "", "MainStoryTask"),
             ("talos", "", "TalosTask"),
             ("gacha", "", "InfiniteGachaTask"),
+            ("fishing", "自动钓鱼", "FishingTask"),
             ("skill_practice", "天赋技能练习", "SkillPracticeTask"),
         ):
             running = _task_running(task_name, cls_name)

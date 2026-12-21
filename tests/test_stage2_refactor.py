@@ -89,7 +89,7 @@ class Stage2RefactorTest(unittest.TestCase):
         self.addCleanup(page.close)
         self.assertFalse(hasattr(page, "engine_switch"))
         self.assertTrue(page.vision_panel.isVisibleTo(page))
-        self.assertEqual({"story", "talos", "gacha", "skill_practice"},
+        self.assertEqual({"story", "talos", "gacha", "fishing", "skill_practice"},
                          {tool.key for tool in tool_catalog.VISION_TOOLS})
 
     def test_task_page_switches_between_overview_and_single_task_detail(self):

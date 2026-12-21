@@ -116,6 +116,9 @@ class DailyBatchTaskTest(unittest.TestCase):
             "跑商",
             "领取任务奖励",
             "领取通行证",
+            # Leo 2026-12-20: the daily free 钻石礼包 in 付费商店, before the
+            # mail (a purchase lands in 商品邮箱).
+            "领取免费钻石",
             "领取邮件",
             # Leo 2026-10-03: the red-badged 活动 pages, after the mail.
             "领取活动奖励",
@@ -130,7 +133,8 @@ class DailyBatchTaskTest(unittest.TestCase):
         from src.tasks.DailyBatchTask import DAILY_BATCH_CHILDREN
 
         self.assertEqual(expected, [c.config_key for c in DAILY_BATCH_CHILDREN])
-        self.assertTrue(all(task.default_config[key] for key in expected))
+        self.assertFalse(task.default_config["领取免费钻石"])
+        self.assertTrue(all(task.default_config[key] for key in expected if key != "领取免费钻石"))
 
     def test_weekly_map_collection_card_is_shown_in_the_daily_group(self):
         executor = SimpleNamespace(scene=None)

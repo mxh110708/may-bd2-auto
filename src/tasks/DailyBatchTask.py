@@ -20,6 +20,7 @@ from src.tasks.DailyTask import DailyTask
 from src.tasks.DoomBookTask import DoomBookTask
 from src.tasks.EventBattleTask import EventBattleTask
 from src.tasks.EventRewardTask import EventRewardTask
+from src.tasks.FreeDiamondTask import FreeDiamondTask
 from src.tasks.GearTasks import DailyRefineTask
 from src.tasks.JunkGearTask import AFTER_SETTLE_KEY, JunkGearTask
 from src.tasks.map_trade.phase_ledger import ONLY_INCOMPLETE_KEY
@@ -244,6 +245,8 @@ DAILY_BATCH_CHILDREN = (
     DailyBatchChild("领取任务奖励", MissionRewardTask),
     # 收尾：通行证（通行证任务依赖每日任务完成数），再收邮件。
     DailyBatchChild("领取通行证", PassRewardTask),
+    # 免费礼包发往商品邮箱，领取邮件前先处理。
+    DailyBatchChild("领取免费钻石", FreeDiamondTask),
     DailyBatchChild("领取邮件", MailRewardTask),
     # Red-badged 活动 pages after the mail (Leo 2026-10-03), before the long map run.
     DailyBatchChild("领取活动奖励", EventRewardTask),
@@ -336,7 +339,7 @@ class ChildBatchTask(BaseTask):
                 # Ticked on 首页 (src/ui/shell/autorun.py, Leo 2026-10-09).
                 "打开工具时自动开始": False,
                 AUTO_WHERE_KEY: AUTO_WHERE_HERE,
-                **{key: True for key in child_keys},
+                **{key: key != "领取免费钻石" for key in child_keys},
             }
         )
         self.config_description.update(
@@ -640,7 +643,7 @@ class ChildBatchTask(BaseTask):
             return any(bool(self.config.get(part, True)) for part in SETTLE_CHILD_KEYS)
         if slot is not None:
             return key in slot
-        return bool(self.config.get(key, True))
+        return bool(self.config.get(key, key != "领取免费钻石"))
 
     def _vote_over(self) -> bool:
         for child in self.child_tasks:

@@ -33,6 +33,9 @@ HOME_KEYCAP_READS = 4
 COLLECTION_TITLE_PATTERNS = ("游戏卡珍藏集",)
 COLLECTION_TITLE_ROI = (200, 10, 400, 80)
 BATTLE_ROW_PATTERNS = ("战斗玩法游戏卡带",)
+LIFE_ROW_PATTERNS = ("生活玩法游戏卡带", "生活游戏卡带")
+FISHING_CARD_COLUMN = 2
+FISHING_CARD_WORD = "ISHING"
 
 # From a row header's left edge and middle to the centre of the row's first
 # card (MIRROR WARS under 战斗玩法), clear of the card's "+" corner button.

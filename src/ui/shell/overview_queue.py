@@ -12,6 +12,7 @@ _SPECIAL = {
     "story": ("推剧情", "MainStoryTask"),
     "talos": ("塔洛斯教材", "TalosTask"),
     "gacha": ("无限抽抽乐", "InfiniteGachaTask"),
+    "fishing": ("自动钓鱼", "FishingTask"),
     "skill_practice": ("天赋技能练习", "SkillPracticeTask"),
 }
 
