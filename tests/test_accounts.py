@@ -72,13 +72,13 @@ class AccountsTest(_InFolder):
         self.assertEqual(config, {"a": False, "b": True})
 
     def test_old_account_does_not_inherit_free_diamond_opt_in(self):
-        key = "领取免费钻石"
-        config = {key: True}
+        keys = ("领取免费钻石", "格鲁Talk")
+        config = dict.fromkeys(keys, True)
         old = accounts.add("", {"领取邮件": True})
-        accounts.switch(old.id, config, (key,))
-        self.assertFalse(config[key])
-        accounts.switch("1", config, (key,))
-        self.assertTrue(config[key])
+        accounts.switch(old.id, config, keys)
+        self.assertEqual(config, dict.fromkeys(keys, False))
+        accounts.switch("1", config, keys)
+        self.assertEqual(config, dict.fromkeys(keys, True))
 
     def test_first_and_current_accounts_cannot_be_deleted(self):
         second = accounts.add()

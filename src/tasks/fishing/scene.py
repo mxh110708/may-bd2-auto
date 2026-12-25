@@ -67,6 +67,13 @@ COIN_ICON_MIN = 0.85
 # The cast / reel / hit button, bottom right; its keycap SPACE at (1739,1022).
 CAST_POINT = (1740, 894)
 
+# The hook on that button: grey where a cast would be refused, white where it
+# would be taken (at the boat's edge, facing the water).  Live 2K 2026-12-23:
+# 0-30 px over 235 against 2,072-2,283 px.
+CAST_LIT_ROI = (1640, 790, 200, 210)
+CAST_LIT_MIN = 0.02
+CAST_LIT_LEVEL = 235
+
 # The cast charge ring: a yellow-orange arc filling clockwise from the
 # button's lower left, up and down over and over while Space is held.
 # Live 2K 2026-12-09 (天空島, 亞特蘭蒂斯): the game sometimes misses a
@@ -80,6 +87,15 @@ CHARGE_MIN_PART = 0.05
 
 # Where the bite 「!」 shows (over the girl's head).
 BITE_ROI = (800, 220, 320, 230)
+# The 「!」's cream (H 25-65) told from what is behind it: least S, least V.
+# The first is what every scene so far needed.  The 「!」's grey edge is only
+# 2-3 px and see-through (V ~182 over a white cloud, 2K 深淵 by day
+# 2026-12-24), so over something bright and warm the 「!」 and its backdrop can
+# be one blob with no bar in it.  The 「!」 itself is V 250-255 and S 44-80,
+# yellower than skin, cloud or sail.  YES-BD2 #179 (deduced, not seen): a
+# costume's big lit figure stands right behind the 「!」, and by day at
+# 深渊巨口 no bite was read for 40 s.
+BITE_CREAMS = ((25, 200), (25, 235), (38, 235), (55, 235))
 
 # The result card's 「点击画面关闭」 (960,998).
 RESULT_ROI = (700, 965, 520, 65)
@@ -92,7 +108,14 @@ RESULT_TAP_POINT = (960, 560)
 BAG_FULL_WORDS = ("背包已满", "清理背包")
 # Live 2K 12-10 (round4 L1_bagfull_toast): 「背包已滿，請清理背包。」 at y≈235,
 # x 840-1080, for ~2 s after each cast press.
-BAG_FULL_ROI = (700, 180, 520, 110)
+# The English 「Casting disabled at the current location. Please retry from the
+# edge of the ship.」 runs from x 518 to 1400 (2K 2026-12-23).
+BAG_FULL_ROI = (480, 180, 960, 110)
+# The same toast row: 「当前位置无法抛竿。请移至船边重新尝试。」, x 750-1160,
+# y 238 (a second one above it at 195), ~2 s after each press (YES-BD2 #174).
+# 繁中 (live 2K 2026-12-23): 「目前位置無法拋竿，請到船邊再試一次。」.
+# On a big boat (a turtle) every sail starts in its middle.
+OFF_EDGE_WORDS = ("无法抛竿", "移至船边", "无法拋竿", "请到船边")
 
 # The fishing bag (I).
 BAG_KEY = 0x49  # I
@@ -101,7 +124,15 @@ BAG_BACK_POINT = (170, 46)
 TITLE_ROI = (100, 20, 600, 70)
 BAG_TITLE_WORDS = ("钓鱼背包", "钓鱼包")
 SELL_ROW_ROI = (1300, 975, 560, 60)
-SELL_ALL_WORDS = ("一键出售",)
+# 60 px high cut the English line in two (「Select I」 「Item」, 2K 2026-12-22).
+# On a small window OCR drops the thin 「一」: 「键锁定 键出售」 at 1302x732, 5 of
+# 5 looks, and the full bag was never sold (YES-BD2 #184).  「出售」 stands on no
+# other button of this row (its neighbour is 一键锁定), the press only opens the
+# picking, and _selecting() must read 「请选择…出售」 after it.
+SELL_ALL_WORDS = ("一键出售", "键出售", "出售")
+# Its middle on every client (繁中 and 简中 OCR 1682-1683,1004), pressed when the
+# row reads nothing usable; 一键锁定 is 240 px to the left.
+SELL_ALL_POINT = (1683, 1004)
 SELECT_ROI = (150, 965, 700, 80)
 SELECT_WORDS = ("选择欲出售", "选择要出售")
 SELECTED_COUNT_ROI = (380, 1003, 220, 36)
@@ -120,14 +151,14 @@ FILTER_POINT = (1622, 110)
 FILTER_LIST_ROI = (1430, 140, 440, 230)
 # 简中 not seen yet: its likely words too (a wrong guess only means no sale).
 FILTER_ALL_WORDS = ("全体", "全部")
-FILTER_WORDS = {"normal": ("一般", "普通"), "rare": ("稀有",), "legend": ("传说",)}
+FILTER_WORDS = {"normal": ("一般", "普通", "般"), "rare": ("稀有",), "legend": ("传说",)}
 FILTER_KINDS = ("all", "normal", "rare", "legend")
 FILTER_LINE_WORDS = {"all": FILTER_ALL_WORDS, **FILTER_WORDS}
 FILTER_ANY_WORDS = tuple(w for ws in FILTER_LINE_WORDS.values() for w in ws)
 # The lines (live 2K 繁中 a02/a03): three show at y 186 / 247 / 310, 61-62
 # apart; 传说 is the fourth, shown by a drag up on the list (then 一般 186,
-# 稀有 247, 传说 310).  繁中 OCR reads 「一般」 as 「般」 (live 3 of 3), so a
-# line can be counted from one that reads well.
+# 稀有 247, 传说 310).  繁中 OCR reads 「一般」 as 「般」 (live 3 of 3): that
+# is taken too, and a line can be counted from one that reads well.
 FILTER_ROW_X = 1648
 FILTER_ROW_STEP = 62
 FILTER_ROW_SPAN = (165, 335)
@@ -399,6 +430,8 @@ MAP_DRAG = ((300, 300), (1250, 800))
 MAP_DRAGS = 2
 # The side panel names the picked spot within 0.3 s of the click.
 MAP_PANEL_ROI = (1380, 150, 520, 80)
+# The panel's picture and the first tiles of 「出现鱼种」 under it.
+MAP_PANEL_PICTURE = (1390, 112, 470, 330)
 # Top left of the scene: the spot's name (244-300,105) and 更改/變更 (385,104).
 # Wide enough for 5 characters (亞特蘭蒂斯 ends x≈380 on 2K 繁中; the old
 # x150-360 cut it to 「亚特兰蒂」, so a run already there opened the map,
@@ -450,6 +483,25 @@ SAIL_ROI = (1500, 985, 320, 65)
 # 启航 to another spot (and from the 码头), 移动 on the current one (4K 简中).
 SAIL_WORDS = ("出航", "启航", "移动")
 SAIL_POINT = (1653, 1018)
+# In its place on a spot not unlocked: 「购买进入许可证 20000」 (简中, a player's
+# frame).  Never pressed.
+PERMIT_WORDS = ("购买", "许可证")
+# Its price (1,000 to 20,000) tells it in any language and when the words are
+# misread: 启航 / 移动 never has a number.
+_PRICE = re.compile(r"\d{4}")
+
+
+def permit_button(texts) -> bool:
+    """``texts``: what is read in SAIL_ROI.  True when a press there would buy
+    the spot instead of sailing to it."""
+    for text in texts:
+        text = str(text or "")
+        digits = re.sub(r"[\s,.，。]", "", text).replace("O", "0").replace("o", "0")
+        if any(word in text for word in PERMIT_WORDS) or _PRICE.search(digits):
+            return True
+    return False
+
+
 # Sailing to another spot from inside the scene asks first (live 2K round 2):
 # 「移動到釣魚地點 / <spot> / 確定要前往已選擇的釣魚地點嗎？…」 確認 (960,646).
 # 繁中 「移動到釣魚地點」 (live 2K); 简中 「前往钓鱼地区 / <spot> / 是否前往所选
@@ -568,7 +620,6 @@ def timer_shown(frame) -> bool:
 # ice frames; at most 0.45 / 0.34 on 193 other fishing frames.
 ICE_SPAN = (762, 1240)  # reference x the window slides over
 ICE_WIDTH = 44
-ICE_STEP = 4
 ICE_ABOVE_Y = (910, 924)
 ICE_BELOW_Y = (974, 986)
 ICE_ABOVE_MIN = 0.3
@@ -605,6 +656,17 @@ def ice_shown(frame) -> bool:
     return ice_at(frame) is not None
 
 
+def cast_lit(frame) -> bool:
+    """The hook on the cast button is white: a cast here would be taken."""
+    if frame is None or getattr(frame, "size", 0) == 0 or getattr(frame, "ndim", 0) != 3:
+        return False
+    part, _sx, _sy = crop(frame, CAST_LIT_ROI)
+    return (
+        bool(part.size)
+        and float((part[..., :3].max(axis=2) > CAST_LIT_LEVEL).mean()) >= CAST_LIT_MIN
+    )
+
+
 def charge_ring(frame) -> bool:
     """The cast charge ring's arc is lit (Space held, or the game thinks so)."""
     hsv = _part(frame, CHARGE_ROI)
@@ -636,7 +698,20 @@ def bite_marks(frame, roi=BITE_ROI) -> list[tuple[int, int, int, int]]:
     h = hsv[..., 0].astype(np.int16) * 2
     s = hsv[..., 1]
     v = hsv[..., 2]
-    mask = ((h >= 25) & (h <= 65) & (s >= 25) & (s <= 170) & (v >= 200)).astype(np.uint8)
+    warm = (h >= 25) & (h <= 65) & (s <= 170)
+    marks: list[tuple[int, int, int, int]] = []
+    for least_s, least_v in BITE_CREAMS:
+        mask = (warm & (s >= least_s) & (v >= least_v)).astype(np.uint8)
+        for mark in _marks_in(mask, sx, sy, roi):
+            if not any(same_mark(mark, seen) for seen in marks):
+                marks.append(mark)
+    return marks
+
+
+def _marks_in(mask, sx, sy, roi) -> list[tuple[int, int, int, int]]:
+    """The bars with their dot in one mask of the box."""
+    import cv2
+
     count, _labels, stats, _centres = cv2.connectedComponentsWithStats(mask, connectivity=8)
     blobs = [
         (x / sx, y / sy, w / sx, hgt / sy, area / (w * hgt))
@@ -671,6 +746,69 @@ def same_mark(a, b) -> bool:
     return (
         abs((ax + aw / 2) - (bx + bw / 2)) <= max(aw, bw, 12)
         and abs((ay + ah / 2) - (by + bh / 2)) <= max(ah, bh) / 2
+    )
+
+
+# The 「!」 always hangs over the girl, who stands in the middle on every boat
+# (its middle at x 957-961 on four boats).
+BITE_MIDDLE = (944, 976)
+# What came in since an earlier look: this much in one colour channel.
+BITE_NEW_STEP = 28
+
+
+def bite_box(frame, roi=BITE_ROI):
+    """A copy of the box at reference size, for new_bar."""
+    if frame is None or getattr(frame, "size", 0) == 0:
+        return None
+    part, _sx, _sy = crop(frame, roi)
+    if part.size == 0 or part.ndim != 3:
+        return None
+    import cv2
+
+    return cv2.resize(
+        np.ascontiguousarray(part[..., :3]), (roi[2], roi[3]), interpolation=cv2.INTER_AREA
+    )
+
+
+def new_warm(box, earlier):
+    """The pixels of a bite_box that turned bright cream since ``earlier``,
+    in the strip the 「!」 hangs in."""
+    import cv2
+
+    left = BITE_MIDDLE[0] - BITE_ROI[0] - 20
+    strip = slice(left, left + BITE_MIDDLE[1] - BITE_MIDDLE[0] + 40)
+    now, was = box[:, strip], earlier[:, strip]
+    hsv = cv2.cvtColor(np.ascontiguousarray(now), cv2.COLOR_BGR2HSV)
+    h = hsv[..., 0].astype(np.int16) * 2
+    changed = np.abs(now.astype(np.int16) - was.astype(np.int16)).max(axis=2) >= BITE_NEW_STEP
+    return (
+        changed
+        & (h >= 25)
+        & (h <= 65)
+        & (hsv[..., 1] >= 25)
+        & (hsv[..., 1] <= 170)
+        & (hsv[..., 2] >= 235)
+    )
+
+
+def new_bar(box, earlier) -> bool:
+    """A 「!」's bar came in over the girl since ``earlier``, whatever is
+    behind it and whether or not its dot can be told.  Looser than
+    bite_mark: only for a wait already longer than any bite."""
+    if box is None or earlier is None or box.shape != earlier.shape:
+        return False
+    import cv2
+
+    mask = new_warm(box, earlier).astype(np.uint8)
+    count, _labels, stats, _centres = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    left = BITE_MIDDLE[0] - 20
+    return any(
+        8 <= w <= 30
+        and 36 <= hgt <= 90
+        and hgt >= 2.2 * w
+        and area >= 0.55 * w * hgt
+        and BITE_MIDDLE[0] <= left + x + w / 2 <= BITE_MIDDLE[1]
+        for x, _y, w, hgt, area in stats[1:count]
     )
 
 

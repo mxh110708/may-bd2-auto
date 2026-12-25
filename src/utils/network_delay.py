@@ -62,6 +62,11 @@ def visible(frame) -> bool:
     scale = min(w / 1920, h / 1080)
     if scale < 0.4:
         return False
+    # 原生窗口的加载圈保持固定像素尺寸，缩放截图还要检查按比例变化的位置。
+    return _ring_at(frame, w, h, 1.0) or (scale != 1.0 and _ring_at(frame, w, h, scale))
+
+
+def _ring_at(frame, w, h, scale):
     x, y = round(w / 2), round(h / 2 - 120 * scale)
     r = round(30 * scale)
     patch = frame[y - r : y + r, x - r : x + r]
@@ -74,12 +79,19 @@ def visible(frame) -> bool:
     if patch[30, 30] < 145:
         return False
     inner, inside, arc, outside = patch[_Y, _X].astype(np.float32)
-    if patch[28:32, 28:32].mean() - inner.mean() < 20:
-        return False
+    centre = patch[28:32, 28:32].mean()
     # 三个相隔 120° 的亮端必须同时突出。均匀圆环没有这种明暗起伏。
     contrast = (arc - (inside + outside) / 2).reshape(3, 24)
     peaks = (contrast > 18) & (arc.reshape(3, 24) > 160)
-    return bool(peaks.all(axis=0).sum() >= 3 and np.ptp(contrast.mean(axis=0)) > 30)
+    spread = np.ptp(contrast.mean(axis=0))
+    if centre - inner.mean() >= 20 and peaks.all(axis=0).sum() >= 3 and spread > 30:
+        return True
+    # 浅色奖励卡会淹没其中一段弧和中心星。仅在亮弧覆盖大半圆周、
+    # 另外两段仍有相隔 120° 的强峰时接受，排除白底文字和均匀亮环。
+    if centre < 210 or (arc > 200).mean() < 0.78 or spread < 60:
+        return False
+    strong = (contrast > 30) & (arc.reshape(3, 24) > 180)
+    return bool((strong.sum(axis=0) >= 2).sum() >= 2)
 
 
 def wait_until_clear(task):

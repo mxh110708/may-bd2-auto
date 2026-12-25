@@ -44,6 +44,25 @@ class FishingPageTest(unittest.TestCase):
         ):
             self.assertFalse(option.isChecked())
 
+    def test_mode_and_dex_keep_original_spot(self):
+        keys = ui._keys()
+        page = self.page
+        self.assertTrue(page.count.isEnabled())
+        self.assertFalse(page.hours.isEnabled())
+        page.mode.setCurrentIndex(keys.STOP_CHOICES.index(keys.STOP_HOURS))
+        self.assertEqual(keys.STOP_HOURS, self.task.config[keys.STOP_KEY])
+        self.assertTrue(page.hours.isEnabled())
+        self.assertFalse(page.count.isEnabled())
+        page.spot.setCurrentIndex(1)
+        page.dex.click()
+        self.assertTrue(self.task.config[keys.DEX_KEY])
+        self.assertFalse(page.spot.isEnabled())
+        page.dex.click()
+        self.assertEqual(1, page.spot.currentIndex())
+        page.mode.setCurrentIndex(keys.STOP_CHOICES.index(keys.STOP_FULL))
+        self.assertFalse(page.sell.isEnabled())
+        self.assertFalse(page.clear_first.isEnabled())
+
     def test_stops_local_and_login_wait(self):
         with patch.object(ui.actions, "stop") as stop:
             for waiting in (False, True):

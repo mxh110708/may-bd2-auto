@@ -185,3 +185,52 @@ class NetworkDelayTest(unittest.TestCase):
                 self.assertIs(error, ctx.exception)
                 self.assertEqual(index + 1, task.next_frame.call_count)
                 task.log_warning.assert_not_called()
+
+
+FIXTURES = Path(__file__).parent / "fixtures"
+# The report keeps its 2560x1440 pictures 1920 wide.
+DIALOGS = [
+    f"server_wait/ring_redraw_dialog_issue182_b{index}_2k_as_1080.jpg" for index in (2, 4, 5)
+]
+FIELD_CROP = "server_wait/ring_field_issue152_2k_as_1080_crop100.png"  # around (960, 450)
+FROM_4K = "home_recent/other_territory_cn_1920.jpg"
+
+
+def _read(name, size=None):
+    frame = cv2.imread(str(FIXTURES / name))
+    assert frame is not None, name
+    return frame if size is None else cv2.resize(frame, size, interpolation=cv2.INTER_CUBIC)
+
+
+class RingOnBigScreensTest(unittest.TestCase):
+    def test_ring_over_bright_rewards(self):
+        for stem, count in (("banner_issue175", 4), ("card_issue171", 5)):
+            for index in range(1, count + 1):
+                name = f"server_wait/ring_light_{stem}_b{index}_1080_crop100.png"
+                with self.subTest(name=name):
+                    frame = np.zeros((1080, 1920, 3), np.uint8)
+                    frame[370:470, 910:1010] = _read(name)
+                    self.assertTrue(network_delay.visible(frame))
+        self.assertFalse(network_delay.visible(np.full_like(frame, 245)))
+
+    def test_2k_pictures_of_two_players(self):
+        for name in DIALOGS:
+            with self.subTest(name):
+                self.assertTrue(network_delay.visible(_read(name, (2560, 1440))))
+        field = np.zeros((1080, 1920, 3), np.uint8)
+        field[400:500, 910:1010] = _read(FIELD_CROP)
+        self.assertTrue(
+            network_delay.visible(cv2.resize(field, (2560, 1440), interpolation=cv2.INTER_CUBIC))
+        )
+
+    def test_4k_picture(self):
+        self.assertTrue(network_delay.visible(_read(FROM_4K, (3840, 2160))))
+
+    def test_the_dialog_without_the_ring_is_not_it(self):
+        for name in (
+            "infinite_gacha/redraw_dialog_tw_1080.jpg",
+            "infinite_gacha/redraw_dialog_tw_1440.jpg",
+        ):
+            for size in ((1920, 1080), (2560, 1440), (3840, 2160)):
+                with self.subTest(name=name, size=size):
+                    self.assertFalse(network_delay.visible(_read(name, size)))

@@ -36,6 +36,7 @@ def runtime_version(project_file: Path | None = None) -> str:
     with project_file.open("rb") as file:
         return tomllib.load(file)["project"]["version"]
 
+
 install_no_console_flash()
 apply_app_font()
 enable_windows_10_wgc()
@@ -77,6 +78,7 @@ basic_options = create_basic_options()
 basic_options.validator = validate_basic_option
 basic_options.config_type = dict(basic_options.config_type or {})
 basic_options.config_type[DX11_OPTION] = {"hidden": True}
+
 
 def blur_area(width, height):
     return Box(width * 0, height * 0.9769, to_x=width * 0.0943, to_y=height * 1)
@@ -219,6 +221,7 @@ config = {
         ["src.tasks.DoomBookTask", "DoomBookTask"],
         ["src.tasks.StealTask", "StealTask"],
         ["src.tasks.AffinityTalkTask", "AffinityTalkTask"],
+        ["src.tasks.GluTalkTask", "GluTalkTask"],
         ["src.tasks.recovery", "ReturnHomeTask"],
         ["src.tasks.recovery", "FieldBattleEscapeTestTask"],
         ["src.tasks.BD2InputTestTask", "BD2MouseClickInputTestTask"],

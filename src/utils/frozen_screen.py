@@ -201,8 +201,10 @@ class ItemClock:
 def thumbnail(frame) -> np.ndarray | None:
     if frame is None or getattr(frame, "size", 0) == 0 or frame.ndim not in (2, 3):
         return None
-    image = frame if frame.ndim == 2 else cv2.cvtColor(
-        np.ascontiguousarray(frame[..., :3]), cv2.COLOR_BGR2GRAY
+    image = (
+        frame
+        if frame.ndim == 2
+        else cv2.cvtColor(np.ascontiguousarray(frame[..., :3]), cv2.COLOR_BGR2GRAY)
     )
     return cv2.resize(image, THUMB_SIZE, interpolation=cv2.INTER_AREA)
 
@@ -333,12 +335,17 @@ class FrozenWatch:
                     "（可能网络或电脑比较慢）"
                 )
             if loading:
-                raise FrozenScreen(
-                    f"黑色加载画面 {limit:.0f} 秒没有结束（可能网络或电脑比较慢）"
-                )
+                raise FrozenScreen(f"黑色加载画面 {limit:.0f} 秒没有结束（可能网络或电脑比较慢）")
             if changed_by_press:
                 raise FrozenScreen(
                     f"点了之后画面换了，但停了 {limit:.0f} 秒没有往下走"
                     "（可能网络或电脑比较慢，或认不出这个画面）"
                 )
             raise FrozenScreen()
+
+
+def watch_over_again(task) -> None:
+    """A stuck screen was handled: watch from the next look on.  A watch that
+    fired raises at every later look, so what comes after would fail too."""
+    if getattr(task, "_frozen_watch", None) is not None:
+        task._frozen_watch = FrozenWatch()

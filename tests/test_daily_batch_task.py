@@ -113,6 +113,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             "每日精炼一次",
             "制作装备",
             "亲密度谈心",
+            "格鲁Talk",
             "跑商",
             "领取任务奖励",
             "领取通行证",
@@ -134,7 +135,14 @@ class DailyBatchTaskTest(unittest.TestCase):
 
         self.assertEqual(expected, [c.config_key for c in DAILY_BATCH_CHILDREN])
         self.assertFalse(task.default_config["领取免费钻石"])
-        self.assertTrue(all(task.default_config[key] for key in expected if key != "领取免费钻石"))
+        self.assertFalse(task.default_config["格鲁Talk"])
+        self.assertTrue(
+            all(
+                task.default_config[key]
+                for key in expected
+                if key not in {"领取免费钻石", "格鲁Talk"}
+            )
+        )
 
     def test_weekly_map_collection_card_is_shown_in_the_daily_group(self):
         executor = SimpleNamespace(scene=None)
@@ -636,9 +644,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             )
             set_default_store(store)
             try:
-                with mock.patch(
-                    "src.tasks.DailyBatchTask._schedule_system_shutdown"
-                ) as shutdown:
+                with mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown") as shutdown:
                     self.assertTrue(DailyBatchTask.run(task, RUN_MODE_ALL))
             finally:
                 set_default_store(None)
@@ -724,9 +730,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             ],
             notifications,
         )
-        self.assertFalse(
-            hasattr(child, "_completion_notification_suppression_depth")
-        )
+        self.assertFalse(hasattr(child, "_completion_notification_suppression_depth"))
 
     def test_child_that_found_its_chore_already_done_is_listed_as_skipped(self):
         # Leo 2026-10-28: the wish made by hand earlier → 「应该判定已跳过 已完成就好」.
@@ -744,9 +748,7 @@ class DailyBatchTaskTest(unittest.TestCase):
 
         child.run = run_child
         specs = (DailyBatchChild("广场女神像", Goddess),)
-        task, _resets = self.make_task(
-            {Goddess: child}, specs, {"启用": True, "广场女神像": True}
-        )
+        task, _resets = self.make_task({Goddess: child}, specs, {"启用": True, "广场女神像": True})
         task.log_info = lambda message, notify=False: notifications.append(message)
 
         self.assertTrue(DailyBatchTask.run(task))
@@ -1136,9 +1138,7 @@ class DailyBatchTaskTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             set_default_store(RunHistoryStore(f"{temp_dir}/history.json"))
             try:
-                with mock.patch(
-                    "src.tasks.DailyBatchTask._schedule_system_shutdown"
-                ) as shutdown:
+                with mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown") as shutdown:
                     self.assertTrue(DailyBatchTask.run(task))
             finally:
                 set_default_store(None)
@@ -1171,9 +1171,7 @@ class DailyBatchTaskTest(unittest.TestCase):
                 SimpleNamespace(name="first", start_time=0, info={"状态": "first 完成。"})
             )
             try:
-                with mock.patch(
-                    "src.tasks.DailyBatchTask._schedule_system_shutdown"
-                ) as shutdown:
+                with mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown") as shutdown:
                     self.assertTrue(DailyBatchTask.run(task, RUN_MODE_INCOMPLETE))
             finally:
                 set_default_store(None)
@@ -1205,9 +1203,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             try:
                 # 退避中的子任务被跳过且今日未完成：批运行成功也不关机。
                 schedule_store.delay_after_run("镜中之战", ok=False)
-                with mock.patch(
-                    "src.tasks.DailyBatchTask._schedule_system_shutdown"
-                ) as shutdown:
+                with mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown") as shutdown:
                     self.assertTrue(DailyBatchTask.run(task, RUN_MODE_INCOMPLETE))
             finally:
                 scheduler.set_default_store(None)
@@ -1240,9 +1236,7 @@ class DailyBatchTaskTest(unittest.TestCase):
                         "第二项": True,
                     },
                 )
-                with mock.patch(
-                    "src.tasks.DailyBatchTask._schedule_system_shutdown"
-                ) as shutdown:
+                with mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown") as shutdown:
                     DailyBatchTask.run(task)
                 shutdown.assert_not_called()
 
@@ -1279,9 +1273,12 @@ class DailyBatchTaskTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             set_default_store(RunHistoryStore(f"{temp_dir}/history.json"))
             try:
-                with mock.patch(
-                    "src.tasks.DailyBatchTask.game_process.close_game", return_value=closed
-                ) as close, mock.patch.object(run_report, "set_notice") as notice:
+                with (
+                    mock.patch(
+                        "src.tasks.DailyBatchTask.game_process.close_game", return_value=closed
+                    ) as close,
+                    mock.patch.object(run_report, "set_notice") as notice,
+                ):
                     DailyBatchTask.run(task)
             finally:
                 set_default_store(None)
@@ -1395,9 +1392,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             # 「全部已启用子任务已完成」对空集合为真，但不得触发关机。
             {"启用": True, "完成日常后自动关机": True, "第一项": False},
         )
-        with mock.patch(
-            "src.tasks.DailyBatchTask._schedule_system_shutdown"
-        ) as shutdown:
+        with mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown") as shutdown:
             self.assertTrue(DailyBatchTask.run(task))
         shutdown.assert_not_called()
         self.assertNotIn("自动关机", task.info.get("状态", ""))
@@ -1426,9 +1421,7 @@ class DailyBatchTaskTest(unittest.TestCase):
 
         set_default_store(BoundaryStore())
         try:
-            with mock.patch(
-                "src.tasks.DailyBatchTask._schedule_system_shutdown"
-            ) as shutdown:
+            with mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown") as shutdown:
                 self.assertTrue(DailyBatchTask.run(task, RUN_MODE_INCOMPLETE))
         finally:
             set_default_store(None)
@@ -1481,9 +1474,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             try:
                 with (
                     mock.patch.object(clone_desktop, "in_clone", return_value=True),
-                    mock.patch(
-                        "src.tasks.DailyBatchTask._schedule_system_shutdown"
-                    ) as shutdown,
+                    mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown") as shutdown,
                 ):
                     self.assertTrue(DailyBatchTask.run(task))
             finally:
@@ -2090,7 +2081,10 @@ class JunkAfterGachaFlagTest(unittest.TestCase):
             DailyBatchChild("低星装备强化分解", JunkGearTask),
         )
         task.config = {
-            "启用": True, "快速狩猎": gacha_on, "自动PVP": True, "低星装备强化分解": True,
+            "启用": True,
+            "快速狩猎": gacha_on,
+            "自动PVP": True,
+            "低星装备强化分解": True,
             "失败后继续": True,
             # 每日结算 is one switch: the card off is every item off.
             "领取任务奖励": gacha_on,

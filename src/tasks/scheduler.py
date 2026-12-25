@@ -52,9 +52,7 @@ def _to_beijing(ts: float) -> datetime:
 def next_daily_anchor_ts(now: float | None = None) -> float:
     """Return the next game-day refresh (08:00 UTC+8) strictly after ``now``."""
     moment = _to_beijing(time.time() if now is None else now)
-    anchor = moment.replace(
-        hour=DAILY_REFRESH_HOUR, minute=0, second=0, microsecond=0
-    )
+    anchor = moment.replace(hour=DAILY_REFRESH_HOUR, minute=0, second=0, microsecond=0)
     if anchor <= moment:
         anchor += timedelta(days=1)
     return anchor.timestamp()
@@ -102,6 +100,7 @@ TASK_POLICIES: dict[str, SchedulePolicy] = {
     "活动每日战斗": SchedulePolicy("daily"),
     "救赎之塔": SchedulePolicy("daily"),
     "亲密度谈心": SchedulePolicy("daily"),
+    "格鲁Talk": SchedulePolicy("daily"),
     "每日精炼一次": SchedulePolicy("daily"),
     "低星装备强化分解": SchedulePolicy("daily"),
     "领取任务奖励": SchedulePolicy("daily"),

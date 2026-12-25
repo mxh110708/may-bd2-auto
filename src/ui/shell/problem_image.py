@@ -18,6 +18,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication, QImage,
 
 from src.tasks import problem_report
 from src.ui.shell import theme
+from src.utils import player_fix
 
 ICON_FILE = Path(__file__).resolve().parents[3] / "icons" / "icon.png"
 SUPPORTED = ((1920, 1080), (2560, 1440), (3840, 2160))
@@ -118,6 +119,9 @@ def last_line(record: dict) -> str:
     carries the reason) is passed over, so 「最后」 adds something.
     """
     logs = problem_report.logs_of(record)
+    fixes = [entry for entry in logs if player_fix.is_fix(entry.get("text"))]
+    if fixes:
+        return str(fixes[-1]["text"])
     stage = str((record.get("problem") or {}).get("stage") or "").strip().rstrip("。.")
     if stage:
         logs = [entry for entry in logs if stage not in str(entry.get("text") or "")]
@@ -154,6 +158,10 @@ def summary_text(record: dict) -> str:
     env = problem_report.env_of(record)
     head = f"【May BD2 Auto {version_text(env)}】".replace(" 】", "】")
     lines = [f"{head}{t(record.get('label') or '')} · {ended_text(record)}"]
+    last = last_line(record)
+    if player_fix.is_fix(last):
+        lines.append(last)
+        last = ""
     where = where_text(record)
     lines.append(
         tf("异常位置：{where}", where=where)
@@ -163,7 +171,6 @@ def summary_text(record: dict) -> str:
     parts = screen_parts(env)
     if parts:
         lines.append(tf("运行环境：{parts}", parts=" · ".join(parts)))
-    last = last_line(record)
     if last:
         lines.append(tf("最后日志：{text}", text=last))
     read = read_line(record)

@@ -51,6 +51,15 @@ def record(**changes):
 
 
 class SummaryTextTest(unittest.TestCase):
+    def test_actionable_warning_precedes_follow_up_errors(self):
+        report = record()
+        advice = "【需要你处理】请先在游戏中开启传送阵。"
+        report["problem"]["logs"][0].update(text=advice, level=30)
+        self.assertEqual(advice, problem_image.last_line(report))
+        lines = problem_image.summary_text(report).splitlines()
+        self.assertEqual(advice, lines[1])
+        self.assertEqual(1, lines.count(advice))
+
     def test_four_short_lines(self):
         lines = problem_image.summary_text(record()).splitlines()
         self.assertEqual(

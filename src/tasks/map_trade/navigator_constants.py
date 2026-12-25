@@ -708,6 +708,8 @@ def area_map_header_named(normalized_header: str) -> bool:
     return AREA_MAP_HEADER_MONSTER_HINT in normalized_header or any(
         tag in normalized_header for tag in AREA_MAP_HEADER_TAGS
     )
+
+
 SANDBOX_TELEPORT_SKILL_FAILURE_GROUPS = (
     ("无法在", "魔法阵附近"),
     ("无法在", "该地点"),
@@ -1238,6 +1240,7 @@ FIRST_CARD_CONFIRM_REGION = (626, 368, 186, 293)
 # A 确认 seen while waiting to enter a card is pressed only when the button
 # reads exactly 确认 and the dialog around it names nothing that buys or uses
 # something up; such a dialog stops the step instead (review #11).
+STORY_SKIP_BOX_REGION = (333, 80, 614, 547)
 FIRST_CARD_DIALOG_REGION = (240, 120, 800, 541)
 FIRST_CARD_PAID_WORDS = ("购买", "钻石", "鸡尾酒", "消耗", "使用", "付费")
 FIRST_CARD_PAID_DIALOG_MESSAGE = "进入卡带时出现可能花费资源的确认框，没有按确认"

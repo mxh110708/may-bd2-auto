@@ -65,6 +65,7 @@ DAILY_TASK_ITEMS: tuple[tuple[str, str, str], ...] = (
     ("task:低星装备强化分解", "低星装备分解", "recycle"),
     ("task:每日精炼一次", "每日精炼", "sparkles"),
     ("task:亲密度谈心", "亲密度谈心", "message-circle-heart"),
+    ("task:格鲁Talk", "格鲁Talk", "message-circle-heart"),
     ("trade", "每日跑商", "coins"),
     ("task:领取通行证", "通行证", "ticket"),
     ("task:领取免费钻石", "免费钻石", "gem"),

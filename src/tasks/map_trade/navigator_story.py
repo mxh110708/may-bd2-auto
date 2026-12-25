@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from math import ceil
 from statistics import median
-from time import monotonic
 
 import cv2
 import numpy as np
 
+from src.tasks import story_skip
 from src.tasks.BaseBD2Task import (
     QUICK_SWITCH_HOME_LOOK_SECONDS,
     QUICK_SWITCH_REPRESS_LOOK_SECONDS,
@@ -111,6 +111,8 @@ from src.tasks.map_trade.navigator_constants import (
     STORY_CATEGORY_HIGHLIGHT_MIN_RATIO,
     STORY_CATEGORY_HIGHLIGHT_REGION,
     STORY_CATEGORY_POINT,
+    STORY_SKIP_BOX_REGION,
+    TALK_DIALOG_SKIP_KEY,
     LocatedStoryCard,
     ProbedStoryCard,
     StoryBadgeCandidate,
@@ -118,7 +120,7 @@ from src.tasks.map_trade.navigator_constants import (
     StoryBadgeGrid,
 )
 from src.tasks.map_trade.vision import normalize_text
-from src.utils import ocr_size
+from src.utils import card_insert, ocr_size, player_fix
 from src.utils.calibration import FHD_1080
 from src.utils.cartridge_quick_switch import (
     LIFE_GAMEPLAY_CATEGORY_HIGHLIGHT_REGION,
@@ -128,6 +130,7 @@ from src.utils.cartridge_quick_switch import (
     lit_tab_ratio,
 )
 from src.utils.colour_rules import switch_knob_side, switch_yellow_ratio
+from src.utils.mouse_guard import clock as monotonic  # 等鼠标、等游戏出画面的时间不算
 from src.utils.ocr_utils import keyword_read
 from src.utils.press_confirm import RETRY_AFTER_SECONDS, press_and_confirm
 from src.utils.settle import wait_settled
@@ -138,7 +141,7 @@ BATTLE_REWARDS_TURNED_ON_MESSAGE = (
     "跑图：快速切换卡带页右下角的「查看场域奖励资讯」原本是关着的，已帮你打开。"
     "跑图要靠卡带下方的吸取/压制图标确认完成，请保持打开。"
 )
-BATTLE_REWARDS_STILL_OFF_MESSAGE = (
+BATTLE_REWARDS_STILL_OFF_MESSAGE = player_fix.mark(
     "跑图：快速切换卡带页右下角的「查看场域奖励资讯」是关着的，工具按了也没打开。"
     "关着时卡带下方没有吸取/压制图标，没法确认卡带完成。"
     "请按 P 打开快速切换卡带页，点右下角「查看场域奖励资讯」的开关，让它变成黄色。"
@@ -146,6 +149,10 @@ BATTLE_REWARDS_STILL_OFF_MESSAGE = (
 
 # 从箱庭点击快速切换按钮的统一识别窗口与点击后停顿。
 QUICK_SWITCH_CLICK_TIMEOUT = 10.0
+# A press on a card that leaves the card page up this long was dropped
+# (YES-BD2 #169: 19 taken presses showed loading or the field within 2.1 s).
+CARD_PRESS_AGAIN_SECONDS = 5.0
+CARD_PRESS_AGAIN_MAX = 2
 # A tab click the game did not take is made once more (remedy 3).
 STORY_CATEGORY_PRESSES = 2
 # A confirmed quick-switch tab is trusted this long (checked lit again).
@@ -173,6 +180,8 @@ def badge_area_unchanged(before, after, result) -> bool:
     first = cv2.cvtColor(before[y0:y1, x0:x1, :3], cv2.COLOR_BGR2GRAY)
     second = cv2.cvtColor(after[y0:y1, x0:x1, :3], cv2.COLOR_BGR2GRAY)
     return float(cv2.absdiff(first, second).mean()) <= BADGE_STILL_MAX_DIFF
+
+
 # Field P button (1080p 851,997) in the 1280x720 map-trade reference.
 FIELD_QUICK_SWITCH_REFERENCE_POINT = (851 * 1280 / 1920, 997 * 720 / 1080)
 QUICK_SWITCH_FALLBACK_AFTER = 3.0
@@ -234,6 +243,17 @@ STORY_BAR_GUIDED_MAX_NOTCHES = 14
 STORY_BAR_NUDGE_NOTCHES = 2
 STORY_BAR_GUIDED_NUDGES = 2
 STORY_BAR_GUIDED_STEPS = 8
+
+
+@dataclass
+class CardPress:
+    """The last press on a card while its map is awaited."""
+
+    frame: np.ndarray
+    badge: StoryBadgeDetection
+    at: float
+    again: int = 0
+
 
 class StoryCardNavigationMixin:
     def _wait_for_quick_switch_page(self, timeout: float = 10.0) -> bool:
@@ -358,9 +378,7 @@ class StoryCardNavigationMixin:
                 "快速切换按钮",
                 f"点了没打开卡带选择页，第{press}次改按快捷键 {FIELD_QUICK_SWITCH_KEY}",
             )
-            if not tap_key(
-                FIELD_QUICK_SWITCH_KEY, after_sleep=FIELD_QUICK_SWITCH_KEY_AFTER_SLEEP
-            ):
+            if not tap_key(FIELD_QUICK_SWITCH_KEY, after_sleep=FIELD_QUICK_SWITCH_KEY_AFTER_SLEEP):
                 return False
             if self._wait_for_quick_switch_page(timeout=FIELD_QUICK_SWITCH_KEY_CONFIRM_SECONDS):
                 return True
@@ -399,10 +417,8 @@ class StoryCardNavigationMixin:
             confirm = self._quick_switch_page_confirmed
         opened = self.task.open_cartridge_quick_switcher(
             ensure_home=self._wait_for_cartridge_home,
-            click_quick_switch=lambda: (
-                self._click_quick_switch(  # 不用确认：repress 会补点
-                    QUICK_SWITCH_CLICK_TIMEOUT, after_sleep
-                )
+            click_quick_switch=lambda: self._click_quick_switch(  # 不用确认：repress 会补点
+                QUICK_SWITCH_CLICK_TIMEOUT, after_sleep
             ),
             confirm_quick_switch_page=confirm,
             **hooks,
@@ -452,7 +468,7 @@ class StoryCardNavigationMixin:
 
     def _story_category_read(self, frame, category: str) -> tuple[bool, bool, str, float]:
         """One frame of the quick-switch bar: (``category``'s tab is the lit
-        one, the bar's tab names all show, the text read, the tab's
+        one, the bar's tab names show, the text read, the tab's
         highlight)."""
         label, _point, _region = self._card_category(category)
         text = self.vision.simplify(self.vision.ocr_text(frame, f"{label}类别"))
@@ -477,7 +493,8 @@ class StoryCardNavigationMixin:
         ratio = lit_tab_ratio(frame, region, ratio=self.vision.bright_neutral_ratio)
         self._status(
             f"{label}类别高亮",
-            f"{own:.3f}" if ratio or own < STORY_CATEGORY_HIGHLIGHT_MIN_RATIO
+            f"{own:.3f}"
+            if ratio or own < STORY_CATEGORY_HIGHLIGHT_MIN_RATIO
             else f"{own:.3f}（别的分页更亮，不算）",
         )
         return ratio
@@ -548,8 +565,8 @@ class StoryCardNavigationMixin:
         self._last_story_badge_geometry = geometry
         self._last_story_badge_geometry_reason = ""
         if not geometry.accepted:
-            self._last_story_badge_geometry_reason = (
-                "画面几何拒绝：" + "|".join(geometry.rejection_reasons)
+            self._last_story_badge_geometry_reason = "画面几何拒绝：" + "|".join(
+                geometry.rejection_reasons
             )
             self._status("剧情角标几何", self._last_story_badge_geometry_reason)
         return geometry
@@ -581,10 +598,7 @@ class StoryCardNavigationMixin:
             except (AttributeError, TypeError, ValueError):
                 candidates = ()
             if candidates:
-                return tuple(
-                    getattr(candidate, "result", candidate)
-                    for candidate in candidates
-                )
+                return tuple(getattr(candidate, "result", candidate) for candidate in candidates)
 
         matcher = getattr(self.vision, "match_all", None)
         if not callable(matcher):
@@ -635,9 +649,7 @@ class StoryCardNavigationMixin:
             )
 
         if candidates:
-            median_width = median(
-                max(1, candidate.result.size[0]) for candidate in candidates
-            )
+            median_width = median(max(1, candidate.result.size[0]) for candidate in candidates)
             cluster_radius = max(
                 cluster_radius,
                 round(max(4.0, median_width * 0.70)),
@@ -700,9 +712,7 @@ class StoryCardNavigationMixin:
         if len(detections) < STORY_BADGE_GRID_MIN_ANCHORS:
             return None
 
-        badge_width = median(
-            max(1, value.best.result.size[0]) for value in detections
-        )
+        badge_width = median(max(1, value.best.result.size[0]) for value in detections)
         row_tolerance = max(
             3.0,
             min(8.0, badge_width * STORY_BADGE_GRID_ROW_TOLERANCE_RATIO),
@@ -719,9 +729,7 @@ class StoryCardNavigationMixin:
         ):
             center_y = float(detection.best.result.center[1])
             for row in rows:
-                row_center = median(
-                    float(value.best.result.center[1]) for value in row
-                )
+                row_center = median(float(value.best.result.center[1]) for value in row)
                 if abs(center_y - row_center) <= row_tolerance:
                     row.append(detection)
                     break
@@ -737,9 +745,7 @@ class StoryCardNavigationMixin:
                 if value.best.combined_score >= STORY_BADGE_GRID_STRONG_COMBINED_SCORE
             ]
             quality = sum(max(0.0, value.best.combined_score) for value in row)
-            strong_quality = sum(
-                max(0.0, value.best.combined_score) for value in strong
-            )
+            strong_quality = sum(max(0.0, value.best.combined_score) for value in strong)
             return (
                 float(len(strong)),
                 strong_quality,
@@ -750,9 +756,7 @@ class StoryCardNavigationMixin:
         row = max(rows, key=row_rank)
         if len(row) < STORY_BADGE_GRID_MIN_ANCHORS:
             return None
-        x_values = sorted(
-            float(value.best.result.center[0]) for value in row
-        )
+        x_values = sorted(float(value.best.result.center[0]) for value in row)
         y_values = [float(value.best.result.center[1]) for value in row]
         minimum_spacing = max(
             8.0,
@@ -816,11 +820,14 @@ class StoryCardNavigationMixin:
                 if not aligned:
                     break
                 signed_errors = tuple(
-                    ((
-                        float(value.best.result.center[0])
-                        - (phase + slot_index * spacing)
-                        + spacing / 2
-                    ) % spacing)
+                    (
+                        (
+                            float(value.best.result.center[0])
+                            - (phase + slot_index * spacing)
+                            + spacing / 2
+                        )
+                        % spacing
+                    )
                     - spacing / 2
                     for slot_index, value in aligned.items()
                 )
@@ -847,10 +854,7 @@ class StoryCardNavigationMixin:
                     )
                     for value in aligned.values()
                 )
-                quality = sum(
-                    max(0.0, value.best.combined_score)
-                    for value in aligned.values()
-                )
+                quality = sum(max(0.0, value.best.combined_score) for value in aligned.values())
                 # Live 1080p 2026-10-09 (桌面分身): a weak "4" peak beside
                 # every card formed a lattice 76 px left of the badges with one
                 # more slot than the real row, won on count alone, and every
@@ -1009,8 +1013,7 @@ class StoryCardNavigationMixin:
                     candidates = ()
                 if candidates:
                     return tuple(
-                        getattr(candidate, "result", candidate)
-                        for candidate in candidates
+                        getattr(candidate, "result", candidate) for candidate in candidates
                     )
 
             matcher = getattr(self.vision, "match_all", None)
@@ -1401,9 +1404,7 @@ class StoryCardNavigationMixin:
                 return grid_detection, grid_reason
             if self._story_badge_reason_is_ambiguous(grid_reason):
                 return None, grid_reason
-            if any(
-                value.best.number == target_number for value in grid_detections
-            ):
+            if any(value.best.number == target_number for value in grid_detections):
                 return None, grid_reason
             reason = strict_reason
             runner_detections = self._story_badge_grid_runner_detections(
@@ -1411,12 +1412,10 @@ class StoryCardNavigationMixin:
                 grid_detections,
             )
             if runner_detections:
-                runner_detection, runner_reason = (
-                    self._find_story_badge_from_detections(
-                        frame,
-                        target_number,
-                        runner_detections,
-                    )
+                runner_detection, runner_reason = self._find_story_badge_from_detections(
+                    frame,
+                    target_number,
+                    runner_detections,
                 )
                 if runner_detection is not None:
                     return runner_detection, runner_reason
@@ -1494,8 +1493,7 @@ class StoryCardNavigationMixin:
         recoverable = {
             number
             for number, (detection, reason) in inspected.items()
-            if detection is None
-            and not reason.startswith(("同一编号出现", "角标OCR数字冲突"))
+            if detection is None and not reason.startswith(("同一编号出现", "角标OCR数字冲突"))
         }
         if not recoverable:
             return inspected
@@ -1614,9 +1612,7 @@ class StoryCardNavigationMixin:
                     value.best.result,
                 )
                 if ocr_number == target_number:
-                    confirmed.append(
-                        replace(value, ocr_number=ocr_number, ocr_text=ocr_text)
-                    )
+                    confirmed.append(replace(value, ocr_number=ocr_number, ocr_text=ocr_text))
             if len(confirmed) != 1:
                 return None, f"同一编号出现{len(target_detections)}个有效位置"
             detection = confirmed[0]
@@ -1684,10 +1680,7 @@ class StoryCardNavigationMixin:
             if ocr_number == target_number:
                 self._status(
                     "剧情角标",
-                    (
-                        f"原尺寸候选由OCR辅助确认：zncc={detection.margin:.3f}, "
-                        f"number={ocr_number}"
-                    ),
+                    (f"原尺寸候选由OCR辅助确认：zncc={detection.margin:.3f}, number={ocr_number}"),
                 )
                 return detection, ""
             return (
@@ -2124,9 +2117,7 @@ class StoryCardNavigationMixin:
             )
             return frame, detection
 
-        by_art = story_card_art.has_art(
-            target_number, getattr(self, "_badge_category", "story")
-        )
+        by_art = story_card_art.has_art(target_number, getattr(self, "_badge_category", "story"))
         # A card clearly off screen skips the slow full look (1.5-9 s at 2K).
         offset = self._story_bar_offset(self.vision.capture())
         target_x = None if offset is None else self._story_card_x(offset, target_number)
@@ -2350,20 +2341,20 @@ class StoryCardNavigationMixin:
             )
         )
         if "未插好游戏卡" in prompt:
-            clicked = self.vision.click_ocr(
-                [r"插入", r"未插好游戏卡"],
-                roi=FIRST_CARD_INSERT_REGION,
-                after_sleep=0.8,
-                name="新卡带插入",
-            )
-            if clicked:
-                self._status("导航状态", "处理未插好游戏卡")
-                return True
+            height, width = frame.shape[:2]
+            x, y = card_insert.TAP_POINT
+            point = (round(x * width / 1920), round(y * height / 1080))
+            for _ in range(card_insert.TAPS):
+                self.vision.click_client(point, frame.shape, after_sleep=card_insert.TAP_GAP)
+            self._status("导航状态", "处理未插好游戏卡")
+            return True
 
         skip = self.vision.match(frame, FIRST_CARD_SKIP_TEMPLATE)
         if self.vision.passes(skip, FIRST_CARD_SKIP_TEMPLATE):
             self.vision.click_client(skip.center, frame.shape, after_sleep=0.8)
             self._status("导航状态", "跳过首次卡带对话")
+            return True
+        if self._skip_opening_story(frame):
             return True
 
         boxes = self.vision.ocr_boxes(frame, "首次卡带确认", roi=FIRST_CARD_CONFIRM_REGION)
@@ -2393,9 +2384,59 @@ class StoryCardNavigationMixin:
             self.vision.click_client(
                 (round(x + width / 2), round(y + height / 2)), frame.shape, after_sleep=0.8
             )
+            if story_skip.says_skip_box(dialog):
+                self.opening_story_skipped = True
             self._status("导航状态", "确认首次卡带对话")
             return True
         return False
+
+    def _skip_opening_story(self, frame: np.ndarray) -> bool:
+        """The cartridge's opening story, or its 「跳过对话」 box, on the way in:
+        one press on it.  False = neither shows.
+
+        YES-BD2 #177 (2026-12-23, 简中 1080p): 角色卡3's story in a pale room
+        never matched FIRST_CARD_SKIP_TEMPLATE (a white icon over the bare
+        scene) and the entry waited 45 s in front of it.  The F1/F2/F3 row by
+        its caps' letters and the talk's own F2/F3 caps do not depend on what
+        is behind them; F2 brought the box up on that very screen.
+        """
+        reading = story_skip.reading_of(frame)
+        if reading is not None and reading.kind == story_skip.SKIP_DIALOG:
+            if not self._skip_box_words(frame):
+                return False  # not the story's box: the paid-words check below decides
+            # Only the story's own box proves a story: 跑图 leaves such a
+            # card out, so a skip icon misread in one frame must not count.
+            self.opening_story_skipped = True
+            self._status("导航状态", "跳过首次卡带剧情")
+            if story_skip.confirm_box(self.task, self.vision, reading, "进卡带") == "left":
+                self._opening_story_left = True
+            return True
+        point = reading.point if reading is not None else None
+        if point is None and not self._talk_dialog_shown(frame):
+            return False
+        self._status("导航状态", "跳过首次卡带剧情")
+        presses = getattr(self, "_opening_story_presses", 0)
+        self._opening_story_presses = presses + 1
+        tap_key = getattr(self.task, "tap_key", None)
+        # F2 and the skip icon in turn: a key the game did not take is
+        # followed by a click, and the other way round.
+        if callable(tap_key) and (point is None or presses % 2 == 0):
+            self.task.log_info("进卡带：正在播放这张卡带的开场剧情，按 F2 跳过。")
+            tap_key(
+                TALK_DIALOG_SKIP_KEY, after_sleep=0.8
+            )  # 不用确认：进卡带的等待会再看，还在就换点跳过按钮
+        elif point is not None:
+            self.task.log_info("进卡带：正在播放这张卡带的开场剧情，点右上角的跳过按钮。")
+            story_skip.click_1080(
+                self.task, point, "进卡带：剧情跳过按钮"
+            )  # 不用确认：进卡带的等待会再看，还在就换按 F2
+        return True
+
+    def _skip_box_words(self, frame: np.ndarray) -> bool:
+        """The box over the screen says 「跳过对话」 itself."""
+        return story_skip.says_skip_box(
+            self.vision.ocr_text(frame, "跳过对话框", roi=STORY_SKIP_BOX_REGION)
+        )
 
     def _refuse_story_card_dialog(self, frame: np.ndarray, words: list[str]) -> NavigationResult:
         """Leave a dialog that may spend something untouched and stop."""
@@ -2522,7 +2563,7 @@ class StoryCardNavigationMixin:
         return LocatedStoryCard(card, badge_frame, badge)
 
     def _battle_rewards_switch(self) -> str | None:
-        """"on" / "off" of the quick bar's 「查看战场奖励」 switch; None unclear.
+        """ "on" / "off" of the quick bar's 「查看战场奖励」 switch; None unclear.
 
         The knob's side decides when colours are off (HDR, filters); the
         yellow track agrees with it on a clean picture."""
@@ -2598,6 +2639,8 @@ class StoryCardNavigationMixin:
         located: LocatedStoryCard,
     ) -> NavigationResult:
         self._menu_confirmed = None
+        self.opening_story_skipped = False
+        self._opening_story_presses = 0
         card = located.card
         confirmed = self._confirm_story_badge_before_click(
             located.frame,
@@ -2622,15 +2665,64 @@ class StoryCardNavigationMixin:
                 f"ocr={badge.ocr_number if badge.ocr_number is not None else '-'}"
             ),
         )
-        self.vision.click_client(
+        self.vision.click_client(  # 不用确认：下面等地图，还在卡带页会补点（_card_press_dropped）
             badge.best.result.center,
             badge_frame.shape,
             after_sleep=1.0,
         )
-        arrival = self._wait_for_story_sandbox(card.number)
+        self._card_press = CardPress(badge_frame, badge, monotonic())
+        # The step before it stayed on the summary (YES-BD2 #180 and #177:
+        # 「停在：快速切换没反应，补点一次」 while the card itself was loading).
+        self._status("当前阶段", f"进入{card.label}，等载入")
+        try:
+            arrival = self._wait_for_story_sandbox(card.number)
+        finally:
+            self._card_press = None
         if arrival.success:
             return NavigationResult(True, arrival.state, card.card_id)
         return arrival
+
+    def _card_press_dropped(self, frame: np.ndarray) -> bool:
+        """True when the press on the card was dropped (the card page is still
+        up) and it was made once more.
+
+        YES-BD2 #169 (2026-12-21 23:38): one press on 剧情游戏卡1, then 46 s
+        on the same card page and 「入场确认超时」.  The same player's 19
+        presses the day before all showed the loading screen or the field
+        within 2.1 s.  跑商's own entry pressed again already
+        (``_enter_trade_card``); 跑图 and 每周偷窃 come through here.
+        """
+
+        press = getattr(self, "_card_press", None)
+        if (
+            press is None
+            or press.again >= CARD_PRESS_AGAIN_MAX
+            or monotonic() - press.at < CARD_PRESS_AGAIN_SECONDS
+        ):
+            return False
+        press.at = monotonic()  # the page read below costs ~2 s: not on every look
+        # The wait's own classify stops before the card page (_field_wait_only).
+        waiting, self._field_wait_only = getattr(self, "_field_wait_only", False), False
+        try:
+            if self.classify(frame) != ScreenState.CARD_MENU:
+                return False
+            confirmed = self._confirm_story_badge_before_click(press.frame, press.badge)
+        finally:
+            self._field_wait_only = waiting
+        if confirmed is None:
+            return False
+        press.frame, press.badge = confirmed
+        press.again += 1
+        number = press.badge.best.number
+        self._status("导航状态", f"点了剧情游戏卡{number}还在卡带页，补点一次")
+        self.task.log_info(f"点了剧情游戏卡{number}还在卡带页，补点一次。")
+        self.vision.click_client(  # 不用确认：这就是补点，外面继续等地图
+            press.badge.best.result.center,
+            press.frame.shape,
+            after_sleep=1.0,
+        )
+        press.at = monotonic()
+        return True
 
     @staticmethod
     def _story_badge_identity_is_stable(
@@ -2643,12 +2735,7 @@ class StoryCardNavigationMixin:
             return False
         first = previous.best.result
         second = current.best.result
-        if (
-            first.size[0] <= 0
-            or first.size[1] <= 0
-            or second.size[0] <= 0
-            or second.size[1] <= 0
-        ):
+        if first.size[0] <= 0 or first.size[1] <= 0 or second.size[0] <= 0 or second.size[1] <= 0:
             return False
         scale = max(0.2, min(float(first.scale), float(second.scale)))
         center_tolerance = max(
@@ -2988,10 +3075,7 @@ class StoryCardNavigationMixin:
                     ScreenState.SANDBOX,
                     "卡带箱庭内未稳定识别到快速切换按钮",
                 )
-        elif (
-            not self._wait_for_quick_switch_page()
-            and not self._quick_switch_by_key_in_field()
-        ):
+        elif not self._wait_for_quick_switch_page() and not self._quick_switch_by_key_in_field():
             return NavigationResult(
                 False,
                 self.classify(),

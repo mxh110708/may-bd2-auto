@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ok import Logger
 
-from src.tasks.task_names import GUILD_CHILD_KEY, GUILD_NAME, task_label
+from src.tasks.task_names import GUILD_CHILD_KEY, GUILD_NAME, OPT_IN_DAILIES, task_label
 from src.ui.shell.widgets import t, tf
 
 logger = Logger.get_logger(__name__)
@@ -42,6 +42,7 @@ CHILD_META = {
     "活动每日战斗": ("活动战斗", "zap", "fight"),
     "救赎之塔": ("救赎之塔", "castle", "fight"),
     "亲密度谈心": ("亲密度谈心", "message-circle-heart", "grow"),
+    "格鲁Talk": ("格鲁Talk", "message-circle-heart", "grow"),
     "领取任务奖励": ("任务奖励", "list-checks", "claim"),
     "领取通行证": ("通行证", "ticket", "claim"),
     "领取免费钻石": ("免费钻石", "gem", "claim"),
@@ -143,8 +144,7 @@ def add_account():
     batch = task_by_name(DAILY_BATCH)
     config = getattr(batch, "config", None) or {}
     ticks = {
-        key: key != "领取免费钻石" and bool(config.get(key, True))
-        for key in _tick_keys(batch)
+        key: key not in OPT_IN_DAILIES and bool(config.get(key, True)) for key in _tick_keys(batch)
     }
     try:
         return accounts.add("", ticks)
@@ -220,7 +220,7 @@ def batch_children(batch) -> list[Child]:
                 short,
                 icon,
                 kind,
-                bool(config.get(child.config_key, child.config_key != "领取免费钻石")),
+                bool(config.get(child.config_key, child.config_key not in OPT_IN_DAILIES)),
                 bool(getattr(child, "weekly", False)),
             )
         )

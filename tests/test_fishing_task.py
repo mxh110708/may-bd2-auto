@@ -239,6 +239,8 @@ class FakeGame:
         refused_fish=(),
         notice_hud_gone=False,
         spot_unread=0,
+        edge=None,
+        edge_blocked=(),
     ):
         self.clock = clock
         # Every Nth minigame screenshot is the one before again (live 2K
@@ -255,6 +257,15 @@ class FakeGame:
         self.countdown = countdown
         self.bag_full_after = bag_full_after
         self.bag_toast_until = 0.0
+        # YES-BD2 #174: a big boat; every sail starts at (0, 0), its middle,
+        # and a cast is refused with a toast until the character stands
+        # ``edge`` s of walking from there.  edge_blocked: keys that lead
+        # into something in the way.
+        self.edge = edge
+        self.edge_blocked = tuple(edge_blocked)
+        self.place = [0.0, 0.0]
+        self.walks = []
+        self.edge_toasts = []
         self.unlocked = unlocked
         self.no_bar = no_bar
         self.delay = delay  # from the key to the game taking it
@@ -396,6 +407,7 @@ class FakeGame:
             nxt = timed[self.state]
             if self.state == "loading_scene":
                 self.sails += 1
+                self.place = [0.0, 0.0]
                 self.sail_from, self.sail_minutes = (
                     now,
                     360 if self.sail_minutes is not None else None,
@@ -637,6 +649,13 @@ class FakeGame:
             return self.words["idle"] + [
                 [960, 316, "自動釣魚結果" if self.traditional else "自动钓鱼结果"]
             ]
+        if self.state == "idle" and self.edge_toasts and self.clock() - self.edge_toasts[-1] < 2.0:
+            text = (
+                "目前位置無法拋竿，請到船邊再試一次。"
+                if self.traditional
+                else "当前位置无法抛竿。请移至船边重新尝试。"
+            )
+            return self.spot_named(self.words["idle"] + [[955, 238, text]], self.spot)
         if self.state == "idle" and self.clock() < self.bag_toast_until:
             text = "背包已滿，請清理背包。" if self.traditional else "背包已满，请清理背包。"
             return self.spot_named(self.words["idle"] + [[960, 235, text]], self.spot)
@@ -696,7 +715,15 @@ class FakeGame:
             seconds = self.clock() - down
         else:
             self.tick(seconds)
-        if code == task_file.SPACE:
+        if chr(code) in "WASD":
+            key = chr(code).lower()
+            self.walks.append((key, round(seconds, 2)))
+            if key not in self.edge_blocked and self.state == "idle":
+                axis, sign = {"w": (1, 1), "s": (1, -1), "a": (0, -1), "d": (0, 1)}[key]
+                self.place[axis] = max(
+                    -self.edge, min(self.edge, self.place[axis] + sign * seconds)
+                )
+        elif code == task_file.SPACE:
             # The game takes the key as it goes down (a held one too).
             self.space(held=seconds)
         elif code == scene.BAG_KEY and self.state in ("idle", "bag_full"):
@@ -723,6 +750,9 @@ class FakeGame:
             self.silver -= cost
         self.state = "shop_buy"
 
+    def at_edge(self):
+        return self.edge is None or max(map(abs, self.place)) >= self.edge - 0.01
+
     def space(self, held=0.0):
         now = self.clock()
         s = self.state
@@ -738,6 +768,9 @@ class FakeGame:
             self.state, self.cast_at = "waiting", now
             return
         if s == "idle":
+            if not self.at_edge():
+                self.edge_toasts.append(now)
+                return
             if self.bag_full_after is not None and self.casts >= self.bag_full_after:
                 # Live 2K 12-10: no cast, a toast top middle for ~2 s.
                 self.bag_toast_until = now + 2.0
@@ -995,12 +1028,15 @@ class FakeGame:
 
 def fake_task(game, clock, count=3, sell=True, home=True, spot=None, **options):
     task = object.__new__(task_file.FishingTask)
-    task.config = {
-        task_file.COUNT_KEY: count,
-        task_file.SELL_KEY: sell,
-        task_file.HOME_KEY: home,
-        **options,
-    }
+    task.config = {task_file.SELL_KEY: sell, task_file.HOME_KEY: home, **options}
+    if count is not None:
+        task.config.setdefault(task_file.COUNT_KEY, count)
+        # 模拟中途切换至持续钓鱼，仍需给测试一个终点。
+        time_is_up = task._time_is_up
+        task._time_is_up = lambda: time_is_up() or task.rounds >= count
+    task._start_after_login = False
+    task.notes = []
+    task.notification = lambda message, **_k: task.notes.append(message)
     if spot is not None:
         task.config[task_file.SPOT_KEY] = spot
     task.drag_client = game.drag
@@ -1009,6 +1045,7 @@ def fake_task(game, clock, count=3, sell=True, home=True, spot=None, **options):
     task._boxes = game.boxes
     task._send_game_key = game.key
     task._click_reference = game.click
+    task.cast_lit = lambda _frame: game.at_edge()
     task.sleep = lambda seconds: game.tick(max(0.0, float(seconds)))
     task.info = {}
     task.info_set = lambda key, value: task.info.__setitem__(key, value)
@@ -1063,6 +1100,53 @@ class FishingRunTest(unittest.TestCase):
                 self.assertEqual(0, game.misses)
                 self.assertEqual(0, game.frozen_presses)
                 self.assertEqual("home", game.state)
+
+    def test_legacy_count_without_mode_still_stops(self):
+        ok, task, game = self.run_task(count=None, options={task_file.COUNT_KEY: 2})
+        self.assertTrue(ok)
+        self.assertEqual(2, game.casts)
+        self.assertEqual("2/2", task.info["钓鱼"])
+
+    def test_full_stop_prevents_pre_sale_too(self):
+        ok, task, game = self.run_task(
+            count=3,
+            bag_full_after=1,
+            options={task_file.STOP_KEY: task_file.STOP_FULL, task_file.CLEAR_FIRST_KEY: True},
+        )
+        self.assertTrue(ok)
+        self.assertEqual(0, game.sold)
+        self.assertEqual(1, task.rounds)
+
+    def test_hours_are_up(self):
+        """Leo 2026-12-22: no number of casts; 「钓几小时」 ends after the fish it is on."""
+        options = {task_file.STOP_KEY: task_file.STOP_HOURS, task_file.HOURS_KEY: 1}
+        with mock.patch.object(task_file, "fish_hours", return_value=0.5 / 60):  # half a minute
+            ok, task, game = self.run_task(count=None, options=options)
+        self.assertTrue(ok, task.info.get("状态"))
+        self.assertGreater(task.rounds, 1)
+        self.assertEqual(task.rounds, task.info["钓鱼"])
+        self.assertRegex(task.info["收竿"], r"^\d\d:\d\d$")
+        self.assertEqual("home", game.state)
+        self.assertEqual([task.info["状态"]], task.notes)
+
+    def test_stops_when_the_bag_is_full(self):
+        options = {task_file.STOP_KEY: task_file.STOP_FULL, task_file.NOTIFY_KEY: False}
+        ok, task, game = self.run_task(count=None, bag_full_after=2, options=options)
+        self.assertTrue(ok, task.info.get("状态"))
+        self.assertEqual((2, 0), (task.rounds, task.sales))
+        self.assertIn("背包满了", task.info["状态"])
+        self.assertEqual("home", game.state)
+        self.assertEqual([], task.notes)  # 停下来通知我 is off
+
+    def test_the_hours_go_on_after_a_login(self):
+        task = fake_task(FakeGame(Clock()), Clock(), count=0)
+        task.config[task_file.STOP_KEY] = task_file.STOP_HOURS
+        task._carry_counts, task._fish_until = (5, 4, 1, 0), 777.0
+        task._enter_with_retry = lambda: False
+        task._wait_for_login = lambda keep_counts: True
+        with mock.patch.object(task_file, "monotonic", lambda: 500.0):
+            task._run()
+        self.assertEqual((5, 777.0), (task.rounds, task._fish_until))
 
     def test_never_presses_before_the_card_or_while_it_fades(self):
         # Live bug A: taps 1.2 s after the last hit were lost, the next cast
@@ -1826,7 +1910,7 @@ class FishingRunTest(unittest.TestCase):
         # and back in 3 times (~65 s) could not change that.
         ok, task, game = self.run_task(count=5, bag_full_after=1, unlocked=0, rare=4, home=False)
         self.assertFalse(ok)
-        self.assertIn("剩下的都是没设定卖的稀有鱼、传说鱼或上锁的鱼", task.info["状态"])
+        self.assertIn("仅剩未选择出售的稀有鱼、传说鱼或上锁的鱼", task.info["状态"])
         self.assertIn(task_file.SELL_RARE_KEY, task.info["状态"])
         self.assertEqual(0, task.recoveries)
         self.assertEqual(0, game.sold)
@@ -2073,10 +2157,149 @@ class SceneTest(unittest.TestCase):
         self.assertFalse(scene.nothing_selected("1 > 17"))
         self.assertFalse(scene.nothing_selected(""))
 
-    def test_count_setting_is_kept_in_range(self):
-        self.assertEqual(task_file.DEFAULT_COUNT, task_file.fish_count("x"))
-        self.assertEqual(1, task_file.fish_count(0))
-        self.assertEqual(task_file.COUNT_LIMIT, task_file.fish_count(10**6))
+    def test_stop_settings_are_kept_in_range(self):
+        self.assertEqual(task_file.HOURS_DEFAULT, task_file.fish_hours("x"))
+        self.assertEqual(1, task_file.fish_hours(0))
+        self.assertEqual(task_file.HOURS_LIMIT, task_file.fish_hours(10**6))
+        self.assertEqual(task_file.STOP_COUNT, task_file.stop_mode(None))
+        self.assertEqual(task_file.STOP_FULL, task_file.stop_mode(task_file.STOP_FULL))
+
+
+class ChangedWhileFishingTest(unittest.TestCase):
+    """Leo 2026-12-23 「釣魚要調設定的話 現在要停止 再開始 能不能直接生效」."""
+
+    def run_task(self, changes, count=4, want_spot=None, options=None, look=None, **kw):
+        """``changes``: fish landed -> the settings the player sets then."""
+        clock = Clock()
+        game = FakeGame(clock, **kw)
+        task = fake_task(game, clock, count=count, home=False, spot=want_spot, **(options or {}))
+        task.logs = []
+        task.log_info = task.log_warning = lambda text, *_a, **_k: task.logs.append(text)
+        spots, once, left = [], task.fish_once, dict(changes)
+
+        def fish_once():
+            outcome = once()
+            spots.append(game.spot)
+            for landed in [n for n in left if game.landed >= n]:
+                task.config.update(left.pop(landed))
+            if look is not None:
+                look(task, game)
+            return outcome
+
+        task.fish_once = fish_once
+        with mock.patch.object(task_file, "monotonic", clock):
+            ok = task.run()
+        return ok, task, game, spots
+
+    def test_another_spot_on_both_clients(self):
+        for traditional in (False, True):
+            with self.subTest(traditional=traditional):
+                ok, task, game, spots = self.run_task(
+                    {1: {task_file.SPOT_KEY: "天空岛"}, 2: {task_file.SPOT_KEY: task_file.NO_SPOT}},
+                    traditional=traditional,
+                    spot=1,
+                )
+                self.assertTrue(ok, task.info.get("状态"))
+                self.assertEqual([1, 5, 5, 5], spots)  # 「不换」 stays there
+                self.assertEqual((0, 5), (task.recoveries, task._stay_spot))
+
+    def test_a_spot_it_cannot_get_to_leaves_it_where_it_was(self):
+        ok, task, game, spots = self.run_task({1: {task_file.SPOT_KEY: "浅岸"}}, spot=5, pin_dy=60)
+        self.assertTrue(ok, task.info.get("状态"))
+        self.assertEqual([5, 5, 5, 5], spots)
+        self.assertEqual((0, 1), (task.recoveries, game.map_backs))
+        self.assertEqual(1, sum("先在原来的钓场接着钓" in note for note in task.notes))
+
+    def test_the_hours(self):
+        hours = {task_file.STOP_KEY: task_file.STOP_HOURS, task_file.HOURS_KEY: 2}
+        ends = []
+        ok, task, _game, _spots = self.run_task(
+            {1: hours, 2: {task_file.HOURS_KEY: 5}, 3: {task_file.STOP_KEY: task_file.STOP_NEVER}},
+            look=lambda task, _game: ends.append((task_file.monotonic(), task._fish_until)),
+        )
+        self.assertTrue(ok, task.info.get("状态"))
+        self.assertEqual([None, None], [ends[0][1], task._fish_until])
+        picked = ends[1][1]  # 「钓几小时」 picked on the way: from then on
+        self.assertAlmostEqual(ends[0][0] + 2 * 3600, picked, delta=5)
+        self.assertAlmostEqual(picked + 3 * 3600, ends[2][1])
+        self.assertNotIn("收竿", task.info)
+
+    def test_fewer_hours_than_it_has_fished_end_it(self):
+        options = {task_file.STOP_KEY: task_file.STOP_HOURS, task_file.HOURS_KEY: 3}
+        with mock.patch.object(task_file, "fish_hours", side_effect=lambda value: value / 3600):
+            ok, task, _game, spots = self.run_task(
+                {2: {task_file.HOURS_KEY: 1}},
+                count=None,
+                options={**options, task_file.HOURS_KEY: 9000},
+            )
+        self.assertTrue(ok, task.info.get("状态"))
+        self.assertEqual(2, len(spots))
+
+    def test_a_full_bag_ends_it_once_that_is_picked(self):
+        ok, task, _game, _spots = self.run_task(
+            {1: {task_file.STOP_KEY: task_file.STOP_FULL}}, count=None, bag_full_after=2
+        )
+        self.assertTrue(ok, task.info.get("状态"))
+        self.assertEqual((2, 0), (task.rounds, task.sales))
+
+    def test_bait_and_rods_are_looked_at_again(self):
+        task = fake_task(FakeGame(Clock()), Clock())
+        task._seen = task._read_settings()
+
+        def spent():
+            task._bait_off = task._buy_off = task._rod_off = True
+            task._restock_due = task._rod_due = False
+            task._bait_next = 99.0
+
+        def after(**changes):
+            spent()
+            task.config.update(changes)
+            task._take_settings()
+            return task._bait_off, task._buy_off, task._rod_off, task._restock_due, task._rod_due
+
+        self.assertEqual((True, True, True, False, False), after())
+        self.assertEqual((False, True, True, False, False), after(**{task_file.BAIT_KEY: True}))
+        self.assertEqual(0.0, task._bait_next)
+        self.assertEqual((False, False, True, True, False), after(**{task_file.BUY_BAIT_KEY: True}))
+        self.assertEqual((True, True, True, True, False), after(**{task_file.BAIT_MIN_KEY: 50}))
+        self.assertEqual((True, True, False, False, True), after(**{task_file.BUY_ROD_KEY: True}))
+        self.assertEqual(
+            (True, True, True, False, True),
+            after(**{task_file.ROD_TIER_KEYS[1000]: task_file.NO_ROD}),
+        )
+
+    def test_nothing_changed_goes_nowhere(self):
+        ok, task, game, spots = self.run_task({}, spot=3)
+        self.assertTrue(ok, task.info.get("状态"))
+        self.assertEqual(([3, 3, 3, 3], 0), (spots, game.map_backs))
+        self.assertFalse([text for text in task.logs if "设置已更新" in text])
+
+    def test_in_the_clone_the_file_is_read(self):
+        # The page the player presses belongs to the tool outside.
+        import tempfile
+
+        from src.utils import clone_desktop
+
+        class Settings(dict):
+            default = {task_file.BAIT_KEY: False, task_file.SPOT_KEY: task_file.NO_SPOT}
+
+            def verify_config(self, current, default):
+                self.update({key: current.get(key, value) for key, value in default.items()})
+
+        with tempfile.TemporaryDirectory() as folder:
+            settings = Settings(Settings.default)
+            settings.config_file = str(Path(folder) / "FishingTask.json")
+            Path(settings.config_file).write_text(
+                json.dumps({task_file.BAIT_KEY: True}), encoding="utf-8"
+            )
+            task = object.__new__(task_file.FishingTask)
+            task.config = settings
+            with mock.patch.object(clone_desktop, "in_clone", return_value=False):
+                self.assertFalse(task._read_settings()[task_file.BAIT_KEY])
+            with mock.patch.object(clone_desktop, "in_clone", return_value=True):
+                self.assertTrue(task._read_settings()[task_file.BAIT_KEY])
+                Path(settings.config_file).write_text("{", encoding="utf-8")  # half written
+                self.assertTrue(task._read_settings()[task_file.BAIT_KEY])
 
 
 if __name__ == "__main__":

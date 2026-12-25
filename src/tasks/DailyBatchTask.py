@@ -22,6 +22,7 @@ from src.tasks.EventBattleTask import EventBattleTask
 from src.tasks.EventRewardTask import EventRewardTask
 from src.tasks.FreeDiamondTask import FreeDiamondTask
 from src.tasks.GearTasks import DailyRefineTask
+from src.tasks.GluTalkTask import GluTalkTask
 from src.tasks.JunkGearTask import AFTER_SETTLE_KEY, JunkGearTask
 from src.tasks.map_trade.phase_ledger import ONLY_INCOMPLETE_KEY
 from src.tasks.MapCollectionTask import MapCollectionTask
@@ -39,7 +40,7 @@ from src.tasks.run_history import day_start_ts
 from src.tasks.steal import with_map_run
 from src.tasks.StealTask import StealTask
 from src.tasks.task_config import TaskConfig, config_issue, read_settings
-from src.tasks.task_names import GUILD_CHILD_KEY, task_label
+from src.tasks.task_names import GUILD_CHILD_KEY, OPT_IN_DAILIES, task_label
 from src.tasks.task_notifications import (
     log_task_completion,
     suppress_task_completion_notifications,
@@ -146,10 +147,10 @@ def failure_note(task) -> str:
     text = str(info.get("状态", "") or "").strip().rstrip("。.")
     name = str(getattr(task, "name", "") or "")
     if name and text.startswith(name):
-        text = text[len(name):]
+        text = text[len(name) :]
     for prefix in ("失败：", "失败:", "：", ":"):
         if text.startswith(prefix):
-            text = text[len(prefix):]
+            text = text[len(prefix) :]
     text = text.strip()
     if text in {"", "失败", "结束", "完成", "中止", "启动"} or failure_reason.started_only(
         text, name
@@ -238,6 +239,7 @@ DAILY_BATCH_CHILDREN = (
     DailyBatchChild("制作装备", CraftGearTask, weekly=True),
     # Leo 2026-10-21: LV20 costumes talked up to 15/15, three talks a day below.
     DailyBatchChild("亲密度谈心", AffinityTalkTask),
+    DailyBatchChild("格鲁Talk", GluTalkTask),
     # 料理 in 跑商 is a weekly mission (12-03 notice), so before 任务奖励.
     DailyBatchChild("跑商", MapTradeTask),
     # 每日结算's last item, kept at the end: missions everything above
@@ -339,7 +341,7 @@ class ChildBatchTask(BaseTask):
                 # Ticked on 首页 (src/ui/shell/autorun.py, Leo 2026-10-09).
                 "打开工具时自动开始": False,
                 AUTO_WHERE_KEY: AUTO_WHERE_HERE,
-                **{key: key != "领取免费钻石" for key in child_keys},
+                **{key: key not in OPT_IN_DAILIES for key in child_keys},
             }
         )
         self.config_description.update(
@@ -354,8 +356,7 @@ class ChildBatchTask(BaseTask):
                     "在自己桌面跑时不做。什么时候关照上面的选择。"
                 ),
                 CLOSE_CLONE_HOW_KEY: (
-                    "关闭游戏：分身和游戏一起关。"
-                    "在桌面重开：关掉分身后在你的桌面打开游戏。"
+                    "关闭游戏：分身和游戏一起关。在桌面重开：关掉分身后在你的桌面打开游戏。"
                 ),
                 CLOSE_GAME_WHEN_KEY: (
                     "全部成功才关：没有任何一项跑失败、且全部已启用子任务今日均已完成才关。"
@@ -372,10 +373,7 @@ class ChildBatchTask(BaseTask):
                     "打开工具几秒后自动开始，只跑今天还没做的（周常是本周）；"
                     "游戏没开会自己打开并登录。"
                 ),
-                **{
-                    key: f"是否在{self.batch_label}中执行{task_label(key)}。"
-                    for key in child_keys
-                },
+                **{key: f"是否在{self.batch_label}中执行{task_label(key)}。" for key in child_keys},
             }
         )
         self.config_type.update(
@@ -408,9 +406,7 @@ class ChildBatchTask(BaseTask):
         """
         self._requested_run_mode = self._validate_run_mode(run_mode)
         self._requested_by_player = bool(by_player)
-        self._requested_run_mode_deadline = (
-            time.monotonic() + REQUESTED_RUN_MODE_VALIDITY_SECONDS
-        )
+        self._requested_run_mode_deadline = time.monotonic() + REQUESTED_RUN_MODE_VALIDITY_SECONDS
 
     def cancel_resume(self) -> None:
         """Forget a run that was to go on after a login (闪退 or the title
@@ -435,10 +431,8 @@ class ChildBatchTask(BaseTask):
             getattr(self, "_requested_by_player", False) and explicit_run_mode is None
         )
         self._requested_by_player = False
-        if (
-            requested != RUN_MODE_ALL
-            and time.monotonic()
-            > getattr(self, "_requested_run_mode_deadline", 0.0)
+        if requested != RUN_MODE_ALL and time.monotonic() > getattr(
+            self, "_requested_run_mode_deadline", 0.0
         ):
             requested = RUN_MODE_ALL
         return self._validate_run_mode(explicit_run_mode or requested)
@@ -643,7 +637,7 @@ class ChildBatchTask(BaseTask):
             return any(bool(self.config.get(part, True)) for part in SETTLE_CHILD_KEYS)
         if slot is not None:
             return key in slot
-        return bool(self.config.get(key, key != "领取免费钻石"))
+        return bool(self.config.get(key, key not in OPT_IN_DAILIES))
 
     def _vote_over(self) -> bool:
         for child in self.child_tasks:
@@ -815,8 +809,7 @@ class ChildBatchTask(BaseTask):
                 # 雪见璃, 2026-10-10: 「一键日常还设置了5分钟的cd」).
                 waiting = False
                 self.log_info(
-                    f"{self.batch_label}：{label} 上次失败，"
-                    "这次是你按的开始，现在就再跑一次。"
+                    f"{self.batch_label}：{label} 上次失败，这次是你按的开始，现在就再跑一次。"
                 )
             if waiting:
                 remaining = schedule_store.backoff_remaining_minutes(str(task.name))
@@ -1030,9 +1023,8 @@ class ChildBatchTask(BaseTask):
         """
 
         executor = self.executor
-        for task in (
-            list(getattr(executor, "onetime_tasks", None) or [])
-            + list(getattr(executor, "trigger_tasks", None) or [])
+        for task in list(getattr(executor, "onetime_tasks", None) or []) + list(
+            getattr(executor, "trigger_tasks", None) or []
         ):
             if type(task) is task_class:
                 return task
@@ -1194,9 +1186,7 @@ class ChildBatchTask(BaseTask):
             self.log_warning(f"{self.batch_label}：{label} 失败，停止后续子任务。")
             return False
         if self._recover_home(task):
-            self.log_warning(
-                f"{self.batch_label}：{label} 失败，已回到主页，继续后续子任务。"
-            )
+            self.log_warning(f"{self.batch_label}：{label} 失败，已回到主页，继续后续子任务。")
             return True
         if getattr(task, "_recovery_saw_title", False) and self._auto_login_pending():
             if not self._may_resume():
@@ -1213,9 +1203,7 @@ class ChildBatchTask(BaseTask):
                 f"{self.batch_label}：游戏回到了标题画面，自动登录后继续执行未完成的子任务。"
             )
             return False
-        self.log_warning(
-            f"{self.batch_label}：{label} 失败且无法确认回到主页，停止后续子任务。"
-        )
+        self.log_warning(f"{self.batch_label}：{label} 失败且无法确认回到主页，停止后续子任务。")
         return False
 
     @staticmethod
@@ -1243,11 +1231,7 @@ class ChildBatchTask(BaseTask):
     ) -> bool:
         """Every ticked child is done today (a 周常 this week); else logs why
         ``action`` is not done.  See _maybe_shutdown_after_daily for the rules."""
-        enabled_children = [
-            child
-            for child in self.child_tasks
-            if self._ticked(child.config_key)
-        ]
+        enabled_children = [child for child in self.child_tasks if self._ticked(child.config_key)]
         if not enabled_children:
             self.log_info(f"{self.batch_label}：没有已启用子任务，不执行{action}。")
             return False
@@ -1284,9 +1268,7 @@ class ChildBatchTask(BaseTask):
         return getattr(scheduled_start.load(), name, False) is True
 
     def _close_game_wanted(self) -> bool:
-        return self.config.get(CLOSE_GAME_KEY) is True or self._scheduled_option(
-            "close_game"
-        )
+        return self.config.get(CLOSE_GAME_KEY) is True or self._scheduled_option("close_game")
 
     def _close_even_after_failure(self) -> bool:
         """关闭游戏时机 is 跑失败也关 (定时启动 runs use the same choice)."""
@@ -1412,9 +1394,7 @@ class ChildBatchTask(BaseTask):
             )
 
     def _shutdown_wanted(self) -> bool:
-        return self.config.get("完成日常后自动关机") is True or self._scheduled_option(
-            "shutdown"
-        )
+        return self.config.get("完成日常后自动关机") is True or self._scheduled_option("shutdown")
 
     def _maybe_shutdown_after_daily(
         self,
@@ -1559,9 +1539,7 @@ class WeeklyBatchTask(ChildBatchTask):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.description = (
-            "按顺序执行已开启的周常：制作装备、末日之书。"
-        )
+        self.description = "按顺序执行已开启的周常：制作装备、末日之书。"
         self.icon = FluentIcon.DATE_TIME
         # Shutdown and auto-run on open are daily-batch features.
         for key in (

@@ -68,7 +68,13 @@ from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, PressOutcome, wait_fo
 from src.utils.press_confirm import press_and_confirm as _press_and_confirm
 from src.utils.stop_exc import reraise_if_stopping, stopping
 from src.utils.template_resolution import offline_template_scale
-from src.utils.wait_limits import STUCK_SECONDS, scene, set_loading_reader, set_popup_closer
+from src.utils.wait_limits import (
+    LOADING_MAX_SECONDS,
+    STUCK_SECONDS,
+    scene,
+    set_loading_reader,
+    set_popup_closer,
+)
 
 logger = Logger.get_logger(__name__)
 PROBE_OUTPUT_DIR = Path("probe_outputs")
@@ -124,6 +130,8 @@ MOUSE_WAIT_NOTICE_SECONDS = 60.0
 # A front change shows within this long when Windows allowed it.
 FOREGROUND_SHOW_SECONDS = 0.15
 # A shortcut tap: long enough for the PC client to read it (WASD holds work live).
+NO_PICTURE_LOOK_MIN = 1.0
+NO_PICTURE_LOOK_MAX = 10.0
 KEY_TAP_SECONDS = 0.08
 # W A S D, then ← ↑ → ↓ (virtual-key codes).
 MOVE_KEY_CODES = (0x57, 0x41, 0x53, 0x44, 0x25, 0x26, 0x27, 0x28)
@@ -1251,17 +1259,60 @@ class BaseBD2Task(BaseTask):
 
         return frame
 
-    def capture_frame(self, screenshot_name: str | None = None):
+    def _picture_can_come(self) -> bool:
+        """No picture came: is it worth waiting for one?"""
+        if problem_report.is_trigger(self):
+            return False  # looks again on its next turn; must not hold a run up
+        manager = getattr(getattr(self, "executor", None), "device_manager", None)
+        window = getattr(manager, "hwnd_window", None)
+        if window is None or not getattr(window, "exists", False):
+            return False
+        from src.utils import game_process
+
+        return game_process.game_running() is not False
+
+    def _next_picture(self):
+        """允许加载期间暂时没有画面。触发任务、游戏关闭或超过等待上限时立即退出。"""
+        from src.utils import mouse_guard
+
+        started = time.monotonic()
         frame = self.next_frame()
-        if frame is None:
-            raise self._no_frame_error()
-        # A run's window that the game set back to another size is set to
-        # 1920x1080 again, and looked at anew (player 2026-12-07: 塔洛斯 ran
-        # at 1980x1113 and read no turn).
+        if frame is not None:
+            self._picture_timeout = False
+            return frame
+        looked = 0.0
+        told = False
+        look_from = started
+        try:
+            while frame is None:
+                now = time.monotonic()
+                # A look the player paused in lasts as long as the pause.
+                looked += min(max(now - look_from, NO_PICTURE_LOOK_MIN), NO_PICTURE_LOOK_MAX)
+                look_from = now
+                if looked >= LOADING_MAX_SECONDS:
+                    self._picture_timeout = True
+                if getattr(self, "_picture_timeout", False) or not self._picture_can_come():
+                    raise self._no_frame_error()
+                if not told:
+                    told = True
+                    self.log_info(
+                        "游戏暂时没有新画面，可能正在加载。"
+                        f"继续等待，最长 {LOADING_MAX_SECONDS:.0f} 秒。"
+                    )
+                # A window that shrank below what can be captured gives no
+                # picture at all until it is set back (YES-BD2 #143).
+                game_size.keep_fixed(self)
+                frame = self.next_frame()
+        finally:
+            mouse_guard.add_waited(time.monotonic() - started)
+        self._picture_timeout = False
+        self.log_info(f"画面已恢复，等待 {time.monotonic() - started:.1f} 秒，继续任务。")
+        return frame
+
+    def capture_frame(self, screenshot_name: str | None = None):
+        frame = self._next_picture()
         if game_size.keep_fixed(self):
-            frame = self.next_frame()
-            if frame is None:
-                raise self._no_frame_error()
+            frame = self._next_picture()
 
         frame = self._wait_for_network(frame)
 

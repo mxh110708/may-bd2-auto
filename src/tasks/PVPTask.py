@@ -197,6 +197,7 @@ PVP_REPORT_ROW = "自动PVP"
 PVP_REPORT_PREFIX = "后台战斗"
 # Looking for 主页 with the icon after 开始战斗 (the PVP exit loading only
 # stretches it, as for every load).
+PVP_START_NOTICE_CLEARS = 8
 PVP_BACKGROUND_HOME_SECONDS = STUCK_SECONDS
 # Looks for the icon at 主页 (a frame still drawing can miss it), this far apart.
 PVP_REPEAT_LOOKS = 2
@@ -293,8 +294,7 @@ STAGE_MOVE_OPTIONS = [STAGE_MOVE_CLICK, STAGE_MOVE_WASD]
 # 2026-11-06 「反过来不用 因为游戏设定成点击地板的话 其实是吃的到WASD的」).
 MOVE_MODE_NOTES = {
     STAGE_MOVE_WASD: (
-        "点了画面没动，改用 WASD 才走到。"
-        "移动方式可能设错了，请到「设置 → 移动方式」改成 WASD"
+        "点了画面没动，改用 WASD 才走到。移动方式可能设错了，请到「设置 → 移动方式」改成 WASD"
     ),
 }
 
@@ -389,6 +389,8 @@ def battle_count_setting(value) -> int:
         return max(0, int(text))
     except ValueError:
         return 0
+
+
 PVP_HUB_SPECIAL_PAGE_GRACE_SECONDS = 2.0
 HOME_GACHA_OCR_ROI = HOME_GACHA_OCR_REFERENCE_ROI
 
@@ -848,9 +850,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                     break
                 self.sleep(interval)
                 continue
-            home_ok, last_left_hits, last_p95, gacha_text = (
-                self._home_confirmation_signals(frame)
-            )
+            home_ok, last_left_hits, last_p95, gacha_text = self._home_confirmation_signals(frame)
             last_gacha_text = gacha_text or last_gacha_text
             self.info_set(
                 "主页左列关键词",
@@ -1187,7 +1187,9 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                         diagonal_misses += 1
                         if diagonal_misses >= 2:
                             diagonal = False
-                            self.log_info("镜中之战：同时按两个方向键没有斜着走，改回一次按一个方向键。")
+                            self.log_info(
+                                "镜中之战：同时按两个方向键没有斜着走，改回一次按一个方向键。"
+                            )
                             self._note_walk(f"{step_index} 改回单键")
             last_view = view
             self.info_set("PVP 舞台位置", str(stage))
@@ -1466,9 +1468,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         found_menu = False
         menu_text = ""
         for attempt in range(1, PVP_CLICK_VERIFY_ATTEMPTS + 1):
-            click_label, click = auto_battle_clicks[
-                (attempt - 1) % len(auto_battle_clicks)
-            ]
+            click_label, click = auto_battle_clicks[(attempt - 1) % len(auto_battle_clicks)]
             clicked = click()  # 不用确认：循环里没见自动战斗菜单就换一种再点
             self.info_set(
                 "PVP 自动战斗点击",
@@ -1578,9 +1578,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
             if not clicked:
                 self.sleep(0.5)
 
-        self.log_warning(
-            "镜中之战：AP 不足弹窗未能用「取消/关闭」关闭，停止，不点击其他按钮。"
-        )
+        self.log_warning("镜中之战：AP 不足弹窗未能用「取消/关闭」关闭，停止，不点击其他按钮。")
         self._save_flow_diagnostic("pvp_ap_shortage_close_failed")
         return False
 
@@ -1709,9 +1707,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 return False
             menu = self._ocr_text(frame, name="PVP 自动战斗菜单", roi=menu_roi)
             button = self._ocr_text(frame, name="PVP 战斗开始", roi=PVP_START_BUTTON_ROI)
-            if self._matches_any(menu, [r"鲜血鸡尾酒"]) or self._matches_any(
-                button, [r"战斗开始"]
-            ):
+            if self._matches_any(menu, [r"鲜血鸡尾酒"]) or self._matches_any(button, [r"战斗开始"]):
                 return False
         return True
 
@@ -1986,9 +1982,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         names = {"big_plus": "+5", "big_minus": "-5", "plus": "+1", "minus": "-1"}
         return " ".join(names[step] for step in presses) or "不用按"
 
-    def _step_setting_multiplier(
-        self, multiplier: int, start: int, presses: list[str]
-    ) -> bool:
+    def _step_setting_multiplier(self, multiplier: int, start: int, presses: list[str]) -> bool:
         # From ``start`` the presses that reach the target are known from the
         # buttons' real rules (src/utils/pvp_dialog.py multiplier_after): press
         # them, then read.  A read that is off only steps on toward the
@@ -2105,9 +2099,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
             name="PVP 倍率设置",
             roi=self._mf_roi(*PVP_MULTIPLIER_SETTING_OCR_REFERENCE_ROI),
         )
-        button = self._ocr_text(
-            frame, name="PVP 倍率确认", roi=PVP_SETTING_CONFIRM_REFERENCE_ROI
-        )
+        button = self._ocr_text(frame, name="PVP 倍率确认", roi=PVP_SETTING_CONFIRM_REFERENCE_ROI)
         return (
             f"当时倍率处读到「{value or '-'}」，标题处「{title[:20] or '-'}」，"
             f"确认处「{button[:12] or '-'}」。"
@@ -2272,9 +2264,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         unread = []
         if cost is None:
             start_text = " | ".join(t for t in getattr(self, "_start_cost_texts", ()) or () if t)
-            unread.append(
-                f"「战斗开始」按钮上未识别出每场花几杯（读到：{start_text or '没有字'}）"
-            )
+            unread.append(f"「战斗开始」按钮上未识别出每场花几杯（读到：{start_text or '没有字'}）")
         if battles is None:
             count_text = getattr(self, "_battle_count_text", "") or ""
             unread.append(f"未识别出「自动战斗N次」的场数（读到：{count_text or '没有字'}）")
@@ -2292,9 +2282,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 if len(problems) == 1 and free < multiplier:
                     # Not even one battle is free: the day is simply done.
                     self._free_cocktails_short = True
-                    self.log_info(
-                        f"镜中之战：免费鸡尾酒只剩 {free}，不够 {multiplier} 倍打一场。"
-                    )
+                    self.log_info(f"镜中之战：免费鸡尾酒只剩 {free}，不够 {multiplier} 倍打一场。")
                     return False
         if problems:
             self.log_warning(f"镜中之战：{'；'.join(problems)}，取消本次战斗。", notify=True)
@@ -2530,6 +2518,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         """After 开始战斗 with 背景模式: 主页 with the 重复战斗 icon (True) or
         the battle screen in front (False).  Loading only stretches the wait."""
         self.info_set("当前阶段", "确认背景开打（回到主页）")
+        self._start_notice_clears = 0
         wait = ProgressWait(
             monotonic(),
             stuck=PVP_BACKGROUND_HOME_SECONDS,
@@ -2553,12 +2542,36 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 if self._matches_any(battle, [PVP_BATTLE_ONGOING_PATTERN]):
                     self.log_info("镜中之战：开了背景模式，游戏却在前台开打，照旧等结算。")
                     return False
+                if self._clear_notice_over_home(frame):
+                    self.sleep(0.5)
+                    continue
             if wait.over(None, monotonic(), loading=loading):
                 self.log_info(
                     "镜中之战：开了背景模式，按开始后没看到主页的「重复战斗」，照旧等结算。"
                 )
                 return False
             self.sleep(0.5)
+
+    def _clear_notice_over_home(self, frame) -> bool:
+        """The game shows a picture notice on its way back to 主页 (2K
+        2026-12-25, 「MERRY CHRISTMAS」): 主页 is dimmed under it, the 重复战斗
+        icon can't be read and the fight was reported as failed.  Tapped
+        away the way the login does; True while one is up."""
+        clears = getattr(self, "_start_notice_clears", 0)
+        if clears >= PVP_START_NOTICE_CLEARS:
+            return False
+        _confirmed, left_hits, brightness, gacha_text = self._home_confirmation_signals(frame)
+        if not self.clear_temporary_home_announcement_if_needed(
+            left_hits=left_hits,
+            required_left_hits=HOME_LEFT_COLUMN_REQUIRED_HITS,
+            brightness=brightness,
+            brightness_threshold=self._home_p95_threshold(),
+            gacha_ocr_text=gacha_text,
+            context="镜中之战背景开打后回到主页",
+        ):
+            return False
+        self._start_notice_clears = clears + 1
+        return True
 
     def _background_started(self, multiplier: int) -> bool:
         """Leo 2026-12-05 「按下背景模式然后战斗后就可以放著不管进行下个动作了」:
@@ -2886,9 +2899,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         return False
 
     def _result_wait_timeout(self, battles: int) -> float:
-        base_minutes = float(
-            self.config.get("PVP 结算基准等待分钟", PVP_RESULT_BASE_MINUTES)
-        )
+        base_minutes = float(self.config.get("PVP 结算基准等待分钟", PVP_RESULT_BASE_MINUTES))
         per_battle = base_minutes * 60.0 / FREE_COCKTAILS_PER_DAY
         return max(PVP_RESULT_MIN_WAIT_SECONDS, per_battle * max(1, int(battles)))
 
@@ -2957,9 +2968,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         for page_name, ocr_name, roi in targets:
             boxes = self._ocr_boxes(frame, ocr_name, roi=roi)
             text = " ".join(
-                str(getattr(box, "name", ""))
-                for box in boxes
-                if getattr(box, "name", "")
+                str(getattr(box, "name", "")) for box in boxes if getattr(box, "name", "")
             )
             ocr_results.append((page_name, text))
             leave_box = self._find_ocr_box(boxes, "离开")
@@ -2972,9 +2981,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                         roi_top + local_point[1],
                     )
 
-        combined_text = " | ".join(
-            f"{page_name}:{text or '-'}" for page_name, text in ocr_results
-        )
+        combined_text = " | ".join(f"{page_name}:{text or '-'}" for page_name, text in ocr_results)
         return combined_text, matched_point
 
     def _ensure_pvp_hub_after_leave(self) -> bool:
@@ -3008,8 +3015,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                     continue
                 self.info_set(
                     "PVP 离开点击",
-                    f"首次点击未生效，重试OCR中心=({retry_point[0]:.0f},"
-                    f"{retry_point[1]:.0f})",
+                    f"首次点击未生效，重试OCR中心=({retry_point[0]:.0f},{retry_point[1]:.0f})",
                 )
                 self._click_frame_point(
                     frame, retry_point, after_sleep=2.0
@@ -3029,9 +3035,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                     "PVP 升降级确认稳定",
                     (
                         f"{PVP_RANK_CONFIRM_SETTLE_SECONDS:.1f}秒后新帧"
-                        + ("识别到确认"
-                           if settled_point is not None
-                           else "未再识别到确认")
+                        + ("识别到确认" if settled_point is not None else "未再识别到确认")
                     ),
                 )
                 if settled_point is None:
@@ -3138,11 +3142,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         """What covers the hub after a battle: ``confirm`` (a rank page's
         确认), ``reward`` (a reward page to tap away) or ``""``."""
         boxes = self._ocr_boxes(frame, "PVP 升降级确认")
-        text = " ".join(
-            str(getattr(box, "name", ""))
-            for box in boxes
-            if getattr(box, "name", "")
-        )
+        text = " ".join(str(getattr(box, "name", "")) for box in boxes if getattr(box, "name", ""))
         self.info_set("PVP 升降级确认 OCR", text or "-")
         # Only a rank page (恭喜晋级/段位下滑 + 确认 in the same frame) is
         # confirmed; any other 确认/确定 dialog could be a purchase.
@@ -3260,9 +3260,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                     return False
                 self.sleep(interval)
                 continue
-            home_ok, left_hits, p95_brightness, gacha_text = (
-                self._home_confirmation_signals(frame)
-            )
+            home_ok, left_hits, p95_brightness, gacha_text = self._home_confirmation_signals(frame)
             self.info_set(
                 "主页左列关键词",
                 f"{left_hits}/{HOME_LEFT_COLUMN_REQUIRED_HITS}",
@@ -3454,16 +3452,8 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                             result.position[1] + result.size[1] // 2,
                         )
                     )
-                    x = (
-                        center_x
-                        + target_offset[0]
-                        + reference_offset_x
-                    )
-                    y = (
-                        center_y
-                        + target_offset[1]
-                        + reference_offset_y
-                    )
+                    x = center_x + target_offset[0] + reference_offset_x
+                    y = center_y + target_offset[1] + reference_offset_y
                     self._click_client(
                         x, y, frame_width, frame_height, after_sleep=after_sleep
                     )  # 不用确认：helper 本身，调用处检查
@@ -3762,6 +3752,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         bottom = round((y + height) * REFERENCE_HEIGHT / ENTRY_REFERENCE_HEIGHT)
         return left, top, max(1, right - left), max(1, bottom - top)
 
+
 HOME_KEYCAP_P_TEMPLATE = TemplateSpec(
     name="home_keycap_p",
     file_name="home/home_keycap_P.png",
@@ -3802,4 +3793,3 @@ PVP_LOC_RESET_TEMPLATE = TemplateSpec(
     threshold_key="PVP 定位修正阈值",
     default_threshold=0.76,
 )
-

@@ -101,6 +101,10 @@ class ProgressState:
     # kept as read: only it says the day is used up (Leo 2026-10-20
     # 「以游戏为准」).  ``observed_counts`` above stays the settling origin.
     game_counts: dict[str, tuple[int, int]] = field(default_factory=dict)
+    # Cards that played their opening story when 跑图 entered them (YES-BD2
+    # #177): the player has not cleared them.  The story plays only once, so
+    # it is remembered, over the weeks too, until a map of the card is done.
+    story_unfinished: list[str] = field(default_factory=list)
 
     def completed_targets(self, card_id: str) -> set[str]:
         allowed = VALID_TARGET_KEYS.get(card_id, frozenset())
@@ -176,6 +180,7 @@ class ProgressStore:
                 weekly_key=week,
                 daily_key=day,
                 archived_action_records=archived,
+                story_unfinished=self._sanitize_card_ids(raw.get("story_unfinished", [])),
             )
             self.save()
             return self.state
@@ -241,6 +246,7 @@ class ProgressStore:
             observed_counts=self._sanitize_observed_counts(raw.get("observed_counts", {})),
             observed_limits=self._sanitize_observed_limits(raw.get("observed_limits", {})),
             game_counts=self._sanitize_observed_counts(raw.get("game_counts", {})),
+            story_unfinished=self._sanitize_card_ids(raw.get("story_unfinished", [])),
         )
         if self.state.daily_key != day:
             self._archive_daily_actions()
@@ -279,6 +285,12 @@ class ProgressStore:
             completed = {str(value) for value in values if str(value) in allowed}
             cards[str(card)] = sorted(completed)
         return cards
+
+    @staticmethod
+    def _sanitize_card_ids(raw_cards) -> list[str]:
+        if not isinstance(raw_cards, list):
+            return []
+        return sorted({str(value) for value in raw_cards} & VALID_CARD_IDS)
 
     @staticmethod
     def _sanitize_favorite_cards(raw_cards) -> list[str]:
@@ -385,13 +397,17 @@ class ProgressStore:
             record["covered"] = bool(record.get("covered", False))
             record["local_done"] = bool(record.get("local_done", False))
             record["reservation"] = bool(
-                record.get("reservation", state in {
-                    CollectionActionState.ARMED.value,
-                    CollectionActionState.CLICKED.value,
-                    CollectionActionState.LOCAL_DONE.value,
-                    CollectionActionState.PENDING.value,
-                    CollectionActionState.BLOCKED.value,
-                })
+                record.get(
+                    "reservation",
+                    state
+                    in {
+                        CollectionActionState.ARMED.value,
+                        CollectionActionState.CLICKED.value,
+                        CollectionActionState.LOCAL_DONE.value,
+                        CollectionActionState.PENDING.value,
+                        CollectionActionState.BLOCKED.value,
+                    },
+                )
             )
             records[canonical] = record
         return records
@@ -500,9 +516,7 @@ class ProgressStore:
             "daily_summons": self.state.daily_summons,
             "daily_suppressions": self.state.daily_suppressions,
             "depleted_today": self.state.depleted_today,
-            "verified_cards": sorted(
-                set(self.state.verified_cards) & VALID_CARD_IDS
-            ),
+            "verified_cards": sorted(set(self.state.verified_cards) & VALID_CARD_IDS),
             "badge_days": {
                 card: day
                 for card, day in sorted(self.state.badge_days.items())
@@ -519,13 +533,13 @@ class ProgressStore:
             "action_records": self.state.action_records,
             "archived_action_records": self.state.archived_action_records,
             "observed_counts": {
-                action: list(value)
-                for action, value in self.state.observed_counts.items()
+                action: list(value) for action, value in self.state.observed_counts.items()
             },
             "observed_limits": dict(self.state.observed_limits),
             "game_counts": {
                 action: list(value) for action, value in self.state.game_counts.items()
             },
+            "story_unfinished": sorted(set(self.state.story_unfinished) & VALID_CARD_IDS),
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -647,9 +661,7 @@ class ProgressStore:
         map_role: CollectionMapRole | str,
         action: str,
     ) -> dict[str, object] | None:
-        return self._require_state().action_records.get(
-            self.action_key(card_id, map_role, action)
-        )
+        return self._require_state().action_records.get(self.action_key(card_id, map_role, action))
 
     def _effective_used(self, action: str) -> int:
         state = self._require_state()
@@ -788,9 +800,7 @@ class ProgressStore:
                 existing["reservation"] = True
                 if baseline is not None:
                     existing["baseline"] = list(baseline)
-                existing["attempts"] = self._safe_nonnegative_int(
-                    existing.get("attempts", 0)
-                ) + 1
+                existing["attempts"] = self._safe_nonnegative_int(existing.get("attempts", 0)) + 1
                 self.save()
                 return True
             return False
@@ -1033,20 +1043,14 @@ class ProgressStore:
             return 0
         self.note_limit(action_name, (used, observed_limit))
         limit = self.limit_of(action_name)
-        if (
-            observed_limit != limit
-            or used < 0
-            or used > observed_limit
-        ):
+        if observed_limit != limit or used < 0 or used > observed_limit:
             return 0
         # Kept as the game shows it, before any of the settling rules below
         # (they refuse reads under this PC's tally or an older read).  A full
         # read is not the day used up by itself (``game_used_up``).
         state.game_counts[action_name] = (used, observed_limit)
         previous = state.observed_counts.get(action_name)
-        if previous is not None and (
-            previous[1] != observed_limit or used < previous[0]
-        ):
+        if previous is not None and (previous[1] != observed_limit or used < previous[0]):
             return 0
         lower_bound = self._daily_lower_bound(action_name)
         if used < lower_bound:
@@ -1092,11 +1096,7 @@ class ProgressStore:
         # Equal-to-baseline evidence is not a new trusted snapshot.  In
         # particular, a first preexisting USED frame at 0/21 must not create
         # a zero observation that later masks its one-unit consumption.
-        update_observed = (
-            previous is not None
-            or positive_delta > 0
-            or used >= observed_limit
-        )
+        update_observed = previous is not None or positive_delta > 0 or used >= observed_limit
         if update_observed:
             state.observed_counts[action_name] = (used, observed_limit)
         settled = 0
@@ -1139,7 +1139,8 @@ class ProgressStore:
                         try:
                             start = (
                                 int(origin[0])
-                                if isinstance(origin, (list, tuple)) and origin else 0
+                                if isinstance(origin, (list, tuple)) and origin
+                                else 0
                             )
                             claims.append((int(evidence[0]), start))
                         except (TypeError, ValueError, IndexError):
@@ -1147,8 +1148,11 @@ class ProgressStore:
                 occupied = set()
                 for end, start in sorted(claims):
                     unit = next(
-                        (value for value in range(max(0, start) + 1, end + 1)
-                         if value not in occupied),
+                        (
+                            value
+                            for value in range(max(0, start) + 1, end + 1)
+                            if value not in occupied
+                        ),
                         None,
                     )
                     if unit is None:
@@ -1281,9 +1285,7 @@ class ProgressStore:
             self._cover_action_records(card_id, target_key)
             return False
         if not self._target_actions_ready(card_id, target_key):
-            raise RuntimeError(
-                f"{card_id}/{target_key} requires durable local action records"
-            )
+            raise RuntimeError(f"{card_id}/{target_key} requires durable local action records")
         is_battle = target_key in {
             CollectionMapRole.BATTLE_AREA_1.value,
             CollectionMapRole.BATTLE_AREA_2.value,
@@ -1294,6 +1296,8 @@ class ProgressStore:
         # 21).  Only the game's count ends the day (``reconcile_pending``).
         completed.add(target_key)
         state.cards[card_id] = sorted(completed)
+        if card_id in state.story_unfinished:
+            state.story_unfinished.remove(card_id)  # it has its skills now
         state.daily_submaps += 1
         if is_battle:
             state.daily_summons += 1
@@ -1317,15 +1321,12 @@ class ProgressStore:
             CollectionActionState.SETTLED.value,
         }
         for action in required:
-            record = state.action_records.get(
-                self.action_key(card_id, target_key, action)
-            )
+            record = state.action_records.get(self.action_key(card_id, target_key, action))
             if record is None:
                 return False
             # BLOCKED/VOID 不在 accepted_states 中，已由状态检查排除，无需重复黑名单。
-            if (
-                str(record.get("state", "")) not in accepted_states
-                or not bool(record.get("local_done", False))
+            if str(record.get("state", "")) not in accepted_states or not bool(
+                record.get("local_done", False)
             ):
                 return False
         return True
@@ -1386,11 +1387,6 @@ class ProgressStore:
         state = self._require_state()
         day = state.badge_days.get(card_id)
         return day is not None and day != state.weekly_key
-
-    @property
-    def badge_reads_to_redo(self) -> list[str]:
-        state = self._require_state()
-        return [card_id for card_id in state.badge_days if self.badge_read_to_redo(card_id)]
 
     def keep_badge_card(self, card_id: str) -> None:
         """Read again on a later day and still done: done for the week."""
@@ -1514,8 +1510,16 @@ class ProgressStore:
         state.observed_counts = {}
         state.game_counts = {}
         state.observed_limits = {}
+        state.story_unfinished = []
         self.save()
         return backup
+
+    def note_story_unfinished(self, card_id: str) -> None:
+        """This card played its opening story on the way in."""
+        state = self._require_state()
+        if card_id in VALID_CARD_IDS and card_id not in state.story_unfinished:
+            state.story_unfinished = sorted([*state.story_unfinished, card_id])
+            self.save()
 
     def mark_depleted_today(self) -> None:
         self._require_state().depleted_today = True
@@ -1559,9 +1563,7 @@ class ProgressStore:
             return False
         completed.add(recipe)
         state.cooking_recipes = [value for value in DEFAULT_RECIPES if value in completed]
-        state.cooking_week = (
-            state.weekly_key if completed == set(DEFAULT_RECIPES) else ""
-        )
+        state.cooking_week = state.weekly_key if completed == set(DEFAULT_RECIPES) else ""
         self.save()
         return True
 
@@ -1586,8 +1588,7 @@ class ProgressStore:
         if not selected:
             return False
         return every_run or any(
-            str(recipe) not in state.completed_cooking_recipes
-            for recipe in selected
+            str(recipe) not in state.completed_cooking_recipes for recipe in selected
         )
 
     def _require_state(self) -> ProgressState:

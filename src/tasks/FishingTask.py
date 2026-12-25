@@ -35,22 +35,40 @@ gives 34.
 from __future__ import annotations
 
 import random
+from collections import deque
+from datetime import datetime, timedelta
 from time import monotonic, perf_counter
 
 from qfluentwidgets import FluentIcon
 
-from src.tasks import daily_settle
+from src.tasks import daily_settle, problem_report
 from src.tasks.BaseBD2Task import BaseBD2Task
 from src.tasks.fishing import bar as fish_bar
-from src.tasks.fishing import planner, rods, scene
+from src.tasks.fishing import dex, planner, rods, scene, species
 from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH
 from src.utils import cartridge_collection as collection
-from src.utils import click_jitter, known_popups
+from src.utils import click_jitter, known_popups, player_fix
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.stop_exc import reraise_if_stopping
 
 LABEL = "自动钓鱼"
 COUNT_KEY = "钓鱼次数"
+DEFAULT_COUNT = 30
+COUNT_LIMIT = 999
+STOP_COUNT = "按次数"
+STOP_KEY = "结束条件"
+STOP_NEVER = "持续钓鱼"
+STOP_HOURS = "按时长"
+STOP_FULL = "背包满就停"
+STOP_CHOICES = (STOP_COUNT, STOP_HOURS, STOP_FULL, STOP_NEVER)
+HOURS_KEY = "钓鱼小时数"
+HOURS_DEFAULT = 3
+HOURS_LIMIT = 24
+# YES-BD2 #170 (Leo 2026-12-23 「170說的是補圖鑑」): fish for what the 图鉴 still
+# lacks, spot after spot, and end once it is full; the hours and the full bag
+# still stop it before that.
+DEX_KEY = "自动补图鉴"
+NOTIFY_KEY = "结束时通知"
 # Where to fish: a spot of scene.SPOTS by its 简中 name, or stay where the
 # run starts (from the 码头 that is 烟波湖, the one the map picks itself).
 SPOT_KEY = "钓场"
@@ -101,8 +119,6 @@ REOPEN_COUNTDOWN_SECONDS = 10  # a closed game is opened again after this (停�
 BAG_SETTLE_TRIES = 3
 BAG_SETTLE_SECONDS = 0.35
 BAIT_LOOK_SECONDS = 60.0  # no dialog came: the effect is on, look again later
-DEFAULT_COUNT = 30
-COUNT_LIMIT = 999
 
 SPACE = 0x20
 ESC = 0x1B
@@ -147,6 +163,18 @@ CAST_SEEN_SECONDS = 2.5  # the HUD hides within this after a cast that took
 # ring this long after the press = not taken: cast again now.
 CAST_RETRY_SECONDS = 1.2
 CAST_QUICK_TRIES = 2  # quick casts again per cast, then the full waits
+# 「当前位置无法抛竿。请移至船边重新尝试。」 (YES-BD2 #174): walk one way a
+# step at a time.  Live 2K 2026-12-23 on the same turtle: a cast is taken only
+# at the rail and facing the water; the cast button is dim where it would be
+# refused and white where it would be taken (scene.cast_lit), so a step that
+# lights it is followed by a cast, and so is each way's last step.  Round the
+# boat twice, not A then D: D's steps only undo A's.
+EDGE_KEYS = ("w", "a", "s", "d")
+EDGE_STEP_SECONDS = 0.4
+EDGE_STEPS = 5  # per way
+EDGE_ROUNDS = 2
+EDGE_LIT_SECONDS = 0.3  # for the button to light after a step
+EDGE_TOAST_SECONDS = 4.0  # the old toast gone and the HUD back before the next cast
 IDLE_WAIT_SECONDS = 10.0  # for the scene to settle before a cast
 # A fish takes its time to bite; the float bobbing is the game working, not
 # a stuck screen (like a battle), but never longer than this.
@@ -159,6 +187,13 @@ BITE_SCENERY_SECONDS = 0.8
 BITE_EARLY_SECONDS = 2.5
 BITE_LOOKS_EARLY = 3
 BITE_LOOKS = 2  # while waiting: is the line really out?
+# No bite this long (real ones 1.9-4.95 s, the 「!」 back every ~6 s): the 「!」
+# was there and not read (YES-BD2 #179).  From here on a 「!」-like scenery that
+# went away is forgotten, and a bar that newly came in over the girl counts.
+BITE_LATE_SECONDS = 7.0
+BITE_SCENERY_GONE = 1.0  # s unseen: not scenery any more
+BITE_NEW_AGE = (0.25, 1.0)  # s: how old the look is that a new bar is told from
+BITE_NEW_EVERY = 0.1  # s between the looks kept for that
 BAR_WAIT_SECONDS = 5.0  # after the bite press, for the bar to show
 # Live: a 34 s countdown at fishing Lv.35; the notes' formula
 # (stamina sum / 2 + 6) stays well under this.
@@ -208,6 +243,10 @@ LOST_RESULTS_GO_ON = 1
 # Times leave_to_home presses to reel in a line that is out before H.
 REEL_IN_TRIES = 2
 RESULT_CLOSE_TRIES = 3
+# 自动补图鉴 reads the card before it is closed: it grows out of the middle
+# for a moment, so it is looked at again until its fish is told.
+CARD_READ_SECONDS = 2.5
+CARD_READ_GAP = 0.15
 ESCAPED_IDLE_SECONDS = 2.0  # idle with no result card: the fish got away
 # 2K 天空 12-14 13:34 (s3 f97, ~6200 cm, 830 cm left): a hit landed as the
 # countdown reached 0, the game showed no card but a server notice
@@ -228,6 +267,8 @@ NAV_WAIT_SECONDS = 6.0
 # lower (once the pins sat 14-24 px higher, live 4K).
 PIN_NUDGES = (0, -18, 18)
 PIN_SEEN_SECONDS = 1.5
+PANEL_CHANGED = 2.0  # mean grey step between two spots' panels (the same one: 0)
+DOCK_SEEN_SECONDS = 3.0  # the map closed onto the 码头 (else it was the boat)
 DOCK_SETTLE_SECONDS = 1.0
 HOME_PRESSES = 4
 COLLECTION_WAIT_SECONDS = 5.0  # 主页卡带机 → 游戏卡珍藏集 (~2-3 s live)
@@ -243,6 +284,82 @@ def fish_count(value) -> int:
     except (TypeError, ValueError):
         count = DEFAULT_COUNT
     return max(1, min(COUNT_LIMIT, count))
+
+
+def stop_mode(value) -> str:
+    return value if value in STOP_CHOICES else STOP_COUNT
+
+
+def fish_hours(value) -> int:
+    try:
+        hours = int(value)
+    except (TypeError, ValueError):
+        hours = HOURS_DEFAULT
+    return max(1, min(HOURS_LIMIT, hours))
+
+
+class _EdgeWalk:
+    """The steps to the boat's edge.  ``known``: the walk that got there last
+    time, ((key, steps), ...), taken first and whole.  ``next()``: (key,
+    steps, cast after it whether the button is lit or not), None at the end."""
+
+    def __init__(self, known=None):
+        known = list(known or ())
+        self._todo = [
+            (key, steps, index == len(known) - 1) for index, (key, steps) in enumerate(known)
+        ]
+        self._todo += [
+            (key, 1, step == EDGE_STEPS - 1)
+            for _round in range(EDGE_ROUNDS)
+            for key in EDGE_KEYS
+            for step in range(EDGE_STEPS)
+        ]
+        self.walked = []
+
+    def next(self):
+        if not self._todo:
+            return None
+        key, steps, last = self._todo.pop(0)
+        if self.walked and self.walked[-1][0] == key:
+            self.walked[-1] = (key, self.walked[-1][1] + steps)
+        else:
+            self.walked.append((key, steps))
+        return key, steps, last
+
+    def way(self):
+        """The whole walk, to take again after the next sail (None: grown
+        longer than looking afresh)."""
+        whole = sum(steps for _key, steps in self.walked)
+        return (
+            tuple(self.walked) if 0 < whole <= len(EDGE_KEYS) * EDGE_STEPS * EDGE_ROUNDS else None
+        )
+
+
+class _LateBite:
+    """Has a bar come in over the girl since a moment ago?  And the look with
+    the most new bright cream there, for a 回报 of a wait without a bite."""
+
+    def __init__(self):
+        self.boxes: deque = deque()  # (when, box), at most BITE_NEW_AGE[1] old
+        self.best = None
+        self.most = 0
+
+    def look(self, frame, now: float) -> bool:
+        box = scene.bite_box(frame)
+        if box is None:
+            return False
+        while self.boxes and now - self.boxes[0][0] > BITE_NEW_AGE[1]:
+            self.boxes.popleft()
+        came = False
+        if self.boxes and now - self.boxes[0][0] >= BITE_NEW_AGE[0]:
+            earlier = self.boxes[0][1]
+            fresh = int(scene.new_warm(box, earlier).sum())
+            if fresh > self.most:
+                self.most, self.best = fresh, frame
+            came = scene.new_bar(box, earlier)
+        if not self.boxes or now - self.boxes[-1][0] >= BITE_NEW_EVERY:
+            self.boxes.append((now, box))
+        return came
 
 
 class _RingWatch:
@@ -348,12 +465,13 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
     recover_home_on_failure = False
     start_from_home = False
     login_wait_label = LABEL  # the auto-login's 「等…」 line while this run waits
+    _edge_way = None  # ((key, steps), ...) that led to this boat's edge, kept between runs
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = LABEL
         self.description = (
-            "自动抛竿和收竿，达到指定次数后结束。可设置钓场、鱼饵补给和背包清理方式。"
+            "自动抛竿和收竿，满足所选结束条件后收竿。可设置钓场、鱼饵补给和背包清理方式。"
         )
         self.icon = FluentIcon.GAME
         self.group_name = "小游戏"
@@ -363,7 +481,10 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         self.default_config.update(self._claim_default_config())
         self.default_config.update(
             {
+                STOP_KEY: STOP_COUNT,
                 COUNT_KEY: DEFAULT_COUNT,
+                HOURS_KEY: HOURS_DEFAULT,
+                DEX_KEY: False,
                 SELL_KEY: True,
                 SELL_RARE_KEY: False,
                 SELL_LEGEND_KEY: False,
@@ -373,6 +494,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 BAIT_MIN_KEY: BAIT_MIN_DEFAULT,
                 BAIT_MAX_KEY: BAIT_MAX_DEFAULT,
                 HOME_KEY: True,
+                NOTIFY_KEY: True,
                 SPOT_KEY: NO_SPOT,
                 BUY_ROD_KEY: False,
                 **{key: ROD_TIER_DEFAULTS[price] for price, key in ROD_TIER_KEYS.items()},
@@ -382,6 +504,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             {
                 COUNT_KEY: "钓几次就停（每次拉竿算一次，鱼跑掉也算）。",
                 SELL_KEY: "背包满时按出售设置卖鱼，关闭后背包满时停止。",
+                STOP_KEY: "选择结束条件，默认按拉竿次数结束。",
+                HOURS_KEY: "达到设定时长后，钓完当前一条再结束。",
+                DEX_KEY: "选择有缺失鱼种的已解锁钓场，补齐图鉴后提前结束。不购买钓场许可证。",
                 SELL_RARE_KEY: "卖鱼时一般鱼之外也卖没上锁的稀有鱼（两颗蓝贝壳）。",
                 SELL_LEGEND_KEY: "同时出售未上锁的传说鱼，包括美人鱼。",
                 CLEAR_FIRST_KEY: "开始钓之前先卖一次鱼（照上面的卖鱼规则），背包空出来再钓。",
@@ -390,6 +515,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 BAIT_MIN_KEY: "剩下的面鱼饵少于这个数就去买。",
                 BAIT_MAX_KEY: "一次买到这么多份（一次最多买 100 份，不够下次再补）。",
                 HOME_KEY: "钓完从船上回码头再回主页。",
+                NOTIFY_KEY: "达到结束条件或遇到异常时发送通知。",
                 SPOT_KEY: "在哪个钓场钓；不换＝从码头出航就是烟波湖，在钓场开始就留在那里。",
                 BUY_ROD_KEY: "银币充足时，仅购买并装备所选的更高级鱼竿。",
                 **{
@@ -402,6 +528,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         self.config_type.update(
             {
                 COUNT_KEY: {"min": 1, "max": COUNT_LIMIT, "step": 1},
+                STOP_KEY: {"type": "drop_down", "options": list(STOP_CHOICES)},
+                HOURS_KEY: {"min": 1, "max": HOURS_LIMIT, "step": 1},
                 BAIT_MIN_KEY: {"min": 0, "max": BAIT_LIMIT, "step": 1},
                 BAIT_MAX_KEY: {"min": 1, "max": BAIT_LIMIT, "step": 1},
                 SPOT_KEY: {"type": "drop_down", "options": list(SPOT_CHOICES)},
@@ -418,10 +546,20 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         self.caught = 0
         self.escaped = 0
         self.unread = 0  # rounds whose result card never showed (charge stuck)
+        self._seen = None  # the settings as last looked at (_take_settings)
+        self._place = None  # (自动补图鉴 on, 钓场) this run goes by; None: the settings themselves
+        self._place_due = False  # the player changed one of them: go there between two fish
         # A server notice was closed and the boat's HUD has not come back
         # since (2K 12-14 13:37: only the top-left panel stayed; H and taps
         # did nothing, Esc opened 返回码头).
         self._hud_gone = False
+        self._dex = None  # 自动补图鉴: what is missing (dex.Plan), once the map was read
+        self._dex_spot = None  # the spot it fishes at
+        self._dex_look_at = None  # monotonic() of the next look at the spot's own list
+        self._dex_full = False  # nothing is missing any more (as far as it could be read)
+        self._dex_now = ""  # day or night, as last seen
+        self._dex_doubt = False  # a card was not told: the map knows
+        self.cards_untold = 0  # cards whose fish could not be told
         self.late_skips = 0  # timed presses not sent: the wait overran the zone
         self.ice_breaks = 0  # times the 冰凍 crystal was tapped 3 times
         self.blind_presses = 0  # presses on a hidden cursor's worked-out place
@@ -554,8 +692,16 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return True
         return scene.coins_shown(self._words(frame, scene.IDLE_COINS_ROI, "钓鱼待机"))
 
-    def bag_full(self, frame) -> bool:
-        return self._has(self._words(frame, scene.BAG_FULL_ROI, "背包已满"), scene.BAG_FULL_WORDS)
+    def cast_refused(self, frame) -> str | None:
+        """The toast that says why a cast did nothing: "bag_full" or
+        "off_edge" (the character stands too far from the boat's edge)."""
+        words = self._words(frame, scene.BAG_FULL_ROI, "抛竿提示")
+        if self._has(words, scene.BAG_FULL_WORDS):
+            return "bag_full"
+        return "off_edge" if self._has(words, scene.OFF_EDGE_WORDS) else None
+
+    def cast_lit(self, frame) -> bool:
+        return scene.cast_lit(frame)
 
     def _title(self, frame) -> str:
         return self._words(frame, scene.TITLE_ROI, "钓鱼标题")
@@ -577,6 +723,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         if sent:
             return True
         x, y = scene.CAST_POINT
+        self._last_press = None  # 看准时机的一下：不当成重按，不先花 0.5 秒看转圈
         self._click_reference(x, y)  # 不用确认：每一下之后都重看画面决定下一步
         return True
 
@@ -606,7 +753,10 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
     def run(self):
         try:
             with click_jitter.exact(self):
-                return self._run()
+                done = self._run()
+            if not self._start_after_login:
+                self._tell_stopped()
+            return done
         except RuntimeError as exc:
             reraise_if_stopping()
             # 4K 12-19: the game closed mid-run (Alt+F4) and fishing ended ~2
@@ -614,6 +764,13 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             if not self._game_gone() or not self._reopen_game(exc):
                 raise
             return True
+
+    def _tell_stopped(self) -> None:
+        """「结束时通知」: the run ended by itself (停止 never gets here)."""
+        self._read_settings()
+        if self.config.get(NOTIFY_KEY, True):
+            message = str(self.info.get("状态") or f"{LABEL}：停下来了")
+            self.notification(message, title=LABEL, tray=True)
 
     def next_frame(self):
         """A frame; when none comes and the game process is gone, raise at
@@ -675,7 +832,6 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         return True
 
     def _run(self):
-        total = fish_count(self.config.get(COUNT_KEY, DEFAULT_COUNT))
         carried = getattr(self, "_carry_counts", None)
         self._carry_counts = None
         self._start_after_login = False
@@ -684,16 +840,26 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         if carried:
             # Back after the auto-login: the fish before the title screen count.
             self.rounds, self.caught, self.escaped, self.unread = carried
-            self.log_info(f"{LABEL}：自动登录完成，接着钓（之前已钓 {self.rounds}/{total} 次）。")
-        self.info_set("钓鱼", f"{self.rounds}/{total}")
+            self.log_info(f"{LABEL}：自动登录完成，接着钓（之前已钓 {self.rounds} 次）。")
+        else:
+            self._hours = self._fish_until = None  # after a login the hours go on running
+        self._seen = self._read_settings()
+        self._place = self._picked_place()
+        self._reckon_hours()
+        self._show_count()
+        self.info.pop("图鉴还缺", None)
+        self.info.pop("图鉴缺的鱼", None)
+        self.info.pop("图鉴钓场", None)
         if not self._enter_with_retry():
             return self._wait_for_login(keep_counts=bool(carried))
-        if self.config.get(CLEAR_FIRST_KEY, False):
+        if (
+            self.config.get(CLEAR_FIRST_KEY, False)
+            and not self._dex_full
+            and stop_mode(self.config.get(STOP_KEY)) != STOP_FULL
+        ):
             self.sell_fish()
         if self.config.get(SELL_KEY, True) and not self._sells("rare"):
-            self.log_info(
-                f"{LABEL}：保留稀有鱼。背包满且无可出售的鱼时停止。"
-            )
+            self.log_info(f"{LABEL}：保留稀有鱼。背包满且无可出售的鱼时停止。")
         no_bar = 0
         # Leo 12-11 「程式要穩定 不要會中斷」: a stuck screen is left by going
         # home and sailing out again, up to RECOVER_MAX times in a row (a
@@ -709,18 +875,41 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             no_bar = 0
             return self._recover(why, recovers)
 
-        while self.rounds < total:
+        full = False
+        while True:
+            self._take_settings()
+            if self._time_is_up():
+                break
+            if not self._go_to_picked_place():
+                if recover_or_stop("修改设置后未能切换钓场"):
+                    continue
+                if self._wait_for_login(keep_counts=True):
+                    return True
+                return self._stop("修改设置后未能切换钓场，已停止。")
             if not self._renew_sail_if_ending():
                 if recover_or_stop("出航时间快用完，回码头重新出航没成功"):
                     continue
                 if self._wait_for_login(keep_counts=True):
                     return True
-                return self._stop("出航时间快用完，回码头重新出航没成功，停在这里。")
+                return self._stop("出航时间快用完，回码头重新出航没成功，已停止。")
+            if self._dex is not None:
+                if not self._dex_full and not self._dex_turn():
+                    if recover_or_stop("补图鉴换钓场没成功"):
+                        continue
+                    if self._wait_for_login(keep_counts=True):
+                        return True
+                    return self._stop("补图鉴换钓场没成功，已停止。")
+                if self._dex_full:
+                    break
             outcome = self.fish_once()
             why = None
             if outcome == "bag_full":
+                self._take_settings()
+                if stop_mode(self.config.get(STOP_KEY)) == STOP_FULL:
+                    full = True
+                    break
                 if not self.config.get(SELL_KEY, True):
-                    return self._stop("背包满了，没有设定卖鱼，停在这里。")
+                    return self._stop("背包满了，未开启自动出售，已停止。")
                 if self.sell_fish():
                     continue
                 if self._nothing_to_sell:
@@ -730,18 +919,28 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                         KIND_NAMES[k] for k in ("rare", "legend") if not self._sells(k)
                     )
                     hint = (
-                        f"想一直挂着钓，请在设定打开「{SELL_RARE_KEY}」。"
+                        f"如需出售稀有鱼，请开启「{SELL_RARE_KEY}」。"
                         if not self._sells("rare")
                         else ""
                     )
                     return self._stop(
-                        f"背包满了，剩下的都是{f'没设定卖的{left}或' if left else ''}"
-                        f"上锁的鱼，已停止。{hint}"
+                        player_fix.mark(
+                            f"背包满了，仅剩{f'未选择出售的{left}或' if left else ''}"
+                            f"上锁的鱼，已停止。{hint}"
+                        )
                     )
                 why = "背包满了，卖鱼没有完成"
             elif outcome == "not_idle":
                 why = (
                     f"等了 {IDLE_WAIT_SECONDS:.0f} 秒画面都没回到可以抛竿的样子（上方没看到银币栏）"
+                )
+            elif outcome == "off_edge":
+                # Home and back in starts in the same place again.
+                return self._stop(
+                    player_fix.text(
+                        "站的位置不能抛竿，自动往船边走了几次还是不行",
+                        "请在游戏里把人物走到船边，再重新开始自动钓鱼",
+                    )
                 )
             elif outcome == "cast_lost":
                 why = f"连续 {CAST_TRIES} 次按了抛竿画面都没变（还是待机）"
@@ -777,21 +976,11 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 if self._wait_for_login(keep_counts=True):
                     return True
                 tried = f"（回主页重进了 {recovers} 次还是这样）" if recovers else ""
-                return self._stop(f"{why}{tried}，停在这里。")
+                return self._stop(f"{why}{tried}，已停止。")
             no_bar = 0
             if not lost_results:  # an unseen result proves nothing: the count goes on
                 recovers = 0
-            self.rounds += 1
-            if outcome == "caught":
-                self.caught += 1
-            elif outcome == "charge_stuck":
-                self.unread += 1
-            else:
-                self.escaped += 1
-            self.info_set("钓鱼", f"{self.rounds}/{total}")
-            unread = f"，没看到结果 {self.unread}" if self.unread else ""
-            self.info_set("钓到", f"{self.caught}（跑掉 {self.escaped}{unread}）")
-            self.info_set("命中", f"蓝 {self.presses['blue']} 黄 {self.presses['yellow']}")
+            self._count_round(outcome)
         extras = (
             (f"；用了鱼饵 {self.baits_used} 份" if self.baits_used else "")
             + (f"；买了鱼饵 {self.baits_bought} 份" if self.baits_bought else "")
@@ -800,7 +989,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             + (f"；回主页重进 {self.recoveries} 次" if self.recoveries else "")
         )
         message = (
-            f"{LABEL}：钓完 {self.rounds} 次，钓到 {self.caught} 条（跑掉 {self.escaped}"
+            f"{LABEL}：{self._dex_words()}{'背包满了，' if full else ''}"
+            f"钓完 {self.rounds} 次，钓到 {self.caught} 条（跑掉 {self.escaped}"
             f"{f'，没看到结果 {self.unread}' if self.unread else ''}；"
             f"蓝 {self.presses['blue']} 黄 {self.presses['yellow']}，"
             f"按键延迟 {self.timing.delay * 1000:.0f}ms{extras}）。"
@@ -810,6 +1000,382 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         if self.config.get(HOME_KEY, True) and not self.leave_to_home():
             self.log_warning(f"{LABEL}：钓完了，但没能回到主页（停在钓鱼画面）。")
         return True
+
+    def _show_count(self) -> None:
+        if stop_mode(self.config.get(STOP_KEY)) == STOP_COUNT:
+            total = fish_count(self.config.get(COUNT_KEY, DEFAULT_COUNT))
+            self.info_set("钓鱼", f"{self.rounds}/{total}")
+        else:
+            self.info_set("钓鱼", self.rounds)
+
+    def _count_round(self, outcome: str) -> None:
+        self.rounds += 1
+        if outcome == "caught":
+            self.caught += 1
+        elif outcome == "charge_stuck":
+            self.unread += 1
+        else:
+            self.escaped += 1
+        self._show_count()
+        unread = f"，没看到结果 {self.unread}" if self.unread else ""
+        self.info_set("钓到", f"{self.caught}（跑掉 {self.escaped}{unread}）")
+        self.info_set("命中", f"蓝 {self.presses['blue']} 黄 {self.presses['yellow']}")
+
+    # ---- settings changed while it fishes --------------------------------
+    # 在两次抛竿之间更新设置，分身从配置文件读取。
+    def _read_settings(self) -> dict:
+        """The settings as they are now.  In the 桌面分身 the page the player
+        presses belongs to the tool outside: its changes are in the file."""
+        from src.utils import clone_desktop
+
+        if clone_desktop.in_clone():
+            clone_desktop.reload_config(self.config)
+        return dict(self.config)
+
+    def _picked_place(self) -> tuple[bool, str]:
+        return bool(self.config.get(DEX_KEY, False)), str(
+            self.config.get(SPOT_KEY, NO_SPOT) or NO_SPOT
+        )
+
+    def _take_settings(self) -> None:
+        """What the player changed since the last look.  Most settings are
+        read where they are used; here is what the run had put away."""
+        before, now = self._seen or {}, self._read_settings()
+        changed = {key for key in {*before, *now} if before.get(key) != now.get(key)}
+        if not changed:
+            return
+        self._seen = now
+        self.log_info(f"{LABEL}：设置已更新（{'、'.join(sorted(changed))}），下一轮生效。")
+        if changed & {STOP_KEY, HOURS_KEY}:
+            self._reckon_hours()
+        if changed & {BAIT_KEY, BUY_BAIT_KEY} and self._bait_off:
+            self._bait_off, self._bait_next = False, 0.0
+        if changed & {BUY_BAIT_KEY, BAIT_MIN_KEY, BAIT_MAX_KEY}:
+            self._restock_due = True
+        if BUY_BAIT_KEY in changed:
+            self._buy_off = False
+        if changed & {BUY_ROD_KEY, *ROD_TIER_KEYS.values()}:
+            self._rod_due = True
+        if BUY_ROD_KEY in changed:
+            self._rod_off = False
+        if changed & {DEX_KEY, SPOT_KEY}:
+            self._take_place()
+
+    def _reckon_hours(self) -> None:
+        """When the hours end: counted from the start, or from when 「按时长」
+        was picked; more or fewer hours later move the end by as much."""
+        was = getattr(self, "_hours", None)
+        self._hours = hours = (
+            fish_hours(self.config.get(HOURS_KEY))
+            if stop_mode(self.config.get(STOP_KEY)) == STOP_HOURS
+            else None
+        )
+        if hours is None:
+            self._fish_until = None
+        elif self._fish_until is None:
+            self._fish_until = (
+                monotonic() + hours * 3600.0
+            )  # 自己等：玩家选的钓鱼小时数，不是等画面
+        elif was is not None:
+            self._fish_until += (hours - was) * 3600.0
+        self._say_until()
+
+    def _take_place(self) -> None:
+        """自动补图鉴 or 钓场 changed: where the boat is stays known, for
+        「不换」 and for a spot it cannot get to."""
+        had_dex = self._wants_dex()
+        if not self._place_due:  # else it has not left yet for the pick before this one
+            here = self._dex_spot if had_dex else self._wanted_spot()
+            self._stay_spot, self._spot_looks = here, 0
+        self._place = self._picked_place()
+        wants_dex, name = self._place
+        if had_dex and not wants_dex:
+            self._dex = self._dex_spot = self._dex_look_at = None
+            self._dex_full = self._dex_doubt = False
+            for key in ("图鉴还缺", "图鉴缺的鱼", "图鉴钓场"):
+                self.info.pop(key, None)
+        if wants_dex:
+            self._place_due = self._place_due or not had_dex
+        else:
+            self._place_due = name != NO_SPOT
+
+    def _go_to_picked_place(self) -> bool:
+        """Between two fish: off to the spot the player picked meanwhile.
+        One it cannot get to is told and fishing goes on where it was (as
+        Leo has it for 自动补图鉴); False when it is not on the boat any more."""
+        if not self._place_due or self._settle_reeled_in() != "idle":
+            return True  # a line still out: after that fish
+        self._place_due = False
+        if self._wants_dex():
+            return self._dex_from_scene()
+        if self._stay_spot is None:
+            self._stay_spot = self._scene_spot(self.next_frame())
+        name = self._spot_name()
+        if self.enter_fishing():
+            self.log_info(f"{LABEL}：现在在「{name}」钓。")
+            return True
+        self._place = (False, NO_SPOT)
+        on_map = self._has(self._title(self.next_frame()), scene.MAP_TITLE)
+        locked = on_map and self._has(
+            self._words(self.next_frame(), scene.MAP_PANEL_ROI, "地图右侧钓场名"), dex.LOCKED_WORDS
+        )
+        why = "还没解锁" if locked else "没换过去"
+        after = "在游戏里解锁后重新开始，就会去。" if locked else ""
+        message = f"「{name}」{why}，先在原来的钓场接着钓。{after}"
+        self.log_warning(f"{LABEL}：{message}")
+        self.notification(message, title=LABEL, tray=True)
+        if on_map:
+            return self._back_from_map(message.rstrip("。"))
+        return self.in_fishing_scene(self.next_frame())
+
+    # ---- 自动补图鉴 ------------------------------------------------------
+
+    def _wants_dex(self) -> bool:
+        return (getattr(self, "_place", None) or self._picked_place())[0]
+
+    def _dex_words(self) -> str:
+        """How it went with the 图鉴, for the closing line."""
+        plan = self._dex
+        if plan is None:
+            return ""
+        unread = "、".join(f"「{scene.SPOTS[spot][0]}」" for spot in plan.unread())
+        if not plan.lacks:
+            left = "没读到图鉴缺哪些鱼，"
+        elif self._dex_full and unread:
+            left = f"{unread}没看清缺哪些鱼，其他钓场都满了，"
+        elif self._dex_full:
+            left = "图鉴补满了，" if plan.new else "图鉴已经满了，没有缺的鱼，"
+        else:
+            left = f"图鉴还缺 {len(plan.left())} 种"
+            left += f"{f'（{unread}没看清，没算进去）' if unread else ''}，"
+        new = (
+            f"补到 {len(plan.new)} 种（{'、'.join(fish.name for fish in plan.new)}），"
+            if plan.new
+            else ""
+        )
+        return new + left
+
+    def _dex_info(self) -> None:
+        """What is missing, for the page."""
+        left = self._dex.left()
+        self.info_set("图鉴还缺", len(left))
+        self.info_set("图鉴缺的鱼", "、".join(fish.name for fish in left))
+
+    def _look_at_card(self, frame) -> None:
+        """The result card is up: is it a fish the 图鉴 lacked?  Read before
+        the card is closed; nothing is read without 自动补图鉴."""
+        plan = self._dex
+        if plan is None or not plan.left():
+            return
+        self.info_set("当前阶段", "看钓到什么鱼")
+        end_at = monotonic() + CARD_READ_SECONDS  # 自己等：结果卡从中间放大出来，太早看字和图都还小
+        while True:
+            texts = [box.name for box in self._boxes(frame, species.NAME_ROI, "钓到的鱼")]
+            fish = species.by_name(texts) or species.by_picture(frame, self._dex_spot)
+            if fish is not None:
+                if plan.caught(fish):
+                    self._dex_look_at = (
+                        monotonic() + dex.DRY_SECONDS
+                    )  # 自己等：多久没有新鱼就换个钓场
+                    self.log_info(f"{LABEL}：图鉴补到「{fish.name}」，还缺 {len(plan.left())} 种。")
+                    self._dex_info()
+                return
+            if monotonic() >= end_at:
+                break
+            self.sleep(CARD_READ_GAP)
+            frame = self.next_frame()
+        self.cards_untold += 1
+        self._dex_doubt = True
+        self.log_warning(f"{LABEL}：未识别鱼种（{' '.join(texts) or '没有字'}），正在复核图鉴。")
+
+    def _dex_turn(self) -> bool:
+        """Between two fish: off to the next spot when this one has nothing
+        more to give; False when that went wrong."""
+        plan, here = self._dex, self._dex_spot
+        self._dex_now = dex.time_of_day(self.next_frame()) or self._dex_now
+        spot = plan.next_spot(here, self._dex_now)
+        due = self._dex_look_at is not None and monotonic() >= self._dex_look_at
+        # A spot that was not read is looked at again before calling it done.
+        look_again = spot is None and plan.lacks and plan.unread() and (due or not plan.left())
+        if not self._dex_doubt and not look_again:
+            if spot is None and (plan.lacks or not due):
+                # Else what is left is in spots not unlocked: fish on here.
+                self._dex_full = bool(plan.lacks) and not plan.left()
+                return True
+            if spot == here and not due:
+                return True
+        if due and not self._dex_doubt and not look_again and here is not None:
+            plan.ran_dry(here)
+            self.log_info(
+                f"{LABEL}：在「{scene.SPOTS[here][0]}」"
+                f"{dex.DRY_SECONDS / 60:.0f} 分钟未发现新鱼种，切换钓场。"
+            )
+        return self._dex_from_scene()
+
+    def _dex_from_scene(self) -> bool:
+        """On the boat: open the map, see what is missing, and sail to the
+        spot for it (or back to the boat when that is this one)."""
+        if self._settle_reeled_in() != "idle":
+            return False
+
+        def read():
+            spot = self._scene_spot(self.next_frame())
+            return None if spot is None else spot + 1  # 烟波湖 is 0
+
+        here = self._until(read, 1.0, step=0.2)
+        if here is not None:
+            self._dex_spot = here - 1
+        return self._change_spot() and self.sail(from_map=True, moved=True)
+
+    def _dex_choose(self, moved: bool) -> bool:
+        """On the map: read what is missing and pick the spot to fish at
+        (_dex_spot; _dex_full when there is nothing to go for)."""
+        here = self._dex_spot
+        if self._dex is None:
+            self._dex = dex.Plan()
+        plan = self._dex
+        first = not moved or not plan.lacks
+        if first:
+            self._read_spots(range(len(scene.SPOTS)))
+        elif here is not None and self._panel_spot() == here:
+            self._read_spot(here)  # what the cards said, against the game's own list
+        if plan.lacks and plan.unread() and (first or plan.next_spot(here, self._dex_now) is None):
+            self._read_spots(plan.unread())  # once more: unread is not "nothing missing"
+        self._dex_doubt = False
+        self._dex_look_at = monotonic() + dex.DRY_SECONDS  # 自己等：多久没有新鱼就换个钓场
+        self._dex_info()
+        self._tell_locked()
+        self._dex_now = dex.time_of_day(self.next_frame(), dex.MAP_DIAL) or self._dex_now
+        spot = plan.next_spot(here, self._dex_now)
+        if spot is None:
+            if plan.lacks and not plan.left():
+                self._dex_full = True
+                if not plan.unread():
+                    self.log_info(f"{LABEL}：图鉴没有缺的鱼了。")
+                return True
+            spot = here if here is not None else self._wanted_spot() or 0
+            why = "缺的鱼都在去不了的钓场" if plan.lacks else "没读到图鉴缺哪些鱼"
+            self.log_warning(f"{LABEL}：{why}，就在「{scene.SPOTS[spot][0]}」接着钓。")
+        else:
+            names = "、".join(fish.name for fish in plan.left({spot}))
+            self.log_info(
+                f"{LABEL}：图鉴还缺 {len(plan.left())} 种，「{scene.SPOTS[spot][0]}」：{names}。"
+            )
+        self._dex_spot = spot
+        self.info_set("图鉴钓场", scene.SPOTS[spot][0])  # the page shows its picture
+        return True
+
+    def _dex_refuse(self, spot: int | None) -> None:
+        """Getting there went wrong: twice, and the plan leaves it out."""
+        if self._dex is not None and spot is not None:
+            self._dex.refused[spot] = self._dex.refused.get(spot, 0) + 1
+
+    def _tell_locked(self) -> None:
+        """A spot not unlocked that has missing fish: said once, with a
+        notification (Leo 2026-12-23 「但要發提醒」); it is never bought."""
+        plan = self._dex
+        spots = [spot for spot in sorted(plan.shut - plan.told) if plan.lacks.get(spot)]
+        if not spots:
+            return
+        plan.told.update(spots)
+        names = "、".join(
+            f"「{scene.SPOTS[spot][0]}」（缺 {len(plan.lacks[spot])} 种）" for spot in spots
+        )
+        message = f"{names}还没解锁，先在能去的钓场接着钓。在游戏里解锁后重新开始，就会去补。"
+        self.log_warning(f"{LABEL}：{message}")
+        self.notification(message, title=LABEL, tray=True)
+
+    def _read_spots(self, spots) -> bool:
+        """The panels of ``spots``, one after the other."""
+        self.info_set("当前阶段", "看图鉴缺哪些鱼")
+        self.sleep(scene.MAP_OPEN_SETTLE_SECONDS)
+        for _drag in range(scene.MAP_DRAGS):
+            if not self._drag_reference(*scene.MAP_DRAG):
+                return False
+        for spot in spots:
+            state = self._show_panel(spot)
+            if state is None:
+                self.log_warning(
+                    f"{LABEL}：地图上点了「{scene.SPOTS[spot][0]}」，右侧没换过去，这个钓场先不看。"
+                )
+                continue
+            (self._dex.shut.add if state == "locked" else self._dex.shut.discard)(spot)
+            self._read_spot(spot)
+        return True
+
+    def _read_spot(self, spot: int) -> bool:
+        """The panel shows ``spot``: its missing fish, the same on two looks."""
+        last = []
+
+        def look():
+            last.append(dex.missing(self.next_frame(), spot))
+            return len(last) > 1 and last[-1] is not None and last[-1] == last[-2]
+
+        if not self._until(look, PIN_SEEN_SECONDS, step=0.1):
+            self.log_warning(
+                f"{LABEL}：看不清「{scene.SPOTS[spot][0]}」的鱼种格子，这次不算它缺鱼。"
+            )
+            return False
+        self._dex.set_spot(spot, last[-1])
+        return True
+
+    def _show_panel(
+        self, spot: int
+    ) -> str | None:  # 会补点：点了钓场看右侧换过去没有，不对就上下挪一点再点
+        """Click the spot's pin: "open", "locked", or None when the panel did
+        not turn to it.  A locked spot shows no name: its panel is told from
+        a locked one before it by the picture having changed."""
+        x, y = scene.SPOTS[spot][2]
+        left, top, width, height = scene.MAP_PANEL_PICTURE
+
+        def words():
+            return self._words(self.next_frame(), scene.MAP_PANEL_ROI, "地图右侧钓场名")
+
+        def picture():
+            frame = self.next_frame()
+            sx, sy = frame.shape[1] / 1920, frame.shape[0] / 1080
+            return frame[
+                round(top * sy) : round((top + height) * sy),
+                round(left * sx) : round((left + width) * sx),
+            ].astype(float)
+
+        def locked(text):
+            return self._has(text, dex.LOCKED_WORDS) or scene.permit_button(
+                box.name for box in self._boxes(self.next_frame(), scene.SAIL_ROI, "出航")
+            )
+
+        before = picture() if locked(words()) else None
+
+        def turned():
+            text = words()
+            if scene.spot_of(text) == spot:
+                return "open"
+            if locked(text) and (before is None or abs(picture() - before).mean() > PANEL_CHANGED):
+                return "locked"
+            return None
+
+        for dy in PIN_NUDGES:
+            self._click_reference(x, y + dy)  # 不用确认：下一行看右侧面板换过去没有
+            state = self._until(turned, PIN_SEEN_SECONDS, step=0.2)
+            if state:
+                return state
+        return None
+
+    def _time_is_up(self) -> bool:
+        if stop_mode(self.config.get(STOP_KEY)) == STOP_COUNT and self.rounds >= fish_count(
+            self.config.get(COUNT_KEY, DEFAULT_COUNT)
+        ):
+            return True
+        until = getattr(self, "_fish_until", None)
+        return until is not None and monotonic() >= until
+
+    def _say_until(self) -> None:
+        """The clock time the hours end, for the page."""
+        if self._fish_until is None:
+            self.info.pop("收竿", None)
+            return
+        left = max(0.0, self._fish_until - monotonic())
+        self.info_set("收竿", (datetime.now() + timedelta(seconds=left)).strftime("%H:%M"))
 
     def _sail_left(self) -> float | None:
         """Seconds of this sail left: from the run's own clock (set when it
@@ -829,11 +1395,11 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                     monotonic() + left * 60
                 )  # 自己等：出航 6 小时的剩余时间，到点前在两条鱼之间回码头重新出航
                 self.log_info(
-                    f"{LABEL}：这次出航还剩 {left} 分钟（左上角读到），到时候先回码头重新出航。"
+                    f"{LABEL}：出航剩余 {left} 分钟，到期前将返回码头重新出航。"
                 )
             elif self._sail_reads >= SAIL_READ_TRIES:
                 self.log_info(
-                    f"{LABEL}：读不到这次出航还剩多久，时间到了游戏会怎样没看过，就照常钓（卡住会回主页重进）。"
+                    f"{LABEL}：未识别到出航剩余时间，继续钓鱼。遇到异常时尝试返回主页重新进入。"
                 )
         return None if self._sail_until is None else self._sail_until - monotonic()
 
@@ -843,9 +1409,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         left = self._sail_left()
         if left is None or left > SAIL_RENEW_MINUTES * 60:
             return True
-        self.log_info(
-            f"{LABEL}：出航剩余 {max(0, left) / 60:.0f} 分钟，重新出航至当前钓场。"
-        )
+        self.log_info(f"{LABEL}：出航剩余 {max(0, left) / 60:.0f} 分钟，重新出航至当前钓场。")
         self._remember_spot()
         self.sail_renewals += 1
         if not (self.leave_to_home() and self.enter_fishing()):
@@ -856,7 +1420,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
     def _remember_spot(self) -> None:
         """With 「不换」, the spot the boat is on, for going back to it after
         a trip home (from the 码头 the map would pick 烟波湖)."""
-        if self.config.get(SPOT_KEY, NO_SPOT) in (None, "", NO_SPOT):
+        if self._spot_name() in ("", NO_SPOT):
             spot = self._scene_spot(self.next_frame())
             if spot is not None:
                 self._stay_spot = spot
@@ -878,6 +1442,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return False
         if not self.enter_fishing():
             return False
+        self._place_due = False
         self.log_info(f"{LABEL}：重新进到钓鱼场景，接着钓。")
         return True
 
@@ -956,9 +1521,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 return True
             if attempt == ENTER_TRIES or self._title_hands_to_login() or not self._entry_place():
                 return False
-            self.log_warning(
-                f"{LABEL}：重试进入钓场（{attempt + 1}/{ENTER_TRIES}）。"
-            )
+            self.log_warning(f"{LABEL}：重试进入钓场（{attempt + 1}/{ENTER_TRIES}）。")
         return False
 
     def _entry_place(self) -> bool:
@@ -1062,8 +1625,10 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             self.sleep(0.2)
 
     def cast(self) -> str:
-        """Cast and see the line go out: "cast", "bag_full" or "cast_lost"."""
+        """Cast and see the line go out: "cast", "bag_full", "off_edge" (no
+        way to the boat's edge found) or "cast_lost"."""
         attempt = quick = 0
+        edge = _EdgeWalk(self._edge_way)
         while (
             attempt < CAST_TRIES
         ):  # 自己等：最多 CAST_TRIES 次整段等 + CAST_QUICK_TRIES 次快速补抛
@@ -1086,8 +1651,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 frame = self.next_frame()
                 if scene.charge_ring(frame) or not self.idle(frame):
                     return "cast"
-                if self.bag_full(frame):
-                    return "bag_full"
+                refused = self.cast_refused(frame)
+                if refused:
+                    return refused
                 if monotonic() - pressed_at >= CAST_RETRY_SECONDS:
                     return "ignored"
                 return None
@@ -1096,11 +1662,16 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             if seen == "ignored":
                 quick += 1
                 self.casts_ignored += 1
-                self.log_info(
-                    f"{LABEL}：抛竿后 {CAST_RETRY_SECONDS:.1f} 秒仍在待机，重新抛竿。"
-                )
+                self.log_info(f"{LABEL}：抛竿后 {CAST_RETRY_SECONDS:.1f} 秒仍在待机，重新抛竿。")
                 continue
+            if seen == "off_edge":
+                if self._walk_to_edge(edge):
+                    continue
+                return seen
             if seen:
+                if edge.walked:  # a full bag is only said at the edge too
+                    self._edge_way = edge.way()
+                    self.log_info(f"{LABEL}：走到船边了，可以抛竿。")
                 return seen
             attempt += 1
             frame = self.next_frame()
@@ -1108,6 +1679,33 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 self.close_result()
             self.log_info(f"{LABEL}：按了抛竿，画面还是待机，再抛一次。")
         return "cast_lost"
+
+    def _walk_to_edge(self, edge: "_EdgeWalk") -> bool:
+        """Walk on until the cast button lights or a way ends; False when
+        every way was tried (or the key could not be sent)."""
+        self.info_set("当前阶段", "走到船边")
+        if not edge.walked:
+            self.log_info(f"{LABEL}：游戏提示站的位置不能抛竿，自己往船边走。")
+        while True:  # 自己等：最多 EDGE_ROUNDS 轮四个方向，每步 0.4 秒
+            step = edge.next()
+            if step is None:
+                self.log_warning(f"{LABEL}：四个方向都走过了，游戏还是说这里不能抛竿。")
+                return False
+            key, steps, last = step
+            if not self.hold_key(key, steps * EDGE_STEP_SECONDS):
+                return False
+            if (
+                self._until(lambda: self.cast_lit(self.next_frame()), EDGE_LIT_SECONDS, step=0.1)
+                or last
+            ):
+                break
+
+        def ready():
+            frame = self.next_frame()
+            return self.idle(frame) and self.cast_refused(frame) is None
+
+        self._until(ready, EDGE_TOAST_SECONDS)
+        return True
 
     def wait_bite(self, fresh_cast: bool = True) -> str:
         """ "bite", "recast" (the line is not out after all) or "no_bite".
@@ -1120,6 +1718,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         check_at = started + BITE_CHECK_SECONDS
         marks = 0
         scenery: list = []
+        seen_at: dict = {}  # a scenery 「!」 → when it was last there
+        late = _LateBite()
         watch_scenery = fresh_cast
         ring = _RingWatch()
         while True:  # 自己等：鱼上钩前浮标一直在动，是游戏在跑不是卡住，最多 BITE_MAX_SECONDS
@@ -1134,6 +1734,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 check_at = started + BITE_CHECK_SECONDS
                 marks = 0
                 scenery = []
+                seen_at = {}
+                late = _LateBite()
                 watch_scenery = False
                 ring = _RingWatch()
                 self.info_set("当前阶段", "等鱼上钩")
@@ -1143,31 +1745,45 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             # YES-BD2 #167 (浅岸): a 「!」-like shape sat in the box the whole
             # wait and every cast was pressed at 1.6 s.  What shows while the
             # line is still flying is scenery: a bite is a NEW 「!」 beside it.
-            if watch_scenery and now - started < BITE_SCENERY_SECONDS:
-                scenery.extend(
-                    m
-                    for m in scene.bite_marks(frame)
-                    if not any(scene.same_mark(m, old) for old in scenery)
-                )
+            waited = now - started
+            shapes = scene.bite_marks(frame)
+            for old in scenery:
+                if any(scene.same_mark(shape, old) for shape in shapes):
+                    seen_at[old] = now
+            if watch_scenery and waited < BITE_SCENERY_SECONDS:
+                for shape in shapes:
+                    if not any(scene.same_mark(shape, old) for old in scenery):
+                        scenery.append(shape)
+                        seen_at[shape] = now
                 marks = 0
             else:
-                marks = (
-                    marks + 1
-                    if scene.bite_mark(frame, scenery=scenery)
-                    and now - started >= BITE_EARLIEST_SECONDS
-                    else 0
-                )
+                if waited >= BITE_LATE_SECONDS:
+                    scenery = [old for old in scenery if now - seen_at[old] < BITE_SCENERY_GONE]
+                new = [
+                    shape
+                    for shape in shapes
+                    if not any(scene.same_mark(shape, old) for old in scenery)
+                ]
+                came = late.look(frame, now) and waited >= BITE_LATE_SECONDS
+                marks = marks + 1 if (new or came) and waited >= BITE_EARLIEST_SECONDS else 0
             # Live 2K round 7 (V1b f14): a 「!」 read 1.83 s after the cast
             # (69 real bites: 2.89-4.95 s) was pressed and the fish lost.
             # That early, one more look.
             if marks >= (BITE_LOOKS_EARLY if now - started < BITE_EARLY_SECONDS else BITE_LOOKS):
-                if scenery:
+                if waited >= BITE_LATE_SECONDS:
+                    how = "认出「!」" if new else "头上新冒出一条亮的"
+                    self.info_set("上钩", f"{waited:.1f}s 才看到（{how}）")
+                    self.log_info(f"{LABEL}：抛竿后 {waited:.1f} 秒才看到上钩的「!」（{how}）。")
+                elif scenery:
                     self.info_set(
                         "上钩",
                         f"{now - started:.1f}s（旁边有 {len(scenery)} 个像「!」的景物，没算）",
                     )
                 return "bite"
             if now - started > BITE_MAX_SECONDS:
+                # The look most like a 「!」, not the boat after going home, so
+                # that a 回报 shows what the wait could not read.
+                problem_report.note_give_up(self, late.best if late.best is not None else frame)
                 return "no_bite"
             if now >= check_at:
                 check_at = now + BITE_CHECK_SECONDS
@@ -1359,9 +1975,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                     )  # a FAIL under ink, worked out
             if lap.restarts != restarts and timer:
                 # (Not as the bar folds away at the fish's end: 2K s54 33 of 50.)
-                self.log_info(
-                    f"{LABEL}：新一圈开始，重新计时（{planner.LAP_AFTER_DOCK} 秒）。"
-                )
+                self.log_info(f"{LABEL}：新一圈开始，重新计时（{planner.LAP_AFTER_DOCK} 秒）。")
             if red_phase.armed:
                 # (After lap.see: it goes by the zones read.)
                 key_at = self._last_zone_press_at
@@ -2059,6 +2673,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             if bar_looks:
                 continue
             if self.result_card(frame):
+                self._look_at_card(frame)
                 self.info_set("当前阶段", "关掉结果卡")
                 for _attempt in range(RESULT_CLOSE_TRIES):
                     # A click, never Space: live 2K, a Space here once had
@@ -2095,6 +2710,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         """From the fishing scene, the 码头 or 主页 to the fishing scene."""
         frame = self.next_frame()
         if self.in_fishing_scene(frame):
+            if self._wants_dex():
+                return self._dex_from_scene()
             wanted = self._wanted_spot()
             if wanted is None:
                 return True
@@ -2107,9 +2724,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             here = self._until(read, 1.0, step=0.2)
             if here == wanted + 1:
                 return True
-            self.log_info(
-                f"{LABEL}：准备切换至「{scene.SPOTS[wanted][0]}」。"
-            )
+            self.log_info(f"{LABEL}：准备切换至「{scene.SPOTS[wanted][0]}」。")
             if not self._change_spot():
                 return False
             if here is None and self._until(lambda: self._panel_spot() == wanted, 1.0, step=0.2):
@@ -2266,15 +2881,29 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         one unless the player chose another) → 出航/启航 → scene."""
         if not from_map and not self._start_fishing():
             return False
-        wanted = self._wanted_spot()
+        if self._wants_dex():
+            here = self._dex_spot
+            if not self._dex_choose(moved):
+                return False
+            if self._dex_full:
+                return True  # _run ends here
+            wanted = self._dex_spot
+            if moved and wanted == here:
+                return self._back_from_map(f"接着在「{scene.SPOTS[wanted][0]}」钓")
+        else:
+            wanted = self._wanted_spot()
         if wanted is not None and not self._pick_spot(wanted):
+            self._dex_refuse(wanted)
             return False
         self.info_set("当前阶段", "出航")
 
         def press_sail():
-            box = self._find(
-                self._boxes(self.next_frame(), scene.SAIL_ROI, "出航"), scene.SAIL_WORDS
-            )
+            boxes = self._boxes(self.next_frame(), scene.SAIL_ROI, "出航")
+            if scene.permit_button(
+                box.name for box in boxes
+            ):  # 有备案：按下去会花银币解锁，绝不按，_press_until 超时说明
+                return
+            box = self._find(boxes, scene.SAIL_WORDS)
             if box is not None:
                 self._click_reference_box(box)  # 不用确认：_press_until 看钓鱼场景
             else:
@@ -2299,6 +2928,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             if moved and self._has(self._title(self.next_frame()), scene.MAP_TITLE):
                 # Opened from the boat: 移动 grey = the boat is on this spot.
                 return self._back_from_map("按了「移动」还在地图上（多半已经在这个钓场）")
+            self._dex_refuse(wanted)
             return self._fail("按了「出航/启航」没进到钓鱼场景。")
         if moved:
             # Another spot from inside the scene: whether that starts a new
@@ -2310,15 +2940,22 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
 
     # ---- the spot -----------------------------------------------------
 
+    def _spot_name(self) -> str:
+        return (getattr(self, "_place", None) or self._picked_place())[1]
+
     def _wanted_spot(self) -> int | None:
-        name = str(self.config.get(SPOT_KEY, NO_SPOT) or NO_SPOT)
+        name = self._spot_name()
         for index, (spot, _words, _pin) in enumerate(scene.SPOTS):
             if name == spot:
                 return index
         return getattr(self, "_stay_spot", None)
 
     def _scene_spot(self, frame) -> int | None:
-        return scene.spot_of(self._words(frame, scene.SCENE_SPOT_ROI, "钓场名"))
+        return scene.spot_of(self._spot_words(frame))
+
+    def _spot_words(self, frame) -> str:
+        roi = scene.SCENE_SPOT_ROI
+        return self._words(frame, roi, "钓场名")
 
     def _panel_spot(self) -> int | None:
         return scene.spot_of(self._words(self.next_frame(), scene.MAP_PANEL_ROI, "地图右侧钓场名"))
@@ -2342,15 +2979,13 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         self.info_set("当前阶段", "换钓场")
 
         def press():
-            box = self._find(
-                self._boxes(self.next_frame(), scene.CHANGE_SPOT_ROI, "更改"),
-                scene.CHANGE_SPOT_WORDS,
-            )
+            roi = scene.CHANGE_SPOT_ROI
+            box = self._find(self._boxes(self.next_frame(), roi, "更改"), scene.CHANGE_SPOT_WORDS)
             if box is not None:
                 self._click_reference_box(box)  # 不用确认：_press_until 看选择钓鱼地区标题
             else:
                 self._click_reference(
-                    *scene.CHANGE_SPOT_POINT
+                    *(scene.CHANGE_SPOT_POINT)
                 )  # 不用确认：_press_until 看选择钓鱼地区标题
 
         if not self._press_until(
@@ -2414,9 +3049,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return self._fail("码头按了「开始钓鱼」没看到「选择钓鱼地区」。")
         return True
 
-    def leave_to_home(self) -> bool:
-        """Scene → anchor → 返回码头 → 确认 → 码头 → house → 主页."""
-        self.info_set("当前阶段", "回码头")
+    def _settle_reeled_in(self) -> str:
+        """settle_idle, with a line still out reeled in first."""
         state = self.settle_idle()
         for _reel in range(REEL_IN_TRIES):  # 会补点：收线后再看一次待机
             if state != "line_out":
@@ -2427,6 +3061,30 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             self.log_info(f"{LABEL}：线还在水里，先按一下收线再回码头。")
             self._press_button()  # 不用确认：下一行 settle_idle 看回到待机没有
             state = self.settle_idle()
+        return state
+
+    def leave_to_home(self) -> bool:
+        """Scene → anchor → 返回码头 → 确认 → 码头 → house → 主页."""
+        self.info_set("当前阶段", "回码头")
+        if self._has(self._title(self.next_frame()), scene.MAP_TITLE):
+            # 自动补图鉴 found nothing missing: still on the map.
+            def press_back():
+                self._click_reference(
+                    *scene.MAP_BACK_POINT
+                )  # 不用确认：_press_until 看地图关掉没有
+
+            if not self._press_until(
+                "地图返回",
+                press_back,
+                lambda: not self._has(self._title(self.next_frame()), scene.MAP_TITLE),
+            ):
+                return False
+            if self._until(
+                lambda: self._has(self._title(self.next_frame()), scene.DOCK_TITLE),
+                DOCK_SEEN_SECONDS,
+            ):
+                return self._dock_to_home()
+        state = self._settle_reeled_in()
         if state != "idle" and not self._hud_gone:
             return False
         presses = []
@@ -2465,14 +3123,27 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             seconds=SAIL_WAIT_SECONDS,
         ):
             return False
+        return self._dock_to_home()
+
+    def _dock_to_home(self) -> bool:
         self.info_set("当前阶段", "码头 → 主页")
         # Live 2K: a click 0.2 s after the 码头 title showed was lost and the
         # run then waited 45 s; let the page settle, press again every 3 s.
         self.sleep(DOCK_SETTLE_SECONDS)
         for _ in range(HOME_PRESSES):
-            self._click_reference(*scene.DOCK_HOME_POINT)  # 不用确认：下面等主页确认，没回到再按
+            self._click_reference(
+                *scene.DOCK_HOME_POINT
+            )  # 不用确认：下面等主页确认，还看到码头才再按
             if self._wait_for_home_confirmation(f"{LABEL}回主页", timeout=3.0):
                 return True
+            if not self._has(self._title(self.next_frame()), scene.DOCK_TITLE):
+                # The press was taken and 主页 is still fading in (live 2K
+                # 2026-12-24: 3.0 s).  A second press there opens its ≡ menu,
+                # and the auto-login of the next task sat on it for 7 minutes.
+                if self._wait_for_home_confirmation(f"{LABEL}回主页"):
+                    return True
+                if not self._has(self._title(self.next_frame()), scene.DOCK_TITLE):
+                    return False
         return self._wait_for_home_confirmation(f"{LABEL}回主页")
 
     def _fail(self, why: str) -> bool:
@@ -2529,9 +3200,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             self.log_info(f"{LABEL}：卖掉了背包里没上锁的{'、'.join(sold)}。")
         elif not failed:
             self._nothing_to_sell = True
-            self.log_info(
-                f"{LABEL}：无可出售的{'、'.join(KIND_NAMES[k] for k in kinds)}。"
-            )
+            self.log_info(f"{LABEL}：无可出售的{'、'.join(KIND_NAMES[k] for k in kinds)}。")
         closed = self._close_bag()
         return bool(sold) and closed
 
@@ -2637,11 +3306,18 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         high = scene.grid_high(self.next_frame())  # 全选 hides the grid's height
         button = self._until(self._sell_button, 2.0)
         if button is None:
-            self.log_warning(f"{LABEL}：背包里没看到「一键出售」。")
-            return "failed"
-        if not self._press_until(
-            "一键出售", lambda: self._click_reference_box(button), self._selecting
-        ):  # 不用确认：_press_until 看「请选择…」
+            seen = self._words(self.next_frame(), scene.SELL_ROW_ROI, "一键出售") or "看不到字"
+            self.log_info(
+                f"{LABEL}：背包里没读到「一键出售」（右下角读到「{seen}」），按它的固定位置。"
+            )
+
+        def press_sell():
+            if button is None:
+                self._click_reference(*scene.SELL_ALL_POINT)  # 不用确认：_press_until 看「请选择…」
+            else:
+                self._click_reference_box(button)  # 不用确认：_press_until 看「请选择…」
+
+        if not self._press_until("一键出售", press_sell, self._selecting):
             return "failed"
         if not scene.select_all_on(self.next_frame()):
             self._press_until(
@@ -2709,7 +3385,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
     def bait_count(self, frame=None) -> int | None:
         """面鱼饵 left, read on the scene's top bar (None: not read)."""
         frame = self.next_frame() if frame is None else frame
-        return scene.bait_count(self._words(frame, scene.BAIT_COUNT_ROI, "鱼饵数量"))
+        roi = scene.BAIT_COUNT_ROI
+        return scene.bait_count(self._words(frame, roi, "鱼饵数量"))
 
     def restock_bait(self) -> bool:
         """At idle: fewer 面鱼饵 than BAIT_MIN_KEY → buy up to BAIT_MAX_KEY in
@@ -2775,7 +3452,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         return None
 
     def _buy_amount(self) -> tuple[int, int | None] | None:
-        return scene.buy_line(self._words(self.next_frame(), scene.BUY_LINE_ROI, "购买数量"))
+        text = self._words(self.next_frame(), scene.BUY_LINE_ROI, "购买数量")
+        return scene.buy_line(text)
 
     def _buy_bait(self, want: int) -> bool:
         """Shop → 购买 → 面鱼饵 → set ``want`` → check 「N个 ◎ N×300」 → 购买."""
@@ -2800,7 +3478,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         ):  # 不用确认：_press_until 看购买框
             return False
         if not self._set_buy_amount(want):
-            self._click_reference(*scene.BUY_CLOSE_POINT)  # 不用确认：之后 _back_from_shop 回场景
+            self._close_buy_box(self._buy_box)
             return False
         amount = self._buy_amount()
         if amount is None or amount[0] != want or amount[1] != want * scene.BAIT_PRICE:
@@ -2808,7 +3486,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             self.log_warning(
                 f"{LABEL}：未确认数量 {want} 和价格 {want * scene.BAIT_PRICE} 银币，取消购买。"
             )
-            self._click_reference(*scene.BUY_CLOSE_POINT)  # 不用确认：之后 _back_from_shop 回场景
+            self._close_buy_box(self._buy_box)
             return False
         before = self._buy_box()
 
@@ -2826,9 +3504,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         ):  # 不用确认：done 看购买框关掉
             # The box stayed: whatever happened is checked on the count.
             if self._buy_box() is not None:
-                self._click_reference(
-                    *scene.BUY_CLOSE_POINT
-                )  # 不用确认：之后 _back_from_shop 回场景
+                self._close_buy_box(self._buy_box)
         return True
 
     def _set_buy_amount(self, want: int) -> bool:
@@ -2860,12 +3536,17 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return False
         return True
 
+    def _close_buy_box(self, box) -> None:
+        """✕, then wait for the fade: a rod's cell lies under the ✕, and a
+        second press on the fading box opened that rod's own (2K 2026-12-22)."""
+        self._click_reference(*scene.BUY_CLOSE_POINT)  # 不用确认：之后 _back_from_shop 再看
+        self._until(lambda: box() is None, 1.5)
+
     def _back_from_shop(self) -> None:
         """Out of the shop to the scene (top-left back arrow, Esc as backup)."""
         for _ in range(3):  # 会补点：最多 3 次
             if self._buy_box() is not None:
-                self._click_reference(*scene.BUY_CLOSE_POINT)  # 不用确认：下一圈再看
-                self.sleep(0.4)
+                self._close_buy_box(self._buy_box)
                 continue
             if not self._shop_open():
                 return
@@ -2946,9 +3627,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             self._back_from_shop()
             return True
         self.info_set("当前阶段", "买钓竿")
-        self.log_info(
-            f"{LABEL}：余额 {silver:,} 银币，准备购买{rod.cn}（{rod.price:,} 银币）。"
-        )
+        self.log_info(f"{LABEL}：余额 {silver:,} 银币，准备购买{rod.cn}（{rod.price:,} 银币）。")
         bought = self._buy_rod(cell)
         self._back_from_shop()
         if not bought:
@@ -2995,10 +3674,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return False
         amount = self._buy_amount()
         if amount is None or amount[0] != 1 or amount[1] != rod.price:
-            self.log_warning(
-                f"{LABEL}：未确认单支鱼竿的价格为 {rod.price:,} 银币，取消购买。"
-            )
-            self._click_reference(*scene.BUY_CLOSE_POINT)  # 不用确认：之后 _back_from_shop 回场景
+            self.log_warning(f"{LABEL}：未确认单支鱼竿的价格为 {rod.price:,} 银币，取消购买。")
+            self._close_buy_box(lambda: self._rod_box(rod))
             return False
 
         def done():
@@ -3014,9 +3691,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             "购买钓竿", lambda: self._click_reference(*scene.BUY_POINT), done, seconds=3.0, tries=1
         ):  # 不用确认：done 看购买框关掉
             if self._rod_box(rod) is not None:
-                self._click_reference(
-                    *scene.BUY_CLOSE_POINT
-                )  # 不用确认：之后 _back_from_shop 回场景
+                self._close_buy_box(lambda: self._rod_box(rod))
             self.log_warning(f"{LABEL}：按了购买，{rod.cn}的购买框没关掉，当作没买成。")
             return False
 

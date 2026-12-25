@@ -3,12 +3,12 @@ from __future__ import annotations
 import difflib
 import re
 from dataclasses import replace
-from time import monotonic
 
 import cv2
 import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
+from src.tasks import story_skip
 from src.tasks.BaseBD2Task import CartridgeSpecialPageResult
 from src.tasks.map_trade.field_circle import find_field_circle
 from src.tasks.map_trade.models import (
@@ -165,8 +165,9 @@ from src.tasks.map_trade.navigator_constants import (
     teleport_map_header_read,
 )
 from src.tasks.map_trade.vision import normalize_text
-from src.utils import field_battle
+from src.utils import field_battle, player_fix
 from src.utils.calibration import FHD_1080
+from src.utils.mouse_guard import clock as monotonic  # 等鼠标、等游戏出画面的时间不算
 from src.utils.press_confirm import press_and_confirm, wait_for
 from src.utils.stage_walk import STAGE_PROGRESS_PIXELS, plan_step
 from src.utils.stop_exc import reraise_if_stopping
@@ -225,8 +226,7 @@ CIRCLES_NOT_OPEN = "疑似未开齐地图传送阵"
 
 def circles_not_open_message(title: str) -> str:
     return (
-        f"{CIRCLES_NOT_OPEN}：{title}的传送页上没有可用的传送阵，"
-        "请先在游戏里走到那张图开启传送阵"
+        f"{CIRCLES_NOT_OPEN}：{title}的传送页上没有可用的传送阵，请先在游戏里走到那张图开启传送阵"
     )
 
 
@@ -253,7 +253,15 @@ NAV_ENTRY_NAMES = {"狩猎场": ("狩猎场", "狩猎", "猎场")}
 # Rows the ≡ menu lists besides the trips asked for (梦幻广场 at 2K
 # 2026-10-17; story towns in the tests): one read means the menu is open.
 NAV_MENU_WORDS = (
-    "旅馆", "招募", "商店", "酒馆", "码头", "领地", "餐厅", "虚拟角色", "脱离当前场景"
+    "旅馆",
+    "招募",
+    "商店",
+    "酒馆",
+    "码头",
+    "领地",
+    "餐厅",
+    "虚拟角色",
+    "脱离当前场景",
 )
 NAV_MENU_ROW_CHARS = 8
 # The square's quest tracker sits where the menu opens: 「招募 所有酒馆客人招募
@@ -301,6 +309,7 @@ TELEPORT_START_GRACE_SECONDS = STUCK_SECONDS
 TELEPORT_LOADING_AFTER_PAGE_SECONDS = 5.0
 # What reopens a circle's 传送页 that did not open after its hand.
 CIRCLE_PAGE_AGAIN = ("hand", "key")
+
 
 class _MinimapStill:
     """Whether the minimap has stayed put for MINIMAP_STILL_LOOKS looks in a
@@ -410,9 +419,7 @@ class SandboxNavigationMixin:
             frame = self.vision.capture()
             # The black loading screen needs none of the home/field checks
             # (~0.6 s a read; Leo 2026-10-01: 换图速度).
-            last_state = (
-                ScreenState.LOADING if self._loading_black(frame) else self.classify(frame)
-            )
+            last_state = ScreenState.LOADING if self._loading_black(frame) else self.classify(frame)
             self._status("导航状态", last_state.value)
             if last_state == ScreenState.SANDBOX:
                 hits += 1
@@ -429,11 +436,20 @@ class SandboxNavigationMixin:
                     last_state == ScreenState.LOADING or self._auto_moving(frame)
                 ) and still.still_for(frame, monotonic()) < STUCK_SECONDS:
                     end_at = min(max(end_at, monotonic() + stall), walk_cap)
+                if last_state == ScreenState.LOADING:
+                    self._card_press = None  # the press on the card was taken
+                elif handle_intermediate and self._card_press_dropped(frame):
+                    continue
                 if handle_intermediate and last_state != ScreenState.LOADING:
                     handled = self._handle_story_card_intermediate(frame)
                     if isinstance(handled, NavigationResult):
                         return handled
                     if handled:
+                        if getattr(self, "_opening_story_left", False):
+                            # The opening story ended: the field loads now,
+                            # with the whole wait of its own.
+                            self._opening_story_left = False
+                            end_at = min(max(end_at, monotonic() + stall), walk_cap)
                         continue
             if interval > 0:
                 self.task.sleep(interval)
@@ -472,10 +488,13 @@ class SandboxNavigationMixin:
             remaining = min(wait_seconds, max(0.0, deadline - monotonic()))
             if remaining <= 0.0:
                 return result
-            if self.task._handle_recent_cartridge_special_pages(
-                timeout=min(remaining, STORY_ENTRY_PAGE_RESERVE_SECONDS),
-                allow_pvp_pages=False,
-            ) is not CartridgeSpecialPageResult.HANDLED:
+            if (
+                self.task._handle_recent_cartridge_special_pages(
+                    timeout=min(remaining, STORY_ENTRY_PAGE_RESERVE_SECONDS),
+                    allow_pvp_pages=False,
+                )
+                is not CartridgeSpecialPageResult.HANDLED
+            ):
                 return result
 
     def _wait_for_current_sandbox(
@@ -502,9 +521,7 @@ class SandboxNavigationMixin:
 
     def _sandbox_teleport_skill_failure_text(self, frame: np.ndarray) -> str:
         try:
-            text = self.vision.simplify(
-                self.vision.ocr_text(frame, "箱庭5号传送阵技能失败")
-            )
+            text = self.vision.simplify(self.vision.ocr_text(frame, "箱庭5号传送阵技能失败"))
         except Exception as exc:
             reraise_if_stopping()
             self._status("箱庭5号传送阵技能失败 OCR错误", str(exc))
@@ -621,9 +638,7 @@ class SandboxNavigationMixin:
             # one read is enough (Leo 2026-10-01, ~1 s a move).
             sure_direct = (
                 detection.mode == MapPageMode.DIRECT_TELEPORT
-                and teleport_map_header_read(
-                    normalize_text(getattr(detection, "header_text", ""))
-                )
+                and teleport_map_header_read(normalize_text(getattr(detection, "header_text", "")))
                 and any(
                     "交互直传页图标=pass" in item for item in getattr(detection, "evidence", ())
                 )
@@ -736,8 +751,7 @@ class SandboxNavigationMixin:
         self._status(
             "箱庭徒步导航传送阵",
             f"candidates={len(passed)}, pixel best={best:.3f} second={second:.3f}, "
-            "glyph="
-            + ",".join(f"{glyph:.2f}" for glyph in glyphs[:3]),
+            "glyph=" + ",".join(f"{glyph:.2f}" for glyph in glyphs[:3]),
         )
         if not passed:
             return None
@@ -971,7 +985,7 @@ class SandboxNavigationMixin:
         return "移动中" in text, self._walk_caught(text)
 
     def _walk_state(self, frame: np.ndarray) -> str:
-        """"caught" when a field patrol stopped the walk, "moving" while
+        """ "caught" when a field patrol stopped the walk, "moving" while
         "自动移动中" shows, "arrived" once the game says 「已完成自动移动」,
         else "idle"."""
         text = self._walk_text(frame)
@@ -1029,9 +1043,7 @@ class SandboxNavigationMixin:
                 state = "moving"
             if state == "moving" and still.still_for(frame, monotonic()) >= STUCK_SECONDS:
                 # The banner is up but nothing moves: the walk stopped.
-                self._status(
-                    "导航状态", f"自动移动中但画面 {STUCK_SECONDS:.0f} 秒没动，当作卡住"
-                )
+                self._status("导航状态", f"自动移动中但画面 {STUCK_SECONDS:.0f} 秒没动，当作卡住")
                 return "timeout"
             if state == "idle":
                 idle += 1
@@ -1053,7 +1065,7 @@ class SandboxNavigationMixin:
         leave = getattr(self.task, "leave_field_battle", None)
         if not callable(leave):
             return None
-        left = leave("跑图路上")
+        left = leave(f"{self._battle_task_name()}路上")
         if left == "left":
             self.fled_battles = getattr(self, "fled_battles", 0) + 1
             return "battle"
@@ -1061,6 +1073,10 @@ class SandboxNavigationMixin:
             return None
         self._status("导航状态", f"路上撞到怪进了战斗，{left}")
         return "timeout"
+
+    def _battle_task_name(self) -> str:
+        """「跑图」 or 「偷窃」 in front of a run-away line: the task that met it."""
+        return str(getattr(self.task, "task_log_name", "") or "跑图")
 
     def leave_field_battle_first(
         self, step: str, *, stop_after_flee: bool = False
@@ -1097,7 +1113,7 @@ class SandboxNavigationMixin:
             return None
         if not field_battle.bottom_strip_cue(strip):
             return None
-        left = leave(f"跑图{step}")
+        left = leave(f"{self._battle_task_name()}{step}")
         if left == "left" and getattr(self.task, "field_battle_ended_by_result", False):
             # Only a result closed (the battle was won): no monster to clear,
             # the step goes on (Codex review on PR #574).
@@ -1164,7 +1180,7 @@ class SandboxNavigationMixin:
                         # A battle still being fought: run away (Leo
                         # 2026-10-22, BaseBD2Task.leave_field_battle).
                         leave = getattr(self.task, "leave_field_battle", None)
-                        if callable(leave) and leave("跑图路上") == "left":
+                        if callable(leave) and leave(f"{self._battle_task_name()}路上") == "left":
                             fled = True
                             self.fled_battles = getattr(self, "fled_battles", 0) + 1
             self.task.sleep(0.5)
@@ -1227,9 +1243,7 @@ class SandboxNavigationMixin:
         self._status("箱庭徒步导航传送阵菜单", f"点击魔法阵中心={center}")
         return center
 
-    def _sandbox_navigation_menu_teleport_option(
-        self, frame: np.ndarray
-    ) -> tuple[int, int] | None:
+    def _sandbox_navigation_menu_teleport_option(self, frame: np.ndarray) -> tuple[int, int] | None:
         """The centre of the stacked menu's 魔法阵 row, or None."""
         try:
             boxes = self.vision.ocr_boxes(frame, "箱庭徒步导航传送阵菜单")
@@ -1238,9 +1252,7 @@ class SandboxNavigationMixin:
             self._status("箱庭徒步导航传送阵菜单 OCR错误", str(exc))
             return None
         for box in boxes:
-            label = normalize_text(
-                self.vision.simplify(str(getattr(box, "name", "")))
-            )
+            label = normalize_text(self.vision.simplify(str(getattr(box, "name", ""))))
             # "自动移动中：魔法阵" is the walk already under way (live 2K
             # 2026-09-29: clicked 4 times as if it were the menu entry).
             if "魔法阵" not in label or "自动移动" in label:
@@ -1269,7 +1281,7 @@ class SandboxNavigationMixin:
         near = max(8, round(frame.shape[0] * 0.01))
 
         def look() -> str:
-            """"walk", "gone", "same" (this button still up) or "unknown"."""
+            """ "walk", "gone", "same" (this button still up) or "unknown"."""
             shown = self.vision.capture()
             if any(self._walk_flags(shown)):
                 return "walk"
@@ -1315,9 +1327,7 @@ class SandboxNavigationMixin:
         """(label, center) of the destination dialog's 确认/生成 button."""
 
         for box in self.vision.ocr_boxes(frame, "箱庭徒步导航传送阵确认"):
-            label = normalize_text(
-                self.vision.simplify(str(getattr(box, "name", "")))
-            )
+            label = normalize_text(self.vision.simplify(str(getattr(box, "name", ""))))
             if "生成魔法阵" in label:
                 continue
             # 确定: the 繁中 client may word 确认 so (unverified; only the
@@ -1383,8 +1393,7 @@ class SandboxNavigationMixin:
             if under is None:
                 # Why, in the player's words (Leo 2026-10-24 「错误要写原因 不要写读不到」).
                 why = (
-                    "区域地图上找不到传送阵图标（这张地图可能没有已开启的传送阵，"
-                    "或被别的图标盖住）"
+                    "区域地图上找不到传送阵图标（这张地图可能没有已开启的传送阵，或被别的图标盖住）"
                     if ever_confirmed
                     else "点小地图后没看到区域地图（地图没打开，或标题和底栏都没对上）"
                 )
@@ -1489,7 +1498,9 @@ class SandboxNavigationMixin:
             if teleport is None:
                 break
             self._status("导航状态", "区域地图上的传送阵未响应，改点图标边缘重试")
-            self.task.log_info("跑图：区域地图上的传送阵未响应，改点图标边缘重试（图标中心可能被角色头像挡住）。")
+            self.task.log_info(
+                "跑图：区域地图上的传送阵未响应，改点图标边缘重试（图标中心可能被角色头像挡住）。"
+            )
         return False, caught_early
 
     def _finish_portal_walk(self, caught_early: bool, redo: bool) -> NavigationResult:
@@ -1654,7 +1665,9 @@ class SandboxNavigationMixin:
         else:
             return False
         self._status("导航状态", f"点传送阵后大地图自己关了，{sign}：当作已经走起来")
-        self._log_info(f"跑图：点了区域地图上的传送阵，未识别到「自动移动中」，但地图自己关了、{sign}，当作已经在走。")
+        self._log_info(
+            f"跑图：点了区域地图上的传送阵，未识别到「自动移动中」，但地图自己关了、{sign}，当作已经在走。"
+        )
         return True
 
     def _circle_under_other_icon(self, frame: np.ndarray) -> tuple[bool, bool] | None:
@@ -1728,7 +1741,9 @@ class SandboxNavigationMixin:
         if entry is None:
             return None
         self._status("导航状态", f"区域地图上找不到传送阵的图标，改用≡菜单的「{entry}」走过去")
-        self.task.log_info(f"跑图：区域地图上认不出盖住传送阵的图标，改用≡菜单的「{entry}」走到传送阵旁。")
+        self.task.log_info(
+            f"跑图：区域地图上认不出盖住传送阵的图标，改用≡菜单的「{entry}」走到传送阵旁。"
+        )
         self._close_confirmed_map_page(
             {MapPageMode.SANDBOX_LARGE_MAP},
             timeout=SANDBOX_NAVIGATION_CONFIRM_TIMEOUT,
@@ -1971,10 +1986,8 @@ class SandboxNavigationMixin:
             # overlap, and beside the circle the area map does not start a
             # walk.  Leo chose to skip the card and say what to do.
             message = (
-                HUNTING_GROUND_MUST_STAND_ON_CIRCLE.get(card.card_id)
-                if card is not None
-                else None
-            ) or (
+                HUNTING_GROUND_MUST_STAND_ON_CIRCLE.get(card.card_id) if card is not None else None
+            ) or player_fix.mark(
                 f"人在狩猎场里，点地图没能走到传送阵，按 {INTERACT_KEY} 也没打开传送阵地图"
                 "（请先让角色站到狩猎场的传送阵上再跑）"
             )
@@ -2571,7 +2584,8 @@ class SandboxNavigationMixin:
                 closer = SandboxNavigationMixin._name_closeness(bare, other)
                 if (
                     closer >= LOOSE_PAGE_NAME_MIN_RATIO
-                    and closer > max(
+                    and closer
+                    > max(
                         difflib.SequenceMatcher(None, normalize_text(title), name_read).ratio()
                         for title in found.titles
                     )
@@ -2613,9 +2627,11 @@ class SandboxNavigationMixin:
             self._status("区域地图", f"传送阵地图名分框读取失败：{exc}")
             return keys
         width = frame.shape[1]
-        middle = width * (
-            TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI[0] + TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI[2]
-        ) / 2
+        middle = (
+            width
+            * (TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI[0] + TELEPORT_MAP_TITLE_OCR_RELATIVE_ROI[2])
+            / 2
+        )
         named: list[tuple[float, str, str]] = []
         for box in boxes:
             text = normalize_text(self.vision.simplify(str(getattr(box, "name", "") or "")))
@@ -2707,7 +2723,9 @@ class SandboxNavigationMixin:
                         f"传送阵地图名「{raw_text or '-'}」放大{scale:g}倍重读为「{again}」",
                     )
                     raw_text, normalized_text, target_keys = (
-                        again, normalize_text(again), again_keys
+                        again,
+                        normalize_text(again),
+                        again_keys,
                     )
                     break
         context = AreaMapContext(
@@ -2943,8 +2961,7 @@ class SandboxNavigationMixin:
         2560x1440 2026-11-04: 「安全 学校3楼」 was 0.75 close to 学校1楼 and
         taken for the town)."""
         if any(
-            (excluded := normalize_text(title)) and excluded in text
-            for title in target.excludes
+            (excluded := normalize_text(title)) and excluded in text for title in target.excludes
         ):
             return True
         bare = re.sub(r"^(安全|战斗)?[ⅠⅡⅢⅣⅤⅥⅦⅰⅱⅲiIＩ1-7]*", "", text)
@@ -3333,9 +3350,7 @@ class SandboxNavigationMixin:
         maps (walks between labelled exits, 2026-11-05)."""
         if _named(_title_words(target), header):
             return True
-        if not any(
-            item.key == target.key and item.title == target.title for item in card.targets
-        ):
+        if not any(item.key == target.key and item.title == target.title for item in card.targets):
             return False
         return self._position_key_on_open_map(card, header) == target.key
 
@@ -3378,9 +3393,7 @@ class SandboxNavigationMixin:
             if why.startswith(STORY_NOT_CLEARED):
                 # What the player can do comes first (Leo 2026-12-11).
                 return NavigationResult(False, walked.state, f"{why}；{tried}")
-            return NavigationResult(
-                False, walked.state, tried + (f"（{why}）" if why else "")
-            )
+            return NavigationResult(False, walked.state, tried + (f"（{why}）" if why else ""))
         if entry == HUNTING_GROUND_NAV_ENTRY:
             return self._open_teleport_map_at_hunting_ground(card)
         # 艾琳 stands in the town: its circle, walking there if needed.
@@ -3664,7 +3677,15 @@ class SandboxNavigationMixin:
         "" when none shows, "skipped" once it is gone, "stuck" when it
         stays.  Esc does not close a talk (2K 桌面分身 2026-12-08: Esc ×2,
         still up); F2 is pressed only while its own cap is read, never on
-        the field, where F2 is a shop's key."""
+        the field, where F2 is a shop's key.
+
+        In a story the same F2 opens the 「跳过对话」 box, which hides the
+        caps too: "gone" was read there and the way home stood in front of
+        the box until the run failed (YES-BD2 #177).  The box is confirmed,
+        also one that was already open."""
+        box = self._confirm_story_skip_box(step)
+        if box:
+            return box
         if not self._talk_dialog_shown():
             return ""
         tap_key = getattr(self.task, "tap_key", None)
@@ -3677,10 +3698,30 @@ class SandboxNavigationMixin:
                 TALK_DIALOG_SKIP_KEY, after_sleep=1.0
             ):  # 不用确认：下一行看对话框还在不在
                 return "stuck"
+            box = self._confirm_story_skip_box(step)
+            if box:
+                return box
             if not self._talk_dialog_shown():
                 return "skipped"
         self.task.log_warning(f"{step}：NPC 对话按 F2 跳过 {TALK_DIALOG_SKIP_PRESSES} 次还在。")
         return "stuck"
+
+    def _confirm_story_skip_box(self, step: str) -> str:
+        """The story's 「跳过对话」 box: "" when it is not on screen, "skipped"
+        once confirmed and gone, "stuck" when it stays.  A box the tool did
+        not open must also say 「跳过对话」."""
+        capture = getattr(self.vision, "capture", None)
+        if not callable(capture):
+            return ""
+        frame = capture()
+        reading = story_skip.reading_of(frame)
+        if reading is None or reading.kind != story_skip.SKIP_DIALOG:
+            return ""
+        if not self._skip_box_words(frame):
+            return ""
+        self._status("小地图导航", "剧情的「跳过对话」框挡住了画面，确认跳过")
+        left = story_skip.confirm_box(self.task, self.vision, reading, step)
+        return "skipped" if left == "left" else "stuck"
 
     def _npc_panel_over_hud(self, step: str) -> str:
         """An NPC's 天赋技能 panel over the field: "" when none is read,
@@ -3738,8 +3779,10 @@ class SandboxNavigationMixin:
         for press in range(1, NAV_MENU_PRESSES + 1):
             choice = self._nav_menu_choice(entries)
             texts = getattr(self, "_nav_menu_texts", ())
-            if choice is None and HUNTING_GROUND_NAV_ENTRY in entries and (
-                self._hunting_ground_panel(texts)
+            if (
+                choice is None
+                and HUNTING_GROUND_NAV_ENTRY in entries
+                and (self._hunting_ground_panel(texts))
             ):
                 # The bar showed up only after the press (read too early above).
                 self._status("导航状态", "读到狩猎场的栏，人已在狩猎场，直接去按传送阵")
@@ -3796,7 +3839,9 @@ class SandboxNavigationMixin:
             # wait out its whole 45 s (2K 桌面分身 2026-12-08: 9 of 13 ≡商店
             # in 第5章); the field check is enough.
             self._status("导航状态", f"已在{entry}附近，跳过自动移动等待")
-            self.task.log_info(f"跑图：≡菜单前往{entry}时出现「现在无法移动的区域」提示，检查当前位置后继续。")
+            self.task.log_info(
+                f"跑图：≡菜单前往{entry}时出现「现在无法移动的区域」提示，检查当前位置后继续。"
+            )
             here = self._wait_for_field_hud(
                 timeout=3.0,
                 interval=0.5,
@@ -3958,9 +4003,7 @@ class SandboxNavigationMixin:
         ):
             return True
         toast = self.vision.ocr_text(frame, "导航提示", roi=MERCHANT_NAV_TOAST_OCR_ROI)
-        return MERCHANT_NAV_UNREACHABLE_KEYWORD in normalize_text(
-            self.vision.simplify(str(toast))
-        )
+        return MERCHANT_NAV_UNREACHABLE_KEYWORD in normalize_text(self.vision.simplify(str(toast)))
 
     def _field_map_header(self) -> str:
         return normalize_text(
@@ -4059,9 +4102,7 @@ class SandboxNavigationMixin:
         reclicked = False
         while True:
             header = self._field_map_header()
-            if not area_map_header_named(header) and not (
-                self._area_map_footer_shown()
-            ):
+            if not area_map_header_named(header) and not (self._area_map_footer_shown()):
                 return
             open_hits += 1
             if monotonic() >= end_at:
@@ -4207,8 +4248,13 @@ class SandboxNavigationMixin:
             self.vision.click_client(point, frame.shape, after_sleep=WALK_CLICK_SETTLE_SECONDS)
             if not _named(here, self._field_map_header()) or self._confirm_exit_walk_question(here):
                 return True
-            if picker and self._click_exit_picker(target) and (  # 不用确认：每个出口点都试一次
-                not _named(here, self._field_map_header()) or self._confirm_exit_walk_question(here)
+            if (
+                picker
+                and self._click_exit_picker(target)
+                and (  # 不用确认：每个出口点都试一次
+                    not _named(here, self._field_map_header())
+                    or self._confirm_exit_walk_question(here)
+                )
             ):
                 return True
         return False
@@ -4352,9 +4398,7 @@ class SandboxNavigationMixin:
         when the story field is confirmed again."""
         mode = getattr(opened, "map_page_mode", None)
         if mode is not None and mode != MapPageMode.UNKNOWN:
-            return self._close_confirmed_map_page(
-                {mode}, timeout=SANDBOX_MAP_CLOSE_TIMEOUT
-            ).success
+            return self._close_confirmed_map_page({mode}, timeout=SANDBOX_MAP_CLOSE_TIMEOUT).success
         return self._wait_for_current_sandbox(timeout=SANDBOX_MAP_CLOSE_TIMEOUT).success
 
     def _open_circle_page(self, trigger_name: str) -> NavigationResult:
@@ -4406,9 +4450,7 @@ class SandboxNavigationMixin:
             map_page_mode=opened.map_page_mode,
         )
 
-    def _npc_trip_reached(
-        self, card: CardSpec, npc: str, target: CollectionMapTarget
-    ) -> bool:
+    def _npc_trip_reached(self, card: CardSpec, npc: str, target: CollectionMapTarget) -> bool:
         """The ≡ menu's ``npc`` trip, then ``target`` confirmed: by the trip
         alone for NPC_TRIP_IS_TOWN_CARD_IDS' town, else by the area map's
         name.  When it fails, ``_npc_trip_failure`` says which step did."""
@@ -4428,9 +4470,8 @@ class SandboxNavigationMixin:
         if self.current_collection_target(card) == target.key:
             return True
         header = getattr(self, "_last_position_header", None)
-        self._npc_trip_failure = (
-            f"经{npc}传送后，区域地图"
-            + (f"读到「{header}」，不是{target.title}" if header else "没打开或未识别到地名")
+        self._npc_trip_failure = f"经{npc}传送后，区域地图" + (
+            f"读到「{header}」，不是{target.title}" if header else "没打开或未识别到地名"
         )
         return False
 

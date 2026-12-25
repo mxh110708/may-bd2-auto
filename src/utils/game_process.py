@@ -58,16 +58,50 @@ def _game_processes() -> list | None:
         return None
     names = {name.lower() for name in get_game_exe_names()}
     own = ctypes.c_ulong(0)
-    session_of(os.getpid(), ctypes.byref(own))
+    own_read = session_of(os.getpid(), ctypes.byref(own))
     found = []
+    unread = []
+    elsewhere = []
     for process in psutil.process_iter(["pid", "name"]):
         if (process.info.get("name") or "").lower() not in names:
             continue
         session = ctypes.c_ulong(0)
-        if session_of(process.info["pid"], ctypes.byref(session)):
-            if session.value == own.value:
-                found.append(process)
-    return found
+        if not own_read or not session_of(process.info["pid"], ctypes.byref(session)):
+            unread.append(process)
+        elif session.value == own.value:
+            found.append(process)
+        else:
+            elsewhere.append(process)
+    if not unread and not elsewhere:
+        return found
+    # 会话编号不可读或与窗口不一致时，用当前桌面可见窗口的进程号核对。
+    shown = _pids_with_windows()
+    if shown is not None:
+        found.extend(process for process in unread + elsewhere if process.pid in shown)
+    # An unread one without a window here (yet): maybe this session's game
+    # still opening.  One read as another session's is not ours: closed.
+    return found or (None if unread else [])
+
+
+def _pids_with_windows() -> set[int] | None:
+    """Processes owning a visible top-level window on this desktop; None when
+    it cannot tell."""
+    try:
+        import win32gui
+        import win32process
+    except ImportError:
+        return None
+    pids: set[int] = set()
+
+    def visit(hwnd, _):
+        if win32gui.IsWindowVisible(hwnd):
+            pids.add(win32process.GetWindowThreadProcessId(hwnd)[1])
+
+    try:
+        win32gui.EnumWindows(visit, None)
+    except Exception:
+        return None
+    return pids
 
 
 _REAL_GAME_PROCESSES = _game_processes

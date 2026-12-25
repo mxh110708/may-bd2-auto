@@ -772,9 +772,7 @@ class CollectionCardTest(unittest.TestCase):
             capture=lambda: frame,
             simplify=lambda value: value,
             ocr_text=ocr_text,
-            click_ocr=lambda patterns, roi, after_sleep, name: (
-                clicks.append((tuple(patterns), roi, after_sleep, name)) or True
-            ),
+            click_client=lambda point, _shape, after_sleep: clicks.append(point),
             match=lambda _frame, _spec: MatchResult(-1.0, (0, 0), (0, 0)),
             passes=lambda *_args: False,
         )
@@ -785,17 +783,8 @@ class CollectionCardTest(unittest.TestCase):
 
         self.assertTrue(result.success)
         self.assertEqual("Q_sp12", result.message)
-        self.assertEqual(
-            [
-                (
-                    (r"插入", r"未插好游戏卡"),
-                    FIRST_CARD_INSERT_REGION,
-                    0.8,
-                    "新卡带插入",
-                )
-            ],
-            clicks,
-        )
+        # Several quick taps: one press at a time did not start it (2K 2026-12-24).
+        self.assertEqual([(960, 655)] * 5, clicks)
         self.assertEqual([], sleeps)
 
     def _first_card_vision(self, frame, buttons, dialog, client_clicks):
@@ -898,7 +887,9 @@ class CollectionCardTest(unittest.TestCase):
         )
         vision = self._first_card_vision(frame, ["确认"], "确认", client_clicks)
         vision.match = lambda _frame, spec: (
-            self.assertEqual(FIRST_CARD_SKIP_TEMPLATE, spec) or next(matches)
+            next(matches)
+            if spec == FIRST_CARD_SKIP_TEMPLATE
+            else MatchResult(-1.0, (0, 0), (0, 0))  # the story's F2/F3 caps: none
         )
         navigator = Navigator(task, vision)
         states = iter(

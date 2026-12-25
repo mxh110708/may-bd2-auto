@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 from src.tasks import problem_report, run_report
 from src.tasks.DailyBatchTask import MAP_CHILD_KEY, STEAL_CHILD_KEY
 from src.tasks.map_trade import account_check
+from src.tasks.task_names import OPT_IN_DAILIES
 from src.ui.shell import (
     accounts_ui,
     actions,
@@ -916,9 +917,7 @@ class HomePage(Page):
         else:
             self.hero_title.set_text("今日日常已全部完成")
             self.hero_sub.set_text(tf("下次刷新 {next}", next=data.next_refresh_text()))
-        stopped = (
-            run_report.stopped_row(run_report.load(data.DAILY_BATCH)) if remaining else None
-        )
+        stopped = run_report.stopped_row(run_report.load(data.DAILY_BATCH)) if remaining else None
         self.resume.setVisible(stopped is not None)
         self.start_all.set_kind("secondary" if stopped else "primary")
         if stopped is not None:
@@ -1116,7 +1115,7 @@ class HomePage(Page):
             return None
         mode, ticks = picked
         for key, on in data.expand_ticks(ticks).items():
-            if bool(batch.config.get(key, key != "领取免费钻石")) != on:
+            if bool(batch.config.get(key, key not in OPT_IN_DAILIES)) != on:
                 batch.config[key] = on
         return RUN_MODE_INCOMPLETE if mode == run_confirm.MODE_LEFT else RUN_MODE_ALL
 
@@ -1363,10 +1362,14 @@ class HomePage(Page):
         # A stop the player pressed is not a problem to report: the run stays
         # in the 回报问题 page, but the results page shows no card (Leo 10-09).
         reportable = ended not in (
-            run_report.ENDED_DONE, run_report.ENDED_STOPPED, run_report.ENDED_SETUP
+            run_report.ENDED_DONE,
+            run_report.ENDED_STOPPED,
+            run_report.ENDED_SETUP,
         )
-        if reportable and not self._problem_found and (
-            not self._problem_looked or time.time() - finished < 60
+        if (
+            reportable
+            and not self._problem_found
+            and (not self._problem_looked or time.time() - finished < 60)
         ):
             # The record is written just after the batch's report; look again
             # until it is there (a few seconds at most).

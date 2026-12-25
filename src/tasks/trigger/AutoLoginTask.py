@@ -12,6 +12,7 @@ from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.template_matching import DailyTemplateMixin
 from src.utils import (
     click_jitter,
+    game_day_login,
     game_no_picture,
     game_process,
     login_waiters,
@@ -51,9 +52,7 @@ REFERENCE_WIDTH = FHD_1080.width
 REFERENCE_HEIGHT = FHD_1080.height
 # Clear clicks without reaching home before checking whether the game is already in.
 CLEAR_CLICKS_BEFORE_RECOVERY = 5
-PRELOGIN_STATES = frozenset(
-    {"waiting", "browndustx", "waiting_update", "downloading", "terms"}
-)
+PRELOGIN_STATES = frozenset({"waiting", "browndustx", "waiting_update", "downloading", "terms"})
 # The game's 「同意《棕色尘埃2》使用条款」 dialog (全部同意 → 开始游戏): the
 # player's own agreement, never pressed for them.  Live 10-10 on the 4K PC the
 # tool sat 10 minutes on it logging only "state=browndustx".  One frame with it
@@ -94,8 +93,7 @@ GAME_GONE_EXTRA_SECONDS = 60
 # picture after that cancels the run with the reason.
 NO_PICTURE_REOPENS_MAX = 1
 NO_PICTURE_REOPEN_NOTE = (
-    "游戏画不出画面（{proof}，已 {s} 秒），一键日常/周常在等登录，"
-    "关掉游戏重开一次。"
+    "游戏画不出画面（{proof}，已 {s} 秒），一键日常/周常在等登录，关掉游戏重开一次。"
 )
 NO_PICTURE_GIVE_UP_NOTE = (
     "一键日常/周常已取消：游戏重开后还是画不出画面（{proof}）。"
@@ -246,6 +244,9 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         self._state = "waiting"
         self._home_bright_since: float | None = None
         self._login_clicked_at: float | None = None
+        # The title screen's login pressed by this task.  _login_clicked_at is
+        # only the start of the wait: clearing a popup on an open game sets it too.
+        self._title_pressed_at: float | None = None
         self._waiting_home_since: float | None = None
         self._login_retry_not_before = 0.0
         self._login_timeouts = 0
@@ -294,9 +295,14 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             batch_class.release_after_login(self.executor)
 
     def should_trigger(self):
-        if self._finished:
-            return False
+        # The base class first: it notes when the task last had its turn, and
+        # ok-script sleeps until the next one from that.  With 「finished」
+        # asked first the note stayed old, the sleep came out as 0 and the
+        # tool looped ~860 times a second for as long as it stood open
+        # (2026-12-22).
         if not super().should_trigger():
+            return False
+        if self._finished:
             return False
         if self._resting():
             return False
@@ -346,8 +352,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         self._rest_pids = pids
         self._set_stage("暂停识别")
         self._set_action(
-            "没有任务在等登录，游戏也早就开着：先不看画面，"
-            "游戏重新打开或按开始跑任务时再看。"
+            "没有任务在等登录，游戏也早就开着：先不看画面，游戏重新打开或按开始跑任务时再看。"
         )
         self.log_info(
             f"自动登录：{IDLE_REST_QUIET_SECONDS:.0f} 秒没看到登录画面，也没有任务在等登录，"
@@ -437,9 +442,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return False
 
         if self._state in PRELOGIN_STATES:
-            confirmed, _button, _spec, _ratio, _gacha_text = (
-                self._home_confirmation_signals(frame)
-            )
+            confirmed, _button, _spec, _ratio, _gacha_text = self._home_confirmation_signals(frame)
             if confirmed:
                 self._check_capture_colours(frame)
                 self.mark_logged_in()
@@ -481,6 +484,11 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
 
     def mark_logged_in(self) -> None:
         self._no_picture_reopens = 0
+        clicked = getattr(self, "_title_pressed_at", None)
+        if clicked is not None:
+            # In from the title screen, not found already on 主页: the game
+            # has the counts of the day this login was pressed on.
+            game_day_login.note_login(wall_time() - (monotonic() - clicked))
         super().mark_logged_in()
 
     def _game_draws_nothing(self, frame) -> bool:
@@ -980,11 +988,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self.info_set("下载进度", "-")
             return [], ""
 
-        text = " ".join(
-            str(getattr(box, "name", ""))
-            for box in boxes
-            if getattr(box, "name", "")
-        )
+        text = " ".join(str(getattr(box, "name", "")) for box in boxes if getattr(box, "name", ""))
         self.info_set("登录页 OCR", text or "-")
         self.info_set("更新下载", "-")
         self.info_set("下载进度", "-")
@@ -1013,11 +1017,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return None
 
         cancel_box = next(
-            (
-                box
-                for box in boxes
-                if self._normalize_ocr_text(getattr(box, "name", "")) == "取消"
-            ),
+            (box for box in boxes if self._normalize_ocr_text(getattr(box, "name", "")) == "取消"),
             None,
         )
         if cancel_box is None:
@@ -1179,7 +1179,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return False
         self.log_info("自动登录：点了以后开机画面还在、也没有 TOUCH TO START，回到叫醒开机画面。")
         self._state = "waiting"
-        self._login_clicked_at = None
+        self._login_clicked_at = self._title_pressed_at = None
         self._waiting_home_since = None
         return True
 
@@ -1202,7 +1202,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         self._title_held_for().reset()
         self._state = "waiting_loading"
         self._home_bright_since = None
-        self._login_clicked_at = monotonic()
+        self._login_clicked_at = self._title_pressed_at = monotonic()
         self._waiting_home_since = monotonic()
         self._last_clear_click_at = 0.0
         self._login_retry_not_before = 0.0
@@ -1234,8 +1234,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._set_stage("登录加载中")
             self._set_action("检测到 UI_loading_black.png，同时等待 home.png 出现。")
             self.log_info(
-                "自动登录：登录加载中，"
-                f"loading={loading.score:.3f}, home={home_button.score:.3f}"
+                f"自动登录：登录加载中，loading={loading.score:.3f}, home={home_button.score:.3f}"
             )
             return False
 
@@ -1258,9 +1257,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._waiting_home_since = None
             self.info_set("加载页面", "-")
             self._set_stage("清理公告")
-            self._set_action(
-                f"疑似主页被公告遮挡，home={home_button.score:.3f}，尝试关闭公告。"
-            )
+            self._set_action(f"疑似主页被公告遮挡，home={home_button.score:.3f}，尝试关闭公告。")
             self.log_info(
                 "自动登录：疑似主页被公告遮挡，"
                 f"home={home_button.score:.3f}, threshold={self._home_dimmed_threshold():.3f}"
@@ -1358,8 +1355,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         self.info_set("小屋按钮", f"{home_button.score:.3f}")
         home_found = self._passes(home_button, home_spec)
         dimmed_home_found = (
-            (allow_dimmed or self._state == "clearing") and self._passes_dimmed_home(home_button)
-        )
+            allow_dimmed or self._state == "clearing"
+        ) and self._passes_dimmed_home(home_button)
         if not home_found and not dimmed_home_found:
             if self._state == "clearing":
                 ratio = self._home_brightness_ratio(frame)
@@ -1657,7 +1654,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
     def _reset_login_state(self, action: str = "重新进入自动登录识别。"):
         self._state = "waiting"
         self._home_bright_since = None
-        self._login_clicked_at = None
+        self._login_clicked_at = self._title_pressed_at = None
         self._waiting_home_since = None
         self._last_clear_click_at = 0.0
         self._clear_clicks = 0

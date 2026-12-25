@@ -82,16 +82,30 @@ class FishingPage(Page):
         head.addWidget(self.count_pill)
         column.addLayout(head)
 
+        self.mode = Select()
+        for name in keys.STOP_CHOICES:
+            self.mode.addItem(t(name), userData=name)
+        self.mode.currentIndexChanged.connect(
+            lambda index: (
+                self._save(keys.STOP_KEY, keys.STOP_CHOICES[index])
+                if 0 <= index < len(keys.STOP_CHOICES)
+                else None
+            )
+        )
+        self.hours = Stepper()
+        self.hours.setRange(1, keys.HOURS_LIMIT)
+        self.hours.valueChanged.connect(lambda value: self._save(keys.HOURS_KEY, int(value)))
+        self.dex = Toggle(False)
+        self.dex.setToolTip(t("根据图鉴切换已解锁的钓场，补齐后提前结束。不会购买钓场许可证。"))
+        self.dex.toggled.connect(lambda on: self._save(keys.DEX_KEY, bool(on)))
+        self.notify = Toggle(True)
+        self.notify.toggled.connect(lambda on: self._save(keys.NOTIFY_KEY, bool(on)))
         self.count = Stepper()
         self.count.setRange(1, keys.COUNT_LIMIT)
         self.count.setSingleStep(10)
         self.count.valueChanged.connect(lambda value: self._save(keys.COUNT_KEY, int(value)))
         self.sell = Toggle(True)
-        self.sell.setToolTip(
-            t(
-                "按出售设置清理背包后继续钓鱼。关闭后，背包满时停止。"
-            )
-        )
+        self.sell.setToolTip(t("按出售设置清理背包后继续钓鱼。关闭后，背包满时停止。"))
         self.sell.toggled.connect(lambda on: self._save(keys.SELL_KEY, bool(on)))
         self.sell_rare = Toggle(False)
         self.sell_rare.setToolTip(t("同时出售未上锁的稀有鱼（两颗蓝色贝壳）。"))
@@ -159,15 +173,22 @@ class FishingPage(Page):
             SmallCard("coins", tf("{price} 银币的钓竿", price=f"{price:,}"), self.rod_tiers[price])
             for price in keys.rods.TIER_PRICES
         ]
+        column.addWidget(SmallCard("clock", "结束条件", self.mode))
         column.addWidget(SmallCard("map-pin", "钓场", self.spot))
         self.spot_note = Text(
-            "请先在游戏中解锁目标钓场。每次拉竿计一次，脱钩也计入次数。", "muted", wrap=True
+            "脱钩也计入拉竿次数。补图鉴时自动选择已解锁的钓场，补齐后提前结束。", "muted", wrap=True
         )
         column.addWidget(self.spot_note)
+        self.lacking = Text("", "muted", wrap=True)
+        self.lacking.hide()
+        column.addWidget(self.lacking)
         column.addWidget(
             _FlowGrid(
                 [
                     SmallCard("fish", "拉竿次数", self.count, "次"),
+                    SmallCard("clock", "钓鱼时长", self.hours, "小时"),
+                    SmallCard("book-open", "自动补图鉴", self.dex),
+                    SmallCard("bell", "结束时通知", self.notify),
                     SmallCard("coins", "背包满时卖鱼", self.sell),
                     SmallCard("house", "结束后回主页", self.home),
                     SmallCard("gem", "出售稀有鱼", self.sell_rare),
@@ -230,6 +251,21 @@ class FishingPage(Page):
         config = self._config()
         if config is None:
             return
+        self.mode.blockSignals(True)
+        self.mode.setCurrentIndex(
+            keys.STOP_CHOICES.index(keys.stop_mode(config.get(keys.STOP_KEY)))
+        )
+        self.mode.blockSignals(False)
+        self.hours.blockSignals(True)
+        self.hours.setValue(keys.fish_hours(config.get(keys.HOURS_KEY)))
+        self.hours.blockSignals(False)
+        for toggle, key, default in (
+            (self.dex, keys.DEX_KEY, False),
+            (self.notify, keys.NOTIFY_KEY, True),
+        ):
+            toggle.blockSignals(True)
+            toggle.setChecked(bool(config.get(key, default)))
+            toggle.blockSignals(False)
         self.count.blockSignals(True)
         self.count.setValue(keys.fish_count(config.get(keys.COUNT_KEY, keys.DEFAULT_COUNT)))
         self.count.blockSignals(False)
@@ -271,6 +307,7 @@ class FishingPage(Page):
         self.spot.blockSignals(True)
         self.spot.setCurrentIndex(index)
         self.spot.blockSignals(False)
+        self._sync_options(False)
 
     def _save(self, key: str, value) -> None:
         config = self._config()
@@ -318,36 +355,53 @@ class FishingPage(Page):
             return None
         return remote
 
+    def _sync_options(self, busy: bool) -> None:
+        keys = _keys()
+        mode = keys.STOP_CHOICES[max(0, self.mode.currentIndex())]
+        self.count.setEnabled(mode == keys.STOP_COUNT)
+        self.hours.setEnabled(mode == keys.STOP_HOURS)
+        self.spot.setEnabled(not self.dex.isChecked())
+        self.sell.setEnabled(mode != keys.STOP_FULL)
+        self.clear_first.setEnabled(not busy and mode != keys.STOP_FULL)
+
     def refresh(self) -> None:
         task = self.task()
         running = self._running(task)
         remote = self.remote()
         busy = running or remote is not None
-        self.set_sub(t("自动抛竿和收竿，达到指定次数后结束"))
+        self.set_sub(t("自动抛竿和收竿，运行中修改钓场或结束条件将在下一轮生效"))
         if remote is not None:
             set_pill(self.count_pill, "分身运行中", "ok")
         elif getattr(task, "_start_after_login", False):
             set_pill(self.count_pill, "等待登录")
         elif running:
-            total = _keys().fish_count(task.config.get(_keys().COUNT_KEY))
-            set_pill(
-                self.count_pill, tf("已钓 {n}/{total}", n=getattr(task, "rounds", 0), total=total)
-            )
+            keys = _keys()
+            text = tf("已钓 {n} 次", n=getattr(task, "rounds", 0))
+            if keys.stop_mode(task.config.get(keys.STOP_KEY)) == keys.STOP_COUNT:
+                text = tf(
+                    "已钓 {n}/{total}",
+                    n=getattr(task, "rounds", 0),
+                    total=keys.fish_count(task.config.get(keys.COUNT_KEY)),
+                )
+            set_pill(self.count_pill, text)
         else:
             set_pill(self.count_pill, t("待运行"))
+        self._sync_options(busy)
+        info = getattr(remote or task, "info", {}) or {}
+        missing = info.get("图鉴缺的鱼") if busy and self.dex.isChecked() else None
+        self.lacking.setVisible(bool(missing))
+        if missing:
+            self.lacking.setText(
+                tf("图鉴还缺 {n} 种鱼：{names}", n=info.get("图鉴还缺", ""), names=missing)
+            )
+        # 运行时禁止新开出售稀有鱼及花费银币的选项。
         for widget in (
-            self.count,
-            self.sell,
-            self.home,
             self.sell_rare,
             self.sell_legend,
-            self.clear_first,
-            self.bait,
             self.buy_bait,
+            self.buy_rod,
             self.bait_min,
             self.bait_max,
-            self.buy_rod,
-            self.spot,
             *self.rod_tiers.values(),
         ):
             widget.setEnabled(not busy)
