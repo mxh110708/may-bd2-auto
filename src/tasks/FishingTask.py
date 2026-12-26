@@ -50,6 +50,7 @@ from src.utils import cartridge_collection as collection
 from src.utils import click_jitter, known_popups, player_fix
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.wait_limits import STUCK_SECONDS
 
 LABEL = "自动钓鱼"
 COUNT_KEY = "钓鱼次数"
@@ -275,6 +276,7 @@ COLLECTION_WAIT_SECONDS = 5.0  # 主页卡带机 → 游戏卡珍藏集 (~2-3 s 
 CARD_REPRESS_SECONDS = 3.0  # the card's own title screen shows 1.4 s after the press
 FISHING_CARD_LOWEST_Y = 960  # 2K: header at y 880 put the cards' middle ~1000, half cut off
 FISHING_ROW_SCROLLS = 4  # 2K 繁中: the row's cards on screen after 2 scrolls of 3
+BUY_LINE_READ_SECONDS = 2.0  # 购买框淡入后再核对数量和银币总价。
 SAIL_WAIT_SECONDS = 20.0  # 出航 → the scene, ~5 s live (a loading screen)
 
 
@@ -589,6 +591,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         self.rods_bought: list[str] = []
         self._restock_due = True  # look at the bait count (start, after each use)
         self._buy_off = False  # a purchase went wrong: no more this run
+        self._bait_short_said = False
         # Press cadence (Leo 12-09 「打不完通常是不夠穩不夠快」): seconds between
         # presses of one minigame, and from being ready again (freeze over)
         # to the next press.
@@ -620,9 +623,10 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return []
 
     def _words(self, frame, roi, name: str) -> str:
-        return " ".join(
-            str(getattr(box, "name", "") or "") for box in self._boxes(frame, roi, name)
-        )
+        boxes = self._boxes(frame, roi, name)
+        if roi in (scene.BAIT_COUNT_ROI, scene.BUY_LINE_ROI, rods.SILVER_ROI):
+            boxes = scene.outer_boxes(boxes)
+        return " ".join(str(getattr(box, "name", "") or "") for box in boxes)
 
     def close_server_notice(self, frame=None):
         """A server notice over the boat (「魚的體力尚未耗盡。，error:150402」,
@@ -736,9 +740,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 return result
             self.sleep(step)
 
-    def _press_until(
+    def _press_until(  # 会补点：每次按下后检查 confirmed，最多尝试 tries 次。
         self, label: str, press, confirmed, seconds: float = NAV_WAIT_SECONDS, tries: int = 2
-    ) -> bool:  # 会补点：没看到结果最多再按 tries-1 次
+    ) -> bool:
         for attempt in range(tries):
             if attempt:
                 self.log_info(f"{LABEL}：{label}按了没反应，再按一次。")
@@ -1073,9 +1077,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         if hours is None:
             self._fish_until = None
         elif self._fish_until is None:
-            self._fish_until = (
+            self._fish_until = (  # 自己等：用户设置的收竿时间
                 monotonic() + hours * 3600.0
-            )  # 自己等：玩家选的钓鱼小时数，不是等画面
+            )
         elif was is not None:
             self._fish_until += (hours - was) * 3600.0
         self._say_until()
@@ -1174,9 +1178,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             fish = species.by_name(texts) or species.by_picture(frame, self._dex_spot)
             if fish is not None:
                 if plan.caught(fish):
-                    self._dex_look_at = (
+                    self._dex_look_at = (  # 自己等：长时间没有新鱼种时切换钓场
                         monotonic() + dex.DRY_SECONDS
-                    )  # 自己等：多久没有新鱼就换个钓场
+                    )
                     self.log_info(f"{LABEL}：图鉴补到「{fish.name}」，还缺 {len(plan.left())} 种。")
                     self._dex_info()
                 return
@@ -1391,12 +1395,10 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             )
             if left is not None:
                 # Shown in whole minutes: the worst case of the shown one.
-                self._sail_until = (
+                self._sail_until = (  # 自己等：出航到期前回码头
                     monotonic() + left * 60
-                )  # 自己等：出航 6 小时的剩余时间，到点前在两条鱼之间回码头重新出航
-                self.log_info(
-                    f"{LABEL}：出航剩余 {left} 分钟，到期前将返回码头重新出航。"
                 )
+                self.log_info(f"{LABEL}：出航剩余 {left} 分钟，到期前将返回码头重新出航。")
             elif self._sail_reads >= SAIL_READ_TRIES:
                 self.log_info(
                     f"{LABEL}：未识别到出航剩余时间，继续钓鱼。遇到异常时尝试返回主页重新进入。"
@@ -1817,9 +1819,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
     def _charge_gone(self) -> bool:
         """No charge ring for CHARGE_GONE_SECONDS (it runs through empty for
         a few frames each cycle, so one dark look proves nothing)."""
-        end_at = (
+        end_at = (  # 自己等：蓄力圈间歇消失，需持续观察
             monotonic() + CHARGE_GONE_SECONDS
-        )  # 自己等：蓄力圈每圈有几帧是空的，看满 CHARGE_GONE_SECONDS
+        )
         while True:
             if scene.charge_ring(self.next_frame()):
                 return False
@@ -2035,9 +2037,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
                 if ice_x is not None and got - ice_seen[1] >= ICE_CONFIRM_SECONDS:
                     ice_seen = None
                     self._break_ice()
-                    ice_after = (
+                    ice_after = (  # 自己等：冰冻连按三下后再检查
                         monotonic() + ICE_RETRY_SECONDS
-                    )  # 自己等：冰冻连按 3 下后隔一会儿再看冰还在不在
+                    )
                     speed.reset()
                     ghost.forget()
                     hidden_before = None
@@ -2650,9 +2652,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         idle_since = None
         bar_looks = 0
         ring = _RingWatch()
-        notice_at = (
+        notice_at = (  # 自己等：定期检查服务器提示
             monotonic() + NOTICE_LOOK_SECONDS
-        )  # 自己等：等结果卡时隔一会儿看一次 150402 提示框
+        )
         while True:
             frame = self.next_frame()
             if ring.add(scene.charge_ring(frame), monotonic()):
@@ -3197,6 +3199,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         if sold:
             self.sales += 1
             self._rod_due = True  # selling brings silver: a better rod may be due
+            self._restock_due = True  # 出售后余额有变化，重新检查饵团库存。
             self.log_info(f"{LABEL}：卖掉了背包里没上锁的{'、'.join(sold)}。")
         elif not failed:
             self._nothing_to_sell = True
@@ -3354,17 +3357,15 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
 
         if not self._press_until(
             "出售 ✓",
-            lambda: self._click_reference(*scene.SELECT_OK_POINT),
-            confirm_box,  # 不用确认：_press_until 看注意对话框
+            lambda: self._click_reference(*scene.SELECT_OK_POINT),  # 不用确认：下方检查出售弹窗
+            confirm_box,
         ):
             return "failed"
         box = confirm_box()
         if box is None or not self._press_until(
             "出售·确认",
-            lambda: self._click_reference_box(box),
-            lambda: (
-                not self._selecting() and confirm_box() is None
-            ),  # 不用确认：_press_until 看回到背包
+            lambda: self._click_reference_box(box),  # 不用确认：下方复核弹窗关闭并返回背包
+            lambda: not self._selecting() and confirm_box() is None,
         ):
             return "failed"
         return "sold"
@@ -3394,21 +3395,21 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         settle again).  A purchase that did not add up turns buying off for
         the run (never presses 购买 on a guess)."""
         self._restock_due = False
-        if not self.config.get(BUY_BAIT_KEY, False) or self._buy_off:
+        if self.config.get(BUY_BAIT_KEY) is not True or self._buy_off:
             return False
         low, high = self._bait_limits()
         have = self._until(self.bait_count, 1.0, step=0.2)
         if have is None:
-            self.log_info(f"{LABEL}：读不到剩几份面鱼饵（画面上方银币右边），这次不买。")
+            self.log_info(f"{LABEL}：未识别到饵团库存，跳过本次补充。")
             return False
         self.info_set("鱼饵", f"剩 {have} 份")
         if have >= low or high <= have:
             return False
-        want = min(high - have, scene.BUY_MAX_ONCE)
-        self.info_set("当前阶段", "买鱼饵")
-        self.log_info(
-            f"{LABEL}：面鱼饵剩 {have} 份（少于 {low}），去商店买 {want} 份（买到 {high}）。"
-        )
+        want = self._bait_affordable(min(high - have, scene.BUY_MAX_ONCE))
+        if want <= 0:
+            return False
+        self.info_set("当前阶段", "补充饵团")
+        self.log_info(f"{LABEL}：剩余饵团 {have} 份，计划购买 {want} 份，补充至 {have + want} 份。")
         bought = self._buy_bait(want)
         self._back_from_shop()
         if not bought:
@@ -3427,8 +3428,32 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return True
         self.baits_bought += after - have
         self.info_set("鱼饵", f"剩 {after} 份（买了 {self.baits_bought} 份）")
-        self.log_info(f"{LABEL}：买了 {after - have} 份面鱼饵，现在 {after} 份。")
+        self.log_info(f"{LABEL}：已购买 {after - have} 份饵团，当前库存 {after} 份。")
         return True
+
+    def _idle_silver(self) -> int | None:
+        return scene.idle_silver(self._boxes(self.next_frame(), scene.IDLE_COINS_ROI, "银币"))
+
+    def _bait_affordable(self, want: int) -> int:
+        """余额不足时优先留给已开启的鱼竿升级，否则按实际购买力补充饵团。"""
+        silver = self._idle_silver()
+        if silver is None or silver >= want * scene.BAIT_PRICE:
+            # 顶栏未读到银币时沿用原补货数量，仍需在购买框核对总价。
+            return want
+        if (
+            self.config.get(BUY_ROD_KEY) is True
+            and not self._rod_off
+            and rods.cheapest_wanted(self._rod_owned or set(), self._wanted_rods()) is not None
+        ):
+            reason = "优先为升级钓竿保留银币"
+        elif silver < scene.BAIT_PRICE:
+            reason = "不足以购买一份饵团"
+        else:
+            return silver // scene.BAIT_PRICE
+        if not getattr(self, "_bait_short_said", False):
+            self._bait_short_said = True
+            self.log_info(f"{LABEL}：剩余 {silver:,} 银币，{reason}。卖鱼后将重新检查余额。")
+        return 0
 
     def _shop_open(self) -> bool:
         return self._has(self._title(self.next_frame()), scene.SHOP_TITLE)
@@ -3442,14 +3467,62 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
 
         return self._press_until("商店", press_shop, self._shop_open, seconds=3.0)
 
-    def _buy_box(self):
-        """The buy box's boxes when it is open (面鱼饵 title + 购买 button)."""
-        boxes = self._boxes(self.next_frame(), scene.BUY_BOX_ROI, "购买框")
-        if self._find(boxes, scene.BAIT_NAME_WORDS) and self._find(
-            boxes, scene.BUY_WORDS
-        ):  # 有备案：调用处反复看
+    def _buy_box(self, item_names=scene.BAIT_NAME_WORDS, *, frame=None):
+        """商品名称和右下角购买按钮必须同时出现，避免误认底层货架。"""
+        boxes = self._boxes(
+            self.next_frame() if frame is None else frame, scene.BUY_BOX_ROI, "购买框"
+        )
+        if self._find(boxes, item_names) and scene.buy_button_shown(boxes):
             return boxes
         return None
+
+    def _submit_purchase(self, item_names, quantity: int, total: int, *, switch: str) -> bool:
+        """购买前在同一帧复核商品、数量与银币总价，购买和二次确认均不补点。"""
+
+        def matches(frame):
+            if self.config.get(switch) is not True:
+                return False
+            boxes = self._buy_box(item_names, frame=frame)
+            if not boxes or scene.mentions_other_currency(boxes):
+                return False
+            line = self._words(frame, scene.BUY_LINE_ROI, "购买数量")
+            return scene.buy_line(line) == (quantity, total)
+
+        def box():
+            return self._buy_box(item_names)
+
+        if not self._until(lambda: matches(self.next_frame()), BUY_LINE_READ_SECONDS):
+            self.log_warning(
+                f"{LABEL}：未通过购买核对，已取消（数量 {quantity}，总价 {total:,} 银币）。"
+            )
+            if box():
+                self._close_buy_box(box)
+            return False
+
+        confirmed = False
+
+        def done():
+            nonlocal confirmed
+            frame = self.next_frame()
+            boxes = self._boxes(frame, scene.DIALOG_ROI, "购买确认")
+            confirm = self._find_button(boxes, scene.CONFIRM_WORDS)
+            if confirm is not None:
+                if (
+                    not confirmed
+                    and normalize_ocr_text(confirm.name) in scene.CONFIRM_WORDS
+                    and self._find(boxes, ("是否购买",))
+                    and not scene.mentions_other_currency(boxes)
+                    and matches(frame)
+                ):
+                    confirmed = True
+                    self._click_reference_box(confirm)  # 不用确认：下一轮检查弹窗是否消失。
+                return False
+            return self._buy_box(item_names, frame=frame) is None
+
+        self._click_reference(*scene.BUY_POINT)  # 不用确认：等待购买框关闭，再核查库存。
+        if not self._until(done, STUCK_SECONDS) and box():
+            self._close_buy_box(box)
+        return True
 
     def _buy_amount(self) -> tuple[int, int | None] | None:
         text = self._words(self.next_frame(), scene.BUY_LINE_ROI, "购买数量")
@@ -3467,45 +3540,25 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             )  # 有备案：_press_until 反复调用、没看到再按
 
         if not self._press_until(
-            "购买分页", lambda: self._click_reference(*scene.SHOP_TAB_POINT), bait_cell, seconds=2.0
-        ):  # 不用确认：_press_until 看面鱼饵那格
+            "购买页",
+            lambda: self._click_reference(*scene.SHOP_TAB_POINT),  # 不用确认：下方检查饵团商品
+            bait_cell,
+            seconds=2.0,
+        ):
             return False
         if not self._press_until(
-            "面鱼饵",
-            lambda: self._click_reference(*scene.BAIT_CELL_POINT),
+            "饵团",
+            lambda: self._click_reference(*scene.BAIT_CELL_POINT),  # 不用确认：下方核对购买框
             self._buy_box,
             seconds=2.0,
-        ):  # 不用确认：_press_until 看购买框
+        ):
             return False
         if not self._set_buy_amount(want):
             self._close_buy_box(self._buy_box)
             return False
-        amount = self._buy_amount()
-        if amount is None or amount[0] != want or amount[1] != want * scene.BAIT_PRICE:
-            # Only silver at 300 each is bought: anything else is not pressed.
-            self.log_warning(
-                f"{LABEL}：未确认数量 {want} 和价格 {want * scene.BAIT_PRICE} 银币，取消购买。"
-            )
-            self._close_buy_box(self._buy_box)
-            return False
-        before = self._buy_box()
-
-        def done():
-            # A 「是否购买」-style ask: its own 确认 (never seen live yet).
-            boxes = self._boxes(self.next_frame(), scene.DIALOG_ROI, "购买确认")
-            confirm = self._find_button(boxes, scene.CONFIRM_WORDS)
-            if confirm is not None and self._find(boxes, scene.BUY_WORDS + ("是否",)):
-                self._click_reference_box(confirm)  # 不用确认：下一次 done() 再看框关掉
-                return False
-            return self._buy_box() is None
-
-        if before is None or not self._press_until(
-            "购买", lambda: self._click_reference(*scene.BUY_POINT), done, seconds=3.0, tries=1
-        ):  # 不用确认：done 看购买框关掉
-            # The box stayed: whatever happened is checked on the count.
-            if self._buy_box() is not None:
-                self._close_buy_box(self._buy_box)
-        return True
+        return self._submit_purchase(
+            scene.BAIT_NAME_WORDS, want, want * scene.BAIT_PRICE, switch=BUY_BAIT_KEY
+        )
 
     def _set_buy_amount(self, want: int) -> bool:
         """MIN (→ 0), +10 for the tens, ＋ for the rest; read back each time."""
@@ -3578,16 +3631,16 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         when the shop or the bag was opened (the scene needs to settle
         again).  Anything that does not add up turns it off for the run."""
         self._rod_due = False
-        if not self.config.get(BUY_ROD_KEY, False) or self._rod_off:
+        if self.config.get(BUY_ROD_KEY) is not True or self._rod_off:
             return False
         wanted = self._wanted_rods()
         need = rods.cheapest_wanted(self._rod_owned or set(), wanted)
         if need is None:
             return False
-        idle_silver = rods.silver_of(self._words(self.next_frame(), scene.IDLE_COINS_ROI, "银币"))
+        idle_silver = self._idle_silver()
         if idle_silver is not None and idle_silver < need:
             return False  # not enough yet: looked at again after the next sale
-        self.info_set("当前阶段", "看钓竿")
+        self.info_set("当前阶段", "检查鱼竿")
         if not self._open_shop() or not self._press_until(
             "购买分页",
             lambda: self._click_reference(
@@ -3597,14 +3650,14 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             seconds=2.0,
         ):
             self._rod_off = True
-            self.log_warning(f"{LABEL}：商店购买页没看全每支钓竿，这次不买钓竿。")
+            self.log_warning(f"{LABEL}：未能识别完整的鱼竿列表，本次不购买。")
             self._back_from_shop()
             return True
         cells = self._until(self._shop_cells, 1.0) or []
         if any(cell.owned is None for cell in cells):
             self._rod_off = True
             unread = "、".join(cell.rod.cn for cell in cells if cell.owned is None)
-            self.log_warning(f"{LABEL}：商店里 {unread} 读不出买了没，这次不买钓竿。")
+            self.log_warning(f"{LABEL}：无法确认是否已拥有{unread}，本次不购买鱼竿。")
             self._back_from_shop()
             return True
         owned = {cell.rod.id for cell in cells if cell.owned}
@@ -3613,20 +3666,18 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         rod = rods.pick(owned, silver, wanted)
         if rod is None:
             self.log_info(
-                f"{LABEL}：没有要买的钓竿（银币 {silver if silver is not None else '读不到'}，"
-                f"身上最好的是 {self._best_rod_name(owned)}）。"
+                f"{LABEL}：暂无可购买的升级鱼竿（余额 {silver if silver is not None else '未知'}，"
+                f"已有最高级鱼竿为{self._best_rod_name(owned)}）。"
             )
             self._back_from_shop()
             return True
         cell = next(cell for cell in cells if cell.rod.id == rod.id)
         if cell.price != rod.price:
             self._rod_off = True
-            self.log_warning(
-                f"{LABEL}：商店里{rod.cn}标的价钱读到 {cell.price}，不是 {rod.price:,}，不买。"
-            )
+            self.log_warning(f"{LABEL}：未能核实{rod.cn}售价为 {rod.price:,} 银币，取消购买。")
             self._back_from_shop()
             return True
-        self.info_set("当前阶段", "买钓竿")
+        self.info_set("当前阶段", "购买鱼竿")
         self.log_info(f"{LABEL}：余额 {silver:,} 银币，准备购买{rod.cn}（{rod.price:,} 银币）。")
         bought = self._buy_rod(cell)
         self._back_from_shop()
@@ -3639,7 +3690,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         if not self._wear_rod(rod):
             self._rod_off = True
             self.log_warning(
-                f"{LABEL}：{rod.cn}买好了，但没能在钓鱼包里换上，先用原来的钓竿接着钓（可以自己在钓鱼包「渔具」换）。"
+                f"{LABEL}：已购买{rod.cn}，但未能自动装备。继续使用原鱼竿，"
+                "可在钓鱼包的「渔具」页手动更换。"
             )
         else:
             self._rod_due = True  # silver may pay for the next tier too
@@ -3652,15 +3704,6 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         )
         return best.cn if best is not None else "旧鱼竿"
 
-    def _rod_box(self, rod):
-        """The buy box's boxes when it is open on ``rod``."""
-        boxes = self._boxes(self.next_frame(), scene.BUY_BOX_ROI, "钓竿购买框")
-        if self._find(boxes, rod.names) and self._find(
-            boxes, scene.BUY_WORDS
-        ):  # 有备案：调用处反复看
-            return boxes
-        return None
-
     def _buy_rod(self, cell) -> bool:
         """Cell → its buy box (name + 「1个 ◎ price」) → 购买 → the cell turns
         「购买成功」/「购买完成」."""
@@ -3668,31 +3711,11 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         if not self._press_until(
             rod.cn,
             lambda: self._click_reference(cell.x, cell.y),  # 不用确认：_press_until 看购买框
-            lambda: self._rod_box(rod),
+            lambda: self._buy_box(rod.names),
             seconds=2.0,
         ):
             return False
-        amount = self._buy_amount()
-        if amount is None or amount[0] != 1 or amount[1] != rod.price:
-            self.log_warning(f"{LABEL}：未确认单支鱼竿的价格为 {rod.price:,} 银币，取消购买。")
-            self._close_buy_box(lambda: self._rod_box(rod))
-            return False
-
-        def done():
-            # A 「是否购买」-style ask: its own 确认 (never seen live yet).
-            boxes = self._boxes(self.next_frame(), scene.DIALOG_ROI, "购买确认")
-            confirm = self._find_button(boxes, scene.CONFIRM_WORDS)
-            if confirm is not None and self._find(boxes, scene.BUY_WORDS + ("是否",)):
-                self._click_reference_box(confirm)  # 不用确认：下一次 done() 再看框关掉
-                return False
-            return self._rod_box(rod) is None
-
-        if not self._press_until(
-            "购买钓竿", lambda: self._click_reference(*scene.BUY_POINT), done, seconds=3.0, tries=1
-        ):  # 不用确认：done 看购买框关掉
-            if self._rod_box(rod) is not None:
-                self._close_buy_box(lambda: self._rod_box(rod))
-            self.log_warning(f"{LABEL}：按了购买，{rod.cn}的购买框没关掉，当作没买成。")
+        if not self._submit_purchase(rod.names, 1, rod.price, switch=BUY_ROD_KEY):
             return False
 
         def owned_now():
@@ -3700,9 +3723,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return next((c.owned for c in cells or () if c.rod.id == rod.id), None)
 
         if self._until(owned_now, 3.0, step=0.3):
-            self.log_info(f"{LABEL}：买好了{rod.cn}。")
+            self.log_info(f"{LABEL}：已确认购买{rod.cn}。")
             return True
-        self.log_warning(f"{LABEL}：按了购买，商店里{rod.cn}没变成「购买成功」，当作没买成。")
+        self.log_warning(f"{LABEL}：未确认拥有{rod.cn}，本次不再尝试购买。")
         return False
 
     def _wear_rod(self, rod) -> bool:
@@ -3728,8 +3751,11 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
 
         worn = False
         if self._press_until(
-            "渔具分页", lambda: self._click_reference(*rods.GEAR_TAB_POINT), any_card, seconds=2.0
-        ):  # 不用确认：_press_until 看钓竿卡片
+            "渔具页",
+            lambda: self._click_reference(*rods.GEAR_TAB_POINT),  # 不用确认：下方检查鱼竿卡片
+            any_card,
+            seconds=2.0,
+        ):
             at = self._until(card, 1.0)
             if at is None:
                 # 15 rods = 3 rows of 5: the third needs the list scrolled.
@@ -3779,9 +3805,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         """Key 1: with no bait effect on the game asks 「是否使用1个面鱼饵？」
         (确认 uses one); with the effect on nothing happens.  True when a
         dialog was handled (the scene needs to settle again)."""
-        self._bait_next = (
+        self._bait_next = (  # 自己等：饵团效果未结束，稍后检查
             monotonic() + BAIT_LOOK_SECONDS
-        )  # 自己等：没跳确认框＝效果还在，过一会儿再看
+        )
         if not self._send_game_key(scene.BAIT_KEY, TAP_SECONDS):
             self._click_reference(*scene.BAIT_POINT)  # 不用确认：下面看有没有跳确认框
 
@@ -3804,10 +3830,10 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         if self._find(boxes, scene.BAIT_USE_WORDS) and confirm is not None:
             if self._press_until(
                 "用鱼饵·确认",
-                lambda: self._click_reference_box(confirm),
+                lambda: self._click_reference_box(confirm),  # 不用确认：下方复核弹窗关闭
                 lambda: not asking(),
                 seconds=2.0,
-            ):  # 不用确认：_press_until 看确认框关掉
+            ):
                 self.baits_used += 1
                 self._restock_due = True
                 self._bait_next = monotonic() + scene.BAIT_SECONDS + 5  # 自己等：鱼饵效果 15 分钟

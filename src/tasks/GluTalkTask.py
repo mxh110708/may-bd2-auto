@@ -47,6 +47,7 @@ END_HOLD_UNREAD_SECONDS = 6.0
 STORY_START_SECONDS = 10.0
 STORY_MAX_SECONDS = 60.0
 SKIP_ASK_SECONDS = 3.0
+BACK_AFTER_ASKS = 4  # 快捷键和跳过按钮各试两次后，检查是否停在未识别的解锁页。
 GUEST_LOOK_SECONDS = 5.0
 SHELF_SCROLLS = 3
 BOOK_SECONDS = 5.0
@@ -109,10 +110,7 @@ class GluTalkTask(_ClaimTaskBase):
                 fresh = True
                 continue
             if row is None and left and self._free == 0:
-                return (
-                    self._finished(f"还剩 {left} 次补充次数，暂无适用角色")
-                    and not stuck
-                )
+                return self._finished(f"还剩 {left} 次补充次数，暂无适用角色") and not stuck
             if row is None:
                 met = self._meet_new(left)
                 if met is not True:
@@ -541,8 +539,12 @@ class GluTalkTask(_ClaimTaskBase):
         kind = screen.dialog_scene(self._dialog_boxes(frame))
         if kind:
             return kind
-        banner = screen.joined(self._reference_boxes(frame, screen.CG_BANNER_ROI, "好感度动画"))
-        return screen.dialog_scene([], banner)
+        banner = screen.joined(self._reference_boxes(frame, screen.CG_BANNER_ROI, "相遇解锁提示"))
+        kind = screen.dialog_scene([], banner)
+        if kind:
+            return kind
+        button = screen.joined(self._reference_boxes(frame, screen.CG_BUTTON_ROI, "主页设置按钮"))
+        return screen.dialog_scene([], button_text=button)
 
     def _event_dialog(self) -> list | None:
         """The open event dialog's text boxes, None when it is not open."""
@@ -668,6 +670,20 @@ class GluTalkTask(_ClaimTaskBase):
             if monotonic() - begin < 1.0:
                 self.sleep(0.4)  # the screen is still turning to the story
                 continue
+            if (
+                not kind
+                and asks >= BACK_AFTER_ASKS
+                and asks % 2 == 0
+                and self._back_arrow_shown(frame)
+            ):
+                self.log_info(f"{LABEL}：跳过剧情后画面未切换，尝试点击左上角的返回箭头。")
+                self._click_reference(
+                    *screen.CG_BACK_POINT, after_sleep=1.0
+                )  # 不用确认：下一轮先复核对话窗口，只有仍在解锁页时才再次返回。
+                started = True
+                asks += 1
+                asked_at = monotonic()
+                continue
             # The story (or its fade): F2, then the button it stands for.
             if asks % 2 == 0 and self._send_game_key(KEY_F2, KEY_TAP_SECONDS):
                 self.log_info(f"{LABEL}：剧情播放中，按 F2 跳过。")
@@ -681,10 +697,20 @@ class GluTalkTask(_ClaimTaskBase):
         self.log_info(f"{LABEL}：跳过剧情超时（{STORY_MAX_SECONDS:.0f} 秒）。")
         return False
 
+    def _back_arrow_shown(self, frame) -> bool:
+        vision = self._quick_vision()
+        arrow = screen.CG_BACK_ARROW
+        if not vision.passes(vision.match(frame, arrow), arrow):
+            return False
+        boxes = self._dialog_boxes(frame)
+        return not screen.has_buttons(boxes) and not screen.costs_something(boxes)
+
     def _confirm_skip(self) -> None:
         boxes = self._dialog_boxes()
         if screen.dialog_scene(boxes) == screen.SCENE_SKIP and not screen.costs_something(boxes):
-            self._click_reference(*screen.SKIP_CONFIRM_POINT, after_sleep=1.0)
+            self._click_reference(
+                *screen.SKIP_CONFIRM_POINT, after_sleep=1.0
+            )  # 不用确认：_pass_story 下一轮重新识别弹窗，确认无费用后才重试。
         else:
             self.sleep(0.4)
 
@@ -707,10 +733,10 @@ class GluTalkTask(_ClaimTaskBase):
         the page); a tap on the picture does nothing."""
         self.sleep(1.0)
         if presses and presses % 3 == 0:
-            self.log_info(f"{LABEL}：点击返回后好感度动画仍在播放，尝试按 Esc 退出。")
+            self.log_info(f"{LABEL}：相遇解锁页仍未关闭，尝试按 Esc 退出。")
             self.tap_escape(after_sleep=1.0)
             return
-        self.log_info(f"{LABEL}：离开好感度动画。")
+        self.log_info(f"{LABEL}：已识别相遇解锁页，返回对话。")
         self._click_reference(
             *screen.CG_BACK_POINT, after_sleep=1.0
         )  # 不用确认：_pass_story 下一轮还是动画就再按

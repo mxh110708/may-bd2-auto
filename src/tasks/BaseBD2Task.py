@@ -1271,6 +1271,20 @@ class BaseBD2Task(BaseTask):
 
         return game_process.game_running() is not False
 
+    def _start_closed_capture(self) -> None:
+        """窗口尺寸恢复后，重新启动因尺寸过小或长时间无画面而关闭的采集。"""
+        manager = getattr(getattr(self, "executor", None), "device_manager", None)
+        capture = getattr(manager, "capture_method", None)
+        if getattr(capture, "frame_pool", True) is not None:
+            return
+        from src.compat.windows_graphics import start_again
+
+        try:
+            start_again(capture)
+        except Exception as exc:
+            reraise_if_stopping()
+            self.log_info(f"重新建立游戏画面采集失败：{exc}")
+
     def _next_picture(self):
         """允许加载期间暂时没有画面。触发任务、游戏关闭或超过等待上限时立即退出。"""
         from src.utils import mouse_guard
@@ -1302,6 +1316,7 @@ class BaseBD2Task(BaseTask):
                 # A window that shrank below what can be captured gives no
                 # picture at all until it is set back (YES-BD2 #143).
                 game_size.keep_fixed(self)
+                self._start_closed_capture()
                 frame = self.next_frame()
         finally:
             mouse_guard.add_waited(time.monotonic() - started)

@@ -110,6 +110,7 @@ from src.tasks.map_trade.navigator_story import StoryCardNavigationMixin
 from src.tasks.map_trade.navigator_trade import TradeNavigationMixin
 from src.tasks.map_trade.vision import Vision, normalize_text
 from src.utils import near_miss
+from src.utils.cartridge_collection import COLLECTION_TITLE_PATTERNS
 from src.utils.frozen_screen import LOADING_RING_ROI, ring_percent
 from src.utils.home_confirmation import (
     HOME_ANNOUNCEMENT_CLEAR_RELATIVE_POINT,
@@ -638,7 +639,7 @@ class Navigator(StoryCardNavigationMixin, SandboxNavigationMixin, TradeNavigatio
         店长游戏卡; the shop's list has no such word, so 每周奖励 beside one
         of the other two tabs is the bar as well.
         """
-        if "游戏卡珍藏" in text:
+        if any(title in text for title in COLLECTION_TITLE_PATTERNS):
             return True
         beside = "店长游戏卡" in text or "最近" in text
         return beside and ("剧情游戏卡" in text or "每周奖励" in text)

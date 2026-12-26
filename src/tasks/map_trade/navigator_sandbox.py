@@ -4250,8 +4250,8 @@ class SandboxNavigationMixin:
                 return True
             if (
                 picker
-                and self._click_exit_picker(target)
-                and (  # 不用确认：每个出口点都试一次
+                and self._click_exit_picker(target)  # 不用确认：下方复核地图标题或移动弹窗
+                and (
                     not _named(here, self._field_map_header())
                     or self._confirm_exit_walk_question(here)
                 )

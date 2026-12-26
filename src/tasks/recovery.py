@@ -72,6 +72,9 @@ TRANSITION_P99_MAX = 70.0
 # the screen is the black loading screen, which may take longer (Leo
 # 2026-10-15 「我说的10秒是卡死 或者辨识不到」「一定会超过10秒甚至15秒」).
 TRANSITION_WAIT_SECONDS = LOADING_MAX_SECONDS
+BLACK_WAITS_MAX = 3
+# 压缩或 HDR 转换后的黑帧可能带有少量噪点。暗色地图仍按普通页面处理。
+BLACK_P99_MAX = 12.0
 # Top-left page title beside the back arrow ("活动", "通行证", "装备"...).
 PAGE_TITLE_RELATIVE_ROI = home_confirmation.PAGE_TITLE_RELATIVE_ROI
 NAVIGATOR_STATES = frozenset(
@@ -283,24 +286,55 @@ def _wait_after_back(task, navigator, before) -> bool:
         task.sleep(0.3)
 
 
-def _transition_frame(frame) -> bool:
+def _transition_frame(frame, *, threshold=TRANSITION_P99_MAX) -> bool:
     """Nearly black: the loading screen between pages (only a faint logo)."""
 
     if frame is None or frame.size == 0:
         return False
     gray = frame[:, :, :3].mean(axis=2)
-    return float(np.percentile(gray, 99)) < TRANSITION_P99_MAX
+    return float(np.percentile(gray, 99)) < threshold
 
 
-def _wait_transition(task, navigator) -> bool:
+def _wait_transition(task, navigator, *, threshold=TRANSITION_P99_MAX) -> bool:
     """Wait out a black transition; True once it ended (any screen)."""
 
     end_at = monotonic() + TRANSITION_WAIT_SECONDS
     task.info_set("恢复主页", "等待画面切换")
     while monotonic() < end_at:
         task.sleep(0.5)
-        if not _transition_frame(navigator.vision.capture()):
+        if not _transition_frame(navigator.vision.capture(), threshold=threshold):
             return True
+    return False
+
+
+def _capture_anew(task) -> None:
+    """持续收到黑帧时，常规的无帧超时不会触发。只重建支持重启的采集。"""
+    from src.compat.windows_graphics import start_again
+
+    manager = getattr(getattr(task, "executor", None), "device_manager", None)
+    capture = getattr(manager, "capture_method", None)
+    try:
+        if start_again(capture, restart=True):
+            task.log_info("恢复主页：画面持续全黑，已重新建立游戏画面采集。")
+    except Exception as exc:
+        reraise_if_stopping()
+        task.log_info(f"恢复主页：重新建立游戏画面采集失败：{exc}")
+
+
+def _recover_black_screen(task, navigator) -> bool:
+    """全黑期间不点击返回。首次等待超时后只重建一次采集。"""
+    for attempt in range(BLACK_WAITS_MAX):
+        if attempt == 1:
+            _capture_anew(task)
+        if _wait_transition(task, navigator, threshold=BLACK_P99_MAX):
+            return True
+    task._recovery_why = _with_windows_facts(
+        task,
+        f"游戏画面持续黑屏，已等待 {BLACK_WAITS_MAX * TRANSITION_WAIT_SECONDS:.0f} 秒。"
+        "请检查游戏窗口，若游戏本身也黑屏，请重启游戏后再运行任务",
+    )
+    task.log_warning(f"恢复主页：{task._recovery_why}。", notify=True)
+    _keep_failure_picture(task, navigator)
     return False
 
 
@@ -741,6 +775,13 @@ def _recover_to_home(task, attempts: int) -> bool:
         ):
             fishing_steps += 1
             continue
+        # 加载状态会被导航器提前接管，需先排除长时间没有内容的黑帧。
+        if state == ScreenState.LOADING and _transition_frame(
+            navigator.vision.capture(), threshold=BLACK_P99_MAX
+        ):
+            if not _recover_black_screen(task, navigator):
+                return False
+            continue
         may_help = state in NAVIGATOR_STATES and _navigator_may_help(task, navigator)
         if state in NAVIGATOR_STATES and not may_help and not navigator_gave_up:
             # Pressed on this very screen already, and nothing changed.
@@ -829,11 +870,14 @@ def _recover_to_home(task, attempts: int) -> bool:
             announcement_clears += 1
             _wait_home_briefly(task, navigator, BACK_HOME_POLL_SECONDS)
             continue
-        if _transition_frame(frame) and _wait_transition(task, navigator):
-            # A near-black frame is a page change still loading (leaving the
-            # event takes ~8 s at 2K): back presses there landed on home and
-            # would open the field map (live 2026-09-29).
-            continue
+        if _transition_frame(frame):
+            # 优先识别钓场、对话框和公告，避免将有明确操作入口的暗色页面当作黑屏。
+            if _transition_frame(frame, threshold=BLACK_P99_MAX):
+                if not _recover_black_screen(task, navigator):
+                    return False
+                continue
+            if _wait_transition(task, navigator):
+                continue
         # One unclassified frame may just be an animation over the home
         # screen; the back arrow on home would open the field map instead.
         # After our own back press the settle is already covered below.

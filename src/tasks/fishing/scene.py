@@ -39,6 +39,7 @@ from pathlib import Path
 import numpy as np
 
 from src.tasks.fishing.bar import crop
+from src.utils.ocr_utils import normalize_ocr_text
 
 # 「使用时间」 under the top-left spot name (269,151).
 SCENE_WORDS_ROI = (150, 100, 360, 150)
@@ -329,6 +330,7 @@ CANCEL_WORDS = ("取消",)
 # so it is not read there.
 BAIT_COUNT_ROI = (1005, 34, 105, 44)
 BAIT_COUNT_PATTERN = re.compile(r"\d+")
+THOUSANDS_PATTERN = re.compile(r"\d{1,3}(?:[,，.]\d{3})+")
 
 # Buying 面鱼饵 (Leo 12-11 「可以設定成自動買魚餌 最大量 最少量」; live 2K 繁中
 # round 9f shop/): scene T (or the shop icon (1374,58)) → 商店 opens on
@@ -347,7 +349,10 @@ BAIT_NAME_WORDS = ("面鱼饵", "饵团")  # 简中 shop (live 4K round 10) call
 BAIT_CELL_POINT = (420, 300)
 BUY_BOX_ROI = (470, 295, 980, 490)
 BUY_LINE_ROI = (600, 610, 300, 46)
-BUY_WORDS = ("购买",)
+# 购买框半透明，商品列表里的「购买成功」不能当作确认按钮。
+BUY_BUTTON_PATTERN = re.compile(r"(?:购买|可购买\d+个)")
+BUY_BUTTON_MIN_X, BUY_BUTTON_MIN_Y = 1080, 660
+OTHER_CURRENCY = ("钻石", "付费", "充值", "人民币", "装饰币", "金币", "￥", "¥", "$")
 BUY_MINUS_POINT = (534, 668)
 BUY_PLUS_POINT = (954, 668)
 BUY_MIN_POINT = (573, 722)
@@ -358,6 +363,61 @@ SHOP_BACK_POINT = (171, 50)
 BAIT_PRICE = 300
 BUY_MAX_ONCE = 100
 BUY_LINE_PATTERN = re.compile(r"(\d+)\s*[个個]\D*?([\d][\d,，.]*)?$")
+
+
+def idle_silver(boxes) -> int | None:
+    """从左侧银币栏取数，千分位之后粘连的饵团数量不计入余额。"""
+    boxes = sorted(boxes, key=lambda box: float(box.x))
+    for box in boxes:
+        found = THOUSANDS_PATTERN.search(normalize_ocr_text(box.name))
+        if found:
+            return int(re.sub(r"\D", "", found.group(0)))
+    for box in boxes:
+        # 无千分位时，只认饵团栏左侧的数字。
+        digits = re.sub(r"\D", "", str(box.name))
+        if digits and float(box.x) + float(box.width) / 2 < BAIT_COUNT_ROI[0]:
+            return int(digits)
+    return None
+
+
+def buy_button_shown(boxes) -> bool:
+    """只认弹窗右下角的购买按钮，或紧贴按钮的可购买数量。"""
+    for box in boxes:
+        if not BUY_BUTTON_PATTERN.fullmatch(normalize_ocr_text(box.name)):
+            continue
+        middle_x = float(box.x) + float(box.width) / 2
+        middle_y = float(box.y) + float(box.height) / 2
+        if middle_x >= BUY_BUTTON_MIN_X and middle_y >= BUY_BUTTON_MIN_Y:
+            return True
+    return False
+
+
+def mentions_other_currency(boxes) -> bool:
+    text = "".join(normalize_ocr_text(box.name) for box in boxes)
+    return any(word in text for word in OTHER_CURRENCY)
+
+
+INNER_BOX_SLACK = 3  # reference px
+
+
+def outer_boxes(boxes) -> list:
+    """排除同一行被较大框包含的重复文字，如「123」中的「1」。"""
+
+    def repeats(box, other) -> bool:
+        name, whole = str(getattr(box, "name", "") or ""), str(getattr(other, "name", "") or "")
+        if not name or len(name) >= len(whole) or name not in whole:
+            return False
+        middle = float(box.y) + float(box.height) / 2
+        return (
+            float(other.x) - INNER_BOX_SLACK <= float(box.x)
+            and float(box.x) + float(box.width)
+            <= float(other.x) + float(other.width) + INNER_BOX_SLACK
+            and float(other.y) <= middle <= float(other.y) + float(other.height)
+        )
+
+    return [
+        box for box in boxes if not any(repeats(box, other) for other in boxes if other is not box)
+    ]
 
 
 def bait_count(text: str) -> int | None:
@@ -375,7 +435,10 @@ def bait_count(text: str) -> int | None:
 def buy_line(text: str) -> tuple[int, int | None] | None:
     """The buy box's 「10个 ◎ 3,000」 → (10, 3000); (n, None) when the
     total did not read; None when the count did not."""
-    found = BUY_LINE_PATTERN.search((text or "").replace(" ", ""))
+    text = normalize_ocr_text(text or "")
+    if any(word in text for word in OTHER_CURRENCY):
+        return None
+    found = BUY_LINE_PATTERN.search(text)
     if not found:
         return None
     total = found.group(2)

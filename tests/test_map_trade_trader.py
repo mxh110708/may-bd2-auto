@@ -3770,6 +3770,9 @@ class TradeMerchantNavigationTest(unittest.TestCase):
     def _walk_navigator(self, *, guide=True, destination=True):
         self.events = []
         vision = SimpleNamespace(
+            # 到达后仍会复核有无迟到的前往弹窗。这里模拟弹窗已关闭。
+            capture=lambda: "field",
+            ocr_text=lambda _frame, _name, roi=None: "",
             click_template=lambda spec, timeout, after_sleep: (
                 self.events.append(("template", spec, timeout)) or guide
             ),
@@ -4129,6 +4132,11 @@ class TradeMerchantNavigationTest(unittest.TestCase):
         for title in ("是否立即前往？", "自动移动"):
             with self.subTest(title=title):
                 navigator = self._travel_navigator({"前往确认": title})
+                # 成功点击后弹窗消失，避免把商人提示和仍然遮挡的弹窗同时返回。
+                read = navigator.vision.ocr_text
+                navigator.vision.ocr_text = (
+                    lambda *a, **kw: "" if self.ocr_clicks else read(*a, **kw)
+                )
                 # His prompt after the press: the trip is on, no more looks.
                 navigator._merchant_prompt_box = lambda _frame: object()
 

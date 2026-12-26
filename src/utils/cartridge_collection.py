@@ -30,7 +30,8 @@ HOME_KEYCAP_P_ROI = (1648, 1002, 90, 86)
 HOME_KEYCAP_STEADY_FRAMES = 2
 HOME_KEYCAP_READS = 4
 
-COLLECTION_TITLE_PATTERNS = ("游戏卡珍藏集",)
+# 标题右侧图标有时遮住末尾的「集」。别名仅用于 OCR，不改变界面用语。
+COLLECTION_TITLE_PATTERNS = ("游戏卡珍藏", "游戏卡带收藏", "遊戲卡珍藏", "遊戲卡帶收藏")
 COLLECTION_TITLE_ROI = (200, 10, 400, 80)
 BATTLE_ROW_PATTERNS = ("战斗玩法游戏卡带",)
 LIFE_ROW_PATTERNS = ("生活玩法游戏卡带", "生活游戏卡带")

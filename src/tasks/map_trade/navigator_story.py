@@ -194,6 +194,9 @@ FIELD_QUICK_SWITCH_KEY = "P"
 FIELD_QUICK_SWITCH_KEY_PRESSES = 2
 FIELD_QUICK_SWITCH_KEY_AFTER_SLEEP = 1.5
 FIELD_QUICK_SWITCH_KEY_CONFIRM_SECONDS = 5.0
+FIELD_QUICK_SWITCH_FIRST_LOOK_SECONDS = 3.0
+FIELD_QUICK_SWITCH_LATER_LOOK_SECONDS = 7.0
+FIELD_STILL_LOOK_GAP_SECONDS = 0.3
 
 
 # Wheel notches that move a card cut off at the quick bar's edge inward.
@@ -256,11 +259,12 @@ class CardPress:
 
 
 class StoryCardNavigationMixin:
-    def _wait_for_quick_switch_page(self, timeout: float = 10.0) -> bool:
+    def _wait_for_quick_switch_page(self, timeout: float = 10.0, *, quiet: bool = False) -> bool:
         return self._wait_for_ocr_keywords(
             QUICK_SWITCH_PAGE_KEYWORDS,
             timeout,
             "卡带选择页",
+            quiet=quiet,
         )
 
     def _quick_switch_page_in(self, frame) -> bool:
@@ -376,13 +380,30 @@ class StoryCardNavigationMixin:
                 return False
             self._status(
                 "快速切换按钮",
-                f"点了没打开卡带选择页，第{press}次改按快捷键 {FIELD_QUICK_SWITCH_KEY}",
+                f"未打开卡带选择页，尝试快捷键 {FIELD_QUICK_SWITCH_KEY}（第 {press} 次）",
             )
             if not tap_key(FIELD_QUICK_SWITCH_KEY, after_sleep=FIELD_QUICK_SWITCH_KEY_AFTER_SLEEP):
                 return False
             if self._wait_for_quick_switch_page(timeout=FIELD_QUICK_SWITCH_KEY_CONFIRM_SECONDS):
                 return True
         return False
+
+    def _quick_switch_page_from_field(self) -> bool:
+        """连续两次确认仍在箱庭后提前用 P 键。画面已变化时给页面留足加载时间。"""
+        if self._wait_for_quick_switch_page(
+            timeout=FIELD_QUICK_SWITCH_FIRST_LOOK_SECONDS, quiet=True
+        ):
+            return True
+        still_field = self._field_keycaps_shown()
+        if still_field:
+            self.task.sleep(FIELD_STILL_LOOK_GAP_SECONDS)
+            still_field = self._field_keycaps_shown()
+        if still_field and self._quick_switch_by_key_in_field():
+            return True
+        if self._wait_for_quick_switch_page(timeout=FIELD_QUICK_SWITCH_LATER_LOOK_SECONDS):
+            return True
+        # 两个分支共用同一组补按次数，最多两次。
+        return not still_field and self._quick_switch_by_key_in_field()
 
     def _quick_switch_repress_hooks(self) -> dict:
         """A dropped quick-switch press is made again at once, and 主页 gets a
@@ -3075,7 +3096,7 @@ class StoryCardNavigationMixin:
                     ScreenState.SANDBOX,
                     "卡带箱庭内未稳定识别到快速切换按钮",
                 )
-        elif not self._wait_for_quick_switch_page() and not self._quick_switch_by_key_in_field():
+        elif not self._quick_switch_page_from_field():
             return NavigationResult(
                 False,
                 self.classify(),

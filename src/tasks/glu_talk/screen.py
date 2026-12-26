@@ -25,6 +25,7 @@ import cv2
 import numpy as np
 
 from src.utils.ocr_utils import normalize_ocr_text
+from src.utils.vision_models import TemplateSpec
 
 # -- window -------------------------------------------------------------------
 HOME_ENTRY_ROI = (60, 80, 520, 320)
@@ -79,8 +80,21 @@ SKIP_BUTTON_POINT = (1640, 60)
 # The reward is closed by a tap anywhere: on the window's own title bar, so a
 # late tap lands where nothing can be pressed.
 REWARD_TAP_POINT = (1000, 274)
+# 相遇解锁页左下角显示获得的内容，右下角的主页设置按钮只用于识别。
 CG_BANNER_ROI = (60, 960, 460, 80)
+CG_BANNER_WORDS = ("好感度动画", "好感度特效", "心契之约")
+CG_BUTTON_ROI = (1520, 965, 290, 75)
+CG_BUTTON_WORDS = ("主界面设置", "主画面设定", "主画面设置", "主界面设定")
 CG_BACK_POINT = (173, 49)
+CG_BACK_ARROW = TemplateSpec(
+    "相遇解锁页返回",
+    "TopLeftBackPill.png",
+    0.85,
+    min_pixel_score=0.75,
+    min_zncc_score=0.85,
+    relative_roi=(0.0, 0.0, 0.2, 0.18),
+    brightness_tolerant=True,
+)
 # -- 格鲁菲餐厅 ------------------------------------------------------------------
 DINER_TITLE = ("格鲁菲餐厅",)
 DINER_CARD_WORDS = ("DINER", "GLUPY")
@@ -395,9 +409,8 @@ def event_confirm(boxes) -> tuple[int, int] | None:
     return (x, y) if abs(x - cx) <= 65 and abs(y - cy) <= 36 else None
 
 
-def dialog_scene(boxes, banner_text: str = "") -> str:
-    """Which overlay the middle of the screen (and the CG page's banner,
-    bottom left) shows; "" for none of them."""
+def dialog_scene(boxes, banner_text: str = "", button_text: str = "") -> str:
+    """先判断中间的弹窗，再检查相遇解锁页底部的标题和设置按钮。"""
     text = joined(boxes)
     has_buttons = "取消" in text and ("确认" in text or "确定" in text)
     if "跳过" in text and has_buttons:
@@ -406,7 +419,11 @@ def dialog_scene(boxes, banner_text: str = "") -> str:
         return SCENE_EVENT
     if "好感度奖励" in text:
         return SCENE_REWARD
-    if "好感度动画" in normalize_ocr_text(banner_text or ""):
+    banner = normalize_ocr_text(banner_text or "")
+    button = normalize_ocr_text(button_text or "")
+    if any(word in banner for word in CG_BANNER_WORDS) or any(
+        word in button for word in CG_BUTTON_WORDS
+    ):
         return SCENE_CG
     return ""
 

@@ -67,6 +67,6 @@ def confirm_box(task, vision, reading, where: str) -> str:
     """仅点击已识别的剧情确认按钮，等待过场结束。"""
     if reading.kind != SKIP_DIALOG or reading.point is None:
         return "stuck"
-    click_1080(task, reading.point, f"{where}：确认跳过剧情")
+    click_1080(task, reading.point, f"{where}：确认跳过剧情")  # 不用确认：下方等待剧情退出
     ended, _ = wait_story(task, vision, lambda r: r is None, END_WAIT_SECONDS)
     return "left" if ended else "stuck"

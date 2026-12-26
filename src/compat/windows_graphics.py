@@ -410,6 +410,21 @@ def pull_frame(self, timeout: float = 4.0):
             time.sleep(WGC_PULL_INTERVAL)
 
 
+def start_again(capture, *, restart: bool = False) -> bool:
+    """恢复已断开的 WGC 采集。仅在持续黑屏时主动重建仍处于连接状态的采集。"""
+    start = getattr(capture, "start_or_stop", None)
+    if not callable(start) or not hasattr(capture, "frame_pool"):
+        return False
+    exit_event = getattr(capture, "exit_event", None)
+    if exit_event is not None and exit_event.is_set():
+        return False
+    if restart and capture.frame_pool is not None:
+        capture.close()
+    if capture.frame_pool is None:
+        start()
+    return capture.frame_pool is not None
+
+
 def pull_do_get_frame(self):
     """ok-script's _do_get_frame for pull mode (called under get_frame_lock)."""
 
@@ -423,14 +438,14 @@ def pull_do_get_frame(self):
         return None
     frame = pull_frame(self, WGC_FRAME_WAIT_TIMEOUT)
     if frame is None:
-        # No frame at all for a long time: start the capture again next call.
+        # 采集断开后框架不会再次取帧，必须在这里尝试恢复。
         last = max(
             float(getattr(self, "last_frame_time", 0.0) or 0.0),
             float(getattr(self, "_ok_bd2_pull_started", 0.0) or 0.0),
         )
         if self.frame_pool is not None and time.time() - last > WGC_PULL_RESTART_SECONDS:
-            logger.warning("no WGC frame for 10 sec, try to restart")
-            self.close()
+            logger.warning("WGC 连续 10 秒未收到画面，正在重新建立采集。")
+            start_again(self, restart=True)
         return None
 
     frame = self.crop_image(frame)
