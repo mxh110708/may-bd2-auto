@@ -31,7 +31,14 @@ from src.ui.shell.widgets import (
     tf,
     vbox,
 )
-from src.utils import click_jitter, game_sound, game_status_bar, tray_mode, wait_settings
+from src.utils import (
+    click_jitter,
+    clone_smooth,
+    game_sound,
+    game_status_bar,
+    tray_mode,
+    wait_settings,
+)
 from src.utils.ui_language import LANGUAGE_LABELS, language_mode, set_language_mode
 
 
@@ -187,6 +194,8 @@ class HubRow(QWidget):
 class CloneDisplayControls:
     """Shared by both settings entry points."""
 
+    SMOOTH_HINT = "分身窗口画面卡顿时可尝试开启。下次连接分身时生效，不修改系统策略。"
+
     def __init__(self, column):
         from src.utils import clone_quality
 
@@ -206,6 +215,13 @@ class CloneDisplayControls:
             setattr(self, key, row)
             column.addWidget(row)
             column.addWidget(Separator(indent=ROW_INDENT))
+        self.smooth_toggle = Toggle(clone_smooth.enabled())
+        self.smooth_toggle.toggled.connect(self._change_smooth)
+        self.smooth = HubRow(
+            "monitor", "分身窗口流畅模式", self.SMOOTH_HINT, control=self.smooth_toggle
+        )
+        column.addWidget(self.smooth)
+        column.addWidget(Separator(indent=ROW_INDENT))
         self.boost = HubRow(
             "zap", "系统级流畅度优化",
             control=Button("应用到系统", "secondary", "sparkles", size="sm", on_click=self.apply),
@@ -225,11 +241,21 @@ class CloneDisplayControls:
             return
         self.refresh()
 
+    def _change_smooth(self, on: bool) -> None:
+        try:
+            clone_smooth.set_enabled(on)
+        except OSError:
+            self.smooth_toggle.set_checked_quietly(clone_smooth.enabled())
+            self.smooth.set_sub("流畅模式设置未能同步，请检查配置目录和分身目录的写入权限。")
+            return
+        self.smooth.set_sub(self.SMOOTH_HINT)
+
     def apply(self):
         self.refresh(self.model.apply_system_optimization(self.model.load().fps))
 
     def refresh(self, applied=None):
         profile = self.model.load()
+        self.smooth_toggle.set_checked_quietly(clone_smooth.enabled())
         for key, switch in self.switches.items():
             switch.set_value(str(getattr(profile, key)))
         size = "1920×1080" if profile.resolution == "1080" else "2560×1440"

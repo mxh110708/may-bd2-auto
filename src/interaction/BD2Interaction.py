@@ -73,13 +73,35 @@ class BD2Interaction(PostMessageInteraction):
             w_param = win32api.MAKELONG(0, win32con.WHEEL_DELTA * scroll_amount)
             self.post(win32con.WM_MOUSEWHEEL, w_param, long_position)
 
-    def post_swipe(self, x1, y1, x2, y2, duration=0.4, steps=12):
-        """Hold the left button and slide, the way the click is sent: the
-        cursor follows the posted messages (the game samples it), no real
-        button press, cursor restored afterwards.  Client coordinates."""
+    def post_swipe(
+        self, x1, y1, x2, y2, duration=0.4, steps=12, *, right_clicks=0,
+        before_drop=None, stay=False,
+    ):
+        """向游戏窗口发送拖动消息。棋子到位后才允许旋转，落点不符时拖回原处。"""
         with self._input_lock:
             old = GetCursorPos()
             held = None  # where the button went down and is not up yet
+
+            def slide(start_x, start_y, end_x, end_y):
+                nonlocal held
+                for index in range(1, steps + 1):
+                    x = round(start_x + (end_x - start_x) * index / steps)
+                    y = round(start_y + (end_y - start_y) * index / steps)
+                    SetCursorPos(self.capture.get_abs_cords(x, y))
+                    self.post(win32con.WM_MOUSEMOVE, win32con.MK_LBUTTON, win32api.MAKELONG(x, y))
+                    held = (x, y)
+                    time.sleep(duration / steps)
+
+            def rotate():
+                both = win32con.MK_LBUTTON | win32con.MK_RBUTTON
+                point = win32api.MAKELONG(x2, y2)
+                self.post(win32con.WM_RBUTTONDOWN, both, point)
+                try:
+                    time.sleep(0.05)
+                finally:
+                    self.post(win32con.WM_RBUTTONUP, win32con.MK_LBUTTON, point)
+                time.sleep(0.15)
+
             try:
                 self.post(win32con.WM_MOUSEMOVE, 0, win32api.MAKELONG(x1, y1))
                 SetCursorPos(self.capture.get_abs_cords(x1, y1))
@@ -87,15 +109,17 @@ class BD2Interaction(PostMessageInteraction):
                 self.post(win32con.WM_LBUTTONDOWN, win32con.MK_LBUTTON, win32api.MAKELONG(x1, y1))
                 held = (x1, y1)
                 time.sleep(0.05)
-                for index in range(1, steps + 1):
-                    x = round(x1 + (x2 - x1) * index / steps)
-                    y = round(y1 + (y2 - y1) * index / steps)
-                    SetCursorPos(self.capture.get_abs_cords(x, y))
-                    self.post(win32con.WM_MOUSEMOVE, win32con.MK_LBUTTON, win32api.MAKELONG(x, y))
-                    held = (x, y)
-                    time.sleep(duration / steps)
+                slide(x1, y1, x2, y2)
                 time.sleep(0.05)
-                self.post(win32con.WM_LBUTTONUP, 0, win32api.MAKELONG(x2, y2))
+                drop = False
+                try:
+                    for _ in range(right_clicks):
+                        rotate()
+                    drop = before_drop is None or before_drop(rotate)
+                finally:
+                    if not drop:
+                        slide(x2, y2, x1, y1)
+                self.post(win32con.WM_LBUTTONUP, 0, win32api.MAKELONG(*held))
                 held = None
             finally:
                 if held is not None:
@@ -106,11 +130,13 @@ class BD2Interaction(PostMessageInteraction):
                     except Exception as exc:
                         # 「失败后」 keeps this cleanup line from standing as the step's reason.
                         logger.warning(f"失败后放开左键也出错，游戏里左键可能还按着：{exc!r}")
-                time.sleep(0.03)
-                try:
-                    SetCursorPos(old)
-                except Exception:
-                    pass
+                # 低帧率下，游戏可能到下一帧才读取松开时的坐标。
+                time.sleep(CLONE_AFTER_UP_SECONDS if stay else 0.03)
+                if not (stay and _in_clone()):
+                    try:
+                        SetCursorPos(old)
+                    except OSError:
+                        pass
 
     def _target_hwnd_at(self, abs_x, abs_y, fallback_hwnd):
         for hwnd_info in getattr(self.hwnd_window, "hwnds", []):

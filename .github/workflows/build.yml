@@ -69,6 +69,13 @@ jobs:
             tests.test_clone_flow `
             tests.test_story_page `
             tests.test_skill_practice `
+            tests.test_fishing_page `
+            tests.test_soul_wager_page `
+            tests.test_soul_wager_token_shop.ExchangeTest `
+            tests.test_single_task_waits_login_1227 `
+            tests.test_pvp_slow_load_1226 `
+            tests.test_mouse_up_always `
+            tests.test_clone_smooth_1224 `
             tests.test_click_jitter `
             tests.test_run_hang_guards `
             tests.test_wait_tally `

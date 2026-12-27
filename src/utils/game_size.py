@@ -28,9 +28,8 @@ A player on 2026-12-05: 「我现在用那个系统镜像，怎么会把我游�
 1920x1080 window does not fit the 1920x1080 clone screen), and again after
 the player put 画面模式 back to 窗口模式.  Alt+Enter changes the game's own
 setting, most likely kept on the normal desktop too (same Windows user).
-Now nothing presses Alt+Enter: in the clone a run lays such a window over
-the clone's screen without a title bar and gives it back when the run ends
-(``cover_clone_screen``), the same way as the 1080p case above.
+The clone now keeps the game over its monitor, including between runs,
+without changing the game's own screen mode.
 """
 
 from __future__ import annotations
@@ -51,7 +50,7 @@ FIX_SIZE = (1920, 1080)
 # The picture the tool captures follows the new window size within a frame
 # or two; give it this long before the run starts.
 FIX_SETTLE_SECONDS = 3.0
-# A window sized by hand can be a pixel or two off.
+# 一两个像素的偏差不触发警告，但任务开始时仍需对齐，避免漏识别传送阵图标。
 TOLERANCE = 2
 # One notice is enough while the batch's children and the scheduler's
 # retries each start on the same window.
@@ -60,6 +59,7 @@ NOTIFY_GAP_SECONDS = 600.0
 _last_notified = {"at": 0.0}
 # A resize that failed is not tried again for each child of the same batch.
 _last_failed_fix = {"at": 0.0}
+_last_failed_square = {"at": float("-inf"), "window": None}
 # The last resize a run made: what to put back when that run ends.
 _to_restore: dict = {}
 _restore_ids = itertools.count(1)
@@ -163,6 +163,21 @@ def matching_supported_size(width: int, height: int) -> tuple[int, int] | None:
          if abs(int(width) - w) <= TOLERANCE and abs(int(height) - h) <= TOLERANCE),
         None,
     )
+
+
+def near_size(size: tuple[int, int] | None) -> tuple[int, int] | None:
+    """仅返回偏差在容差内、需要微调的目标尺寸。"""
+    if size is None or size in SUPPORTED_SIZES:
+        return None
+    return matching_supported_size(*size)
+
+
+def fills_screen(executor) -> bool:
+    """与首页的窗口监测使用同一套全屏判定。"""
+    from src.ui.manual_resolution import covers_monitor
+
+    window = getattr(getattr(executor, "device_manager", None), "hwnd_window", None)
+    return covers_monitor(int(getattr(window, "hwnd", 0) or 0))
 
 
 def note_window_size(hwnd: int, size: tuple[int, int] | None, *, fullscreen: bool = False) -> None:
@@ -334,16 +349,9 @@ def clone_window_off_screen(executor) -> bool:
 def cover_clone_screen(executor) -> str:
     """Lay the game window over the clone's screen; "" when done."""
     size = current_size(executor)
-    if size is None or not supported(*size):
+    target = matching_supported_size(*size) if size else None
+    if target is None:
         return "未能识别游戏画面尺寸"
-    target = next(
-        (
-            (w, h)
-            for w, h in SUPPORTED_SIZES
-            if abs(size[0] - w) <= TOLERANCE and abs(size[1] - h) <= TOLERANCE
-        ),
-        FIX_SIZE,
-    )
     return resize_to_fix(executor, target, fit_screen=True, remember_restore=False)
 
 
@@ -407,12 +415,12 @@ def _refresh_capture(executor) -> None:
             pass
 
 
-def _wait_for_supported(executor, sleep, monotonic, target=None) -> bool:
+def _wait_for_supported(executor, sleep, monotonic, target=None, *, exact=False) -> bool:
     deadline = monotonic() + FIX_SETTLE_SECONDS
     while True:
         _refresh_capture(executor)
         size = current_size(executor)
-        matched = matching_supported_size(*size) if size is not None else None
+        matched = size if exact or size is None else matching_supported_size(*size)
         if matched is not None and (target is None or matched == target):
             return True
         if monotonic() >= deadline:
@@ -458,8 +466,8 @@ def fix_or_warn(
         task.info_set(NOTICE_KEY, text)
         task.log_warning(text, notify=should_notify())
         return True
-    size = unsupported_size(executor)
-    if size is None:
+    size = current_size(executor)
+    if size is None or supported(*size):
         if (off_screen or clone_window_off_screen)(executor):
             why = (cover or cover_clone_screen)(executor)
             if not why:
@@ -467,6 +475,8 @@ def fix_or_warn(
                 task.log_info(clone_cover_message())
             else:
                 task.log_info(f"桌面分身中的游戏窗口未能铺满分身画面：{why}")
+        elif (target := near_size(size)) and not in_clone():
+            _square_up(task, size, target, resize or resize_to_fix, sleep, monotonic)
         return False
     now = monotonic()
     window = getattr(getattr(executor, "device_manager", None), "hwnd_window", None)
@@ -511,6 +521,39 @@ def fix_or_warn(
     task.info_set(NOTICE_KEY, text)
     task.log_warning(text, notify=should_notify())
     return True
+
+
+def _square_up(task, size, target, resize, sleep, monotonic) -> None:
+    """仅微调普通窗口，不覆盖外层批次的还原记录，也不修改玩家保存的尺寸。"""
+    executor = task.executor
+    if _to_restore or fills_screen(executor):
+        return
+    window = getattr(getattr(executor, "device_manager", None), "hwnd_window", None)
+    # 采集可能裁掉黑边，不能把裁剪后的尺寸当作窗口尺寸。
+    client = (getattr(window, "client_width", 0), getattr(window, "client_height", 0))
+    if all(client):
+        if near_size(client) != target:
+            return
+        size = client
+    key = (getattr(window, "hwnd", None), target)
+    now = monotonic()
+    if (
+        _last_failed_square["window"] == key
+        and now - _last_failed_square["at"] < NOTIFY_GAP_SECONDS
+    ):
+        return
+    reason = resize(executor, target)
+    if not reason and not _wait_for_supported(executor, sleep, monotonic, target, exact=True):
+        after = current_size(executor)
+        reason = f"调整后的画面仍为 {after[0]}×{after[1]}" if after else "无法读取调整后的画面尺寸"
+    before, wanted = f"{size[0]}×{size[1]}", f"{target[0]}×{target[1]}"
+    if reason:
+        _last_failed_square.update(at=now, window=key)
+        task.log_info(f"游戏窗口未能从 {before} 调整到 {wanted}（{reason}），任务将继续。")
+        return
+    text = f"为便于识别小图标，已将窗口从 {before} 微调为 {wanted}。任务结束后将恢复原尺寸。"
+    task.info_set(NOTICE_KEY, text)
+    task.log_info(text)
 
 
 # Runs going on inside ``fixed_for_run``: while one does, a size the window

@@ -351,6 +351,7 @@ class Collector(SkillExecutionMixin):
         # go backwards (第5层 -> walk 第6层 -> 第1层); anywhere else start
         # from the town (第1层 -> 第6层 -> walk 第5层).  If a move fails,
         # the safe restart: hunting ground -> the town -> start over.
+        self.navigator._no_erin_card_id = None  # 仅保留本次进入此卡带后看到的菜单
         here = self.navigator.current_collection_target(card)
         keys = [target.key for target in card.targets]
         # The whole route every time, whatever this PC recorded: a map
@@ -448,7 +449,11 @@ class Collector(SkillExecutionMixin):
                     card.card_id, via_hunting_ground=True
                 )
                 if not reset.success:
-                    return self._skip_card(card, f"回主城失败（{reset.message}）", run.submaps)
+                    why = reset.message
+                    if STORY_NOT_CLEARED in why and _DEAD_EXIT_MAP.search(arrived.message):
+                        # 重试回城时才确认菜单里没有艾琳，也要保留最初受阻的出口。
+                        why = f"{why}；{arrived.message}"
+                    return self._skip_card(card, f"回主城失败（{why}）", run.submaps)
                 current = card.targets[0]
                 order = list(card.targets)
                 if card.card_id in TOWN_THEN_LAST_CARD_IDS and len(order) > 2:
@@ -1131,7 +1136,7 @@ class Collector(SkillExecutionMixin):
             card for card in missing if STORY_NOT_CLEARED in str(reasons.get(card.card_id, ""))
         ]
         if not_cleared:
-            notes.insert(0, _story_not_cleared_note(not_cleared))
+            notes.insert(0, _story_not_cleared_note(not_cleared, reasons))
             missing = [card for card in missing if card not in not_cleared]
         only_started = [
             card for card in missing if STORY_ONLY_STARTED in str(reasons.get(card.card_id, ""))
@@ -1157,7 +1162,7 @@ class Collector(SkillExecutionMixin):
             )
             notes.append(f"{names}这次跳过，没有完成" + (f"（原因：{why}）" if why else ""))
         note = "；".join(notes)
-        self.task.log_warning(f"地图采集：{note}。")
+        self.task.log_warning(f"地图采集：{player_fix.mark(note) if not_cleared else note}。")
         # The summary's 「停在」 is 当前阶段: without this it kept the step of
         # the card after the skip (Leo 4K 2026-10-17 「寻找快速切换按钮」).
         info_set = getattr(self.task, "info_set", None)
@@ -1290,12 +1295,29 @@ def _circles_not_open_note(cards, reasons: dict) -> str:
     )
 
 
-def _story_not_cleared_note(cards) -> str:
-    """「疑似这章主线剧情还没通关：第12章的≡菜单里没有艾琳…」."""
+_DEAD_EXIT_MAP = re.compile(r"区域地图上点(.+?)出口仍?没有反应")
+
+
+def _story_not_cleared_note(cards, reasons: dict) -> str:
+    """区分无法回城与出口未解锁，按卡带列出受阻的地图。"""
+    blocked, no_way_back = [], []
+    for card in cards:
+        found = _DEAD_EXIT_MAP.search(str(reasons.get(card.card_id, "")))
+        if found:
+            blocked.append(
+                f"{card.label}的≡菜单里没有艾琳，前往「{found.group(1)}」的出口无响应，"
+                "可能尚未随主线解锁"
+            )
+        else:
+            no_way_back.append(card)
+    if no_way_back:
+        blocked.insert(
+            0,
+            f"{_card_names(no_way_back)}的≡菜单里没有艾琳，远离传送阵时无法返回主城",
+        )
     return (
-        f"{STORY_NOT_CLEARED}：{_card_names(cards)}的≡菜单里没有艾琳（主线通关后才会出现），"
-        "人不在传送阵旁时工具没路回主城，请先在游戏里通关这章主线；"
-        "这些卡带这次跳过，没有完成"
+        f"{STORY_NOT_CLEARED}：{'；'.join(blocked)}。请先在游戏里通关这章主线，再重新跑图。"
+        "本次已跳过这些卡带，未计为完成"
     )
 
 

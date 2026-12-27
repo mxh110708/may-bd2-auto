@@ -39,6 +39,7 @@ from src.utils.cartridge_collection import (
 from src.utils.cartridge_quick_switch import QUICK_SWITCH_STABLE_FRAMES
 from src.utils.colour_rules import switch_knob_side, switch_yellow_ratio
 from src.utils.free_switch import ensure_free_switch_on
+from src.utils.frozen_screen import FrozenScreen
 from src.utils.home_confirmation import (
     HOME_DIMMED_P95_THRESHOLD_DEFAULT,
     HOME_GACHA_OCR_REFERENCE_ROI,
@@ -392,6 +393,9 @@ def battle_count_setting(value) -> int:
 
 
 PVP_HUB_SPECIAL_PAGE_GRACE_SECONDS = 2.0
+# 登台后出现黑色加载页时原地等待，避免把加载画面误判为离开舞台。
+PVP_STAGE_LOAD_SECONDS = 2 * LOADING_MAX_SECONDS
+PVP_AFTER_LOAD_SECONDS = 3.0
 HOME_GACHA_OCR_ROI = HOME_GACHA_OCR_REFERENCE_ROI
 
 
@@ -891,7 +895,9 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
 
         The PVP field comes after a loading screen: a load wait (Leo
         2026-10-15 「你单纯等载入怎么可以改成只等10秒」), see load_wait."""
-        wait = load_wait(monotonic(), timeout, before=scene_at_press(self))
+        wait = load_wait(
+            monotonic(), timeout, before=scene_at_press(self), on_loading_percent=self.note_progress
+        )
         handled: set[str] = set()
         # Each page is pressed twice at most: the second is the remedy for a
         # press the game dropped (Leo 2026-11-02 「说了10次以上」).
@@ -1058,6 +1064,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
             timeout=0.6,
             name="PVP 战前画面",
             roi=PVP_AUTO_BATTLE_SCREEN_ROI,
+            wait_for_stage=True,
         )
         return found
 
@@ -1158,6 +1165,9 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 return True
             stage = self._stage_in_view(expected, ignore)
             view = getattr(self, "_stage_view", None)
+            if view is not None and is_loading_dark(view):
+                self._note_walk(f"{step_index} 正在加载战前页面，暂停移动")
+                continue
             if last_step is not None and last_view is not None and view is not None:
                 offset = scene_offset(last_view, view)
                 moved = (offset[0] ** 2 + offset[1] ** 2) ** 0.5
@@ -1399,6 +1409,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 timeout=menu_timeout,
                 name="PVP 自动战斗",
                 roi=PVP_AUTO_BATTLE_SCREEN_ROI,
+                wait_for_stage=True,
             )
             self.info_set("PVP 自动战斗 OCR", text or "-")
             if found_auto:
@@ -3496,8 +3507,10 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
         normalize_multiplier: bool = False,
         extra_wait_patterns: list[tuple[str, tuple[int, int, int, int], str]] | None = None,
         stop_when=None,
+        wait_for_stage: bool = False,
     ) -> tuple[bool, str]:
         """``stop_when(frame)`` true ends the wait early, not found."""
+        loads_left = 2 if wait_for_stage else 0
         end_at = monotonic() + max(0.0, timeout)
         last_text = ""
         looked = False  # 至少看一次：时间已到也先看一眼再说没看到
@@ -3513,6 +3526,11 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 return True, text
             if stop_when is not None and frame is not None and stop_when(frame):
                 return False, last_text
+            if loads_left and is_loading_dark(frame):
+                loads_left -= 1
+                self._wait_out_stage_loading()
+                end_at = monotonic() + max(timeout, PVP_AFTER_LOAD_SECONDS)  # 自己等：加载后再读
+                continue
 
             for pattern, extra_roi, info_key in extra_wait_patterns or []:
                 extra_text = self._ocr_text(frame, name=info_key, roi=extra_roi)
@@ -3522,6 +3540,25 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
             self.sleep(interval)
 
         return False, last_text
+
+    def _wait_out_stage_loading(self) -> None:
+        """原地等待黑色加载页消失，超时后交给现有的卡屏恢复流程。"""
+        self.info_set("当前阶段", "等待镜中之战加载")
+        self.log_info("镜中之战：正在加载战前页面，暂停移动。")
+        started = monotonic()
+        wait = ProgressWait(started, cap=PVP_STAGE_LOAD_SECONDS)
+        while True:
+            # 这里单独限制加载时间，避免通用卡屏检查在 45 秒时提前中止。
+            self.note_progress()
+            frame = self.capture_frame()
+            if not is_loading_dark(frame):
+                self.log_info(f"镜中之战：战前页面加载结束，用时 {monotonic() - started:.0f} 秒。")
+                return
+            if wait.over(frame, monotonic(), loading=True):
+                raise FrozenScreen(
+                    f"镜中之战的黑色加载画面持续 {PVP_STAGE_LOAD_SECONDS:.0f} 秒，已超时"
+                )
+            self.sleep(0.5)
 
     def _wait_for_ocr_pattern_majority(
         self,

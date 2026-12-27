@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
     QGraphicsEffect,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLayout,
@@ -283,6 +284,48 @@ def hbox(widget: QWidget | None = None, margins=(0, 0, 0, 0), spacing: int = 0) 
     layout.setContentsMargins(*margins)
     layout.setSpacing(spacing)
     return layout
+
+
+class FlowGrid(QWidget):
+    """根据可用宽度和卡片最小宽度自动调整列数。"""
+
+    def __init__(self, cards, most: int):
+        super().__init__()
+        self._cards = list(cards)
+        self._most = max(1, most)
+        self._columns = 0
+        self._layout = QGridLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(12)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self._place(self._most)
+
+    def _need(self) -> int:
+        return max((card.minimumSizeHint().width() for card in self._cards), default=1)
+
+    def columns_for(self, width: int) -> int:
+        spacing = self._layout.spacing()
+        return max(1, min(self._most, (width + spacing) // (self._need() + spacing)))
+
+    def _place(self, columns: int) -> None:
+        if columns == self._columns:
+            return
+        self._columns = columns
+        for card in self._cards:
+            self._layout.removeWidget(card)
+        for column in range(self._most):
+            self._layout.setColumnStretch(column, 1 if column < columns else 0)
+        for index, card in enumerate(self._cards):
+            self._layout.addWidget(card, index // columns, index % columns)
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        hint.setWidth(min(hint.width(), self._need()))
+        return hint
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._place(self.columns_for(event.size().width()))
 
 
 # ---------------------------------------------------------------- text

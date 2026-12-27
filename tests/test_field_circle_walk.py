@@ -82,6 +82,9 @@ class FindFieldCircleTest(unittest.TestCase):
                 continue
             if "field_circle_" in path.name or "beside_circle" in path.name:
                 continue
+            if path.relative_to(FIXTURES).as_posix() == "soul_wager/card_gear_cn.jpg":
+                # 装备卡上的青色圆环。魂之盘内不会触发场景寻路。
+                continue
             if path.parent.name == "home_recent":
                 # 主页 pictures (the recent-card tests): the walk only looks
                 # on a field, never on 主页 (story card 10's art reads as one).

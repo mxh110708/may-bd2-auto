@@ -921,6 +921,9 @@ def _click_caption(target: int) -> bool:
         return False
 
 
+LOGIN_WAITS_MAX = 3
+
+
 class BaseBD2Task(BaseTask):
     DEFAULT_MOVE = False
     # Daily/weekly tasks set this: a run that returns False then brings the
@@ -938,6 +941,8 @@ class BaseBD2Task(BaseTask):
     # A run that returned False runs once more from home too; None: as
     # ``frozen_retry``.  False for a task that already redoes its own parts.
     failure_retry: bool | None = None
+    _start_after_login = False
+    _login_waits = 0
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
@@ -973,6 +978,8 @@ class BaseBD2Task(BaseTask):
             top = keep and getattr(getattr(self, "executor", None), "current_task", None) is self
             if top:
                 self.player_stepped_in = False  # left by a run stopped while paused
+                if self._waits_the_common_way():
+                    self._start_after_login = False
             with (
                 network_delay.track_run(logger),
                 problem_report.run_scope(self, keep) as scope,
@@ -1002,7 +1009,15 @@ class BaseBD2Task(BaseTask):
                 stepped_in = False
                 if constructed and getattr(type(self), "start_from_home", False):
                     try:
+                        self._recovery_saw_title = False
                         self._go_home_before_run()
+                        if top and self._recovery_saw_title and self._waits_the_common_way():
+                            scope.ended = problem_report.SETUP
+                            if self.wait_for_login():
+                                return True
+                            self._why = getattr(self, "_recovery_why", "") or "游戏尚未登录"
+                            self.info_set("状态", f"启动失败：{self._why}。")
+                            return False
                     except PlayerSteppedIn:
                         stepped_in = True  # on its way home: look again first
                 # Daily and weekly tasks are watched for a frozen screen.
@@ -1039,6 +1054,8 @@ class BaseBD2Task(BaseTask):
                     problem_report.note_problem(self, "fail", reason)
                     if wanted and constructed:
                         self._leave_home_after_failed_run()
+                elif self._start_after_login and self._waits_the_common_way():
+                    scope.ended = problem_report.SETUP  # 回到主页也可能遇到标题画面
                 scope.result = result
                 return result
 
@@ -1084,6 +1101,59 @@ class BaseBD2Task(BaseTask):
             pass  # the task's own home check still decides
         # The screen the player started on is not a step of this run.
         problem_report.forget_give_up()
+
+    @classmethod
+    def _waits_the_common_way(cls) -> bool:
+        """自动钓鱼和魂之盘自行保管进度，继续使用各自的登录恢复流程。"""
+        return cls.release_after_login.__func__ is BaseBD2Task.release_after_login.__func__
+
+    def wait_for_login(self) -> bool:
+        """执行器一次只能运行一个任务。先让自动登录接管，回到主页后再入队。"""
+        if not getattr(self, "_recovery_saw_title", False) or not self._waits_the_common_way():
+            return False
+        executor = getattr(self, "executor", None)
+        if getattr(executor, "current_task", None) is not self:
+            return False  # 批次中的子任务由批次统一处理
+        if getattr(self, "_enabled", True) is False:
+            return False  # 识别标题画面期间用户已停止任务
+        from src.tasks.run_history import NOT_STARTED_KEY
+        from src.tasks.trigger.AutoLoginTask import AutoLoginTask
+
+        login = executor.get_task_by_class(AutoLoginTask)
+        if not getattr(login, "_enabled", False) or getattr(login, "_finished", False):
+            return False
+        if self._login_waits >= LOGIN_WAITS_MAX:
+            self._recovery_why = f"已重新登录 {self._login_waits} 次，游戏仍停留在登录界面"
+            self.log_warning(f"{self.name}：{self._recovery_why}，本次任务已停止。")
+            return False
+        self._login_waits += 1
+        self._start_after_login = True
+        message = "正在等待自动登录，进入主页后将自动开始。"
+        self.info_set(NOT_STARTED_KEY, "等待自动登录")
+        self.info_set("当前阶段", "等待自动登录")
+        self.info_set("状态", message)
+        self.log_info(f"{self.name}：{message}")
+        return True
+
+    @classmethod
+    def release_after_login(cls, executor, task=None) -> bool:
+        task = task if task is not None else executor.get_task_by_class(cls)
+        if not getattr(task, "_start_after_login", False):
+            return False
+        task._start_after_login = False
+        task._enabled = True
+        if not executor.enqueue_onetime_task(task):
+            task._enabled = False
+            task.info_set("状态", "自动登录完成，但任务未能加入队列。请重新开始。")
+            return False
+        task.info_clear()
+        task.log_info(f"{task.name}：自动登录已完成，开始执行。")
+        return True
+
+    def cancel_resume(self) -> None:
+        """手动重新开始或在登录期间停止时，清除上次的等待状态。"""
+        self._start_after_login = False
+        self._login_waits = 0
 
     def _leave_home_after_failed_run(self) -> None:
         from src.tasks.recovery import recover_to_home
@@ -2285,7 +2355,14 @@ class BaseBD2Task(BaseTask):
         return True
 
     def _post_drag(
-        self, start: tuple[int, int], end: tuple[int, int], duration: float
+        self,
+        start: tuple[int, int],
+        end: tuple[int, int],
+        duration: float,
+        *,
+        right_clicks: int = 0,
+        before_drop=None,
+        stay: bool = False,
     ) -> bool:
         """The drag posted to the game window (``BD2Interaction.post_swipe``),
         no real button: it can only reach the game, wherever the game sits.
@@ -2312,6 +2389,9 @@ class BaseBD2Task(BaseTask):
                 int(end[0]),
                 int(end[1]),
                 duration=max(0.2, float(duration)),
+                **({"right_clicks": right_clicks} if right_clicks else {}),
+                **({"before_drop": before_drop} if before_drop is not None else {}),
+                **({"stay": True} if stay else {}),
             )
         except Exception as exc:
             reraise_if_stopping()

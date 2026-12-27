@@ -119,6 +119,7 @@ TOP_RIGHT_HOME_PRESSES_MAX = 2
 # src/utils/title_screen.py, also with TOUCH TO START hidden (YES-BD2 #75).
 # The game's 使用条款 dialog (src/utils/terms_dialog.py): nothing is pressed
 # there, Esc least of all (it closes the game at once).
+TITLE_WHY = "游戏停留在标题画面，尚未登录"
 TERMS_WHY = (
     "游戏停留在《棕色尘埃2》使用条款确认界面，需要您本人手动同意；"
     "工具不会代为点击，也不会按 Esc（该界面按 Esc 会直接关闭游戏）"
@@ -415,7 +416,16 @@ def fishing_screen(vision, frame) -> str:
     title = "".join(
         str(box.name) for box in _words(vision, frame, "恢复主页码头标题", fishing_scene.TITLE_ROI)
     )
+    if any(word in title for word in fishing_scene.MAP_TITLE):
+        return ""
     if any(word in title for word in fishing_scene.DOCK_TITLE):
+        return "dock"
+    # 雪景下白色标题容易漏识别，改为同时确认两个码头按钮。
+    buttons = "".join(
+        str(box.name)
+        for box in _words(vision, frame, "恢复主页码头按钮", fishing_scene.DOCK_BUTTONS_ROI)
+    )
+    if all(word in buttons for word in fishing_scene.DOCK_BUTTONS):
         return "dock"
     return ""
 
@@ -828,6 +838,7 @@ def _recover_to_home(task, attempts: int) -> bool:
             # Clicking here does nothing useful; auto-login takes over.
             task._recovery_saw_title = True
             rearmed = _rearm_auto_login(task)
+            task._recovery_why = TITLE_WHY
             task.log_warning(
                 "恢复主页：游戏回到了标题画面"
                 + ("，交给自动登录。" if rearmed else "，请手动登录。"),
@@ -1107,6 +1118,9 @@ class ReturnHomeTask(BaseBD2Task):
         if recover_to_home(self):
             self.info_set("状态", "已回到主页。")
             return True
+        if self.wait_for_login():
+            return True
+        self._why = str(getattr(self, "_recovery_why", "") or "")
         self.info_set("状态", "回到主页失败。")
         return False
 

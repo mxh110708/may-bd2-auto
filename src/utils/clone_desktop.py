@@ -747,10 +747,11 @@ def open_viewer(launch_tool: bool = True) -> bool:
         args += ["-move", starter_launch_uri()]
     except Exception:
         pass
-    from src.utils import clone_quality
+    from src.utils import clone_quality, clone_smooth
 
     try:
         clone_quality.sync_viewer()
+        clone_smooth.sync_viewer()
     except OSError:
         restore_paused_startup()
         open_failure["why"] = "无法写入分身显示设置，请检查目录权限"

@@ -238,6 +238,8 @@ class FakeGame:
         first_extra=0.03,
         refused_fish=(),
         notice_hud_gone=False,
+        notice_then=None,
+        card_taps=1,
         spot_unread=0,
         edge=None,
         edge_blocked=(),
@@ -304,6 +306,8 @@ class FakeGame:
         # ... and after its 確認 the boat stayed without its HUD: H, Space
         # and taps do nothing, Esc opens 返回碼頭 (2K 12-14 13:37-13:51).
         self.notice_hud_gone = notice_hud_gone
+        self.notice_then = notice_then
+        self.card_taps = card_taps
         # Minutes of the sail left when the run starts (None: the fixtures' text).
         self.sail_minutes = sail_minutes
         self.sail_from = clock()
@@ -896,11 +900,19 @@ class FakeGame:
         p = (x, y)
         s = self.state
         if s == "result":
-            self.go("fade", 0.6)
+            self.card_taps -= 1
+            if self.card_taps <= 0:
+                self.go("fade", 0.6)
         elif s == "notice" and near(p, 960, 593, 40):
             self.notices_closed += 1
             if self.notice_hud_gone:
                 self.state = "nohud"
+            elif self.notice_then == "card":
+                self.landed += 1
+                self.go("landing", 1.7)
+            elif self.notice_then == "bar":
+                self.hp, self.state = 1, "bar"
+                self.bar_start = self.clock()
             else:
                 self.go("fade", 0.6)
         elif s == "settle" and 500 <= x <= 540 and 835 <= y <= 875:
@@ -1327,6 +1339,28 @@ class FishingRunTest(unittest.TestCase):
                 self.assertEqual((3, 2, 1), (task.rounds, task.caught, task.escaped))
                 self.assertEqual(0, task.recoveries)
                 self.assertLess(game.clock() - 100.0, 60.0)
+
+    def test_result_or_bar_after_a_notice_is_not_counted_as_an_escape(self):
+        for outcome in ("card", "bar"):
+            for traditional in (False, True):
+                with self.subTest(outcome=outcome, traditional=traditional):
+                    ok, task, game = self.run_task(
+                        count=3, refused_fish=(1,), home=False,
+                        notice_then=outcome, traditional=traditional,
+                    )
+                    self.assertTrue(ok, task.info.get("状态"))
+                    self.assertEqual(1, game.notices_closed)
+                    self.assertEqual((3, 3, 0), (task.rounds, task.caught, task.escaped))
+                    self.assertEqual(0, task.recoveries)
+
+    def test_a_card_slow_to_close_leaves_time_for_the_hud(self):
+        clock = Clock()
+        game = FakeGame(
+            clock, start="result", card_taps=task_file.RESULT_CLOSE_TRIES + 6, traditional=False
+        )
+        task = fake_task(game, clock)
+        with mock.patch.object(task_file, "monotonic", clock):
+            self.assertEqual("idle", task.settle_idle())
 
     def test_a_boat_left_without_its_buttons_after_a_notice_sails_out_again(self):
         # 2K 12-14 13:37-13:51: after the 150402 notice the boat showed only

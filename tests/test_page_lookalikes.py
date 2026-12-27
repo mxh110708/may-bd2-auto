@@ -24,9 +24,11 @@ try:
 except ImportError:  # pragma: no cover - CI without OCR
     ONNXPaddleOcr = None
 
+from src.tasks import recovery
 from src.tasks.map_trade.models import ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.vision import Vision
+from src.tasks.soul_wager import screen as soul_wager
 from src.utils import field_battle, known_popups, pvp_repeat, terms_dialog, title_screen
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -44,6 +46,7 @@ TRADE_STATES = {
     # was taken for the field (3 player frames, screen library 2026-11-05).
     # The minimap's ≡ menu, open over the field.
     "field_nav_menu": ScreenState.SANDBOX,
+    "soul_wager_lobby": ScreenState.SANDBOX,
     "merchant_menu": ScreenState.MERCHANT_DIALOG,
     # The discount shop's 购买 page (a player's 1080p frame, 2026-11-02):
     # 跑商 presses its back once more, then Esc, only while it reads SHOP.
@@ -61,8 +64,38 @@ TRADE_STATES = {
     "loading": ScreenState.LOADING,
 }
 
+def _words_in(nav, frame, roi):
+    x, y, w, h = roi
+    return [
+        box for box in nav.task.ocr(frame=frame)
+        if x <= box.x + box.width / 2 <= x + w and y <= box.y + box.height / 2 <= y + h
+    ]
+
+
 # name -> (check, the pages it says yes on)
 CHECKS = {
+    "魂之盘大厅": (
+        lambda nav, frame: soul_wager.is_lobby(_words_in(nav, frame, soul_wager.LIST_ROI)),
+        {"soul_wager_lobby"},
+    ),
+    "魂之盘商店": (
+        lambda nav, frame: soul_wager.shop_stage(
+            _words_in(nav, frame, soul_wager.SHOP_TITLE_ROI),
+            _words_in(nav, frame, soul_wager.SHOP_BUTTONS_ROI),
+        ),
+        {"soul_wager_shop"},
+    ),
+    "魂之盘结算": (
+        lambda nav, frame: soul_wager.read_result(
+            _words_in(nav, frame, soul_wager.RESULT_ROI),
+            _words_in(nav, frame, soul_wager.RESULT_BUTTONS_ROI),
+        ),
+        {"soul_wager_result"},
+    ),
+    "钓鱼码头": (
+        lambda nav, frame: recovery.fishing_screen(nav.vision, frame) == "dock",
+        {"fishing_dock"},
+    ),
     "主页": (lambda nav, frame: nav._home_confirmation_signals(frame)[0], {"home"}),
     "商人菜单": (lambda nav, frame: nav._merchant_menu_in_frame(frame), {"merchant_menu"}),
     # Going home from the shop presses its back after only this look (and
@@ -99,7 +132,7 @@ CHECKS = {
     # F, M and P are sent only on it: on 主页 F opens the recent cartridge.
     "场景按键": (
         lambda nav, frame: nav._field_keycaps_shown(frame),
-        {"field", "field_nav_menu"},
+        {"field", "field_nav_menu", "soul_wager_lobby"},
     ),
     # 跑商 presses the 价目表's ✕ again, then Esc, only while its title reads,
     # and the sale dialog's ✕ only while 拥有/可购买 read (no picture of the

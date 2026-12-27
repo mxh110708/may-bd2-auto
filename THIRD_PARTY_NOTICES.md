@@ -26,7 +26,7 @@ and its notices.
 
 | What | How it is used | Source |
 |---|---|---|
-| BD2DB (souseha) | Game names (`tools/i18n/`), item icons, exclusive gear & counseling data | https://browndust2-db.souseha.com/ |
+| BD2DB (souseha) | Game names (`tools/i18n/`), item icons, exclusive gear & counseling data, 魂之盘 pieces (`src/tasks/soul_wager/data/items.json` via YES-BD2) | https://browndust2-db.souseha.com/ |
 | 「跑商售卖物品」 sheet by 時樂淵 | Trade selling schedule reference | https://space.bilibili.com/14949646 |
 
 ## Direct Runtime Dependencies

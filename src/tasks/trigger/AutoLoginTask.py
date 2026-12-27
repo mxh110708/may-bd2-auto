@@ -93,15 +93,14 @@ GAME_GONE_EXTRA_SECONDS = 60
 # picture after that cancels the run with the reason.
 NO_PICTURE_REOPENS_MAX = 1
 NO_PICTURE_REOPEN_NOTE = (
-    "游戏画不出画面（{proof}，已 {s} 秒），一键日常/周常在等登录，关掉游戏重开一次。"
+    "{task}正在等待登录，游戏已连续 {s} 秒没有显示画面（{proof}），将关掉游戏重开一次。"
 )
 NO_PICTURE_GIVE_UP_NOTE = (
-    "一键日常/周常已取消：游戏重开后还是画不出画面（{proof}）。"
-    "请关掉游戏自己重开，看得到画面后再按开始。"
+    "{task}已取消：重启游戏后仍未显示画面（{proof}）。请手动重启游戏，确认画面正常后再开始。"
 )
 GAME_GONE_NOTE = (
-    "一键日常/周常已取消：在等游戏登录时，游戏关掉了，{m} 分钟都没再打开。"
-    "下次打开游戏不会自己开始跑，要跑请再按开始。"
+    "{task}已取消：等待登录时游戏关掉了，超过 {m} 分钟仍未重新启动。"
+    "下次打开游戏后，请手动开始任务。"
 )
 # YES-BD2 #75 (2026-11-09): the title up without its TOUCH TO START words
 # (a player: after a slow load the title goes into a standby that hides them
@@ -128,10 +127,7 @@ DOWNLOAD_PROGRESS_PATTERN = re.compile(r"(?<!\d)(?:100(?:[.,]0+)?|\d{1,2}(?:[.,]
 
 
 def login_gated_classes() -> tuple:
-    """The runs that wait for this login and that it starts again when it is
-    done: 一键日常/周常, and 自动钓鱼 that met the title screen (4K 12-19:
-    fishing ended there, the login went on alone and the player had to press
-    开始 again)."""
+    """有独立登录恢复流程的任务。"""
     classes = []
     try:
         from src.tasks.DailyBatchTask import DailyBatchTask, WeeklyBatchTask
@@ -145,7 +141,24 @@ def login_gated_classes() -> tuple:
         classes.append(FishingTask)
     except ImportError:  # pragma: no cover
         pass
+    try:
+        from src.tasks.SoulWagerTask import SoulWagerTask
+
+        classes.append(SoulWagerTask)
+    except ImportError:  # pragma: no cover
+        pass
     return tuple(classes)
+
+
+def single_runs_waiting(executor) -> list[BaseBD2Task]:
+    """按总览队列顺序取出在标题画面暂停的普通单项任务。"""
+    return [
+        task
+        for task in list(getattr(executor, "onetime_tasks", None) or ())
+        if isinstance(task, BaseBD2Task)
+        and task._start_after_login is True
+        and task._waits_the_common_way()
+    ]
 
 
 class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
@@ -286,13 +299,16 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
     def disable(self):
         super().disable()
         self.config["_enabled"] = False
+        self._cancel_waiting_singles("已关闭自动登录，本次任务未执行。")
         # 用户停用自动登录后不再有人放行挂起的批次，立即放行让其自行确认主页。
         self._release_login_gated_batch()
 
     def _release_login_gated_batch(self) -> None:
-        """放行因等待自动登录而挂起的一键完成日常/周常。"""
+        """登录完成后恢复批次和单项任务，保留各任务自己的进度。"""
         for batch_class in login_gated_classes():
             batch_class.release_after_login(self.executor)
+        for task in single_runs_waiting(self.executor):
+            type(task).release_after_login(self.executor, task)
 
     def should_trigger(self):
         # The base class first: it notes when the task last had its turn, and
@@ -412,6 +428,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         if now - since < limit:
             return
         self._game_gone_since = None
+        label = self._waiting_run_name()
         if self._cancel_login_gated_batches():
             scheduled_start.mark_run_pending(False)
             if not bool(self.config.get("_enabled", False)):
@@ -419,7 +436,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
                 # not log in when the player opens the game later either.
                 self._enabled = False
             self.log_warning(
-                f"自动登录：{GAME_GONE_NOTE.format(m=max(1, round(limit / 60)))}",
+                f"自动登录：{GAME_GONE_NOTE.format(task=label, m=max(1, round(limit / 60)))}",
                 notify=True,
             )
 
@@ -496,8 +513,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         (game_no_picture.py): open it again once, then give the run up.
         True when this look was handled so.
 
-        Only with 一键日常/周常 waiting: the tool owns the game then.  A
-        player who just has 自动登录 on keeps their game untouched.
+        Only for tasks waiting locally. A player who just has 自动登录
+        on keeps their game untouched.
         """
         watch = getattr(self, "_no_picture", None)
         if watch is None:
@@ -514,6 +531,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
     def _reopen_game_without_picture(self, watch) -> bool:
         """Proven: close the game and open it again, or give the run up."""
         proof, held = watch.proof, watch.held_for()
+        label = self._waiting_run_name()
         watch.reset()
         self.info_set("画面", f"游戏画不出画面：{proof}")
         if int(getattr(self, "_no_picture_reopens", 0) or 0) >= NO_PICTURE_REOPENS_MAX:
@@ -523,12 +541,12 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._set_stage("游戏画不出画面")
             self._set_action("重开后还是画不出画面，已取消这次执行。")
             self.log_warning(
-                f"自动登录：{NO_PICTURE_GIVE_UP_NOTE.format(proof=proof)}", notify=True
+                f"自动登录：{NO_PICTURE_GIVE_UP_NOTE.format(task=label, proof=proof)}", notify=True
             )
             return True
         self._no_picture_reopens = int(getattr(self, "_no_picture_reopens", 0) or 0) + 1
         self.log_warning(
-            f"自动登录：{NO_PICTURE_REOPEN_NOTE.format(proof=proof, s=round(held))}",
+            f"自动登录：{NO_PICTURE_REOPEN_NOTE.format(task=label, proof=proof, s=round(held))}",
             notify=True,
         )
         if not game_process.close_game():
@@ -538,8 +556,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._set_stage("游戏画不出画面")
             self._set_action("游戏关不掉，已取消这次执行。")
             self.log_warning(
-                "自动登录：一键日常/周常已取消：游戏画不出画面，按 Alt+F4 也关不掉。"
-                "请自己关掉游戏重开，看得到画面后再按开始。",
+                f"自动登录：{label}已取消。游戏未显示画面，按 Alt+F4 也关不掉。"
+                "请手动重启游戏，确认画面正常后再开始。",
                 notify=True,
             )
             return True
@@ -762,7 +780,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
                     or getattr(batch, "login_wait_label", "")
                     or "一键完成日常"
                 )
-        return "一键完成日常"
+        singles = single_runs_waiting(self.executor)
+        return str(singles[0].name) if singles else "一键完成日常"
 
     def _terms_dialog_blocks(self, boxes: list) -> bool:
         """The terms dialog is up: press nothing, and say why on 2 frames."""
@@ -803,6 +822,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             batch = self.executor.get_task_by_class(batch_class)
             if batch is not None and getattr(batch, "_start_after_login", False):
                 batch.info_set("状态", status)
+        for task in single_runs_waiting(self.executor):
+            task.info_set("状态", status)
 
     def _quiet_prelogin_recovery(self) -> bool:
         """No login screen for long while a batch waits: maybe already in game."""
@@ -872,21 +893,20 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             batch = self.executor.get_task_by_class(batch_class)
             if batch is not None and getattr(batch, "_start_after_login", False):
                 return True
-        return False
+        return bool(single_runs_waiting(self.executor))
 
     def _run_waits_for_login(self) -> bool:
-        """A run waits for this login: 一键日常/周常, or a single task sent to
-        the 桌面分身 (clone_flow waits for the login before starting it).
-
-        Only for looking on and going home (the rest, the quiet check, a
-        covered 主页).  Cancelling and closing the game stay with the batches
-        (_gated_batch_waiting): the 桌面分身 ends its own wait.
-        """
+        """分身托管的任务也需要持续识别登录页，但取消和超时由分身处理。"""
         return self._gated_batch_waiting() or bool(login_waiters.waiting_task())
 
     def _waiting_run_name(self) -> str:
-        """The single 桌面分身 task waiting, else the batches as before."""
-        return login_waiters.waiting_task() or "一键日常/周常"
+        if job := login_waiters.waiting_task():
+            return job
+        executor = getattr(self, "_executor", None)
+        for task in list(getattr(executor, "onetime_tasks", None) or ()):
+            if getattr(task, "_start_after_login", False) is True and getattr(task, "name", ""):
+                return str(task.name)
+        return "一键日常/周常"
 
     def _clear_covered_home_for_waiting_run(self, button, spec, ratio, gacha_text) -> bool:
         """主页 is up but dimmed under a popup (the day's 登入活动 / 成长支援
@@ -1319,18 +1339,28 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         give_up = (
             wait_settings.saved(wait_settings.LOGIN_GIVE_UP) or LOGIN_TIMEOUTS_BEFORE_GIVING_UP
         )
+        label = self._waiting_run_name()
         if timeouts >= give_up and self._cancel_login_gated_batches():
             self.log_warning(
-                f"一键日常/周常失败：登录后连续 {timeouts} 次没有等到主页，已取消这次执行。"
-                "请看一下游戏画面，进到主页后再按开始。",
+                f"{label}启动失败：登录后连续 {timeouts} 次没有等到主页，本次任务已取消。"
+                "请检查游戏画面，进入主页后再开始。",
                 notify=True,
             )
         self._reset_login_state()
         self._login_retry_not_before = now + retry_delay
 
+    def _cancel_waiting_singles(self, message: str) -> bool:
+        singles = single_runs_waiting(self.executor)
+        for task in singles:
+            task.cancel_resume()
+            task.disable()
+            task.info_set("状态", message)
+            self.log_info(f"自动登录：{task.name}，{message}")
+        return bool(singles)
+
     def _cancel_login_gated_batches(self) -> bool:
-        """Cancel the 一键日常/周常 still waiting for this login; True when one was."""
-        cancelled = False
+        """清除等待状态，避免下次登录意外启动已取消的任务。"""
+        cancelled = self._cancel_waiting_singles("自动登录未完成，本次任务未执行。")
         for batch_class in login_gated_classes():
             batch = self.executor.get_task_by_class(batch_class)
             if batch is None or not getattr(batch, "_start_after_login", False):

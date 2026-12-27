@@ -371,7 +371,7 @@ function Uninstall {
         Set-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -Value ([int]$before) -Type DWord
         Say "RemoteDesktop_SuppressWhenMinimized 已恢复为 $before"
     }
-    foreach ($name in 'CloneDesktop.exe', 'quality.txt', 'display.txt', 'display-status.txt', 'setup-state.json') {
+    foreach ($name in 'CloneDesktop.exe', 'quality.txt', 'display.txt', 'display-status.txt', 'smooth-view.txt', 'setup-state.json') {
         $path = Join-Path $DataDir $name
         if (Test-Path -LiteralPath $path) {
             Remove-Item -LiteralPath $path -Force

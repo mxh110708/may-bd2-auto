@@ -53,3 +53,8 @@ player's 回报 frame (saved 1920x1080) after 战斗开始 was pressed twice and
 nothing started, during season settlement.  The top-left season line reads
 「第168赛季 ›」 with no 「还剩…」 time (a running season reads 「第168赛季 ›
 还剩1天」).  Not in pages.json: the pre-battle dialog is not a page class.
+
+## stage_loading_issue189_1080.jpg
+
+YES-BD2 #189，1920×1080 简体客户端。镜中之战登上舞台后，战前页面加载了
+24 至 70 秒。此前键盘走位将加载画面误判为舞台离开视野，导致角色后退。

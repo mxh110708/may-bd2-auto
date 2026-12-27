@@ -5,12 +5,24 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGraphicsOpacityEffect, QGridLayout, QSizePolicy, QWidget
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy
 
 from src.ui.shell import actions, clone_flow, data
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.story_page import Chip, SmallCard
-from src.ui.shell.widgets import Button, Card, Select, Stepper, Text, Toggle, hbox, t, tf, vbox
+from src.ui.shell.widgets import (
+    Button,
+    Card,
+    FlowGrid,
+    Select,
+    Stepper,
+    Text,
+    Toggle,
+    hbox,
+    t,
+    tf,
+    vbox,
+)
 
 TASK = "FishingTask"
 
@@ -19,51 +31,6 @@ def _keys():
     from src.tasks import FishingTask as task_file
 
     return task_file
-
-
-class _FlowGrid(QWidget):
-    """Cards in as many columns (up to ``most``) as the width holds: three
-    columns pushed the page wider than the window in English / Japanese and
-    in a narrow window (12-19 language check), two made the Chinese page
-    longer than it needs to be."""
-
-    def __init__(self, cards, most: int):
-        super().__init__()
-        self._cards = list(cards)
-        self._most = max(1, most)
-        self._columns = 0
-        self._layout = QGridLayout(self)
-        self._layout.setContentsMargins(0, 0, 0, 0)
-        self._layout.setSpacing(12)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        self._place(self._most)
-
-    def _need(self) -> int:
-        return max((card.minimumSizeHint().width() for card in self._cards), default=1)
-
-    def columns_for(self, width: int) -> int:
-        spacing = self._layout.spacing()
-        return max(1, min(self._most, (width + spacing) // (self._need() + spacing)))
-
-    def _place(self, columns: int) -> None:
-        if columns == self._columns:
-            return
-        self._columns = columns
-        for card in self._cards:
-            self._layout.removeWidget(card)
-        for column in range(self._most):
-            self._layout.setColumnStretch(column, 1 if column < columns else 0)
-        for index, card in enumerate(self._cards):
-            self._layout.addWidget(card, index // columns, index % columns)
-
-    def minimumSizeHint(self):
-        hint = super().minimumSizeHint()
-        hint.setWidth(min(hint.width(), self._need()))
-        return hint
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._place(self.columns_for(event.size().width()))
 
 
 class FishingPage(Page):
@@ -183,7 +150,7 @@ class FishingPage(Page):
         self.lacking.hide()
         column.addWidget(self.lacking)
         column.addWidget(
-            _FlowGrid(
+            FlowGrid(
                 [
                     SmallCard("fish", "拉竿次数", self.count, "次"),
                     SmallCard("clock", "钓鱼时长", self.hours, "小时"),
@@ -203,7 +170,7 @@ class FishingPage(Page):
                 3,
             )
         )
-        column.addWidget(_FlowGrid(self.rod_cards, 4))
+        column.addWidget(FlowGrid(self.rod_cards, 4))
 
         self.start_button = Button("开始钓鱼", "primary", "play", "lg", on_click=self.start)
         self.start_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)

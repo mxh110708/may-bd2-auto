@@ -14,6 +14,8 @@ config may still hold the old 20-35 s values.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 STUCK_SECONDS = 10.0
 
 # Leo 2026-10-15 「我说的10秒是卡死 或者辨识不到」「一定会超过10秒甚至15秒」:
@@ -22,6 +24,11 @@ STUCK_SECONDS = 10.0
 # Leo 2026-10-20 「改成45秒」 (was 30 s: a 1080p player's 「MIRROR WARS」
 # loading screen was still at 94% when the wait gave up).
 LOADING_MAX_SECONDS = 45.0
+
+# 镜中之战进场时的加载圈可能持续超过 90 秒。仅在调用方订阅进度且百分比
+# 确实上升时续等，其他等待仍沿用原上限。
+LOADING_MORE_ROUNDS = 2
+LOADING_PERCENT_LOOK_SECONDS = 15.0
 
 # Leo 2026-10-19 「可以20秒」 (after the 2K clone's bright 「FANTASIA SQUARE」
 # splash was cut at 10 s): the 10 s is for 判断不出来 / 按了没反应 / 不知道要做
@@ -293,6 +300,14 @@ def close_popup() -> bool:
         return False
 
 
+def _loading_percent(frame) -> int | None:
+    sign = read_loading_sign(frame)
+    digits = sign[:-1] if sign.endswith("%") else ""
+    if digits.isdecimal() and len(digits) <= 3 and int(digits) <= 100:
+        return int(digits)
+    return None
+
+
 class ProgressWait:
     """A wait that ends after STUCK_SECONDS without progress, or after
     LOADING_MAX_SECONDS in all.  A loading screen or a moving picture is
@@ -304,7 +319,10 @@ class ProgressWait:
     ``stuck``.
 
     With ``popups``, a popup covering the page (``close_popup``) is closed
-    every POPUP_LOOK_SECONDS the page has not come, and the wait goes on."""
+    every POPUP_LOOK_SECONDS the page has not come, and the wait goes on.
+
+    With ``on_loading_percent``, a growing loading percentage can extend the
+    cap. The callback tells the frozen-screen watch we recognise the ring."""
 
     def __init__(
         self,
@@ -313,17 +331,35 @@ class ProgressWait:
         cap: float = LOADING_MAX_SECONDS,
         before=None,
         popups: bool = False,
+        on_loading_percent: Callable[[], None] | None = None,
     ):
         self.still = StillTimer()
         self.stuck = stuck
         self.cap_at = now + cap
         self.before = before
+        self.on_loading_percent = on_loading_percent
+        self.rounds_left = LOADING_MORE_ROUNDS
+        self.percent: int | None = None
+        self.percent_look_at = now + LOADING_PERCENT_LOOK_SECONDS
         self.popup_look_at = now + POPUP_LOOK_SECONDS if popups else None
         self.popup_closes = 0
 
     def over(self, frame, now: float, loading: bool = False) -> bool:
         if now >= self.cap_at:
-            return True
+            if not self._percent_moved(frame, loading):
+                return True
+            self.rounds_left -= 1
+            self.cap_at = now + LOADING_MAX_SECONDS
+            self.percent_look_at = now + LOADING_PERCENT_LOOK_SECONDS
+            self.still.reset()
+            return False
+        if self.on_loading_percent and now >= self.percent_look_at and not loading:
+            self.percent_look_at = now + LOADING_PERCENT_LOOK_SECONDS
+            value = _loading_percent(frame)
+            if value is not None:
+                if self.percent is None:
+                    self.percent = value
+                self.on_loading_percent()
         if loading:
             self.still.reset()
             return False
@@ -342,6 +378,14 @@ class ProgressWait:
             return False
         return True
 
+    def _percent_moved(self, frame, loading: bool) -> bool:
+        if not self.on_loading_percent or self.rounds_left <= 0 or self.percent is None:
+            return False
+        previous = self.percent
+        self.percent = None if loading else _loading_percent(frame)
+        # 加载圈切换到黑色加载页也属于进展，单独的黑屏不续等。
+        return loading or (self.percent is not None and self.percent > previous)
+
     def _closed_popup(self, now: float) -> bool:
         if self.popup_look_at is None or now < self.popup_look_at:
             return False
@@ -354,7 +398,14 @@ class ProgressWait:
         return closed
 
 
-def load_wait(now: float, seconds, before=None, popups: bool = True) -> ProgressWait:
+def load_wait(
+    now: float,
+    seconds,
+    before=None,
+    popups: bool = True,
+    *,
+    on_loading_percent: Callable[[], None] | None = None,
+) -> ProgressWait:
     """A wait for a page that comes after a loading screen (Leo 2026-10-15
     「你单纯等载入怎么可以改成只等10秒」): ``seconds`` (a saved setting) or
     LOADING_MAX_SECONDS in all, whichever is longer; it gives up sooner only
@@ -369,4 +420,5 @@ def load_wait(now: float, seconds, before=None, popups: bool = True) -> Progress
         cap=max(seconds, LOADING_MAX_SECONDS),
         before=before,
         popups=popups,
+        on_loading_percent=on_loading_percent,
     )

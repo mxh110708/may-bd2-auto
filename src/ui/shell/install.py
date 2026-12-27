@@ -92,6 +92,7 @@ class Shell(QObject):
         from src.ui.shell.settings import SettingsPage
         from src.ui.shell.sidebar import Sidebar
         from src.ui.shell.skill_practice_page import SkillPracticePage
+        from src.ui.shell.soul_wager_page import SoulWagerPage
         from src.ui.shell.story_page import StoryPage
         from src.ui.shell.talos_page import TalosPage
         from src.ui.shell.task_page import TaskPage
@@ -114,6 +115,7 @@ class Shell(QObject):
         self.pages.later("talos", TalosPage)
         self.pages.later("gacha", GachaPage)
         self.pages.later("fishing", FishingPage)
+        self.pages.later("soul_wager", SoulWagerPage)
         self.pages.later("skill_practice", lambda: SkillPracticePage(navigate=self.navigate))
         self.pages.later("settings", lambda: SettingsPage(window))
         self.sidebar = Sidebar(window)

@@ -3814,6 +3814,9 @@ class SandboxNavigationMixin:
             self.task.log_warning(f"跑图：导航菜单里没有{wanted}（读到：{seen or '-'}）。")
             return None
         entry, point, shape = choice
+        if entry == TOWN_NPC_NAV_ENTRY:
+            # 重新识别到艾琳后，不再沿用之前的主线未通关推测。
+            self._no_erin_card_id = None
         # A lost press left the menu open, and the field check below then
         # passed on the unchanged field as if the trip had been made.
         if not press_and_confirm(
@@ -4164,14 +4167,18 @@ class SandboxNavigationMixin:
                 header = self._retry_walk_from_town(card, current, target)
                 if header is None:
                     return NavigationResult(
-                        False, ScreenState.SANDBOX, f"区域地图上点{target.title}出口没有反应"
+                        False,
+                        ScreenState.SANDBOX,
+                        self._dead_exit_message(card, f"区域地图上点{target.title}出口没有反应"),
                     )
                 if not self._click_walk_exit(edge, target, here):  # 不用确认：这就是重走
                     self._close_field_map()
                     return NavigationResult(
                         False,
                         ScreenState.SANDBOX,
-                        f"经艾琳后区域地图上点{target.title}出口仍没有反应",
+                        self._dead_exit_message(
+                            card, f"经艾琳后区域地图上点{target.title}出口仍没有反应"
+                        ),
                     )
             if card.card_id in RESUMING_WALK_CARD_IDS:
                 self._wait_resuming_walk(RESUMING_WALK_TIMEOUT)
@@ -4207,6 +4214,12 @@ class SandboxNavigationMixin:
         return NavigationResult(
             False, ScreenState.SANDBOX, f"走到后地图不符：{header or '-'}（目标{target.title}）"
         )
+
+    def _dead_exit_message(self, card: CardSpec, message: str) -> str:
+        """仅在同一卡带的导航菜单确实缺少艾琳时，提示检查主线进度。"""
+        if getattr(self, "_no_erin_card_id", None) != card.card_id:
+            return message
+        return f"{story_not_cleared_failure('')}；{message}"
 
     def _click_walk_exit(self, edge, target: CollectionMapTarget, here: tuple[str, ...]) -> bool:
         """Click the open area map's exit to ``target`` (calibrated spots or its
@@ -4333,7 +4346,7 @@ class SandboxNavigationMixin:
         ):
             return None
         self._status("导航状态", f"{target.title}出口点不动，先传到{npc}再点")
-        if not self._travel_via_nav_menu(npc):
+        if not self._travel_to_card_npc(card, npc):
             return None
         header = self._open_field_map()
         if header is None or not _named(_title_words(current), header):
@@ -4450,13 +4463,21 @@ class SandboxNavigationMixin:
             map_page_mode=opened.map_page_mode,
         )
 
+    def _travel_to_card_npc(self, card: CardSpec, npc: str) -> bool:
+        reached = bool(self._travel_via_nav_menu(npc))
+        if npc == TOWN_NPC_NAV_ENTRY:
+            why = getattr(self, "_nav_failure", "") or ""
+            missing = not reached and why.startswith(STORY_NOT_CLEARED)
+            self._no_erin_card_id = card.card_id if missing else None
+        return reached
+
     def _npc_trip_reached(self, card: CardSpec, npc: str, target: CollectionMapTarget) -> bool:
         """The ≡ menu's ``npc`` trip, then ``target`` confirmed: by the trip
         alone for NPC_TRIP_IS_TOWN_CARD_IDS' town, else by the area map's
         name.  When it fails, ``_npc_trip_failure`` says which step did."""
         self._npc_trip_failure = ""
         self.last_loading_title = ""  # only this trip's loading screen counts
-        if not self._travel_via_nav_menu(npc):
+        if not self._travel_to_card_npc(card, npc):
             why = getattr(self, "_nav_failure", "") or "没传出去"
             self._npc_trip_failure = f"经≡菜单的{npc}没传出去：{why}"
             return False
@@ -4662,7 +4683,7 @@ class SandboxNavigationMixin:
             # ≡ menu reaches it from anywhere (Leo 2026-10-09); the walk is
             # the fallback.
             if (
-                self._travel_via_nav_menu(town_npc)
+                self._travel_to_card_npc(card, town_npc)
                 and self.current_collection_target(card) == next_target.key
             ):
                 return NavigationResult(
