@@ -13,7 +13,14 @@ from ok import BaseTask
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
-from src.tasks import failure_reason, problem_report, run_report, setup_check, weekly_ticks
+from src.tasks import (
+    failure_reason,
+    login_resume,
+    problem_report,
+    run_report,
+    setup_check,
+    weekly_ticks,
+)
 from src.tasks.AffinityTalkTask import AffinityTalkTask
 from src.tasks.CraftGearTask import CraftGearTask
 from src.tasks.DailyTask import DailyTask
@@ -40,7 +47,7 @@ from src.tasks.run_history import day_start_ts
 from src.tasks.steal import with_map_run
 from src.tasks.StealTask import StealTask
 from src.tasks.task_config import TaskConfig, config_issue, read_settings
-from src.tasks.task_names import GUILD_CHILD_KEY, OPT_IN_DAILIES, task_label
+from src.tasks.task_names import GUILD_CHILD_KEY, OPT_IN_DAILIES, task_label, ticked
 from src.tasks.task_notifications import (
     log_task_completion,
     suppress_task_completion_notifications,
@@ -411,7 +418,16 @@ class ChildBatchTask(BaseTask):
     def cancel_resume(self) -> None:
         """Forget a run that was to go on after a login (闪退 or the title
         screen): Stop during the wait, or a new start by the player."""
-        self._start_after_login = False
+        with login_resume.lock:
+            if (
+                self.batch_label == "一键完成日常"
+                and (getattr(self, "_start_after_login", False) or login_resume.queued(self))
+            ):
+                scheduled_start.mark_run_pending(False)
+            login_resume.cancel(self)
+            self._clear_resume_state()
+
+    def _clear_resume_state(self) -> None:
         self._scheduled_run = False
         self._requested_run_mode_deadline = 0.0
         self._resuming_after_crash = False
@@ -477,18 +493,14 @@ class ChildBatchTask(BaseTask):
     def release_after_login(cls, executor) -> bool:
         """自动登录落定后放行被门控挂起的批次；返回是否有批次被放行。"""
         batch = executor.get_task_by_class(cls)
-        if batch is None or not getattr(batch, "_start_after_login", False):
+        if not login_resume.release(batch, executor):
             return False
-        batch._start_after_login = False
-        batch._enabled = True
         if getattr(batch, "_requested_run_mode", RUN_MODE_ALL) != RUN_MODE_ALL:
             # A long login (patch download) must not expire "执行剩余" into
             # a full run that repeats purchases done today.
             batch._requested_run_mode_deadline = (
                 time.monotonic() + REQUESTED_RUN_MODE_VALIDITY_SECONDS
             )
-        if not executor.enqueue_onetime_task(batch):
-            return False
         batch.log_info(f"{cls.batch_label}：自动登录已完成，开始执行。")
         return True
 
@@ -521,6 +533,8 @@ class ChildBatchTask(BaseTask):
         return login_task.finish_in_game()
 
     def run(self, run_mode: str | None = None):
+        if not login_resume.begin(self):
+            return False
         config = getattr(self, "config", None)
         reason = config_issue(config)
         if isinstance(config, _DailyConfig) and config.clone_reload_failed:
@@ -528,14 +542,18 @@ class ChildBatchTask(BaseTask):
         self.player_stepped_in = False  # left by a run stopped while paused
         if not reason and self._auto_login_pending() and not self._settle_login_in_game():
             # 门控期间不消费注入的 run_mode，放行后的正式运行再取。
-            self._start_after_login = True
-            self.info_set("状态", "等待自动登录完成，完成后自动开始。")
+            with login_resume.lock:
+                if not self._auto_login_pending():
+                    return login_resume.reject(self, "等待期间自动登录已关闭，本次任务未执行。")
+                if not login_resume.wait(self):
+                    return False
+            self.info_set("状态", "正在等待自动登录，进入主页后将自动开始。")
             self.log_info(f"{self.batch_label}：自动登录未完成，待登录完成后自动开始。")
             return True
         run_mode = self._take_run_mode(run_mode)
         if not getattr(self, "_resuming_after_crash", False):
             # A start by the player: the count of 闪退 restarts begins again.
-            self.cancel_resume()
+            self._clear_resume_state()
         elif getattr(self, "_done_before_crash_day", None) != day_start_ts():
             # 08:00 passed while it logged in again: that was yesterday's work.
             self._done_before_crash = set()
@@ -637,7 +655,7 @@ class ChildBatchTask(BaseTask):
             return any(bool(self.config.get(part, True)) for part in SETTLE_CHILD_KEYS)
         if slot is not None:
             return key in slot
-        return bool(self.config.get(key, key not in OPT_IN_DAILIES))
+        return ticked(self.config, key)
 
     def _vote_over(self) -> bool:
         for child in self.child_tasks:
@@ -1101,15 +1119,20 @@ class ChildBatchTask(BaseTask):
             )
             return False
         self._count_down_before_reopen()
-        if not self._arm_login_after_crash():
-            self.log_warning(f"{self.batch_label}：游戏闪退了，找不到自动登录，没有重新打开。")
-            return False
-        self._resume_after_login()
-        self.info_set("状态", "游戏闪退了，重新打开游戏，登录后接着跑没做完的。")
+        with login_resume.lock:
+            self._raise_if_stopped()
+            if not self._arm_login_after_crash():
+                self.log_warning(f"{self.batch_label}：游戏闪退后未找到自动登录，已停止执行。")
+                return False
+            self._resume_after_login()
+            if not self._start_after_login:
+                return False
+        self.info_set("状态", "检测到游戏闪退，重新登录后将继续执行未完成的任务。")
         self.log_warning(
-            f"{self.batch_label}：游戏闪退了，重新打开游戏，登录后接着跑没做完的"
-            f"（第 {self._crash_restarts} 次）。"
+            f"{self.batch_label}：检测到游戏闪退，第 {self._crash_restarts} 次重新启动游戏。"
         )
+        if not self._start_after_login:
+            return False
         self._open_game()
         return True
 
@@ -1130,8 +1153,11 @@ class ChildBatchTask(BaseTask):
         """The game left this run (闪退, or back on the title screen), not
         the child's fault: after the login the run goes on from where it was."""
         self._crash_restarts = int(getattr(self, "_crash_restarts", 0) or 0) + 1
-        self._resuming_after_crash = True
-        self._start_after_login = True
+        with login_resume.lock:
+            if not self._auto_login_pending() or not login_resume.wait(self):
+                self._raise_if_stopped()
+                return
+            self._resuming_after_crash = True
         # Only what this run did this game day is skipped: one started before
         # 08:00 is yesterday's.
         today = day_start_ts()

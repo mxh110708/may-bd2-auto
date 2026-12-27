@@ -72,9 +72,7 @@ COUNT_WORD = "可购买"
 # A dialog the 「免费」 press opened: 取消 beside its confirm button.
 DIALOG_ROI = (260, 160, 1400, 820)
 CANCEL_WORDS = ("取消",)
-CONFIRM_WORDS = ("免费", "购买", "确认", "确定", "领取")
 DIALOG_ROW_DY = 45
-DIALOG_PAIR_DX = 700
 # Any of these on a button = it costs something: never pressed here.
 COST_MARKS = ("¥", "￥", "$", "€", "₩", "円", "원", "jp", "nt", "us", "hk", "krw", "usd", "twd")
 DIALOG_LOOKS = 8
@@ -96,7 +94,10 @@ def costs_something(text: str) -> bool:
 
 def is_free_button(box) -> bool:
     """The button reads 「免费」 and nothing else."""
-    return box is not None and _text(box) == FREE_WORD
+    return (
+        box is not None and _text(box) == FREE_WORD
+        and not costs_something(getattr(box, "game_raw", ""))
+    )
 
 
 @dataclass
@@ -215,34 +216,40 @@ def free_diamond_card(boxes) -> FreeCard | None:
     return None
 
 
-def dialog_choice(boxes):
-    """("confirm", box), ("cancel", box) or None (no dialog: no 取消).
-
-    The confirm button is the one beside 取消 on its row; it is pressed only
-    when its own text has no digit or currency mark."""
+def dialog_choice(boxes, expected_title: str = ""):
+    """仅确认当前礼包的免费按钮。未识别到弹窗返回 None，其他情况取消。"""
     cancels = [box for box in boxes if _text(box) in CANCEL_WORDS]
     if not cancels:
         return None
     cancel = cancels[0]
     cx, cy = _centre(cancel)
-    candidates = []
-    for box in boxes:
-        if box is cancel:
-            continue
-        bx, by = _centre(box)
-        if abs(by - cy) > DIALOG_ROW_DY or abs(bx - cx) > DIALOG_PAIR_DX:
-            continue
-        if bx > cx and _text(box) in CONFIRM_WORDS:
-            candidates.append(box)
-    if len(candidates) != 1:
-        return ("cancel", cancel)
-    confirm = candidates[0]
-    # 价格可能被 OCR 拆到旁边的文字框。确认按钮必须明确属于免费钻石礼包。
-    if _text(confirm) != FREE_WORD and not any(_is_title(box) for box in boxes):
-        return ("cancel", cancel)
-    if any(
-        abs(_centre(box)[1] - cy) <= DIALOG_ROW_DY and costs_something(_text(box)) for box in boxes
+    if len(cancels) != 1 or not 710 <= cx <= 910 or not 600 <= cy <= 850:
+        return ("escape", None)
+    # 叠加弹窗或商店背景文字无法归属时，不使用其标题为当前按钮授权。
+    titles = [box for box in boxes if _is_title(box)]
+    if (
+        len(titles) != 1
+        or not TITLE_PATTERN.fullmatch(expected_title)
+        or not expected_title[-1].isdigit()
     ):
+        return ("cancel", cancel)
+    title = titles[0]
+    tx, ty = _centre(title)
+    if (
+        _text(title).replace("钻石", "钻") != expected_title.replace("钻石", "钻")
+        or not 780 <= tx <= 1140
+        or not 300 <= ty <= 570
+        or cy - ty < 100
+    ):
+        return ("cancel", cancel)
+    # 金额、货币图标和用途不明的文字可能独立于按钮。没有可验证的
+    # 「购买」弹窗样本，保守地只接受唯一且明确标为「免费」的操作。
+    rest = [box for box in boxes if box is not title and box is not cancel]
+    if len(rest) != 1 or not is_free_button(rest[0]):
+        return ("cancel", cancel)
+    confirm = rest[0]
+    bx, by = _centre(confirm)
+    if not 980 < bx <= 1300 or abs(by - cy) > DIALOG_ROW_DY:
         return ("cancel", cancel)
     return ("confirm", confirm)
 
@@ -379,10 +386,10 @@ class FreeDiamondTask(_ClaimTaskBase):
             return self._done_already(f"免费钻石礼包今天已经领过（{counts}）")
         if any(card.title is not None and card.button is None for card in seen):
             # Only a read 「a/b次」 with a ≥ b (or the 购买完成 tick) says claimed.
-            self._note_why("免费钻石礼包下面没读到「免费」按钮，也没读到已领完的次数")
+            self._note_why("未识别到「免费」按钮，也未能确认礼包是否已领完")
             self._save_flow_diagnostic("free_diamond_button_unread")
             return None
-        self._note_why("付费商店的常规礼包里没找到「免费钻石礼包」")
+        self._note_why("未在付费商店的常规礼包中找到「免费钻石礼包」")
         self._save_flow_diagnostic("free_diamond_card_not_found")
         return None
 
@@ -439,15 +446,15 @@ class FreeDiamondTask(_ClaimTaskBase):
             card.claimable and card.title_text == title_text for card in free_cards(self._grid())
         )
 
-    def _dialog(self):
+    def _dialog(self, title: str):
         return dialog_choice(
-            self._reference_boxes(self.capture_frame(), DIALOG_ROI, "免费钻石确认")
+            self._reference_boxes(self.capture_frame(), DIALOG_ROI, "免费钻石确认"), title
         )
 
     def _press_free(self, card: FreeCard) -> bool | None:
         button = card.button
         if not is_free_button(button):  # 再核对一次：只按写着「免费」的
-            self._note_why("免费钻石礼包的按钮不是「免费」，不按")
+            self._note_why("未识别到「免费」按钮，已停止领取")
             return None
         baseline = self._frame_brightness(self.capture_frame())
         self._sleep_after_recognition()
@@ -462,21 +469,19 @@ class FreeDiamondTask(_ClaimTaskBase):
             self._note_why("礼包位置或状态已变化，已停止领取")
             return None
         self.info_set("当前阶段", "领取免费钻石：点击「免费」")
-        self.log_info(f"领取免费钻石：按「{button.name}」（{card.title.name}）。")
+        self.log_info(f"领取免费钻石：点击「{card.title.name}」的免费按钮。")
         title = card.title_text
         outcome = self.press_and_confirm(
             LABEL,
             lambda: self._click_reference_box(button, after_sleep=1.0),
-            lambda: self._dialog() is not None or not self._same_card_claimable(title),
+            lambda: self._dialog(title) is not None or not self._same_card_claimable(title),
             retries=0,
         )
         if not outcome:
-            self._note_why("按了「免费」，画面没有变化，没领到")
+            self._note_why("点击「免费」后画面未变化，未能确认领取结果")
             self._save_flow_diagnostic("free_diamond_press_unconfirmed")
             return None
-        if (
-            not self._answer_dialog()
-        ):  # 有备案：认不出或带价格的确认框已按取消+Esc；付费商店里不再试别的按法（安全优先）
+        if not self._answer_dialog(title):  # 有备案：未通过免费核对的弹窗只取消，禁止重试
             return None
         if not self._settle_after_claim(LABEL, SHOP_TITLE_KEYWORDS, baseline):
             return None
@@ -484,33 +489,37 @@ class FreeDiamondTask(_ClaimTaskBase):
         # card taking its place (每周 after 每日, 2K clone 2026-12-21) is the next one.
         self._wait_grid(timeout=2.0)
         if self._same_card_claimable(title):
-            self._note_why(f"按了「免费」又回到礼包页，「{card.title.name}」还是「免费」，没领到")
+            self._note_why(f"返回礼包列表后「{card.title.name}」仍可领取，未能确认领取结果")
             self._save_flow_diagnostic("free_diamond_still_free")
             return None
         self.log_info(f"领取免费钻石：「{card.title.name}」已领取，请在商品邮箱查收。")
         return True
 
-    def _answer_dialog(self) -> bool:
-        """The 「免费」 press may open a confirm dialog: its confirm button
-        (no price on it, same place two looks in a row), else 取消."""
+    def _answer_dialog(self, title: str) -> bool:
+        """两帧内均能确认当前礼包，且免费按钮位置稳定时才点击。"""
         previous = None
         for look in range(DIALOG_LOOKS):
             if look:
                 self.sleep(0.4)
-            choice = self._dialog()
+            choice = self._dialog(title)
             if choice is None:
                 return True  # no dialog (or it closed): the reward step follows
             kind, box = choice
-            if kind == "cancel":
-                self.log_info(
-                    f"领取免费钻石：确认框的按钮有价格或认不出（{self._boxes_text([box])}），按取消。"
-                )
-                self._click_reference_box(
-                    box, after_sleep=0.8
-                )  # 不用确认：只按读到的取消，没关掉留给 Esc 和回主页
-                if self._dialog() is not None:
+            if kind != "confirm":
+                self.log_info("领取免费钻石：无法核实礼包或费用，取消本次领取。")
+                again = self._dialog(title)
+                if (
+                    kind == "cancel"
+                    and again
+                    and again[0] == "cancel"
+                    and max(abs(a - b) for a, b in zip(_centre(box), _centre(again[1]))) <= 8
+                ):
+                    self._click_reference_box(
+                        again[1], after_sleep=0.8
+                    )  # 不用确认：仅点击两次识别均稳定的取消按钮，未关闭则按 Esc
+                if self._dialog(title) is not None:
                     self.tap_escape(after_sleep=0.8)
-                self._note_why("按「免费」后出现的确认框按钮带价格或认不出，已取消，没领")
+                self._note_why("无法核实礼包或费用，已停止领取")
                 self._save_flow_diagnostic("free_diamond_dialog_cancelled")
                 return False
             here = (*_centre(box), _text(box))
@@ -520,19 +529,19 @@ class FreeDiamondTask(_ClaimTaskBase):
                 and abs(previous[0] - here[0]) <= 8
                 and abs(previous[1] - here[1]) <= 8
             ):
-                self.log_info(f"领取免费钻石：确认框按「{box.name}」。")
+                self.log_info("领取免费钻石：已核对礼包，点击免费按钮。")
                 return bool(
                     self.press_and_confirm(
                         f"{LABEL}确认",
                         lambda: self._click_reference_box(box, after_sleep=1.0),
-                        lambda: self._dialog() is None,
+                        lambda: self._dialog(title) is None,
                         retries=0,
                     )
                 )
             previous = here
         # A dialog that kept moving: leave it.
         self.tap_escape(after_sleep=0.8)
-        self._note_why("按「免费」后的确认框一直没停稳，按了 Esc，没领")
+        self._note_why("确认窗口位置不稳定，已按 Esc 退出，未继续领取")
         self._save_flow_diagnostic("free_diamond_dialog_unsettled")
         return False
 

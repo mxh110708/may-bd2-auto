@@ -210,7 +210,7 @@ class AutoLoginNoPictureTest(unittest.TestCase):
         self.assertEqual([], task.cancelled)
         self.assertEqual(1, task._no_picture_reopens)
         self.assertEqual("waiting", task._state)
-        self.assertIn("关掉游戏重开一次", task.warnings[-1])
+        self.assertIn("尝试重启游戏一次", task.warnings[-1])
         self.assertIn("画面大小为 0", task.warnings[-1])
 
     def test_still_no_picture_after_the_reopen_cancels_the_run(self):
@@ -231,7 +231,7 @@ class AutoLoginNoPictureTest(unittest.TestCase):
             self.assertTrue(task._game_draws_nothing(_read(PLAYER_FRAME)))
         self.assertEqual([], task.reopened)
         self.assertEqual([1], task.cancelled)
-        self.assertIn("关不掉", task.warnings[-1])
+        self.assertIn("未能关闭游戏", task.warnings[-1])
 
     def test_without_a_waiting_run_the_players_game_is_left_alone(self):
         task = _login_task(batch_waiting=False)

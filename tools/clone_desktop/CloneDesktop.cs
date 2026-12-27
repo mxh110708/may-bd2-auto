@@ -505,9 +505,19 @@ static class Program
     static readonly string endRequestPath = Path.Combine(dataDir, "end-request.txt");
 
     static readonly object logLock = new object();
+    // 登录账号和异常信息都可能带邮箱，只对写入日志的副本脱敏。
+    static readonly System.Text.RegularExpressions.Regex Email =
+        new System.Text.RegularExpressions.Regex(@"[^\s\\<>()，。；,;]+@[^\s\\<>()，。；,;]+");
+
+    internal static string HideAccount(string text)
+    {
+        return string.IsNullOrEmpty(text) || text.IndexOf('@') < 0
+            ? text : Email.Replace(text, "[邮箱已隐藏]");
+    }
+
     internal static void Log(string message)
     {
-        try { lock (logLock) File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + message + Environment.NewLine); }
+        try { lock (logLock) File.AppendAllText(logPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " " + HideAccount(message) + Environment.NewLine); }
         catch { }
     }
 
@@ -596,7 +606,6 @@ static class Program
     // 设置「最小化到托盘」, written by the tool (src/utils/tray_mode.py): there
     // while it is on. Read every poll, so a change reaches an open window.
     static readonly string trayPath = Path.Combine(dataDir, "tray-minimize.txt");
-    static readonly string smoothPath = Path.Combine(dataDir, "smooth-view.txt");
     // The first time only, the icon says where the window went.
     static readonly string trayTipPath = Path.Combine(dataDir, "tray-tip-shown.txt");
     static ITaskbarList taskbar;
@@ -1672,7 +1681,8 @@ static class Program
         }
         string typed = account;
         account = NormalizeAccount(account);
-        Log("viewer start, user " + account + (typed != account ? " (typed " + typed + ")" : "") + (fromSaved ? " (saved password)" : ""));
+        Log("viewer start, account=" + (IsMicrosoftAccount(account) ? "Microsoft" : "Windows") +
+            (typed != account ? " (normalized)" : "") + (fromSaved ? " (saved password)" : ""));
         if (noPassword || StopsBeforeSignIn(account, preCheck))
         {
             // Windows already said the clone cannot sign in with these: say
@@ -1810,7 +1820,6 @@ static class Program
         var wallpaper = new WallpaperGuard();
 
         EventLogWatcher encoderWatch = null;
-        bool smoothAsked = false;
         Action connect = delegate
         {
             lastAttempt = DateTime.Now;
@@ -1856,21 +1865,6 @@ static class Program
                     Log("RDP performance flags applied: " + (int)ocx.AdvancedSettings2.PerformanceFlags);
                 }
                 catch (Exception ex) { Log("RDP performance flags: " + ex.GetType().Name); }
-                // 连接前读取开关。手动重连会复用同一控件，需撤回上次启用的请求。
-                bool smooth = false;
-                try { smooth = File.Exists(smoothPath) && File.ReadAllText(smoothPath) == "1"; }
-                catch (Exception ex) { Log("无法读取分身流畅模式设置：" + ex.GetType().Name); }
-                if (smooth || smoothAsked)
-                {
-                    try
-                    {
-                        object share = smooth;
-                        ((IMsRdpExtendedSettings)rdp.Ocx).put_Property("EnableFrameBufferRedirection", ref share);
-                        smoothAsked = smooth;
-                        Log("已请求" + (smooth ? "开启" : "关闭") + "分身窗口流畅模式");
-                    }
-                    catch (Exception ex) { Log("无法设置分身窗口流畅模式，继续连接：" + ex.GetType().Name); }
-                }
                 Log("connecting");
                 StopEncoderWatch(encoderWatch);
                 encoderWatch = WatchEncoder();

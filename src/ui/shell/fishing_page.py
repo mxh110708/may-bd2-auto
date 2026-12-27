@@ -92,12 +92,12 @@ class FishingPage(Page):
         self.bait_min = Stepper()
         self.bait_min.setRange(0, keys.BAIT_LIMIT)
         self.bait_min.setSingleStep(10)
-        self.bait_min.setToolTip(t("剩下的饵团少于这个数就去买"))
+        self.bait_min.setToolTip(t("饵团库存低于此数量时自动补充。"))
         self.bait_min.valueChanged.connect(lambda value: self._save(keys.BAIT_MIN_KEY, int(value)))
         self.bait_max = Stepper()
         self.bait_max.setRange(1, keys.BAIT_LIMIT)
         self.bait_max.setSingleStep(10)
-        self.bait_max.setToolTip(t("买到这么多份（一次最多买 100 份，不够下次再补）"))
+        self.bait_max.setToolTip(t("饵团补充后的目标库存，单次最多购买 100 份。"))
         self.bait_max.valueChanged.connect(lambda value: self._save(keys.BAIT_MAX_KEY, int(value)))
         self.buy_rod = Toggle(False)
         self.buy_rod.setToolTip(
@@ -111,7 +111,7 @@ class FishingPage(Page):
             for name in keys.ROD_TIER_CHOICES[price]:
                 select.addItem(t(name), userData=name)
             select.setMinimumWidth(170)
-            select.setToolTip(t("这一级买哪一支，或不买"))
+            select.setToolTip(t("选择本档位要购买的鱼竿，或选择不买。"))
             select.currentIndexChanged.connect(
                 lambda index, price=price: (
                     self._save(keys.ROD_TIER_KEYS[price], keys.ROD_TIER_CHOICES[price][index])
@@ -121,7 +121,7 @@ class FishingPage(Page):
             )
             self.rod_tiers[price] = select
         self.home = Toggle(True)
-        self.home.setToolTip(t("钓完从船上回码头再回主页"))
+        self.home.setToolTip(t("钓鱼结束后返回码头，再回到主页。"))
         self.home.toggled.connect(lambda on: self._save(keys.HOME_KEY, bool(on)))
         # Where to fish (Leo 2026-12-09 「每張圖都要釣」): 不换 or one spot.
         self.spot = Select()
@@ -137,7 +137,7 @@ class FishingPage(Page):
             )
         )
         self.rod_cards = [
-            SmallCard("coins", tf("{price} 银币的钓竿", price=f"{price:,}"), self.rod_tiers[price])
+            SmallCard("coins", tf("{price} 银币的鱼竿", price=f"{price:,}"), self.rod_tiers[price])
             for price in keys.rods.TIER_PRICES
         ]
         column.addWidget(SmallCard("clock", "结束条件", self.mode))
@@ -237,7 +237,7 @@ class FishingPage(Page):
         self.count.setValue(keys.fish_count(config.get(keys.COUNT_KEY, keys.DEFAULT_COUNT)))
         self.count.blockSignals(False)
         self.sell.blockSignals(True)
-        self.sell.setChecked(bool(config.get(keys.SELL_KEY, True)))
+        self.sell.setChecked(config.get(keys.SELL_KEY, True) is True)
         self.sell.blockSignals(False)
         self.home.blockSignals(True)
         self.home.setChecked(bool(config.get(keys.HOME_KEY, True)))
@@ -251,7 +251,7 @@ class FishingPage(Page):
             (self.buy_rod, keys.BUY_ROD_KEY),
         ):
             toggle.blockSignals(True)
-            toggle.setChecked(bool(config.get(key, False)))
+            toggle.setChecked(config.get(key) is True)
             toggle.blockSignals(False)
         low, high = keys.FishingTask._bait_limits(SimpleNamespace(config=config))
         for stepper, value in ((self.bait_min, low), (self.bait_max, high)):
@@ -260,13 +260,10 @@ class FishingPage(Page):
             stepper.blockSignals(False)
         for price, select in self.rod_tiers.items():
             choices = keys.ROD_TIER_CHOICES[price]
-            name = str(config.get(keys.ROD_TIER_KEYS[price], keys.ROD_TIER_DEFAULTS[price]))
+            rod = keys.selected_rod(config, price)
+            name = rod.cn if rod else keys.NO_ROD
             select.blockSignals(True)
-            select.setCurrentIndex(
-                choices.index(name)
-                if name in choices
-                else choices.index(keys.ROD_TIER_DEFAULTS[price])
-            )
+            select.setCurrentIndex(choices.index(name))
             select.blockSignals(False)
         self._show_rod_tiers(self.buy_rod.isChecked())
         spot = str(config.get(keys.SPOT_KEY, keys.NO_SPOT))
@@ -278,9 +275,14 @@ class FishingPage(Page):
 
     def _save(self, key: str, value) -> None:
         config = self._config()
-        if config is None or config.get(key) == value:
+        if config is None:
+            return
+        if type(config.get(key)) is type(value) and config.get(key) == value:
             return
         config[key] = value
+        if type(config.get(key)) is not type(value) or config.get(key) != value:
+            # 跨进程合并冲突时，控件必须反映最终保存的授权。
+            self._load()
         self.refresh()
 
     @staticmethod

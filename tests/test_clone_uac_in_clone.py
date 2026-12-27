@@ -185,9 +185,10 @@ class ToolNeverCameUpTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from PySide6.QtCore import QCoreApplication
+        from PySide6.QtWidgets import QApplication
 
-        cls.app = QCoreApplication.instance() or QCoreApplication([])
+        # 同一进程后续还要构造分身设置控件，不能先创建仅支持事件循环的实例。
+        cls.app = QApplication.instance() or QApplication([])
 
     def setUp(self):
         from src.ui.shell import clone_flow
@@ -420,7 +421,8 @@ class LeftoverControlTest(unittest.TestCase):
             mock.patch.object(clone_desktop, "LAUNCH_RESULT", self.folder / "launch-result.txt"),
             mock.patch.object(clone_desktop, "END_REQUEST", self.folder / "end-request.txt"),
             mock.patch.object(clone_desktop, "viewer_running", lambda: self.viewer),
-            mock.patch.object(clone_desktop, "update_viewer", mock.Mock(side_effect=StopIteration)),
+            mock.patch.object(clone_desktop, "update_viewer", return_value=True),
+            mock.patch.object(clone_desktop, "write_viewer_language", side_effect=StopIteration),
         ]
         for patch in patches:
             patch.start()

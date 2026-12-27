@@ -106,6 +106,24 @@ class CloneLogRelayTest(unittest.TestCase):
 
 
 class CloneStartRoutingTest(unittest.TestCase):
+    def test_outdated_viewer_reports_update_or_busy_without_starting_a_job(self):
+        for why, prompt in (("viewer_update", "更新失败"), ("viewer_busy", "任务结束后")):
+            with (
+                self.subTest(why=why),
+                mock.patch.object(clone_desktop, "ready", return_value=True),
+                mock.patch.object(clone_flow, "clone_outdated", return_value=False),
+                mock.patch.object(clone_desktop, "viewer_running", return_value=False),
+                mock.patch.object(clone_flow, "_request_job"),
+                mock.patch.object(clone_desktop, "clear_job") as clear,
+                mock.patch.object(clone_desktop, "open_viewer", return_value=False),
+                mock.patch.object(clone_desktop, "open_failure", {"why": why}),
+                mock.patch.object(clone_flow, "message") as message,
+            ):
+                self.assertFalse(clone_flow.open_clone(object(), SimpleNamespace(name="测试")))
+                clear.assert_called_once()
+                self.assertIn(prompt, message.call_args.args[1])
+                self.assertTrue(message.call_args.kwargs["error"])
+
     def test_default_visual_start_reuses_a_ready_or_cold_viewer(self):
         task = SimpleNamespace(name="天赋技能练习", enabled=False, config={})
         window = object()

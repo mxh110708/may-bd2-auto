@@ -1,22 +1,8 @@
-"""跑的时候游戏静音：玩家在「设置」里自己选，默认不静音（Leo 2026-10-09）。
+"""仅恢复工具实际静音的游戏音频输出，不改系统音量或已手动静音的设备。
 
-开跑时在 Windows 的音量合成器里把游戏这个程序静音，不动游戏自己的音量设定；
-跑完、停止或出错都恢复成开跑前的样子（本来就静音的就保持静音）。
-
-Windows 会记住一个程序的静音：静音中被关掉的游戏（跑完自动关、闪退、关机、
-桌面分身登出），下次打开还是静音；重装游戏也不会清掉。而且每个输出装置（喇叭、
-耳机、萤幕、桌面分身的远端音讯）分开记：在耳机上静音的，换到喇叭有声音，换回
-耳机还是静音（2026-12-22 用无声小程序在 2K 实测）。所以：
-- 静音时记下是在哪几个输出装置静音的，每一个都要各自还；
-- 工具自己关游戏前先把声音还回去（``before_close``）；
-- 来不及的（游戏关了、耳机拔了、混音器报错），存一笔「欠一次取消静音」
-  （``owed``，一个输出装置一笔）到 configs/game_sound.json，等游戏又在那个装置
-  上出声时还回去；真的还了以后才删这笔记录（2026-12-08 玩家：关掉工具时被误
-  删，之后每次开跑都以为是玩家自己静音的，游戏永远没声音）。以前只看当时的
-  预设装置，跑的途中换过耳机就会漏掉原来那一个；
-- 玩家把这个开关关掉：之后看到游戏在哪个输出装置上，就在那里取消静音一次，不管
-  是谁静音的（2026-12-17 玩家：开关、重下、重开游戏都还是没声音——工具没有记录
-  时，以前切开关什么都不做）。
+Windows 会分别记住各输出设备的静音状态。任务期间定期查找新增设备，任务结束
+或关闭游戏前恢复。游戏崩溃或设备离线时按输出设备保留恢复记录，待重新连接后重试。
+没有来源记录的历史静音仅由用户在设置页主动解除。
 """
 
 from __future__ import annotations
@@ -32,6 +18,7 @@ from pathlib import Path
 from ok import Logger
 
 from src.compat.safe_json import read_text_retrying, write_text_atomic
+from src.utils.stop_exc import reraise_if_stopping
 
 logger = Logger.get_logger(__name__)
 
@@ -47,13 +34,6 @@ MUTED_KEY = "muted"
 # version before 2026-12-22, which did not save the output.
 OWED_KEY = "owed"
 ANY_OUTPUT = ""
-# Outputs whose left-over mute was looked for.  Leo 2026-12-08: a game left
-# muted by a version that lost the owed unmute is taken as left over at the
-# first run; after that a game muted before the run stays muted.
-CHECKED_KEY = "left_over_outputs"
-# Only there after the player turned the setting off: the outputs where the
-# game got its sound back since then (once each).
-GIVE_BACK_KEY = "give_back_done"
 # A game that just opened may have no sound yet; look again after this long.
 RETRY_SECONDS = 3.0
 # Its sound was looked at: next look (another output in use) after this long.
@@ -75,29 +55,28 @@ def _read() -> dict:
     return saved if isinstance(saved, dict) else {}
 
 
-def _write(saved: dict) -> None:
+def _write(saved: dict) -> bool:
     try:
         SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
         write_text_atomic(SETTINGS_FILE, json.dumps(saved))
+        return True
     except OSError as exc:
         logger.warning(f"游戏静音：无法保存设置（{exc}）。")
+        return False
 
 
 def enabled() -> bool:
     """Read from the file each time: the tool in 桌面分身 shares the configs folder."""
-    return bool(_read().get(MUTE_KEY, False))
+    return _read().get(MUTE_KEY) is True
 
 
 def set_enabled(on: bool) -> None:
     with _lock:
         saved = _read()
-        saved[MUTE_KEY] = bool(on)
-        if not on:
-            # Turned off by the player: the game gets its sound back wherever
-            # it is seen next, even with no record of why it is muted.
-            saved[GIVE_BACK_KEY] = []
-            saved[CHECKED_KEY] = []
-            _owed_check["at"] = 0.0
+        saved[MUTE_KEY] = on is True
+        # 旧版本的检查清单和“逐台强制解除静音”请求不再授权任何操作。
+        saved.pop("give_back_done", None)
+        _owed_check["at"] = 0.0
         _write(saved)
 
 
@@ -134,6 +113,7 @@ class _Mixer:
                     if control.GetProcessId() == pid:
                         sounds.append((output, control.QueryInterface(ISimpleAudioVolume)))
             except Exception as exc:  # unplugged just now: the others still count
+                reraise_if_stopping()
                 logger.warning(f"游戏静音：无法读取输出设备 ({exc})")
         return sounds
 
@@ -156,6 +136,7 @@ def pid_of(hwnd: int) -> int:
     try:
         ctypes.windll.user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
     except Exception:
+        reraise_if_stopping()
         return 0
     return int(pid.value)
 
@@ -171,6 +152,7 @@ def _process_exists(pid: int) -> bool | None:
     try:
         return bool(psutil.pid_exists(pid))
     except Exception:
+        reraise_if_stopping()
         return None
 
 
@@ -181,6 +163,7 @@ def _process_started(pid: int) -> float | None:
 
         return float(psutil.Process(pid).create_time())
     except Exception:
+        reraise_if_stopping()
         return None
 
 
@@ -191,6 +174,7 @@ def _session_key() -> str:
     try:
         ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session))
     except Exception:
+        reraise_if_stopping()
         return "0"
     return str(session.value)
 
@@ -204,15 +188,17 @@ def _volumes(pid: int) -> dict[str, list]:
         for output, volume in mixer.volumes(pid):
             found.setdefault(output, []).append(volume)
     except Exception as exc:
+        reraise_if_stopping()
         logger.warning(f"游戏静音：无法读取音量混合器 ({exc})")
     return found
 
 
-def _is_muted(volumes: list) -> bool:
+def _mute_state(volume) -> bool | None:
     try:
-        return all(bool(volume.GetMute()) for volume in volumes)
+        return bool(volume.GetMute())
     except Exception:
-        return False
+        reraise_if_stopping()
+        return None
 
 
 def _set_mute(volumes: list, mute: bool) -> bool:
@@ -223,6 +209,7 @@ def _set_mute(volumes: list, mute: bool) -> bool:
             volume.SetMute(1 if mute else 0, None)
             done = bool(volume.GetMute()) == mute and done
         except Exception as exc:
+            reraise_if_stopping()
             logger.warning(f"游戏静音：无法更改静音状态 ({exc})")
             done = False
     return done
@@ -235,15 +222,12 @@ def _unmute(pid: int, outputs: list) -> list:
     given = {
         output
         for output, volumes in found.items()
-        if _wanted(output, outputs) and _set_mute(volumes, False)
+        if (output in outputs or (ANY_OUTPUT in outputs and len(found) == 1))
+        and _set_mute(volumes, False)
     }
     return [
         output for output in outputs if output not in given and not (output == ANY_OUTPUT and given)
     ]
-
-
-def _wanted(output: str, outputs) -> bool:
-    return output in outputs or ANY_OUTPUT in outputs
 
 
 def _names(outputs) -> str:
@@ -278,7 +262,7 @@ def follow(running: bool, pid: int, now: float | None = None) -> None:
         want = bool(running and pid and pid not in _closing and enabled())
         if _held["pid"] and (not want or _held["pid"] != pid):
             restore()
-        if want and _held["pid"] != pid:
+        if want:
             _mute(pid, now)
         elif not want and pid and not _held["pid"]:
             _pay_owed(pid, now)
@@ -312,63 +296,104 @@ def _owed_for(pid: int, entry: dict) -> bool:
     try:
         owed_pid = int(entry.get("pid") or 0)
         since = float(entry.get("since") or 0.0)
-    except (TypeError, ValueError):
-        return True
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if owed_pid <= 0:
+        return False
     if pid == owed_pid or since <= 0:
         return True
     started = _process_started(pid)
     return started is None or started >= since - START_SLACK_SECONDS
 
 
-def _list(saved: dict, key: str) -> list:
-    return list(saved[key]) if isinstance(saved.get(key), list) else []
-
-
 def _mark_outputs(mark: dict) -> list:
     """The outputs a saved mark muted ([] when all were muted before)."""
-    if mark.get("was_muted"):
+    if mark.get("was_muted") is not False or not mark.get("pid"):
         return []
-    outputs = mark.get("outputs")
-    return list(outputs) if isinstance(outputs, list) and outputs else [ANY_OUTPUT]
+    if "outputs" not in mark:
+        return [ANY_OUTPUT]  # 旧版本明确记录了工具执行过静音，但没有设备名。
+    outputs = mark["outputs"]
+    if not isinstance(outputs, list):
+        return []
+    return [name for name in outputs if isinstance(name, str) and name]
 
 
 def _mute(pid: int, now: float) -> None:
     if _retry["pid"] == pid and now < _retry["at"]:
         return
     found = _volumes(pid)
+    _retry.update(pid=pid, at=now + RETRY_SECONDS)
     if not found:
-        _retry.update(pid=pid, at=now + RETRY_SECONDS)
         return
     saved = _read()
-    _adopt_stale_marks(saved)
+    if saved.get(MUTE_KEY) is not True:
+        return
+    changed = _adopt_stale_marks(saved)
     owed = _owed(saved)
     due = _due(pid, owed)
-    checked = _list(saved, CHECKED_KEY)
-    outputs = []
+    continuing = _held["pid"] == pid
+    outputs = list(_held["outputs"]) if continuing else []
+    newly_muted = []
     for output, volumes in found.items():
-        # Owed or never checked: muted only because this tool muted a game
-        # before it closed, or before another output was used.
-        left_over = _wanted(output, due) or output not in checked
-        if left_over or not _is_muted(volumes):
+        if not output or not volumes:
+            continue
+        pending = output in due or (ANY_OUTPUT in due and len(found) == 1)
+        states = [_mute_state(volume) for volume in volumes]
+        if None in states:
+            continue
+        if not pending and output not in outputs and any(states):
+            # 同一设备的多个会话共用恢复记录。已有手动静音时不能把整组登记为本次操作。
+            continue
+        if not all(states):
+            # 只登记已成功改变的设备。被系统拒绝的操作不能授权日后解除静音。
+            muted = [
+                volume
+                for volume, state in zip(volumes, states)
+                if not state and _set_mute([volume], True)
+            ]
+            if not muted:
+                continue
+            newly_muted.extend(muted)
+        if output not in outputs:
             outputs.append(output)
-            _set_mute(volumes, True)
-            owed.pop(output, None)  # given back with this run's mute
-        if output not in checked:
-            checked.append(output)
-    if ANY_OUTPUT in due:
-        owed.pop(ANY_OUTPUT, None)
+        if pending:
+            owed.pop(output, None)
+            if len(found) == 1:
+                owed.pop(ANY_OUTPUT, None)
+            changed = True
+    if continuing and not changed and outputs == _held["outputs"]:
+        return
     _save_owed(saved, owed)
-    saved[CHECKED_KEY] = checked[-MAX_OUTPUTS:]
-    _held.update(pid=pid, outputs=outputs)
-    _retry.update(pid=0, at=0.0)
     marks = saved.get(MUTED_KEY) if isinstance(saved.get(MUTED_KEY), dict) else {}
     marks[_session_key()] = {"pid": pid, "was_muted": not outputs, "outputs": outputs}
     saved[MUTED_KEY] = marks
-    _write(saved)
-    logger.info(
-        f"游戏静音：运行期间已静音（进程 {pid}，输出设备 {_names(outputs)}，"
-        f"原先静音的设备 {_names([output for output in found if output not in outputs])}）"
-    )
+    if _write(saved) is False:
+        # 无法留下恢复记录时，撤销本次刚执行的静音。既有设备仍由原记录负责。
+        _set_mute(newly_muted, False)
+        return
+    _held.update(pid=pid, outputs=outputs)
+    logger.info(f"游戏静音：任务期间由工具静音的设备 {_names(outputs)}（进程 {pid}）。")
+
+
+def restore_current(pid: int) -> bool | None:
+    """用户主动修复当前游戏的静音。只处理本次找到的设备，不创建后续操作。"""
+    with _lock:
+        if not pid or holding():
+            return None
+        found = _volumes(pid)
+        if not found:
+            return None
+        restored = [output for output, volumes in found.items() if _set_mute(volumes, False)]
+        saved = _read()
+        owed = _owed(saved)
+        if owed:
+            for output in restored:
+                owed.pop(output, None)
+            if len(restored) == len(found):
+                owed.pop(ANY_OUTPUT, None)
+            _save_owed(saved, owed)
+            _write(saved)
+        return len(restored) == len(found)
 
 
 def restore() -> None:
@@ -466,30 +491,20 @@ def _pay_owed(pid: int, now: float) -> None:
     changed = _adopt_stale_marks(saved)
     owed = _owed(saved)
     due = _due(pid, owed)
-    give_back = isinstance(saved.get(GIVE_BACK_KEY), list)
-    done = _list(saved, GIVE_BACK_KEY)
-    found = _volumes(pid) if due or give_back else {}
+    found = _volumes(pid) if due else {}
     if found:
         _owed_check["at"] = now + LOOK_AGAIN_SECONDS
     for output, volumes in found.items():
-        turned_off = give_back and output not in done
-        if not turned_off and not _wanted(output, due):
+        if output not in due and not (ANY_OUTPUT in due and len(found) == 1):
             continue
-        muted = _is_muted(volumes)
         if not _set_mute(volumes, False):
             _owed_check["at"] = now + RETRY_SECONDS
-            continue  # still owed
+            continue
         owed.pop(output, None)
-        if ANY_OUTPUT in due:
+        if len(found) == 1:
             owed.pop(ANY_OUTPUT, None)
-        if turned_off:
-            done.append(output)
-            saved[GIVE_BACK_KEY] = done[-MAX_OUTPUTS:]
         changed = True
-        why = "已关闭自动静音" if turned_off else "设备重新可用"
-        logger.info(
-            f"游戏静音：{why}，已恢复声音（进程 {pid}，设备 {_names([output])}，原静音 {muted}）。"
-        )
+        logger.info(f"游戏静音：设备重新可用，已恢复声音（进程 {pid}，设备 {_names([output])}）。")
     if changed:
         _save_owed(saved, owed)
         _write(saved)

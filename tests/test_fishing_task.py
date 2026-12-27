@@ -1146,7 +1146,7 @@ class FishingRunTest(unittest.TestCase):
         ok, task, game = self.run_task(count=None, bag_full_after=2, options=options)
         self.assertTrue(ok, task.info.get("状态"))
         self.assertEqual((2, 0), (task.rounds, task.sales))
-        self.assertIn("背包满了", task.info["状态"])
+        self.assertIn("背包已满", task.info["状态"])
         self.assertEqual("home", game.state)
         self.assertEqual([], task.notes)  # 停下来通知我 is off
 
@@ -1717,15 +1717,15 @@ class FishingRunTest(unittest.TestCase):
         # Leo 12-11 「程式要穩定 不要會中斷」: home and back in first, RECOVER_MAX times.
         ok, task, game = self.run_task(bite_after=999, home=False)
         self.assertFalse(ok)
-        self.assertIn("没看到鱼上钩", task.info["状态"])
-        self.assertIn(f"回主页重进了 {task_file.RECOVER_MAX} 次", task.info["状态"])
+        self.assertIn("未检测到上钩提示", task.info["状态"])
+        self.assertIn(f"从主页重新进入钓场 {task_file.RECOVER_MAX} 次", task.info["状态"])
         self.assertEqual(1 + task_file.RECOVER_MAX, game.casts)
         self.assertEqual(task_file.RECOVER_MAX, task.recoveries)
 
     def test_no_bar_three_times_stops(self):
         ok, task, game = self.run_task(no_bar=True, count=10, home=False)
         self.assertFalse(ok)
-        self.assertIn("没出现拉竿进度条", task.info["状态"])
+        self.assertIn("未检测到拉竿进度条", task.info["状态"])
         self.assertEqual(task_file.NO_BAR_ROUNDS_MAX * (1 + task_file.RECOVER_MAX), game.casts)
 
     def test_a_stuck_spell_is_left_and_the_run_goes_on(self):
@@ -1734,7 +1734,7 @@ class FishingRunTest(unittest.TestCase):
         self.assertTrue(ok, task.info.get("状态"))
         self.assertEqual(1, task.recoveries)
         self.assertEqual(3, game.landed)
-        self.assertIn("回主页重进 1 次", task.info["状态"])
+        self.assertIn("从主页重新进入钓场 1 次", task.info["状态"])
 
     def test_a_failed_sale_is_tried_again_after_going_back_in(self):
         ok, task, game = self.run_task(count=5, bag_full_after=1, filter_stuck=True, home=False)
@@ -1755,14 +1755,14 @@ class FishingRunTest(unittest.TestCase):
     def test_bag_full_without_selling_stops(self):
         ok, task, game = self.run_task(count=5, bag_full_after=2, sell=False, home=False)
         self.assertFalse(ok)
-        self.assertIn("背包满了", task.info["状态"])
+        self.assertIn("背包已满", task.info["状态"])
         self.assertEqual(2, task.caught)
         self.assertEqual(0, game.sold)
         # The run's failure reason (failure_reason) is the stop's own words,
         # not 「原因没有记录到」 (live 2K a1fde42).
         from src.tasks import failure_reason
 
-        self.assertIn("背包满了", failure_reason.reason_for(task, 0.0, task.info["状态"]))
+        self.assertIn("背包已满", failure_reason.reason_for(task, 0.0, task.info["状态"]))
 
     def test_a_sale_takes_only_normal_fish_on_both_clients(self):
         # Leo 12-10 「我有一些max的美人魚千萬不要把它賣掉」: 全选 under 全体
@@ -1817,7 +1817,7 @@ class FishingRunTest(unittest.TestCase):
         # The 筛选 stays on 全体 (美人鱼, 传说 on screen): nothing is sold.
         ok, task, game = self.run_task(count=5, bag_full_after=1, filter_stuck=True, home=False)
         self.assertFalse(ok)
-        self.assertIn("卖鱼没有完成", task.info["状态"])
+        self.assertIn("未能完成出售", task.info["状态"])
         self.assertEqual([], game.sold_kinds)
         self.assertEqual(0, game.legend_sold)
 
@@ -1881,7 +1881,7 @@ class FishingRunTest(unittest.TestCase):
                 self.assertEqual(1, game.baits_used)
                 self.assertEqual(3, game.landed)
                 self.assertNotIn(game.state, ("shop_sell", "shop_buy", "buy_box"))
-                self.assertIn("买了鱼饵 45 份", task.info["状态"])
+                self.assertIn("购买饵团 45 份", task.info["状态"])
 
     def test_enough_bait_buys_nothing(self):
         ok, task, game = self.run_task(count=2, baits=30, home=False, options=self.buy_options())
@@ -1948,6 +1948,88 @@ class FishingRunTest(unittest.TestCase):
         self.assertIn(task_file.SELL_RARE_KEY, task.info["状态"])
         self.assertEqual(0, task.recoveries)
         self.assertEqual(0, game.sold)
+
+
+class FishingAuthorizationTest(unittest.TestCase):
+    def test_legend_sale_rechecks_settings_at_the_final_prompt(self):
+        from src.tasks.run_history import is_successful_run
+        from src.utils import clone_desktop
+
+        for change in ("reload_failed", "off", "string", "stop_full"):
+            with self.subTest(change=change):
+                clock = Clock()
+                game = FakeGame(clock, legend=3, bag_full_after=1)
+                task = fake_task(
+                    game, clock, count=3, home=False, **{task_file.SELL_LEGEND_KEY: True}
+                )
+
+                def reload_settings(config):
+                    if game.state == "sell_confirm" and game.filter == "legend":
+                        if change == "reload_failed":
+                            return False
+                        if change == "stop_full":
+                            config[task_file.STOP_KEY] = task_file.STOP_FULL
+                        else:
+                            config[task_file.SELL_LEGEND_KEY] = (
+                                "false" if change == "string" else False
+                            )
+                    return True
+
+                with (
+                    mock.patch.object(clone_desktop, "in_clone", return_value=True),
+                    mock.patch.object(clone_desktop, "reload_config", side_effect=reload_settings),
+                    mock.patch.object(task_file, "monotonic", clock),
+                ):
+                    self.assertFalse(task.run())
+                self.assertFalse(is_successful_run(task.info))
+                self.assertEqual(["normal"], game.sold_kinds)
+                self.assertEqual(0, game.legend_sold)
+
+    def test_missing_clone_settings_stop_before_first_click(self):
+        from src.tasks.run_history import is_successful_run
+        from src.utils import clone_desktop
+
+        clock = Clock()
+        game = FakeGame(clock, start="home")
+        task = fake_task(
+            game, clock, **{task_file.BUY_ROD_KEY: True, task_file.SELL_LEGEND_KEY: True}
+        )
+        with (
+            mock.patch.object(clone_desktop, "in_clone", return_value=True),
+            mock.patch.object(clone_desktop, "reload_config", return_value=False),
+            mock.patch.object(task, "_enter_with_retry") as enter,
+        ):
+            self.assertFalse(task.run())
+        enter.assert_not_called()
+        self.assertFalse(is_successful_run(task.info))
+        self.assertIn("无法读取", task.info["状态"])
+
+    def test_bait_purchase_revoked_before_either_commit(self):
+        from src.utils import clone_desktop
+
+        for stage in ("buy_box", "buy_ask"):
+            with self.subTest(stage=stage):
+                clock = Clock()
+                game = FakeGame(clock, baits=3, buy_ask=True)
+                task = fake_task(
+                    game, clock, count=2, home=False,
+                    **{task_file.BUY_BAIT_KEY: True, task_file.BAIT_KEY: False,
+                       task_file.BAIT_MIN_KEY: 20, task_file.BAIT_MAX_KEY: 50},
+                )
+
+                def reload_settings(config):
+                    if game.state == stage:
+                        config[task_file.BUY_BAIT_KEY] = False
+                    return True
+
+                with (
+                    mock.patch.object(clone_desktop, "in_clone", return_value=True),
+                    mock.patch.object(clone_desktop, "reload_config", side_effect=reload_settings),
+                    mock.patch.object(task_file, "monotonic", clock),
+                ):
+                    task.run()
+                self.assertEqual(0, game.bought)
+                self.assertEqual(int(stage == "buy_ask"), game.buy_presses)
 
 
 class SceneTest(unittest.TestCase):
@@ -2242,7 +2324,7 @@ class ChangedWhileFishingTest(unittest.TestCase):
         self.assertTrue(ok, task.info.get("状态"))
         self.assertEqual([5, 5, 5, 5], spots)
         self.assertEqual((0, 1), (task.recoveries, game.map_backs))
-        self.assertEqual(1, sum("先在原来的钓场接着钓" in note for note in task.notes))
+        self.assertEqual(1, sum("继续在原钓场钓鱼" in note for note in task.notes))
 
     def test_the_hours(self):
         hours = {task_file.STOP_KEY: task_file.STOP_HOURS, task_file.HOURS_KEY: 2}
@@ -2333,7 +2415,8 @@ class ChangedWhileFishingTest(unittest.TestCase):
             with mock.patch.object(clone_desktop, "in_clone", return_value=True):
                 self.assertTrue(task._read_settings()[task_file.BAIT_KEY])
                 Path(settings.config_file).write_text("{", encoding="utf-8")  # half written
-                self.assertTrue(task._read_settings()[task_file.BAIT_KEY])
+                with self.assertRaises(task_file._FishingSettingsUnavailable):
+                    task._read_settings()
 
 
 if __name__ == "__main__":
@@ -2376,7 +2459,7 @@ class HoldWatchTest(unittest.TestCase):
         watch, held = self.watch(lambda t: 915 + 300 * t)
         x_up = 915 + 300 * (held + 0.08)
         self.assertTrue(1020 <= x_up < 1060, x_up)
-        self.assertIn("看着游标放开", watch.how)
+        self.assertIn("根据游标位置松开", watch.how)
 
     def test_never_seen_keeps_the_planned_time(self):
         watch, held = self.watch(lambda t: None, planned_hold=0.4)

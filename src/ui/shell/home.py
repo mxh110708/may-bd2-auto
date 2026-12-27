@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 from src.tasks import problem_report, run_report
 from src.tasks.DailyBatchTask import MAP_CHILD_KEY, STEAL_CHILD_KEY
 from src.tasks.map_trade import account_check
-from src.tasks.task_names import OPT_IN_DAILIES
+from src.tasks.task_names import ticked
 from src.ui.shell import (
     accounts_ui,
     actions,
@@ -1115,7 +1115,7 @@ class HomePage(Page):
             return None
         mode, ticks = picked
         for key, on in data.expand_ticks(ticks).items():
-            if bool(batch.config.get(key, key not in OPT_IN_DAILIES)) != on:
+            if ticked(batch.config, key) != on:
                 batch.config[key] = on
         return RUN_MODE_INCOMPLETE if mode == run_confirm.MODE_LEFT else RUN_MODE_ALL
 

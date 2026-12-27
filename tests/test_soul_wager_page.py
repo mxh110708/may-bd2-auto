@@ -1,5 +1,6 @@
 """魂之盘在本仓专项玩法、分身和多账号下的行为。"""
 
+import gettext
 import os
 import tempfile
 import unittest
@@ -166,6 +167,31 @@ class SoulWagerPageTest(unittest.TestCase):
         self.assertEqual(2, self.page.picked)
         self.assertFalse(self.page.start_button.isEnabled())
 
+    def test_other_desktop_changed_the_board_before_reset_was_enabled(self):
+        self.account.return_value = "2"
+        self.page.refresh()
+        self.page.tiles[2].check.click()
+        self.assertTrue(options.save(self.task, keys.BOARD_KEY, keys.BOARD_CHOICES[3]))
+        self.page.again.click()
+        saved = options.load(self.task)
+        self.assertEqual(keys.BOARD_CHOICES[3], saved[keys.BOARD_KEY])
+        self.assertIs(saved[keys.AGAIN_KEY], False)
+        self.assertFalse(self.page.start_button.isEnabled())
+
+    def test_board_and_reset_are_written_together_and_keep_independent_edits(self):
+        self.account.return_value = "2"
+        self.page.refresh()
+        self.page.tiles[2].check.click()
+        self.page.again.click()
+        self.assertTrue(options.save(self.task, keys.RUNS_KEY, 4))
+        with patch.object(options, "write_text_atomic", wraps=options.write_text_atomic) as write:
+            self.page.tiles[3].check.click()
+        write.assert_called_once()
+        saved = options.load(self.task)
+        self.assertEqual(keys.BOARD_CHOICES[3], saved[keys.BOARD_KEY])
+        self.assertIs(saved[keys.AGAIN_KEY], False)
+        self.assertEqual(4, saved[keys.RUNS_KEY])
+
     def test_start_on_both_desktops(self):
         with (
             patch.object(ui.actions, "start") as start,
@@ -205,6 +231,23 @@ class SoulWagerPageTest(unittest.TestCase):
             self.assertEqual("挑战中", self.page.tiles[2].word.text())
             self.page.start()
             stop.assert_called_once_with("stop")
+
+    def test_english_controls_keep_the_original_keys_and_active_board(self):
+        root = Path(__file__).resolve().parents[1]
+        tr = gettext.translation("ok", root / "i18n", languages=["en_US"]).gettext
+        with patch("src.ui.shell.widgets.ui_text", tr):
+            page = ui.SoulWagerPage()
+            self.addCleanup(page.close)
+            self.assertIn("Tear of Goddess", page.ticks["女神之泪"].text())
+            page.tiles[2].check.click()
+            self.assertIn("board 2", page.selection.text())
+            self.assertEqual("第 2 盘", self.task.config[keys.BOARD_KEY])
+            self.remote.return_value = ui.clone_flow.RemoteTask(
+                {"task": keys.LABEL, "stage": "第 2 盘 第 1/5 关：战斗中"}
+            )
+            page.refresh()
+            self.assertIn("Board 2, stage 1/5", page.status.text())
+            self.assertEqual("Playing", page.tiles[2].word.text())
 
     def test_reflow_keeps_controls_in_view(self):
         self.page.shop.click()

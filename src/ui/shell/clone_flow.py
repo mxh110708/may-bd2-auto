@@ -29,7 +29,7 @@ from src.compat.safe_json import write_text_atomic
 from src.ui.shell import data
 from src.ui.shell.safe import guarded
 from src.ui.shell.widgets import shell_buttons, t, tf
-from src.utils import clone_desktop, clone_logs, game_process, login_waiters, player_call
+from src.utils import accounts, clone_desktop, clone_logs, game_process, login_waiters, player_call
 
 logger = Logger.get_logger(__name__)
 
@@ -302,6 +302,7 @@ def ask_and_start(
             message(window, "「远程桌面服务」已启用，请再次点击「桌面分身运行」")
             return False
     if hello and not clone_desktop.turn_off_hello_only():
+        message(window, clone_desktop.HELLO_FAILURE, error=True)
         return False
     return open_clone(window, task, run_mode, stages=stages)
 
@@ -547,8 +548,22 @@ def open_clone(
         )
     if not opened:
         clone_desktop.clear_job()
-        if clone_desktop.open_failure.get("why") == "declined":
+        reason = clone_desktop.open_failure.get("why")
+        if reason == "declined":
             message(window, "未打开桌面分身（已取消 Windows 权限确认）", error=True)
+        elif reason == "viewer_update":
+            message(
+                window,
+                "桌面分身程序更新失败，已阻止启动旧版。"
+                "请检查分身目录权限和 .NET Framework，然后重试。",
+                error=True,
+            )
+        elif reason == "viewer_busy":
+            message(
+                window,
+                "桌面分身程序需要更新，请在当前分身任务结束后关闭分身窗口，再重新打开。",
+                error=True,
+            )
         else:
             message(
                 window,
@@ -697,7 +712,11 @@ def _waiting_job_name() -> str:
 # The auto-login keeps looking (and goes home) while this task waits for it,
 # as for a waiting 一键日常 (live 2K 桌面分身 2026-12-18: it stopped looking
 # after a minute and 回到主页 waited its full time).
-login_waiters.register(_waiting_job_name)
+def _pending_login() -> login_waiters.Pending | None:
+    return (_waiting_job or {}).get("login")
+
+
+login_waiters.register(_waiting_job_name, _pending_login)
 
 
 def drop_waiting_job() -> bool:
@@ -748,24 +767,23 @@ def terms_job_text(task_name: str) -> str:
     )
 
 
-def _drop_job_on_terms(task) -> None:
-    """The job is not started on the terms dialog: say why and end a 定时启动 run."""
-    name = str(getattr(task, "name", "") or "")
-    why = terms_job_text(name)
-    logger.warning(f"clone job: {name} not started, the game waits on its terms dialog")
-    _started_job.clear()
-    try:
-        from src.utils import scheduled_start
+def _cancel_waiting_job(task, why: str) -> None:
+    """终止本次分身请求，并在主桌面显示未启动原因。"""
+    from ok.core.events import communicate
 
-        scheduled_start.mark_run_pending(False)
-    except Exception:
-        pass
-    try:
-        from ok.core.events import communicate
+    from src.utils import scheduled_start
 
-        communicate.notification.emit(why, data.tr(name) or None, True, True, "start", None, None)
-    except Exception as error:
-        logger.warning(f"clone job: the terms notice was not sent ({error})")
+    drop_waiting_job()
+    scheduled_start.mark_run_pending(False)
+    logger.warning(why if why.startswith("「") else f"分身任务「{task.name}」未启动：{why}")
+    communicate.notification.emit(why, data.tr(task.name) or None, True, True, "start", None, None)
+
+
+def _job_account_matches(task, account: str | None) -> bool:
+    if account and not accounts.unreadable() and accounts.current_id() == account:
+        return True
+    _cancel_waiting_job(task, "无法确认分身任务的原账号，已取消本次请求。请核对账号后重新启动。")
+    return False
 
 
 def _run_pending_job() -> None:
@@ -778,16 +796,33 @@ def _run_pending_job() -> None:
     if _waiting_job:
         task, run_mode = _waiting_job["task"], _waiting_job["run_mode"]
         by_player = _waiting_job.get("by_player", True)
+        pending = _pending_login()
+        if pending and pending.failure:
+            _cancel_waiting_job(task, pending.failure)
+            return
+        account = pending.account if pending else accounts.current_id()
+        if not _job_account_matches(task, account):
+            return
         if _pending_pause.get("on"):
             _waiting_job["until"] = max(_waiting_job["until"], time.time() + LOGIN_WAIT_SECONDS)
             return
         waiting = _login_pending() or not actions.game_running()
-        if waiting and time.time() < _waiting_job["until"]:
+        if waiting:
+            if time.time() < _waiting_job["until"]:
+                return
+            why = (
+                terms_job_text(task.name)
+                if _login_waits_on_terms()
+                else tf(
+                    "「{task}」未启动：等待 {minutes} 分钟仍未确认游戏登录完成，"
+                    "本次分身任务已取消。请检查游戏窗口后重新启动任务。",
+                    task=data.tr(task.name),
+                    minutes=str(LOGIN_WAIT_SECONDS // 60),
+                )
+            )
+            _cancel_waiting_job(task, why)
             return
         _waiting_job.clear()
-        if waiting and _login_waits_on_terms():
-            _drop_job_on_terms(task)
-            return
     else:
         if not clone_desktop.JOB_FILE.exists():
             return
@@ -801,6 +836,9 @@ def _run_pending_job() -> None:
                 logger.warning(f"桌面分身：「{name}」已并入每日结算，已跳过旧请求。")
             else:
                 logger.warning(f"桌面分身：未找到任务 {name!r}，已跳过请求。")
+            return
+        account = job.get("account")
+        if not _job_account_matches(task, account):
             return
         _pending_pause["on"] = False
         run_mode = job.get("run_mode")
@@ -836,6 +874,7 @@ def _run_pending_job() -> None:
             _open_game_only()
         if single and (opening or _login_pending()):
             _waiting_job.update(
+                login=login_waiters.Pending(account),
                 task=task,
                 run_mode=run_mode,
                 by_player=by_player,
@@ -843,12 +882,15 @@ def _run_pending_job() -> None:
             )
             logger.info(f"clone job: {task.name} waits for the game and the auto-login")
             return
+    if not _job_account_matches(task, account):
+        return
     logger.info(f"clone job: starting {task.name}")
     _get_out_of_the_way()
     _cancelled_start.clear()
     _started_job.clear()
     _started_job.update(
-        task=task, run_mode=run_mode, by_player=by_player, at=time.time(), tries=0, seen=False
+        task=task, run_mode=run_mode, by_player=by_player, at=time.time(), tries=0, seen=False,
+        account=account,
     )
     # A press on the desktop, unless 打开就自动跑 there handed it over.
     actions.start(task, None, run_mode, by_player=by_player)
@@ -912,6 +954,8 @@ def _check_started_job() -> bool:
     if _started_job["tries"] >= START_RETRIES:
         logger.warning(f"clone job: the game did not open, {task.name} not started")
         _started_job.clear()
+        return False
+    if not _job_account_matches(task, _started_job.get("account")):
         return False
     _started_job["tries"] += 1
     _started_job["at"] = time.time()

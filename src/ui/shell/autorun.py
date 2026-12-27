@@ -134,6 +134,8 @@ def should_start(in_clone: bool, scheduled: bool = False) -> str | None:
         if scheduled and data.current_task() is data.task_by_name(data.DAILY_BATCH):
             return "already running"
         return "busy"
+    if data.pending_onetime():
+        return "busy"
     if not remaining():
         return "nothing left today"
     return None
@@ -465,7 +467,7 @@ def _follow(since: float) -> None:
     begun = schedule_ui.begun_since(since)
     from src.ui.shell import clone_flow
 
-    busy = data.busy() or clone_flow.busy_in_clone()
+    busy = data.busy() or data.pending_onetime() or clone_flow.busy_in_clone()
     if busy:
         _other_run_seen = time.time()
     if waited < QUEUE_WAIT_MINUTES * 60 and (busy or (not begun and waited < BEGIN_LIMIT_S)):

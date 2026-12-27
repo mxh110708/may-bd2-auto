@@ -1,4 +1,4 @@
-"""镜中之战 战斗开始 that starts nothing and spends nothing: skip, not fail.
+"""镜中之战未开打且鸡尾酒未变时，只有明确结算提示才能计为已完成。
 
 YES-BD2 #164 (v0.5.63 4K 简中, Monday 02:18 UTC+8, season settlement): two
 presses of 战斗开始, two tries from home, no toast in any frame, and 镜中之战
@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from src.tasks import PVPTask as pvp_module
+from src.tasks import run_history
 from src.tasks.PVPTask import PVPTask, season_time_gone
 from tests.test_pvp_season_settling import _task
 
@@ -23,9 +24,11 @@ FIXTURE = (
 
 
 class SeasonLineTest(unittest.TestCase):
-    def test_time_gone(self):
-        self.assertTrue(season_time_gone("第168赛季"))
-        self.assertTrue(season_time_gone("第168赛季 ›"))
+    def test_explicit_end_required(self):
+        for text in ("第168赛季", "第168赛季 ›", "距离赛季结束", "赛季结束还有1天"):
+            self.assertFalse(season_time_gone(text))
+        for text in ("赛季结束", "第168赛季 已结束", "結束 ›", "賽季結算中"):
+            self.assertTrue(season_time_gone(text))
 
     def test_time_shown(self):
         # Read by the tool on players' screens (#156/#159/#162 logs) and Leo's 繁中.
@@ -41,7 +44,7 @@ class SeasonLineTest(unittest.TestCase):
 
     def test_season_ended_shown_reads_the_line(self):
         task, infos, _logs = _task({"PVP 赛季状态": "第168赛季"})
-        self.assertTrue(task._season_ended_shown())
+        self.assertFalse(task._season_ended_shown())
         self.assertEqual("第168赛季", infos["PVP 赛季状态 OCR"])
         task, _infos, _logs = _task({"PVP 赛季状态": "第168赛季 还剩1天"})
         self.assertFalse(task._season_ended_shown())
@@ -64,9 +67,9 @@ class PressStartedNothingTest(unittest.TestCase):
         self.assertEqual("not_started", task._press_battle_start(40))
         self.assertFalse(any("停止" in line for line in logs))
 
-    def test_season_line_without_time_is_settling(self):
+    def test_season_line_without_time_does_not_prove_settlement(self):
         task, _infos, _logs = _press_task({"PVP 赛季状态": "第168赛季"}, unchanged=True)
-        self.assertEqual("season_settling", task._press_battle_start(40))
+        self.assertEqual("not_started", task._press_battle_start(40))
 
     def test_something_changed_still_fails(self):
         # Free count or dialog moved: something may have been spent.
@@ -79,7 +82,7 @@ class PressStartedNothingTest(unittest.TestCase):
 
 
 class RunSkipsTest(unittest.TestCase):
-    def test_not_started_skips_with_its_note(self):
+    def test_not_started_stays_incomplete_without_repressing(self):
         task, infos, logs = _task({})
         events, notes = [], []
         task._target_multiplier = lambda: 40
@@ -94,12 +97,14 @@ class RunSkipsTest(unittest.TestCase):
         original = pvp_module.run_report.add_current_note
         pvp_module.run_report.add_current_note = notes.append
         try:
-            self.assertTrue(PVPTask.run(task))
+            self.assertFalse(PVPTask.run(task))
         finally:
             pvp_module.run_report.add_current_note = original
         self.assertEqual(["close", "back", "hub", "home"], events)
-        self.assertEqual(pvp_module.PVP_NOT_STARTED_NOTE, task.done_already_note)
+        self.assertFalse(getattr(task, "done_already_note", ""))
+        self.assertEqual(pvp_module.PVP_NOT_STARTED_NOTE, task._no_redo_why)
         self.assertEqual([pvp_module.PVP_NOT_STARTED_NOTE], notes)
+        self.assertFalse(run_history.is_successful_run(infos))
         self.assertNotIn("失败", infos["状态"])
 
 
@@ -121,7 +126,7 @@ class PlayerFrameTest(unittest.TestCase):
         x, y, w, h = pvp_module.PVP_SEASON_ENDED_ROI
         text = " ".join(box.name for box in read(frame=frame[y : y + h, x : x + w]) or [])
         self.assertIn("赛季", text)
-        self.assertTrue(season_time_gone(text), text)
+        self.assertFalse(season_time_gone(text), text)
 
 
 if __name__ == "__main__":

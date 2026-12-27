@@ -196,7 +196,7 @@ class TitleWakeTapTest(unittest.TestCase):
         self.look(40)
         self.assertEqual(3, len(self.clicks))
         self.assertEqual(1, len(self.warnings))
-        self.assertIn("请自己点一下游戏画面", self.warnings[0])
+        self.assertIn("请手动点击游戏画面", self.warnings[0])
         for _ in range(5):
             self.look(10)
         self.assertEqual(3, len(self.clicks))

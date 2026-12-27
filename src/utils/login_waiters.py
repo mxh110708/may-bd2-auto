@@ -13,15 +13,36 @@ here, so nothing can stay stale: the probe reads the waiting job each time.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Callable
+
+from src.utils.stop_exc import reraise_if_stopping
+
+
+@dataclass(eq=False)
+class Pending:
+    """分身等待中的这一次启动，避免旧回调取消下一次同名任务。"""
+
+    account: str
+    failure: str = ""
+
+
+_pending: Callable[[], Pending | None] | None = None
 
 _probes: list[Callable[[], str]] = []
 
 
-def register(probe: Callable[[], str]) -> None:
+def register(probe: Callable[[], str], pending: Callable[[], Pending | None] | None = None) -> None:
     """``probe`` returns the name of a task waiting for the login, or ""."""
+    global _pending
+    if pending is not None:
+        _pending = pending
     if probe not in _probes:
         _probes.append(probe)
+
+
+def pending_job() -> Pending | None:
+    return _pending() if _pending is not None else None
 
 
 def waiting_task() -> str:
@@ -30,6 +51,7 @@ def waiting_task() -> str:
         try:
             name = probe()
         except Exception:
+            reraise_if_stopping()
             continue
         if name:
             return str(name)

@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 from ok import Logger
 
+from src.tasks import login_resume
 from src.tasks.game_window import bring_game_to_front
 from src.ui.shell import data
 
@@ -33,7 +34,7 @@ def notify_started() -> None:
 
 
 def can_start() -> bool:
-    return not data.busy() and data.executor() is not None
+    return not data.busy() and not data.pending_onetime() and data.executor() is not None
 
 
 def start(
@@ -61,7 +62,7 @@ def start(
             bring_game_to_front()
         _notify_started()
         return True
-    if data.busy():
+    if data.busy() or data.pending_onetime():
         # Leo 2026-10-06: a press that started nothing said nothing.
         running = getattr(data.current_task(), "name", "") or "其他任务"
         logger.info(f"start refused: {running} is running")
@@ -108,7 +109,7 @@ def start(
         if not fps_notice.go_ahead(window):
             logger.info("start cancelled on the FPS tool note")
             return False
-        if data.busy():
+        if data.busy() or data.pending_onetime():
             return False  # something started during the 3 s
     if hasattr(task, "cancel_resume"):
         # A start by the player, never the run after 闪退 or the title screen.
@@ -277,15 +278,17 @@ def stop(task) -> None:
 
     caller = "/".join(frame.name for frame in traceback.extract_stack(limit=5)[:-1])
     logger.info(f"stop pressed: {getattr(task, 'name', task)} (from {caller})")
-    if _cancel_login_wait(task):
-        return
-    if task is None:
-        return
-    from src.tasks import problem_report
+    with login_resume.lock:
+        if _cancel_login_wait(task):
+            return
+        if task is None:
+            return
+        from src.tasks import problem_report
 
-    problem_report.log_control(task, "正在停止")
-    task.disable()
-    task.unpause()
+        problem_report.log_control(task, "正在停止")
+        login_resume.cancel(task)
+        task.disable()
+        task.unpause()
 
 
 def _cancel_login_wait(task) -> bool:
@@ -299,7 +302,10 @@ def _cancel_login_wait(task) -> bool:
     """
     from src.ui.shell import clone_flow
 
-    waiting = [each for each in data.onetime_tasks() if getattr(each, "_start_after_login", False)]
+    waiting = [
+        each for each in data.onetime_tasks()
+        if getattr(each, "_start_after_login", False) or login_resume.queued(each)
+    ]
     if not clone_flow.drop_waiting_job() and not waiting:
         return False
     for batch in waiting:
@@ -310,7 +316,8 @@ def _cancel_login_wait(task) -> bool:
     if login is not None and not bool(login.config.get("_enabled", False)):
         # It logged in for this run only; the saved setting stays as it is.
         login._enabled = False
-    if task is not None and task is not login:
+    if task is not None and task is not login and task not in waiting:
+        login_resume.cancel(task)
         task.disable()
         task.unpause()
     logger.info("stop pressed while the run waited for the login: run cancelled")
@@ -320,7 +327,8 @@ def _cancel_login_wait(task) -> bool:
 def cancel_login_wait() -> bool:
     """A run still waiting for the login is given up (定时启动 reported that
     it did not run): it must not start later, when the game is opened."""
-    return _cancel_login_wait(None)
+    with login_resume.lock:
+        return _cancel_login_wait(None)
 
 
 def wake_login() -> None:

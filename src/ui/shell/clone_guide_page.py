@@ -365,7 +365,7 @@ class CloneGuidePage(Page):
             )
         else:
             ok = clone_desktop.turn_off_hello_only()
-            done = "已关闭" if ok else "关闭失败（在 Windows 权限弹窗中选择了「否」或系统限制）"
+            done = "已关闭" if ok else clone_desktop.HELLO_FAILURE
         self.note.set_text(done)
         self.note.show()
         self._shown = None

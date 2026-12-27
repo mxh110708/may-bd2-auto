@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from itertools import product
@@ -7,6 +9,89 @@ from unittest.mock import patch
 
 from src.utils import clone_desktop as desktop
 from src.utils import clone_quality as q
+
+
+class ViewerUpgradeTest(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.viewer = root / "CloneDesktop.exe"
+        self.viewer.write_bytes(b"old")
+        self.enterContext(patch.object(desktop, "VIEWER", self.viewer))
+        self.enterContext(patch.object(desktop, "open_failure", {"why": ""}))
+        for name in ("VIEWER_SOURCE", "VIEWER_MANIFEST", "VIEWER_ICON"):
+            path = root / name
+            path.write_bytes(name.encode())
+            self.enterContext(patch.object(desktop, name, path))
+        self.running = self.enterContext(
+            patch.object(desktop, "viewer_running", return_value=False)
+        )
+        self.compile = self.enterContext(patch.object(desktop.subprocess, "run", self.compiler()))
+
+    @staticmethod
+    def compiler():
+        from unittest.mock import Mock
+
+        def build(command, **_kwargs):
+            dest = Path(next(arg[5:] for arg in command if arg.startswith("/out:")))
+            resource = next(arg for arg in command if arg.startswith("/resource:"))
+            stamp = resource.rsplit(",", 1)[1]
+            dest.write_bytes(b"viewer:" + stamp.encode("ascii"))
+
+        return Mock(side_effect=build)
+
+    def test_older_viewer_compiled_later_is_replaced_once(self):
+        os.utime(self.viewer, (2_000_000_000, 2_000_000_000))
+        self.assertTrue(desktop.update_viewer())
+        stamp = desktop._viewer_stamp().encode("ascii")
+        self.assertIn(stamp, self.viewer.read_bytes())
+        os.utime(self.viewer, (1, 1))
+        self.assertTrue(desktop.update_viewer())
+        self.assertEqual(1, self.compile.call_count)
+
+    def test_each_changed_input_forces_a_rebuild(self):
+        self.assertTrue(desktop.update_viewer())
+        for path in (desktop.VIEWER_SOURCE, desktop.VIEWER_ICON, desktop.VIEWER_MANIFEST):
+            with self.subTest(path=path):
+                before = self.viewer.read_bytes()
+                path.write_bytes(b"changed")
+                self.assertTrue(desktop.update_viewer())
+                self.assertNotEqual(before, self.viewer.read_bytes())
+
+    def test_update_failure_never_starts_the_old_program_or_pauses_startup_entries(self):
+        for failure in (OSError(), subprocess.CalledProcessError(1, "csc"), None):
+            with (
+                self.subTest(failure=failure),
+                patch.object(desktop.subprocess, "Popen") as start,
+                patch.object(desktop, "pause_startup_programs") as pause,
+                patch.object(desktop, "write_viewer_language") as sync,
+            ):
+                self.compile.side_effect = failure
+                self.assertFalse(desktop.open_viewer())
+                self.assertEqual("viewer_update", desktop.open_failure["why"])
+                self.assertEqual(b"old", self.viewer.read_bytes())
+                start.assert_not_called()
+                pause.assert_not_called()
+                sync.assert_not_called()
+
+    def test_a_running_viewer_is_not_changed_even_if_opened_during_compilation(self):
+        for active_at_start in (True, False):
+            with self.subTest(active_at_start=active_at_start):
+                self.running.side_effect = [active_at_start, True]
+                self.assertFalse(desktop.open_viewer())
+                self.assertEqual("viewer_busy", desktop.open_failure["why"])
+                self.assertEqual(b"old", self.viewer.read_bytes())
+                self.assertEqual(int(not active_at_start), self.compile.call_count)
+                self.compile.reset_mock()
+
+    def test_missing_or_mismatched_input_is_not_accepted(self):
+        self.compile.side_effect = lambda command, **kw: (
+            self.compiler()(command, **kw), desktop.VIEWER_SOURCE.write_bytes(b"new release")
+        )
+        self.assertFalse(desktop.update_viewer())
+        self.assertEqual(b"old", self.viewer.read_bytes())
+        desktop.VIEWER_ICON.unlink()
+        self.assertFalse(desktop.update_viewer())
+        self.assertEqual("viewer_update", desktop.open_failure["why"])
 
 
 class CloneDisplayTest(unittest.TestCase):

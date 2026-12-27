@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import ComboBox, FlowLayout, ScrollArea
 
+from src.tasks.task_names import ticked
 from src.ui.shell import icons, motion, theme
 from src.ui.shell.floating import Floating
 from src.ui.shell.run_confirm import HeroIcon
@@ -459,9 +460,9 @@ def account_ticks(account_id: str) -> set[str]:
     """What the 帐号 has ticked: the current one's from 一键日常 itself."""
     items = _batch_items()
     if not account_id or account_id == accounts.current_id():
-        return {item.key for item in items if item.included}
+        return {item.key for item in items if item.included is True}
     saved = accounts.saved_ticks(account_id)
-    return {item.key for item in items if saved.get(item.key, True)}
+    return {item.key for item in items if ticked(saved, item.key)}
 
 
 class _AccountPill(QAbstractButton):

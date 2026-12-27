@@ -397,7 +397,9 @@ class DailyBatchTaskTest(unittest.TestCase):
 
     def test_release_after_login_keeps_the_remaining_only_mode(self):
         task = object.__new__(DailyBatchTask)
-        task._start_after_login = True
+        task.info_set = mock.Mock()
+        from src.tasks import login_resume
+        self.assertTrue(login_resume.wait(task))
         task.log_info = lambda *_a, **_k: None
         task.request_run_mode(RUN_MODE_INCOMPLETE)
         task._requested_run_mode_deadline = 0.0  # login took longer than the TTL
@@ -1050,7 +1052,8 @@ class DailyBatchTaskTest(unittest.TestCase):
 
     def test_release_after_login_reenqueues_gated_batch_once(self):
         task, _resets = self.make_task({}, (), {"启用": True})
-        task._start_after_login = True
+        from src.tasks import login_resume
+        self.assertTrue(login_resume.wait(task))
         task._enabled = False
         enqueued = []
         task._executor = SimpleNamespace(

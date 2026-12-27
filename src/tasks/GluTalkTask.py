@@ -395,9 +395,13 @@ class GluTalkTask(_ClaimTaskBase):
                     continue
                 break
             if kind == "event":
-                if self._meetings_left() == 0:
+                available = self._meetings_left()
+                if available == 0:
                     return NO_TIMES  # pressing it now could only offer to buy more
-                outcome = self._do_event(what)
+                if available is None:
+                    self._note_why("未能核实剩余相遇次数，已暂停本次相遇")
+                    return STUCK
+                outcome = self._do_event(what, available)
                 if outcome != ENDED:
                     return outcome
                 quiet = 0
@@ -554,7 +558,7 @@ class GluTalkTask(_ClaimTaskBase):
         boxes = self._dialog_boxes(frame)
         return boxes if screen.dialog_scene(boxes) == screen.SCENE_EVENT else None
 
-    def _do_event(self, button) -> str:
+    def _do_event(self, button, available: int | None = None) -> str:
         self.info_set("当前阶段", f"{LABEL}：进行相遇事件")
         self.press_and_confirm(
             "进行相遇事件",
@@ -565,10 +569,12 @@ class GluTalkTask(_ClaimTaskBase):
         boxes = self._wait(self._event_dialog, 3.0)
         if not boxes and self._free == 0:
             # 「全新缘分」 does not take the bought ones; how the game says so was not seen.
-            text = self._boxes_text(self._dialog_boxes())
-            self.log_info(
-                f"{LABEL}：仅剩已补充的次数，未出现相遇确认框（{text[:80] or '没读到字'}）。"
-            )
+            pending = self._dialog_boxes()
+            if screen.has_buttons(pending) or screen.costs_something(pending):
+                return self._refuse_dialog()
+            text = self._boxes_text(pending)
+            self.log_info(f"{LABEL}：仅剩已补充的相遇次数，未识别到适用的相遇确认窗口。")
+            self.info_set("相遇弹窗 OCR", text[:80] or "-")
             self._save_flow_diagnostic("glu_talk_bought_refused")
             if not self._window_open():
                 self.tap_escape(after_sleep=0.8)
@@ -579,9 +585,20 @@ class GluTalkTask(_ClaimTaskBase):
         self.info_set("可进行次数", times)
         if screen.costs_something(boxes):
             return self._refuse_dialog()
-        if not times:
-            self._cancel_dialog()
+        if times == 0:
+            cancel = screen.event_cancel(boxes)
+            fresh = self._event_dialog()
+            if (
+                cancel is None
+                or not fresh
+                or screen.event_times(fresh) != 0
+                or screen.event_cancel(fresh) != cancel
+            ):
+                return self._refuse_dialog()
+            self._cancel_dialog(cancel)
             return NO_TIMES
+        if times is None or available is None or times != available:
+            return self._refuse_dialog()
         # 二次取帧，避免把切换后的购买弹窗当作相遇确认。消耗次数的操作不补点。
         point = screen.event_confirm(boxes)
         current = self._event_dialog()
@@ -606,9 +623,9 @@ class GluTalkTask(_ClaimTaskBase):
         self.log_info(f"{LABEL}：完成第 {self._events} 次相遇事件。")
         return ENDED
 
-    def _cancel_dialog(self) -> None:
+    def _cancel_dialog(self, point: tuple[int, int]) -> None:
         self._click_reference(
-            *screen.EVENT_CANCEL_POINT, after_sleep=0.8
+            *point, after_sleep=0.8
         )  # 不用确认：下面没关掉再按 Esc
         if not self._window_open():
             self.tap_escape(after_sleep=0.8)
@@ -618,7 +635,8 @@ class GluTalkTask(_ClaimTaskBase):
         Esc, never its buttons (one of them may be the paid one)."""
         text = self._boxes_text(self._dialog_boxes())
         self._note_why("未能确认相遇次数或费用，已取消操作")
-        self.log_info(f"{LABEL}：次数或价格核对失败（{text[:80] or '没读到字'}），已取消。")
+        self.info_set("相遇弹窗 OCR", text[:80] or "-")
+        self.log_info(f"{LABEL}：无法核实剩余次数或费用，已取消相遇。")
         self._save_flow_diagnostic("glu_talk_dialog_failed")
         if not self._window_open():
             self.tap_escape(after_sleep=0.8)
@@ -851,13 +869,13 @@ class GluTalkTask(_ClaimTaskBase):
         talk_why, self._why = self._why, ""
         result = self._regulars_rewards()
         why, self._why = self._why, talk_why
-        self.info_set(f"{REGULARS_LABEL}奖励", result or "没领到")
+        self.info_set(f"{REGULARS_LABEL}奖励", result or "未领取")
         if result:
             self.log_info(f"{REGULARS_LABEL}：{result}。")
             return
-        why = why or f"没看到{REGULARS_LABEL}"
-        self.log_warning(f"{REGULARS_LABEL}：这次没领到常客的奖励，{why}。")
-        run_report.add_current_note(f"没领到常客笔记的奖励：{why}")
+        why = why or f"未识别到{REGULARS_LABEL}"
+        self.log_warning(f"{REGULARS_LABEL}：常客奖励未领取，{why}。")
+        run_report.add_current_note(f"常客笔记奖励未领取：{why}")
 
     def _regulars_rewards(self) -> str:
         """What was done, or "" when it did not work (reason in ``_why``)."""

@@ -7,6 +7,7 @@ import cv2
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
+from src.tasks import login_resume
 from src.tasks.BaseBD2Task import TEMPLATE_DIR, BaseBD2Task
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.template_matching import DailyTemplateMixin
@@ -46,7 +47,7 @@ from src.utils.image_utils import (
 )
 from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.stop_exc import reraise_if_stopping
-from src.utils.wait_limits import HeldFor
+from src.utils.wait_limits import LOADING_MAX_SECONDS, STUCK_SECONDS, HeldFor
 
 REFERENCE_WIDTH = FHD_1080.width
 REFERENCE_HEIGHT = FHD_1080.height
@@ -93,13 +94,13 @@ GAME_GONE_EXTRA_SECONDS = 60
 # picture after that cancels the run with the reason.
 NO_PICTURE_REOPENS_MAX = 1
 NO_PICTURE_REOPEN_NOTE = (
-    "{task}正在等待登录，游戏已连续 {s} 秒没有显示画面（{proof}），将关掉游戏重开一次。"
+    "{task}正在等待登录，游戏已连续 {s} 秒未显示画面（{proof}），将尝试重启游戏一次。"
 )
 NO_PICTURE_GIVE_UP_NOTE = (
     "{task}已取消：重启游戏后仍未显示画面（{proof}）。请手动重启游戏，确认画面正常后再开始。"
 )
 GAME_GONE_NOTE = (
-    "{task}已取消：等待登录时游戏关掉了，超过 {m} 分钟仍未重新启动。"
+    "{task}已取消：等待登录时游戏已关闭，超过 {m} 分钟仍未重新启动。"
     "下次打开游戏后，请手动开始任务。"
 )
 # YES-BD2 #75 (2026-11-09): the title up without its TOUCH TO START words
@@ -117,8 +118,8 @@ TITLE_WAKE_TAPS_MAX = 3
 TITLE_LEFT_AFTER_TAP_SECONDS = 30.0
 TITLE_GONE_AFTER_TAP_SECONDS = 5.0
 TITLE_WAKE_FAILED_MESSAGE = (
-    "游戏开机画面一直没有出现「TOUCH TO START」（可能进了待机），"
-    "工具点了 {n} 次画面上方空白处也没进去。请自己点一下游戏画面，点完工具会接着登录。"
+    "标题画面未显示「TOUCH TO START」。"
+    "已尝试唤醒 {n} 次，仍未进入游戏。请手动点击游戏画面，工具将继续登录。"
 )
 # Two looks at the 公告事项 saying 维护 before the game is closed.
 MAINTENANCE_HITS_NEEDED = 2
@@ -297,18 +298,22 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._reset_login_state("自动登录已重新启用，等待启动游戏后的画面识别。")
 
     def disable(self):
-        super().disable()
-        self.config["_enabled"] = False
-        self._cancel_waiting_singles("已关闭自动登录，本次任务未执行。")
-        # 用户停用自动登录后不再有人放行挂起的批次，立即放行让其自行确认主页。
-        self._release_login_gated_batch()
+        with login_resume.lock:
+            super().disable()
+            self.config["_enabled"] = False
+            self._cancel_login_gated_batches(
+                "已关闭自动登录，本次任务未执行。", include_queued=True
+            )
 
     def _release_login_gated_batch(self) -> None:
-        """登录完成后恢复批次和单项任务，保留各任务自己的进度。"""
-        for batch_class in login_gated_classes():
-            batch_class.release_after_login(self.executor)
-        for task in single_runs_waiting(self.executor):
-            type(task).release_after_login(self.executor, task)
+        """仅在登录完成时恢复等待任务。关闭、超时和停止均不能进入此路径。"""
+        with login_resume.lock:
+            if getattr(self, "_enabled", True) is False:
+                return
+            for batch_class in login_gated_classes():
+                batch_class.release_after_login(self.executor)
+            for task in single_runs_waiting(self.executor):
+                type(task).release_after_login(self.executor, task)
 
     def should_trigger(self):
         # The base class first: it notes when the task last had its turn, and
@@ -322,7 +327,64 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return False
         if self._resting():
             return False
-        return not self._game_closed()
+        if self._game_closed():
+            self._capture_request = None
+            return False
+        # ok-script 在取不到首帧时会跳过 run()，必须在下一轮调度前检查上次请求。
+        return not self._check_login_frames()
+
+    def _frame_waiters(self):
+        executor = getattr(self, "_executor", None)
+        tasks = getattr(executor, "onetime_tasks", None) or ()
+        waiting = tuple(
+            getattr(task, "_login_run", task)
+            for task in tasks if getattr(task, "_start_after_login", False) is True
+        )
+        pending = login_waiters.pending_job()
+        if pending is not None and not pending.failure:
+            waiting += (pending,)
+        return waiting
+
+    def _check_login_frames(self) -> bool:
+        """返回 True 表示本轮已超时。只追踪有任务等待的请求，收到帧即重置。"""
+        waiting = self._frame_waiters()
+        now = monotonic()
+        if not waiting or now < (getattr(self, "_login_retry_not_before", 0) or 0):
+            self._capture_request = None
+            return False
+        if getattr(self, "_capture_request", None) != waiting:
+            self._capture_request = waiting
+            self._capture_since = now
+            self._capture_restarted = False
+            return False
+        elapsed = now - self._capture_since
+        if elapsed >= LOADING_MAX_SECONDS:
+            with login_resume.lock:
+                self._capture_request = None
+                if self._frame_waiters() != waiting:
+                    return False
+                message = (
+                    f"自动登录连续 {LOADING_MAX_SECONDS:.0f} 秒未获取到游戏画面，"
+                    "本次任务已取消。请检查游戏窗口后重试。"
+                )
+                if self._cancel_login_gated_batches(message):
+                    scheduled_start.mark_run_pending(False)
+                    self.log_warning(message, notify=True)
+                    if not self.config.get("_enabled", False):
+                        self._enabled = False
+                return True
+        if elapsed >= STUCK_SECONDS and not self._capture_restarted:
+            self._capture_restarted = True
+            from src.compat.windows_graphics import start_again
+
+            manager = getattr(self.executor, "device_manager", None)
+            try:
+                if start_again(getattr(manager, "capture_method", None), restart=True):
+                    self.log_info("自动登录：未获取到游戏画面，已重新建立采集。")
+            except Exception as exc:
+                reraise_if_stopping()
+                self.log_warning(f"自动登录：重新建立采集失败（{exc}）。")
+        return False
 
     def _resting(self) -> bool:
         """Stopped looking (_rest_when_nobody_waits): True while it stays so."""
@@ -330,16 +392,16 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         if rest is None:
             return False
         if self._run_waits_for_login():
-            reason = "有任务在等登录，重新开始识别登录画面。"
+            reason = "有任务等待登录，已恢复登录画面识别。"
         else:
             opened = game_process.game_opened()
             if opened is not None and opened[0] == rest:
                 return True
-            reason = "游戏重新打开了，重新开始识别登录画面。"
+            reason = "游戏已重新启动，已恢复登录画面识别。"
         self.wake_from_rest(reason)
         return False
 
-    def wake_from_rest(self, reason: str = "按了开始，重新开始识别登录画面。") -> bool:
+    def wake_from_rest(self, reason: str = "已开始任务，正在识别登录画面。") -> bool:
         """Look again after _rest_when_nobody_waits; True when it was resting."""
         if getattr(self, "_rest_pids", None) is None:
             return False
@@ -368,11 +430,11 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         self._rest_pids = pids
         self._set_stage("暂停识别")
         self._set_action(
-            "没有任务在等登录，游戏也早就开着：先不看画面，游戏重新打开或按开始跑任务时再看。"
+            "暂无任务等待登录。重新启动游戏或开始任务时将恢复识别。"
         )
         self.log_info(
-            f"自动登录：{IDLE_REST_QUIET_SECONDS:.0f} 秒没看到登录画面，也没有任务在等登录，"
-            "游戏早就开着：暂停识别，游戏重新打开或有任务等登录时再看。"
+            f"自动登录：{IDLE_REST_QUIET_SECONDS:.0f} 秒内未检测到登录画面，暂无任务等待登录。"
+            "已暂停识别，重新启动游戏或开始任务时将恢复。"
         )
         return True
 
@@ -450,11 +512,22 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         try:
             frame = self.capture_frame()
         except RuntimeError:
+            reraise_if_stopping()
+            if self._check_login_frames():
+                return False
+            now = monotonic()
+            if (
+                getattr(self, "_login_clicked_at", None) is not None
+                and self._login_wait_timed_out(now)
+            ):
+                self._handle_login_wait_timeout(now)
+                return False
             if self._state == "waiting":
                 self._set_stage("等待游戏启动")
                 self._set_action("游戏窗口尚未就绪，等待脚本自动启动游戏。")
             return False
 
+        self._capture_request = None
         if self._game_draws_nothing(frame):
             return False
 
@@ -533,13 +606,13 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         proof, held = watch.proof, watch.held_for()
         label = self._waiting_run_name()
         watch.reset()
-        self.info_set("画面", f"游戏画不出画面：{proof}")
+        self.info_set("画面", f"游戏未显示画面：{proof}")
         if int(getattr(self, "_no_picture_reopens", 0) or 0) >= NO_PICTURE_REOPENS_MAX:
             self._no_picture_reopens = 0
             if self._cancel_login_gated_batches():
                 scheduled_start.mark_run_pending(False)
-            self._set_stage("游戏画不出画面")
-            self._set_action("重开后还是画不出画面，已取消这次执行。")
+            self._set_stage("游戏未显示画面")
+            self._set_action("重启游戏后仍未显示画面，已取消本次任务。")
             self.log_warning(
                 f"自动登录：{NO_PICTURE_GIVE_UP_NOTE.format(task=label, proof=proof)}", notify=True
             )
@@ -553,16 +626,16 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._no_picture_reopens = 0
             if self._cancel_login_gated_batches():
                 scheduled_start.mark_run_pending(False)
-            self._set_stage("游戏画不出画面")
-            self._set_action("游戏关不掉，已取消这次执行。")
+            self._set_stage("游戏未显示画面")
+            self._set_action("无法关闭游戏，已取消本次任务。")
             self.log_warning(
-                f"自动登录：{label}已取消。游戏未显示画面，按 Alt+F4 也关不掉。"
+                f"自动登录：{label}已取消。游戏未显示画面，使用 Alt+F4 未能关闭游戏。"
                 "请手动重启游戏，确认画面正常后再开始。",
                 notify=True,
             )
             return True
-        self._reset_login_state("游戏画不出画面，已关掉重开，等待登录页。")
-        self._set_stage("游戏画不出画面，重开中")
+        self._reset_login_state("游戏未显示画面，正在重启游戏并等待登录页。")
+        self._set_stage("游戏未显示画面，正在重启")
         self._open_game_again()
         return True
 
@@ -1144,11 +1217,11 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return False
         # The title is up (or was a moment ago): the game is not already in.
         self._no_login_signal_since = None
-        self.info_set("TOUCH TO START", "开机画面没有这几个字")
+        self.info_set("TOUCH TO START", "标题画面未显示登录提示")
         if waited < TITLE_WAKE_AFTER_SECONDS:
             self._set_stage("等待登录页")
             self._set_action(
-                f"开机画面已载入，但没看到 TOUCH TO START，再看 {waited:.0f}/"
+                f"标题画面未显示 TOUCH TO START，已等待 {waited:.0f}/"
                 f"{TITLE_WAKE_AFTER_SECONDS:.0f} 秒。"
             )
             return True
@@ -1167,14 +1240,14 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return True
         self._wake_taps = taps + 1
         self._wake_tapped_at = now
-        self._set_stage("叫醒开机画面")
+        self._set_stage("唤醒标题画面")
         self._set_action(
-            f"开机画面 {waited:.0f} 秒未出现 TOUCH TO START（可能进了待机），"
-            f"点画面上方空白处（第 {taps + 1}/{TITLE_WAKE_TAPS_MAX} 次）。"
+            f"标题画面已连续 {waited:.0f} 秒未显示 TOUCH TO START，"
+            f"点击画面上方空白处尝试唤醒（第 {taps + 1}/{TITLE_WAKE_TAPS_MAX} 次）。"
         )
         self.log_info(
-            "自动登录：开机画面没有 TOUCH TO START、也不在「启动游戏中」，"
-            f"已等 {waited:.0f} 秒，点上方空白处叫醒（第 {taps + 1} 次）。"
+            "自动登录：未检测到 TOUCH TO START 或「启动游戏中」，"
+            f"已等 {waited:.0f} 秒，点击上方空白处尝试唤醒（第 {taps + 1} 次）。"
         )
         self._sleep_after_recognition()
         # Checked by the next look: the words back → the usual login press;
@@ -1197,8 +1270,9 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         )
         if held.look(wordless, now) < held.grace:
             return False
-        self.log_info("自动登录：点了以后开机画面还在、也没有 TOUCH TO START，回到叫醒开机画面。")
+        self.log_info("自动登录：点击后仍停留在标题画面，未检测到 TOUCH TO START，正在尝试唤醒。")
         self._state = "waiting"
+        self._capture_request = None
         self._login_clicked_at = self._title_pressed_at = None
         self._waiting_home_since = None
         return True
@@ -1342,33 +1416,39 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         label = self._waiting_run_name()
         if timeouts >= give_up and self._cancel_login_gated_batches():
             self.log_warning(
-                f"{label}启动失败：登录后连续 {timeouts} 次没有等到主页，本次任务已取消。"
+                f"{label}启动失败：登录后连续 {timeouts} 次未能进入主页，本次任务已取消。"
                 "请检查游戏画面，进入主页后再开始。",
                 notify=True,
             )
         self._reset_login_state()
         self._login_retry_not_before = now + retry_delay
 
-    def _cancel_waiting_singles(self, message: str) -> bool:
-        singles = single_runs_waiting(self.executor)
-        for task in singles:
-            task.cancel_resume()
-            task.disable()
-            task.info_set("状态", message)
-            self.log_info(f"自动登录：{task.name}，{message}")
-        return bool(singles)
-
-    def _cancel_login_gated_batches(self) -> bool:
-        """清除等待状态，避免下次登录意外启动已取消的任务。"""
-        cancelled = self._cancel_waiting_singles("自动登录未完成，本次任务未执行。")
-        for batch_class in login_gated_classes():
-            batch = self.executor.get_task_by_class(batch_class)
-            if batch is None or not getattr(batch, "_start_after_login", False):
-                continue
-            batch.cancel_resume()
-            batch.disable()
-            cancelled = True
-        return cancelled
+    def _cancel_login_gated_batches(
+        self, message: str = "自动登录未完成，本次任务未执行。", *, include_queued=False
+    ) -> bool:
+        """用户关闭登录时也撤回刚排队、尚未开始的恢复任务。"""
+        with login_resume.lock:
+            executor = self.executor
+            tasks = list(getattr(executor, "onetime_tasks", None) or ())
+            for cls in login_gated_classes():
+                task = executor.get_task_by_class(cls)
+                if task is not None and all(task is not one for one in tasks):
+                    tasks.append(task)
+            pending = login_waiters.pending_job()
+            cancelled = pending is not None and not pending.failure
+            if cancelled:
+                pending.failure = message
+            for task in tasks:
+                if not getattr(task, "_start_after_login", False) and not (
+                    include_queued and login_resume.queued(task)
+                ):
+                    continue
+                task.cancel_resume()
+                task.disable()
+                if callable(getattr(task, "info_set", None)):
+                    task.info_set("状态", message)
+                cancelled = True
+            return cancelled
 
     def _clear_popups_until_home(
         self,
@@ -1684,6 +1764,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
     def _reset_login_state(self, action: str = "重新进入自动登录识别。"):
         self._state = "waiting"
         self._home_bright_since = None
+        self._capture_request = None
         self._login_clicked_at = self._title_pressed_at = None
         self._waiting_home_since = None
         self._last_clear_click_at = 0.0

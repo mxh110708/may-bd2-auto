@@ -254,6 +254,34 @@ class JobTest(unittest.TestCase):
         self.assertIs(False, job["by_player"])
         self.assertEqual(payload, job["scheduled"])
 
+    def test_account_changed_before_handoff_or_retry_cancels_the_request(self):
+        task = SimpleNamespace(name=data.DAILY_BATCH, start_time=0)
+        with (
+            mock.patch.object(clone_flow.accounts, "current_id", return_value="1") as current,
+            mock.patch.object(clone_flow.accounts, "unreadable", return_value=""),
+            mock.patch.object(data, "busy", return_value=False),
+            mock.patch.object(data, "task_by_name", return_value=task),
+            mock.patch.object(data, "onetime_tasks", return_value=[]),
+            mock.patch.dict(clone_flow._waiting_job, {}, clear=True),
+            mock.patch.dict(clone_flow._started_job, {}, clear=True),
+            mock.patch.object(clone_flow, "_take_scheduled") as take,
+            mock.patch("src.ui.shell.actions.game_running", return_value=False),
+            mock.patch("src.ui.shell.actions.start") as start,
+            mock.patch("ok.core.events.communicate") as signals,
+        ):
+            clone_desktop.request_job(task.name, scheduled={"tasks": ["领取免费钻石"]})
+            current.return_value = "2"
+            clone_flow._run_pending_job()
+            take.assert_not_called()
+            signals.notification.emit.assert_called_once()
+            clone_flow._started_job.update(
+                task=task, at=1, tries=0, seen=False, run_mode="all", account="1"
+            )
+            clone_flow._check_started_job()
+            self.assertEqual(2, signals.notification.emit.call_count)
+            self.assertFalse(clone_flow._started_job)
+            start.assert_not_called()
+
     def test_the_open_run_job_has_no_slot(self):
         task = SimpleNamespace(name=data.DAILY_BATCH)
         clone_flow._request_job(None, task, "incomplete", {"scheduled": None})

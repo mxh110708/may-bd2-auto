@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from src.compat.safe_json import write_text_atomic
-from src.tasks.task_config import read_settings
+from src.tasks.task_config import TaskConfig, _different, _writer_lock, read_settings
 from src.utils import accounts
 
 UNAVAILABLE = "无法读取当前账号的魂之盘设置，请检查配置文件后重新加载。"
@@ -28,17 +28,53 @@ def load(task) -> dict | None:
 
 
 def save(task, key: str, value) -> bool:
-    account = accounts.current_id()
-    config = load(task)
-    if config is None or accounts.current_id() != account or accounts.unreadable():
+    return save_changes(task, {key: value}, account=accounts.current_id(), expected=load(task))
+
+
+def save_changes(task, edits: dict, *, account: str, expected: dict | None) -> bool:
+    """在同一次写入中切换棋盘并撤销重置授权。仅合并其他进程对独立字段的更改。"""
+    from src.tasks.SoulWagerTask import SoulWagerTask
+
+    if (
+        task is None
+        or expected is None
+        or accounts.unreadable()
+        or accounts.current_id() != account
+    ):
         return False
-    config[key] = value
+    checked = set(edits)
+    coupled = SoulWagerTask.config_class.coupled_keys
+    if checked & coupled:
+        checked.update(coupled)
+
+    def unchanged(config):
+        return all(not _different(config.get(k), expected.get(k)) for k in checked)
+
     if account == accounts.FIRST_ID:
-        return not getattr(config, "read_only_reason", "") and config.get(key) == value
+        config = load(task)
+        if config is None or accounts.current_id() != account or not unchanged(config):
+            return False
+        if isinstance(config, TaskConfig):
+            if not all(config.validate(k, v) for k, v in edits.items()):
+                return False
+            dict.update(config, edits)
+            config.save_file()
+        else:
+            config.update(edits)
+        return not getattr(config, "read_only_reason", "") and all(
+            not _different(config.get(k), v) for k, v in edits.items()
+        )
     path = accounts.path("SoulWagerTask.json", account)
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        write_text_atomic(path, json.dumps(config, ensure_ascii=False, indent=2))
-    except OSError:
+        with _writer_lock(path.parent):
+            latest = read_settings(path)
+            if latest is None and expected:
+                return False
+            config = latest or {}
+            if not unchanged(config) or accounts.unreadable() or accounts.current_id() != account:
+                return False
+            config.update(edits)
+            write_text_atomic(path, json.dumps(config, ensure_ascii=False, indent=2))
+    except (OSError, ValueError, TypeError):
         return False
     return True

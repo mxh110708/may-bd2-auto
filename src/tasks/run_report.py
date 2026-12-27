@@ -198,7 +198,7 @@ def loose_trade(started: float | None, finished: float) -> dict | None:
         found = [
             trade
             for ts, trade in _loose_trade
-            if (started is None or ts >= started - 1) and ts <= finished + 1
+            if (started is None or ts >= started) and ts <= finished
         ]
     return copy.deepcopy(found[-1]) if found else None
 
@@ -251,7 +251,7 @@ def loose_note(started: float | None, finished: float) -> str:
         found = [
             note
             for ts, note in _loose_notes
-            if (started is None or ts >= started - 1) and ts <= finished + 1
+            if (started is None or ts >= started) and ts <= finished
         ]
     return "，".join(dict.fromkeys(found))
 
@@ -444,6 +444,6 @@ def loose_pictures(started: float | None, finished: float) -> dict[str, list[str
     found: dict[str, list[str]] = {}
     with _lock:
         for ts, kind, path in _loose:
-            if (started is None or ts >= started - 1) and ts <= finished + 1:
+            if (started is None or ts >= started) and ts <= finished:
                 found.setdefault(kind, []).append(path)
     return found

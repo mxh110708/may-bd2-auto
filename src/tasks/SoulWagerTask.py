@@ -12,6 +12,7 @@ from dataclasses import replace
 from ok.task.exceptions import TaskDisabledException
 from qfluentwidgets import FluentIcon
 
+from src.tasks import login_resume
 from src.tasks.BaseBD2Task import RecognitionConfig
 from src.tasks.RewardClaimTasks import _ClaimTaskBase
 from src.tasks.soul_wager import options, planner, run_state, screen, token_shop
@@ -72,7 +73,6 @@ class SoulWagerTask(_ClaimTaskBase):
     config_class = _SoulConfig
     claim_log_name = "soul_wager"
     _run_account: str | None = None
-    _resume_account: str | None = None
     # 本任务已有局数上限，整项重试可能重复重置通关记录或兑换道具。
     frozen_retry = False
     failure_retry = False
@@ -106,7 +106,7 @@ class SoulWagerTask(_ClaimTaskBase):
         account = accounts.current_id()
         if accounts.unreadable() or self._run_account not in (None, account):
             message = "账号已切换或账号配置无法读取，魂之盘任务已停止。"
-            self.info_set("状态", message)
+            login_resume.reject(self, message)
             self.log_info(message)
             raise TaskDisabledException()
         return account
@@ -115,7 +115,7 @@ class SoulWagerTask(_ClaimTaskBase):
         settings = options.load(self)
         self._checked_account()
         if settings is None:
-            self.info_set("状态", options.UNAVAILABLE)
+            login_resume.reject(self, options.UNAVAILABLE)
             self.log_info(options.UNAVAILABLE)
             raise TaskDisabledException()
         return settings
@@ -126,8 +126,8 @@ class SoulWagerTask(_ClaimTaskBase):
 
     def run(self) -> bool:
         self._start_after_login = False
-        self._run_account = self._resume_account or accounts.current_id()
-        self._resume_account = None
+        run = getattr(self, "_login_run", None)
+        self._run_account = run.account if run else accounts.current_id()
         try:
             self._settings()
             self.info_set("状态", f"启动{self.name}。")
@@ -184,9 +184,9 @@ class SoulWagerTask(_ClaimTaskBase):
         if waits >= LOGIN_WAITS_MAX:
             self._why = f"游戏再次回到标题画面，已恢复 {waits} 次，本次停止"
             return False
+        if not login_resume.wait(self, login):
+            return False
         self._login_waits = waits + 1
-        self._resume_account = self._checked_account()
-        self._start_after_login = True
         message = "等待自动登录进入主页后开始挑战"
         self.info_set("当前阶段", message)
         self.info_set("状态", f"{LABEL}：{message}。")
@@ -197,27 +197,15 @@ class SoulWagerTask(_ClaimTaskBase):
     def release_after_login(cls, executor) -> bool:
         """The auto-login is home: start the run that waited for it."""
         task = executor.get_task_by_class(cls)
-        if task is None or not getattr(task, "_start_after_login", False):
-            return False
-        task._start_after_login = False
-        if accounts.unreadable() or task._resume_account not in (None, accounts.current_id()):
-            task.cancel_resume()
-            task.info_set("状态", "等待登录期间账号已变化，已取消恢复。")
-            return False
-        task._enabled = True
-        if not executor.enqueue_onetime_task(task):
-            task._enabled = False
-            task.cancel_resume()
-            task.info_set("状态", "登录后未能重新加入任务队列，请手动启动。")
+        if not login_resume.release(task, executor):
             return False
         task.log_info(f"{LABEL}：自动登录完成，开始挑战。")
         return True
 
     def cancel_resume(self) -> None:
         """A start by the player, or 停止 while it waits."""
-        self._start_after_login = False
+        login_resume.cancel(self)
         self._login_waits = 0
-        self._resume_account = None
 
     def _play_boards(self, cleared: list[str]) -> bool:
         choice = str(self._settings().get(BOARD_KEY, NEXT_BOARD))

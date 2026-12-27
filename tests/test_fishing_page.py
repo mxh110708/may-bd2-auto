@@ -63,6 +63,43 @@ class FishingPageTest(unittest.TestCase):
         self.assertFalse(page.sell.isEnabled())
         self.assertFalse(page.clear_first.isEnabled())
 
+    def test_unknown_rod_choices_and_invalid_switches_do_not_grant_permission(self):
+        keys = ui._keys()
+        price = 50000
+        for value in ("false", "true", 1, None):
+            self.task.config.update(
+                dict.fromkeys(
+                    (
+                        keys.SELL_KEY,
+                        keys.SELL_RARE_KEY,
+                        keys.SELL_LEGEND_KEY,
+                        keys.BUY_BAIT_KEY,
+                        keys.BUY_ROD_KEY,
+                        keys.CLEAR_FIRST_KEY,
+                        keys.BAIT_KEY,
+                    ),
+                    value,
+                )
+            )
+            self.page._load()
+            for control in (
+                self.page.sell, self.page.sell_rare, self.page.sell_legend, self.page.clear_first,
+                self.page.buy_bait, self.page.buy_rod, self.page.bait,
+            ):
+                self.assertFalse(control.isChecked())
+        self.task.config[keys.BUY_ROD_KEY] = True
+        for value, shown in (
+            ("不買", keys.NO_ROD), ("旧选项", keys.NO_ROD), ("rod_classic", keys.NO_ROD),
+            ("rod_titan_trawl", "泰坦征服者"), ("命運之線", "命运之丝"),
+        ):
+            self.task.config[keys.ROD_TIER_KEYS[price]] = value
+            self.page._load()
+            index = self.page.rod_tiers[price].currentIndex()
+            self.assertEqual(shown, keys.ROD_TIER_CHOICES[price][index])
+            wanted = keys.FishingTask._wanted_rods(self.task)
+            picked = keys.rods.pick({"rod_selfless"}, 50000, wanted)
+            self.assertEqual(shown, picked.cn if picked else keys.NO_ROD)
+
     def test_stops_local_and_login_wait(self):
         with patch.object(ui.actions, "stop") as stop:
             for waiting in (False, True):

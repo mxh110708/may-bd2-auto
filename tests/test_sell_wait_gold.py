@@ -159,6 +159,21 @@ class GoldConfirmsTheSaleTest(unittest.TestCase):
 
 
 class GoldReadTest(unittest.TestCase):
+    def test_clipped_before_balance_cannot_confirm_an_unchanged_sale(self):
+        trader = object.__new__(Trader)
+        trader.task = SimpleNamespace(info_set=lambda *_args: None)
+        for width in (1920, 2560, 3840):
+            frame = np.zeros((width * 9 // 16, width, 3), dtype=np.uint8)
+            with self.subTest(width=width):
+                count = box("313,046")
+                count.x = 1600 * width / 1920
+                count.width = 144 * width / 1920
+                trader.vision = SimpleNamespace(ocr_boxes=lambda *_a, **_k: [box("1,234"), count])
+                self.assertIsNone(trader._sale_gold(frame))
+                count.name = "313,046,665"
+                count.width = 133 * width / 1920
+                self.assertEqual(313046665, trader._sale_gold(frame))
+
     def read(self, *texts):
         trader = object.__new__(Trader)
         trader.task = SimpleNamespace(info_set=lambda *_args: None)
@@ -230,7 +245,14 @@ class GoldOnTheRealPageTest(unittest.TestCase):
                 round(y0 * height) : round(y1 * height), round(x0 * width) : round(x1 * width)
             ]
             found = _ENGINE.ocr(crop)[0] or []
-            return [SimpleNamespace(name=str(item[1][0])) for item in found]
+            return [
+                SimpleNamespace(
+                    name=str(text[0]),
+                    x=round(x0 * width) + min(p[0] for p in points),
+                    width=max(p[0] for p in points) - min(p[0] for p in points),
+                )
+                for points, text in found
+            ]
 
         trader = object.__new__(Trader)
         trader.task = SimpleNamespace(info_set=lambda *_args: None)

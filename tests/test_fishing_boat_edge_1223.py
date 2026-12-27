@@ -105,7 +105,7 @@ class BoatEdgeTest(unittest.TestCase):
         task = fake_task(game, clock, count=2, sell=False, home=False)
         with mock.patch.object(task_file, "monotonic", clock):
             self.assertFalse(task.run())
-        self.assertIn("背包满了", task.info["状态"])
+        self.assertIn("背包已满", task.info["状态"])
         self.assertEqual((("w", 2),), task._edge_way)
 
     def test_the_next_sail_walks_there_at_once(self):

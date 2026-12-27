@@ -77,6 +77,28 @@ class RodBuyBoxTest(unittest.TestCase):
 
 
 class PurchaseSafetyTest(unittest.TestCase):
+    def test_rod_choice_rechecked_at_the_buy_button(self):
+        from src.utils import clone_desktop
+
+        for selection in ("不買", "旧选项", "黑曜之楔", "rod_titan_trawl"):
+            with self.subTest(selection=selection):
+                game = RodShopGame(Clock(), silver=19070)
+                task = rod_task(game)
+
+                def reload_settings(config):
+                    if game.box is not None:
+                        config[fishing.ROD_TIER_KEYS[12500]] = selection
+                    return True
+
+                with (
+                    mock.patch.object(clone_desktop, "in_clone", return_value=True),
+                    mock.patch.object(clone_desktop, "reload_config", side_effect=reload_settings),
+                    mock.patch.object(fishing, "monotonic", game.clock),
+                ):
+                    task.upgrade_rod()
+                self.assertEqual([], game.buy_presses)
+                self.assertEqual(19070, game.silver)
+
     def test_unrecognized_switches_do_not_authorize_purchases(self):
         for value in (False, None, "false", "0"):
             game = RodShopGame(Clock())
@@ -208,7 +230,7 @@ class BaitMoneyTest(unittest.TestCase):
     def test_silver_saved_for_a_rod_is_left_alone(self):
         ordered, task = self._order(silver=8016, rod_on=True, owned=("rod_high_performance",))
         self.assertEqual([], ordered)
-        self.assertIn("钓竿", task.lines[0])
+        self.assertIn("鱼竿", task.lines[0])
         # every wanted rod owned: the bait may have it
         ordered, _task = self._order(silver=8016, rod_on=True)
         self.assertEqual(26, ordered[0])

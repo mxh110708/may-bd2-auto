@@ -45,7 +45,7 @@ class LoginWaitCapTest(unittest.TestCase):
         self.assertEqual(["cancel_resume", "disable"], daily.calls)
         reason, notify = task.warnings[-1]
         self.assertIn("失败", reason)
-        self.assertIn("没有等到主页", reason)
+        self.assertIn("未能进入主页", reason)
         self.assertTrue(notify)
 
     def test_only_the_first_timeout_notifies(self):

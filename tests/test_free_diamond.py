@@ -194,8 +194,8 @@ class ManyCardsTest(unittest.TestCase):
 
 
 class DialogTest(unittest.TestCase):
-    def test_confirm_without_a_price_is_pressed(self):
-        for confirm in ("购买", "确认", "免费"):
+    def test_only_an_explicit_free_button_for_the_same_pack_is_pressed(self):
+        for confirm in ("购买", "确认", "领取", "免费"):
             with self.subTest(confirm=confirm):
                 kind, box = dialog_choice(
                     boxes(
@@ -205,10 +205,27 @@ class DialogTest(unittest.TestCase):
                             (confirm, 1100, 800, 60, 28),
                         ],
                         True,
-                    )
+                    ),
+                    "免费钻礼包1",
                 )
-                self.assertEqual("confirm", kind)
-                self.assertEqual(1100, box.x)
+                self.assertEqual("confirm" if confirm == "免费" else "cancel", kind)
+                self.assertEqual(1100 if confirm == "免费" else 760, box.x)
+
+    def test_body_price_wrong_pack_and_overlaid_titles_are_never_confirmed(self):
+        title = ("免费钻石礼包1", 750, 410, 150, 30)
+        buttons = [("取消", 760, 800, 60, 28), ("免费", 1100, 800, 60, 28)]
+        for rows in (
+            [title, ("￥120", 900, 610, 100, 25)],
+            [title, ("30", 900, 610, 100, 25)],
+            [title, ("◎", 900, 610, 100, 25)],
+            [title, ("免费钻石礼包2", 750, 370, 150, 30)],
+            [("免费钻石礼包2", 750, 410, 150, 30)],
+            [("免费钻石礼包1", 400, 310, 150, 30)],
+            [],
+        ):
+            with self.subTest(rows=rows):
+                self.assertEqual("cancel", dialog_choice(boxes(rows + buttons), title[0])[0])
+        self.assertEqual("cancel", dialog_choice(boxes([title, *buttons]))[0])
 
     def test_a_price_on_the_confirm_button_cancels(self):
         for confirm in ("购买JP￥120", "购买 1,500", "购买 NT$30"):
@@ -305,10 +322,10 @@ class FlowTest(unittest.TestCase):
 
         def click(box, after_sleep=0.8):
             task.calls.append(("click", box.name))
-            if box.name == "免费":
+            if box.name == "免费" and not (state["pressed"] and state["dialog"]):
                 state["pressed"] = True
                 state["presses"] += 1
-            elif box.name in ("购买", "取消"):
+            elif box.name in ("免费", "购买", "取消"):
                 state["dialog"] = None
 
         task._click_reference_box = click
@@ -350,13 +367,47 @@ class FlowTest(unittest.TestCase):
             dialog=[
                 ("免费钻石礼包1", 750, 410, 150, 30),
                 ("取消", 760, 800, 60, 28),
-                ("购买", 1100, 800, 60, 28),
+                ("免费", 1100, 800, 60, 28),
             ],
         )
         self.assertTrue(task._claim_on_shop_page())
         self.assertEqual(
-            [("click", "免费"), ("click", "购买")], [c for c in task.calls if c[0] == "click"]
+            [("click", "免费"), ("click", "免费")], [c for c in task.calls if c[0] == "click"]
         )
+
+    def test_unrelated_dialog_is_cancelled_even_when_background_title_matches(self):
+        for button in ("购买", "免费"):
+            task = self.task(
+                GRID_CN,
+                dialog=[
+                    ("免费钻石礼包1", 750, 410, 150, 30),
+                    ("￥120", 970, 610, 80, 30),
+                    ("取消", 760, 800, 60, 28),
+                    (button, 1100, 800, 60, 28),
+                ],
+            )
+            self.assertIsNone(task._claim_on_shop_page())
+            self.assertEqual(
+                ["免费", "取消"], [name for action, name in task.calls if action == "click"]
+            )
+
+    def test_multiple_or_misplaced_cancel_is_never_clicked(self):
+        for cancels in (
+            [("取消", 1100, 800, 60, 28)],
+            [("取消", 765, 400, 60, 28)],
+            [("取消", 1100, 800, 60, 28), ("取消", 760, 800, 60, 28)],
+        ):
+            task = self.task(
+                GRID_CN,
+                dialog=[
+                    ("免费钻石礼包1", 750, 410, 150, 30),
+                    *cancels,
+                    ("购买", 1100, 800, 60, 28),
+                ],
+            )
+            self.assertIsNone(task._claim_on_shop_page())
+            self.assertIn(("esc",), task.calls)
+            self.assertEqual([("click", "免费")], [c for c in task.calls if c[0] == "click"])
 
     def test_priced_dialog_is_cancelled(self):
         task = self.task(

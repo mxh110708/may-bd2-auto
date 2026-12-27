@@ -114,7 +114,7 @@ class LateBiteTest(unittest.TestCase):
             ok, task, game = self.run_task(count=1, bite_after=9.0, home=False)
         self.assertTrue(ok, task.info.get("状态"))
         self.assertEqual((1, 1, 0), (game.casts, game.landed, game.lost_presses))
-        self.assertIn("新冒出", task.info["上钩"])
+        self.assertIn("出现新的亮条", task.info["上钩"])
 
     def test_scenery_that_went_away_does_not_hide_the_bite_for_good(self):
         # A 「!」 look where the bite comes, 0.3-0.6 s after the cast only.

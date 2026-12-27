@@ -47,7 +47,7 @@ $authorized = $false
 if ((Uninstall) -or $removed.Count) { throw 'Failed restore discarded a backup' }
 $authorized = $true
 if (-not (Uninstall)) { throw 'Restore failed' }
-if (($removed -join ',') -ne 'CloneDesktop.exe,quality.txt,display.txt,display-status.txt,smooth-view.txt,setup-state.json') {
+if (($removed -join ',') -ne 'CloneDesktop.exe,quality.txt,display.txt,display-status.txt,setup-state.json') {
     throw 'Viewer settings were not cleared before removing the backup'
 }
 Apply-RdpQualityPolicies @{} 60

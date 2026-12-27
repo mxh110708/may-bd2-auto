@@ -70,7 +70,7 @@ class GameSoundTest(unittest.TestCase):
     def start_a_run_before(self):
         """The left-over check was already done by an earlier run."""
         saved = self.saved() if self.file.exists() else {}
-        saved[game_sound.CHECKED_KEY] = ["speakers", "headset"]
+        saved["left_over_outputs"] = ["speakers", "headset"]
         self.file.write_text(json.dumps(saved), encoding="utf-8")
 
     def saved(self):
@@ -298,62 +298,145 @@ class GameSoundTest(unittest.TestCase):
         self.assertTrue(volume.muted)
         self.assertIn("2", self.saved()[game_sound.MUTED_KEY])
 
-    def test_a_game_left_muted_by_an_older_version_gets_its_sound_back_once(self):
-        # Leo 2026-12-08: players already stuck muted get it back once; after
-        # that a game the player muted stays muted.
+    def test_unrecorded_mute_is_not_changed_on_first_run_or_after_upgrade(self):
+        for old in ({}, {"left_over_checked": True}, {"give_back_done": []}):
+            with self.subTest(old=old):
+                self.file.write_text(json.dumps({game_sound.MUTE_KEY: True, **old}), "utf-8")
+                manual = FakeVolume(muted=True)
+                self.mixer.games[100] = [manual]
+                game_sound.follow(True, 100, now=0)
+                game_sound.follow(False, 100, now=1)
+                self.assertTrue(manual.muted)
+                self.assertEqual([], manual.calls)
+
+    def test_manual_repair_unmutes_connected_game_only(self):
+        manual = FakeVolume(muted=True)
+        self.mixer.games[100] = [manual]
+        self.mixer.games[200] = [FakeVolume(muted=True)]
+        self.assertIsNone(game_sound.restore_current(0))
+        self.assertIsNone(game_sound.restore_current(300))
+        self.assertTrue(game_sound.restore_current(100))
+        self.assertFalse(manual.muted)
+        self.assertTrue(self.mixer.games[200][0].muted)
+        manual.muted = True
+        game_sound.follow(False, 100, now=1)
+        self.assertTrue(manual.muted)
+
+    def test_manual_repair_cannot_override_a_run(self):
         game_sound.set_enabled(True)
-        stuck = FakeVolume(muted=True)
-        self.mixer.games[100] = [stuck]
+        volume = FakeVolume()
+        self.mixer.games[100] = [volume]
         game_sound.follow(True, 100, now=0)
-        game_sound.follow(False, 100, now=1)
-        self.assertFalse(stuck.muted)
-        stuck.muted = True  # the player mutes it on purpose
-        game_sound.follow(True, 100, now=2)
-        game_sound.follow(False, 100, now=3)
-        self.assertTrue(stuck.muted)
+        self.assertIsNone(game_sound.restore_current(100))
+        self.assertTrue(volume.muted)
 
-    def test_turning_the_setting_off_gives_a_stuck_game_its_sound_back(self):
-        # 2026-12-17: 开关「跑的时候静音」、重下、重开游戏都还是没声音。Windows
-        # remembers the mute, the tool has no record of it: turning the
-        # setting off must still give the sound back.
-        self.start_a_run_before()
-        game_sound.set_enabled(True)
-        stuck = FakeVolume(muted=True)
-        self.mixer.games[100] = [stuck]
-        game_sound.follow(False, 100, now=0)
-        self.assertTrue(stuck.muted)  # no record: left alone
-        game_sound.set_enabled(False)
-        game_sound.follow(False, 100, now=1)
-        self.assertFalse(stuck.muted)
-        stuck.muted = True  # the player mutes it on purpose afterwards
-        game_sound.follow(False, 100, now=2)
-        self.assertTrue(stuck.muted)  # once only
-
-    def test_setting_turned_off_with_the_game_closed_waits_for_it(self):
-        self.start_a_run_before()
-        game_sound.set_enabled(True)
-        game_sound.set_enabled(False)
-        game_sound.follow(False, 0, now=0)
-        game_sound.follow(False, 100, now=1)  # opened, no sound yet
-        stuck = FakeVolume(muted=True)
-        self.mixer.games[100] = [stuck]
-        game_sound.follow(False, 100, now=2)
-        self.assertTrue(stuck.muted)  # waits RETRY_SECONDS
-        game_sound.follow(False, 100, now=1 + game_sound.RETRY_SECONDS + 0.1)
-        self.assertFalse(stuck.muted)
-
-    def test_setting_turned_off_is_kept_when_the_tool_closes_first(self):
-        # Turned off with the game closed, tool closed, both opened later.
-        self.start_a_run_before()
+    def test_setting_turned_off_has_no_effect_on_a_later_manual_mute(self):
         game_sound.set_enabled(True)
         game_sound.set_enabled(False)
         game_sound.restore()
         self.restart_tool()
         game_sound.restore_left_over()
-        stuck = FakeVolume(muted=True)
-        self.mixer.games[100] = [stuck]
+        manual = FakeVolume(muted=True)
+        self.mixer.games[100] = [manual]
         game_sound.follow(False, 100, now=0)
-        self.assertFalse(stuck.muted)
+        self.assertTrue(manual.muted)
+        self.assertEqual([], manual.calls)
+
+    def test_same_process_new_output_is_muted_and_original_manual_mute_remains(self):
+        self.file.write_text('{"mute_while_running":true,"left_over_checked":true}', "utf-8")
+        original = FakeVolume(muted=True, output="A")
+        new = FakeVolume(output="B")
+        self.mixer.games[100] = [original]
+        game_sound.follow(True, 100, now=1)
+        self.mixer.games[100].append(new)
+        game_sound.follow(True, 100, now=20)
+        self.assertTrue(new.muted)
+        self.assertEqual(["B"], self.saved()[game_sound.MUTED_KEY]["1"]["outputs"])
+        game_sound.follow(False, 100, now=30)
+        self.assertTrue(original.muted)
+        self.assertFalse(new.muted)
+        self.assertEqual([], original.calls)
+        game_sound.set_enabled(False)
+        game_sound.set_enabled(True)
+        later = FakeVolume(muted=True, output="C")
+        self.mixer.games[100].append(later)
+        game_sound.follow(False, 100, now=120)
+        self.assertTrue(later.muted)
+        self.assertEqual([], later.calls)
+
+    def test_read_or_mute_failure_does_not_authorize_a_later_unmute(self):
+        game_sound.set_enabled(True)
+        for method in ("GetMute", "SetMute"):
+            with self.subTest(method=method):
+                volume = FakeVolume()
+                self.mixer.games[100] = [volume]
+                with mock.patch.object(volume, method, side_effect=OSError("gone")):
+                    game_sound.follow(True, 100, now=0)
+                volume.muted = True
+                game_sound.follow(False, 100, now=1)
+                self.assertTrue(volume.muted)
+                self.assertNotIn(game_sound.OWED_KEY, self.saved())
+
+    def test_failed_record_write_reverts_only_the_new_output(self):
+        game_sound.set_enabled(True)
+        first, second = FakeVolume(), FakeVolume(output="headset")
+        self.mixer.games[100] = [first]
+        game_sound.follow(True, 100, now=1)
+        self.mixer.games[100].append(second)
+        with mock.patch.object(game_sound, "write_text_atomic", side_effect=PermissionError):
+            game_sound.follow(True, 100, now=5)
+        self.assertTrue(first.muted)
+        self.assertFalse(second.muted)
+        self.assertEqual(["speakers"], self.saved()[game_sound.MUTED_KEY]["1"]["outputs"])
+        game_sound.follow(False, 100, now=6)
+        self.assertFalse(first.muted)
+
+    def test_mixed_sessions_never_authorize_a_device_wide_unmute(self):
+        game_sound.set_enabled(True)
+        silent, audible = FakeVolume(muted=True), FakeVolume()
+        self.mixer.games[100] = [silent, audible]
+        game_sound.follow(True, 100, now=1)
+        game_sound.follow(False, 100, now=2)
+        self.assertEqual([], silent.calls)
+        self.assertTrue(silent.muted)
+        self.assertFalse(audible.muted)
+
+    def test_legacy_marker_without_device_does_not_unmute_all_outputs(self):
+        self.file.write_text('{"muted":{"1":{"pid":100,"was_muted":false}}}', "utf-8")
+        first, second = FakeVolume(muted=True), FakeVolume(muted=True, output="headset")
+        self.mixer.games[100] = [first, second]
+        game_sound.restore_left_over()
+        game_sound.follow(False, 100, now=5)
+        self.assertEqual([], first.calls)
+        self.assertEqual([], second.calls)
+
+    def test_settings_button_only_repairs_the_active_game_when_idle(self):
+        from types import SimpleNamespace
+
+        from src.ui.shell import data, settings
+        from src.utils import game_process
+
+        page = SimpleNamespace(restore_sound_row=mock.Mock())
+        manager = SimpleNamespace(hwnd_window=SimpleNamespace(hwnd=5))
+        og = SimpleNamespace(device_manager=manager)
+        manual = FakeVolume(muted=True)
+        self.mixer.games[100] = [manual]
+        with (
+            mock.patch.object(data, "og", return_value=og),
+            mock.patch.object(data, "busy", return_value=True) as busy,
+            mock.patch.object(data, "waiting_for_login", return_value=False),
+            mock.patch.object(game_sound, "pid_of", return_value=100),
+            mock.patch.object(game_process, "game_opened", return_value=({101}, 0)) as opened,
+        ):
+            settings.SettingsPage._restore_game_sound(page)
+            self.assertEqual([], manual.calls)
+            busy.return_value = False
+            settings.SettingsPage._restore_game_sound(page)
+            self.assertEqual([], manual.calls)
+            opened.return_value = ({100}, 0)
+            settings.SettingsPage._restore_game_sound(page)
+        self.assertEqual([0], manual.calls)
+        page.restore_sound_row.set_sub.assert_called_with("游戏声音已恢复。")
 
     def test_an_unmute_windows_refused_stays_owed(self):
         self.start_a_run_before()
@@ -477,9 +560,8 @@ class GameSoundTest(unittest.TestCase):
             self.mixer.games.clear()
             game_sound.follow(True, 0, now=number * 10 + 1)
         saved = self.saved()
-        for key in (game_sound.OWED_KEY, game_sound.CHECKED_KEY):
-            self.assertEqual(len(saved[key]), game_sound.MAX_OUTPUTS)
-            self.assertIn(f"remote{game_sound.MAX_OUTPUTS + 4}", saved[key])
+        self.assertEqual(len(saved[game_sound.OWED_KEY]), game_sound.MAX_OUTPUTS)
+        self.assertIn(f"remote{game_sound.MAX_OUTPUTS + 4}", saved[game_sound.OWED_KEY])
 
     def test_the_clones_output_is_the_same_one_each_time_it_opens(self):
         # 2K 2026-12-22: 「遠端音訊」 got ...04, then ...05; the owed unmute of
@@ -496,32 +578,27 @@ class GameSoundTest(unittest.TestCase):
         )
         self.assertEqual(game_sound._names([]), "无")
 
-    def test_setting_turned_off_gives_back_every_output_once(self):
+    def test_switching_off_does_not_unmute_other_devices(self):
         self.start_a_run_before()
         game_sound.set_enabled(True)
         game_sound.set_enabled(False)
-        speakers = FakeVolume(muted=True, output="speakers")
-        self.mixer.games[100] = [speakers]
-        game_sound.follow(False, 100, now=0)
-        self.assertFalse(speakers.muted)
-        headset = FakeVolume(muted=True, output="headset")
-        self.mixer.games[100] = [headset]
-        game_sound.follow(False, 100, now=game_sound.LOOK_AGAIN_SECONDS + 0.1)
-        self.assertFalse(headset.muted)
-        headset.muted = True  # the player's own mute
-        game_sound.follow(False, 100, now=3 * game_sound.LOOK_AGAIN_SECONDS)
-        self.assertTrue(headset.muted)
+        for index, name in enumerate(("speakers", "headset")):
+            manual = FakeVolume(muted=True, output=name)
+            self.mixer.games[100] = [manual]
+            game_sound.follow(False, 100, now=index * game_sound.LOOK_AGAIN_SECONDS)
+            self.assertEqual([], manual.calls)
 
-    def test_setting_turned_off_and_on_again_still_gives_the_sound_back(self):
+    def test_toggling_again_does_not_unmute_on_the_next_run(self):
         self.start_a_run_before()
         game_sound.set_enabled(True)
         game_sound.set_enabled(False)
         game_sound.set_enabled(True)
-        stuck = FakeVolume(muted=True)
-        self.mixer.games[100] = [stuck]
-        game_sound.follow(True, 100, now=0)  # a run starts right away
+        manual = FakeVolume(muted=True)
+        self.mixer.games[100] = [manual]
+        game_sound.follow(True, 100, now=0)
         game_sound.follow(False, 100, now=1)
-        self.assertFalse(stuck.muted)
+        self.assertTrue(manual.muted)
+        self.assertEqual([], manual.calls)
 
     def test_windows_own_system_sounds_are_never_touched(self):
         system = FakeVolume(muted=True)  # Windows lists them as process 0
@@ -555,7 +632,7 @@ class GameSoundTest(unittest.TestCase):
         self.assertTrue(game_sound.enabled())
         self.assertIn(game_sound.OWED_KEY, self.saved())
 
-    def test_setting_turned_off_mid_run_unmutes_a_game_muted_before(self):
+    def test_setting_turned_off_mid_run_preserves_a_game_muted_before(self):
         self.start_a_run_before()
         game_sound.set_enabled(True)
         stuck = FakeVolume(muted=True)
@@ -563,7 +640,8 @@ class GameSoundTest(unittest.TestCase):
         game_sound.follow(True, 100, now=0)  # taken as the player's own mute
         game_sound.set_enabled(False)
         game_sound.follow(True, 100, now=1)
-        self.assertFalse(stuck.muted)
+        self.assertTrue(stuck.muted)
+        self.assertEqual([], stuck.calls)
         self.assertFalse(game_sound.holding())
 
     def test_setting_turned_off_clears_an_owed_unmute(self):
@@ -619,6 +697,27 @@ class GameSoundTest(unittest.TestCase):
         with mock.patch.object(self.mixer, "volumes", broken):
             game_sound.follow(True, 100, now=0)
         self.assertFalse(game_sound.holding())
+
+    def test_mixer_and_game_process_reads_propagate_stops(self):
+        from ok.task.exceptions import TaskDisabledException
+
+        from src.utils import game_process
+
+        with (
+            mock.patch.object(self.mixer, "volumes", side_effect=TaskDisabledException),
+            self.assertRaises(TaskDisabledException),
+        ):
+            game_sound._volumes(100)
+        with (
+            mock.patch.object(FakeVolume, "GetMute", side_effect=TaskDisabledException),
+            self.assertRaises(TaskDisabledException),
+        ):
+            game_sound._mute_state(FakeVolume())
+        with (
+            mock.patch("win32gui.EnumWindows", side_effect=TaskDisabledException),
+            self.assertRaises(TaskDisabledException),
+        ):
+            game_process._pids_with_windows()
 
     def test_left_over_mute_is_undone_at_start(self):
         volume = FakeVolume(muted=True)

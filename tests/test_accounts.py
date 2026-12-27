@@ -80,6 +80,17 @@ class AccountsTest(_InFolder):
         accounts.switch("1", config, keys)
         self.assertEqual(config, dict.fromkeys(keys, True))
 
+    def test_broken_opt_in_ticks_are_not_authorization(self):
+        keys = ("领取免费钻石", "格鲁Talk")
+        second = accounts.add()
+        state = accounts._read().copy()
+        state["ticks"][second.id] = dict(zip(keys, ["false", 1]))
+        accounts._write(state)
+        config = dict.fromkeys(keys, True)
+        self.assertEqual(dict.fromkeys(keys, False), accounts.saved_ticks(second.id))
+        accounts.switch(second.id, config, keys)
+        self.assertEqual(config, dict.fromkeys(keys, False))
+
     def test_first_and_current_accounts_cannot_be_deleted(self):
         second = accounts.add()
         with self.assertRaises(accounts.AccountError):

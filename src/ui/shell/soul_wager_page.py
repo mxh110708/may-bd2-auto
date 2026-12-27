@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
+
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QSizePolicy
 
@@ -20,6 +22,8 @@ from src.ui.shell.widgets import (
     Text,
     Toggle,
     hbox,
+    t,
+    tf,
     vbox,
 )
 from src.utils import accounts
@@ -41,13 +45,14 @@ class SoulWagerPage(Page):
 
         self.keys = keys
         self._account = None
+        self._snapshot = None
         self._save_failed = False
         self._stamp = None
         self._cleared = {}
         card = Card()
         column = vbox(card, (22, 20, 22, 20), 14)
         head = hbox(None, (0, 0, 0, 0), 10)
-        head.addWidget(Text(f"第 {season()['season']} 赛季", "h2"))
+        head.addWidget(Text(tf("第 {n} 赛季", n=season()["season"]), "h2"))
         self.progress = pill()
         head.addWidget(self.progress)
         head.addStretch(1)
@@ -60,7 +65,9 @@ class SoulWagerPage(Page):
         for n, (name, board) in enumerate(season()["boards"].items(), 1):
             tile = StageTile(n)
             tile.name.set_text(name)
-            tile.setAccessibleName(f"第 {n} 盘 {name}，共 {board['stages']} 关")
+            tile.setAccessibleName(
+                tf("第 {n} 盘 {name}，共 {total} 关", n=n, name=t(name), total=board["stages"])
+            )
             tile.toggled.connect(self._pick)
             self.tiles[n] = tile
         column.addWidget(FlowGrid(self.tiles.values(), len(self.tiles)))
@@ -69,7 +76,7 @@ class SoulWagerPage(Page):
         self.runs.valueChanged.connect(lambda n: self._save(keys.RUNS_KEY, n))
         self.again = Toggle()
         self.again.toggled.connect(lambda on: self._save(keys.AGAIN_KEY, on))
-        self.again.setToolTip(keys.AGAIN_HINT)
+        self.again.setToolTip(t(keys.AGAIN_HINT))
         self.shop = Toggle()
         self.shop.toggled.connect(lambda on: self._save(keys.SHOP_KEY, on))
         column.addWidget(
@@ -89,7 +96,14 @@ class SoulWagerPage(Page):
         self.ticks = {}
         for ware in token_shop.wares():
             name = ware["name"]
-            tick = CheckBox(f"{name}（{ware['price']} 筹码，限 {ware['limit']} 次）")
+            tick = CheckBox(
+                tf(
+                    "{name}（{price} 筹码，限 {limit} 次）",
+                    name=t(name),
+                    price=ware["price"],
+                    limit=ware["limit"],
+                )
+            )
             tick.toggled.connect(self._save_wares)
             self.ticks[name] = tick
         self.wares = FlowGrid(self.ticks.values(), 2)
@@ -111,8 +125,13 @@ class SoulWagerPage(Page):
         return data.task_by_class_name(TASK)
 
     def _save(self, key, value):
+        self._save_changes({key: value})
+
+    def _save_changes(self, edits):
         if self._account == accounts.current_id() and not self._busy():
-            self._save_failed = not options.save(self.task(), key, value)
+            self._save_failed = not options.save_changes(
+                self.task(), edits, account=self._account, expected=self._snapshot
+            )
         self.refresh()
 
     def _save_wares(self):
@@ -122,15 +141,10 @@ class SoulWagerPage(Page):
         self._pick(0, False)
 
     def _pick(self, number, _checked):
-        if self._account == accounts.current_id() and not self._busy():
-            task = self.task()
-            # 切换目标时不能把对上一盘的重置授权带到另一盘。
-            choice = 0 if number == self.picked else number
-            self._save_failed = not (
-                options.save(task, self.keys.AGAIN_KEY, False)
-                and options.save(task, self.keys.BOARD_KEY, self.keys.BOARD_CHOICES[choice])
-            )
-        self.refresh()
+        choice = 0 if number == self.picked else number
+        self._save_changes(
+            {self.keys.AGAIN_KEY: False, self.keys.BOARD_KEY: self.keys.BOARD_CHOICES[choice]}
+        )
 
     def remote(self):
         remote = clone_flow.remote_task()
@@ -199,6 +213,7 @@ class SoulWagerPage(Page):
         if changed_account:
             self._save_failed = False
         config = options.load(task)
+        self._snapshot = deepcopy(dict(config)) if config is not None else None
         writable = config is not None and not busy
         config = config or {}
         choice = config.get(keys.BOARD_KEY, keys.NEXT_BOARD)
@@ -206,30 +221,34 @@ class SoulWagerPage(Page):
         self.picked = choices.index(choice) if choice in choices else 0
         self.all_boards.setEnabled(writable and self.picked != 0)
         self.selection.set_text(
-            f"仅挑战第 {self.picked} 盘。再次点击该棋盘可恢复顺序挑战。"
+            tf("仅挑战第 {n} 盘。再次点击该棋盘可恢复顺序挑战。", n=self.picked)
             if self.picked
             else "按顺序挑战未通关的棋盘。点击棋盘可单独挑战。"
         )
         self._read_progress()
         info = getattr(remote or task, "info", None) or {}
-        line = (info.get("当前阶段") or info.get("状态")) if busy else info.get("魂之盘结果")
+        stage = info.get("当前阶段") or info.get("状态") or ""
+        line = stage if busy else info.get("魂之盘结果")
         if remote is not None:
-            line = f"桌面分身运行中  {line or ''}"
+            line = tf("桌面分身运行中  {stage}", stage=t(line or ""))
         elif not busy and not writable:
             line = options.UNAVAILABLE
         elif self._save_failed:
-            line = "未能保存本次设置，请检查目录权限或重新选择。"
+            line = "设置已变更或无法保存，请核对当前选项和目录权限后重试。"
         self.status.set_text(line or "")
         self.status.setVisible(bool(line))
         for n, tile in self.tiles.items():
             known = self._cleared.get(n)
             state = "unknown" if known is None else "done" if known else "todo"
-            playing = busy and f"第 {n} 盘 " in (line or "")
+            playing = busy and f"第 {n} 盘 " in stage
             tile.set_state("run" if playing else state, tile.accessibleName())
             tile.set_picked(self.picked in (0, n), writable)
         cleared = sum(bool(self._cleared.get(n)) for n in self.tiles)
         set_pill(
-            self.progress, f"已通关 {cleared}/{len(self.tiles)}" if self._cleared else "待检查"
+            self.progress,
+            tf("已通关 {n}/{total}", n=cleared, total=len(self.tiles))
+            if self._cleared
+            else "待检查",
         )
         runs = config.get(keys.RUNS_KEY)
         runs = runs if type(runs) is int and 1 <= runs <= keys.MAX_RUNS else keys.DEFAULT_RUNS
@@ -241,7 +260,7 @@ class SoulWagerPage(Page):
         self.again.set_checked_quietly(self.picked != 0 and config.get(keys.AGAIN_KEY) is True)
         self.again.setEnabled(writable and self.picked != 0)
         rules = "棋子随机出现，无法保证每局通关。挑战次数用完后重新开局，达到上限即停止。"
-        self.rules.set_text(rules + (keys.AGAIN_HINT if self.picked else ""))
+        self.rules.set_text(t(rules) + (" " + t(keys.AGAIN_HINT) if self.picked else ""))
         shop = config.get(keys.SHOP_KEY) is True
         self.shop.set_checked_quietly(shop)
         self.shop.setEnabled(writable)

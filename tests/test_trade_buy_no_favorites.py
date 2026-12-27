@@ -344,9 +344,12 @@ class SingleRunNoteTest(_ReportFolder):
         self.assertEqual("买跳过：测试，跑商部分流程未完成。", entry["note"])
 
     def test_an_earlier_runs_note_is_not_picked_up(self):
-        run_report.add_current_note("上一次的说明")
-        later = time.time() + 60
-        self.assertEqual("", run_report.loose_note(later, later + 10))
+        with patch.object(run_report.time, "time", return_value=1000.0):
+            run_report.add_current_note("上一次的说明")
+            run_report.add_trade({"成交": 1})
+        self.assertEqual("", run_report.loose_note(1000.1, 1001.0))
+        self.assertIsNone(run_report.loose_trade(1000.1, 1001.0))
+        self.assertEqual("上一次的说明", run_report.loose_note(1000.0, 1000.05))
 
 
 if __name__ == "__main__":

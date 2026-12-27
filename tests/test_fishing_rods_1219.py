@@ -171,8 +171,10 @@ class PickTests(unittest.TestCase):
 
     def test_choice_names_in_both_clients(self):
         self.assertEqual("rod_titan_trawl", rods.choice_id(50000, "泰坦征服者"))
-        self.assertEqual("rod_titan_trawl", rods.choice_id(50000, "泰坦征服者"))
-        self.assertEqual("rod_thread_of_fate", rods.choice_id(50000, "something else"))
+        self.assertEqual("rod_titan_trawl", rods.choice_id(50000, "泰坦拖網"))
+        self.assertEqual("rod_titan_trawl", rods.choice_id(50000, "rod_titan_trawl"))
+        for invalid in ("不買", "不买", "something else", "rod_classic", 1, True, None, []):
+            self.assertIsNone(rods.choice_id(50000, invalid))
 
     def test_every_tier_has_a_setting_with_its_choices(self):
         for price in rods.TIER_PRICES:

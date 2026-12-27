@@ -17,7 +17,7 @@ from PIL import Image
 
 from src.scene.BD2Scene import BD2Scene
 from src.scene.ScreenPosition import ScreenPosition
-from src.tasks import failure_reason, hang_watch, problem_report
+from src.tasks import failure_reason, hang_watch, login_resume, problem_report
 from src.tasks.task_config import TaskConfig, config_issue, seconds_or
 from src.tasks.task_notifications import log_task_completion
 from src.utils import (
@@ -975,11 +975,14 @@ class BaseBD2Task(BaseTask):
                 self._why = ""
             # The run the executor started (not a child of 一键日常): ok-script's
             # display request is given back however it ends (a Stop left it on).
-            top = keep and getattr(getattr(self, "executor", None), "current_task", None) is self
+            current = getattr(getattr(self, "executor", None), "current_task", None)
+            top = keep and current is self
+            if top or (hasattr(self, "_login_run") and (current is None or current is self)):
+                if not login_resume.begin(self):
+                    return False
             if top:
                 self.player_stepped_in = False  # left by a run stopped while paused
-                if self._waits_the_common_way():
-                    self._start_after_login = False
+                self._picture_timeout = False
             with (
                 network_delay.track_run(logger),
                 problem_report.run_scope(self, keep) as scope,
@@ -1054,8 +1057,8 @@ class BaseBD2Task(BaseTask):
                     problem_report.note_problem(self, "fail", reason)
                     if wanted and constructed:
                         self._leave_home_after_failed_run()
-                elif self._start_after_login and self._waits_the_common_way():
-                    scope.ended = problem_report.SETUP  # 回到主页也可能遇到标题画面
+                elif self._start_after_login:
+                    scope.ended = problem_report.SETUP  # 等待登录时只让出执行器，不记为成功
                 scope.result = result
                 return result
 
@@ -1114,9 +1117,6 @@ class BaseBD2Task(BaseTask):
         executor = getattr(self, "executor", None)
         if getattr(executor, "current_task", None) is not self:
             return False  # 批次中的子任务由批次统一处理
-        if getattr(self, "_enabled", True) is False:
-            return False  # 识别标题画面期间用户已停止任务
-        from src.tasks.run_history import NOT_STARTED_KEY
         from src.tasks.trigger.AutoLoginTask import AutoLoginTask
 
         login = executor.get_task_by_class(AutoLoginTask)
@@ -1126,10 +1126,10 @@ class BaseBD2Task(BaseTask):
             self._recovery_why = f"已重新登录 {self._login_waits} 次，游戏仍停留在登录界面"
             self.log_warning(f"{self.name}：{self._recovery_why}，本次任务已停止。")
             return False
+        if not login_resume.wait(self, login):
+            return False
         self._login_waits += 1
-        self._start_after_login = True
         message = "正在等待自动登录，进入主页后将自动开始。"
-        self.info_set(NOT_STARTED_KEY, "等待自动登录")
         self.info_set("当前阶段", "等待自动登录")
         self.info_set("状态", message)
         self.log_info(f"{self.name}：{message}")
@@ -1138,21 +1138,14 @@ class BaseBD2Task(BaseTask):
     @classmethod
     def release_after_login(cls, executor, task=None) -> bool:
         task = task if task is not None else executor.get_task_by_class(cls)
-        if not getattr(task, "_start_after_login", False):
+        if not login_resume.release(task, executor):
             return False
-        task._start_after_login = False
-        task._enabled = True
-        if not executor.enqueue_onetime_task(task):
-            task._enabled = False
-            task.info_set("状态", "自动登录完成，但任务未能加入队列。请重新开始。")
-            return False
-        task.info_clear()
         task.log_info(f"{task.name}：自动登录已完成，开始执行。")
         return True
 
     def cancel_resume(self) -> None:
         """手动重新开始或在登录期间停止时，清除上次的等待状态。"""
-        self._start_after_login = False
+        login_resume.cancel(self)
         self._login_waits = 0
 
     def _leave_home_after_failed_run(self) -> None:

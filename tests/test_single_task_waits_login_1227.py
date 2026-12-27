@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from src.tasks import recovery
+from src.tasks import login_resume, recovery
 from src.tasks.BaseBD2Task import LOGIN_WAITS_MAX, BaseBD2Task
 from src.tasks.DailyBatchTask import DailyBatchTask, WeeklyBatchTask
 from src.tasks.FishingTask import FishingTask
@@ -73,12 +73,13 @@ class SingleTaskTest(unittest.TestCase):
         login._release_login_gated_batch()
         self.assertEqual([task], self.started)
         self.assertTrue(task._enabled)
-        self.assertNotIn(NOT_STARTED_KEY, self.shown)
+        self.assertIn(NOT_STARTED_KEY, self.shown)  # 尚未取出队列，不能提前记成功
         login._release_login_gated_batch()
         self.assertEqual([task], self.started)  # once
         self.at_title(False)
         self.assertTrue(task.run())
         self.assertEqual([1], self.ran)
+        self.assertNotIn(NOT_STARTED_KEY, self.shown)
 
     def test_return_home_waits_too(self):
         task, login = self.make(ReturnHomeTask)
@@ -136,7 +137,7 @@ class SingleTaskTest(unittest.TestCase):
         other.info, other.name = {}, "回到主页"
         other.log_info = task.log_info
         other.info_set = other.info.__setitem__
-        other._start_after_login = True
+        self.assertTrue(login_resume.wait(other))
         login._executor.onetime_tasks.append(other)
         login._tell_waiting_batches("请手动确认使用条款")
         self.assertIn("使用条款", self.shown["状态"])

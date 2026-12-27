@@ -24,9 +24,8 @@
     before changing anything when a Windows Firewall profile is off.
 
   -Undo also signs out a running child session and deletes CloneDesktop.exe.
-  When the tool's 「帮我关掉」 turned off 「仅允许 Windows Hello 登录」, it kept
-  the value from before in hello-only-before.txt; -Undo puts it back (only
-  while the setting is still off, i.e. the player has not changed it since).
+  Windows Hello is restored only when hello-only-change.json confirms the
+  tool disabled the restriction and the setting is still off.
   Every step is logged to setup.log in the same folder. The values found
   before the first setup are kept in setup-state.json for -Undo. No password
   is stored anywhere: Windows asks for it in its own sign-in box.
@@ -57,9 +56,9 @@ $winStationsKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinSta
 $tsPolicyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services'
 $clientKey = 'HKCU:\Software\Microsoft\Terminal Server Client'
 $helloKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device'
-# Written by the tool (clone_desktop.remember_hello_before) when 「帮我关掉」
-# turned off Windows Hello-only sign-in (YES-BD2 #161).
+# 旧版只有原始值。新版还要记录系统操作是否已成功。
 $helloBeforeFile = Join-Path $DataDir 'hello-only-before.txt'
+$helloRecord = Join-Path $DataDir 'hello-only-change.json'
 
 function Apply-RdpQualityPolicies([hashtable]$state, [int]$fps) {
     $interval = switch ($fps) {
@@ -179,21 +178,33 @@ function Add-RdpBlockRules {
 }
 
 function Restore-HelloOnly {
-    if (-not (Test-Path -LiteralPath $helloBeforeFile)) { return }
-    $text = "$(Get-Content -LiteralPath $helloBeforeFile -Raw -Encoding UTF8)".Trim()
-    $before = 0
-    if (-not [int]::TryParse($text, [ref]$before) -or $before -le 0) {
-        Say "原始值无效，已跳过 Windows Hello 登录设置还原"
-    } else {
-        $now = (Get-ItemProperty -Path $helloKey -Name DevicePasswordLessBuildVersion -ErrorAction SilentlyContinue).DevicePasswordLessBuildVersion
-        if ($now -eq 0) {
-            Set-ItemProperty -Path $helloKey -Name DevicePasswordLessBuildVersion -Value $before -Type DWord
-            Say "「仅允许 Windows Hello 登录」已恢复原设置（DevicePasswordLessBuildVersion = $before）"
-        } else {
-            Say "「仅允许 Windows Hello 登录」设置已变更或不可用，跳过还原"
-        }
+    if (Test-Path -LiteralPath $helloBeforeFile) {
+        Say "旧版记录未注明是否成功关闭 Windows Hello 限制，已保留原值。请在系统登录选项中手动核对。"
     }
-    Remove-Item -LiteralPath $helloBeforeFile -Force
+    if (-not (Test-Path -LiteralPath $helloRecord)) { return }
+    try {
+        $record = Get-Content -LiteralPath $helloRecord -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    } catch {
+        Say "无法读取 Windows Hello 变更记录，已保留原文件，请手动核对登录选项。"
+        return
+    }
+    if ($record -isnot [pscustomobject] -or $record.state -isnot [string] -or
+        $record.state -cne 'applied' -or ($record.before -isnot [int] -and $record.before -isnot [long]) -or
+        $record.before -ne 2) {
+        Say "未确认此前的 Windows Hello 更改已成功，保留记录并跳过还原。"
+        return
+    }
+    $now = (Get-ItemProperty -Path $helloKey -Name DevicePasswordLessBuildVersion -ErrorAction Stop).DevicePasswordLessBuildVersion
+    if ($null -eq $now) { throw '无法确认 Windows Hello 当前设置，已保留还原记录。' }
+    if ($now -eq 0) {
+        Set-ItemProperty -Path $helloKey -Name DevicePasswordLessBuildVersion -Value 2 -Type DWord -ErrorAction Stop
+        $after = (Get-ItemProperty -Path $helloKey -Name DevicePasswordLessBuildVersion -ErrorAction Stop).DevicePasswordLessBuildVersion
+        if ($after -ne 2) { throw '未能确认 Windows Hello 设置已还原，已保留原值。' }
+        Say "「仅允许 Windows Hello 登录」已恢复原设置。"
+    } else {
+        Say "Windows Hello 设置已更改，保留当前系统设置。"
+    }
+    Remove-Item -LiteralPath $helloRecord -Force
 }
 
 function Invoke-AdminPart {
@@ -290,6 +301,14 @@ function Invoke-Elevated {
     return ($p.ExitCode -eq 0)
 }
 
+function Get-ViewerBuildStamp($source, $manifestFile, $iconFile) {
+    # 与 clone_desktop.py 共用同一顺序，构建标记随程序保存在托管资源名中。
+    $hashes = foreach ($path in @($source, $manifestFile, $iconFile)) {
+        (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
+    }
+    'MayBD2Auto.' + ($hashes -join '.')
+}
+
 function Install {
     Say '=== 配置桌面分身 ==='
     $edition = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
@@ -313,14 +332,10 @@ function Install {
     $manifestFile = Join-Path $PSScriptRoot 'CloneDesktop.manifest'
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     $iconFile = Join-Path $repoRoot 'icons\icon.ico'
-    $cscArgs = @('/nologo', '/codepage:65001', '/target:winexe', "/out:$exe")
-    if (Test-Path -LiteralPath $iconFile) {
-        $cscArgs += "/win32icon:$iconFile"
-    }
-    if (Test-Path -LiteralPath $manifestFile) {
-        $cscArgs += "/win32manifest:$manifestFile"
-    }
-    $cscArgs += @(
+    $stamp = Get-ViewerBuildStamp $source $manifestFile $iconFile
+    $cscArgs = @(
+        '/nologo', '/codepage:65001', '/target:winexe', "/out:$exe",
+        "/win32icon:$iconFile", "/win32manifest:$manifestFile", "/resource:$manifestFile,$stamp",
         '/r:System.Windows.Forms.dll',
         '/r:System.Drawing.dll',
         '/r:Microsoft.CSharp.dll',
@@ -371,7 +386,7 @@ function Uninstall {
         Set-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -Value ([int]$before) -Type DWord
         Say "RemoteDesktop_SuppressWhenMinimized 已恢复为 $before"
     }
-    foreach ($name in 'CloneDesktop.exe', 'quality.txt', 'display.txt', 'display-status.txt', 'smooth-view.txt', 'setup-state.json') {
+    foreach ($name in 'CloneDesktop.exe', 'quality.txt', 'display.txt', 'display-status.txt', 'setup-state.json') {
         $path = Join-Path $DataDir $name
         if (Test-Path -LiteralPath $path) {
             Remove-Item -LiteralPath $path -Force

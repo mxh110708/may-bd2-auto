@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from ok.task.exceptions import FinishedException, TaskDisabledException
-
 from src.tasks.main_story import screen as story_screen
 from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH
 from src.utils.mouse_guard import clock as step_clock
-from src.utils.stop_exc import reraise_if_stopping
 
 END_WAIT_SECONDS = 8.0
 POLL_SECONDS = 0.3
@@ -26,17 +23,6 @@ def reading_of(frame):
     return None
 
 
-def reading_now(vision):
-    """``reading_of`` the screen now; None when it could not be read."""
-    try:
-        return reading_of(vision.capture())
-    except (TaskDisabledException, FinishedException):
-        raise
-    except Exception:
-        reraise_if_stopping()
-        return None
-
-
 def says_skip_box(text) -> bool:
     """The box's own words, for a box the tool did not open itself: its
     Esc / Enter keys alone could sit under another question."""
@@ -49,9 +35,13 @@ def wait_story(task, vision, done, seconds: float, clock=None):
     clock = clock or step_clock
     end_at = clock() + seconds  # 自己等：故事的跳过框/故事结束只靠图片认，不是普通页面
     while True:
-        reading = reading_now(vision)
-        if done(reading):
-            return True, reading
+        # None 只有在有效帧中才表示剧情标记消失。卡屏、超时和停止交给任务层。
+        frame = vision.capture()
+        reading = None
+        if frame is not None and getattr(frame, "size", 0):
+            reading = reading_of(frame)
+            if done(reading):
+                return True, reading
         if clock() >= end_at:
             return False, reading
         task.sleep(POLL_SECONDS)

@@ -32,6 +32,26 @@ class TranslationCatalogTests(unittest.TestCase):
             for source, target in words.items():
                 self.assertEqual(target, translation.gettext(source), (language, source))
 
+    def test_opt_in_and_special_task_settings_have_english_labels(self):
+        from types import SimpleNamespace
+
+        from src.tasks.FishingTask import STOP_CHOICES, FishingTask
+        from src.tasks.FreeDiamondTask import FreeDiamondTask
+        from src.tasks.GluTalkTask import GluTalkTask
+        from src.tasks.soul_wager import token_shop
+        from src.tasks.soul_wager.teams import season
+        from src.tasks.SoulWagerTask import BOARD_CHOICES, SoulWagerTask
+
+        tr = gettext.translation("ok", CATALOG_ROOT, languages=["en_US"]).gettext
+        words = [*STOP_CHOICES, *BOARD_CHOICES, *token_shop.names(), *season()["boards"]]
+        for task_class in (FishingTask, FreeDiamondTask, GluTalkTask, SoulWagerTask):
+            task = task_class(SimpleNamespace(scene=None), SimpleNamespace())
+            words.extend([task.name, task.description, *task.config_description.values()])
+        for word in words:
+            if re.search(r"[一-龥]", word):
+                with self.subTest(word=word):
+                    self.assertNotRegex(tr(word), r"[一-龥]")
+
     def test_templates_keep_their_blanks(self):
         for language in LANGUAGES:
             for msgid, message in read_catalog(_catalog(language)).items():

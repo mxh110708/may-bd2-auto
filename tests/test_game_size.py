@@ -619,6 +619,60 @@ class KeepFixedTest(unittest.TestCase):
         )
         self.assertEqual({}, game_size._to_restore)
 
+    def test_same_window_returns_to_the_size_seen_when_the_run_started(self):
+        for target in ((2560, 1440), (3840, 2160)):
+            with self.subTest(target=target):
+                reset()
+                clock, put_back = Clock(), PutBack()
+                found = executor(*target)
+                found.device_manager.hwnd_window.hwnd = 42
+                task = Recorder(found)
+                resize = mock.Mock(
+                    side_effect=lambda device, size: remembering(device, size)(device)
+                )
+                with game_size.fixed_for_run(task, restore=put_back, resize=resize):
+                    method = found.device_manager.capture_method
+                    method.width, method.height = 1980, 1113
+                    self.assertTrue(
+                        game_size.keep_fixed(
+                            task, resize=resize, sleep=clock.sleep, monotonic=clock
+                        )
+                    )
+                resize.assert_called_once_with(found, target)
+                self.assertEqual(target, game_size.current_size(found))
+                self.assertEqual([], put_back.entries)
+                self.assertIn(f"{target[0]}×{target[1]}", task.infos[-1][0])
+
+    def test_replaced_window_only_uses_its_own_saved_target(self):
+        clock = Clock()
+        found = executor(3840, 2160)
+        window = found.device_manager.hwnd_window
+        window.hwnd = 41
+        task = Recorder(found)
+        resize = mock.Mock(side_effect=lambda device, size: resizes_to(device, size)(device))
+        with game_size.fixed_for_run(task, resize=resize):
+            window.hwnd = 42
+            game_size.note_window_size(42, (2560, 1440))
+            method = found.device_manager.capture_method
+            method.width, method.height = 1456, 820
+            self.assertTrue(
+                game_size.keep_fixed(task, resize=resize, sleep=clock.sleep, monotonic=clock)
+            )
+        resize.assert_called_once_with(found, (2560, 1440))
+
+    def test_a_wrong_supported_size_is_not_a_success(self):
+        self.in_run()
+        found = executor(1980, 1113)
+        found.device_manager.hwnd_window.hwnd = 57
+        game_size.request_drift_restore(57, (3840, 2160))
+        task, clock = Recorder(found), Clock()
+        resize = mock.Mock(side_effect=lambda device, _size: resizes_to(device)(device))
+        self.assertFalse(
+            game_size.keep_fixed(task, resize=resize, sleep=clock.sleep, monotonic=clock)
+        )
+        self.assertIn("未能恢复到 3840×2160", task.warnings[-1][0])
+        self.assertEqual((3840, 2160), game_size.pending_drift_restore(57))
+
     def test_not_resized_on_every_frame(self):
         self.in_run()
         found = executor(1980, 1113)

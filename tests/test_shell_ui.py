@@ -543,7 +543,10 @@ class CloneJobLoginTest(unittest.TestCase):
             mock.patch.object(clone_flow.data, "busy", return_value=False),
             mock.patch.object(clone_flow.data, "task_by_name", return_value=task),
             mock.patch.object(clone_desktop, "JOB_FILE", mock.Mock(exists=lambda: True)),
-            mock.patch.object(clone_desktop, "take_job", return_value={"task": task.name}),
+            mock.patch.object(
+                clone_desktop, "take_job",
+                return_value={"task": task.name, "account": clone_flow.accounts.current_id()},
+            ),
             mock.patch.object(clone_flow, "_reload_settings"),
             mock.patch.object(clone_flow, "log_in_this_run"),
             mock.patch.object(clone_flow, "_login_pending", return_value=login_pending),
@@ -647,7 +650,10 @@ class RearmLoginTest(unittest.TestCase):
             mock.patch.object(clone_flow.data, "executor", lambda: executor),
             mock.patch.object(clone_flow.data, "task_by_name", return_value=task),
             mock.patch.object(clone_desktop, "JOB_FILE", mock.Mock(exists=lambda: True)),
-            mock.patch.object(clone_desktop, "take_job", return_value={"task": task.name}),
+            mock.patch.object(
+                clone_desktop, "take_job",
+                return_value={"task": task.name, "account": clone_flow.accounts.current_id()},
+            ),
             mock.patch.object(clone_flow, "_reload_settings"),
             mock.patch.object(clone_flow, "_open_game_only"),
             mock.patch.object(clone_flow, "_get_out_of_the_way"),
@@ -715,7 +721,8 @@ class CloneStartRetryTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         clone_flow._started_job.update(
-            task=self.task, run_mode="incomplete", at=1000.0, tries=0, seen=False
+            task=self.task, run_mode="incomplete", at=1000.0, tries=0, seen=False,
+            account=clone_flow.accounts.current_id(),
         )
 
     def check(self, after):
@@ -985,7 +992,10 @@ class CloneStartTest(unittest.TestCase):
                 mock.patch.dict(clone_flow._started_job, {}, clear=True),
                 mock.patch.dict(clone_flow._waiting_job, {}, clear=True),
                 mock.patch.object(clone_desktop, "JOB_FILE", mock.Mock(exists=lambda: True)),
-                mock.patch.object(clone_desktop, "take_job", return_value=job),
+                mock.patch.object(
+                    clone_desktop, "take_job",
+                    return_value={**job, "account": clone_flow.accounts.current_id()},
+                ),
                 mock.patch.object(clone_flow.data, "task_by_name", return_value=self.task),
                 mock.patch.object(clone_flow, "_reload_settings"),
                 mock.patch.object(clone_flow, "log_in_this_run"),

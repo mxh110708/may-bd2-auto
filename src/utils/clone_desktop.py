@@ -12,13 +12,16 @@ from __future__ import annotations
 
 import ctypes
 import functools
+import hashlib
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
+from src.compat.safe_json import write_text_atomic
 from src.utils.wait_limits import LOADING_MAX_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
@@ -39,11 +42,10 @@ END_JUST_CLOSE = "end"
 END_MOVE_TO_DESKTOP = "move"
 # Written by setup.ps1 at the first setup, deleted by 还原.
 SETUP_STATE = DATA_DIR / "setup-state.json"
-# The 「仅允许 Windows Hello 登录」 value found before 「帮我关掉」 turned it
-# off; setup.ps1 -Undo (还原) puts it back and deletes the file (YES-BD2 #161,
-# Leo 2026-12-21).  Its own file: SETUP_STATE existing means 「设定过」
-# (viewer_removed), and 帮我关掉 can come before the first setup.
+# 旧版只记录原值，无法确认当时是否成功关闭。保留原文件供用户核对。
 HELLO_BEFORE = DATA_DIR / "hello-only-before.txt"
+HELLO_RECORD = DATA_DIR / "hello-only-change.json"
+HELLO_FAILURE = "未能确认 Windows Hello 设置已更改，请检查目录权限、系统授权和登录选项。"
 # One task handed from a start button outside to the tool started in the clone.
 JOB_FILE = DATA_DIR / "pending-run.json"
 # The run in the clone, as the tool outside shows it (Leo, 2026-10-03 13:17:
@@ -624,62 +626,63 @@ VIEWER_SOURCE = REPO / "tools" / "clone_desktop" / "CloneDesktop.cs"
 VIEWER_ICON = REPO / "icons" / "icon.ico"
 
 
-def update_viewer() -> None:
-    """Rebuild the viewer when the tool brings a newer one (no Administrator needed).
+def _viewer_stamp() -> str:
+    """与 setup.ps1 一致，将三个构建输入的摘要写入程序的托管资源名。"""
+    paths = (VIEWER_SOURCE, VIEWER_MANIFEST, VIEWER_ICON)
+    hashes = (hashlib.sha256(path.read_bytes()).hexdigest().upper() for path in paths)
+    return "MayBD2Auto." + ".".join(hashes)
 
-    Same compiler and options as setup.ps1; skipped while the viewer is open.
-    """
+
+def update_viewer() -> bool:
+    """仅启动与当前构建输入匹配的程序。旧安装没有标记，空闲时重新编译一次。"""
+    open_failure["why"] = ""
     try:
-        latest_input = VIEWER_SOURCE.stat().st_mtime
-        if VIEWER_ICON.is_file():
-            latest_input = max(latest_input, VIEWER_ICON.stat().st_mtime)
-        if VIEWER_MANIFEST.is_file():
-            latest_input = max(latest_input, VIEWER_MANIFEST.stat().st_mtime)
-        if not VIEWER.exists() or VIEWER.stat().st_mtime >= latest_input:
-            return
-    except OSError:
-        return
-    if viewer_running():
-        return
-    windir = Path(os.environ.get("SystemRoot", r"C:\Windows"))
-    csc = windir / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
-    if not csc.exists():
-        csc = windir / "Microsoft.NET" / "Framework" / "v4.0.30319" / "csc.exe"
-    built = VIEWER.with_suffix(".new.exe")
-    command = [
-        str(csc),
-        "/nologo",
-        "/codepage:65001",
-        "/target:winexe",
-        f"/out:{built}",
-    ]
-    if VIEWER_ICON.is_file():
-        command.append(f"/win32icon:{VIEWER_ICON}")
-    if VIEWER_MANIFEST.is_file():
-        command.append(f"/win32manifest:{VIEWER_MANIFEST}")
-    command += [
-        "/r:System.Windows.Forms.dll",
-        "/r:System.Drawing.dll",
-        "/r:Microsoft.CSharp.dll",
-        "/r:System.Core.dll",
-        "/r:System.Management.dll",
-        str(VIEWER_SOURCE),
-    ]
-    try:
-        subprocess.run(
-            command,
-            capture_output=True,
-            timeout=120,
-            check=True,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        os.replace(built, VIEWER)
+        stamp = _viewer_stamp()
+        if stamp.encode("ascii") in VIEWER.read_bytes():
+            return True
+        if viewer_running():
+            open_failure["why"] = "viewer_busy"
+            return False
+        windir = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+        csc = windir / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
+        if not csc.exists():
+            csc = windir / "Microsoft.NET" / "Framework" / "v4.0.30319" / "csc.exe"
+        with tempfile.TemporaryDirectory(dir=VIEWER.parent) as folder:
+            built = Path(folder) / VIEWER.name
+            command = [
+                str(csc),
+                "/nologo",
+                "/codepage:65001",
+                "/target:winexe",
+                f"/out:{built}",
+                f"/win32icon:{VIEWER_ICON}",
+                f"/win32manifest:{VIEWER_MANIFEST}",
+                f"/resource:{VIEWER_MANIFEST},{stamp}",
+                "/r:System.Windows.Forms.dll",
+                "/r:System.Drawing.dll",
+                "/r:Microsoft.CSharp.dll",
+                "/r:System.Core.dll",
+                "/r:System.Management.dll",
+                str(VIEWER_SOURCE),
+            ]
+            subprocess.run(
+                command,
+                capture_output=True,
+                timeout=120,
+                check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if viewer_running():
+                open_failure["why"] = "viewer_busy"
+                return False
+            # 更新或切换版本可能与编译重叠。验证新产物后再替换，失败保留旧文件但不启动。
+            if _viewer_stamp() == stamp and stamp.encode("ascii") in built.read_bytes():
+                os.replace(built, VIEWER)
+                return True
     except (OSError, subprocess.SubprocessError):
-        # Keep the old viewer; it still works.
-        try:
-            built.unlink()
-        except OSError:
-            pass
+        pass
+    open_failure["why"] = "viewer_update"
+    return False
 
 
 def write_viewer_language() -> None:
@@ -708,6 +711,8 @@ def open_viewer(launch_tool: bool = True) -> bool:
     elevated opens the viewer through one Windows confirmation and the viewer
     starts the tool elevated.  False when the user said no to it.
     """
+    if not update_viewer():
+        return False
     leftovers = [LAUNCH_RESULT, END_REQUEST]
     if not viewer_running():
         # No clone, so no tool reads it: a pause/stop pressed for a run whose
@@ -718,7 +723,6 @@ def open_viewer(launch_tool: bool = True) -> bool:
             stale.unlink()
         except OSError:
             pass
-    update_viewer()
     write_viewer_language()
     try:
         from src.utils import tray_mode
@@ -747,24 +751,15 @@ def open_viewer(launch_tool: bool = True) -> bool:
         args += ["-move", starter_launch_uri()]
     except Exception:
         pass
-    from src.utils import clone_quality, clone_smooth
+    from src.utils import clone_quality
 
     try:
         clone_quality.sync_viewer()
-        clone_smooth.sync_viewer()
     except OSError:
         restore_paused_startup()
         open_failure["why"] = "无法写入分身显示设置，请检查目录权限"
         return False
-    try:
-        if (
-            VIEWER.exists()
-            and VIEWER.stat().st_mtime >= VIEWER_SOURCE.stat().st_mtime
-        ):
-            if VIEWER_ICON.is_file():
-                args += ["-icon", str(VIEWER_ICON)]
-    except OSError:
-        pass
+    args += ["-icon", str(VIEWER_ICON)]
     open_failure["why"] = ""
     if is_admin():
         try:
@@ -788,7 +783,7 @@ def open_viewer(launch_tool: bool = True) -> bool:
     return False
 
 
-# Why the last open_viewer() returned False: "declined" or "blocked".
+# 启动失败原因供界面区分授权、程序更新、会话占用及系统拦截。
 open_failure = {"why": ""}
 # The startup programs the last open_viewer() paused, for the log.
 open_paused: list[str] = []
@@ -802,73 +797,77 @@ def launch_result() -> str | None:
         return None
 
 
-def turn_off_hello_only(wait: float = 20.0) -> bool:
-    """Turn off 「仅允许 Windows Hello 登录」 for the player: the same value
-    the Settings switch writes.  Windows hides that switch when face,
-    fingerprint and PIN are all unavailable, so two players could not find it
-    (Leo 2026-10-12 chose a 「帮我关掉」 button).  Not elevated: one Windows
-    confirmation for reg.exe.  True once the setting reads off.
-
-    The value found first is kept in :data:`HELLO_BEFORE` so 还原 can put
-    it back (YES-BD2 #161).
-    """
-    remember_hello_before()
-    if is_admin():
-        try:
-            import winreg
-
-            with winreg.CreateKeyEx(
-                winreg.HKEY_LOCAL_MACHINE, HELLO_KEY, 0, winreg.KEY_SET_VALUE
-            ) as key:
-                winreg.SetValueEx(
-                    key, "DevicePasswordLessBuildVersion", 0, winreg.REG_DWORD, 0
-                )
-        except (ImportError, OSError):
-            return False
-        return not hello_only()
-    arguments = subprocess.list2cmdline(
-        [
-            "add",
-            "HKLM\\" + HELLO_KEY,
-            "/v",
-            "DevicePasswordLessBuildVersion",
-            "/t",
-            "REG_DWORD",
-            "/d",
-            "0",
-            "/f",
-        ]
-    )
-    try:
-        shell_execute = ctypes.windll.shell32.ShellExecuteW
-        shell_execute.restype = ctypes.c_void_p
-        result = shell_execute(None, "runas", "reg.exe", arguments, None, 0)
-    except (AttributeError, OSError):
-        return False
-    if (result or 0) <= 32:
-        return False
-    from src.utils.press_confirm import wait_for
-
-    return bool(wait_for(lambda: not hello_only(), wait, sleep=time.sleep, poll=0.5))
-
-
-def remember_hello_before() -> None:
-    """Keep the Hello value from before the first 「帮我关掉」 for 还原.
-
-    Only a value that is on (not 0, not missing) is kept, and only the first
-    one: a second press after a declined Windows confirmation must not
-    overwrite it.  Failing to write it never stops the turn-off itself.
-    """
-    if HELLO_BEFORE.exists():
-        return
+def _hello_value() -> int | None:
     value = _read_hklm(HELLO_KEY, "DevicePasswordLessBuildVersion")
-    if not isinstance(value, int) or value == 0:
-        return
+    return value if type(value) is int else None
+
+
+def _record_hello(state: str) -> None:
+    HELLO_RECORD.parent.mkdir(parents=True, exist_ok=True)
+    # 仅对原值为 2 的开关执行关闭操作，不推断未知版本的系统设置。
+    write_text_atomic(HELLO_RECORD, json.dumps({"before": 2, "state": state}))
+
+
+def _request_hello_change(wait: float) -> bool:
+    """等到授权的进程成功退出，不能把用户自行更改的设置当作授权成功。"""
+    if is_admin():
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, HELLO_KEY, 0, winreg.KEY_SET_VALUE) as key:
+            winreg.SetValueEx(key, "DevicePasswordLessBuildVersion", 0, winreg.REG_DWORD, 0)
+        return True
+
+    from ctypes import wintypes as w
+
+    class ExecuteInfo(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", w.DWORD), ("fMask", w.ULONG), ("hwnd", w.HWND),
+            ("lpVerb", w.LPCWSTR), ("lpFile", w.LPCWSTR), ("lpParameters", w.LPCWSTR),
+            ("lpDirectory", w.LPCWSTR), ("nShow", ctypes.c_int), ("hInstApp", w.HINSTANCE),
+            ("lpIDList", ctypes.c_void_p), ("lpClass", w.LPCWSTR), ("hkeyClass", w.HKEY),
+            ("dwHotKey", w.DWORD), ("hIcon", w.HANDLE), ("hProcess", w.HANDLE),
+        ]
+
+    request = ExecuteInfo()
+    request.cbSize = ctypes.sizeof(request)
+    request.fMask = 0x40  # SEE_MASK_NOCLOSEPROCESS
+    request.lpVerb = "runas"
+    request.lpFile = "reg.exe"
+    request.lpParameters = subprocess.list2cmdline(
+        ["add", "HKLM\\" + HELLO_KEY, "/v", "DevicePasswordLessBuildVersion",
+         "/t", "REG_DWORD", "/d", "0", "/f"]
+    )
+    if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(request)) or not request.hProcess:
+        return False
+    handle = w.HANDLE(request.hProcess)
+    kernel = ctypes.windll.kernel32
     try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        HELLO_BEFORE.write_text(str(value), encoding="utf-8")
+        if kernel.WaitForSingleObject(handle, max(0, int(wait * 1000))) != 0:
+            return False
+        code = w.DWORD()
+        return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 0
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def turn_off_hello_only(wait: float = 20.0) -> bool:
+    """用户选择关闭后先保存待执行记录，再核实命令结果和系统实际值。"""
+    before = _hello_value()
+    if before != 2:
+        return before == 0
+    try:
+        _record_hello("pending")
     except OSError:
-        pass
+        return False  # 无法留下原始设置时，不发起系统更改
+    try:
+        changed = _request_hello_change(wait) and _hello_value() == 0
+    except (AttributeError, ImportError, OSError):
+        changed = False
+    try:
+        _record_hello("applied" if changed else "cancelled")
+    except OSError:
+        return False  # 保留待执行记录和原值，不能据此自动还原
+    return changed
 
 
 def request_job(
@@ -885,7 +884,11 @@ def request_job(
     tool in the clone is another process.  ``stages``: the 塔洛斯 stages
     ticked on the page (left out: the stages not cleared)."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    job = {"task": task, "run_mode": run_mode, "at": time.time()}
+    from src.utils import accounts
+
+    # 主桌面发出到分身收到之间也可能切换账号。无法确定来源时不能交给其他账号。
+    account = accounts.current_id() if not accounts.unreadable() else ""
+    job = {"task": task, "run_mode": run_mode, "at": time.time(), "account": account}
     if stages is not None:
         job["stages"] = [int(stage) for stage in stages]
     if tasks is not None:
@@ -896,8 +899,6 @@ def request_job(
         job["scheduled"] = scheduled
     # The tool in the clone may be reading the job at that moment: the safe
     # writer tries the swap again a few times instead of failing the press.
-    from src.compat.safe_json import write_text_atomic
-
     write_text_atomic(JOB_FILE, json.dumps(job, ensure_ascii=False))
 
 
@@ -1349,8 +1350,6 @@ def _save_pause(data: dict) -> None:
             pass
         return
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    from src.compat.safe_json import write_text_atomic
-
     write_text_atomic(STARTUP_PAUSE_FILE, json.dumps(data, ensure_ascii=False))
 
 

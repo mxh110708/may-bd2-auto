@@ -17,6 +17,7 @@ import numpy as np
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
+from src.tasks import story_skip
 from src.tasks.BaseBD2Task import HOME_KEY, BaseBD2Task
 from src.tasks.fishing import scene as fishing_scene
 from src.tasks.main_story import screen as story_screen
@@ -673,15 +674,7 @@ def _story_reading(vision):
 
 
 def _wait_story(task, vision, done, seconds: float):
-    """Look until ``done(reading)``; (True, reading) or (False, last reading)."""
-    end_at = monotonic() + seconds  # 自己等：故事的跳过框/故事结束只靠图片认，不是普通页面
-    while True:
-        reading = _story_reading(vision)
-        if done(reading):
-            return True, reading
-        if monotonic() >= end_at:
-            return False, reading
-        task.sleep(0.3)
+    return story_skip.wait_story(task, vision, done, seconds, clock=monotonic)
 
 
 def _click_1080(task, point, name: str) -> None:
@@ -705,9 +698,9 @@ def _leave_story(task, vision) -> str:
         shown, found = _wait_story(
             task, vision, lambda r: r is not None and r.kind == dialog, STORY_DIALOG_WAIT_SECONDS
         )
-        if not shown and reading.point is not None:
+        if not shown and found is not None and found.point is not None:
             task.log_info("恢复主页：未出现跳过对话弹窗，改用右上角的跳过按钮。")
-            _click_1080(task, reading.point, "恢复主页：故事跳过按钮")  # 不用确认：下一行等跳过框
+            _click_1080(task, found.point, "恢复主页：故事跳过按钮")  # 不用确认：下一行等跳过框
             shown, found = _wait_story(
                 task,
                 vision,
@@ -715,7 +708,7 @@ def _leave_story(task, vision) -> str:
                 STORY_DIALOG_WAIT_SECONDS,
             )
         if not shown:
-            return "left" if found is None else "stuck"
+            return "stuck"
         reading = found
     if reading.point is None:
         task.log_info("恢复主页：未定位到跳过对话确认按钮，本次暂不操作。")

@@ -147,6 +147,26 @@ def _navigator(game):
     return navigator, clock
 
 
+class StoryCaptureTest(unittest.TestCase):
+    def test_failed_capture_does_not_confirm_exit(self):
+        from ok.task.exceptions import TaskDisabledException
+
+        from src.utils.network_delay import NetworkDelay
+
+        reading = SimpleNamespace(kind=story_skip.SKIP_DIALOG, point=(1045, 780))
+        for error in (OSError, FrozenScreen, ItemTooLong, TaskDisabledException, NetworkDelay):
+            with self.subTest(error=error), self.assertRaises(error):
+                vision = SimpleNamespace(capture=mock.Mock(side_effect=error("取帧失败")))
+                story_skip.confirm_box(mock.Mock(), vision, reading, "进卡带")
+
+    def test_empty_capture_does_not_confirm_exit(self):
+        for frame in (None, np.empty(0)):
+            with self.subTest(frame=frame):
+                vision = SimpleNamespace(capture=lambda: frame)
+                ended, _ = story_skip.wait_story(mock.Mock(), vision, lambda r: r is None, 0)
+                self.assertFalse(ended)
+
+
 class FirstStoryOnEntryTest(unittest.TestCase):
     def enter(self, game):
         navigator, clock = _navigator(game)

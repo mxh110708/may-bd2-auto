@@ -49,6 +49,36 @@ class SharedTaskConfigTest(unittest.TestCase):
         task.load_config()
         return task.config
 
+    def test_secondary_soul_settings_use_the_same_process_lock(self):
+        from src.tasks.soul_wager import options
+        from src.utils import accounts
+
+        child = """
+import sys
+from pathlib import Path
+from src.tasks.soul_wager import options
+from src.utils import accounts
+accounts.CONFIG_DIR = Path(sys.argv[1])
+accounts.current_id = lambda: '2'
+accounts.unreadable = lambda: ''
+sys.exit(1 if options.save(object(), '通关后自动兑换道具', True) else 0)
+"""
+        with (
+            patch.object(accounts, "CONFIG_DIR", self.folder),
+            patch.object(accounts, "current_id", return_value="2"),
+            patch.object(accounts, "unreadable", return_value=""),
+        ):
+            path = accounts.path("SoulWagerTask.json")
+            with _writer_lock(path.parent):
+                subprocess.run(
+                    [sys.executable, "-c", child, str(self.folder)],
+                    cwd=ROOT,
+                    check=True,
+                    timeout=60,
+                )
+            self.assertFalse(path.exists())
+            self.assertTrue(options.save(object(), "通关后自动兑换道具", False))
+
     def test_other_process_disables_weekly_and_paid_keys_between_load_and_edit(self):
         daily = self.load(DailyBatchTask)
         tower = self.load(RedemptionTowerTask)

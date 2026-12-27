@@ -248,13 +248,15 @@ class CloneJobOnTermsTest(unittest.TestCase):
         self.assertTrue(error and tray)  # tray: shown outside the clone too
         pending.assert_called_once_with(False)
 
-    def test_other_login_waits_still_start_after_the_ten_minutes(self):
-        # Unchanged: a login that never confirmed home for another reason
-        # lets the task try its own way (its way home now stops on the
-        # dialog anyway, RecoveryNeverPressesOnTermsTest).
-        started, notices, _pending, _waiting = self._expire(on_terms=False)
-        self.assertEqual(1, started)
-        self.assertEqual([], notices)
+    def test_other_login_waits_cancel_after_ten_minutes(self):
+        # 未确认登录时不能再由任务自行尝试操作。
+        started, notices, pending, waiting = self._expire(on_terms=False)
+        self.assertEqual(0, started)
+        self.assertEqual({}, waiting)
+        self.assertEqual(1, len(notices))
+        self.assertIn("仍未确认游戏登录完成", notices[0][0])
+        self.assertIn("领取邮件", notices[0][0])
+        pending.assert_called_once_with(False)
 
     def test_a_login_done_in_time_starts_as_before(self):
         started, notices, _pending, _waiting = self._expire(on_terms=False, login_pending=False)

@@ -637,7 +637,21 @@ class FlowTest(unittest.TestCase):
 
         task.sleep = sleep
         task.capture_frame = game.picture
-        task._reference_boxes = lambda picture, roi, _name: read(picture, roi)
+
+        def reference(picture, roi, _name):
+            found = read(picture, roi)
+            if roi != screen.DIALOG_ROI or game.over != "dialog":
+                return found
+            # 存档只有剩余 3 次的弹窗。按模拟游戏当前次数替换这一行，其余仍用原图识别。
+            times = 3 if isinstance(game, GiftGame) else game.left
+            return [
+                SimpleNamespace(**{**vars(box), "name": f"可进行次数：{times}次"})
+                if box.name == "可进行次数：3次"
+                else box
+                for box in found
+            ]
+
+        task._reference_boxes = reference
         task._roi_boxes = lambda picture, roi, _name: read(picture, roi or (0, 0, 1920, 1080))
         task._sleep_after_recognition = lambda: None
         task._save_flow_diagnostic = task.saved.append
@@ -904,8 +918,43 @@ class FlowTest(unittest.TestCase):
             game, task = self.event_task(plain)
             snapshots = iter((plain, changed))
             task._event_dialog = lambda: next(snapshots, changed)
-            self.assertEqual(module.STUCK, task._do_event(words(("进行相遇事件", 1289, 812))[0]))
+            self.assertEqual(module.STUCK, task._do_event(words(("进行相遇事件", 1289, 812))[0], 2))
             self.assertNotIn((1060, 683), game.clicks)
+            self.assertEqual(0, game.events)
+
+    def test_insufficient_count_or_a_number_on_another_line_never_confirms(self):
+        plain = words(("是否进行相遇事件", 960, 516), ("取消", 857, 682), ("确认", 1060, 683))
+        for fragments in (
+            [("相遇次数不足", 950, 550), ("￥30", 960, 610)],
+            [("相遇次数不足", 950, 550), ("30", 960, 610)],
+            [("可进行次数：", 950, 550), ("3次", 960, 610)],
+            [("可进行次数：3次", 960, 550), ("￥30", 960, 610)],
+            [("可进行次数：3次", 960, 550), ("30", 960, 610)],
+        ):
+            with self.subTest(fragments=fragments):
+                dialog = plain + words(*fragments)
+                self.assertIsNone(screen.event_times(dialog))
+                self.assertIsNone(screen.event_confirm(dialog))
+                game, task = self.event_task(dialog)
+                self.assertEqual(
+                    module.STUCK, task._do_event(words(("进行相遇事件", 1289, 812))[0], 3)
+                )
+                self.assertNotIn((1060, 683), game.clicks)
+
+    def test_count_and_header_must_agree_including_already_replenished_times(self):
+        dialog = words(
+            ("是否進行相遇事件？", 958, 516),
+            ("可进行次數：0+3次", 960, 555),
+            ("取消", 857, 682),
+            ("確認", 1060, 683),
+        )
+        self.assertEqual(3, screen.event_times(dialog))
+        self.assertEqual((1060, 683), screen.event_confirm(dialog))
+        for available in (None, 1, 2):
+            game, task = self.event_task(dialog)
+            self.assertEqual(
+                module.STUCK, task._do_event(words(("进行相遇事件", 1289, 812))[0], available)
+            )
             self.assertEqual(0, game.events)
 
     def test_a_dialog_with_no_times_left_is_cancelled(self):
@@ -921,7 +970,18 @@ class FlowTest(unittest.TestCase):
             task._do_event(words(("2 進行相遇事件", 1289, 812), traditional=True)[0]),
         )
         self.assertEqual((3, ""), (game.left, game.over))
-        self.assertEqual((858, 683), game.clicks[-1])
+        self.assertEqual((857, 682), game.clicks[-1])
+
+    def test_zero_with_misplaced_cancel_uses_no_dialog_buttons(self):
+        dialog = words(
+            ("是否进行相遇事件", 960, 516),
+            ("可进行次数：0次", 960, 555),
+            ("取消", 1058, 682),
+            ("确认", 1060, 683),
+        )
+        game, task = self.event_task(dialog)
+        self.assertEqual(module.STUCK, task._do_event(words(("进行相遇事件", 1289, 812))[0], 3))
+        self.assertEqual([(1289, 812)], game.clicks)
 
     def test_window_that_never_opens_says_so(self):
         game = Game(self.clock)

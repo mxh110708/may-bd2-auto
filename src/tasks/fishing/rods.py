@@ -57,13 +57,31 @@ TIER_CHOICES = {
 }
 
 
-def choice_id(price: int, name: str) -> str:
-    """The rod of tier ``price`` a setting names (简中 / 繁中 name or id);
-    the tier's first (balanced) rod when it names none of them."""
-    for rod_id in TIER_CHOICES[price]:
+# 旧配置中的原名只用于还原明确选择，界面和日志统一使用简体名称。
+_LEGACY_NAMES = {
+    "萬能竿": "rod_all_purpose",
+    "調節呼吸": "rod_breath_control",
+    "鋼鐵錐": "rod_steel_awl",
+    "高功能竿": "rod_high_performance",
+    "覺醒": "rod_awakening",
+    "鑽入式長槍": "rod_drill_lance",
+    "經典竿": "rod_classic",
+    "無我": "rod_selfless",
+    "黑曜石楔子": "rod_obsidian_wedge",
+    "命運之線": "rod_thread_of_fate",
+    "泰坦拖網": "rod_titan_trawl",
+}
+
+
+def choice_id(price: int, name: object) -> str | None:
+    """仅接受本档位的明确选择。关闭、未知值和其他档位的鱼竿均不购买。"""
+    if not isinstance(name, str):
+        return None
+    name = _LEGACY_NAMES.get(name, name)
+    for rod_id in TIER_CHOICES.get(price, ()):
         if name == rod_id or name in BY_ID[rod_id].names:
             return rod_id
-    return TIER_CHOICES[price][0]
+    return None
 
 
 def rod_named(text: str) -> Rod | None:

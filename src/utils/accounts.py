@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.compat.safe_json import read_text_retrying, write_text_atomic
-from src.tasks.task_names import OPT_IN_DAILIES
+from src.tasks.task_names import OPT_IN_DAILIES, ticked
 
 MAX_ACCOUNTS = 5  # Leo 2026-10-09
 AVATAR_MAX_BYTES = 8 * 1024 * 1024  # Leo 2026-10-09: 「8mb内」
@@ -212,7 +212,7 @@ def add(name: str = "", ticks: dict | None = None) -> Account:
     rows.append(row)
     state["accounts"] = rows
     all_ticks = dict(state.get("ticks") or {})
-    all_ticks[row["id"]] = {str(k): bool(v) for k, v in (ticks or {}).items()}
+    all_ticks[row["id"]] = {str(k): ticked(ticks, k) for k in (ticks or {})}
     state["ticks"] = all_ticks
     _write(state)
     return _account(row)
@@ -282,9 +282,7 @@ def saved_ticks(account_id: str) -> dict:
     """An account's 一键日常 ticks as kept for it (the current one's live in
     the 一键日常 config itself, and may be newer than this)."""
     ticks = (_read().get("ticks") or {}).get(str(account_id)) or {}
-    return (
-        {str(key): bool(value) for key, value in ticks.items()} if isinstance(ticks, dict) else {}
-    )
+    return {str(key): ticked(ticks, key) for key in ticks} if isinstance(ticks, dict) else {}
 
 
 def switch(account_id: str, config=None, tick_keys=()) -> bool:
@@ -301,20 +299,20 @@ def switch(account_id: str, config=None, tick_keys=()) -> bool:
         return False
     all_ticks = dict(state.get("ticks") or {})
     if config is not None:
-        all_ticks[old_id] = {
-            key: bool(config.get(key, key not in OPT_IN_DAILIES)) for key in tick_keys
-        }
+        all_ticks[old_id] = {key: ticked(config, key) for key in tick_keys}
     state["ticks"] = all_ticks
     state["current"] = account_id
     state["accounts"] = rows
     _write(state)
     if config is not None:
-        saved = {**dict.fromkeys(OPT_IN_DAILIES, False), **(all_ticks.get(account_id) or {})}
+        saved = all_ticks.get(account_id)
+        if not isinstance(saved, dict):
+            saved = {}
         for key in tick_keys:
-            if key in saved and bool(config.get(key, key not in OPT_IN_DAILIES)) != bool(
-                saved[key]
-            ):
-                config[key] = bool(saved[key])
+            if key in saved or key in OPT_IN_DAILIES:
+                wanted = ticked(saved, key)
+                if config.get(key) is not wanted:
+                    config[key] = wanted
     return True
 
 

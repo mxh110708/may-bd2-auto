@@ -5888,3 +5888,501 @@ msgstr "Claim free diamond packs in the paid shop. Rewards go to your product ma
 
 msgid "未能从 BD2 截取画面：游戏窗口不存在，游戏可能已关闭。"
 msgstr "Cannot capture BD2. The game window is missing and the game may have closed."
+
+msgid "自动补图鉴"
+msgstr "Fill fish index"
+
+msgid "结束条件"
+msgstr "Stop condition"
+
+msgid "按次数"
+msgstr "Reel count"
+
+msgid "持续钓鱼"
+msgstr "Fish continuously"
+
+msgid "按时长"
+msgstr "Time limit"
+
+msgid "背包满就停"
+msgstr "Stop when full"
+
+msgid "钓鱼时长"
+msgstr "Time limit"
+
+msgid "钓鱼小时数"
+msgstr "Fishing hours"
+
+msgid "小时"
+msgstr "hr"
+
+msgid "结束时通知"
+msgstr "Notify when done"
+
+msgid "已钓 {n} 次"
+msgstr "Reeled {n} times"
+
+msgid "图鉴还缺 {n} 种鱼：{names}"
+msgstr "Missing species ({n}) — {names}"
+
+msgid "图鉴还缺"
+msgstr "Missing species"
+
+msgid "图鉴缺的鱼"
+msgstr "Missing fish"
+
+msgid "根据图鉴切换已解锁的钓场，补齐后提前结束。不会购买钓场许可证。"
+msgstr "Switch between unlocked spots and stop when the index is complete. No fishing permits will be purchased."
+
+msgid "脱钩也计入拉竿次数。补图鉴时自动选择已解锁的钓场，补齐后提前结束。"
+msgstr "Escaped fish count toward the reel limit. Index mode selects unlocked spots and stops when the index is complete."
+
+msgid "自动抛竿和收竿，运行中修改钓场或结束条件将在下一轮生效"
+msgstr "Cast and reel automatically. Changes to the spot or stop condition apply on the next round."
+
+msgid "自动抛竿和收竿，满足所选结束条件后收竿。可设置钓场、鱼饵补给和背包清理方式。"
+msgstr "Cast and reel until the selected stop condition is met. Choose a spot and set up bait refills and inventory management."
+
+msgid "钓鱼次数"
+msgstr "Reel attempts"
+
+msgid "背包满了先卖鱼"
+msgstr "Sell when full"
+
+msgid "卖鱼也卖稀有鱼"
+msgstr "Sell rare fish"
+
+msgid "卖鱼也卖传说鱼"
+msgstr "Sell legendary fish"
+
+msgid "开始前先清背包"
+msgstr "Sell before fishing"
+
+msgid "自动用鱼饵"
+msgstr "Use bait"
+
+msgid "自动买鱼饵"
+msgstr "Buy bait"
+
+msgid "鱼饵少于几份就买"
+msgstr "Restock below"
+
+msgid "鱼饵买到几份"
+msgstr "Restock to"
+
+msgid "钓完回主页"
+msgstr "Return home"
+
+msgid "自动买更好的钓竿"
+msgstr "Upgrade rods"
+
+msgid "达到设定的拉竿次数后结束，脱钩也计入次数。"
+msgstr "Stop after the selected number of reel attempts, including escapes."
+
+msgid "背包满时按出售设置卖鱼，关闭后背包满时停止。"
+msgstr "Sell eligible fish when full. Turn off to stop fishing instead."
+
+msgid "选择结束条件，默认按拉竿次数结束。"
+msgstr "Choose when to stop. The default is a set number of reel attempts."
+
+msgid "达到设定时长后，钓完当前一条再结束。"
+msgstr "Finish the current catch when time runs out."
+
+msgid "选择有缺失鱼种的已解锁钓场，补齐图鉴后提前结束。不购买钓场许可证。"
+msgstr "Visit unlocked spots with missing species and stop when the index is complete. No permits will be purchased."
+
+msgid "同时出售未上锁的传说鱼，包括美人鱼。"
+msgstr "Also sell unlocked legendary fish, including mermaids."
+
+msgid "开始钓鱼前，按出售设置清理一次背包。"
+msgstr "Sell eligible fish once before you start."
+
+msgid "饵团效果结束后在抛竿前使用一份，用尽后继续钓鱼。"
+msgstr "Use fresh bait before casting when its effect expires. Continue fishing if you run out."
+
+msgid "库存不足时用银币补充饵团，每份 300 银币。"
+msgstr "Restock bait at 300 silver each when supplies run low."
+
+msgid "饵团库存低于此数量时自动补充。"
+msgstr "Buy bait when stock falls below this amount."
+
+msgid "饵团补充后的目标库存，单次最多购买 100 份。"
+msgstr "Restock to this amount, buying up to 100 at a time."
+
+msgid "钓鱼结束后返回码头，再回到主页。"
+msgstr "Return to the dock, then go home after fishing."
+
+msgid "达到结束条件或遇到异常时发送通知。"
+msgstr "Notify me when fishing ends or a problem occurs."
+
+msgid "银币充足时，仅购买并装备所选的更高级鱼竿。"
+msgstr "Only buy and equip selected upgrades you can afford."
+
+msgid "选择本档位要购买的鱼竿，或选择不买。"
+msgstr "Choose a rod for this tier or skip the purchase."
+
+msgid "{price} 银币的鱼竿"
+msgstr "{price} silver rod"
+
+msgid "格鲁Talk"
+msgstr "GluTalk"
+
+msgid "格鲁菲餐厅"
+msgstr "Glupy Diner"
+
+msgid "常客笔记"
+msgstr "Regular Note"
+
+msgid "自动回复消息、领取礼物并跳过已触发的剧情。优先处理未读对话，再到格鲁菲餐厅结识角色、领取常客笔记奖励。会使用免费次数和已补充的相遇次数，不会购买次数。"
+msgstr "Reply to unread messages, claim gifts and skip stories. Visit Glupy Diner to meet characters and collect Regular Note rewards. Uses free and previously added encounters. Never buys more."
+
+msgid "格鲁Talk：处理第 {n} 段对话"
+msgstr "GluTalk — conversation {n}"
+
+msgid "格鲁Talk：查找未读消息（第 {n} 次）"
+msgstr "GluTalk — checking for unread messages (attempt {n})"
+
+msgid "打开格鲁Talk（第{n}次点击）"
+msgstr "Opening GluTalk (attempt {n})"
+
+msgid "格鲁Talk：返回主页"
+msgstr "GluTalk — returning home"
+
+msgid "格鲁Talk：领取礼物"
+msgstr "GluTalk — claiming gifts"
+
+msgid "格鲁Talk：进行相遇事件"
+msgstr "GluTalk — encounter"
+
+msgid "格鲁Talk：认识新角色"
+msgstr "GluTalk — meeting a character"
+
+msgid "格鲁Talk：进格鲁菲餐厅"
+msgstr "GluTalk — entering Glupy Diner"
+
+msgid "页面等待秒数"
+msgstr "Page timeout (s)"
+
+msgid "领取结果等待秒数"
+msgstr "Claim timeout (s)"
+
+msgid "点击入口后等待页面标题出现的最长时间（含加载）。"
+msgstr "Maximum wait for the page title, including loading time."
+
+msgid "点击全部领取后，等待奖励弹窗关闭并回到原页面的最长时间。"
+msgstr "Maximum wait for the reward dialog to close and the previous page to return after claiming all."
+
+msgid "魂之盘"
+msgstr "Soul-Wager"
+
+msgid "魂之盘结果"
+msgstr "Soul-Wager results"
+
+msgid "游戏卡珍藏集"
+msgstr "Game Pack Collection"
+
+msgid "使用局内魂币选购棋子、布阵和升级。仅续玩有匹配存档的对局，保留手动开局的进度。"
+msgstr "Spend Soul Coins to buy, place and upgrade pieces. Only runs with a matching save are resumed. Manual runs are left intact."
+
+msgid "自动布阵、升级并挑战棋盘，可选用筹码兑换道具"
+msgstr "Place and upgrade pieces, play boards and optionally exchange chips"
+
+msgid "棋子随机出现，无法保证每局通关。挑战次数用完后重新开局，达到上限即停止。"
+msgstr "Random draws can lead to a loss. A new run starts when attempts run out, up to the set limit."
+
+msgid "按顺序挑战"
+msgstr "Play in order"
+
+msgid "开始挑战"
+msgstr "Start"
+
+msgid "停止挑战"
+msgstr "Stop"
+
+msgid "按顺序挑战未通关的棋盘。点击棋盘可单独挑战。"
+msgstr "Play uncleared boards in order. Select a board to play it alone."
+
+msgid "仅挑战第 {n} 盘。再次点击该棋盘可恢复顺序挑战。"
+msgstr "Play only board {n}. Select it again to play in order."
+
+msgid "桌面分身运行中  {stage}"
+msgstr "Running in clone  {stage}"
+
+msgid "第 {n} 赛季"
+msgstr "Season {n}"
+
+msgid "第 {n} 盘 {name}，共 {total} 关"
+msgstr "Board {n} — {name}, {total} stages"
+
+msgid "{name}（{price} 筹码，限 {limit} 次）"
+msgstr "{name} ({price} chips, limit {limit})"
+
+msgid "已通关 {n}/{total}"
+msgstr "Cleared {n}/{total}"
+
+msgid "第 {board} 盘 第 {stage}/{total} 关：选购棋子并布阵"
+msgstr "Board {board}, stage {stage}/{total} — buying and placing pieces"
+
+msgid "第 {board} 盘 第 {stage}/{total} 关：战斗中"
+msgstr "Board {board}, stage {stage}/{total} — in battle"
+
+msgid "每盘上限"
+msgstr "Runs per board"
+
+msgid "局"
+msgstr "runs"
+
+msgid "重置已通关棋盘"
+msgstr "Reset cleared board"
+
+msgid "待检查"
+msgstr "Unchecked"
+
+msgid "未通关"
+msgstr "Uncleared"
+
+msgid "挑战中"
+msgstr "Playing"
+
+msgid "挑战棋盘"
+msgstr "Board"
+
+msgid "每盘最多挑战局数"
+msgstr "Maximum runs per board"
+
+msgid "重置并重新挑战已通关棋盘"
+msgstr "Reset and replay a cleared board"
+
+msgid "通关后自动兑换道具"
+msgstr "Exchange chips after clearing"
+
+msgid "兑换清单"
+msgstr "Exchange list"
+
+msgid "按顺序挑战未通关棋盘"
+msgstr "Play uncleared boards in order"
+
+msgid "可选指定棋盘，或按顺序挑战所有未通关的棋盘。"
+msgstr "Select a single board or play all uncleared boards in order."
+
+msgid "一局内的挑战次数用完后重新开局，达到局数上限后停止。"
+msgstr "Start another run when attempts run out. Stop at the run limit."
+
+msgid "仅对手动指定的棋盘生效。重新挑战会清除该棋盘的通关记录，从第 1 关开始。"
+msgstr "Only applies to a manually selected board. Replaying clears its progress and starts at stage 1."
+
+msgid "完成挑战后，按清单顺序使用阿勒亚筹码兑换勾选的道具，直到达到限购次数或筹码不足。仅在魂之盘商店兑换，不使用钻石。"
+msgstr "Exchange chips for selected items in order until you reach the purchase limit or run out of chips. Only the Soul-Wager shop is used. No diamonds are spent."
+
+msgid "开启自动兑换后，仅兑换清单中勾选的道具。"
+msgstr "Automatic exchanges are limited to checked items."
+
+msgid "自动购买棋子、布阵、升级并开始战斗，按设置挑战指定棋盘或依次通关。挑战不消耗体力或钻石。无法确认来源的对局将保留。"
+msgstr "Buy, place and upgrade pieces, then fight on the selected board or play in order. No stamina or diamonds are spent. Unrecognized runs are left intact."
+
+msgid "无法读取当前账号的魂之盘设置，请检查配置文件后重新加载。"
+msgstr "Cannot read Soul-Wager settings for this account. Check the configuration file and reload."
+
+msgid "设置已变更或无法保存，请核对当前选项和目录权限后重试。"
+msgstr "Settings changed or could not be saved. Check the current options and folder permissions, then try again."
+
+msgid "女神之泪"
+msgstr "Tear of Goddess"
+
+msgid "精炼粉末"
+msgstr "Refining Powder"
+
+msgid "火圣石"
+msgstr "Fire Magic Crystal"
+
+msgid "水圣石"
+msgstr "Water Magic Crystal"
+
+msgid "风圣石"
+msgstr "Wind Magic Crystal"
+
+msgid "光明圣石"
+msgstr "Light Magic Crystal"
+
+msgid "黑暗圣石"
+msgstr "Darkness Magic Crystal"
+
+msgid "癫狂神殿"
+msgstr "Mad Temple"
+
+msgid "癫狂神殿2"
+msgstr "Mad Temple 2"
+
+msgid "蜥蜴人巢穴"
+msgstr "Lizardman Den"
+
+msgid "废弃据点"
+msgstr "Abandoned Base"
+
+msgid "废弃据点2"
+msgstr "Abandoned Base 2"
+
+msgid "卡带机 → 魂之盘"
+msgstr "Game console → Soul-Wager"
+
+msgid "魂之盘：返回主页"
+msgstr "Soul-Wager — returning home"
+
+msgid "魂之盘：兑换道具"
+msgstr "Soul-Wager — exchanging chips"
+
+msgid "该时段已选择免费钻石或格鲁Talk，请核对任务清单。"
+msgstr "This slot includes Free Diamonds or GluTalk. Check the task list."
+
+msgid "部分时段已勾选免费钻石或格鲁Talk。请点击对应时段，核对账号和任务清单。"
+msgstr "Some slots include Free Diamonds or GluTalk. Select each slot to review its account and task list."
+
+msgid "未能确认 Windows Hello 设置已更改，请检查目录权限、系统授权和登录选项。"
+msgstr "Could not verify the Windows Hello change. Check folder access, administrator approval and sign-in options."
+
+msgid "恢复游戏声音"
+msgstr "Restore game sound"
+
+msgid "仅解除当前游戏在已连接设备上的静音，不修改系统音量。"
+msgstr "Unmute only this game on connected devices. System volume stays unchanged."
+
+msgid "解除静音"
+msgstr "Unmute"
+
+msgid "请先停止任务，再恢复游戏声音。"
+msgstr "Stop the task before restoring game sound."
+
+msgid "未找到游戏音频，请在游戏有声音输出时重试。"
+msgstr "No game audio found. Try again when the game is playing sound."
+
+msgid "游戏声音已恢复。"
+msgstr "Game sound restored."
+
+msgid "部分音频设备未能解除静音，请检查音量合成器。"
+msgstr "Some devices could not be unmuted. Check the volume mixer."
+
+msgid "等待登录期间账号已变化或无法读取，已取消恢复。"
+msgstr "Resume canceled because the account changed or could not be read during login."
+
+msgid "自动登录完成，但任务未能加入队列。请重新开始。"
+msgstr "Login succeeded but the task could not be queued. Start it again."
+
+msgid "镜中之战未能开始，免费鸡尾酒数量未变，本次未完成"
+msgstr "Mirror Wars did not start. The free cocktail count is unchanged. Task incomplete."
+
+msgid "1,000 银币的钓竿"
+msgstr "1,000 silver rod"
+
+msgid "选择 1,000 银币档位的鱼竿，或选择不买。"
+msgstr "Choose a rod for the 1,000 silver tier or skip the purchase."
+
+msgid "5,000 银币的钓竿"
+msgstr "5,000 silver rod"
+
+msgid "选择 5,000 银币档位的鱼竿，或选择不买。"
+msgstr "Choose a rod for the 5,000 silver tier or skip the purchase."
+
+msgid "12,500 银币的钓竿"
+msgstr "12,500 silver rod"
+
+msgid "选择 12,500 银币档位的鱼竿，或选择不买。"
+msgstr "Choose a rod for the 12,500 silver tier or skip the purchase."
+
+msgid "50,000 银币的钓竿"
+msgstr "50,000 silver rod"
+
+msgid "选择 50,000 银币档位的鱼竿，或选择不买（默认不买）。"
+msgstr "Choose a rod for the 50,000 silver tier or skip the purchase. Skipped by default."
+
+msgid "第 1 盘"
+msgstr "Board 1"
+
+msgid "第 2 盘"
+msgstr "Board 2"
+
+msgid "第 3 盘"
+msgstr "Board 3"
+
+msgid "第 4 盘"
+msgstr "Board 4"
+
+msgid "第 5 盘"
+msgstr "Board 5"
+
+msgid "桌面分身程序更新失败，已阻止启动旧版。请检查分身目录权限和 .NET Framework，然后重试。"
+msgstr "The clone viewer could not be updated. The old version was blocked. Check folder permissions and .NET Framework, then try again."
+
+msgid "桌面分身程序需要更新，请在当前分身任务结束后关闭分身窗口，再重新打开。"
+msgstr "The clone viewer needs an update. When the current task finishes, close the viewer and reopen it."
+
+msgid "已关闭自动登录，本次任务未执行。"
+msgstr "Automatic login was turned off. The task was canceled."
+
+msgid "自动登录未完成，本次任务未执行。"
+msgstr "Automatic login did not finish. The task was canceled."
+
+msgid "账号已切换或账号配置无法读取，魂之盘任务已停止。"
+msgstr "Soul-Wager stopped because the account changed or could not be read."
+
+msgid "等待自动登录进入主页后开始挑战"
+msgstr "Waiting for automatic login to reach the home screen"
+
+msgid "等待自动登录"
+msgstr "Waiting for automatic login"
+
+msgid "正在等待自动登录，进入主页后将自动开始。"
+msgstr "Waiting for automatic login. The task will start at the home screen."
+
+msgid "「{task}」未启动：等待 {minutes} 分钟仍未确认游戏登录完成，本次分身任务已取消。请检查游戏窗口后重新启动任务。"
+msgstr "{task} did not start. Login was not confirmed within {minutes} minutes. The clone task was canceled. Check the game window and start the task again."
+
+msgid "标题画面未显示「TOUCH TO START」。已尝试唤醒 {n} 次，仍未进入游戏。请手动点击游戏画面，工具将继续登录。"
+msgstr "TOUCH TO START is missing after {n} attempts. Click the game screen to resume automatic login."
+
+msgid "有任务等待登录，已恢复登录画面识别。"
+msgstr "A task is waiting. Login detection has resumed."
+
+msgid "游戏已重新启动，已恢复登录画面识别。"
+msgstr "The game restarted. Login detection has resumed."
+
+msgid "已开始任务，正在识别登录画面。"
+msgstr "Task started. Checking for the login screen."
+
+msgid "暂无任务等待登录。重新启动游戏或开始任务时将恢复识别。"
+msgstr "No tasks are waiting for login. Detection will resume when the game restarts or a task starts."
+
+msgid "重启游戏后仍未显示画面，已取消本次任务。"
+msgstr "The game still has no picture after restarting. Task canceled."
+
+msgid "无法关闭游戏，已取消本次任务。"
+msgstr "Unable to close the game. Task canceled."
+
+msgid "游戏未显示画面，正在重启游戏并等待登录页。"
+msgstr "No game picture. Restarting the game and waiting for login."
+
+msgid "游戏未显示画面，正在重启"
+msgstr "No picture. Restarting game"
+
+msgid "游戏未显示画面"
+msgstr "No game picture"
+
+msgid "标题画面未显示登录提示"
+msgstr "No sign-in prompt on the title screen"
+
+msgid "唤醒标题画面"
+msgstr "Waking the title screen"
+
+msgid "暂停识别"
+msgstr "Detection paused"
+
+msgid "等待登录页"
+msgstr "Waiting for login screen"
+
+msgid "自动登录连续 {n} 秒未获取到游戏画面，本次任务已取消。请检查游戏窗口后重试。"
+msgstr "No game frames received for {n} seconds during login. Task canceled. Check the game window and try again."
+
+msgid "本次任务已停止。"
+msgstr "Task stopped."
+
+msgid "无法确认分身任务的原账号，已取消本次请求。请核对账号后重新启动。"
+msgstr "The original clone account could not be verified. Request canceled. Check the account and start the task again."

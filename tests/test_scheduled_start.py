@@ -198,6 +198,42 @@ class SharedTimeTest(unittest.TestCase):
 class SlotTasksTest(unittest.TestCase):
     """Leo 2026-10-29 「也要选择该时段进行的任务」: a slot's own items."""
 
+    def test_old_accounts_never_opt_in_by_saving_a_new_slot(self):
+        from src.tasks.DailyBatchTask import DailyBatchTask
+        from src.ui.shell import schedule_ui, schedule_week
+
+        keys = ["领取免费钻石", "格鲁Talk", "跑商"]
+        items = [SimpleNamespace(key=key, included=key == "跑商") for key in keys]
+        saved = {"跑商": True}
+        with (
+            mock.patch.object(schedule_ui, "_batch_items", return_value=items),
+            mock.patch.object(schedule_week, "_batch_items", return_value=items),
+            mock.patch.object(schedule_ui.accounts, "current_id", return_value="1"),
+            mock.patch.object(schedule_ui.accounts, "saved_ticks", return_value=saved),
+        ):
+            for account in ("1", "2"):
+                for explicit in (None, [], ["格鲁Talk"], ["领取免费钻石"]):
+                    with self.subTest(account=account, explicit=explicit):
+                        slot = schedule_week._with_tasks(Slot(account=account, tasks=explicit))
+                        expected = ["跑商"] if explicit is None else explicit
+                        with tempfile.TemporaryDirectory() as folder:
+                            path = Path(folder) / "schedule.json"
+                            ss.save(Settings(slots=[slot]), path)
+                            again = ss.load(path).slots[0]
+                        self.assertEqual(expected, again.tasks)
+                        batch = SimpleNamespace(_slot_ticks=again.tasks, config={})
+                        self.assertEqual(
+                            expected, [key for key in keys if DailyBatchTask._ticked(batch, key)]
+                        )
+            for value in ("false", "true", 1, None, False, True):
+                saved.update(dict.fromkeys(keys[:2], value))
+                expected = set(keys if value is True else keys[2:])
+                self.assertEqual(expected, schedule_ui.account_ticks("2"))
+                batch = SimpleNamespace(config=saved)
+                self.assertEqual(
+                    expected, {key for key in keys if DailyBatchTask._ticked(batch, key)}
+                )
+
     def test_saved_and_none_means_the_accounts_ticks(self):
         settings = Settings(True, True, [
             Slot(KIND_TIME, 8, 0, tasks=["领取邮件", "快速狩猎"]),
@@ -397,6 +433,16 @@ class UiTest(unittest.TestCase):
             return change(editor)
 
         return mock.patch.object(schedule_week.SlotEditor, "exec", run)
+
+    def test_review_prompt_keeps_existing_choices(self):
+        dialog = self.ui.ScheduleDialog(None)
+        self.addCleanup(dialog.close)
+        slot = dialog.working.slots[0]
+        for selected in (["领取免费钻石"], ["格鲁Talk"], ["跑商"], []):
+            slot.tasks = selected[:]
+            dialog._fill()
+            self.assertEqual(dialog.review.isHidden(), selected in ([], ["跑商"]))
+            self.assertEqual(selected, slot.tasks)
 
     def test_dialog_adds_and_deletes_slots(self):
         dialog = self.ui.ScheduleDialog(None)

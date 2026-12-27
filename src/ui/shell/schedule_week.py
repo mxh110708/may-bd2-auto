@@ -18,6 +18,7 @@ from PySide6.QtGui import QColor, QDrag, QFont, QFontMetrics, QPainter, QPainter
 from PySide6.QtWidgets import QAbstractButton, QApplication, QSizePolicy, QWidget
 from qfluentwidgets import FlowLayout, ScrollArea
 
+from src.tasks.task_names import OPT_IN_DAILIES
 from src.ui.shell import icons, motion, theme
 from src.ui.shell.floating import Floating, Panel
 from src.ui.shell.run_confirm import HeroIcon
@@ -746,6 +747,8 @@ class SlotEditor(Floating):
         self.what = Button("", "secondary", "list-checks", on_click=self._pick_tasks)
         self.what.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         column.addWidget(self.what)
+        self.review = Text("该时段已选择免费钻石或格鲁Talk，请核对任务清单。", "sub", wrap=True)
+        column.addWidget(self.review)
         self._show_tasks()
 
         self.problem = Text("", "bad", wrap=True)
@@ -778,6 +781,7 @@ class SlotEditor(Floating):
         self._show_tasks()
 
     def _show_tasks(self) -> None:
+        self.review.setVisible(bool(OPT_IN_DAILIES.intersection(self.slot.tasks or ())))
         if self.slot.tasks is None:  # not picked yet: that 帐号's ticks
             n = _count_cards(account_ticks(self.slot.account))
         else:
@@ -892,6 +896,11 @@ class ScheduleDialog(Floating):
         body.addLayout(legend)
         self.week = WeekView(self._add, self._edit)
         body.addWidget(self.week, 1)
+        self.review = Text(
+            "部分时段已勾选免费钻石或格鲁Talk。请点击对应时段，核对账号和任务清单。",
+            "sub", wrap=True,
+        )
+        body.addWidget(self.review)
         self.problem = Text("", "bad", wrap=True)
         self.problem.hide()
         body.addWidget(self.problem)
@@ -963,6 +972,9 @@ class ScheduleDialog(Floating):
         return len(mine) < MAX_SLOTS
 
     def _fill(self) -> None:
+        self.review.setVisible(
+            any(OPT_IN_DAILIES.intersection(slot.tasks or ()) for slot in self.working.slots)
+        )
         room = self._room(self._new_account())
         self.week.show_slots(self.working.slots, self.known, self.working.paused, room)
         self.add_button.setEnabled(room)

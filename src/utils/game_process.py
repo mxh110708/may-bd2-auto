@@ -12,6 +12,7 @@ import os
 
 from src.compat import real_pc_guard
 from src.game_path import get_game_exe_names
+from src.utils.stop_exc import reraise_if_stopping
 
 CLOSE_WAIT_SECONDS = 15.0
 
@@ -43,6 +44,7 @@ def _is_game_process(hwnd) -> bool:
         _thread, pid = win32process.GetWindowThreadProcessId(hwnd)
         return psutil.Process(pid).name().lower() == "browndust ii.exe"
     except Exception:
+        reraise_if_stopping()
         return False
 
 
@@ -100,6 +102,7 @@ def _pids_with_windows() -> set[int] | None:
     try:
         win32gui.EnumWindows(visit, None)
     except Exception:
+        reraise_if_stopping()
         return None
     return pids
 
@@ -133,6 +136,7 @@ def game_opened() -> tuple[frozenset[int], float | None] | None:
         try:
             started.append(float(process.create_time()))
         except Exception:
+            reraise_if_stopping()
             # Gone, or access refused: say "not known" rather than guess.
             return pids, None
     return pids, (min(started) if started else None)

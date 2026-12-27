@@ -271,7 +271,6 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
                 ),
                 mock.patch("src.utils.tray_mode.sync_viewer"),
                 mock.patch("src.utils.clone_quality.sync_viewer"),
-                mock.patch("src.utils.clone_smooth.sync_viewer"),
                 mock.patch.object(clone_desktop, "update_viewer", return_value=True),
                 mock.patch.object(clone_desktop, "write_viewer_language"),
                 mock.patch.object(clone_desktop, "write_startup_list"),
@@ -344,13 +343,9 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
         from src.ui.shell.clone_guide_page import CloneGuidePage
         from src.ui.shell.settings import SettingsPage
         from src.utils import clone_quality as q
-        from src.utils import clone_smooth
 
-        with (
-            tempfile.TemporaryDirectory(dir=REPO) as folder,
-            patch.object(q, "app_root", return_value=Path(folder)),
-            patch.object(clone_desktop, "DATA_DIR", Path(folder) / "viewer"),
-            patch.object(clone_smooth, "SETTINGS_FILE", Path(folder) / "clone_smooth.json"),
+        with tempfile.TemporaryDirectory(dir=REPO) as folder, (
+            patch.object(q, "app_root", return_value=Path(folder))
         ):
             win = QMainWindow()
             win.stackedWidget = QStackedWidget(win)
@@ -362,20 +357,6 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
                 switches[name].changed.emit(value)
                 settings._refresh_clone()
                 self.assertEqual(settings.clone_display.switches[name].value(), value)
-            self.assertEqual(q.load(), q.Profile("1440", 90, "fit"))
-            self.assertFalse(settings.clone_display.smooth_toggle.isChecked())
-            with patch.object(q, "apply_system_optimization") as optimize:
-                guide.clone_display.smooth_toggle.click()
-                settings._refresh_clone()
-                self.assertTrue(settings.clone_display.smooth_toggle.isChecked())
-                settings.clone_display.smooth_toggle.click()
-                guide.clone_display.refresh()
-                self.assertFalse(guide.clone_display.smooth_toggle.isChecked())
-                optimize.assert_not_called()
-            with patch.object(clone_smooth, "set_enabled", side_effect=PermissionError):
-                settings.clone_display.smooth_toggle.click()
-                self.assertFalse(settings.clone_display.smooth_toggle.isChecked())
-                self.assertIn("未能同步", settings.clone_display.smooth.sub.full_text())
             self.assertEqual(q.load(), q.Profile("1440", 90, "fit"))
             self.assertTrue(guide.diag.isHidden())
             with patch.object(q, "diagnostics", return_value="会话桌面  2560×1440"):

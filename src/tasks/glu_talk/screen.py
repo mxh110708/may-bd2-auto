@@ -123,10 +123,33 @@ SCENE_CG = "cg"
 SCENE_EVENT = "event"
 
 # A dialog that names a price is never confirmed.
-COST_WORDS = ("钻石", "装饰币", "购买", "花费", "消耗", "补充次数", "付费", "充值", "价格")
+COST_WORDS = (
+    "不足",
+    "钻石",
+    "装饰币",
+    "购买",
+    "花费",
+    "消耗",
+    "补充次数",
+    "付费",
+    "充值",
+    "价格",
+    "支付",
+    "扣除",
+    "金币",
+    "银币",
+    "￥",
+    "¥",
+    "$",
+    "€",
+    "₩",
+    "元",
+)
 COST_WORDS_EN = re.compile(r"\b(?:dias?|diamonds?|purchase|buy|cost|spend)\b", re.IGNORECASE)
-# 「N+M次」 with bought ones is a guess from the count's own look.
-_TIMES = re.compile(r"次数\D{0,3}(\d+)(?:[（(]?[+＋](\d+))?")
+# 仅归一化相遇弹窗的 OCR 原字形。禁止将其他行的价格数字拼进次数。
+_EVENT_CHARS = str.maketrans("進數鑽購買補費價幣認確裝飾銀緣", "进数钻购买补费价币认确装饰银缘")
+_TIMES = re.compile(r"可进行次数[：:]([0-9]{1,2})(?:[+＋]([0-9]{1,2}))?次")
+_EVENT_QUESTION = re.compile(r"是否进行相遇事件[?？]?")
 _END = re.compile(r"^(?:ep|extra)\W*[\dolis]{1,3}\W*.*(?:结束|完毕)")
 
 
@@ -381,28 +404,64 @@ def chat_ended(boxes) -> bool:
 
 
 def event_times(boxes) -> int | None:
-    """N of the event dialog's 「可進行次數：N次」; None: not that dialog."""
-    text = joined(boxes)
-    if "事件" not in text and "相遇" not in text:
+    """只接受相遇确认框中部完整的「可进行次数：N次」或「0+N次」。"""
+    if costs_something(boxes):
         return None
-    found = _TIMES.search(text)
+    questions, counts = [], []
+    for box in boxes or ():
+        x, y = centre(box)
+        if not (700 <= x <= 1220):
+            continue
+        if 485 <= y <= 535:
+            questions.append(box)
+        elif 538 <= y <= 575:
+            counts.append(box)
+        elif 575 < y < 650 and not re.fullmatch(
+            r"新的有缘之客只能使用免费补充的次数进行相遇[。.]?",
+            text_of(box).translate(_EVENT_CHARS),
+        ):
+            return None  # 未知说明、额外数字或货币图标
+
+    def row(parts):
+        return joined(sorted(parts, key=lambda box: centre(box)[0])).translate(_EVENT_CHARS)
+
+    if not _EVENT_QUESTION.fullmatch(row(questions)) or not counts:
+        return None
+    if max(centre(box)[1] for box in counts) - min(centre(box)[1] for box in counts) > 12:
+        return None
+    found = _TIMES.fullmatch(row(counts))
     return int(found.group(1)) + int(found.group(2) or 0) if found else None
 
 
 def costs_something(boxes) -> bool:
-    text = joined(boxes)
+    text = joined(boxes).translate(_EVENT_CHARS)
     raw = " ".join(
         str(getattr(box, "game_raw", "") or getattr(box, "name", "") or "") for box in boxes or []
     )
     return any(word in text for word in COST_WORDS) or bool(COST_WORDS_EN.search(raw))
 
 
+def event_cancel(boxes) -> tuple[int, int] | None:
+    cancels = [centre(box) for box in boxes if text_of(box) == "取消"]
+    if len(cancels) == 1 and max(abs(a - b) for a, b in zip(cancels[0], EVENT_CANCEL_POINT)) <= 36:
+        return cancels[0]
+    return None
+
+
 def event_confirm(boxes) -> tuple[int, int] | None:
     """只接受相遇弹窗右侧明确标为确认的按钮，拒绝按固定位置猜测。"""
     if dialog_scene(boxes) != SCENE_EVENT or costs_something(boxes) or not event_times(boxes):
         return None
-    matches = [centre(box) for box in boxes if text_of(box) in ("确认", "确定")]
-    if len(matches) != 1:
+    matches = [
+        centre(box) for box in boxes if text_of(box).translate(_EVENT_CHARS) in ("确认", "确定")
+    ]
+    if len(matches) != 1 or event_cancel(boxes) is None:
+        return None
+    if any(
+        650 <= centre(box)[1] <= 720
+        and text_of(box).translate(_EVENT_CHARS) not in ("取消", "确认", "确定")
+        for box in boxes
+    ):
         return None
     x, y = matches[0]
     cx, cy = EVENT_CONFIRM_POINT
@@ -411,7 +470,7 @@ def event_confirm(boxes) -> tuple[int, int] | None:
 
 def dialog_scene(boxes, banner_text: str = "", button_text: str = "") -> str:
     """先判断中间的弹窗，再检查相遇解锁页底部的标题和设置按钮。"""
-    text = joined(boxes)
+    text = joined(boxes).translate(_EVENT_CHARS)
     has_buttons = "取消" in text and ("确认" in text or "确定" in text)
     if "跳过" in text and has_buttons:
         return SCENE_SKIP

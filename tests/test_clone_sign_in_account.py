@@ -2,6 +2,7 @@
 2026-10-14): a local account that also signed in to the Store / Xbox was
 offered its Microsoft account, so the PC's own password never worked."""
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,23 @@ from src.utils import clone_desktop
 
 
 class SignInAccountTest(unittest.TestCase):
+    def test_viewer_logs_hide_emails_without_changing_the_account(self):
+        source = clone_desktop.VIEWER_SOURCE.read_text(encoding="utf-8")
+        self.assertNotIn('Log("viewer start, user " + account', source)
+        self.assertIn("lock (logLock) File.AppendAllText", source)
+        self.assertIn("HideAccount(message) + Environment.NewLine", source)
+        self.assertNotIn("WriteAllText(logPath", source)
+        pattern = re.search(r'new System.Text.RegularExpressions.Regex\(@"([^"]+)"\)', source)
+        self.assertIsNotNone(pattern)
+        address = "user+test@example.invalid"
+        message = f"MicrosoftAccount\\{address} (typed {address})"
+        self.assertEqual(
+            "MicrosoftAccount\\*** (typed ***)", re.sub(pattern.group(1), "***", message)
+        )
+        self.assertIn('Log("manual reconnect")', source)
+        self.assertIn("encoderWatch = WatchEncoder()", source)
+        self.assertNotIn("EnableFrameBufferRedirection", source)
+
     def _account(self, identity, machine="DESKTOP-ABC"):
         with (
             mock.patch.object(clone_desktop, "_windows_identity", return_value=identity),
@@ -73,7 +91,6 @@ class OpenViewerAccountTest(unittest.TestCase):
             mock.patch.object(clone_desktop, "write_viewer_language"),
             mock.patch("src.utils.tray_mode.sync_viewer"),
             mock.patch("src.utils.clone_quality.sync_viewer"),
-            mock.patch("src.utils.clone_smooth.sync_viewer"),
             mock.patch.object(clone_desktop, "pause_startup_programs", return_value=[]),
             mock.patch.object(clone_desktop, "update_viewer"),
             mock.patch.object(clone_desktop, "write_startup_list"),

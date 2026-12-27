@@ -11,6 +11,7 @@ from unittest import mock
 
 from ok import BaseTask
 
+from src.tasks import login_resume
 from src.tasks.DailyBatchTask import DailyBatchTask
 from src.tasks.trigger import AutoLoginTask as login_module
 from src.tasks.trigger.AutoLoginTask import AutoLoginTask
@@ -27,7 +28,8 @@ class _Clock:
 def _setup():
     enqueued = []
     daily = object.__new__(DailyBatchTask)
-    daily._start_after_login = True  # waiting for the login
+    daily.info_set = mock.Mock()
+    login_resume.wait(daily)  # 等待自动登录时保留原任务和账号
     daily._requested_run_mode = "incomplete"
     daily._enabled = False
     daily._scheduled_run = False
@@ -82,7 +84,7 @@ class WaitingRunGameGoneTest(unittest.TestCase):
         self._tick(login, 1)
         self._tick(login, limit + 1)
         self.assertFalse(daily._start_after_login)
-        self.assertIn("游戏关掉了", login.warnings[-1][0])
+        self.assertIn("游戏已关闭", login.warnings[-1][0])
         self.assertTrue(login.warnings[-1][1])
         # Hours later the player opens the game: nothing starts.
         self.running = True

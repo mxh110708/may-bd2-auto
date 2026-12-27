@@ -133,6 +133,8 @@ from src.utils.stop_exc import reraise_if_stopping
 # 等待单个日历条目全部可售卡片 OCR 确认的总时长与轮询间隔。
 SALE_ITEM_CANDIDATES_WAIT_TIMEOUT = 8.0
 SALE_ITEM_CANDIDATES_POLL_INTERVAL = 0.5
+# 正常金币余额距识别区右边缘至少 12 像素（1080p）。贴边时可能缺少整组数字。
+GOLD_CUT_EDGE_PX = 5
 
 # The reason a planned item is left unsold because its marker went unread.
 UNCONFIRMED_MARKER_REASON = "未确认↑120%标志"
@@ -2494,6 +2496,9 @@ class SellFlowMixin:
         (the larger number is kept).  Digits only, so 简中 and 繁中 alike.
         """
 
+        if frame is None or not frame.size:
+            return None
+        right = frame.shape[1] * (SALE_GOLD_REGION[2] - GOLD_CUT_EDGE_PX / FHD_1080.width)
         try:
             boxes = self.vision.ocr_boxes(frame, "出售金币", relative_roi=SALE_GOLD_REGION)
         except (AttributeError, TypeError):
@@ -2503,6 +2508,11 @@ class SellFlowMixin:
             text = re.sub(r"\s", "", str(getattr(box, "name", "")))
             if not SALE_GOLD_PATTERN.fullmatch(text):
                 continue
+            x, width = getattr(box, "x", None), getattr(box, "width", None)
+            if x is None or width is None or width <= 0 or x + width >= right:
+                # 不能退而取旁边的收入浮字作为出售前余额。
+                values.clear()
+                break
             values.append(int(re.sub(r"\D", "", text)))
         gold = max(values) if values else None
         self._status("出售金币", "-" if gold is None else str(gold))

@@ -15,7 +15,8 @@ from pathlib import Path
 
 from ok import Logger
 
-from src.tasks.task_names import GUILD_CHILD_KEY, GUILD_NAME, OPT_IN_DAILIES, task_label
+from src.tasks import login_resume
+from src.tasks.task_names import GUILD_CHILD_KEY, GUILD_NAME, OPT_IN_DAILIES, task_label, ticked
 from src.ui.shell.widgets import t, tf
 
 logger = Logger.get_logger(__name__)
@@ -127,7 +128,7 @@ def switch_account(account_id: str) -> bool:
     its own 一键日常 ticks come in, the old account's ticks are kept."""
     from src.utils import accounts
 
-    if busy():
+    if busy() or pending_onetime():
         return False
     batch = task_by_name(DAILY_BATCH)
     try:
@@ -156,6 +157,14 @@ def add_account():
 def waiting_for_login() -> bool:
     """一键日常 is queued behind the auto-login (game opening or logging in)."""
     return any(getattr(task, "_start_after_login", False) for task in onetime_tasks())
+
+
+def pending_onetime() -> bool:
+    """自动登录触发器本身不占用任务槽，但已挂起或重新排队的任务仍属于原账号。"""
+    return waiting_for_login() or any(
+        login_resume.queued(task) or getattr(task, "enabled", False) is True
+        for task in onetime_tasks()
+    )
 
 
 def tr(text: str) -> str:
@@ -220,7 +229,7 @@ def batch_children(batch) -> list[Child]:
                 short,
                 icon,
                 kind,
-                bool(config.get(child.config_key, child.config_key not in OPT_IN_DAILIES)),
+                ticked(config, child.config_key),
                 bool(getattr(child, "weekly", False)),
             )
         )

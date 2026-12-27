@@ -67,15 +67,38 @@ jobs:
             tests.test_qt_modules `
             tests.test_clone_display `
             tests.test_clone_flow `
+            tests.test_auto_run_in_clone.JobTest `
+            tests.test_terms_dialog_no_esc_1206.CloneJobOnTermsTest `
+            tests.test_clone_hello_restore_1221 `
+            tests.test_clone_hello_account `
+            tests.test_clone_sign_in_account `
+            tests.test_game_sound `
             tests.test_story_page `
             tests.test_skill_practice `
             tests.test_fishing_page `
+            tests.test_fishing_task.FishingAuthorizationTest `
+            tests.test_fishing_shop_1226.PurchaseSafetyTest `
+            tests.test_fishing_rods_1219.PickTests `
+            tests.test_scheduled_start.SlotTasksTest `
+            tests.test_free_diamond.DialogTest `
+            tests.test_free_diamond.FlowTest `
+            tests.test_glu_talk.WordTest `
+            tests.test_glu_talk.FlowTest `
+            tests.test_task_config_process `
+            tests.test_login_resume_guard `
             tests.test_soul_wager_page `
             tests.test_soul_wager_token_shop.ExchangeTest `
             tests.test_single_task_waits_login_1227 `
             tests.test_pvp_slow_load_1226 `
+            tests.test_pvp_not_started_skip_1221.SeasonLineTest `
+            tests.test_pvp_not_started_skip_1221.PressStartedNothingTest `
+            tests.test_pvp_not_started_skip_1221.RunSkipsTest `
+            tests.test_pvp_season_settling `
+            tests.test_first_story_in_cartridge_1223.StoryCaptureTest `
+            tests.test_sell_wait_gold.GoldReadTest `
+            tests.test_trade_buy_no_favorites.SingleRunNoteTest `
+            tests.test_note_templates `
             tests.test_mouse_up_always `
-            tests.test_clone_smooth_1224 `
             tests.test_click_jitter `
             tests.test_run_hang_guards `
             tests.test_wait_tally `

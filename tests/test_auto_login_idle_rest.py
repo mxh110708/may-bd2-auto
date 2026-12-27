@@ -121,7 +121,7 @@ class IdleRestTest(unittest.TestCase):
         self.opened = (frozenset({777}), self.wall)  # closed and opened again
         self.assertTrue(self.tick())
         self.assertIsNone(self.task._rest_pids)
-        self.assertTrue(any("游戏重新打开了" in line for line in self.task.logs))
+        self.assertTrue(any("游戏已重新启动" in line for line in self.task.logs))
 
     def test_a_run_waiting_wakes_the_rest(self):
         self.play(module.IDLE_REST_QUIET_SECONDS + 2)

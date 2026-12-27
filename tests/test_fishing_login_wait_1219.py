@@ -61,7 +61,7 @@ class FishingWaitsForLoginTest(unittest.TestCase):
         task, _login = make([False])
         self.assertTrue(task.run())
         self.assertTrue(task._start_after_login)
-        self.assertIn("等自动登录", task.info["状态"])
+        self.assertIn("等待自动登录", task.info["状态"])
         self.assertFalse(any("自己回主页也没成功" in m for m in task.logs))
         executor = task.executor
         self.assertTrue(task_file.FishingTask.release_after_login(executor))

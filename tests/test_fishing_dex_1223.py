@@ -393,7 +393,7 @@ class RunTest(unittest.TestCase):
                     self.assertEqual([0, 0, 0, 1, 5, 5], [spot for spot, _name in game.log])
                     self.assertEqual(set(), game.lacks)
                     self.assertIn(
-                        "补到 4 种（鲤鱼、食人鱼、小丑鱼、飞鱼），图鉴补满了，", task.info["状态"]
+                        "新增 4 种（鲤鱼、食人鱼、小丑鱼、飞鱼），图鉴已补齐，", task.info["状态"]
                     )
                     self.assertEqual((0, ""), (task.info["图鉴还缺"], task.info["图鉴缺的鱼"]))
                     self.assertEqual("home", game.state)
@@ -405,7 +405,7 @@ class RunTest(unittest.TestCase):
                 ok, task, game = self.run_task(start=start)
                 self.assertTrue(ok, task.info.get("状态"))
                 self.assertEqual((0, "home"), (game.casts, game.state))
-                self.assertIn("图鉴已经满了，没有缺的鱼", task.info["状态"])
+                self.assertIn("图鉴已全部集齐", task.info["状态"])
 
     def test_a_locked_spot_is_told_once_and_fishing_goes_on(self):
         for traditional, name in ((False, "天空岛"), (True, "天空岛")):
@@ -421,9 +421,9 @@ class RunTest(unittest.TestCase):
                 self.assertTrue(ok, task.info.get("状态"))
                 self.assertEqual([1] * 5, [spot for spot, _name in game.log])  # stays where it was
                 self.assertEqual((0, 1), (game.permit_presses, game.sails))
-                told = [note for note in task.notes if "还没解锁" in note]
+                told = [note for note in task.notes if "尚未解锁" in note]
                 self.assertEqual(1, len(told))
-                self.assertIn(f"「亚特兰蒂斯」（缺 1 种）、「{name}」（缺 1 种）还没解锁", told[0])
+                self.assertIn(f"「亚特兰蒂斯」（缺 1 种）、「{name}」（缺 1 种）尚未解锁", told[0])
                 self.assertIn("图鉴还缺 2 种", task.info["状态"])
 
     def test_a_locked_spot_whose_words_are_misread(self):
@@ -433,7 +433,7 @@ class RunTest(unittest.TestCase):
         self.assertTrue(ok, task.info.get("状态"))
         self.assertEqual([0] * 2, [spot for spot, _name in game.log])
         self.assertEqual(0, game.permit_presses)
-        self.assertEqual(1, len([note for note in task.notes if "还没解锁" in note]))
+        self.assertEqual(1, len([note for note in task.notes if "尚未解锁" in note]))
 
     def test_the_permit_button_is_told_by_its_price(self):
         for texts in (["购买进入许可证 20000"], ["许可证"], ["1,000"], ["Buy", "2 500"], ["1OOO"]):
@@ -470,7 +470,7 @@ class RunTest(unittest.TestCase):
             count=None, options=options, lacks=("鲤鱼",), bag_full_after=2
         )
         self.assertTrue(ok, task.info.get("状态"))
-        self.assertIn("图鉴还缺 1 种，背包满了，", task.info["状态"])
+        self.assertIn("图鉴还缺 1 种，背包已满，", task.info["状态"])
         options = {task_file.STOP_KEY: task_file.STOP_HOURS}
         with mock.patch.object(task_file, "fish_hours", return_value=1 / 60):
             ok, task, game = self.run_task(count=None, options=options, lacks=("鲤鱼",))
@@ -484,7 +484,7 @@ class RunTest(unittest.TestCase):
         )
         self.assertTrue(ok, task.info.get("状态"))
         self.assertEqual([0, 1], [spot for spot, _name in game.log])
-        self.assertIn("图鉴补满了", task.info["状态"])
+        self.assertIn("图鉴已补齐", task.info["状态"])
 
     def test_a_card_still_up_after_a_cast_that_did_nothing(self):
         # Read for the 图鉴 and closed, then cast again (with the switch off too).
@@ -559,7 +559,7 @@ class RunTest(unittest.TestCase):
         ok, task, game = self.run_task(count=3, start="home", panels=False, lacks=("鲤鱼",))
         self.assertTrue(ok, task.info.get("状态"))
         self.assertEqual((3, 1), (game.landed, game.maps))
-        self.assertIn("没读到图鉴缺哪些鱼，", task.info["状态"])
+        self.assertIn("未能识别图鉴中缺少的鱼种，", task.info["状态"])
 
     def test_a_spot_that_does_not_read_is_not_full(self):
         # The review of #910: the others full, 天空岛 unread, 「图鉴满了」.
@@ -570,18 +570,20 @@ class RunTest(unittest.TestCase):
                 )
                 self.assertTrue(ok, task.info.get("状态"))
                 self.assertEqual(0, game.landed)
-                self.assertNotIn("满了，没有缺", task.info["状态"])
-                self.assertIn("「天空岛」没看清缺哪些鱼，其他钓场都满了，", task.info["状态"])
-                self.assertFalse([line for line in task.logs if "图鉴没有缺的鱼了" in line])
+                self.assertNotIn("图鉴已全部集齐", task.info["状态"])
+                self.assertIn(
+                    "「天空岛」的图鉴未能识别，其他钓场的图鉴均已集齐，", task.info["状态"]
+                )
+                self.assertFalse([line for line in task.logs if "图鉴已全部集齐" in line])
 
     def test_a_spot_that_reads_the_second_time(self):
         ok, task, game = self.run_task(
             start="home", lacks=("飞鱼",), blurred={5: 25}, catch={5: ["飞鱼"]}
         )
         self.assertTrue(ok, task.info.get("状态"))
-        self.assertTrue([line for line in task.logs if "看不清「天空岛」" in line])
+        self.assertTrue([line for line in task.logs if "未能识别「天空岛」的鱼种" in line])
         self.assertEqual([(5, "飞鱼")], game.log)
-        self.assertIn("图鉴补满了，", task.info["状态"])
+        self.assertIn("图鉴已补齐，", task.info["状态"])
 
     def test_an_unread_spot_is_looked_at_again_before_the_end(self):
         # It did not read twice at the start; once the rest is done, it does.
@@ -589,16 +591,16 @@ class RunTest(unittest.TestCase):
             start="home", lacks=("鲤鱼", "飞鱼"), blurred={5: 45}, catch={0: ["鲤鱼"], 5: ["飞鱼"]}
         )
         self.assertTrue(ok, task.info.get("状态"))
-        self.assertEqual(2, len([line for line in task.logs if "看不清「天空岛」" in line]))
+        self.assertEqual(2, len([line for line in task.logs if "未能识别「天空岛」的鱼种" in line]))
         self.assertEqual([(0, "鲤鱼"), (5, "飞鱼")], game.log)
-        self.assertIn("图鉴补满了，", task.info["状态"])
+        self.assertIn("图鉴已补齐，", task.info["状态"])
 
     def test_an_unread_spot_is_named_at_the_players_own_stop(self):
         ok, task, _game = self.run_task(
             count=1, start="home", lacks=("鲤鱼", "飞鱼"), blurred={5: 10**6}
         )
         self.assertTrue(ok)
-        self.assertIn("图鉴还缺 1 种（「天空岛」没看清，没算进去），", task.info["状态"])
+        self.assertIn("图鉴还缺 1 种（「天空岛」未识别，未计入统计），", task.info["状态"])
 
     def test_turned_on_and_off_while_it_fishes(self):
         clock = fake.Clock()
@@ -647,7 +649,7 @@ class RunTest(unittest.TestCase):
                 )
                 self.assertEqual(
                     1,
-                    sum("还没解锁，先在原来的钓场接着钓" in note for note in task.notes),
+                    sum("尚未解锁，继续在原钓场钓鱼" in note for note in task.notes),
                     task.notes,
                 )
 
@@ -655,7 +657,7 @@ class RunTest(unittest.TestCase):
         ok, task, game = self.run_task(count=2, options={task_file.DEX_KEY: False}, lacks=("飞鱼",))
         self.assertTrue(ok)
         self.assertEqual((2, 0, []), (game.landed, game.maps, game.log))
-        self.assertRegex(task.info["状态"], "：钓完 2 次")
+        self.assertRegex(task.info["状态"], "：已拉竿 2 次")
         self.assertNotIn("图鉴还缺", task.info)
 
     def test_notes_use_simplified_names(self):
@@ -664,7 +666,7 @@ class RunTest(unittest.TestCase):
         )
         self.assertTrue(ok, task.info.get("状态"))
         self.assertIn("「天空岛」", task.notes[0])
-        self.assertIn("补到 1 种（宽鳍鱲）", task.info["状态"])
+        self.assertIn("新增 1 种（宽鳍鱲）", task.info["状态"])
 
 
 if __name__ == "__main__":

@@ -243,6 +243,17 @@ def unsupported_size(executor) -> tuple[int, int] | None:
     return size
 
 
+def _window_handle(executor) -> int:
+    window = getattr(getattr(executor, "device_manager", None), "hwnd_window", None)
+    return int(getattr(window, "hwnd", 0) or 0) if getattr(window, "exists", False) else 0
+
+
+def _drift_target(hwnd: int) -> tuple[int, int] | None:
+    # 同一个窗口才可沿用本次任务开始时的尺寸。切换窗口后只查该窗口的记录。
+    in_run = _in_run.get("target") if hwnd and hwnd == _in_run.get("hwnd") else None
+    return pending_drift_restore(hwnd) or in_run or known_supported_size(hwnd)
+
+
 def stream_hint(size: tuple[int, int]) -> str:
     """For a game that is not 16:9: a stream to a tablet or phone turns the
     PC screen into that device's shape, and the game with it (player v0.4.26
@@ -479,9 +490,8 @@ def fix_or_warn(
             _square_up(task, size, target, resize or resize_to_fix, sleep, monotonic)
         return False
     now = monotonic()
-    window = getattr(getattr(executor, "device_manager", None), "hwnd_window", None)
-    hwnd = int(getattr(window, "hwnd", 0) or 0) if getattr(window, "exists", False) else 0
-    target = pending_drift_restore(hwnd) or known_supported_size(hwnd)
+    hwnd = _window_handle(executor)
+    target = _drift_target(hwnd)
     drift = (hwnd, target) if target is not None else None
     recently_failed = (
         _last_failed_fix["at"] and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS
@@ -565,15 +575,15 @@ REFIX_GAP_SECONDS = 20.0
 _last_refix = {"at": float("-inf")}
 
 
-def drifted_message(size: tuple[int, int]) -> str:
+def drifted_message(size: tuple[int, int], target: tuple[int, int] = FIX_SIZE) -> str:
     return (
         f"任务运行期间，游戏窗口分辨率变为 {size[0]}×{size[1]}，"
-        "已重新调成 1920×1080。"
+        f"已重新调成 {target[0]}×{target[1]}。"
     )
 
 
 def keep_fixed(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic) -> bool:
-    """During a run: the game window is at an untested size again → 1920x1080 again.
+    """运行期间优先恢复该窗口的可信尺寸，无法确定时才回落到 1080p。
 
     A player on 2026-12-07 (v0.5.20, 塔洛斯战术教材, 150%): every capture of
     the run was 1980x1113 though the run starts by setting 1920x1080, and
@@ -593,29 +603,41 @@ def keep_fixed(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic)
     size = unsupported_size(executor)
     if size is None:
         return False
+    hwnd = _window_handle(executor)
+    target = _drift_target(hwnd) or FIX_SIZE
     now = monotonic()
-    if now - _last_refix["at"] < REFIX_GAP_SECONDS:
+    drift = (hwnd, target)
+    if _last_refix.get("drift") == drift and now - _last_refix["at"] < REFIX_GAP_SECONDS:
         return False
-    if _last_failed_fix["at"] and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS:
+    if (
+        _last_failed_fix["at"]
+        and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS
+        and _last_failed_fix.get("drift") in (None, drift)
+    ):
         return False
-    _last_refix["at"] = now
+    _last_refix.update(at=now, drift=drift)
     before_run = dict(_to_restore)
-    reason = (resize or resize_to_fix)(executor)
-    # What the run's end gives back stays the window from before the run, not
-    # the size the game jumped to; a run that started at a good size keeps it.
-    _to_restore.clear()
-    _to_restore.update(before_run)
-    if not reason and _wait_for_supported(executor, sleep, monotonic):
-        text = drifted_message(size)
+    resize = resize or resize_to_fix
+    try:
+        reason = resize(executor) if target == FIX_SIZE else resize(executor, target)
+    finally:
+        # 外层任务负责还原最初的窗口，禁止用中途漂移后的状态覆盖它。
+        _to_restore.clear()
+        _to_restore.update(before_run)
+    if not reason and _wait_for_supported(executor, sleep, monotonic, target):
+        if hwnd and not before_run:
+            note_window_size(hwnd, target)
+        text = drifted_message(size, target)
         task.info_set(NOTICE_KEY, text)
         task.log_info(text)
         return True
     if not reason:
         after = current_size(executor)
         reason = f"调整后画面是 {after[0]}×{after[1]}" if after else "调整后读不到画面大小"
-    _last_failed_fix.update(at=now, reason=reason, drift=None)
+    _last_failed_fix.update(at=now, reason=reason, drift=drift)
     text = (
-        f"任务运行期间，游戏窗口分辨率变为 {size[0]}×{size[1]}，未能恢复到 1920×1080（{reason}）。"
+        f"任务运行期间，游戏窗口分辨率变为 {size[0]}×{size[1]}，"
+        f"未能恢复到 {target[0]}×{target[1]}（{reason}）。"
         "任务将继续，画面识别可能受影响。"
     )
     task.info_set(NOTICE_KEY, text)
@@ -635,11 +657,20 @@ def fixed_for_run(task, *, restore=None, **fix_kwargs):
     fix_or_warn(task, **fix_kwargs)
     mine = _to_restore.get("id")
     owner = mine is not None and mine != before
+    if not _in_run["depth"]:
+        executor = getattr(task, "executor", None)
+        size = current_size(executor)
+        _in_run.update(
+            hwnd=_window_handle(executor), target=matching_supported_size(*size) if size else None
+        )
     _in_run["depth"] += 1
     try:
         yield
     finally:
         _in_run["depth"] -= 1
+        if not _in_run["depth"]:
+            _in_run.pop("target", None)
+            _in_run.pop("hwnd", None)
         if owner and _to_restore.get("id") == mine:
             give_back_now(task, restore=restore)
 

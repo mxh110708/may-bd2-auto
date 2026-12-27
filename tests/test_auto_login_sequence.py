@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from src.tasks import login_resume
 from src.tasks.BaseBD2Task import TEMPLATE_DIR
 from src.tasks.trigger.AutoLoginTask import (
     BROWNDUSTX_TEMPLATE,
@@ -578,10 +579,12 @@ class AutoLoginSequenceTest(unittest.TestCase):
 
         task._match = fake_match
         batch = SimpleNamespace(
-            _start_after_login=True,
-            _enabled=False,
             log_info=lambda *_args, **_kwargs: None,
         )
+        batch.cancel_resume = lambda: login_resume.cancel(batch)
+        batch.disable = lambda: setattr(batch, "_enabled", False)
+        self.assertTrue(login_resume.wait(batch))
+        batch._enabled = False
         enqueued = []
         task._executor = SimpleNamespace(
             get_task_by_class=lambda cls: batch if cls is DailyBatchTask else None,
@@ -595,16 +598,18 @@ class AutoLoginSequenceTest(unittest.TestCase):
         self.assertTrue(batch._enabled)
         self.assertFalse(batch._start_after_login)
 
-    def test_disable_releases_login_gated_batch(self):
+    def test_disable_cancels_login_gated_batch(self):
         from src.tasks.DailyBatchTask import DailyBatchTask
 
         task = self._task()
         task._enabled = True
         batch = SimpleNamespace(
-            _start_after_login=True,
-            _enabled=False,
             log_info=lambda *_args, **_kwargs: None,
         )
+        batch.cancel_resume = lambda: login_resume.cancel(batch)
+        batch.disable = lambda: setattr(batch, "_enabled", False)
+        self.assertTrue(login_resume.wait(batch))
+        batch._enabled = False
         enqueued = []
         task._executor = SimpleNamespace(
             get_task_by_class=lambda cls: batch if cls is DailyBatchTask else None,
@@ -617,7 +622,8 @@ class AutoLoginSequenceTest(unittest.TestCase):
 
         self.assertFalse(task._enabled)
         self.assertFalse(task.config["_enabled"])
-        self.assertEqual([batch], enqueued)
+        self.assertEqual([], enqueued)
+        self.assertFalse(batch._enabled)
         self.assertFalse(batch._start_after_login)
 
     def test_successful_home_confirmation_clears_login_retry_backoff(self):
