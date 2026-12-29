@@ -5,7 +5,8 @@ from __future__ import annotations
 from copy import deepcopy
 
 from PySide6.QtCore import QSignalBlocker
-from PySide6.QtWidgets import QSizePolicy
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from src.tasks.soul_wager import options, run_state, token_shop
 from src.tasks.soul_wager.teams import season
@@ -13,6 +14,7 @@ from src.ui.shell import actions, clone_flow, data
 from src.ui.shell.page import Page, pill, set_pill
 from src.ui.shell.story_page import SmallCard
 from src.ui.shell.talos_page import StageTile
+from src.ui.shell.trade import DishTile
 from src.ui.shell.widgets import (
     Button,
     Card,
@@ -94,6 +96,8 @@ class SoulWagerPage(Page):
         self.shop_hint = Text(keys.SHOP_HINT, "muted", wrap=True)
         column.addWidget(self.shop_hint)
         self.ticks = {}
+        self.pictures = {}
+        rows = []
         for ware in token_shop.wares():
             name = ware["name"]
             tick = CheckBox(
@@ -104,9 +108,22 @@ class SoulWagerPage(Page):
                     limit=ware["limit"],
                 )
             )
-            tick.toggled.connect(self._save_wares)
+            # 按完整名称和限购信息决定是否换行，防止窄窗口截掉价格或限额。
+            tick.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            tick.toggled.connect(lambda on, name=name: self._save_ware(name, on))
             self.ticks[name] = tick
-        self.wares = FlowGrid(self.ticks.values(), 2)
+            picture = DishTile(name, 44)
+            picture._pixmap = QPixmap(str(data.ASSET_DIR / "soul_shop" / f"{ware['icon']}.png"))
+            picture.clicked.connect(tick.click)
+            picture.setToolTip(tick.text())
+            self.pictures[name] = picture
+            row = QWidget()
+            line = hbox(row, (0, 0, 0, 0), 8)
+            line.addWidget(picture)
+            line.addWidget(tick)
+            line.addStretch(1)
+            rows.append(row)
+        self.wares = FlowGrid(rows, 2)
         column.addWidget(self.wares)
         self.status = Text("", "muted", wrap=True)
         column.addWidget(self.status)
@@ -134,8 +151,16 @@ class SoulWagerPage(Page):
             )
         self.refresh()
 
-    def _save_wares(self):
-        self._save(self.keys.WARES_KEY, [k for k, tick in self.ticks.items() if tick.isChecked()])
+    def _save_ware(self, name, on):
+        config = self._snapshot or {}
+        if config.get(self.keys.SHOP_KEY) is not True:
+            self.refresh()
+            return
+        wanted = token_shop.selection(config.get(self.keys.WARES_KEY))
+        wanted = [key for key in wanted if key != name]
+        if on:
+            wanted.append(name)
+        self._save(self.keys.WARES_KEY, wanted)
 
     def _pick_all(self):
         self._pick(0, False)
@@ -267,9 +292,11 @@ class SoulWagerPage(Page):
         self.shop_hint.setVisible(shop)
         self.wares.setVisible(shop)
         self.wares.setEnabled(writable)
-        wanted = config.get(keys.WARES_KEY)
+        wanted = token_shop.selection(config.get(keys.WARES_KEY))
         for name, tick in self.ticks.items():
-            tick.set_checked_quietly(isinstance(wanted, list) and name in wanted)
+            picked = name in wanted
+            tick.set_checked_quietly(picked)
+            self.pictures[name].set_state(picked, str(wanted.index(name) + 1) if picked else "")
         can_start = not busy and self._can_start(task)
         self.start_clone.setVisible(clone_flow.available() and not busy)
         self.start_clone.setEnabled(can_start)

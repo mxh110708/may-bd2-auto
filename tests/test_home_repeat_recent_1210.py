@@ -19,7 +19,6 @@ from src.tasks import home_cartridge_guard as guard
 from src.tasks.map_trade.models import NavigationResult, ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.utils import known_popups, pvp_repeat
-from tests.fixture_cn import fixture_text
 
 try:
     from onnxocr.onnx_paddleocr import ONNXPaddleOcr
@@ -140,7 +139,7 @@ def _ocr_boxes(engine, image):
         ys = [p[1] for p in points]
         out.append(
             SimpleNamespace(
-                name=fixture_text(text), x=min(xs), y=min(ys),
+                name=text, x=min(xs), y=min(ys),
                 width=max(xs) - min(xs), height=max(ys) - min(ys), confidence=score,
             )
         )
@@ -283,12 +282,28 @@ class GuardTest(unittest.TestCase):
                 with self.subTest(state=state):
                     task, calls = self._task(state)
                     guard.read_home_repeat = lambda _task, _frame=None, s=state: s
-                    guard.close_repeat_result = lambda _task, _label: calls.append("close") or True
+                    guard.close_repeat_result = (
+                        lambda _task, _label, _repeat=None: calls.append("close") or True
+                    )
                     self.assertEqual(verdict, guard.before_recent_cartridge(task, "测试"))
                     self.assertEqual(closed, calls)
         finally:
             guard.read_home_repeat = original_read
             guard.close_repeat_result = original_close
+
+    def test_another_mode_still_running_or_result_left_blocks_recent_card(self):
+        from unittest.mock import patch
+
+        task, _ = self._task(None)
+        running = pvp_repeat.RepeatState(pvp_repeat.RUNNING, mode=pvp_repeat.MODE_ARENA)
+        for closed, other in ((False, None), (True, running)):
+            repeat = pvp_repeat.RepeatState(pvp_repeat.DONE, mode=pvp_repeat.MODE_PVP, other=other)
+            with (
+                self.subTest(closed=closed, other=other),
+                patch.object(guard, "read_home_repeat", return_value=repeat),
+                patch.object(guard, "close_repeat_result", return_value=closed),
+            ):
+                self.assertEqual(guard.RUNNING, guard.before_recent_cartridge(task, "测试"))
 
     def test_a_read_error_is_free(self):
         task = SimpleNamespace(capture_frame=lambda: (_ for _ in ()).throw(OSError("x")))

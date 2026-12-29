@@ -105,7 +105,8 @@ class SoulWagerPageTest(unittest.TestCase):
         page.shop.click()
         page.ticks["金币"].click()
         page.ticks["女神之泪"].click()
-        self.assertEqual(["女神之泪", "金币"], self.task.config[keys.WARES_KEY])
+        self.assertEqual(["金币", "女神之泪"], self.task.config[keys.WARES_KEY])
+        self.assertEqual("1", page.pictures["金币"]._label)
         self.assertIn("1/", page.progress.text())
         self.account.return_value = "2"
         page.refresh()
@@ -120,6 +121,33 @@ class SoulWagerPageTest(unittest.TestCase):
         self.assertTrue(page.ticks["金币"].isChecked())
         self.assertFalse(page.ticks["火圣石"].isChecked())
         self.assertIn("1/", page.progress.text())
+
+    def test_pictures_and_checkboxes_share_the_persisted_order(self):
+        page = self.page
+        page.shop.click()
+        self.assertTrue(all(not picture._pixmap.isNull() for picture in page.pictures.values()))
+        self.assertFalse(any(tick.isChecked() for tick in page.ticks.values()))
+        page.pictures["黑暗圣石"].clicked.emit()
+        page.pictures["女神之泪"].clicked.emit()
+        page.ticks["金币"].click()
+        page.ticks["女神之泪"].click()
+        page.pictures["女神之泪"].clicked.emit()
+        page.refresh()
+        wanted = ["黑暗圣石", "金币", "女神之泪"]
+        self.assertEqual(wanted, self.task.config[keys.WARES_KEY])
+        self.assertEqual(["1", "2", "3"], [page.pictures[name]._label for name in wanted])
+        self.assertTrue(all(page.ticks[name].isChecked() for name in wanted))
+        self.assertEqual("", page.pictures["火圣石"]._label)
+
+    def test_invalid_selection_and_late_click_never_authorize_a_different_ware(self):
+        self.task.config[keys.SHOP_KEY] = True
+        self.task.config[keys.WARES_KEY] = ["金币", "金币"]
+        self.page.refresh()
+        self.assertFalse(any(tick.isChecked() for tick in self.page.ticks.values()))
+        self.task.config[keys.WARES_KEY] = ["女神之泪"]
+        self.page.pictures["火圣石"].clicked.emit()
+        self.assertEqual(["女神之泪"], self.task.config[keys.WARES_KEY])
+        self.assertFalse(self.page.start_button.isEnabled())
 
     def test_account_switch_before_refresh_does_not_grant_permission(self):
         self.account.return_value = "2"
@@ -258,5 +286,9 @@ class SoulWagerPageTest(unittest.TestCase):
                 self.app.processEvents()
             self.assertEqual(0, self.page.horizontalScrollBar().maximum())
             for widget in (*self.page.tiles.values(), *self.page.ticks.values()):
+                if widget in self.page.ticks.values():
+                    self.assertGreaterEqual(
+                        widget.width(), widget.sizeHint().width(), widget.text()
+                    )
                 self.assertGreaterEqual(widget.width(), widget.minimumSizeHint().width())
                 self.assertLessEqual(widget.geometry().right(), widget.parentWidget().width())

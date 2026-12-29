@@ -29,7 +29,14 @@ from src.tasks.map_trade.models import ScreenState
 from src.tasks.map_trade.navigator import Navigator
 from src.tasks.map_trade.vision import Vision
 from src.tasks.soul_wager import screen as soul_wager
-from src.utils import field_battle, known_popups, pvp_repeat, terms_dialog, title_screen
+from src.utils import (
+    field_battle,
+    known_popups,
+    pvp_repeat,
+    special_pages,
+    terms_dialog,
+    title_screen,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MANIFEST = FIXTURES / "pages.json"
@@ -47,6 +54,7 @@ TRADE_STATES = {
     # The minimap's ≡ menu, open over the field.
     "field_nav_menu": ScreenState.SANDBOX,
     "soul_wager_lobby": ScreenState.SANDBOX,
+    "arena_lobby": ScreenState.SANDBOX,
     "merchant_menu": ScreenState.MERCHANT_DIALOG,
     # The discount shop's 购买 page (a player's 1080p frame, 2026-11-02):
     # 跑商 presses its back once more, then Esc, only while it reads SHOP.
@@ -64,10 +72,12 @@ TRADE_STATES = {
     "loading": ScreenState.LOADING,
 }
 
+
 def _words_in(nav, frame, roi):
     x, y, w, h = roi
     return [
-        box for box in nav.task.ocr(frame=frame)
+        box
+        for box in nav.task.ocr(frame=frame)
         if x <= box.x + box.width / 2 <= x + w and y <= box.y + box.height / 2 <= y + h
     ]
 
@@ -132,7 +142,7 @@ CHECKS = {
     # F, M and P are sent only on it: on 主页 F opens the recent cartridge.
     "场景按键": (
         lambda nav, frame: nav._field_keycaps_shown(frame),
-        {"field", "field_nav_menu", "soul_wager_lobby"},
+        {"field", "field_nav_menu", "soul_wager_lobby", "arena_lobby"},
     ),
     # 跑商 presses the 价目表's ✕ again, then Esc, only while its title reads,
     # and the sale dialog's ✕ only while 拥有/可购买 read (no picture of the
@@ -211,7 +221,7 @@ CHECKS = {
     # caps' letters too (a player 2026-11-09: bright maps were not known).
     "剧情跳过列": (
         lambda nav, frame: _story_row(frame),
-        {"story_scene"},
+        {"story_scene", "doom_fight"},
     ),
     # 推剧情 keeps pressing Enter on black narration with no F1/F2/F3 row, by
     # its middle lines (player 2026-12-04 「黑色背景纯文字的画面…卡住不动」).
@@ -468,6 +478,31 @@ class PageLookalikeTest(unittest.TestCase):
             task.capture_frame = lambda path=path: self.frame(path)
             reward, _, _ = task._settle_reward_seen()
             self.assertFalse(reward, path)
+
+    def test_no_other_page_is_taken_for_special_gameplay(self):
+        gameplay = {
+            "soul_wager_lobby",
+            "soul_wager_fight",
+            "soul_wager_result",
+            "arena_lobby",
+            "battle_leave_question",
+            "battle_pause_menu",
+            "battle_result",
+            "battle_result_win",
+            "fiend_hunt",
+            "doom",
+            "doom_fight",
+            "doom_result",
+            "gacha_result",
+            "gacha_redraw_dialog",
+            "field_battle",
+            "server_error",
+        }
+        for path, page in self.pages.items():
+            with self.subTest(picture=path):
+                frame = self.frame(path)
+                if special_pages.name(self.navigator.task.ocr(frame=frame), frame.shape[0]):
+                    self.assertIn(page, gameplay, path)
 
     def test_trade_screen_names_each_page(self):
         for path, page in self.pages.items():

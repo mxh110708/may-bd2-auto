@@ -12,6 +12,7 @@ from src.tasks.BaseBD2Task import TEMPLATE_DIR, BaseBD2Task
 from src.tasks.map_trade.models import MatchResult, TemplateSpec
 from src.tasks.template_matching import DailyTemplateMixin
 from src.utils import (
+    accounts,
     click_jitter,
     game_day_login,
     game_no_picture,
@@ -79,6 +80,7 @@ LOGIN_MAX_CLICKS = 3
 # forever with a gated batch never released: no login-screen signal this long
 # while a batch waits -> check whether the game is already in (once per span).
 PRELOGIN_QUIET_RECOVERY_SECONDS = 180.0
+SPECIAL_PAGE_RETRY_SECONDS = 20.0
 FISHING_LOOK_SECONDS = 5.0  # s between looks for the fishing boat / 码头 (_already_fishing)
 IDLE_REST_QUIET_SECONDS = 60.0
 # A run waiting for the login while the game is gone (closed by the player,
@@ -256,6 +258,10 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
                 self.config_type[key] = {"hidden": True}
         self._init_vision_state()
         self._state = "waiting"
+        self._special_page_seen = None
+        self._special_page_retry_at = 0.0
+        self._special_page_retry_for = None
+        self._recovery_why = ""
         self._home_bright_since: float | None = None
         self._login_clicked_at: float | None = None
         # The title screen's login pressed by this task.  _login_clicked_at is
@@ -328,8 +334,11 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         if self._resting():
             return False
         if self._game_closed():
+            self._special_page_seen = None
             self._capture_request = None
             return False
+        if getattr(self, "_capture_request", None) is not None:
+            self._special_page_seen = None  # 上次取帧失败，执行器跳过了 run()
         # ok-script 在取不到首帧时会跳过 run()，必须在下一轮调度前检查上次请求。
         return not self._check_login_frames()
 
@@ -344,6 +353,71 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         if pending is not None and not pending.failure:
             waiting += (pending,)
         return waiting
+
+    def _same_login_request(self, request) -> bool:
+        return (
+            getattr(self, "_enabled", True)
+            and not getattr(self, "_finished", False)
+            and self._frame_waiters() == request
+        )
+
+    def _valid_login_request(self, request) -> bool:
+        """只对原轮次操作。读账号文件、识图和等待时不持有 UI 停止所需的锁。"""
+        if not self._same_login_request(request):
+            return False
+        invalid = []
+        for run in request:
+            if isinstance(run, login_resume.Run):
+                if not run.matches():
+                    invalid.append(run)
+            elif isinstance(run, login_waiters.Pending):
+                if accounts.unreadable() or accounts.current_id() != run.account:
+                    invalid.append(run)
+            else:
+                invalid.append(run)  # 标记缺失，无法核对原账号。
+        with login_resume.lock:
+            if not self._same_login_request(request):
+                return False
+            if not invalid:
+                return True
+            for task in list(getattr(self.executor, "onetime_tasks", None) or ()):
+                if (
+                    getattr(task, "_start_after_login", False)
+                    and getattr(task, "_login_run", task) in invalid
+                ):
+                    login_resume.reject(task, login_resume.ACCOUNT_CHANGED)
+            pending = login_waiters.pending_job()
+            if pending is not None and pending in invalid:
+                pending.failure = login_resume.ACCOUNT_CHANGED
+            if not self._frame_waiters():
+                scheduled_start.mark_run_pending(False)
+            return False
+
+    def login_recovery_valid(self) -> bool:
+        """恢复步骤在每轮及操作前检查。已停止或换号时保留新一轮任务。"""
+        request = getattr(self, "_login_recovery_request", None)
+        if request is None:
+            return True
+        if getattr(self, "_login_clicked_at", None) is not None and self._login_wait_timed_out(
+            monotonic()
+        ):
+            self._recovery_why = "登录后等待主页超时"
+            return False
+        return self._valid_login_request(request)
+
+    def operate(self, func, block=True, restore_cursor=True, cursor=True):
+        if getattr(self, "_login_recovery_request", None) is None:
+            return super().operate(func, block, restore_cursor, cursor)
+        if not self.login_recovery_valid():
+            raise TaskDisabledException()
+
+        def guarded():
+            # 在等待玩家鼠标空闲或获取输入锁期间，用户也可能停止任务。
+            if not self.login_recovery_valid():
+                raise TaskDisabledException()
+            return func()
+
+        return super().operate(guarded, block, restore_cursor, cursor)
 
     def _check_login_frames(self) -> bool:
         """返回 True 表示本轮已超时。只追踪有任务等待的请求，收到帧即重置。"""
@@ -507,12 +581,14 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return False
 
         if self._login_retry_not_before and monotonic() < self._login_retry_not_before:
+            self._special_page_seen = None
             return False
 
         try:
             frame = self.capture_frame()
         except RuntimeError:
             reraise_if_stopping()
+            self._special_page_seen = None
             if self._check_login_frames():
                 return False
             now = monotonic()
@@ -529,8 +605,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
 
         self._capture_request = None
         if self._game_draws_nothing(frame):
+            self._special_page_seen = None
             return False
-
         if self._state in PRELOGIN_STATES:
             confirmed, _button, _spec, _ratio, _gacha_text = self._home_confirmation_signals(frame)
             if confirmed:
@@ -547,25 +623,29 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
                 )
                 return False
             if self._clear_covered_home_for_waiting_run(_button, _spec, _ratio, _gacha_text):
+                self._special_page_seen = None
                 return False
 
         if self._state in ("clearing", "waiting_loading", "loading", "waiting_home"):
             boxes, _text = self._login_page_ocr(frame)
             if self._terms_dialog_blocks(boxes):
+                self._special_page_seen = None
                 # Waiting on the player is not the game failing to load.
                 if self._login_clicked_at is not None:
                     self._login_clicked_at = monotonic()
                 return False
             if self._wordless_title_back(frame, boxes):
+                self._special_page_seen = None
                 return False
-
-        if self._state == "clearing":
-            # clearing 帧不经过 _wait_loading_then_home 的超时检查，必须
-            # 在这里补上登录后总等待预算，超时走统一的重置+退避。
+            # 登录后也可能停留在手动战斗或结算页，不能把「继续」当成公告。
             now = monotonic()
             if self._login_wait_timed_out(now):
                 self._handle_login_wait_timeout(now)
                 return False
+            if self._already_in_special_page(frame, boxes) or self._special_page_seen:
+                return False
+
+        if self._state == "clearing":
             return self._clear_popups_until_home(frame)
         if self._state in ("waiting_loading", "loading", "waiting_home"):
             return self._wait_loading_then_home(frame)
@@ -663,6 +743,9 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         return True
 
     def _wait_browndustx_then_login(self, frame) -> bool:
+        # 条款、下载、标题等其他分支提前返回时，不能沿用更早一帧的判断。
+        previous = getattr(self, "_special_page_seen", None)
+        self._special_page_seen = None
         if self._state not in ("waiting", "browndustx"):
             # A confirm / update / download step was seen: the login screen is up.
             self._no_login_signal_since = None
@@ -744,10 +827,12 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._set_action("等待 BrownDustX、Confirm、更新下载提示或 TOUCH TO START。")
         if self._state == "waiting" and self._already_fishing(frame):
             return False
-        if self._state in ("waiting", "browndustx") and (
-            self._quiet_prelogin_recovery() or self._rest_when_nobody_waits()
-        ):
-            return False
+        if self._state in ("waiting", "browndustx"):
+            self._special_page_seen = previous
+            if self._already_in_special_page(frame, boxes) or self._special_page_seen:
+                return False  # 同一轮不能再走长时间无登录信号的回主页逻辑。
+            if self._quiet_prelogin_recovery() or self._rest_when_nobody_waits():
+                return False
         self.log_info(
             "自动登录：登录前等待中，"
             f"browndustx={browndustx.score:.3f}, confirm={confirm.score:.3f}, "
@@ -905,7 +990,10 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         if since is None:
             self._no_login_signal_since = now
             return False
-        if now - since < PRELOGIN_QUIET_RECOVERY_SECONDS or not self._run_waits_for_login():
+        if now - since < PRELOGIN_QUIET_RECOVERY_SECONDS:
+            return False
+        request = self._frame_waiters()
+        if not self._run_waits_for_login():
             return False
         # Re-armed: at most one check per quiet span, never a loop of presses.
         self._no_login_signal_since = now
@@ -913,8 +1001,11 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             f"自动登录：{PRELOGIN_QUIET_RECOVERY_SECONDS:.0f} 秒未识别到登录页，"
             "检查游戏是否已在游戏内。"
         )
-        if self._finish_by_recovery():
+        if self._recover_login_request(request):
             return True
+        self._no_login_signal_since = monotonic()
+        if not self._same_login_request(request):
+            return False
         self.log_warning(
             "自动登录：长时间未识别到登录页，也未确认在游戏内；"
             f"{self._waiting_run_name()}仍在等待登录完成，请检查游戏画面。",
@@ -947,18 +1038,52 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return False
         if not where:
             return False
-        self.log_info(
-            f"自动登录：游戏已经在钓鱼{'码头' if where == 'dock' else '场景'}，不用登录。"
-        )
+        return self._past_login_at("钓鱼码头" if where == "dock" else "钓鱼场景")
+
+    def _already_in_special_page(self, frame, boxes: list) -> bool:
+        from src.utils import special_pages
+
+        where = special_pages.name(boxes, frame.shape[0]) if boxes else ""
+        request = self._frame_waiters() if where else None
+        before = getattr(self, "_special_page_seen", None)
+        self._special_page_seen = (where, request) if where else None
+        if not where or before != self._special_page_seen:
+            return False
+        if (
+            getattr(self, "_special_page_retry_for", None) == request
+            and monotonic() < self._special_page_retry_at
+        ):
+            return False
+        try:
+            return self._past_login_at(where, request)
+        finally:
+            # 战斗可能持续数分钟，退避从本次恢复结束后开始计算。
+            ended = monotonic()
+            self._special_page_retry_for = request
+            self._special_page_retry_at = ended + SPECIAL_PAGE_RETRY_SECONDS
+            self._no_login_signal_since = ended
+
+    def _past_login_at(self, page: str, request=None) -> bool:
+        if request is None:
+            request = self._frame_waiters()
+        self.log_info(f"自动登录：已进入{page}，无需再次登录。")
         if self._gated_batch_waiting():
-            return self._finish_by_recovery()
-        self.mark_logged_in()
-        self._finished = True
-        self._state = "done"
-        self._release_login_gated_batch()
+            return self._recover_login_request(request)
+        return self._complete_recovery(request, f"已进入{page}，结束自动登录。")
+
+    def _complete_recovery(self, request, message: str) -> bool:
+        if not self._valid_login_request(request):
+            return False
+        with login_resume.lock:
+            if not self._same_login_request(request):
+                return False
+            self.mark_logged_in()
+            self._finished = True
+            self._state = "done"
+            self._release_login_gated_batch()
         self._login_retry_not_before = 0.0
         self._set_stage("已完成")
-        self._set_action("游戏已经在钓鱼画面，结束自动登录。")
+        self._set_action(message)
         return True
 
     def _gated_batch_waiting(self) -> bool:
@@ -1621,8 +1746,14 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         # 09:05, the field was up after a card's loading screen and the clear
         # spot was still pressed three times there before the fifth round.
         due = self._clear_clicks % CLEAR_CLICKS_BEFORE_RECOVERY == 0 or self._field_shown()
-        if due and self._finish_by_recovery():
-            return
+        if due:
+            request = self._frame_waiters()
+            if (
+                self._recover_login_request(request)
+                or not self._same_login_request(request)
+                or getattr(self, "_recovery_why", "")
+            ):
+                return
         self._set_stage("清理公告")
 
         def tap_clear_spot() -> None:
@@ -1658,6 +1789,13 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             reraise_if_stopping()
             return False
 
+    def _recover_login_request(self, request) -> bool:
+        self._login_recovery_request = request
+        try:
+            return self._finish_by_recovery()
+        finally:
+            self._login_recovery_request = None
+
     def _finish_by_recovery(self) -> bool:
         """Clearing is not reaching home: if the game is already in, go home that way.
 
@@ -1668,10 +1806,12 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         from src.tasks import recovery
 
         try:
-            if not recovery.in_game_page(self):
+            if not self.login_recovery_valid() or not recovery.in_game_page(self):
+                return False
+            if not self.login_recovery_valid():
                 return False
             self.log_info("自动登录：游戏已在游戏内但不在主页，改用回主页流程。")
-            if not recovery.recover_to_home(self):
+            if not recovery.recover_to_home(self) or not self.login_recovery_valid():
                 return False
         except (TaskDisabledException, FinishedException):
             raise
@@ -1679,14 +1819,9 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             reraise_if_stopping()
             self.log_warning(f"自动登录：回主页失败：{exc}")
             return False
-        self.mark_logged_in()
-        self._finished = True
-        self._state = "done"
-        self._release_login_gated_batch()
-        self._login_retry_not_before = 0.0
-        self._set_stage("已完成")
-        self._set_action("游戏已在游戏内，回到主页后结束自动登录。")
-        return True
+        return self._complete_recovery(
+            self._login_recovery_request, "游戏已在游戏内，回到主页后结束自动登录。"
+        )
 
     def _home_brightness_ratio(self, frame) -> float:
         # A grey picture (HDR, a dim filter) is no notice over home: same rule
@@ -1763,6 +1898,10 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
 
     def _reset_login_state(self, action: str = "重新进入自动登录识别。"):
         self._state = "waiting"
+        self._special_page_seen = None
+        self._special_page_retry_at = 0.0
+        self._special_page_retry_for = None
+        self._recovery_why = ""
         self._home_bright_since = None
         self._capture_request = None
         self._login_clicked_at = self._title_pressed_at = None

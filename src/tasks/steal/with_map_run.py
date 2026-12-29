@@ -27,7 +27,7 @@ from src.utils.stop_exc import reraise_if_stopping
 
 STEAL_IN_MAP_RUN_KEY = "跑图时顺便偷窃"
 STEAL_IN_MAP_RUN_DESCRIPTION = (
-    "跑图进入各章城镇时顺便对该章目标 NPC 执行偷窃（每周一次，每次消耗 4 个天赋特效药），"
+    "跑图进入各章城镇时顺便对该章目标 NPC 执行偷窃（每周一次，每次消耗 4～5 个天赋特效药），"
     "跑图结束后再补偷未顺路章节；开启后，一键日常中紧随跑图之后的「偷窃」仅补偷尚未完成的 NPC。"
 )
 # 一键日常 tells its 偷窃 item that 每周跑图 will steal (batch overlay).

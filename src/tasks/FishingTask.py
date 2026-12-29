@@ -512,6 +512,10 @@ class _FishingSettingsUnavailable(Exception):
     """读取配置失败或授权变化时直接结束本次任务，禁止自动重试交易。"""
 
 
+class _FishingSaleUnconfirmed(Exception):
+    """出售依据或提交结果不明确，不能通过重新进入钓场来重试。"""
+
+
 class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
     config_class = _FishingConfig
     recover_home_on_failure = False
@@ -822,7 +826,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             if not self._start_after_login:
                 self._tell_stopped()
             return done
-        except _FishingSettingsUnavailable as exc:
+        except (_FishingSettingsUnavailable, _FishingSaleUnconfirmed) as exc:
             self.info_set("失败", str(exc))
             return self._stop(str(exc))
         except RuntimeError as exc:
@@ -3249,6 +3253,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         is sold.  True when some fish were sold."""
         self.info_set("当前阶段", "卖鱼")
         self._nothing_to_sell = False  # set when every kind was looked at and none was there
+        self._sell_blocked = ""
         self.settle_idle()
 
         def bag_open():
@@ -3285,6 +3290,8 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             self._nothing_to_sell = True
             self.log_info(f"{LABEL}：无可出售的{'、'.join(KIND_NAMES[k] for k in kinds)}。")
         closed = self._close_bag()
+        if self._sell_blocked:
+            raise _FishingSaleUnconfirmed(self._sell_blocked)
         return bool(sold) and closed
 
     def _sells(self, kind: str) -> bool:
@@ -3361,13 +3368,26 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
         moved and a whole sale was refused).  Only "unknown" cells are waited
         out, up to BAG_SETTLE_TRIES looks; any other kind ends the wait at
         once and only_kind still refuses it."""
-        cells = scene.bag_cells(self.next_frame())
+        frame = self.next_frame()
+        cells = scene.bag_cells(frame)
         for _ in range(BAG_SETTLE_TRIES - 1):
             fish = [c for c in cells if c != "empty"]
             if "unknown" not in fish or any(c not in ("unknown", kind) for c in fish):
                 break
             self.sleep(BAG_SETTLE_SECONDS)  # 自己等：格子滑动停下再认一次，最多 BAG_SETTLE_TRIES 次
-            cells = scene.bag_cells(self.next_frame())
+            frame = self.next_frame()
+            cells = scene.bag_cells(frame)
+        checked = scene.checked_shells(frame, kind, cells)
+        if checked is not None:
+            if checked != cells:
+                self.log_info(f"{LABEL}：已按贝壳数量复核，背包中仅有{KIND_NAMES[kind]}。")
+            return checked
+        fish = set(cells) - {"empty", "unknown"}
+        if len(fish) <= 1:
+            # 颜色全空、计数却有鱼时也不能当作背包已空。多种鱼混在一起时，
+            # 仍沿用原来的筛选失败恢复流程，尚未触及选择或出售按钮。
+            self._sell_blocked = f"无法核实{KIND_NAMES[kind]}的贝壳颜色和数量，已取消出售"
+            return cells if "unknown" in cells or scene.others_picked(cells, kind) else ["unknown"]
         return cells
 
     def _sell_kind(self, kind: str, *, before_start: bool = False) -> str:
@@ -3381,7 +3401,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             return "none"
         if not scene.only_kind(cells, kind):
             self.log_warning(
-                f"{LABEL}：筛选「{name}」后仍有其他鱼种（{_cell_summary(cells)}），已取消出售。"
+                f"{LABEL}：筛选「{name}」后无法确认鱼种（{_cell_summary(cells)}），已取消出售。"
             )
             return "failed"
         high = scene.grid_high(self.next_frame())  # 全选 hides the grid's height
@@ -3398,38 +3418,41 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             else:
                 self._click_reference_box(button)  # 不用确认：_press_until 看「请选择…」
 
-        if not self._press_until("一键出售", press_sell, self._selecting):
+        if not self._press_until("一键出售", press_sell, self._selecting, tries=1):
+            self._sell_blocked = "未能打开出售选择界面，已停止，不会重复提交"
             return "failed"
         if not scene.select_all_on(self.next_frame()):
             self._press_until(
                 "全选",
                 lambda: self._click_reference(
                     *scene.SELECT_ALL_POINT
-                ),  # 不用确认：_press_until 看全选开关变蓝
+                ),  # 不用确认：只切换一次，下方按最新画面核对开关、数量和鱼种
                 lambda: scene.select_all_on(self.next_frame()),
                 seconds=2.0,
+                tries=1,
             )
         frame = self.next_frame()
         picked = scene.bag_cells(frame, picked=True, high=high)
-        others = scene.others_picked(picked, kind)
-        if others or scene.nothing_selected(
-            self._words(frame, scene.SELECTED_COUNT_ROI, "选了几条")
-        ):
-            if others:
-                self.log_warning(
-                    f"{LABEL}：全选后包含其他鱼种（目标：{name}，{_cell_summary(picked)}），已取消出售。"
-                )
+        selected = scene.select_all_on(frame)
+        none = scene.nothing_selected(self._words(frame, scene.SELECTED_COUNT_ROI, "选了几条"))
+        checked = scene.checked_shells(frame, kind, picked, picked=True)
+        if none or not selected or not scene.only_kind(checked or [], kind):
             self._click_reference(
                 *scene.SELECT_CANCEL_POINT
             )  # 不用确认：取消选择，接着把筛选切回全体
             self.sleep(0.5)
-            return "failed" if others else "none"
+            if none and checked is not None:
+                return "none"
+            self._sell_blocked = (
+                f"全选后无法确认所有鱼均为{name}（{_cell_summary(picked)}），已取消出售"
+            )
+            return "failed"
 
         def confirm_box():
             boxes = self._boxes(self.next_frame(), scene.DIALOG_ROI, "出售确认")
             if not self._find(
                 boxes, scene.SELL_DIALOG_WORDS
-            ):  # 有备案：_press_until 反复调用、没看到再按
+            ):  # 有备案：只重复识别，超时后不再提交
                 return None
             return self._find_button(boxes, scene.CONFIRM_WORDS)
 
@@ -3450,11 +3473,11 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             self._click_reference(*scene.SELECT_OK_POINT)  # 不用确认：下方检查出售弹窗
 
         if not self._press_until("出售 ✓", submit, confirm_box, tries=1):
-            return "failed"
+            raise _FishingSaleUnconfirmed("未能核实出售确认窗口，已停止，不会重复提交")
 
         box = confirm_box()
         if box is None:
-            return "failed"
+            raise _FishingSaleUnconfirmed("出售确认窗口已变化，已停止，不会重复提交")
         check_sale()
         if not self._press_until(
             "出售·确认",
@@ -3462,7 +3485,7 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
             lambda: not self._selecting() and confirm_box() is None,
             tries=1,
         ):
-            return "failed"
+            raise _FishingSaleUnconfirmed("未能确认出售结果，请核对背包，不会重复提交")
         return "sold"
 
     # ---- bait and the game's own auto fishing -------------------------

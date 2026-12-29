@@ -167,6 +167,26 @@ def report_failure(note: str) -> None:
     run_report.finish(run_report.ENDED_ERROR)
 
 
+def nothing_left(window, *, empty: bool = False) -> None:
+    """连续多个时段无任务时，只保留最新一条提示。"""
+    from qfluentwidgets import InfoBar, InfoBarPosition
+
+    message = (
+        "本时段未勾选任务，本次未启动。"
+        if empty else "本时段没有待执行的任务，请检查勾选项和完成记录。"
+    )
+    logger.info(f"定时启动：{message}")
+    if window is None:
+        return
+    for old in window.findChildren(InfoBar):
+        if old.property("nothingLeft"):
+            old.close()
+    bar = InfoBar.info(
+        t("定时启动"), t(message), parent=window, position=InfoBarPosition.TOP, duration=-1
+    )
+    bar.setProperty("nothingLeft", True)
+
+
 def before_start(tasks: list[str] | None = None, item_settings: dict | None = None) -> bool:
     """Checks before a scheduled 一键日常; False when it cannot run (reported).
 

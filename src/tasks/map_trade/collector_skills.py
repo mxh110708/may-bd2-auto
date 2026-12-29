@@ -7,7 +7,8 @@ from time import monotonic
 
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
-from src.tasks.map_trade import other_skills, skill_layout
+from src.tasks import run_report
+from src.tasks.map_trade import monster_badge, other_skills, skill_bar_empty, skill_layout
 from src.tasks.map_trade.action_icons import (
     ABSORB_ICON,
     SEARCH_ICON,
@@ -60,7 +61,7 @@ from src.tasks.map_trade.models import (
     CollectionMapRole,
     MatchResult,
 )
-from src.utils import ocr_count, ocr_size
+from src.utils import ocr_count, ocr_size, player_fix
 from src.utils.plain_text import DIAGNOSTIC_PREFIX
 from src.utils.press_confirm import wait_for
 from src.utils.stop_exc import reraise_if_stopping
@@ -98,6 +99,12 @@ PRESS_AGAIN_PAUSE_SECONDS = 1.5
 # full count (no +1, no success toast) before the day counts as used up
 # (_note_full_refusal; player 2026-12-15, 第13章 on snow).
 FULL_REFUSAL_MAPS = 2
+# The game keeps a skill's words on screen for about 4.5 s.  Read after the next
+# press, they are still the last skill's (YES-BD2 #201: 压制's, 1.7 s later).
+TOAST_STAYS_SECONDS = 6.0
+# Cards on which all three skill groups held no collection skill for sure
+# before the run stops (YES-BD2 #200); one card alone goes on to the next.
+CARDS_WITHOUT_SKILLS_STOP = 2
 # The game added a pause after each skill (YES-BD2 #23: presses too close
 # together dropped 召集, so 压制 went first and 召集 came after).  Before the
 # next skill is pressed, the last one has to read grey (the game took it) and
@@ -448,6 +455,7 @@ class SkillExecutionMixin:
         order = [group for group in groups if group == found and group != current]
         order += [group for group in groups if group not in (found, current)]
         order += [group for group in groups if group == current]
+        held: dict[int, tuple[str, ...] | None] = {}
         for group in order:
             self._status("技能组切换", f"采集技能未显示，切换到技能组{group}")
             self.task.operate_click(
@@ -468,12 +476,47 @@ class SkillExecutionMixin:
                 self._present_in_group = set()
                 self._menu_confirmed(expected_icons)
                 return True
+            held[group] = self._no_collection_skill_here(group)
         states = ", ".join(
             f"{icon.name}={value.state.value}"
             for icon, value in zip(expected_icons, detections, strict=True)
         )
-        self.task.log_warning(f"地图采集：三个技能组都没有找到采集技能：{states}。")
+        self._diagnose(f"采集技能未识别：{states}")
+        if all(result is not None for result in held.values()):
+            self._stop_if_no_skills_again(held)
+            problem = skill_layout.no_skills_message(held)
+        else:
+            names = "、".join(f"「{icon.name}」" for icon in expected_icons)
+            problem = player_fix.text(
+                f"检查三个技能组后仍未识别到{names}",
+                "请检查技能栏是否被遮挡，并将探查、吸收、召集、压制放在同一组",
+            )
+        self._status("采集技能", player_fix.strip(problem))
+        self.task.log_warning(f"地图采集：{problem}")
         return False
+
+    def _no_collection_skill_here(self, group: int) -> tuple[str, ...] | None:
+        """只在已切换到目标组且五格均可识别时判定缺少采集技能。"""
+        frame = self.vision.capture()
+        if frame is None or selected_skill_group(frame) != group:
+            return None
+        return other_skills.none_for_collecting(frame)
+
+    def _stop_if_no_skills_again(self, held) -> None:
+        """All three groups hold no collection skill for sure, on a second
+        card too, and no menu opened in between: the run stops and says so.
+
+        YES-BD2 #200 (v0.6.11, 2026-12-28): the bar held 制作装备, 派遣, 派遣,
+        炼金术, 料理 and two empty groups; chapters 1-11 were entered one by
+        one for 20 minutes, each ending the same.  Only a formal run
+        (Collector.run) counts the cards."""
+        cards = getattr(self, "_cards_without_skills", None)
+        card = getattr(self, "_card_now", None)
+        if cards is None or card is None:
+            return
+        cards.add(card.card_id)
+        if len(cards) >= CARDS_WITHOUT_SKILLS_STOP:
+            raise skill_layout.NoCollectionSkills(skill_layout.no_skills_message(held))
 
     def _check_skill_layout(self, expected_icons=None) -> None:
         """Once a run: the collection skills sit in their fixed slots.
@@ -505,7 +548,7 @@ class SkillExecutionMixin:
             return
         reads = []
         for attempt in range(2):
-            layout = skill_layout.read_layout(self.action_icons, self.vision.capture())
+            layout = self._read_layout(self.vision.capture())
             if not skill_layout.conclusive(layout):
                 return
             reads.append(layout)
@@ -513,6 +556,10 @@ class SkillExecutionMixin:
                 self.task.sleep(ACTION_ICON_DETECTION_INTERVAL)
         moved, wrong = skill_layout.placement(reads)
         wrong = [entry for entry in wrong if entry[2] in wanted]
+        # Not found, and nothing to press it for on this map: no reason to
+        # turn the groups or to stop, the next map that needs it asks again.
+        unneeded = {should for _n, _s, should in wrong if not self._still_to_press(should)}
+        wrong = [entry for entry in wrong if entry[2] not in unneeded]
         if wrong:
             # A skill in none of slots 1-5 while its usual slot holds another
             # collection skill: not in this group.  Any slot of any one group
@@ -528,12 +575,31 @@ class SkillExecutionMixin:
             ):
                 self._check_skill_layout(expected_icons)  # the new group's own slots
                 return
-            raise skill_layout.SkillLayoutWrong(skill_layout.message(wrong))
+            unsure = {should for _n, _s, should in wrong if not self._sure_not_on_bar(should)}
+            wrong = [entry for entry in wrong if entry[2] not in unsure]
+            if wrong:
+                raise skill_layout.SkillLayoutWrong(skill_layout.message(wrong))
+            for skill in sorted(unsure):
+                self.task.log_info(f"地图采集：{self._left_out_here(skill)}。")
+            unneeded |= unsure  # judged again on the next map
         for skill, slot in moved.items():
             self._place(skill, slot)
-        judged.update(wanted)
+        judged.update(wanted - unneeded)
         if judged >= {skill for _n, _s, skill, _i in skill_layout.FIXED_SLOTS}:
             self._skill_layout_checked = True
+
+    def _still_to_press(self, skill: str) -> bool:
+        """False: the skills this map's presses are for were named
+        (_use_actions) and ``skill`` is not one of them, or its press here is
+        done already.  The bar is confirmed by all three icons either way."""
+        pressing = getattr(self, "_pressing_now", None)
+        if pressing is None or skill not in COUNT_LIMITED:
+            return True
+        names, card_id, map_role = pressing
+        if skill not in names:
+            return False
+        record = self.progress.get_action_record(card_id, map_role, skill) or {}
+        return record.get("state") not in LOCAL_DONE_STATES
 
     def _skills_found_elsewhere(self, expected_icons, *, moved: bool = False) -> bool:
         """切换技能组后也检查全部五格，连续两帧确认新位置。
@@ -545,6 +611,116 @@ class SkillExecutionMixin:
         reads = self._read_slots(set(skill_layout.HOME_SLOT) if moved else wanted)
         return reads is not None and bool(self._take_places(reads) & wanted)
 
+    def _read_layout(self, frame) -> dict[int, str | None]:
+        """Slot number -> the collection skill there, by its icon; 吸收, 召集
+        and 压制 whose icon is not seen, by the number under them.
+
+        YES-BD2 #201 (v0.6.17 繁中 1080, 第13章记忆裂缝, 2026-12-28): 压制 in
+        slot 3 had just been used.  Grey on snow its icon is not taken, while
+        「9/70」 under it reads well.  The tool said 压制 is in no slot, turned
+        all three groups and ended the run, and again 10 minutes later.  Only
+        吸收, 召集 and 压制 have a used/limit under them (Leo 2026-11-09), so
+        a slot with one that nobody holds is one of those not seen: the one it
+        looks most like, or the only one left.  Not clear: nothing is said."""
+        layout = skill_layout.read_layout(self.action_icons, frame)
+        counted = [action.name for action in COUNT_ACTIONS_BY_ICON.values()]
+        unseen = [skill for skill in counted if skill not in layout.values()]
+        if not unseen:
+            return layout
+        numbered = [
+            number
+            for number, slot in skill_layout.ALL_SLOTS
+            if layout[number] is None and self._count_at(frame, slot)
+        ]
+        if len(unseen) > 1:
+            looks = {
+                number: skill_layout.closest(self.action_icons, frame, number, unseen)
+                for number in numbered
+            }
+            for number, skill in looks.items():
+                if skill is not None and list(looks.values()).count(skill) == 1:
+                    layout[number] = skill
+            unseen = [skill for skill in unseen if skill not in layout.values()]
+            numbered = [number for number in numbered if layout[number] is None]
+        if len(unseen) == len(numbered) == 1:
+            layout[numbered[0]] = unseen[0]
+        return layout
+
+    def _sure_not_on_bar(self, skill: str) -> bool:
+        """Each of slots 1-5 of the group on screen holds something else for
+        sure, on two looks: another collection skill, a known other skill, a
+        bare 「+」, or, for 吸收, 召集 and 压制, no digit under it and not its look.
+
+        Not seeing an icon is no proof: on snow, on sand, under an effect or
+        behind the character it is missed, and four times (#201 the last) that
+        ended a whole run.  Only this proof may stop one; without it the skill
+        is left out on this map and the run goes on."""
+        for look in range(2):
+            if look:
+                self.task.sleep(ACTION_ICON_DETECTION_INTERVAL)
+            frame = self.vision.capture()
+            layout = self._read_layout(frame)
+            if skill in layout.values():
+                return False
+            try:
+                bare = skill_bar_empty.slot_scores(frame)
+            except Exception:  # a frame it cannot read says nothing
+                reraise_if_stopping()
+                bare = []
+            for index, (number, slot) in enumerate(skill_layout.ALL_SLOTS):
+                if layout[number] is not None:
+                    continue
+                if index < len(bare) and bare[index] >= skill_bar_empty.PLUS_SURE:
+                    continue
+                text = self._text_under(frame, slot)
+                if text is None:  # another known skill
+                    continue
+                if skill in COUNT_LIMITED:
+                    # Its number can be missed too: under 🚫 it is dark on dark.
+                    if re.search(r"\d", text) or skill == skill_layout.closest(
+                        self.action_icons, frame, number, sorted(COUNT_LIMITED), lead=0.0
+                    ):
+                        return False
+                elif ocr_count.parse_count(text) is None:
+                    return False  # 探查 has no number to tell it by
+        return True
+
+    def _left_out_here(self, skill: str) -> str:
+        return f"未能确定「{skill}」的位置，可能有反光或遮挡。本图暂时跳过该技能，继续跑图"
+
+    def _count_at(self, frame, slot: str) -> bool:
+        """A used/limit reads in ``slot`` and no other known skill is there."""
+        return ocr_count.parse_count(self._text_under(frame, slot) or "") is not None
+
+    def _text_under(self, frame, slot: str) -> str | None:
+        """What reads in the count box of ``slot``; None: another known skill
+        is there."""
+        found = ""
+        try:
+            if other_skills.other_skill_at(frame, slot) is not None:
+                return None
+            for look in ocr_count.LOOKS:
+                # Each skill's own box, moved to this slot: they differ a little.
+                for action in COUNT_ACTIONS_BY_ICON.values():
+                    text = str(
+                        self.vision.ocr_text(
+                            frame,
+                            "栏位次数",
+                            relative_roi=skill_layout.count_roi_at(
+                                action.fixed_count_relative_roi, action.name, slot
+                            ),
+                            target_height=ocr_size.READ_HEIGHT,
+                            ocr_scale=look.scale,
+                            bordered=look.bordered,
+                        )
+                    )
+                    if ocr_count.parse_count(text) is not None:
+                        return text
+                    found = found or text
+        except (AttributeError, TypeError, ValueError, IndexError):
+            return found  # vision without OCR (tests, probes)
+        return found
+
     def _read_slots(self, wanted):
         """Two layout reads of slots 1-5, None when one shows no ``wanted``
         skill."""
@@ -552,7 +728,7 @@ class SkillExecutionMixin:
         for look in range(2):
             if look:
                 self.task.sleep(ACTION_ICON_DETECTION_INTERVAL)
-            layout = skill_layout.read_layout(self.action_icons, self.vision.capture())
+            layout = self._read_layout(self.vision.capture())
             if not any(skill in wanted for skill in layout.values() if skill):
                 return None
             reads.append(layout)
@@ -648,20 +824,7 @@ class SkillExecutionMixin:
             return False
         slot = self._slot_of(action.name) or skill_layout.HOME_SLOT[action.name]
         frame = self.vision.capture()
-        for counted in COUNT_ACTIONS_BY_ICON.values():
-            # Each one's own box, moved to this slot: they differ a little.
-            text = self.vision.ocr_text(
-                frame,
-                "栏位次数",
-                relative_roi=skill_layout.count_roi_at(
-                    counted.fixed_count_relative_roi, counted.name, slot
-                ),
-                target_height=ocr_size.READ_HEIGHT,
-                ocr_scale=SKILL_OCR_UPSCALE,
-            )
-            if ocr_count.parse_count(str(text)) is not None:
-                return True
-        return False
+        return self._count_at(frame, slot)
 
     def _look_for_search_again(self) -> None:
         """探查's slot shows another skill: read the whole bar again.  Still
@@ -754,6 +917,9 @@ class SkillExecutionMixin:
     # is put back at the end (SkillGroupKeeper).
 
     def _menu_confirmed(self, expected_icons) -> None:
+        cards = getattr(self, "_cards_without_skills", None)
+        if cards:
+            cards.clear()
         self._seek_skills_in_other_groups(expected_icons)
         self._check_skill_layout(expected_icons)
 
@@ -775,7 +941,11 @@ class SkillExecutionMixin:
         if present is None:
             present = self._present_in_group = set()
         actions = [
-            action for action in actions if action.name not in sought and action.name not in present
+            action
+            for action in actions
+            if action.name not in sought
+            and action.name not in present
+            and self._still_to_press(action.name)
         ]
         absent = []
         for action in actions:
@@ -827,11 +997,17 @@ class SkillExecutionMixin:
             )
             return True
         self._status("技能组切换", f"第1～3组都没找到{names}，切回第{current}组")
-        self.task.log_warning(
-            f"地图采集：第{current}组没有{names}，其他技能组也都没有。"
-        )
         self.task.operate_click(  # 不用确认：只是切回原本那组，之后照常认图标
             *SKILL_GROUP_RELATIVE_POINTS[current], after_sleep=SKILL_GROUP_SWITCH_SETTLE_SECONDS
+        )
+        actions = [action for action in actions if self._sure_not_on_bar(action.name)]
+        if not actions:
+            self.task.log_info(f"地图采集：未能确认「{names}」的位置，继续跑图。")
+            return False
+        names = "、".join(action.name for action in actions)
+        self.task.log_warning(
+            f"地图采集：第{current}组没有{names}，其他技能组也未识别到。"
+            "请把探查、吸收、召集、压制放在同一组。"
         )
         missing = getattr(self, "_skills_in_no_group", None)
         if missing is None:
@@ -850,6 +1026,8 @@ class SkillExecutionMixin:
             spec = skill_layout.icon_at_slot(action.icon, slot)
             if self.action_icons.detect(frame, spec).state in skill_layout.IDENTIFIED:
                 return False
+        if action.name in COUNT_LIMITED and action.name in self._read_layout(frame).values():
+            return False  # by its number, in whichever slot
         if self._slot_taken_by(action) is not None:
             return True
         if action.name == SEARCH_ACTION.name:
@@ -866,7 +1044,7 @@ class SkillExecutionMixin:
         for look in range(2):
             if look:
                 self.task.sleep(ACTION_ICON_DETECTION_INTERVAL)
-            layout = skill_layout.read_layout(self.action_icons, self.vision.capture())
+            layout = self._read_layout(self.vision.capture())
             if not skill_layout.conclusive(layout):
                 return None
             seen = set(layout.values())
@@ -994,14 +1172,32 @@ class SkillExecutionMixin:
                 return frame, replace(detection, stable=True, sample_count=2)
         return None
 
-    # Leo 2026-11-09 「就算前面辨识失败 就算照常按 有成功了 后面就不用再检查
-    # 就点那个位置避免出错」: once the game took a press of a skill this run,
+    def _find_by_number(self, action: SkillAction):
+        """``_slot_detection`` of ``action`` in the slot its number tells
+        (_read_layout, two looks), now placed there; else None."""
+        if action.name not in COUNT_LIMITED:
+            return None
+        reads = self._read_slots({action.name})
+        if reads is None or action.name not in self._take_places(reads):
+            return None
+        if self._slot_taken_by(action) is not None or self._slot_shows_another(action):
+            return None
+        return self._slot_detection(action, by_siblings=True)
+
+    # Once the game took a press of a skill this run,
     # later maps press the same point without asking the icon matcher first.
     # Guard (Leo 2026-11-09 「无论如何技能图标下方都要有数字 没数字 代表根本不
     # 是 吸收召集压制这三个」): a point is pressed blind only while a number
     # shows under it (a shop, a dialogue or another skill group has none).
     # The press is still judged by the game afterwards (grey, +1, toast), and
     # a grey icon is still the game saying "used", so it is not pressed.
+
+    def _note_pressed(self, action: SkillAction) -> None:
+        """When ``action`` was pressed last (_toast_left_over)."""
+        pressed = getattr(self, "_pressed_times", None)
+        if pressed is None:
+            pressed = self._pressed_times = {}
+        pressed[action.name] = monotonic()
 
     def _note_click_point(self, action: SkillAction, center, frame) -> None:
         clicked = getattr(self, "_clicked_points", None)
@@ -1153,6 +1349,7 @@ class SkillExecutionMixin:
         self.vision.click_client(  # 不用确认：只为清怪，这张图自己的压制之后照常按、照常核对
             detection.match.center, frame.shape, after_sleep=ACTION_AFTER_CLICK_SECONDS
         )
+        self._note_pressed(SUPPRESS_ACTION)
         feedback = self._read_action_feedback(SUPPRESS_ACTION)
         if feedback.outcome == "success":
             self.task.log_info(f"{label}：压制生效（{feedback.text}）。")
@@ -1694,6 +1891,17 @@ class SkillExecutionMixin:
                     best = (ratio, name, phrase)
         return best[1:] if best[0] >= OTHER_SKILL_TOAST_RATIO else None
 
+    def _toast_left_over(self, skill: str) -> bool:
+        """``skill`` was itself pressed a moment before 探查: its words on
+        screen answer that press, they do not say 探查's slot holds it."""
+        pressed = (getattr(self, "_pressed_times", None) or {}).get(skill)
+        searched = getattr(self, "_search_pressed_at", None)
+        return (
+            pressed is not None
+            and searched is not None
+            and 0 <= searched - pressed <= TOAST_STAYS_SECONDS
+        )
+
     def _not_started_message(self, action: SkillAction, feedback) -> str:
         """Why a press did not start ``action``, in player words."""
         self._diagnose(
@@ -1701,6 +1909,8 @@ class SkillExecutionMixin:
         )
         toast = re.sub(r"\s+", "", str(feedback.text or ""))
         other = self._other_skill_toast(action, toast) if toast else None
+        if other is not None and self._toast_left_over(other[0]):
+            return f"未确认「{action.name}」已生效，画面仍显示上一次「{other[0]}」的提示"
         if other is not None:
             self._forget_places()  # 下一次施放前重新确定技能位置。
             return (
@@ -1987,10 +2197,14 @@ class SkillExecutionMixin:
             if any(action.name in (SUPPRESS_ACTION.name, SUMMON_ACTION.name) for action in actions)
             else actions
         )
-        menu_confirmed = self._open_skill_menu(
-            tuple(action.icon for action in menu_actions),
-            allow_group_one_recovery=True,
-        )
+        self._pressing_now = (frozenset(action.name for action in actions), card_id, map_role)
+        try:
+            menu_confirmed = self._open_skill_menu(
+                tuple(action.icon for action in menu_actions),
+                allow_group_one_recovery=True,
+            )
+        finally:
+            self._pressing_now = None
         if not menu_confirmed:
             return SkillExecutionResult(False, message="未确认采集技能栏")
 
@@ -2157,6 +2371,7 @@ class SkillExecutionMixin:
                 after_sleep=ACTION_AFTER_CLICK_SECONDS,
             )
             self.progress.mark_action_clicked(card_id, map_role, action.name)
+            self._note_pressed(action)
             self._note_click_point(action, detection.match.center, frame)
             feedback = self._read_action_feedback(action)
             left = (
@@ -2299,6 +2514,7 @@ class SkillExecutionMixin:
                 frame.shape,
                 after_sleep=ACTION_AFTER_CLICK_SECONDS,
             )
+            self._note_pressed(action)
             feedback = self._read_action_feedback(action)
             clicked[-1] = (action, detection, before, feedback)
             taken, _frame, _seen = self._icon_state_within(
@@ -2403,7 +2619,11 @@ class SkillExecutionMixin:
             ):
                 # Its slot holds another skill (blacklist), or neither its
                 # icon nor a number: look in the other slots first.
-                elsewhere = self._find_elsewhere(action)
+                elsewhere = self._find_elsewhere(action) or self._find_by_number(action)
+                if elsewhere is None and not self._sure_not_on_bar(action.name):
+                    return SkillExecutionResult(
+                        False, message=self._left_out_here(action.name)
+                    ), None
                 if elsewhere is None and other is not None:
                     raise skill_layout.SkillLayoutWrong(
                         skill_layout.other_skill_message(
@@ -2443,7 +2663,7 @@ class SkillExecutionMixin:
         if detection.state is ActionIconState.USED:
             return (
                 self._resolve_preexisting_used(
-                    action, detection, card_id=card_id, map_role=map_role
+                    action, detection, frame=frame, card_id=card_id, map_role=map_role
                 ),
                 None,
             )
@@ -2575,6 +2795,7 @@ class SkillExecutionMixin:
             return self._resolve_preexisting_used(
                 action,
                 detection,
+                frame=frame,
                 card_id=card_id,
                 map_role=map_role,
             )
@@ -2595,6 +2816,7 @@ class SkillExecutionMixin:
         # returns successfully.  A crash/exception during the click
         # therefore leaves the pre-click ARMED intent for safe recovery.
         self.progress.mark_action_clicked(card_id, map_role, action.name)
+        self._note_pressed(action)
         feedback = self._read_action_feedback(action)
         self._wait_after_feedback_match(action, feedback)
         post_frame, post_detection = self._post_press_icon(action.icon)
@@ -2776,15 +2998,38 @@ class SkillExecutionMixin:
         *,
         card_id: str,
         map_role: CollectionMapRole,
+        frame=None,
     ) -> SkillExecutionResult:
-        """Grey on arrival: done on this map this week, by this PC or the
-        other one (Leo 2026-10-07).  It is not pressed and never waits for
-        a count: 2K 埃克夏森林深处's grey 吸收 waited for an old 待对账 record
-        and stopped the run."""
+        """压制图标灰色时，用同一帧检查怪物标记，避免切图后误判本图进度。"""
+        if action.name == SUPPRESS_ACTION.name:
+            if frame is None or not frame.size:
+                return SkillExecutionResult(False, message="未获取到压制画面，保留当前地图进度")
+            if self._suppress_locked(map_role, frame):
+                return SkillExecutionResult(False, message="压制不可用，当前地图仍有怪物")
         self.progress.mark_action_seen_done(card_id, map_role, action.name)
         self._grey_done = True
         self._status(f"{action.name}状态", "图标已是灰色：这张图本周已做过，跳过")
         return SkillExecutionResult(True, message="动作已使用，跳过点击")
+
+    def _suppress_locked(self, map_role: CollectionMapRole, frame) -> bool:
+        """小地图下仍有怪物标记时，按卡带提示一次未能压制的可能原因。"""
+        if not monster_badge.monsters_left(frame):
+            return False
+        card = getattr(self, "_card_now", None)
+        name = card.label if card is not None else map_role.label
+        self._status("压制状态", f"{map_role.label}：压制不可用，当前地图仍有怪物")
+        told = self.__dict__.setdefault("_suppress_locked_told", set())
+        if name not in told:
+            told.add(name)
+            count = self._read_count(SUPPRESS_ACTION)
+            if count is not None and count[0] >= count[1]:
+                why = f"今日压制次数已用完（{count[0]}/{count[1]}）"
+            else:
+                why = "请确认本章剧情或重玩剧情是否已完成"
+            note = f"{name}未能压制：技能图标为灰色，地图上仍有怪物。{why}。"
+            self.task.log_warning(f"地图采集：{note}")
+            run_report.add_current_note(note)
+        return True
 
     def _prepare_before_click(
         self,

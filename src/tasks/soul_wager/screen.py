@@ -340,6 +340,33 @@ def read_tags(upper_boxes, lower_boxes) -> tuple[Tag, ...]:
     return tuple(tags)
 
 
+# -- 新手教学 ---------------------------------------------------------------------
+
+# 角色名在对话框左侧。换行或文字刚显示时，可能只识别到其中一个短句。
+_TUTORIAL_TEXT = (
+    "商店道具",
+    "预约道具",
+    "已预约",
+    "道具部署区",
+    "仓库中的道具",
+    "到所需道具",
+    "这样就能更轻松",
+    "pricetag",
+    "reserveanitem",
+    "shopitem",
+    "deploymentarea",
+)
+
+
+def talks(boxes) -> bool:
+    """只匹配教学角色或说明用语，避免道具说明、断线提示等长句触发点击。"""
+    for box in boxes:
+        name = read_text(box.name)
+        if "芦笛娜" in name or (len(name) >= 6 and any(key in name for key in _TUTORIAL_TEXT)):
+            return True
+    return False
+
+
 # -- a piece's card -------------------------------------------------------------
 
 CARD_SHIFT = 1400  # a piece on the left of the board opens its card on the right

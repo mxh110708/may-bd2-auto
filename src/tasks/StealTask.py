@@ -63,7 +63,7 @@ class StealTask(MapAutomationTaskBase):
         self.description = (
             "进入剧情卡带寻找目标 NPC，按 F 打开天赋技能面板，"
             "使用全部拥有偷窃天赋的角色各偷窃一次金币"
-            "（每次消耗 4 个天赋特效药，每周一次）。"
+            "（每次消耗 4～5 个天赋特效药，每周一次）。"
         )
         self.icon = FluentIcon.SHOPPING_CART
         self.group_name = "日常/周常"

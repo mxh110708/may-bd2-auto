@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import replace
+from itertools import count
 
 from ok.task.exceptions import TaskDisabledException
 from qfluentwidgets import FluentIcon
@@ -15,7 +16,7 @@ from qfluentwidgets import FluentIcon
 from src.tasks import login_resume
 from src.tasks.BaseBD2Task import RecognitionConfig
 from src.tasks.RewardClaimTasks import _ClaimTaskBase
-from src.tasks.soul_wager import options, planner, run_state, screen, token_shop
+from src.tasks.soul_wager import missions, options, planner, run_state, screen, token_shop
 from src.tasks.soul_wager.board import SIZE, Piece, cells_at, turned_cells
 from src.tasks.soul_wager.builds import build_for
 from src.tasks.soul_wager.items import item
@@ -35,7 +36,7 @@ AGAIN_KEY = "重置并重新挑战已通关棋盘"
 AGAIN_HINT = "仅对手动指定的棋盘生效。重新挑战会清除该棋盘的通关记录，从第 1 关开始。"
 SHOP_KEY, WARES_KEY = "通关后自动兑换道具", "兑换清单"
 SHOP_HINT = (
-    "完成挑战后，按清单顺序使用阿勒亚筹码兑换勾选的道具，直到达到限购次数或筹码不足。"
+    "点击图片或勾选道具，按编号顺序用阿勒亚筹码兑换。取消后重新选择可排到最后。"
     "仅在魂之盘商店兑换，不使用钻石。"
 )
 NEXT_BOARD = "按顺序挑战未通关棋盘"
@@ -52,6 +53,8 @@ MOVES_MAX = 80  # one stage's shop
 FAILED_MOVES_MAX = 6  # of one stage: then the board is not what we think
 # Live 8-10 s at the game's x3.0; long ones of the late stages were not seen.
 FIGHT_MAX_SECONDS = 300.0
+FIGHT_LOOKS = 25  # 常规战斗无需每帧检查教学，约 20 秒未结算再检查。
+TUTORIAL_PRESSES = 60
 
 WON_COINS, LOST_COINS = 16, 10
 REFRESH_PRICE_MOST = planner.LAST_REFRESHES // 6 + 1
@@ -98,7 +101,9 @@ class SoulWagerTask(_ClaimTaskBase):
         self.config_description[SHOP_KEY] = SHOP_HINT
         self.default_config[WARES_KEY] = []
         self.config_type[WARES_KEY] = {"type": "multi_selection", "options": token_shop.names()}
-        self.config_description[WARES_KEY] = "开启自动兑换后，仅兑换清单中勾选的道具。"
+        self.config_description[WARES_KEY] = (
+            "通关后领取任务筹码。仅兑换清单中的道具，按选择顺序兑换。"
+        )
 
     # -- flow -----------------------------------------------------------------------
 
@@ -152,8 +157,11 @@ class SoulWagerTask(_ClaimTaskBase):
         done = self._play_boards(cleared)
         names = "、".join(cleared) or ("全部棋盘此前已通关" if done else "无")
         result = f"本次通关：{names}"
-        if done and self._settings().get(SHOP_KEY) is True:
-            result += f"。{self._exchange()}"
+        if done:
+            if rewards := self._take_missions():
+                result += f"。{rewards}"
+            if self._settings().get(SHOP_KEY) is True:
+                result += f"。{self._exchange()}"
         self.info_set(f"{LABEL}结果", result)
         home = self._go_home()
         if not home:
@@ -419,6 +427,75 @@ class SoulWagerTask(_ClaimTaskBase):
 
         return recover_to_home(self)
 
+    # -- 任务奖励 ---------------------------------------------------------------------
+
+    def _mission_page(self, *, dismiss_reward: bool = False) -> missions.Page | None:
+        frame = self.capture_frame()
+        if frame is None or not frame.size:
+            return None
+        if not missions.on_page(self._boxes(missions.TITLE_ROI, "任务标题", frame)):
+            return None
+        body = self._boxes(missions.REWARD_ROI, "任务奖励", frame)
+        if missions.reward_up(body):
+            if dismiss_reward:
+                self._click_reference(
+                    *missions.EMPTY_POINT, after_sleep=0.6
+                )  # 不用确认：只关闭已识别的奖励遮罩，下一轮重新识别任务页
+            return None
+        if not any(LABEL in read_text(box.name) for box in body):
+            return None
+        return missions.Page(
+            missions.waiting(frame),
+            missions.all_point(self._boxes(missions.ALL_ROI, "全部获得", frame)),
+            token_shop.read_tokens(self._boxes(token_shop.TOKENS_ROI, "筹码", frame)),
+        )
+
+    def _take_missions(self) -> str:
+        """只领取本玩法的免费任务奖励。没有红点时直接进入后续流程。"""
+        if self._lobby() is None or not missions.badge_lit(self.capture_frame()):
+            return ""
+        self.info_set("当前阶段", f"{LABEL}：领取任务奖励")
+        failure = "未能核实任务奖励，请在棋盘列表查看"
+        if not self._press(
+            "任务", missions.ICON_POINT, self._mission_page, lambda: self._lobby() is not None
+        ):
+            self._save_flow_diagnostic("soul_wager_missions_failed")
+            return failure
+        self.sleep(0.6)  # 等待任务列表展开
+        before = self._wait(self._mission_page, 2.0)
+        result = failure
+        if before and before.waiting == 0:
+            result = "暂无可领取的任务奖励"
+        elif before and before.point:
+            self._click_reference(
+                *before.point, after_sleep=0.8
+            )  # 不用确认：仅提交一次，下面等待任务页更新并核对筹码
+
+            def taken():
+                page = self._mission_page(dismiss_reward=True)
+                if not page or page.waiting:
+                    return None
+                if (
+                    before.tokens is not None
+                    and page.tokens is not None
+                    and page.tokens <= before.tokens
+                ):
+                    return None
+                return page
+
+            after = self._wait(taken, STUCK_SECONDS)
+            if after:
+                if before.tokens is not None and after.tokens is not None:
+                    result = f"已领取任务奖励，共 {after.tokens - before.tokens} 筹码"
+                else:
+                    result = f"已领取 {before.waiting} 项任务奖励"
+        if result == failure:
+            self._save_flow_diagnostic("soul_wager_missions_failed")
+        self.log_info(f"{LABEL}：{result}。")
+        if self._mission_page():
+            self._press("返回棋盘列表", missions.BACK_POINT, self._lobby, self._mission_page)
+        return result
+
     # -- the token shop ---------------------------------------------------------------
 
     def _shop_page(self):
@@ -459,22 +536,20 @@ class SoulWagerTask(_ClaimTaskBase):
         frame = self.capture_frame()
         if not token_shop.shows_chip(frame):
             return None
-        return token_shop.read_box(self._boxes(token_shop.BOX_ROI, "兑换窗口", frame))
+        return token_shop.read_box(
+            self._boxes(token_shop.BOX_ROI, "兑换窗口", frame), chip_visible=True
+        )
 
     def _wanted_wares(self) -> list[str]:
         settings = self._settings()
-        wanted = settings.get(WARES_KEY)
-        if settings.get(SHOP_KEY) is not True or not isinstance(wanted, list):
+        if settings.get(SHOP_KEY) is not True:
             return []
-        if not all(name in token_shop.names() for name in wanted) or len(set(wanted)) != len(
-            wanted
-        ):
-            return []
-        return list(wanted)
+        return token_shop.selection(settings.get(WARES_KEY))
 
     def _exchange(self) -> str:
         """仅在挑战成功、明确授权且清单有效时兑换。任一笔未核实就终止后续兑换。"""
-        wanted = self._wanted_wares()
+        approved = self._wanted_wares()
+        wanted = approved.copy()
         if not wanted:
             return "未开启兑换或未选择有效道具，已跳过"
         self.info_set("当前阶段", f"{LABEL}：兑换道具")
@@ -500,7 +575,7 @@ class SoulWagerTask(_ClaimTaskBase):
             if not buys:
                 break
             ware, amount = buys[0]
-            if not self._buy_ware(ware, amount, tokens):
+            if not self._buy_ware(ware, amount, tokens, approved):
                 reason = f"未能确认{ware.name}的兑换结果，请核对商店记录"
                 break
             got.append(f"{ware.name}×{amount}")
@@ -530,11 +605,15 @@ class SoulWagerTask(_ClaimTaskBase):
         self._click_reference(*tab, after_sleep=0.6)  # 不用确认：下一行看道具读到没有
         return self._wait(self._shop_page, MOVE_SECONDS) is not None
 
-    def _buy_ware(self, ware, amount: int, tokens: int) -> bool:
+    def _buy_ware(self, ware, amount: int, tokens: int, approved: list[str]) -> bool:
         """Card → amount window → the amount → 「购买」, pressed once; counted
         only when the card then shows more bought and the chips went down."""
 
-        if ware.name not in self._wanted_wares() or not 0 < amount <= ware.left:
+        if (
+            ware.name not in approved
+            or approved != self._wanted_wares()
+            or not 0 < amount <= ware.left
+        ):
             return False
 
         def opened():
@@ -585,7 +664,7 @@ class SoulWagerTask(_ClaimTaskBase):
             or box.total != total
             or total > tokens
             or box != opened()
-            or ware.name not in self._wanted_wares()
+            or approved != self._wanted_wares()
         ):
             self.log_info(f"{LABEL}：{ware.name}的兑换信息或授权发生变化，未点击购买。")
             if self._window_up():
@@ -728,6 +807,8 @@ class SoulWagerTask(_ClaimTaskBase):
         self.sleep(1.0)  # 等待商品入场动画结束
         if reset:
             run_state.note_board(lobby.board, False, self._checked_account())
+        if lobby.stage == 1 and not self._finish_tutorial():
+            return None
         coins = self._coins(None)
         ours = self._gone_on_with(run, lobby, coins) if lobby.under_way else run
         if ours is None or not lobby.under_way and coins != run.coins:
@@ -740,7 +821,6 @@ class SoulWagerTask(_ClaimTaskBase):
         run = ours
         if replace(run, tries=5) == Run(run.board):
             if not self._starts_as_known(run):
-                run_state.forget(self._checked_account())
                 return None
         elif lobby.under_way and not self._confirm_saved_unit(run):
             self._note_why("棋盘上的角色或等级与存档不符，已保留对局并停止挑战")
@@ -846,12 +926,41 @@ class SoulWagerTask(_ClaimTaskBase):
     def _starts_as_known(self, run: Run) -> bool:
         """The unit a run starts with is where data/season.json says: a new
         season may start otherwise, and then nothing may be dragged about."""
-        there = all(self._find_piece(run, piece) for piece in run.pieces if piece.item.is_unit)
-        self._close_card()
-        if not there:
-            self._note_why("开局棋子与本赛季数据不符，未购买棋子，请检查赛季或更新工具")
-            self._save_flow_diagnostic("soul_wager_start_changed")
-        return there
+        units = [piece for piece in run.pieces if piece.item.is_unit]
+        for _ in range(3):
+            found = [self._look_for(run, piece) for piece in units]
+            if units and all(
+                card and card.level == piece.level for piece, card in zip(units, found)
+            ):
+                return True
+            if not self._tutorial_shown():
+                break
+            if not self._finish_tutorial():
+                return False  # 对局归属已确认，保留存档以便手动完成教学后继续。
+        run_state.forget(self._checked_account())
+        self._note_why("开局棋子或等级与本赛季数据不符，未购买棋子，请检查赛季或更新工具")
+        self._save_flow_diagnostic("soul_wager_start_changed")
+        return False
+
+    def _tutorial_shown(self) -> bool:
+        return screen.talks(self._boxes((0, 0, 1920, 1080), "教学对话"))
+
+    def _finish_tutorial(self) -> bool:
+        """仅在本工具已确认的对局中推进教学，每次点击前重新核实对话。"""
+        if not self._tutorial_shown():
+            return True
+        self.log_info(f"{LABEL}：已识别新手教学，正在继续对话。")
+        for _ in range(TUTORIAL_PRESSES):
+            self._click_reference(
+                *screen.CLOSE_CARD_POINT, after_sleep=0.5
+            )  # 不用确认：点击棋盘下方空白处，下面复核教学是否结束
+            if not self._tutorial_shown():
+                self.sleep(0.6)  # 两句之间有短暂空白
+                if not self._tutorial_shown():
+                    return True
+        self._note_why("新手教学对话未结束，请手动完成教学后再试")
+        self._save_flow_diagnostic("soul_wager_tutorial_failed")
+        return False
 
     # -- shop -----------------------------------------------------------------------
 
@@ -892,7 +1001,11 @@ class SoulWagerTask(_ClaimTaskBase):
         """Spend the stage's coins, one move at a time."""
         like = closest_board(name, stages, run.board)
         build, judge = build_for(like), Judge(like, run.stage)
+        if run.stage == 1 and not self._finish_tutorial():
+            return False
         offers = self._read_offers()
+        if offers is None:
+            return False
         failed = 0
         stuck: set[int] = set()
         for _ in range(MOVES_MAX):
@@ -924,6 +1037,8 @@ class SoulWagerTask(_ClaimTaskBase):
                 # Read anew also when the coins say no: buying from a list that
                 # is no longer there takes something else (live 2026-12-26).
                 before, offers = offers, self._read_offers()
+                if offers is None:
+                    return False
                 changed = [one.item_id for one in before] != [one.item_id for one in offers]
                 run.refreshes = run.refreshes + 1 if paid or changed else planner.LAST_REFRESHES
             elif move.kind == planner.BUY:
@@ -979,10 +1094,14 @@ class SoulWagerTask(_ClaimTaskBase):
             return None  # 预约 costs nothing
         return then
 
-    def _read_offers(self) -> list[planner.Offer]:
+    def _read_offers(self) -> list[planner.Offer] | None:
         offers = []
         for slot, tag in enumerate(self._tags()):
             card = None if tag.sold else self._open_card(screen.OFFER_POINTS[slot])
+            if card is None and not tag.sold and self._tutorial_shown():
+                if not self._finish_tutorial():
+                    return None
+                card = self._open_card(screen.OFFER_POINTS[slot])
             if card is None:
                 if not tag.sold:
                     self._unread += 1
@@ -1334,15 +1453,21 @@ class SoulWagerTask(_ClaimTaskBase):
             self._save_flow_diagnostic("soul_wager_battle_failed")
             return None
 
+        looks = count(1)
+
         def over():
             first = self._result()
             if first is None:
+                if next(looks) % FIGHT_LOOKS == 0 and not self._finish_tutorial():
+                    return STOPPED
                 return None
             self.sleep(0.5)  # the buttons slide in
             second = self._result()
             return second if second == first else None
 
         result = wait_for(over, FIGHT_MAX_SECONDS, sleep=self.sleep, poll=0.8)
+        if result == STOPPED:
+            return None
         if result is None:
             self._note_why("等待战斗结算超时")
             self._save_flow_diagnostic("soul_wager_result_failed")

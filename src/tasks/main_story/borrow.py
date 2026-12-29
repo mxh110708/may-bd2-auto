@@ -34,19 +34,26 @@ VK_BUTTONS = (0x01, 0x02, 0x04)  # left, right, middle
 
 
 def wait_mouse_quiet(
-    cursor: Callable[[], tuple[int, int]],
+    cursor: Callable[[], tuple[int, int] | None],
     button_held: Callable[[], bool],
     sleep: Callable[[float], None],
     quiet: float = MOUSE_QUIET,
 ) -> float:
     """Return once the mouse stood still with no button held; how long it took
     (``sleep`` ends the wait when the run is stopped)."""
+
+    def position():
+        point = cursor()
+        if point is None:
+            raise RuntimeError("无法读取鼠标位置，已停止推剧情，请检查电脑是否锁屏。")
+        return point
+
     waited = still = 0.0
-    last = cursor()
+    last = position()
     while still < quiet:
         sleep(MOUSE_LOOK)
         waited += MOUSE_LOOK
-        now = cursor()
+        now = position()
         still = 0.0 if now != last or button_held() else still + MOUSE_LOOK
         last = now
     return waited

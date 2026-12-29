@@ -5304,8 +5304,8 @@ msgstr "Weekly Steal"
 msgid "偷窃"
 msgstr "Steal"
 
-msgid "进入剧情卡带寻找目标 NPC，按 F 打开天赋技能面板，使用全部拥有偷窃天赋的角色各偷窃一次金币（每次消耗 4 个天赋特效药，每周一次）。"
-msgstr "Enters story packs to find target NPCs, presses F to open the Talent Skill panel, and steals Gold once with every character that has the Steal talent (4 Talent Pills each time, once a week)."
+msgid "进入剧情卡带寻找目标 NPC，按 F 打开天赋技能面板，使用全部拥有偷窃天赋的角色各偷窃一次金币（每次消耗 4～5 个天赋特效药，每周一次）。"
+msgstr "Enters story packs to find target NPCs, presses F to open the Talent Skill panel, and steals Gold once with every character that has the Steal talent (4–5 Talent Pills each time, once a week)."
 
 msgid "卡带与导航模板的最低匹配置信度。"
 msgstr "Minimum match confidence for pack and navigation templates."
@@ -5319,8 +5319,8 @@ msgstr "Fail if the screen stays frozen longer than this after entering a pack o
 msgid "跑图时顺便偷窃"
 msgstr "Steal while farming maps"
 
-msgid "跑图进入各章城镇时顺便对该章目标 NPC 执行偷窃（每周一次，每次消耗 4 个天赋特效药），跑图结束后再补偷未顺路章节；开启后，一键日常中紧随跑图之后的「偷窃」仅补偷尚未完成的 NPC。"
-msgstr "While farming maps, steals from each visited chapter's target NPCs in town (once a week, 4 Talent Pills each time) and catches up on remaining chapters afterward. When enabled, the Steal task right after Weekly Map Run in Daily Run only catches up on unfinished NPCs."
+msgid "跑图进入各章城镇时顺便对该章目标 NPC 执行偷窃（每周一次，每次消耗 4～5 个天赋特效药），跑图结束后再补偷未顺路章节；开启后，一键日常中紧随跑图之后的「偷窃」仅补偷尚未完成的 NPC。"
+msgstr "While farming maps, steals from each visited chapter's target NPCs in town (once a week, 4–5 Talent Pills each time) and catches up on remaining chapters afterward. When enabled, the Steal task right after Weekly Map Run in Daily Run only catches up on unfinished NPCs."
 
 msgid "补偷未顺路 NPC"
 msgstr "Catch up on remaining Steal NPCs"
@@ -6171,11 +6171,11 @@ msgstr "Start another run when attempts run out. Stop at the run limit."
 msgid "仅对手动指定的棋盘生效。重新挑战会清除该棋盘的通关记录，从第 1 关开始。"
 msgstr "Only applies to a manually selected board. Replaying clears its progress and starts at stage 1."
 
-msgid "完成挑战后，按清单顺序使用阿勒亚筹码兑换勾选的道具，直到达到限购次数或筹码不足。仅在魂之盘商店兑换，不使用钻石。"
-msgstr "Exchange chips for selected items in order until you reach the purchase limit or run out of chips. Only the Soul-Wager shop is used. No diamonds are spent."
+msgid "点击图片或勾选道具，按编号顺序用阿勒亚筹码兑换。取消后重新选择可排到最后。仅在魂之盘商店兑换，不使用钻石。"
+msgstr "Click an image or check an item to set the exchange order. Uncheck and reselect an item to move it to the end. Only chips are spent in the Soul-Wager shop."
 
-msgid "开启自动兑换后，仅兑换清单中勾选的道具。"
-msgstr "Automatic exchanges are limited to checked items."
+msgid "通关后领取任务筹码。仅兑换清单中的道具，按选择顺序兑换。"
+msgstr "Claim mission chips after clearing a board. Exchange only the selected items in the order you chose."
 
 msgid "自动购买棋子、布阵、升级并开始战斗，按设置挑战指定棋盘或依次通关。挑战不消耗体力或钻石。无法确认来源的对局将保留。"
 msgstr "Buy, place and upgrade pieces, then fight on the selected board or play in order. No stamina or diamonds are spent. Unrecognized runs are left intact."
@@ -6386,3 +6386,75 @@ msgstr "Task stopped."
 
 msgid "无法确认分身任务的原账号，已取消本次请求。请核对账号后重新启动。"
 msgstr "The original clone account could not be verified. Request canceled. Check the account and start the task again."
+
+msgid "本时段未勾选任务，本次未启动。"
+msgstr "No tasks selected for this time slot. Nothing started."
+
+msgid "本时段没有待执行的任务，请检查勾选项和完成记录。"
+msgstr "Nothing is pending for this time slot. Check your selections and completion history."
+
+msgid "魂之盘：领取任务奖励"
+msgstr "Soul-Wager: Claim mission rewards"
+
+msgid "已领取任务奖励，共 {n} 筹码"
+msgstr "Claimed {n} chips from missions"
+
+msgid "已领取 {n} 项任务奖励"
+msgstr "Claimed rewards for {n} missions"
+
+msgid "未能核实任务奖励，请在棋盘列表查看"
+msgstr "Could not verify the rewards. Check the board list."
+
+msgid "暂无可领取的任务奖励"
+msgstr "No mission rewards to claim"
+
+msgid "取消（不中止后台的自动战斗）"
+msgstr "Cancel and keep auto battle running in the background"
+
+msgid "后台战斗结果旁边的空白处"
+msgstr "Empty area next to the background battle results"
+
+msgid "无法读取鼠标位置，已停止推剧情，请检查电脑是否锁屏。"
+msgstr "Story stopped because the cursor position was unavailable. Check whether the PC is locked."
+
+msgid "等待解锁超时，无法读取鼠标位置"
+msgstr "Timed out waiting for the PC to unlock. Cursor position unavailable."
+
+msgid "无法核实中止提示对应的玩法，未确认中止。请检查后台战斗后重试"
+msgstr "Could not identify the battle, so it was left running. Check background battles before trying again."
+
+msgid "无法安全退出当前战斗或结算页，请手动处理后继续"
+msgstr "Unable to safely leave the battle or results page. Please handle it manually."
+
+msgid "本周已完成"
+msgstr "Completed this week"
+
+msgid "免费钻石确认 OCR"
+msgstr "Free diamond confirmation OCR"
+
+msgid "无法核实礼包或费用，已停止领取"
+msgstr "Unable to verify the pack or price. Claim stopped."
+
+msgid "提交后未能确认弹窗已关闭，请核对商品邮箱"
+msgstr "The dialog may still be open. Check your product inbox."
+
+msgid "未能确认领取结果，请核对商品邮箱"
+msgstr "Could not verify the claim. Check your product inbox."
+
+msgid "仍有礼包显示剩余次数，未能核实免费按钮，请检查礼包列表"
+msgstr "Claims remain, but the Free button could not be verified. Check the pack list."
+
+msgid "新手教学对话未结束，请手动完成教学后再试"
+msgstr "The tutorial is still open. Complete it manually and try again."
+
+msgid "开局棋子或等级与本赛季数据不符，未购买棋子，请检查赛季或更新工具"
+msgstr "Starting pieces or levels do not match this season. No pieces purchased. Check the season or update the tool."
+
+msgid "等待自动战斗结束"
+msgstr "Waiting for auto battle to end"
+
+msgid "等待魂之盘战斗结束"
+msgstr "Waiting for the Soul-Wager battle to end"
+
+msgid "上次执行成功，尚未到下次执行时间"
+msgstr "Last run succeeded. Next run is not due yet."

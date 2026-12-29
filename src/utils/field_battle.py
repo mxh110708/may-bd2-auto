@@ -33,7 +33,7 @@ LEAVE_TEXT_MAX = 4
 # screen (a lost 推主线 battle waits for the player, MainStoryTask).
 WIN_TITLES = ("victory", "mission", "complete", "reward")
 WIN_NOT_TITLES = ("defeat",)
-WIN_RETRY_TEXTS = ("重新挑战",)
+WIN_RETRY_TEXTS = ("重新挑战", "重新挑戰")
 WIN_BACK_TEXTS = ("返回",)
 # The battle menu Esc opens (暂停: 逃跑 / 重新挑战 / 点击继续 along the
 # bottom) and the dialog its 逃跑 opens (live 4K 2026-10-22, 角色卡7 卡勒塔市):
@@ -111,6 +111,29 @@ def _win_back_button(names, boxes, text):
     return None
 
 
+def _back_beside_retry(boxes):
+    """只接受独立的返回按钮，图标有时会被 OCR 读成 O。"""
+    names = _names(boxes)
+    if not any(re.fullmatch(r"[a-z0-9]?重新挑[战戰]", name) for name in names):
+        return None
+    backs = [
+        box for name, box in zip(names, boxes or ())
+        if re.fullmatch(r"[a-z0-9]?返回", name)
+    ]
+    return backs[0] if len(backs) == 1 else None
+
+
+def end_button(boxes):
+    """仅供跑图和明确回主页时使用。推剧情遇到战败仍等待玩家接管。"""
+    button = leave_button(boxes)
+    if button is not None:
+        return button
+    names = _names(boxes)
+    if "defeat" not in names or any("victory" in name for name in names):
+        return None
+    return _back_beside_retry(boxes)
+
+
 def in_battle(boxes) -> bool:
     """The battle itself: the auto-battle line, or a 「TURN.n」 turn counter
     with the 「BATTLE」 button."""
@@ -151,7 +174,7 @@ def battle_shown(boxes) -> bool:
     return (
         in_battle(boxes)
         or pause_menu(boxes)
-        or leave_button(boxes) is not None
+        or end_button(boxes) is not None
         or flee_confirm_button(boxes) is not None
     )
 
@@ -164,7 +187,7 @@ def bottom_strip_cue(boxes) -> bool:
     text = "".join(names)
     if BATTLE_TEXT in text or TURN_PATTERN.search(text):
         return True
-    if pause_menu(boxes):
+    if pause_menu(boxes) or _back_beside_retry(boxes) is not None:
         return True
     if any(normalize_ocr_text(word) in text for word in AUTO_TEXTS):
         return True

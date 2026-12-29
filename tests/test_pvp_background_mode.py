@@ -15,6 +15,7 @@ import numpy as np
 
 from src.utils.pvp_repeat import (
     DONE,
+    MODE_PVP,
     RUNNING,
     RepeatState,
     background_row_read,
@@ -306,7 +307,7 @@ class BeforeStartTest(unittest.TestCase):
         from src.tasks.PVPTask import PVPTask
 
         task = _task()
-        task._repeat_now = lambda: RepeatState(RUNNING, 1, 3)
+        task._repeat_now = lambda: RepeatState(RUNNING, 1, 3, MODE_PVP)
         task._open_repeat_result = lambda _r: self.fail("must not press")
         self.assertTrue(PVPTask._repeat_before_start(task))
         self.assertIn("还在后台", task.done_already_note)
@@ -316,7 +317,7 @@ class BeforeStartTest(unittest.TestCase):
 
         task = _task()
         opened = []
-        task._repeat_now = lambda: RepeatState(DONE, 3, 3)
+        task._repeat_now = lambda: RepeatState(DONE, 3, 3, MODE_PVP)
         task._open_repeat_result = lambda r: opened.append(r) or True
         self.assertFalse(PVPTask._repeat_before_start(task))
         self.assertEqual(1, len(opened))
@@ -355,10 +356,16 @@ class FinishBackgroundBattleTest(unittest.TestCase):
     def test_done_is_opened(self):
         from src.tasks.PVPTask import PVPTask
 
-        task, opened = self._task([RepeatState(DONE, 3, 3)])
+        task, opened = self._task([RepeatState(DONE, 3, 3, MODE_PVP)])
         self.assertTrue(PVPTask.finish_background_battle(task, "test"))
-        self.assertEqual([RepeatState(DONE, 3, 3)], opened)
+        self.assertEqual([RepeatState(DONE, 3, 3, MODE_PVP)], opened)
         self.assertFalse(task.background_pending)
+
+    def test_missing_mode_with_matching_count_does_not_authorize_a_press(self):
+        task, opened = self._task([RepeatState(DONE, 3, 3)])
+        self.assertFalse(task.finish_background_battle("test"))
+        self.assertEqual([], opened)
+        self.assertTrue(task.background_pending)
 
     def test_still_running_is_left_alone_without_waiting(self):
         # Leo 2026-12-05 「要看到完成才点开 不然都不用管」.
@@ -375,6 +382,19 @@ class FinishBackgroundBattleTest(unittest.TestCase):
         self.assertTrue(PVPTask.finish_background_battle(task, "test"))
         self.assertEqual([], opened)
         self.assertFalse(task.background_pending)
+
+    def test_failed_recovery_keeps_background_pending_and_never_presses(self):
+        for error in (None, ValueError("未能返回主页")):
+            task, opened = self._task([])
+            with (
+                self.subTest(error=error),
+                mock.patch(
+                    "src.tasks.recovery.recover_to_home", return_value=False, side_effect=error
+                ),
+            ):
+                self.assertFalse(task.finish_background_battle("test"))
+            self.assertTrue(task.background_pending)
+            self.assertFalse(opened)
 
     def test_nothing_pending_does_nothing(self):
         from src.tasks.PVPTask import PVPTask

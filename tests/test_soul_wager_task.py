@@ -28,6 +28,16 @@ from src.utils.press_confirm import press_and_confirm, wait_for
 FIXTURES = Path(__file__).parent / "fixtures" / "soul_wager"
 NAMES = ("癫狂神殿", "癫狂神殿2", "蜥蜴人巢穴", "废弃据点", "废弃据点2")
 STAGES = (5, 10, 10, 15, 15)
+# As read from the player's screen, YES-BD2 #193, 2026-12-27.
+TUTORIAL = [
+    ("芦笛娜", "点击商店道具下方的价签，即", "可预约道具。"),
+    ("芦笛娜", "已预约的道具在取消预约或购", "买前，将一直保留在商店中。"),
+    ("芦笛娜", "再次点击已预约道具的价签，", "即可取消预约。"),
+    ("芦笛娜", "当仓库中的道具较多时，可使", "用分类按钮。"),
+    ("这样就能更轻松、更快速地找", "到所需道具。"),
+    ("芦笛娜", "中间区域为道具部署区。可将", "已拥有的道具摆放在此处，用", "于接下来的战斗。"),
+    ("蘆笛娜", "好的！"),
+]
 
 
 def word(name, x, y, width=60, height=20):
@@ -68,6 +78,8 @@ class Game:
         self.kept, self.stale = 25, None
         self.run = None
         self.done = Counter()
+        self.lines = []  # the tutorial of the first shop: each press only turns a line
+        self.silent = 0  # looks before it begins
 
     def new_run(self):
         self.run = SimpleNamespace(stage=1, tries=5, coins=25, pieces=list(run_state.START))
@@ -88,7 +100,13 @@ class Game:
     # -- what is on screen --
 
     def words(self):
-        return [*getattr(self, f"_{self.page}")(), *(self._card() if self.card else ())]
+        shown = [*getattr(self, f"_{self.page}")(), *(self._card() if self.card else ())]
+        if self.lines and self.page != "lobby":
+            if self.silent:
+                self.silent -= 1
+            else:
+                shown += [word(line, 760, 880, 400) for line in self.lines[0]]
+        return shown
 
     def _lobby(self):
         if self.asked:
@@ -102,7 +120,8 @@ class Game:
         stage = self.run.stage if self.run else (stages if self.selected <= self.cleared else 1)
         yield word(NAMES[self.selected - 1], 1570, 135, 140)
         yield word(f"关卡阶段 {stage}/{stages}", 1530, 184, 140)
-        yield word("挑战次数 5/5", 1530, 342, 120)
+        tries = self.run.tries if self.run else 5
+        yield word(f"挑战次数 {tries}/5", 1530, 342, 120)
         if self.selected > self.cleared + 1:
             yield word("通关前一棋盘后即可进入。", 1645, 1020, 250)
         elif self.run:
@@ -160,6 +179,11 @@ class Game:
         return Board(self.run.pieces).units.get(self.cell(point))
 
     def click(self, *point):
+        if self.lines and self.page != "lobby" and not self.silent:
+            self.lines.pop(0)
+            if not self.lines and self.page == "fight":
+                self.page = "result"
+            return
         if self.card is not None:
             if self.card.uid > 0 and near(point, (self.card_left() + 295, 781)):
                 price = self.card.item.upgrades[self.card.level]
@@ -222,6 +246,12 @@ class Game:
         elif 560 < point[0] < 1350 and 320 < point[1] < 900:
             self.card = self.standing(point)
 
+    def _fight(self):
+        return ()
+
+    def _click_fight(self, point):
+        raise AssertionError("pressed in a fight")
+
     def _click_result(self, point):
         over = not self.run.tries or self.run.stage > STAGES[self.selected - 1]
         if near(point, (864, 992)):
@@ -254,6 +284,9 @@ class Game:
         return green - unlit, red - unlit
 
     def drag(self, start, end, turns, before_drop=None):
+        if self.lines:
+            self.lines.pop(0)
+            return
         if self.card is not None:
             self.card = None  # that press only closed it
             return
@@ -538,6 +571,85 @@ class RunTest(unittest.TestCase):
         self.assertFalse(task._play_boards([]))
         self.assertIn("未找到匹配的本地存档", task._why)
         self.assertEqual((game.page, sum(game.done.values())), ("lobby", 0))
+
+    def test_an_untouched_manual_start_is_not_a_tutorial_resume(self):
+        game = Game(cleared=0)
+        game.new_run()
+        game.lines = list(TUTORIAL)
+        task = self.task(game)
+        self.assertIsNone(task._start(task._choose_board(0)))
+        self.assertEqual((game.page, game.lines), ("lobby", TUTORIAL))
+        self.assertIsNone(run_state.load())
+        self.assertIn("未找到匹配的本地存档", task._why)
+
+    def test_a_manually_restarted_board_is_not_taken_over_after_saved_moves(self):
+        game = Game(cleared=0)
+        task = self.task(game)
+        run = task._start(task._choose_board(0))
+        self.assertTrue(task._shop(run, NAMES[0], STAGES[0]))
+        self.assertLess(run_state.load().coins, 20)
+        game.new_run()
+        game.kept, game.page = 25, "lobby"
+        before = game.done.copy()
+        self.assertIsNone(task._start(task._choose_board(0)))
+        self.assertEqual(game.done, before)
+        self.assertIn("无法核实棋盘进度", task._why)
+
+    def test_saved_start_checks_unit_level_before_spending(self):
+        game = Game(cleared=0)
+        task = self.task(game)
+        self.assertIsNotNone(task._start(task._choose_board(0)))
+        game.run.pieces[2] = replace(game.run.pieces[2], level=1)
+        game.page = "lobby"
+        self.assertIsNone(task._start(task._choose_board(0)))
+        self.assertIn("开局棋子或等级", task._why)
+        self.assertEqual(sum(game.done.values()), 0)
+
+    def test_the_tutorial_of_the_first_shop_is_clicked_through(self):
+        """YES-BD2 #193: it ate the presses on the unit, which was then taken
+        for a new season's, and the run was left alone ever after."""
+        for silent in (0, 3, 12, 25):
+            with self.subTest(silent=silent):
+                game = Game(cleared=0)
+                game.lines, game.silent = [*TUTORIAL, *TUTORIAL], silent
+                task = self.task(game)
+                run = task._start(task._choose_board(0))
+                self.assertIsNotNone(run, task.logged[-3:])
+                self.assertTrue(task._shop(run, NAMES[0], STAGES[0]))
+                self.assertEqual(game.lines, [])
+                self.assertGreater(game.done["buy"], 0)
+                self.same_board(game)
+                run_state.forget()
+
+    def test_a_tutorial_without_end_is_not_taken_for_a_new_season(self):
+        for silent in (0, 12):
+            with self.subTest(silent=silent):
+                game = Game(cleared=0)
+                game.lines, game.silent = TUTORIAL * 200, silent
+                task = self.task(game)
+                self.assertFalse(task._play_boards([]))
+                self.assertIn("教学对话", task._why)
+                self.assertEqual(sum(game.done.values()), 0)
+                self.assertIsNotNone(run_state.load())
+                game.lines, game.page = [], "lobby"  # the player clicked it away
+                task = self.task(game)
+                self.assertIsNotNone(task._start(task._choose_board(0)))
+
+    def test_a_tutorial_in_the_first_fight_does_not_hold_it_up(self):
+        game = Game(cleared=0)
+        task = self.task(game)
+        run = task._start(task._choose_board(0))
+        self.assertTrue(task._shop(run, NAMES[0], STAGES[0]))
+        press = game._click_shop
+
+        def battle(point):
+            press(point)
+            if game.page == "result":
+                game.page, game.lines = "fight", list(TUTORIAL)
+
+        with patch.object(game, "_click_shop", battle):
+            self.assertIsNotNone(task._fight())
+        self.assertEqual(game.lines, [])
 
     def test_our_own_run_is_gone_on_with(self):
         game = Game(cleared=0)
@@ -1093,6 +1205,7 @@ class LoginTest(unittest.TestCase):
         task.name, task._why, task.shown = module.LABEL, "", {}
         task._recovery_saw_title = True
         task.config = {}
+        task._take_missions = lambda: ""
         task.info_set = task.shown.__setitem__
         task.log_info = task.log_warning = task.log_completion = lambda *_args, **_more: None
         task._open_lobby = lambda: task._note_why("不在主页，也没能回到主页")

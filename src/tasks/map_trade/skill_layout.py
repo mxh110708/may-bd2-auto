@@ -31,6 +31,7 @@ from src.tasks.map_trade.action_icons import (
     ActionIconSpec,
     ActionIconState,
 )
+from src.utils import player_fix
 
 # (slot number on the skill bar, slot name in action_icons, skill, its icon)
 FIXED_SLOTS = (
@@ -61,6 +62,10 @@ IDENTIFIED = SEEN | {ActionIconState.UNKNOWN}
 
 class SkillLayoutWrong(RuntimeError):
     """The skill bar holds the collection skills in other slots."""
+
+
+class NoCollectionSkills(SkillLayoutWrong):
+    """None of the three groups holds a collection skill, seen for sure."""
 
 
 def icon_at_slot(icon: ActionIconSpec, slot: str) -> ActionIconSpec:
@@ -100,6 +105,33 @@ def read_layout(detector, frame) -> dict[int, str | None]:
         ]
         layout[number] = seen[0] if len(seen) == 1 else None
     return layout
+
+
+# A slot with a used/limit under it holds 吸收, 召集 or 压制.  Which one, when
+# none of the three passes as an icon (grey is see-through: on snow and sand
+# the picture under it is brighter than the icon), is the one it looks most
+# like.  1169 real 16:9 pictures with the collection skills on the bar
+# (2026-12-29): the icons alone gave all three on 954, with this rule on 1133.
+# Right for every slot that also passed as an icon (0.10 ahead at least) and
+# for every other one from 0.02 ahead on; the two wrong ones led by 0.007 at
+# most.
+CLOSEST_MIN_LEAD = 0.04
+
+
+def closest(detector, frame, number: int, skills, lead=CLOSEST_MIN_LEAD) -> str | None:
+    """The one of ``skills`` that slot ``number`` looks most like, more than
+    ``lead`` ahead of the others."""
+    scores = []
+    for skill in skills:
+        match = getattr(detector.detect(frame, _SPECS[(number, skill)]), "match", None)
+        score = getattr(match, "composite_evidence_score", None)
+        if not isinstance(score, (int, float)) or not score > 0:
+            return None
+        scores.append((float(score), skill))
+    scores.sort(reverse=True)
+    if len(scores) < 2 or scores[0][0] - scores[1][0] <= lead:
+        return None
+    return scores[0][1]
 
 
 def conclusive(layout: dict[int, str | None]) -> bool:
@@ -215,4 +247,23 @@ def other_skill_message(
         f"技能栏第{number}格是{other}，不是{skill}，其他格也没找到{skill}。"
         f"{_searched(skill, groups_searched)}{SETUP_TEXT}。"
         "请在游戏里放好技能后重新开始跑图，这次先不跑。"
+    )
+
+
+def groups_text(groups: dict[int, tuple[str, ...]]) -> str:
+    """What each group holds instead of the collection skills, the empty
+    groups last (YES-BD2 #200)."""
+    filled = [
+        f"第{group}组是{'、'.join(names)}" for group, names in sorted(groups.items()) if names
+    ]
+    empty = "、".join(str(group) for group, names in sorted(groups.items()) if not names)
+    return "，".join(filled + ([f"第{empty}组是空的"] if empty else []))
+
+
+def no_skills_message(groups: dict[int, tuple[str, ...]]) -> str:
+    """No collection skill in any of the three groups, seen for sure on two
+    cards one after the other: every other card would end the same."""
+    return player_fix.mark(
+        f"三个技能组均未配置采集技能（{groups_text(groups)}）。"
+        "请把探查、吸收、召集、压制放在同一组，再重新跑图。"
     )

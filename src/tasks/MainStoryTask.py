@@ -631,10 +631,8 @@ class MainStoryTask(_ClaimTaskBase):
         return any(win32api.GetAsyncKeyState(button) & 0x8000 for button in borrow.VK_BUTTONS)
 
     def _mouse_quiet(self) -> None:
-        import win32api
-
         waited = borrow.wait_mouse_quiet(
-            win32api.GetCursorPos, self._mouse_button_held, self._mouse_wait
+            self._cursor_position, self._mouse_button_held, self._mouse_wait
         )
         if waited > 2 * borrow.MOUSE_QUIET:
             self.log_info(f"{LABEL}：检测到鼠标移动，已等待 {waited:.1f} 秒。")
@@ -670,7 +668,8 @@ class MainStoryTask(_ClaimTaskBase):
 
     def _send_game_key(self, code: int, seconds: float) -> bool:
         """The base one raises the game and leaves it in front."""
-        self._wait_unlocked()  # a locked PC takes no key: wait for the player
+        if not self._wait_unlocked():
+            return False
 
         def action():
             import win32api

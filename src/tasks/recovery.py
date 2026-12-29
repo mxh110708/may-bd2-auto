@@ -31,6 +31,7 @@ from src.utils import (
     field_battle,
     home_confirmation,
     known_popups,
+    special_pages,
     terms_dialog,
     title_screen,
 )
@@ -116,6 +117,21 @@ BACK_MOVES_BEFORE_HOME_KEY = 2
 # works with the game behind other windows.  Twice at most: a house that did
 # nothing twice is not this button.
 TOP_RIGHT_HOME_PRESSES_MAX = 2
+# 魂之盘's fight cannot be left by back, H or Esc and ends by itself in about
+# a minute (growing damage from 20 s on); its result page's 「离开」 keeps the
+# run.  Waited for this long on the way home, then as any unknown page.
+# A fight on auto (魔兽 practice, 2K 2026-12-29) is waited out too: back and H
+# do nothing there and Esc only switches the game's auto battle off.
+FIGHT_WAIT_SECONDS = 150.0
+# Skill pictures hide the fight's words for a moment: over after this many
+# looks without them (a result page ends the wait at once).
+FIGHT_OVER_LOOKS = 3
+# 末日之书's ⏭ (DoomBookTask presses the same spot); a press costs nothing.
+DOOM_SKIP_POINT = (1592, 52)
+DOOM_SKIP_WAIT_SECONDS = 20.0
+# 救赎之塔's 攻略完毕 and 末日之书's 创造新纪录 go on at a press anywhere; this
+# is the spot 末日之书 uses (no button there on either page).
+TAP_RESULT_POINT = (1282, 410)
 # The game went back to its title screen (08:00 reset, disconnect, restart):
 # src/utils/title_screen.py, also with TOUCH TO START hidden (YES-BD2 #75).
 # The game's 使用条款 dialog (src/utils/terms_dialog.py): nothing is pressed
@@ -125,6 +141,12 @@ TERMS_WHY = (
     "游戏停留在《棕色尘埃2》使用条款确认界面，需要您本人手动同意；"
     "工具不会代为点击，也不会按 Esc（该界面按 Esc 会直接关闭游戏）"
 )
+
+
+def _request_valid(task) -> bool:
+    """自动登录回主页期间，账号变化或原任务停止后不再操作游戏。"""
+    valid = getattr(task, "login_recovery_valid", None)
+    return valid is None or valid()
 
 
 def _handle_dialog(task, vision: Vision) -> str:
@@ -139,6 +161,11 @@ def _handle_dialog(task, vision: Vision) -> str:
         return "terms"
     if title_screen.shown(boxes, frame.shape):
         return "title"
+    if not _request_valid(task):
+        return "cancelled"
+    where = special_pages.name(boxes, height)
+    if where == special_pages.FIGHT_LEAVE:
+        return "manual_battle"
     if getattr(task, "FIELD_BATTLE_ESCAPE", False) and field_battle.battle_shown(boxes):
         # Back, H and Esc do nothing in a battle; Esc even ends the auto
         # battle (live 2K 2026-10-22, 跑图 第14章).  每周跑图 only (Leo
@@ -146,6 +173,18 @@ def _handle_dialog(task, vision: Vision) -> str:
         # or run-away dialog open is the same battle (player summary
         # v0.4.19 2026-11-27): run away, never 点击继续 back into it.
         return "battle"
+    if where == special_pages.FIGHT_MENU:
+        return "manual_battle"
+    if where in FIGHT_RESULT_PAGES or where in (
+        special_pages.FIGHT, special_pages.SOUL_FIGHT, special_pages.DOOM_FIGHT
+    ):
+        # 只允许已知的网络报错覆盖战斗。普通的关闭、确认或返回不足以识别弹窗。
+        if known_popups.server_error(boxes) is None:
+            if not special_pages.obstructed(boxes) and _leave_special_page(
+                task, vision, frame, boxes, where
+            ):
+                return "dismissed"
+            return "manual_battle"
     press = known_popups.pick(boxes, allow_cancel=True)
     channel_dialog = _channel_dialog(boxes)
     if press is None:
@@ -178,6 +217,92 @@ def _handle_dialog(task, vision: Vision) -> str:
     if quit_dialog:
         return "quit"
     return "channel" if channel_dialog else "dismissed"
+
+
+def _leave_special_page(task, vision, frame, boxes, where) -> bool:
+    """只退出已结算的玩法，或等待自动战斗结束。不代替玩家确认中断战斗。"""
+    if not _request_valid(task):
+        return False
+    if where == special_pages.TAP_RESULT:
+        task.log_info("恢复主页：已结算，点击空白处继续。")
+        _click_reference(task, frame, TAP_RESULT_POINT)  # 不用确认：循环复核
+        return _changed_soon(task, vision, frame)
+    if where in (special_pages.FIGHT_RESULT, special_pages.SOUL_RESULT, special_pages.DOOM_RESULT):
+        leave = special_pages.result_leave(boxes, frame.shape[0])
+        if leave is None:
+            return False
+        task.log_info(f"恢复主页：检测到{where}，点击「{leave.name}」离开。")
+        return _click_box(task, frame, leave)  # 不用确认：回主页循环下一轮还在结算就再按
+    if where == special_pages.DOOM_FIGHT:
+        task.log_info("恢复主页：末日之书正在战斗，点击右上角跳过动画，等待结算。")
+        _click_reference(task, frame, DOOM_SKIP_POINT)  # 不用确认：下方等待结算
+        return _fight_over(task, vision, special_pages.DOOM_FIGHT, DOOM_SKIP_WAIT_SECONDS)
+    auto = where == special_pages.FIGHT and field_battle.auto_on(boxes)
+    if (where == special_pages.SOUL_FIGHT or auto) and not getattr(task, "_fight_waited", False):
+        task._fight_waited = True
+        if auto:
+            task.log_info("恢复主页：等待自动战斗结束后返回主页。")
+            task.info_set("恢复主页", "等待自动战斗结束")
+        else:
+            task.log_info("恢复主页：等待魂之盘战斗结算，保留当前进度。")
+            task.info_set("恢复主页", "等待魂之盘战斗结束")
+        if _fight_over(task, vision, where, FIGHT_WAIT_SECONDS):
+            return True
+    return False
+
+
+FIGHT_RESULT_PAGES = (
+    special_pages.SOUL_RESULT,
+    special_pages.FIGHT_RESULT,
+    special_pages.DOOM_RESULT,
+    special_pages.TAP_RESULT,
+)
+
+
+def _fight_over(task, vision, fight: str, seconds: float) -> bool:
+    """Wait until ``fight`` is off the screen."""
+    gone = 0
+
+    def over() -> bool:
+        nonlocal gone
+        if not _request_valid(task):
+            return True
+        frame = vision.capture()
+        if frame is None or not frame.size:
+            gone = 0
+            return False
+        now = special_page(vision, frame)
+        gone = 0 if now == fight else gone + 1
+        return now in FIGHT_RESULT_PAGES or gone >= FIGHT_OVER_LOOKS
+
+    ended = wait_for(over, seconds, sleep=task.sleep, poll=1.0, clock=monotonic)
+    return bool(ended and _request_valid(task))
+
+
+def _click_box(task, frame, box) -> bool:
+    center = task._ocr_box_center(box) if box is not None else None
+    if center is None:
+        return False
+    height, width = frame.shape[:2]
+    with click_jitter.area(task, click_jitter.relative_box(box, width, height)):
+        task.operate_click(
+            center[0] / width, center[1] / height, after_sleep=1.0
+        )  # 不用确认：循环复核
+    return True
+
+
+def _changed_soon(task, vision, before) -> bool:
+    """Another page within two seconds (else back, H and Esc get their turn)."""
+    first = _thumb(before)
+    return bool(
+        wait_for(
+            lambda: _frames_differ(first, _thumb(vision.capture())),
+            2.0,
+            sleep=task.sleep,
+            poll=0.5,
+            clock=monotonic,
+        )
+    )
 
 
 def _channel_dialog(boxes) -> bool:
@@ -364,7 +489,13 @@ def in_game_page(task) -> bool:
     task.info_set("页面标题 OCR", title or "-")
     if re.search(r"[一-鿿]{2,}", str(title)):
         return True
-    return fishing_screen(vision, frame) != ""
+    return fishing_screen(vision, frame) != "" or bool(special_page(vision, frame))
+
+
+def special_page(vision, frame) -> str:
+    if frame is None or not frame.size:
+        return ""
+    return special_pages.name(vision.ocr_boxes(frame, "特殊玩法画面"), frame.shape[0])
 
 
 # 钓鱼 (live 4K 2026-12-09, round 3): 一键日常 started on the boat waited
@@ -480,7 +611,7 @@ def _leave_fishing(task, vision, keys: list | None = None) -> bool:
         height, width = frame.shape[:2]
         task.operate_click(
             center[0] / width, center[1] / height, after_sleep=1.0
-        )  # 不用确认：回主页循环下一轮再看
+        )  # 不用确认：循环复核
         return True
     if where == "dock":
         task.log_info("恢复主页：在钓鱼码头，点右上角回主页。")
@@ -691,6 +822,9 @@ def _leave_story(task, vision) -> str:
         return "none"
     dialog = story_screen.Kind.SKIP_DIALOG
     if reading.kind != dialog:
+        # 末日之书战斗的右上角也有与剧情相同的跳过、暂停图标。
+        if special_page(vision, vision.capture()) == special_pages.DOOM_FIGHT:
+            return "none"
         task.log_info("恢复主页：检测到剧情播放，尝试使用 F2 跳过。")
         tap = getattr(task, "tap_key", None)
         if callable(tap):
@@ -728,6 +862,7 @@ def _recover_to_home(task, attempts: int) -> bool:
     navigator = Navigator(task, vision)
     task._recovery_saw_title = False
     task._recovery_why = ""
+    task._fight_waited = False
     channel_seen = False
     keys_released = False
     home_key_pressed = False
@@ -745,6 +880,8 @@ def _recover_to_home(task, attempts: int) -> bool:
     boat_keys: list[str] = []  # H / Esc pressed on the boat, in turn
     story_rounds = 0
     for attempt in range(1, attempts + 1):
+        if not _request_valid(task):
+            return False
         if _home_now(navigator):
             return True
         if attempt == 1:
@@ -814,6 +951,12 @@ def _recover_to_home(task, attempts: int) -> bool:
                 task.log_info("恢复主页：跑商自己的返回按了没反应，画面没变，改按 H 和 Esc。")
             continue
         outcome = _handle_dialog(task, vision)
+        if outcome == "cancelled" or not _request_valid(task):
+            return False
+        if outcome == "manual_battle":
+            task._recovery_why = "无法安全退出当前战斗或结算页，请手动处理后继续"
+            task.log_warning(f"恢复主页：{task._recovery_why}。", notify=True)
+            return False
         if outcome == "terms":
             # Like the title screen: the login goes on once the player has
             # agreed, and a waiting 一键日常 then carries on from here.

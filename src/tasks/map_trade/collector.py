@@ -38,7 +38,7 @@ from src.tasks.map_trade.navigator_constants import (
 from src.tasks.map_trade.navigator_sandbox import CIRCLES_NOT_OPEN, STORY_NOT_CLEARED
 from src.tasks.map_trade.progress import ProgressStore
 from src.tasks.map_trade.skill_group_keeper import SkillGroupKeeper, stopping
-from src.tasks.map_trade.skill_layout import SkillLayoutWrong
+from src.tasks.map_trade.skill_layout import NoCollectionSkills, SkillLayoutWrong
 from src.tasks.map_trade.vision import Vision
 from src.utils import player_fix
 from src.utils.frozen_screen import FrozenScreen, ItemTooLong, watch_over_again
@@ -138,6 +138,7 @@ class Collector(SkillExecutionMixin):
         # 2026-10-12: skip the card, but the report must say where).
         self._skill_skips: dict[str, str] = {}
         self._unconfirmed_cards: set[str] = set()
+        self._suppress_locked_told: set[str] = set()
         # card_id -> why a card was skipped (player report 2026-10-17: the
         # summary said only 「这次跳过」 and the stage left over from before).
         self._skip_reasons: dict[str, str] = {}
@@ -156,10 +157,18 @@ class Collector(SkillExecutionMixin):
         self._skills_sought_in_groups: set[str] = set()
         self._skills_in_no_group: set[str] = set()
         self._present_in_group: set[str] = set()
+        # Cards on which all three groups held no collection skill for sure.
+        self._cards_without_skills: set[str] = set()
+        self._card_now = None
+        self._pressed_times = {}
         try:
             return self._with_skipped_cards(self._run_collection())
         except SkillLayoutWrong as exc:
             self.task.log_warning(f"地图采集：{exc}")
+            # Nothing to collect with: from 主页 it would end the same.
+            no_redo = getattr(self.task, "no_redo", None)
+            if isinstance(exc, NoCollectionSkills) and callable(no_redo):
+                no_redo(player_fix.strip(str(exc)))
             return CollectionResult(False, message=str(exc))
         except RuntimeError as exc:
             self.task.log_error("地图采集流程异常", exc)
@@ -213,6 +222,7 @@ class Collector(SkillExecutionMixin):
                 )
                 continue
 
+            self._card_now = card
             try:
                 stopped = self._collect_card(card, run, retry=retry)
             except ItemTooLong:
@@ -668,7 +678,7 @@ class Collector(SkillExecutionMixin):
             # ones collected before this card's 探查 started are redone.
             redo = [key for key in before_search if key in completed]
             self.task.log_warning(
-                f"地图采集：{card.card_id}三张地图都做了，但卡带图标仍未完成"
+                f"地图采集：{card.card_id}仍有地图未确认，卡带图标也显示未完成"
                 f"（{verified.message or '-'}），"
                 + (
                     f"探查前就吸收的{'、'.join(redo)}之后重做，先跑下一张。"

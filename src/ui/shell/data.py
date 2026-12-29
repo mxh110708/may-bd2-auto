@@ -320,7 +320,13 @@ def set_included(batch, key: str, on: bool) -> None:
     """Tick a card in the batch: every item behind it."""
     if batch is None:
         return
+    from src.tasks import weekly_ticks
+    from src.tasks.DailyBatchTask import WEEKLY_BATCH_CHILDREN
+
+    weekly = {item.config_key for item in WEEKLY_BATCH_CHILDREN}
     for each in card_keys(key):
+        if each in weekly:
+            weekly_ticks.ticked_by_player(each, on)
         batch.config[each] = bool(on)
 
 

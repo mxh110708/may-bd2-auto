@@ -186,6 +186,7 @@ class _BatchProgress:
     completed: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    unselected: list[str] = field(default_factory=list)
     # 运行跨过日界时仍按开始时已完成的项目判定关机，不能重新查询今日记录。
     pre_completed: list[str] = field(default_factory=list)
 
@@ -583,7 +584,7 @@ class ChildBatchTask(BaseTask):
         ):
             # The 跑完的结算 page reads this report; it is saved however the run
             # ends (Stop and errors included).
-            self._begin_report(run_mode)
+            self._begin_report(run_mode, sync_weekly=not reason)
             # 定时启动 started this run (Leo 2026-10-22): its own 做完关闭游戏 /
             # 做完关机 apply too, and the report says so.
             self._scheduled_run = self.batch_label == "一键完成日常" and (
@@ -699,7 +700,12 @@ class ChildBatchTask(BaseTask):
             reraise_if_stopping()
             self.log_error(f"{self.batch_label}：记录停止前已完成的子任务失败。", exc)
 
-    def _begin_report(self, run_mode: str) -> None:
+    def _begin_report(self, run_mode: str, *, sync_weekly: bool = True) -> None:
+        # 周常勾选项先更新，报表和执行清单使用同一份状态。配置读取失败时保留原记录。
+        if sync_weekly:
+            from src.tasks.run_history import default_store
+
+            self._sync_weekly_ticks(default_store())
         rows = []
         for child in self.child_tasks:
             if not self._ticked(child.config_key):
@@ -741,10 +747,6 @@ class ChildBatchTask(BaseTask):
         from src.tasks.run_history import default_store
 
         history = default_store() if only_incomplete else None
-        # A 周常 done this week has had its tick taken away (and one from last
-        # week gets it back); the ticks then decide, so a 周常 the player
-        # ticks again runs again (Leo 2026-10-09).
-        self._sync_weekly_ticks(default_store())
         schedule_store = task_scheduler.default_store()
 
         progress = _BatchProgress(self.info_set)
@@ -776,15 +778,14 @@ class ChildBatchTask(BaseTask):
         for child in self.child_tasks:
             label = task_label(child.config_key)
             self._raise_if_stopped()
-            if not self._ticked(child.config_key) or stop_remaining:
+            if not self._ticked(child.config_key):
+                if child.config_key != VOTE_CHILD_KEY or not self._vote_over():
+                    progress.unselected.append(child.config_key)
+                continue
+            if stop_remaining:
                 progress.skip(child.config_key)
-                if stop_remaining:
-                    run_report.row_ended(child.config_key, run_report.SKIP, self._stopped_note())
-                if (
-                    stop_remaining
-                    and not self._resume_after_login_set()
-                    and self._ticked(child.config_key)
-                ):
+                run_report.row_ended(child.config_key, run_report.SKIP, self._stopped_note())
+                if not self._resume_after_login_set():
                     # Otherwise the auto-scheduler relaunches the aborted
                     # batch 8 s later onto the same stuck screen, over and over.
                     cut_off = self._child_task(child.task_class)
@@ -829,6 +830,14 @@ class ChildBatchTask(BaseTask):
                 self.log_info(
                     f"{self.batch_label}：{label} 上次失败，这次是你按的开始，现在就再跑一次。"
                 )
+            if waiting and schedule_store.last_run_ok(str(task.name)) is True:
+                # 成功后的调度间隔不能代替完成记录，尤其不能据此触发关机。
+                done = child.weekly and history.is_completed_this_week(str(task.name))
+                note = "本周已完成" if done else "上次执行成功，尚未到下次执行时间"
+                progress.skip(child.config_key, already_done=done)
+                run_report.row_ended(child.config_key, run_report.SKIP, note)
+                self.log_info(f"{self.batch_label}：{label}（{note}），已跳过。")
+                continue
             if waiting:
                 remaining = schedule_store.backoff_remaining_minutes(str(task.name))
                 progress.skip(child.config_key)
@@ -971,6 +980,10 @@ class ChildBatchTask(BaseTask):
         pre_completed = progress.pre_completed
         failed = progress.failed
         skipped = progress.skipped
+        if progress.unselected and (
+            getattr(self, "_slot_ticks", None) is None or self._scheduled_run
+        ):
+            self._log_unselected(progress.unselected)
         if self._game_crashed:
             # The status says whether the game is being opened again.
             self._report_ended = run_report.ENDED_ABORTED
@@ -1001,6 +1014,28 @@ class ChildBatchTask(BaseTask):
         self._maybe_shutdown_after_daily(completed, pre_completed)
         self._plan_close_clone(True, completed, pre_completed)
         return True
+
+    def _log_unselected(self, keys: list[str]) -> None:
+        from src.tasks.run_history import default_store
+
+        weekly = {c.config_key: c for c in self.child_tasks if c.weekly}
+        done = []
+        for key in keys:
+            child = self._child_task(weekly[key].task_class) if key in weekly else None
+            if child is not None and default_store().is_completed_this_week(str(child.name)):
+                done.append(key)
+        if done:
+            self.log_info(f"{self.batch_label}：本周已完成{'、'.join(map(task_label, done))}。")
+        left = [key for key in keys if key not in done]
+        if not left:
+            return
+        slot = getattr(self, "_slot_ticks", None) is not None
+        source = "本时段" if slot else "任务列表"
+        self.log_info(f"{self.batch_label}：{source}未勾选{'、'.join(map(task_label, left))}。")
+        if slot:
+            home = [task_label(key) for key in left if ticked(self.config, key)]
+            if home:
+                self.log_info(f"首页已勾选{'、'.join(home)}。如需定时执行，请在对应时段勾选。")
 
     period_done_note = "今天已经做完"
 

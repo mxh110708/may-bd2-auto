@@ -30,6 +30,22 @@ class PickTest(unittest.TestCase):
         press = known_popups.pick(_boxes("是否使用", "取消", "确认"), allow_cancel=True)
         self.assertEqual(press.label, "取消")
 
+    def test_defeat_return_only_on_the_way_home(self):
+        boxes = _boxes("DEFEAT", "返回", "重新挑战")
+        self.assertIsNone(known_popups.pick(boxes))
+        self.assertIs(known_popups.pick(boxes, allow_cancel=True).box, boxes[1])
+
+    def test_an_ambiguous_defeat_is_never_pressed(self):
+        for names in (
+            ("DEFEAT", "返回"),
+            ("DEFEAT", "重新挑战"),
+            ("DEFEAT", "返回", "返回", "重新挑战"),
+            ("VICTORY", "DEFEAT", "返回", "重新挑战"),
+            ("返回", "重新挑战"),
+        ):
+            with self.subTest(names=names):
+                self.assertIsNone(known_popups.pick(_boxes(*names), allow_cancel=True))
+
     def test_purchase_confirm_is_never_picked(self):
         self.assertIsNone(known_popups.pick(_boxes("是否购买", "消耗 100 钻石", "确认")))
 

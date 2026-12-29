@@ -57,6 +57,14 @@ def names() -> list[str]:
     return [one["name"] for one in wares()]
 
 
+def selection(wanted) -> list[str]:
+    """界面和任务按同一顺序读取。旧账号缺少清单、重名或含未知项时不兑换。"""
+    known = set(names())
+    if not isinstance(wanted, list) or not all(isinstance(n, str) and n in known for n in wanted):
+        return []
+    return list(wanted) if len(set(wanted)) == len(wanted) else []
+
+
 def _known(text: str) -> str | None:
     """season.json's name for what a card or the window is titled."""
     for one in wares():
@@ -245,7 +253,7 @@ def box_up(boxes) -> bool:
     return any(text in ("min", "max") or text.startswith(CAN_BUY_WORD) for text in texts)
 
 
-def read_box(boxes) -> Box | None:
+def read_box(boxes, *, chip_visible: bool = False) -> Box | None:
     texts = [(box, read_text(box.name)) for box in boxes]
     titles = [
         _known(text)
@@ -258,15 +266,20 @@ def read_box(boxes) -> Box | None:
         return None
     # 「1个」和「500」可能读成分开的两个词。排除底层货架的限购和价格。
     row = sorted(
-        (_middle(box)[0], text)
+        (_middle(box)[0], text, box.width)
         for box, text in texts
         if 610 <= _middle(box)[0] <= 850
         and BOX_AMOUNT_BAND[0] <= _middle(box)[1] <= BOX_AMOUNT_BAND[1]
-        and re.fullmatch(r"\d+个|\d[\d,]*|\d+个\d[\d,]*", text)
+        and not (_middle(box)[0] >= 800 and _LIMIT.search(text))
     )
+    # 图标可能单独读成「8」。仅在同一帧确认铜色筹码，且数字恰好位于图标内时忽略。
+    if chip_visible and len(row) == 3:
+        x, text, width = row[1]
+        if 712 <= x <= 742 and width <= 32 and re.fullmatch(r"\d", text):
+            row.pop(1)
     if not (len(row) == 1 or len(row) == 2 and row[0][1].endswith("个")):
         return None
-    line = AMOUNT.fullmatch("".join(text for _x, text in row))
+    line = AMOUNT.fullmatch("".join(text for _x, text, _width in row))
     if line is None or not any(
         text == BUY_WORD
         and abs(_middle(box)[0] - BUY_POINT[0]) < 55
@@ -286,12 +299,12 @@ def read_box(boxes) -> Box | None:
 
 
 def plan(shown: list[Ware], tokens: int, wanted) -> list[tuple[Ware, int]]:
-    """What to buy and how many, in season.json's order, until the chips are gone."""
+    """按用户的选择顺序安排兑换，跳过已售罄或筹码不足的道具。"""
     by_name = {ware.name: ware for ware in shown}
     buys: list[tuple[Ware, int]] = []
-    for name in names():
+    for name in selection(wanted):
         ware = by_name.get(name)
-        if ware is None or name not in wanted or not ware.left or not ware.price:
+        if ware is None or not ware.left or not ware.price:
             continue
         amount = min(ware.left, tokens // ware.price)
         if amount > 0:

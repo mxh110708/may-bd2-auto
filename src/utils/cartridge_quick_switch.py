@@ -12,6 +12,7 @@ REFERENCE_HEIGHT = FHD_1080.height
 QUICK_SWITCH_SEARCH_REGIONS = (
     (0.15, 0.85, 0.65, 1.0),
     (0.16, 0.08, 0.24, 0.19),
+    (0.03, 0.85, 0.15, 1.0),  # 魂之盘大厅左下角
 )
 
 # Leo 10-11 「你一开始有认到四次为什么不点」: two agreeing frames are enough

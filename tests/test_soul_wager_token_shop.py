@@ -96,6 +96,57 @@ class PagesTest(unittest.TestCase):
             5000, token_shop.read_tokens(self.boxes("token_shop_live_cn", token_shop.TOKENS_ROI))
         )
 
+    def test_the_chip_read_as_a_digit_in_the_amount_line(self):
+        frame = cv2.imread(str(FIXTURES / "token_box_chip_as_digit_tw.png"))
+        box = token_shop.read_box(
+            self.boxes("token_box_chip_as_digit_tw", token_shop.BOX_ROI),
+            chip_visible=token_shop.shows_chip(frame),
+        )
+        self.assertEqual(("光明圣石", 10, 1000, 10), (box.name, box.amount, box.total, box.most))
+
+    def test_the_reward_layer_and_the_pages_read_by_the_ocr(self):
+        from src.tasks.soul_wager import missions
+
+        shown = self.boxes("missions_reward_cn", missions.REWARD_ROI)
+        self.assertTrue(missions.reward_up(shown))
+        for name in ("missions_taken_cn", "missions_taken_tw", "missions_claimable_cn"):
+            with self.subTest(name):
+                self.assertTrue(missions.on_page(self.boxes(name, missions.TITLE_ROI)))
+                self.assertFalse(missions.reward_up(self.boxes(name, missions.REWARD_ROI)))
+                self.assertEqual(
+                    missions.ALL_POINT[1],
+                    round(missions.all_point(self.boxes(name, missions.ALL_ROI))[1], -1) + 3,
+                )
+
+    def test_real_mission_frames_reach_the_claim_and_return_once(self):
+        from src.tasks.soul_wager import missions
+
+        task = object.__new__(SoulWagerTask)
+        steps = [
+            ("lobby_mission_badge_cn", missions.ICON_POINT),
+            ("missions_claimable_cn", missions.ALL_POINT),
+            ("missions_reward_cn", missions.EMPTY_POINT),
+            ("missions_taken_cn", missions.BACK_POINT),
+        ]
+
+        def press(x, y, **_):
+            _, target = steps.pop(0)
+            self.assertTrue(near((x, y), target))
+
+        def submit(label, click, confirmed, **_):
+            click()
+            return confirmed()
+
+        task._lobby = lambda: True if not steps or steps[0][0].startswith("lobby") else None
+        task.capture_frame = lambda: cv2.imread(str(FIXTURES / f"{steps[0][0]}.jpg"))
+        task._reference_boxes = lambda _frame, roi, _name: self.boxes(steps[0][0], roi)
+        task.press_and_confirm = submit
+        task._click_reference = press
+        task.info_set = task.log_info = task.sleep = lambda *_args: None
+        task._save_flow_diagnostic = self.fail
+        self.assertIn("5000", task._take_missions())
+        self.assertEqual([], steps)
+
     def test_the_amount_line_read_as_two_words(self):
         box = token_shop.read_box(self.boxes("token_box_two_words_cn", token_shop.BOX_ROI))
         self.assertEqual(("高级招募契约书", 1, 500, 2), (box.name, box.amount, box.total, box.most))
@@ -179,9 +230,12 @@ class PlanTest(unittest.TestCase):
             self.buys(self.all(), 5000),
         )
 
-    def test_only_what_is_ticked(self):
+    def test_only_what_is_chosen_in_the_order_it_was_chosen(self):
         self.assertEqual(
-            [("金币", 10), ("火圣石", 5)], self.buys(self.all(), 1500, ["火圣石", "金币"])
+            [("火圣石", 10), ("金币", 5)], self.buys(self.all(), 1500, ["火圣石", "金币"])
+        )
+        self.assertEqual(
+            [("金币", 10), ("火圣石", 5)], self.buys(self.all(), 1500, ["金币", "火圣石"])
         )
 
     def test_what_is_left_of_a_limit_and_of_the_chips(self):
@@ -291,6 +345,26 @@ class ReadTest(unittest.TestCase):
         ]
         self.assertEqual(0, token_shop.read_cards(boxes)[0].bought)
         self.assertIsNone(token_shop.read_cards(boxes[:3])[0].bought)
+
+    def test_only_a_single_digit_over_a_verified_chip_can_be_ignored(self):
+        rows = [
+            self.box("光的聖石", 551, 352),
+            self.box("10個", 678, 616, 57),
+            self.box("1,000", 778, 616, 69),
+            self.box("可購買10個", 1352, 688),
+            self.box("購買", 1311, 726),
+        ]
+        digit = self.box("8", 725, 616, 20)
+        self.assertIsNone(token_shop.read_box([*rows, digit]))
+        box = token_shop.read_box([*rows, digit], chip_visible=True)
+        self.assertEqual(("光明圣石", 10, 1000), (box.name, box.amount, box.total))
+        for price in (
+            self.box("8", 752, 616, 20),
+            self.box("800", 725, 616, 20),
+            self.box("￥", 725, 616, 20),
+            self.box("8", 725, 616, 55),
+        ):
+            self.assertIsNone(token_shop.read_box([*rows, price], chip_visible=True))
 
     def test_two_numbers_are_no_chip_count(self):
         self.assertIsNone(token_shop.read_tokens([self.box("5,000", 0, 0), self.box("12", 90, 0)]))
@@ -471,6 +545,14 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual((0, "lobby", 0), (shop.tokens, shop.page, shop.eaten))
         self.assertNotIn("soul_wager_token_buy_failed", task.logged)
 
+    def test_the_player_s_order_is_the_buying_order(self):
+        shop = Shop(tokens=1500)
+        self.task(shop, ["金币", "女神之泪", "火圣石"])._exchange()
+        self.assertEqual([("金币", 10), ("火圣石", 5)], shop.buys)
+        shop = Shop(tokens=2100)
+        self.task(shop, ["火圣石", "女神之泪", "金币"])._exchange()
+        self.assertEqual([("火圣石", 10), ("女神之泪", 1), ("金币", 1)], shop.buys)
+
     def test_only_the_ticked_ones_and_what_is_left_of_them(self):
         shop = Shop(tokens=1250, bought={"金币": 4, "火圣石": 10})
         self.task(shop, ["金币", "火圣石", "水圣石"])._exchange()
@@ -500,7 +582,9 @@ class ExchangeTest(unittest.TestCase):
         task = self.task(shop)
         words = shop.words
         shop.words = lambda: [box for box in words() if not (shop.open and box.name == "购买")]
-        task._exchange()
+        result = task._exchange()
+        self.assertIn("未能确认", result)
+        self.assertNotIn("筹码不足", result)
         self.assertEqual(([], 5000, None, "lobby"), (shop.buys, shop.tokens, shop.open, shop.page))
 
     def test_remaining_limit_can_be_higher_than_the_affordable_amount(self):
@@ -520,10 +604,15 @@ class ExchangeTest(unittest.TestCase):
             ("false", ["金币"]),
             (True, "金币"),
             (True, ["金币", "未知道具"]),
+            (True, ["金币", "金币"]),
+            (True, ["金币", []]),
+            (True, None),
         ):
             shop = Shop()
             task = self.task(shop, wanted)
             task.config[module.SHOP_KEY] = flag
+            if wanted is None:
+                task.config.pop(module.WARES_KEY)
             task._exchange()
             self.assertEqual((shop.page, shop.buys), ("lobby", []))
 
@@ -557,6 +646,20 @@ class ExchangeTest(unittest.TestCase):
                 task._exchange()
                 self.assertGreaterEqual(calls, 2)
                 self.assertEqual((shop.tokens, shop.open, shop.buys), (100, None, []))
+
+    def test_order_changed_before_submission_stops_without_spending(self):
+        shop = Shop(tokens=1000)
+        task = self.task(shop, ["金币", "女神之泪"])
+        read = task._amount_box
+
+        def reordered():
+            box = read()
+            task.config[module.WARES_KEY] = ["女神之泪", "金币"]
+            return box
+
+        task._amount_box = reordered
+        self.assertIn("未能确认", task._exchange())
+        self.assertEqual((1000, None, []), (shop.tokens, shop.open, shop.buys))
 
     def test_another_currency_icon_or_grey_tab_prevents_purchase(self):
         for name in ("shop", "shop_other_tab"):

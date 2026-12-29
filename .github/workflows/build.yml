@@ -80,6 +80,26 @@ jobs:
             tests.test_fishing_shop_1226.PurchaseSafetyTest `
             tests.test_fishing_rods_1219.PickTests `
             tests.test_scheduled_start.SlotTasksTest `
+            tests.test_map_no_skills_1228.RunStopsTest `
+            tests.test_map_no_skills_1228.LostFieldBattleTest `
+            tests.test_map_grey_skills_bright_ground_1229 `
+            tests.test_map_suppress_locked_1228 `
+            tests.test_cooking_long_batch.LongBatchTest `
+            tests.test_fishing_sell_colour_1228 `
+            tests.test_skip_reason_1229 `
+            tests.test_weekly_ticks `
+            tests.test_free_diamond.CardTest `
+            tests.test_free_diamond.ManyCardsTest `
+            tests.test_soul_wager_missions `
+            tests.test_soul_wager_task.RunTest.test_an_untouched_manual_start_is_not_a_tutorial_resume `
+            tests.test_gacha_new_page_1228 `
+            tests.test_cursor_refused_1214 `
+            tests.test_gold_arena_repeat_1227 `
+            tests.test_repeat_icon_turns_1228 `
+            tests.test_pvp_stage_anywhere_1227 `
+            tests.test_pvp_background_mode.FinishBackgroundBattleTest `
+            tests.test_special_page_start_1229.LoginTest `
+            tests.test_special_page_start_1229.WordsTest `
             tests.test_free_diamond.DialogTest `
             tests.test_free_diamond.FlowTest `
             tests.test_glu_talk.WordTest `

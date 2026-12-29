@@ -149,6 +149,14 @@
   "soul_wager/shop_stage4_cn.jpg": "soul_wager_shop",
   "soul_wager/card_right_cn.jpg": "soul_wager_shop",
   "soul_wager/result_won_cn.jpg": "soul_wager_result",
-  "soul_wager/result_lost_cn.jpg": "soul_wager_result"
+  "soul_wager/result_lost_cn.jpg": "soul_wager_result",
+  "doom/fight_cn_720.jpg": "doom_fight",
+  "doom/fight_tw_720.jpg": "doom_fight",
+  "doom/result_tw_720.jpg": "doom_result",
+  "map_trade/cooking_batch_96_cn_issue192_1080.jpg": "cooking_detail",
+  "map_trade/cooking_batch_done_cn_issue192_1080.jpg": "cooking_detail",
+  "soul_wager/fight_stage5_cn.jpg": "soul_wager_fight",
+  "pvp/arena_lobby_cn_1080.jpg": "arena_lobby",
+  "talos/leave_confirm_tw_4k_720p_as_1080.jpg": "battle_leave_question"
  }
 }

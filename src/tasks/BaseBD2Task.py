@@ -2068,7 +2068,7 @@ class BaseBD2Task(BaseTask):
         self.field_battle_ended_by_result = False
         if boxes is None:
             boxes = self._battle_boxes()
-        button = field_battle.leave_button(boxes)
+        button = field_battle.end_button(boxes)
         if button is not None:
             self.field_battle_ended_by_result = True
             return self._press_battle_leave(label, button)
@@ -2090,7 +2090,7 @@ class BaseBD2Task(BaseTask):
         for _press in range(field_battle.ESC_PRESSES_MAX):
             if (
                 field_battle.flee_button(menu) is not None
-                or field_battle.leave_button(menu) is not None
+                or field_battle.end_button(menu) is not None
             ):
                 break
             if not self.tap_escape(after_sleep=field_battle.ESC_EVERY_SECONDS):
@@ -2100,7 +2100,7 @@ class BaseBD2Task(BaseTask):
         paused_by_mouse = False
         if (
             field_battle.flee_button(menu) is None
-            and field_battle.leave_button(menu) is None
+            and field_battle.end_button(menu) is None
             and (not esc_sent or field_battle.in_battle(menu))
         ):
             # Esc needs the game in front, a mouse press does not (player
@@ -2117,7 +2117,7 @@ class BaseBD2Task(BaseTask):
             )  # 不用确认：下面读选单，没有「逃跑」就照原来报原因
             paused_by_mouse = True
             menu = self._battle_boxes()
-        button = field_battle.leave_button(menu)
+        button = field_battle.end_button(menu)
         if button is not None:  # it ended while we pressed
             return self._press_battle_leave(label, button)
         flee = field_battle.flee_button(menu)
@@ -2198,25 +2198,26 @@ class BaseBD2Task(BaseTask):
         return True
 
     def _press_battle_leave(self, label: str, button) -> str:  # 会补点：离开还在再按一次
-        self.log_info(f"{label}：野外战斗已结束，点击「离开」回到地图。")
+        word = "返回" if "返回" in str(getattr(button, "name", "")) else "离开"
+        self.log_info(f"{label}：野外战斗已结束，点击「{word}」回到地图。")
         if not self._click_battle_box(button, after_sleep=2.0):  # 不用确认：下面看离开还在不在
-            return "战斗结算的「离开」位置读不到"
+            return f"战斗结算的「{word}」位置读不到"
         still = {"button": None}
 
         def gone() -> bool:
-            still["button"] = field_battle.leave_button(self._battle_boxes())
+            still["button"] = field_battle.end_button(self._battle_boxes())
             return still["button"] is None
 
         if wait_for(gone, SLOW_PC_GRACE_SECONDS, sleep=self.sleep, poll=0.5):
             return "left"
-        self.log_info(f"{label}：点击「离开」后结算界面仍存在，重试一次。")
+        self.log_info(f"{label}：点击「{word}」后结算界面仍存在，重试一次。")
         if not self._click_battle_box(
             still["button"], after_sleep=2.0
         ):  # 不用确认：只补这一次，下面再看
-            return "战斗结算的「离开」位置读不到"
+            return f"战斗结算的「{word}」位置读不到"
         if wait_for(gone, SLOW_PC_GRACE_SECONDS, sleep=self.sleep, poll=0.5):
             return "left"
-        return "连续两次点击「离开」后，战斗结算界面仍未关闭"
+        return f"连续两次点击「{word}」后，战斗结算界面仍未关闭"
 
     def _close_popup_in_wait(self) -> bool:
         """A page wait (wait_limits.load_wait) that has not seen its page:
@@ -2682,7 +2683,8 @@ class BaseBD2Task(BaseTask):
     def _send_game_keys(self, presses) -> bool:
         """Press every (code, seconds) at once and let each go after its own
         time, with the game in the foreground (see _send_game_key)."""
-        self._wait_unlocked()
+        if not self._wait_unlocked():
+            return False
         presses = sorted(
             ((code, max(0.0, float(seconds))) for code, seconds in presses), key=lambda p: p[1]
         )
@@ -2790,6 +2792,21 @@ class BaseBD2Task(BaseTask):
             return False
         return bool(wait_home(timeout))
 
+    def _cursor_position(self) -> tuple[int, int] | None:
+        """只重试读取鼠标位置，不重放点击或按键。"""
+        import win32api
+
+        for attempt in range(2):
+            try:
+                return tuple(win32api.GetCursorPos())
+            except Exception as exc:
+                reraise_if_stopping()
+                if exc.args[:2] != (5, "GetCursorPos"):
+                    raise
+                if attempt == 0 and not self._wait_unlocked():
+                    raise RuntimeError("等待解锁超时，无法读取鼠标位置") from exc
+        return None
+
     def _wait_unlocked(self) -> bool:
         """A locked PC takes no key at all: wait for the player to unlock it
         (up to LOCKED_WAIT_SECONDS), then press.  The run keeps the screen on
@@ -2833,7 +2850,8 @@ class BaseBD2Task(BaseTask):
         at while the key is down, a truthy answer lets it up early (自动钓鱼
         绿区: up when the cursor is in the far square); ``seconds`` is then
         the longest the key stays down."""
-        self._wait_unlocked()
+        if not self._wait_unlocked():
+            return False
         sent = []
 
         def action():
@@ -3054,7 +3072,7 @@ class BaseBD2Task(BaseTask):
         # 珍藏集 (2K 桌面分身 2026-12-10, diag/home-stuck-1210).
         by_collection = False
         if _recent_card_busy(self, "进卡带"):
-            if not self._square_by_collection("进卡带", home_shown or ensure_home):
+            if not self._square_by_collection("进入卡带", home_shown or ensure_home):
                 self._save_flow_diagnostic("cartridge_quick_switch_failed")
                 return False
             by_collection = True
@@ -3078,6 +3096,16 @@ class BaseBD2Task(BaseTask):
                 return False
         self.info_set("当前阶段", "寻找快速切换按钮")
         quick_switch_opened = click_quick_switch()
+        if (
+            not quick_switch_opened
+            and not by_collection
+            and home_shown is not None
+            and callable(getattr(self, "_gameplay_lobby", None))
+            and self._gameplay_lobby()
+        ):
+            return self._quick_switch_from_lobby(
+                home_shown, click_quick_switch, confirm_quick_switch_page
+            )
         if (
             not quick_switch_opened
             and self._press_field_quick_switch_by_keycaps()  # 不用确认：按键补救
@@ -3138,7 +3166,7 @@ class BaseBD2Task(BaseTask):
             # way, then 梦幻广场 through 游戏卡珍藏集; after that the recent
             # card is the square.
             return self._quick_switch_from_collection(
-                "进卡带", home_shown, click_quick_switch, confirm_quick_switch_page
+                "进入卡带", home_shown, click_quick_switch, confirm_quick_switch_page
             )
         return self._quick_switch_by_key(
             ensure_home,
@@ -3554,7 +3582,7 @@ class BaseBD2Task(BaseTask):
                 frame = self.capture_frame()
                 if frame is None or is_loading_dark(frame):
                     return False
-                if home_shown() or field_shown(self):
+                if home_shown() or (field_shown(self) and not BaseBD2Task._gameplay_lobby(self)):
                     return False
         except (TaskDisabledException, FinishedException):
             raise
@@ -3563,6 +3591,40 @@ class BaseBD2Task(BaseTask):
             self.log_info(f"看最近卡带进了哪里时出错（{exc!r}），照原流程按快捷键。")
             return False
         return True
+
+    def _gameplay_lobby(self) -> str:
+        """The lobby of 魂之盘 or 黄金竞技场 on screen, or "".  Its C / H key caps
+        are the field's, so ``field_shown`` says yes there too."""
+        from src.tasks.map_trade.vision import Vision
+        from src.tasks.recovery import special_page
+        from src.utils.special_pages import LOBBIES
+
+        try:
+            frame = self.capture_frame()
+            page = special_page(Vision(self), frame) if frame is not None else ""
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception as exc:  # 只是多看一眼：看不出来就照原流程
+            reraise_if_stopping()
+            self.log_info(f"无法判断最近卡带是否进入特殊玩法，继续按原流程检查（{exc!r}）。")
+            return ""
+        return page if page in LOBBIES else ""
+
+    def _quick_switch_from_lobby(
+        self,
+        home_shown: Callable[[], bool],
+        click_quick_switch: Callable[[], bool],
+        confirm_quick_switch_page: Callable[[], bool],
+    ) -> bool:
+        """The recent card opened a gameplay lobby (魂之盘 played last) and its
+        quick-switch button did not read: the P written on that button once,
+        else home and 梦幻广场 through 游戏卡珍藏集."""
+        self.log_info(f"已进入特殊玩法大厅，未识别到切换按钮，尝试快捷键 {QUICK_SWITCH_KEY}。")
+        if self.tap_key(QUICK_SWITCH_KEY, after_sleep=1.5) and confirm_quick_switch_page():
+            return True
+        return self._quick_switch_from_collection(
+            "进入卡带", home_shown, click_quick_switch, confirm_quick_switch_page
+        )
 
     def _quick_switch_from_collection(
         self,

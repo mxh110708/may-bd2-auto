@@ -152,6 +152,8 @@ def maybe_start(scheduled: bool = False) -> bool:
     reason = _why_not(scheduled)
     if reason is not None:
         logger.info(f"auto-run on open: not started ({reason})")
+        if scheduled:
+            _tell_nothing_left(reason)
         return False
     if scheduled and not schedule_ui.before_start(_tasks, _item_settings):
         return False
@@ -205,6 +207,13 @@ def _start_in_clone(scheduled: bool) -> bool:
     if scheduled:
         schedule_ui.after_start(True)
     return True
+
+
+def _tell_nothing_left(reason: str) -> None:
+    if reason == "nothing left today":
+        from src.ui.shell import schedule_ui
+
+        schedule_ui.nothing_left(_main_window(), empty=_tasks == [])
 
 
 def _main_window():
@@ -268,6 +277,7 @@ def schedule(
     if reason is not None:
         logger.info(f"auto-run on open: not scheduled ({reason})")
         if scheduled:
+            _tell_nothing_left(reason)
             _next()
         return False
     _count_down(delay_ms, scheduled)
@@ -408,6 +418,7 @@ def _retry(delay_ms: int) -> None:
         reason = _why_not(True)
     if reason is not None:
         logger.info(f"scheduled start: not started ({reason})")
+        _tell_nothing_left(reason)
         _next()
         return
     _count_down(delay_ms, True)

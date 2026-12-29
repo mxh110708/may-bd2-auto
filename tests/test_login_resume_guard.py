@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from src.tasks import SoulWagerTask as soul
-from src.tasks import login_resume
+from src.tasks import login_resume, recovery
 from src.tasks.DailyBatchTask import DailyBatchTask
 from src.tasks.FishingTask import FishingTask
 from src.tasks.run_history import NOT_STARTED_KEY
@@ -81,6 +81,152 @@ class LoginGuardTest(unittest.TestCase):
                 self.assertFalse(task._enabled)
                 self.assertFalse(task._start_after_login)
                 login.executor.enqueue_onetime_task.assert_not_called()
+
+    def _special_page(self, login):
+        frame = SimpleNamespace(shape=(1080, 1920, 3))
+        return login._already_in_special_page(frame, [SimpleNamespace(name="棋盘列表")])
+
+    def _special_waiting(self):
+        task, login = self.task(FishingTask)
+        self.assertTrue(self.wait(task))
+        login._state = "waiting"
+        login.info_set = login.mark_logged_in = Mock()
+        login._executor.current_task = login
+        self.assertFalse(self._special_page(login))
+        return task, login
+
+    def test_special_page_after_account_change_cannot_begin_recovery(self):
+        for unreadable in (False, True):
+            self.account = "1"
+            task, login = self._special_waiting()
+            if not unreadable:
+                self.account = "2"
+            with (
+                self.subTest(unreadable=unreadable),
+                patch.object(accounts, "unreadable", return_value=unreadable),
+                patch.object(recovery, "in_game_page") as inside,
+                patch.object(recovery, "recover_to_home") as home,
+                patch("src.utils.scheduled_start.mark_run_pending") as scheduled,
+            ):
+                self.assertFalse(self._special_page(login))
+                inside.assert_not_called()
+                home.assert_not_called()
+                scheduled.assert_called_with(False)
+                self.assertFalse(task._start_after_login)
+                self.assertFalse(login._finished)
+                self.assertIn(login_resume.ACCOUNT_CHANGED, task.info["状态"])
+                login.executor.enqueue_onetime_task.assert_not_called()
+
+    def test_special_page_rechecks_before_and_after_home_recovery(self):
+        for phase in ("before", "after", "replaced", "stopped"):
+            self.account = "1"
+            task, login = self._special_waiting()
+            events = []
+
+            def inside(_login):
+                if phase == "before":
+                    self.account = "2"
+                return True
+
+            def home(_login):
+                events.append(login.login_recovery_valid())
+                if phase in ("replaced", "stopped"):
+                    # 用户停止不应被 OCR 或战斗等待持有的锁阻塞。
+                    stop = threading.Thread(target=task.cancel_resume)
+                    stop.start()
+                    stop.join(timeout=2)
+                    events.append(not stop.is_alive())
+                    if phase == "replaced":
+                        task._enabled = True
+                        events.append(login_resume.begin(task))
+                        events.append(login_resume.wait(task, login))
+                else:
+                    self.account = "2"
+                return True
+
+            with (
+                self.subTest(phase=phase),
+                patch.object(recovery, "in_game_page", side_effect=inside),
+                patch.object(recovery, "recover_to_home", side_effect=home) as recover,
+                patch("src.utils.scheduled_start.mark_run_pending"),
+            ):
+                self.assertFalse(self._special_page(login))
+                self.assertEqual(int(phase != "before"), recover.call_count)
+                self.assertTrue(all(events))
+                self.assertFalse(login._finished)
+                self.assertEqual(phase == "replaced", task._start_after_login)
+                login.executor.enqueue_onetime_task.assert_not_called()
+                self.assertTrue(login.login_recovery_valid())
+
+    def test_waiting_for_mouse_does_not_bypass_a_stop(self):
+        from ok.task.exceptions import TaskDisabledException
+
+        task, login = self._special_waiting()
+        press = Mock()
+        login._wait_player_mouse = task.cancel_resume
+        with (
+            patch.object(recovery, "in_game_page", return_value=True),
+            patch.object(recovery, "recover_to_home", lambda t: t.operate(press, cursor=False)),
+            self.assertRaises(TaskDisabledException),
+        ):
+            self._special_page(login)
+        press.assert_not_called()
+        login.executor.enqueue_onetime_task.assert_not_called()
+        self.assertTrue(login.login_recovery_valid())
+
+    def test_clone_switch_and_new_request_cannot_consume_old_recovery(self):
+        _, login = self.task(FishingTask)
+        login._state = "waiting"
+        login.info_set = login.mark_logged_in = Mock()
+        pending = login_waiters.Pending("1")
+        with (
+            patch.object(login_waiters, "pending_job", return_value=pending) as probe,
+            patch("src.utils.scheduled_start.mark_run_pending"),
+        ):
+            self.assertFalse(self._special_page(login))
+            self.account = "2"
+            self.assertFalse(self._special_page(login))
+            self.assertEqual(login_resume.ACCOUNT_CHANGED, pending.failure)
+            self.assertFalse(login._finished)
+            probe.return_value = login_waiters.Pending("2")
+            self.assertFalse(self._special_page(login))
+            self.assertFalse(login._finished)
+            self.assertFalse(probe.return_value.failure)
+
+    def test_login_deadline_can_interrupt_a_long_fight_recovery(self):
+        task, login = self._special_waiting()
+        login._login_clicked_at = 100.0
+        login._login_wait_timed_out = lambda now: now > 400.0
+
+        checks = []
+
+        def home(trigger):
+            checks.append(trigger.login_recovery_valid())
+            clock.return_value = 401.0
+            checks.append(trigger.login_recovery_valid())
+            return True
+
+        with (
+            patch("src.tasks.trigger.AutoLoginTask.monotonic", return_value=399.0) as clock,
+            patch.object(recovery, "in_game_page", return_value=True),
+            patch.object(recovery, "recover_to_home", side_effect=home),
+        ):
+            self.assertFalse(self._special_page(login))
+            self.assertEqual([True, False], checks)
+            self.assertFalse(login._finished)
+            self.assertTrue(task._start_after_login)
+            login.executor.enqueue_onetime_task.assert_not_called()
+
+    def test_valid_special_page_releases_original_request_once(self):
+        task, login = self._special_waiting()
+        with (
+            patch.object(recovery, "in_game_page", return_value=True),
+            patch.object(recovery, "recover_to_home", return_value=True),
+        ):
+            self.assertTrue(self._special_page(login))
+            self.assertTrue(login._finished)
+            self.assertIs(task._login_run, task._login_queued)
+            login.executor.enqueue_onetime_task.assert_called_once_with(task)
 
     def test_enqueue_failure_removes_resume_and_disables_task(self):
         for cls in (FishingTask, soul.SoulWagerTask, TalosTask, DailyBatchTask):

@@ -346,7 +346,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         self.assertEqual("快速切换按钮阈值", QUICK_PACK_TEMPLATE.threshold_key)
         self.assertTrue(QUICK_PACK_TEMPLATE.green_mask)
         self.assertEqual(
-            ((0.15, 0.85, 0.65, 1.0), (0.16, 0.08, 0.24, 0.19)),
+            ((0.15, 0.85, 0.65, 1.0), (0.16, 0.08, 0.24, 0.19), (0.03, 0.85, 0.15, 1.0)),
             QUICK_PACK_TEMPLATE.relative_rois,
         )
         self.assertIn(0.975, QUICK_PACK_TEMPLATE.scale_ratios)
@@ -2938,6 +2938,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         task.info_set = lambda *_args, **_kwargs: None
         task.log_info = lambda *_args, **_kwargs: None
         task.log_warning = lambda *_args, **_kwargs: None
+        task._away_from_stage = lambda: False
         task._click_template_until = lambda *_args, **_kwargs: True
         task._wait_for_ocr_patterns = lambda *_args, **_kwargs: (False, "2 0")
         task._walk_onto_stage = lambda: False
@@ -3002,6 +3003,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         task.info_set = lambda *_args, **_kwargs: None
         task.log_info = lambda *_args, **_kwargs: None
         task.log_warning = lambda *_args, **_kwargs: None
+        task._away_from_stage = lambda: False
         task._click_template_until = lambda *_args, **_kwargs: True
         menu_waits = []
 
@@ -3169,6 +3171,7 @@ class PVPTaskHelperTest(unittest.TestCase):
         task.info_set = lambda *_args, **_kwargs: None
         task.log_info = lambda *_args, **_kwargs: None
         task.log_warning = lambda *_args, **_kwargs: None
+        task._away_from_stage = lambda: False
         task._click_template_until = lambda *_args, **_kwargs: True
 
         def fake_wait_for_ocr_patterns(_patterns, timeout, name, **_kwargs):

@@ -20,6 +20,7 @@ and its notices.
 | ChildStream (clone-desktop viewer, adapted) | `tools/clone_desktop/` | MIT, see `tools/clone_desktop/LICENSE-childstream.txt` | https://github.com/mattxslv/childstream |
 | Lucian UX/UI Prompt #438 ("Loading to done button", ported to Qt) | `src/ui/shell/progress_button.py` | MIT License (c) 2026 Seokwoooo | https://lucianlabs.dev/uxui-prompt/#438 |
 | Fish recognition images | `assets/fishing/species/` | Game art hosted by BD2DB, see `assets/fishing/species/SOURCE.md` | https://browndust2-db.souseha.com/ |
+| Soul-Wager shop icons | `assets/ui/soul_shop/` | Brown Dust 2 game art, NEOWIZ. See `assets/ui/soul_shop/SOURCE.md` | https://github.com/nobell001/YES-BD2 |
 | Item icons | `assets/ui/items/` | Game art hosted by BD2DB; rights stay with the game's publisher, see `assets/ui/items/SOURCE.md` | https://browndust2-db.souseha.com/ |
 
 ## Data Sources
