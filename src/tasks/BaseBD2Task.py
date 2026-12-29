@@ -3595,13 +3595,14 @@ class BaseBD2Task(BaseTask):
         self._save_flow_diagnostic("cartridge_quick_switch_failed")
         return False
 
-    def _save_flow_diagnostic(self, name: str) -> None:
+    def _save_flow_diagnostic(self, name: str, frame=None) -> None:
         """Persist a failure frame; report bundles pick up *_failed/_error stems.
 
         The frame is also what the 问题摘要 shows if this run fails.
         """
         try:
-            frame = self.diagnostic_frame()
+            if frame is None:
+                frame = self.diagnostic_frame()
             problem_report.note_give_up(self, frame)
             self.save_frame(name, frame)
         except (TaskDisabledException, FinishedException):

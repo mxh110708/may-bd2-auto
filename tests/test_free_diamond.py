@@ -2,6 +2,9 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+import cv2
+import numpy as np
+
 from src.tasks.FreeDiamondTask import (
     BUTTON_BELOW_TITLE,
     GRID_ROI,
@@ -101,6 +104,24 @@ class CardTest(unittest.TestCase):
         rows = [row for row in GRID_CN if "免费" not in row[0]]
         self.assertIsNone(free_diamond_card(boxes(rows)))
 
+    def test_an_original_price_survives_roi_and_reference_scaling(self):
+        task = object.__new__(FreeDiamondTask)
+        task.config = {}
+        task.info_set = lambda *_: None
+        raw = boxes([("免费", 400, 315, 40, 20)])[0]
+        raw.game_raw = "免费 ￥120"
+        task.ocr = lambda **_kw: [raw]
+        for height in (1080, 1440, 2160):
+            with self.subTest(height=height):
+                frame = np.zeros((height, height * 16 // 9, 3), np.uint8)
+                (button,) = task._reference_boxes(frame, GRID_ROI, "礼包列表")
+                self.assertEqual(raw.game_raw, button.game_raw)
+                self.assertFalse(is_free_button(button))
+
+    def test_price_split_from_free_on_the_same_button_is_never_an_entry(self):
+        card = free_diamond_card(boxes([*GRID_CN, ("￥120", 887, 455, 60, 21)]))
+        self.assertFalse(card.claimable)
+
     def test_a_paid_packs_contents_line_is_not_the_card(self):
         # 4K clone 2026-12-21, 特别礼包 page: a JP¥990 pack's contents line.
         rows = [
@@ -193,7 +214,43 @@ class ManyCardsTest(unittest.TestCase):
         self.assertFalse(card.claimable)
 
 
+# 12 月 28 日回放的布局与日志中的点击坐标。正文和 OCR 框为模拟输入。
+PURCHASE = [
+    ("确定购买", 900, 372, 120, 32),
+    ("购买商品将发送至邮箱。", 850, 425, 220, 22),
+    ("是否购买？", 910, 457, 100, 22),
+    ("免费钻石礼包1", 890, 496, 140, 24),
+    ("10", 978, 610, 20, 18),
+    ("取消", 834, 694, 40, 20),
+    ("购买", 1045, 695, 40, 20),
+]
+
+
+def purchase_frame():
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    frame[320:760, 420:1500] = (50, 42, 37)
+    frame[500:518, 890:1030] = (75, 175, 210)
+    frame[565:596, 938:981] = (255, 211, 110)
+    frame[684:728, 756:952] = frame[684:728, 968:1164] = (210, 218, 222)
+    return frame
+
+
 class DialogTest(unittest.TestCase):
+    def test_unread_quantity_needs_the_verified_reward_layout_and_message(self):
+        rows = [item for item in PURCHASE if item[0] != "10"]
+        self.assertEqual("cancel", dialog_choice(boxes(rows), "免费钻石礼包1")[0])
+        for traditional in (False, True):
+            with self.subTest(traditional=traditional):
+                chars = str.maketrans("费钻礼购买确将发邮", "費鑽禮購買確將發郵")
+                actual = [(t.translate(chars) if traditional else t, *p) for t, *p in rows]
+                picked = dialog_choice(boxes(actual), "免费钻石礼包1", purchase_layout=True)
+                self.assertEqual("confirm", picked[0])
+        without_body = rows[:1] + rows[3:]
+        self.assertEqual(
+            "cancel",
+            dialog_choice(boxes(without_body), "免费钻石礼包1", purchase_layout=True)[0],
+        )
+
     def test_only_an_explicit_free_button_for_the_same_pack_is_pressed(self):
         for confirm in ("购买", "确认", "领取", "免费"):
             with self.subTest(confirm=confirm):
@@ -294,7 +351,7 @@ class FlowTest(unittest.TestCase):
         task._sleep_after_recognition = lambda: None
         task._frame_brightness = lambda _frame: 100.0
         task._page_title_text = lambda _frame, _name: "礼包"
-        task._save_flow_diagnostic = lambda name: task.calls.append(("diag", name))
+        task._save_flow_diagnostic = lambda name, frame=None: task.calls.append(("diag", name))
         state = {"pressed": False, "presses": 0, "dialog": dialog}
         task.state = state
         tab_rows = tabs or [("限时礼包", 239, 142, 90, 33), ("常规礼包", 244, 216, 84, 28)]
@@ -345,6 +402,108 @@ class FlowTest(unittest.TestCase):
         task._settle_after_claim = lambda *_a: task.calls.append(("settle",)) or True
         task.tap_escape = lambda **_kw: task.calls.append(("esc",)) or True
         return task
+
+    def test_numbered_free_pack_uses_purchase_only_on_its_own_panel(self):
+        for index, amount, height in ((1, "10", 1080), (2, "50", 1440), (3, "100", 2160)):
+            with self.subTest(index=index):
+                name = f"免费钻石礼包{index}"
+                grid = [(name if text == "免费钻礼包1" else text, *pos) for text, *pos in GRID_CN]
+                dialog = [
+                    ({"免费钻石礼包1": name, "10": amount}.get(text, text), *pos)
+                    for text, *pos in PURCHASE
+                ]
+                task = self.task(grid, after_rows=[], dialog=dialog)
+                frame = cv2.resize(purchase_frame(), (height * 16 // 9, height))
+                task.capture_frame = lambda: frame if task.state["dialog"] else None
+                self.assertTrue(task._claim_on_shop_page(), task.calls)
+                self.assertEqual(
+                    [("click", "免费"), ("click", "购买")],
+                    [call for call in task.calls if call[0] == "click"],
+                )
+
+    def test_rejects_wrong_pack_prices_and_unexplained_numbers_before_cancel(self):
+        frame = purchase_frame()
+        for dialog in (
+            PURCHASE + [("￥120", 880, 610, 78, 22)],
+            PURCHASE + [("购买 HK$75.90", 1010, 695, 100, 22)],
+            PURCHASE + [("10", 970, 645, 20, 18)],
+            PURCHASE + [("消耗钻石", 900, 436, 100, 22)],
+            PURCHASE + [("免费钻石礼包2", 940, 495, 150, 24)],
+            PURCHASE[:3] + [("免费钻石礼包2", 890, 496, 140, 24)] + PURCHASE[4:],
+            PURCHASE[:4] + [("50", 978, 610, 20, 18)] + PURCHASE[5:],
+            PURCHASE[1:],
+            PURCHASE[:-1] + [("确认", 1045, 695, 40, 20)],
+        ):
+            with self.subTest(dialog=dialog):
+                task = self.task(GRID_CN, dialog=dialog)
+                task.capture_frame = lambda: frame
+                self.assertIsNone(task._claim_on_shop_page())
+                self.assertNotIn(("click", "购买"), task.calls)
+                self.assertLess(
+                    task.calls.index(("diag", "free_diamond_dialog_cancelled")),
+                    task.calls.index(("click", "取消")),
+                )
+                self.assertTrue(task._no_redo_why)
+
+    def test_purchase_requires_reward_and_two_matching_frames(self):
+        for changed in ("missing", "price", "icon", "coin"):
+            with self.subTest(changed=changed):
+                task = self.task(GRID_CN, dialog=PURCHASE)
+                frame = purchase_frame()
+                task.capture_frame = lambda: frame
+                if changed == "missing":
+                    frame[550:630, 915:1005] = 0
+                elif changed == "icon":
+                    frame[690:715, 992:1016] = (255, 200, 85)
+                elif changed == "coin":
+                    frame[690:715, 992:1016] = (40, 185, 255)
+                else:
+
+                    def change_dialog(_seconds):
+                        task.state["dialog"] = PURCHASE + [("￥120", 900, 598, 60, 22)]
+
+                    task.sleep = change_dialog
+                self.assertIsNone(task._claim_on_shop_page())
+                self.assertNotIn(("click", "购买"), task.calls)
+
+    def test_diagnostic_keeps_the_rejected_frame_and_ocr_before_cancel(self):
+        from unittest.mock import patch
+
+        task = self.task(GRID_CN, dialog=PURCHASE + [("￥120", 930, 585, 64, 22)])
+        frames, info = [], {}
+        task.info_set = info.__setitem__
+        task.capture_frame = purchase_frame
+        task.diagnostic_frame = lambda: self.fail("应当使用费用判断时的原帧")
+        del task._save_flow_diagnostic
+
+        def save(name, frame):
+            self.assertTrue(task.state["dialog"])
+            self.assertIn("￥120", info["免费钻石确认 OCR"])
+            frames.append(frame)
+
+        task.save_frame = save
+        with patch("src.tasks.problem_report.note_give_up") as note:
+            self.assertIsNone(task._claim_on_shop_page())
+        self.assertEqual(1, len(frames))
+        self.assertIs(frames[0], note.call_args.args[1])
+        self.assertIn(("click", "取消"), task.calls)
+
+    def test_unconfirmed_purchase_is_not_repeated(self):
+        task = self.task(GRID_CN, dialog=PURCHASE)
+        frame = purchase_frame()
+        task.capture_frame = lambda: frame
+        # 模拟提交后弹窗仍存在，禁止补点或触发整项重试。
+        original = task._click_reference_box
+
+        def click(box, **kwargs):
+            original(box, **kwargs)
+            if box.name == "购买":
+                task.state["dialog"] = PURCHASE
+
+        task._click_reference_box = click
+        self.assertIsNone(task._claim_on_shop_page())
+        self.assertEqual(1, task.calls.count(("click", "购买")))
+        self.assertIn("未能确认弹窗", task._no_redo_why)
 
     def test_presses_free_once_and_nothing_else(self):
         claimed = [row if row[0] != "免费" else ("已购买",) + row[1:] for row in GRID_CN]
@@ -549,6 +708,33 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(1, notes[-1].count("1/1"), notes[-1])
         self.assertFalse([c for c in task.calls if c[0] == "click" and c[1] != "常规礼包"])
 
+    def test_opened_at_bottom_with_claimed_monthly_still_checks_daily_and_weekly(self):
+        # 12 月 28 日分身画面。日包、周包只有数量和免费按钮，月包有购买成功遮罩。
+        from unittest.mock import patch
+
+        bottom = [
+            ("每日可购买0／1次", 780, 166, 156, 20),
+            ("每周可购买0／1次", 1051, 166, 156, 20),
+            ("免费", 835, 202, 42, 20),
+            ("免费", 1108, 202, 42, 20),
+            ("购买成功", 1360, 868, 82, 20),
+            ("每月可购买11次", 1321, 914, 154, 20),
+            ("免费", 1379, 950, 42, 20),
+        ]
+        top = [row for row in GRID_ALT3 if row[1] < 1250]
+        after_daily = [row for row in top if row[1] < 700 or row[1] > 1000]
+        paid_only = [row for row in top if row[1] < 700]
+        task = self.task(
+            None,
+            stages=[(top, bottom), (after_daily, bottom), (paid_only, bottom[-3:])],
+        )
+        task.state["scrolled"] = True
+        with patch("src.tasks.run_report.add_current_note") as note:
+            self.assertTrue(task._claim_on_shop_page())
+        note.assert_not_called()
+        self.assertEqual(2, task.calls.count(("click", "免费")))
+        self.assertLess(task.calls.index(("scroll-up",)), task.calls.index(("click", "免费")))
+
     def test_left_scrolled_list_is_read_from_the_top_again(self):
         # After a claim at the end of the list, the next look goes back up.
         below_claimable = [
@@ -571,6 +757,79 @@ class FlowTest(unittest.TestCase):
         self.assertTrue(task._claim_on_shop_page())
         self.assertEqual(1, sum(1 for c in task.calls if c == ("click", "免费")))
         self.assertIn(("scroll-up",), task.calls)
+
+    def test_same_number_is_not_retried_after_an_ocr_gap_or_a_missing_character(self):
+        for gap in (False, True):
+            with self.subTest(gap=gap):
+                task = self.task(GRID_CN, after_rows=GRID_ALT, dialog=PURCHASE)
+                frame = purchase_frame()
+                task.capture_frame = lambda: frame if task.state["dialog"] else None
+                if gap:
+                    task._same_card_claimable = lambda _title: False
+                self.assertIsNone(task._claim_on_shop_page())
+                self.assertEqual(1, task.calls.count(("click", "免费")))
+                self.assertEqual(1, task.calls.count(("click", "购买")))
+                self.assertTrue(task._no_redo_why)
+
+    def test_unresponsive_free_button_never_restarts_the_purchase(self):
+        task = self.task(GRID_CN, after_rows=GRID_CN)
+        self.assertIsNone(task._claim_on_shop_page())
+        self.assertEqual(1, task.calls.count(("click", "免费")))
+        self.assertTrue(task._no_redo_why)
+        self.assertFalse(task.frozen_retry)
+
+    def test_unread_pack_with_remaining_count_is_not_hidden_by_a_claimed_pack(self):
+        top = [row for row in GRID_CN if row[0] != "免费"]
+        task = self.task(top, scrolled_rows=GRID_ALT3_CLAIMED[2::3])
+        self.assertIsNone(task._claim_on_shop_page())
+        self.assertIn(("diag", "free_diamond_button_unread"), task.calls)
+
+    def test_monthly_available_at_bottom_does_not_hide_the_two_top_packs(self):
+        daily_weekly = [row for row in GRID_ALT3 if row[1] < 1250]
+        weekly = [row for row in daily_weekly if row[1] > 1000]
+        monthly = [row for row in GRID_ALT3 if row[1] >= 1250]
+        task = self.task(
+            None,
+            stages=[
+                (daily_weekly, monthly),
+                (daily_weekly, []),
+                (weekly, []),
+                ([], []),
+            ],
+        )
+        task.state["scrolled"] = True
+        self.assertTrue(task._claim_on_shop_page())
+        self.assertEqual(3, task.calls.count(("click", "免费")))
+
+    def test_all_three_purchase_dialogs_in_one_run(self):
+        task = self.task(
+            None,
+            stages=[
+                ([row for row in GRID_ALT3 if row[1] >= left], []) for left in (0, 1000, 1250, 2000)
+            ],
+        )
+        click = task._click_reference_box
+        frame = purchase_frame()
+        task.capture_frame = lambda: frame if task.state["dialog"] else None
+
+        def show_dialog(box, **kwargs):
+            click(box, **kwargs)
+            if box.name == "免费":
+                index = task.state["presses"]
+                replacements = {
+                    "免费钻石礼包1": f"免费钻石礼包{index}",
+                    "10": ("10", "50", "100")[index - 1],
+                }
+                task.state["dialog"] = [
+                    (replacements.get(text, text), *pos) for text, *pos in PURCHASE
+                ]
+
+        task._click_reference_box = show_dialog
+        self.assertTrue(task._claim_on_shop_page())
+        self.assertEqual(
+            [("click", "免费"), ("click", "购买")] * 3,
+            [call for call in task.calls if call[0] == "click"],
+        )
 
     def test_still_free_after_the_press_fails(self):
         task = self.task(GRID_CN, after_rows=GRID_CN)

@@ -1322,6 +1322,7 @@ class Vision:
         for box in boxes:
             values = {
                 "name": getattr(box, "name", ""),
+                "game_raw": getattr(box, "game_raw", ""),
                 "confidence": getattr(box, "confidence", getattr(box, "score", None)),
                 "x": getattr(box, "x", None),
                 "y": getattr(box, "y", None),

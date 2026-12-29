@@ -256,6 +256,7 @@ class ClaimPageMixin(TaskVisionMixin):
         return [
             SimpleNamespace(
                 name=getattr(box, "name", ""),
+                game_raw=getattr(box, "game_raw", ""),
                 x=float(box.x) * sx,
                 y=float(box.y) * sy,
                 width=float(box.width) * sx,
