@@ -90,6 +90,18 @@ jobs:
             tests.test_weekly_ticks `
             tests.test_free_diamond.CardTest `
             tests.test_free_diamond.ManyCardsTest `
+            tests.test_free_diamond.SectionTest `
+            tests.test_free_diamond.EntryTest `
+            tests.test_fishing_day_turn_1230.LiveDayTest `
+            tests.test_fishing_sky_day_1230 `
+            tests.test_cooking_skill_not_on_bar_1229 `
+            tests.test_hunt_stage_locked_1230 `
+            tests.test_in_game_start_fast_1230 `
+            tests.test_main_story.WaitPressesNothingTest `
+            tests.test_affinity_talk_slow_open_1230 `
+            tests.test_event_same_name_1231 `
+            tests.test_vote_reward `
+            tests.test_square_goddess_task `
             tests.test_soul_wager_missions `
             tests.test_soul_wager_task.RunTest.test_an_untouched_manual_start_is_not_a_tutorial_resume `
             tests.test_gacha_new_page_1228 `
@@ -104,6 +116,13 @@ jobs:
             tests.test_free_diamond.FlowTest `
             tests.test_glu_talk.WordTest `
             tests.test_glu_talk.FlowTest `
+            tests.test_glu_talk_refill `
+            tests.test_powder_task `
+            tests.test_powder_page `
+            tests.test_gather_task `
+            tests.test_gather_page `
+            tests.test_daily_batch_task.DailyBatchTaskTest.test_slot_cannot_authorize_coins_or_loop_territory_runs `
+            tests.test_daily_batch_task.DailyBatchTaskTest.test_exiting_tool_is_recorded_as_stop_without_shutdown `
             tests.test_task_config_process `
             tests.test_login_resume_guard `
             tests.test_soul_wager_page `

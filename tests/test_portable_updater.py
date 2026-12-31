@@ -306,6 +306,8 @@ class UpdateCheckAndApplyTest(unittest.TestCase):
                 ],
                 text=True,
                 encoding="utf-8",
+                # Windows 环境模拟结束后，原生环境可能丢失值为空的 Git 配置项。
+                env=os.environ.copy(),
             )
             attrs = {}
             for line in out.splitlines():
