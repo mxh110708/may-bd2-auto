@@ -6033,8 +6033,8 @@ msgstr "Glupy Diner"
 msgid "常客笔记"
 msgstr "Regular Note"
 
-msgid "自动回复消息、领取礼物并跳过已触发的剧情。优先处理未读对话，再到格鲁菲餐厅结识角色、领取常客笔记奖励。会使用免费次数和已补充的相遇次数，不会购买次数。"
-msgstr "Reply to unread messages, claim gifts and skip stories. Visit Glupy Diner to meet characters and collect Regular Note rewards. Uses free and previously added encounters. Never buys more."
+msgid "自动回复消息、领取礼物并跳过已触发的剧情。优先处理未读对话，再到格鲁菲餐厅结识角色、领取常客笔记奖励。默认只使用已有的相遇次数，可另行开启装饰币补充。"
+msgstr "Reply to unread messages, claim gifts and skip stories. Visit Glupy Diner to meet characters and collect Regular Note rewards. Use available encounters first. Refilling with Decoration Coins requires a separate opt-in."
 
 msgid "格鲁Talk：处理第 {n} 段对话"
 msgstr "GluTalk — conversation {n}"
@@ -6458,3 +6458,312 @@ msgstr "Waiting for the Soul-Wager battle to end"
 
 msgid "上次执行成功，尚未到下次执行时间"
 msgstr "Last run succeeded. Next run is not due yet."
+
+msgid "用装饰币补充次数"
+msgstr "Refill with Decoration Coins"
+
+msgid "每日补充上限"
+msgstr "Daily refill limit"
+
+msgid "已有相遇次数用完且仍有可相遇的角色时，每次消耗 50 装饰币补充 1 次，不使用钻石。"
+msgstr "When encounters run out and an eligible character is available, spend 50 Decoration Coins for one encounter. Never spend diamonds."
+
+msgid "每天最多补充 3 次，手动补充的次数也计入上限。"
+msgstr "Up to 3 refills per day, including manual refills."
+
+msgid "格鲁Talk：核对装饰币补充条件"
+msgstr "GluTalk — Check refill eligibility"
+
+msgid "装饰币补充次数"
+msgstr "Decoration Coin refills"
+
+msgid "自动搓粉"
+msgstr "Auto Powder"
+
+msgid "开始搓粉"
+msgstr "Start crafting"
+
+msgid "停止搓粉"
+msgstr "Stop crafting"
+
+msgid "搓粉清单"
+msgstr "Crafting list"
+
+msgid "N 级装备"
+msgstr "N-grade gear"
+
+msgid "强化等级"
+msgstr "Enhancement"
+
+msgid "制作进度"
+msgstr "Crafting progress"
+
+msgid "装备"
+msgstr "Gear"
+
+msgid "已选 {n} 种"
+msgstr "{n} selected"
+
+msgid "本轮进度"
+msgstr "Current run"
+
+msgid "资源预估"
+msgstr "Estimated totals"
+
+msgid "天赋特效药"
+msgstr "Talent Pills"
+
+msgid "佣兵剑"
+msgstr "Mercenary Sword"
+
+msgid "佣兵手杖"
+msgstr "Mercenary Staff"
+
+msgid "佣兵盔甲"
+msgstr "Mercenary Armor"
+
+msgid "佣兵长袍"
+msgstr "Mercenary Robe"
+
+msgid "佣兵帽"
+msgstr "Mercenary Hat"
+
+msgid "佣兵环饰"
+msgstr "Mercenary Circlet"
+
+msgid "佣兵戒指"
+msgstr "Mercenary Ring"
+
+msgid "佣兵项链"
+msgstr "Mercenary Necklace"
+
+msgid "佣兵手套"
+msgstr "Mercenary Gloves"
+
+msgid "佣兵手环"
+msgstr "Mercenary Bracelet"
+
+msgid "可多选装备，分别设置强化等级和制作数量。每次启动都按完整清单重新制作。"
+msgstr "Select gear and set a level and quantity for each item. Every start runs the entire list again."
+
+msgid "只分解本轮制作且达到目标等级的装备。材料不足时按库存制作，跳过缺少的件数，不会自动购买。"
+msgstr "Only dismantle new gear that reaches the target level. Craft as many as materials allow and skip the rest. No automatic purchases."
+
+msgid "金币按平均强化费用估算，实际消耗可能不同。"
+msgstr "Gold is estimated from average enhancement costs. Actual spending may vary."
+
+msgid "请输入 1 到 99,999 之间的整数。"
+msgstr "Enter a whole number between 1 and 99,999."
+
+msgid "无法读取当前账号的搓粉清单，请检查配置文件。"
+msgstr "Cannot load the crafting list for this account. Check the settings file."
+
+msgid "无法读写搓粉进度，请检查文件和目录权限。"
+msgstr "Cannot read or save crafting progress. Check file and folder permissions."
+
+msgid "上一批结果尚未确认，请先核对背包。重新开始可能重复消耗材料和金币。"
+msgstr "The last batch was not confirmed. Check your bag before restarting. Repeating it may use more materials and gold."
+
+msgid "重新开始搓粉"
+msgstr "Restart crafting"
+
+msgid "确认重新开始"
+msgstr "Restart"
+
+msgid "搓粉清单或账号已变更，请核对后重新开始。"
+msgstr "The crafting list or account changed. Review the list before restarting."
+
+msgid "按清单制作 N 级装备并强化，达到目标等级后由游戏自动分解。仅处理本轮新制作的装备。"
+msgstr "Craft and enhance the listed N-grade gear. The game automatically dismantles new items at the target level. Existing gear is excluded."
+
+msgid "在自动搓粉页选择装备，分别设置目标强化等级和制作数量。"
+msgstr "Select gear, a target level and a quantity for each item on the Auto Powder page."
+
+msgid "搓粉中"
+msgstr "Crafting gear"
+
+msgid "搓粉进度"
+msgstr "Crafting progress"
+
+msgid "按清单制作、强化并分解本轮新制的 N 级装备"
+msgstr "Craft, enhance and dismantle new N-grade gear from your list"
+
+msgid "自动采集"
+msgstr "Auto Gather"
+
+msgid "领地采集"
+msgstr "Territory gathering"
+
+msgid "采集地点"
+msgstr "Sites"
+
+msgid "采石场"
+msgstr "Quarry"
+
+msgid "伐木场"
+msgstr "Logging site"
+
+msgid "采矿"
+msgstr "Mine ore"
+
+msgid "砍树"
+msgstr "Chop trees"
+
+msgid "停止方式"
+msgstr "Stop condition"
+
+msgid "只采一轮"
+msgstr "One round"
+
+msgid "按时长采集"
+msgstr "By time"
+
+msgid "持续采集"
+msgstr "Continuously"
+
+msgid "采集时长"
+msgstr "Duration"
+
+msgid "等待小树长大"
+msgstr "Wait for trees to mature"
+
+msgid "采集结束后返回主页"
+msgstr "Return home after gathering"
+
+msgid "采集结束时通知"
+msgstr "Notify when gathering ends"
+
+msgid "一键日常采集一轮"
+msgstr "Gather once in Daily Run"
+
+msgid "本次收获"
+msgstr "Yield this run"
+
+msgid "开始采集"
+msgstr "Start gathering"
+
+msgid "停止采集"
+msgstr "Stop gathering"
+
+msgid "第 {n} 轮"
+msgstr "Round {n}"
+
+msgid "下一轮 {time}"
+msgstr "Next round {time}"
+
+msgid "预计结束 {time}"
+msgstr "Ends around {time}"
+
+msgid "石头"
+msgstr "Stone"
+
+msgid "铁矿石"
+msgstr "Iron Ore"
+
+msgid "银矿石"
+msgstr "Silver Ore"
+
+msgid "金矿石"
+msgstr "Gold Ore"
+
+msgid "树枝"
+msgstr "Branch"
+
+msgid "普通木材"
+msgstr "Lumber"
+
+msgid "坚硬木材"
+msgstr "Hardwood"
+
+msgid "前往领地采矿或砍树。仅采集已有资源，不建造、不出售、不升级建筑。"
+msgstr "Gather ore or wood in your territory. No construction, sales or building upgrades."
+
+msgid "单独启动时按所选方式停止。一键日常只采一轮，结束后返回主页。"
+msgstr "The selected stop condition applies to standalone runs. Daily Run gathers one round, then returns home."
+
+msgid "每轮间隔约 10 分钟，等待资源刷新。"
+msgstr "Wait about 10 minutes between rounds for resources to respawn."
+
+msgid "小树只产出树枝。启用后会跳过尚未长成的树。"
+msgstr "Saplings give only branches. Enable this option to skip them."
+
+msgid "请至少选择一个采集地点。"
+msgstr "Select at least one gathering site."
+
+msgid "无法读取当前账号的采集设置，请检查配置文件。"
+msgstr "Cannot load gathering settings for this account. Check the settings file."
+
+msgid "请先在领地建好采石场或伐木场。"
+msgstr "Build a quarry or a logging site in your territory first."
+
+msgid "仅采集采石场的矿石。"
+msgstr "Mine ore at the quarry."
+
+msgid "仅采集伐木场的木材。"
+msgstr "Chop trees at the logging site."
+
+msgid "采集一轮后停止，也可按时长或持续采集。"
+msgstr "Stop after one round, gather for a set time or run continuously."
+
+msgid "按时长采集时生效，可设置 1 到 24 小时。"
+msgstr "For timed runs, choose 1 to 24 hours."
+
+msgid "采集结束后从领地返回主页。"
+msgstr "Return home from your territory after gathering."
+
+msgid "任务结束或遇到异常时发送通知。"
+msgstr "Notify when the task ends or encounters a problem."
+
+msgid "在领地采矿或砍树，可加入一键日常采集一轮"
+msgstr "Mine ore or chop trees in your territory, with one optional round in Daily Run"
+
+msgid "人气投票活动已结束，无需领取"
+msgstr "Voting has ended. No rewards to claim."
+
+msgid "材料不足"
+msgstr "Insufficient materials"
+
+msgid "等待游戏窗口恢复超时，未启动任务。"
+msgstr "Timed out waiting for the game window. Task not started."
+
+msgid "付费页面，已跳过"
+msgstr "Skipped paid event"
+
+msgid "未识别到可领取的按钮"
+msgstr "No claim button recognized"
+
+msgid "格鲁Talk：账号已切换或无法读取，已停止任务。"
+msgstr "GluTalk stopped because the account changed or could not be read."
+
+msgid "格鲁Talk：本次任务已停止或已被替换，已取消补充。"
+msgstr "GluTalk canceled the refill because the task stopped or was replaced."
+
+msgid "等待输入时间过长，请核对强化设置和背包"
+msgstr "Input timed out. Check your enhancement settings and bag."
+
+msgid "配方、强化设置、金币或按钮位置已变化，已停止制作"
+msgstr "Crafting stopped because the recipe, settings, gold cost or button position changed."
+
+msgid "结果窗口出现额外付费提示，请手动核对背包"
+msgstr "An unexpected payment prompt appeared on the results screen. Check your bag."
+
+msgid "未能核实本批制作结果，请检查背包，工具不会重复提交"
+msgstr "Could not verify the batch result. Check your bag. This batch will not be submitted again."
+
+msgid "请核对剩余数量后调整清单，再次开始将从零计数"
+msgstr "Check the remaining quantity and adjust the list. A new run starts from zero."
+
+msgid "无法核实制作数量、强化等级、金币或自动分解设置，已停止制作"
+msgstr "Crafting stopped because the quantity, level, gold cost or auto-dismantle option could not be verified."
+
+msgid "搓粉设置已变化或无法读取，已停止制作"
+msgstr "Crafting stopped because the settings changed or could not be read."
+
+msgid "付费商店分区位置"
+msgstr "Shop tab positions"
+
+msgid "复查已知位置"
+msgstr "Checking known positions"
+
+msgid "无法读写当前账号的装饰币设置，原授权可能仍然有效。请停止本机和分身任务，检查配置后重新加载。"
+msgstr "Cannot read or save the coin settings. The previous permission may still apply. Stop tasks on both desktops, check the settings and reload."

@@ -18,3 +18,7 @@ the press (300 diamonds).
 `chat_gift_free0_bought3_cn` (2026-12-25) is a player's 简中 client: a gift
 with 「领取礼物」 waiting in the chat of a MAX character, 「0 +3」 beside the
 count (0 free, 3 bought), three unread rows.  Only the window is kept.
+
+`refill_used0_cn` 和 `refill_choose1_cn` 为 2026-12-28 上游简体补充弹窗，
+每日已补充 0/3 次，分别选择 3 次和 1 次。请核对钻石、装饰币的图案与两个余额。
+`refill_choose1_tw` 为同版式的繁体样本，`contacts_all_max_cn` 的联系人均已满级。

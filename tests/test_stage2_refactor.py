@@ -90,7 +90,10 @@ class Stage2RefactorTest(unittest.TestCase):
         self.assertFalse(hasattr(page, "engine_switch"))
         self.assertTrue(page.vision_panel.isVisibleTo(page))
         self.assertEqual(
-            {"story", "talos", "gacha", "fishing", "soul_wager", "skill_practice"},
+            {
+                "story", "talos", "gacha", "fishing", "gather", "soul_wager", "powder",
+                "skill_practice",
+            },
             {tool.key for tool in tool_catalog.VISION_TOOLS},
         )
         self.assertTrue(all(tool.source == "vision" for tool in tool_catalog.VISION_TOOLS))

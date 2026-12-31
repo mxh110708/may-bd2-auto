@@ -21,6 +21,8 @@ and its notices.
 | Lucian UX/UI Prompt #438 ("Loading to done button", ported to Qt) | `src/ui/shell/progress_button.py` | MIT License (c) 2026 Seokwoooo | https://lucianlabs.dev/uxui-prompt/#438 |
 | Fish recognition images | `assets/fishing/species/` | Game art hosted by BD2DB, see `assets/fishing/species/SOURCE.md` | https://browndust2-db.souseha.com/ |
 | Soul-Wager shop icons | `assets/ui/soul_shop/` | Brown Dust 2 game art, NEOWIZ. See `assets/ui/soul_shop/SOURCE.md` | https://github.com/nobell001/YES-BD2 |
+| N-grade recipes and materials | `assets/ui/n_gear/` | Brown Dust 2 game art, NEOWIZ. See `assets/ui/n_gear/SOURCE.md` | https://github.com/nobell001/YES-BD2 |
+| Territory gathering images and icons | `assets/gather/`, `assets/ui/gather/` | Brown Dust 2 game art, NEOWIZ | https://github.com/nobell001/YES-BD2 |
 | Item icons | `assets/ui/items/` | Game art hosted by BD2DB; rights stay with the game's publisher, see `assets/ui/items/SOURCE.md` | https://browndust2-db.souseha.com/ |
 
 ## Data Sources

@@ -13,7 +13,9 @@ _SPECIAL = {
     "talos": ("塔洛斯教材", "TalosTask"),
     "gacha": ("无限抽抽乐", "InfiniteGachaTask"),
     "fishing": ("自动钓鱼", "FishingTask"),
+    "gather": ("自动采集", "GatherTask"),
     "soul_wager": ("魂之盘", "SoulWagerTask"),
+    "powder": ("自动搓粉", "PowderTask"),
     "skill_practice": ("天赋技能练习", "SkillPracticeTask"),
 }
 

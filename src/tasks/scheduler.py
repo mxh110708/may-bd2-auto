@@ -101,6 +101,7 @@ TASK_POLICIES: dict[str, SchedulePolicy] = {
     "救赎之塔": SchedulePolicy("daily"),
     "亲密度谈心": SchedulePolicy("daily"),
     "格鲁Talk": SchedulePolicy("daily"),
+    "自动采集": SchedulePolicy("daily"),
     "每日精炼一次": SchedulePolicy("daily"),
     "低星装备强化分解": SchedulePolicy("daily"),
     "领取任务奖励": SchedulePolicy("daily"),

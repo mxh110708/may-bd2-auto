@@ -37,14 +37,27 @@ class TranslationCatalogTests(unittest.TestCase):
 
         from src.tasks.FishingTask import STOP_CHOICES, FishingTask
         from src.tasks.FreeDiamondTask import FreeDiamondTask
+        from src.tasks.GatherTask import STOP_CHOICES as GATHER_STOP_CHOICES
+        from src.tasks.GatherTask import GatherTask
+        from src.tasks.glu_talk.refill import REFILL_DEFAULTS
         from src.tasks.GluTalkTask import GluTalkTask
+        from src.tasks.powder_plan import GEARS
+        from src.tasks.PowderTask import PowderTask
         from src.tasks.soul_wager import token_shop
         from src.tasks.soul_wager.teams import season
         from src.tasks.SoulWagerTask import BOARD_CHOICES, SoulWagerTask
 
         tr = gettext.translation("ok", CATALOG_ROOT, languages=["en_US"]).gettext
         words = [*STOP_CHOICES, *BOARD_CHOICES, *token_shop.names(), *season()["boards"]]
-        for task_class in (FishingTask, FreeDiamondTask, GluTalkTask, SoulWagerTask):
+        words.extend([*GATHER_STOP_CHOICES, *REFILL_DEFAULTS, *(gear.name for gear in GEARS)])
+        for task_class in (
+            FishingTask,
+            FreeDiamondTask,
+            GluTalkTask,
+            SoulWagerTask,
+            GatherTask,
+            PowderTask,
+        ):
             task = task_class(SimpleNamespace(scene=None), SimpleNamespace())
             words.extend([task.name, task.description, *task.config_description.values()])
         for word in words:

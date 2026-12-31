@@ -585,6 +585,9 @@ class TaskPage(Page):
         self.refresh()
 
     def _refresh_detail(self, item: _Item) -> None:
+        if getattr(item.task, "account_only_keys", ()) and self.form is not None:
+            # 详情页会复用。切换工具账号后不沿用上个账号的消费开关。
+            self.form.sync()
         name = item.name
         record = self._record(item)
         if self._done(item):

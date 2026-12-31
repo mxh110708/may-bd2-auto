@@ -41,12 +41,28 @@ VISION_TOOLS: tuple[ToolEntry, ...] = (
         "grow",
     ),
     ToolEntry(
+        "gather",
+        "自动采集",
+        "pickaxe",
+        "在领地采矿或砍树，可加入一键日常采集一轮",
+        "vision",
+        "grow",
+    ),
+    ToolEntry(
         "soul_wager",
         "魂之盘",
         "skull",
         "自动布阵、升级并挑战棋盘，可选用筹码兑换道具",
         "vision",
         "fight",
+    ),
+    ToolEntry(
+        "powder",
+        "自动搓粉",
+        "hammer",
+        "按清单制作、强化并分解本轮新制的 N 级装备",
+        "vision",
+        "grow",
     ),
     ToolEntry(
         "skill_practice",
@@ -66,7 +82,9 @@ def tool_live_state(entry: ToolEntry) -> tuple[str, str]:
         "talos": ("", "TalosTask"),
         "gacha": ("", "InfiniteGachaTask"),
         "fishing": ("自动钓鱼", "FishingTask"),
+        "gather": ("自动采集", "GatherTask"),
         "soul_wager": ("魂之盘", "SoulWagerTask"),
+        "powder": ("自动搓粉", "PowderTask"),
         "skill_practice": ("天赋技能练习", "SkillPracticeTask"),
     }
     name, cls_name = task_map.get(entry.key, ("", ""))

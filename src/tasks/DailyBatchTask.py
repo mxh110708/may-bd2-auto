@@ -13,6 +13,7 @@ from ok import BaseTask
 from ok.task.exceptions import FinishedException, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
+from src.tasks import GatherTask as gather
 from src.tasks import (
     failure_reason,
     login_resume,
@@ -224,6 +225,7 @@ QUICK_HUNT_KEY = "快速狩猎"
 
 # 偷窃 rides right behind 每周跑图 (ordered_children).
 STEAL_CHILD_KEY = "偷窃"
+GATHER_CHILD_KEY = gather.LABEL
 
 DAILY_BATCH_CHILDREN = (
     # 先做每日结算，后续分解可处理免费抽取和战斗获得的新装备。
@@ -268,6 +270,7 @@ DAILY_BATCH_CHILDREN = (
     # the daily items; before the long map run, which it does not need.  It
     # ends at once when the home screen has no 人气投票 icon any more.
     DailyBatchChild("领取人气投票", VoteRewardTask),
+    DailyBatchChild(GATHER_CHILD_KEY, gather.GatherTask),
     DailyBatchChild("每周跑图", MapCollectionTask),
     DailyBatchChild(STEAL_CHILD_KEY, StealTask, weekly=True),
 )
@@ -607,7 +610,7 @@ class ChildBatchTask(BaseTask):
                 self._why = str(exc)
                 self.info_set("状态", self._why)
                 return False
-            except (TaskDisabledException, FinishedException):
+            except (TaskDisabledException, FinishedException, SystemExit):
                 self._report_ended = run_report.ENDED_STOPPED
                 self._record_stopped_progress()
                 raise
@@ -878,6 +881,15 @@ class ChildBatchTask(BaseTask):
                 # the item's saved settings are never written.
                 own = (getattr(self, "_slot_settings", None) or {}).get(child.config_key) or {}
                 overlay = {**own, ONLY_INCOMPLETE_KEY: only_incomplete}
+                for protected in getattr(task, "account_only_keys", ()):
+                    overlay.pop(protected, None)
+                if child.config_key == GATHER_CHILD_KEY:
+                    # 独立页的持续和计时模式不能延长日常，时段覆盖也不能改变这三项。
+                    overlay.update({
+                        gather.STOP_KEY: gather.STOP_ONCE,
+                        gather.HOME_KEY: True,
+                        gather.NOTIFY_KEY: False,
+                    })
                 if child.task_class is JunkGearTask:
                     overlay[AFTER_SETTLE_KEY] = quick_hunt_finished
                 if child.task_class is MapCollectionTask:

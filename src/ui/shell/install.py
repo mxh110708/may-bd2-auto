@@ -86,9 +86,11 @@ class Shell(QObject):
         super().__init__(window)
         from src.ui.shell.fishing_page import FishingPage
         from src.ui.shell.gacha_page import GachaPage
+        from src.ui.shell.gather_page import GatherPage
         from src.ui.shell.home import HomePage
         from src.ui.shell.map_page import MapPage
         from src.ui.shell.overview_page import OverviewPage
+        from src.ui.shell.powder_page import PowderPage
         from src.ui.shell.settings import SettingsPage
         from src.ui.shell.sidebar import Sidebar
         from src.ui.shell.skill_practice_page import SkillPracticePage
@@ -115,7 +117,9 @@ class Shell(QObject):
         self.pages.later("talos", TalosPage)
         self.pages.later("gacha", GachaPage)
         self.pages.later("fishing", FishingPage)
+        self.pages.later("gather", GatherPage)
         self.pages.later("soul_wager", SoulWagerPage)
+        self.pages.later("powder", PowderPage)
         self.pages.later("skill_practice", lambda: SkillPracticePage(navigate=self.navigate))
         self.pages.later("settings", lambda: SettingsPage(window))
         self.sidebar = Sidebar(window)
@@ -266,6 +270,9 @@ class Shell(QObject):
     def navigate(self, key: str) -> None:
         if key in ("task:跑商", "task:每日跑商", "task:循环砍价"):
             self.navigate("trade")
+            return
+        if key == "task:自动采集":
+            self.navigate("gather")
             return
         if key == "task:每周跑图":
             self.navigate("map")

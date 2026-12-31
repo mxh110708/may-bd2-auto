@@ -53,6 +53,7 @@ from src.utils import accounts, scheduled_start
 from src.utils.scheduled_start import KIND_TIME, MAX_SLOTS, Slot
 
 logger = Logger.get_logger(__name__)
+REVIEW_ITEMS = OPT_IN_DAILIES - {"自动采集"}
 
 # Leo 2026-10-29 「周一到周日用英文」: in every language.
 DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -781,7 +782,7 @@ class SlotEditor(Floating):
         self._show_tasks()
 
     def _show_tasks(self) -> None:
-        self.review.setVisible(bool(OPT_IN_DAILIES.intersection(self.slot.tasks or ())))
+        self.review.setVisible(bool(REVIEW_ITEMS.intersection(self.slot.tasks or ())))
         if self.slot.tasks is None:  # not picked yet: that 帐号's ticks
             n = _count_cards(account_ticks(self.slot.account))
         else:
@@ -973,7 +974,7 @@ class ScheduleDialog(Floating):
 
     def _fill(self) -> None:
         self.review.setVisible(
-            any(OPT_IN_DAILIES.intersection(slot.tasks or ()) for slot in self.working.slots)
+            any(REVIEW_ITEMS.intersection(slot.tasks or ()) for slot in self.working.slots)
         )
         room = self._room(self._new_account())
         self.week.show_slots(self.working.slots, self.known, self.working.paused, room)

@@ -1,4 +1,4 @@
-"""使用已有的相遇次数，与角色对话、领取礼物并检查常客笔记。"""
+"""与角色对话、领取礼物并检查常客笔记。按账号选择是否用装饰币补充次数。"""
 
 from __future__ import annotations
 
@@ -8,6 +8,15 @@ from src.tasks import run_report
 from src.tasks.BaseBD2Task import KEY_TAP_SECONDS
 from src.tasks.claim_page import CLAIM_GREY, CLAIM_NO_BUTTON, ClaimButton
 from src.tasks.glu_talk import screen
+from src.tasks.glu_talk.refill import (
+    REFILL_COUNT_KEY,
+    REFILL_DEFAULTS,
+    REFILL_ON_KEY,
+    REFILL_OPTIONS,
+    GluTalkConfig,
+    RefillMixin,
+    RefillStopped,
+)
 from src.tasks.RewardClaimTasks import _ClaimTaskBase
 from src.utils import cartridge_collection as collection
 from src.utils import game_day_login
@@ -55,7 +64,11 @@ BOOK_SECONDS = 5.0
 ENDED, NO_TIMES, STUCK = "ended", "no_times", "stuck"
 
 
-class GluTalkTask(_ClaimTaskBase):
+class GluTalkTask(RefillMixin, _ClaimTaskBase):
+    config_class = GluTalkConfig
+    account_only_keys = frozenset((REFILL_ON_KEY, REFILL_COUNT_KEY))
+    frozen_retry = False
+    failure_retry = False
     claim_log_name = "glu_talk"
 
     def __init__(self, *args, **kwargs):
@@ -63,8 +76,18 @@ class GluTalkTask(_ClaimTaskBase):
         self.name = "格鲁Talk"
         self.description = (
             "自动回复消息、领取礼物并跳过已触发的剧情。优先处理未读对话，再到格鲁菲餐厅结识角色、领取常客笔记奖励。"
-            "会使用免费次数和已补充的相遇次数，不会购买次数。"
+            "默认只使用已有的相遇次数，可另行开启装饰币补充。"
         )
+        self.default_config.update(REFILL_DEFAULTS)
+        self.config_type[REFILL_ON_KEY] = {
+            "hidden": False,
+            "sub_configs": {True: [REFILL_COUNT_KEY]},
+        }
+        self.config_type[REFILL_COUNT_KEY] = {"type": "drop_down", "options": list(REFILL_OPTIONS)}
+        self.config_description[REFILL_ON_KEY] = (
+            "已有相遇次数用完且仍有可相遇的角色时，每次消耗 50 装饰币补充 1 次，不使用钻石。"
+        )
+        self.config_description[REFILL_COUNT_KEY] = "每天最多补充 3 次，手动补充的次数也计入上限。"
         self.icon = FluentIcon.CHAT
 
     # -- flow -----------------------------------------------------------------------
@@ -76,12 +99,24 @@ class GluTalkTask(_ClaimTaskBase):
         self._free = None  # today's free 相遇 left, None: not read
         self._gifts = 0
         self._left_out: list[str] = []
-        if not self._open_window():
-            return self._claim_fail(f"打开{LABEL}")
-        done = self._talk_all()
+        self._start_refills()
+        try:
+            if not self._open_window():
+                return self._claim_fail(f"打开{LABEL}")
+            done = self._talk_all()
+        except RefillStopped as exc:
+            self.no_redo(str(exc))
+            self._save_flow_diagnostic("glu_talk_refill_failed")
+            self._close_refill()
+            self._go_home()
+            return self._claim_fail("补充相遇次数")
+        finally:
+            self._refill_limit = 0  # 账号可能在下一轮开始前已切换。
+        bought = f"，用装饰币补充 {self._refilled} 次" if self._refilled else ""
         gifts = f"，领取 {self._gifts} 份礼物" if self._gifts else ""
         self.info_set(
-            f"{LABEL}结果", f"完成 {self._events} 次相遇事件，新认识 {self._met} 个角色{gifts}"
+            f"{LABEL}结果",
+            f"完成 {self._events} 次相遇事件，新认识 {self._met} 个角色{bought}{gifts}",
         )
         self._claim_regulars()
         if not self._go_home():
@@ -102,7 +137,15 @@ class GluTalkTask(_ClaimTaskBase):
             left = self._meetings_left()
             row = self._unread_row(wait=fresh and left != 0)
             if row is None and left == 0:
-                return self._used_up() and not stuck
+                if stuck or not self._refill():
+                    return self._used_up() and not stuck
+                self._left_out = [name for name in self._left_out if name not in self._no_times]
+                self._no_times.clear()
+                reopened = 0
+                if not self._reopen():
+                    return False
+                fresh = True
+                continue
             if row is None and reopened < REOPEN_LOOKS:
                 reopened += 1
                 if not self._reopen():
@@ -126,6 +169,7 @@ class GluTalkTask(_ClaimTaskBase):
                 # Others may still have a gift or a chat that needs no 相遇.
                 self.log_info(f"{LABEL}：「{name}」暂无可用相遇次数，检查下一位角色。")
                 self._left_out.append(name)
+                self._no_times.append(name)
             elif outcome == STUCK and stuck_name != name:
                 stuck_name = name
                 self.log_info(f"{LABEL}：对话未响应，重新打开后再试一次。")
@@ -624,9 +668,7 @@ class GluTalkTask(_ClaimTaskBase):
         return ENDED
 
     def _cancel_dialog(self, point: tuple[int, int]) -> None:
-        self._click_reference(
-            *point, after_sleep=0.8
-        )  # 不用确认：下面没关掉再按 Esc
+        self._click_reference(*point, after_sleep=0.8)  # 不用确认：下面没关掉再按 Esc
         if not self._window_open():
             self.tap_escape(after_sleep=0.8)
 

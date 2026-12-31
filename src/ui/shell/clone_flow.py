@@ -1221,6 +1221,18 @@ def _hook_notices() -> None:
         logger.warning(f"clone: notices not hooked ({exc})")
 
 
+GATHER_FIELDS = ("采集收获", "采集轮次", "下一轮", "预计结束", "采集账号")
+
+
+def _gather_info(name, info) -> dict:
+    if name != "自动采集" or not isinstance(info, dict):
+        return {}
+    return {
+        key: info[key] for key in GATHER_FIELDS
+        if isinstance(info.get(key), (str, int, float))
+    }
+
+
 def run_status() -> dict:
     from src.tasks import problem_report, run_report
     from src.tasks.BaseBD2Task import task_info_snapshot
@@ -1291,6 +1303,7 @@ def run_status() -> dict:
         "running": current is not None or report is not None,
         "report": report,
         "log_run_id": problem_report.active_log_id(),
+        "gather": _gather_info(getattr(shown, "name", ""), info),
         "task": str(getattr(current, "name", "") or ""),
         "paused": bool(getattr(current, "paused", False)) or pending_pause,
         # 推剧情 waits for the player without a pause (their step, a lost
@@ -1386,6 +1399,9 @@ class RemoteTask:
         self.paused = bool(status.get("paused"))
         self.start_time = status.get("started") or 0
         self.info = {"状态": status.get("stage") or "", "Log": status.get("log") or ""}
+        report = status.get("report")
+        shown = report.get("current") if isinstance(report, dict) else self.name
+        self.info.update(_gather_info(shown or self.name, status.get("gather")))
         self.remote_logs = list(clone_logs.raw_rows(status))
         self.remote = True
 

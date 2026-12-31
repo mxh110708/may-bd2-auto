@@ -72,7 +72,7 @@ class AccountsTest(_InFolder):
         self.assertEqual(config, {"a": False, "b": True})
 
     def test_old_account_does_not_inherit_free_diamond_opt_in(self):
-        keys = ("领取免费钻石", "格鲁Talk")
+        keys = ("领取免费钻石", "格鲁Talk", "自动采集")
         config = dict.fromkeys(keys, True)
         old = accounts.add("", {"领取邮件": True})
         accounts.switch(old.id, config, keys)
@@ -81,10 +81,10 @@ class AccountsTest(_InFolder):
         self.assertEqual(config, dict.fromkeys(keys, True))
 
     def test_broken_opt_in_ticks_are_not_authorization(self):
-        keys = ("领取免费钻石", "格鲁Talk")
+        keys = ("领取免费钻石", "格鲁Talk", "自动采集")
         second = accounts.add()
         state = accounts._read().copy()
-        state["ticks"][second.id] = dict(zip(keys, ["false", 1]))
+        state["ticks"][second.id] = dict(zip(keys, ["false", 1, "true"]))
         accounts._write(state)
         config = dict.fromkeys(keys, True)
         self.assertEqual(dict.fromkeys(keys, False), accounts.saved_ticks(second.id))

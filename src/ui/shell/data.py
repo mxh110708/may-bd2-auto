@@ -44,6 +44,7 @@ CHILD_META = {
     "救赎之塔": ("救赎之塔", "castle", "fight"),
     "亲密度谈心": ("亲密度谈心", "message-circle-heart", "grow"),
     "格鲁Talk": ("格鲁Talk", "message-circle-heart", "grow"),
+    "自动采集": ("领地采集", "pickaxe", "map"),
     "领取任务奖励": ("任务奖励", "list-checks", "claim"),
     "领取通行证": ("通行证", "ticket", "claim"),
     "领取免费钻石": ("免费钻石", "gem", "claim"),

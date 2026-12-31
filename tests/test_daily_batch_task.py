@@ -128,6 +128,7 @@ class DailyBatchTaskTest(unittest.TestCase):
             # Leo 2026-12-03: the 人气投票 tickets (about 28 days), after
             # the daily items, before the long map run.
             "领取人气投票",
+            "自动采集",
             "每周跑图",
             "偷窃",
         ]
@@ -136,11 +137,12 @@ class DailyBatchTaskTest(unittest.TestCase):
         self.assertEqual(expected, [c.config_key for c in DAILY_BATCH_CHILDREN])
         self.assertFalse(task.default_config["领取免费钻石"])
         self.assertFalse(task.default_config["格鲁Talk"])
+        self.assertFalse(task.default_config["自动采集"])
         self.assertTrue(
             all(
                 task.default_config[key]
                 for key in expected
-                if key not in {"领取免费钻石", "格鲁Talk"}
+                if key not in {"领取免费钻石", "格鲁Talk", "自动采集"}
             )
         )
 
@@ -273,6 +275,66 @@ class DailyBatchTaskTest(unittest.TestCase):
         self.assertTrue(DailyBatchTask.run(task))
         self.assertEqual([3, 1], seen)
         self.assertEqual(1, child.config["保留配置"])
+
+    def test_slot_cannot_authorize_coins_or_loop_territory_runs(self):
+        from src.tasks import GatherTask as gather
+        from src.tasks.glu_talk.refill import REFILL_COUNT_KEY, REFILL_ON_KEY
+        from src.tasks.GluTalkTask import GluTalkTask
+        from src.utils import scheduled_start
+
+        seen = []
+        talk = _ChildTask("格鲁Talk", [])
+        talk.account_only_keys = GluTalkTask.account_only_keys
+        talk.config = {REFILL_ON_KEY: False, REFILL_COUNT_KEY: "1"}
+        def run_talk():
+            seen.append((talk.config[REFILL_ON_KEY], talk.config[REFILL_COUNT_KEY]))
+            return True
+
+        talk.run = run_talk
+        land = _ChildTask(gather.LABEL, [])
+        land.config = {gather.STOP_KEY: gather.STOP_NEVER, gather.HOME_KEY: False}
+
+        def run_land():
+            seen.append((land.config[gather.STOP_KEY], land.config[gather.HOME_KEY]))
+            return True
+
+        land.run = run_land
+        specs = (
+            DailyBatchChild("格鲁Talk", GluTalkTask),
+            DailyBatchChild(gather.LABEL, gather.GatherTask),
+        )
+        task, _ = self.make_task(
+            {GluTalkTask: talk, gather.GatherTask: land}, specs, {"启用": True}
+        )
+        self._scheduled_run_stays_off_the_pc()
+        self.addCleanup(scheduled_start.mark_run_pending, False)
+        scheduled_start.mark_run_pending(
+            tasks=["格鲁Talk", gather.LABEL],
+            settings={
+                "格鲁Talk": {REFILL_ON_KEY: True, REFILL_COUNT_KEY: "3"},
+                gather.LABEL: {gather.STOP_KEY: gather.STOP_NEVER, gather.HOME_KEY: False},
+            },
+        )
+        self.assertTrue(task.run())
+        self.assertEqual([(False, "1"), (gather.STOP_ONCE, True)], seen)
+        self.assertEqual(gather.STOP_NEVER, land.config[gather.STOP_KEY])
+        self.assertFalse(talk.config[REFILL_ON_KEY])
+
+    def test_exiting_tool_is_recorded_as_stop_without_shutdown(self):
+        from src.tasks import run_report
+
+        task, _ = self.make_task({}, (), {"启用": True})
+        with (
+            mock.patch.object(task, "_run_children", side_effect=SystemExit),
+            mock.patch.object(task, "_record_stopped_progress") as progress,
+            mock.patch.object(task, "_maybe_shutdown_after_failures") as shutdown,
+            mock.patch.object(run_report, "finish") as finish,
+            self.assertRaises(SystemExit),
+        ):
+            task.run()
+        finish.assert_called_once_with(run_report.ENDED_STOPPED)
+        progress.assert_called_once()
+        shutdown.assert_not_called()
 
     def test_progress_is_published_after_each_child(self):
         class First:

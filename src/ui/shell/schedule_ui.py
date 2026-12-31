@@ -773,7 +773,8 @@ def item_setting_keys(task) -> list[str]:
     from src.ui.shell.config_form import visible_keys
 
     try:
-        return visible_keys(task, skip=("启用",))
+        # 账号消费授权只能在任务详情中修改，时段不保存或复制这些设置。
+        return visible_keys(task, skip=("启用", *getattr(task, "account_only_keys", ())))
     except Exception:
         return []
 

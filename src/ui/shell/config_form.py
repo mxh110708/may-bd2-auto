@@ -7,6 +7,7 @@ cards, so nothing a task reads changes; long explanations move into the
 
 from __future__ import annotations
 
+from collections import ChainMap
 from collections.abc import Callable, Iterable
 
 from PySide6.QtCore import Qt
@@ -107,12 +108,22 @@ def parents(task) -> dict[str, tuple[str, object]]:
     return result
 
 
+def _settings(task, key=None):
+    """账号授权读写同一份持久配置，不能写进一键日常临时覆盖层。"""
+    config = task.config
+    if isinstance(config, ChainMap) and (
+        key is None or key in getattr(task, "account_only_keys", ())
+    ):
+        return config.maps[-1]
+    return config
+
+
 def condition_met(task, key: str, rules: dict[str, tuple[str, object]]) -> bool:
     seen = set()
     while key in rules and key not in seen:
         seen.add(key)
         parent, value = rules[key]
-        current = task.config.get(parent)
+        current = _settings(task, parent).get(parent)
         if isinstance(value, str) and isinstance(current, bool):
             current = str(current).lower()
         if current != value:
@@ -183,6 +194,10 @@ class ConfigForm(QWidget):
                 self.grid.addWidget(control, row, 1, align)
                 row += 1
             self._rows[key] = (label, control, sync)
+        self.account_warning = None
+        if callable(getattr(_settings(task), "account_warning", None)):
+            self.account_warning = Text("", "sub", self, wrap=True)
+            self.grid.addWidget(self.account_warning, row, 0, 1, 2)
         self.sync()
 
     def is_empty(self) -> bool:
@@ -204,13 +219,13 @@ class ConfigForm(QWidget):
         return box
 
     def _set(self, key: str, value) -> None:
-        self.task.config[key] = value
+        _settings(self.task, key)[key] = value
         if self._on_change is not None:
             self._on_change(key)
         self.sync()
 
     def _control(self, key: str):
-        value = self.task.config.get(key)
+        value = _settings(self.task, key).get(key)
         the_type = _type_of(self.task, key)
         kind = the_type.get("widget") or the_type.get("type")
         if kind == "drop_down":
@@ -226,7 +241,9 @@ class ConfigForm(QWidget):
         if isinstance(value, bool):
             toggle = Toggle(bool(value), self)
             toggle.toggled.connect(lambda checked, k=key: self._set(k, bool(checked)))
-            return toggle, lambda: toggle.set_checked_quietly(bool(self.task.config.get(key)))
+            return toggle, lambda: toggle.set_checked_quietly(
+                bool(_settings(self.task, key).get(key))
+            )
         bounded = "min" in the_type and "max" in the_type
         if isinstance(value, (int, float)) and bounded and kind != "stepper":
             # A number with both ends known: a slider with the number shown
@@ -298,9 +315,9 @@ class ConfigForm(QWidget):
     def _segmented(self, key: str, options: list[str]):
         # The chosen option filled violet like a lit switch, so it reads at a
         # glance (Leo 2026-10-20 「选取的选项要深紫色」).
-        segmented = Segmented(options, str(self.task.config.get(key)), self, accent=True)
+        segmented = Segmented(options, str(_settings(self.task, key).get(key)), self, accent=True)
         segmented.changed.connect(lambda v, k=key: self._set(k, v))
-        return segmented, lambda: segmented.set_value(str(self.task.config.get(key)))
+        return segmented, lambda: segmented.set_value(str(_settings(self.task, key).get(key)))
 
     def _drop_down(self, key: str, options: list[str]):
         if len(options) <= 4 and sum(len(str(option)) for option in options) <= SEGMENTED_MAX_TEXT:
@@ -399,13 +416,17 @@ class ConfigForm(QWidget):
                 sync()
         for panel in self._panels:
             panel.sync()
+        if self.account_warning is not None:
+            message = _settings(self.task).account_warning()
+            self.account_warning.set_text(message)
+            self.account_warning.setVisible(bool(message))
         self.updateGeometry()
 
     def reset(self) -> None:
         for key in self.keys:
-            default = self.task.config.get_default(key)
+            default = _settings(self.task).get_default(key)
             if default is not None:
-                self.task.config[key] = default
+                _settings(self.task, key)[key] = default
         self.sync()
 
 
