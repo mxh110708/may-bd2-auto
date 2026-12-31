@@ -214,20 +214,26 @@ class StageListDroppedScrollTest(unittest.TestCase):
         flow.drop_scrolls = 1
         flow._reference_boxes = lambda frame, roi, name: flow.pages[flow.page]
         flow._boxes_text = lambda boxes: " ".join(b.name for b in boxes)
+        # 保留实际确认按钮的亮度，滚动后按当前页和行号模拟选中的单选框。
+        window = cv2.resize(frame("settle_1203_cn_menu_hunt"), sqh.REFERENCE_SIZE)
         flow.pressed = []
-        flow._click_reference = lambda x, y, after_sleep=0.0: flow.pressed.append((x, y))
+
+        def capture():
+            image = window.copy()
+            for box in flow.pages[flow.page]:
+                y = round(box.y + box.height / 2)
+                value = 215 if (flow.page, sqh.RADIO_X, y) in flow.pressed else 31
+                cv2.circle(image, (sqh.RADIO_X, y), 9, (value,) * 3, -1)
+            return image
+
+        flow.capture_frame = capture
+        flow._click_reference = lambda x, y, after_sleep=0.0: flow.pressed.append((flow.page, x, y))
         return flow
 
     def test_last_open_stage_after_a_dropped_scroll(self):
-        radio = sqh.radio_chosen
-        try:
-            flow = self._flow()
-            sqh.radio_chosen = lambda _frame, y, flow=flow: (sqh.RADIO_X, round(y)) in flow.pressed
-            self.assertTrue(flow._settle_keep_stage("快速狩猎·狩猎场"))
-            # 9.守山人休息处 on the second page, not 7. on the first.
-            self.assertEqual([(sqh.RADIO_X, 620)], flow.pressed)
-        finally:
-            sqh.radio_chosen = radio
+        flow = self._flow()
+        self.assertTrue(flow._settle_keep_stage("快速狩猎·狩猎场"))
+        self.assertEqual([(1, sqh.RADIO_X, 620)], flow.pressed)  # 第二页的第 9 关
 
 
 class SetupGivesThePickReasonTest(unittest.TestCase):

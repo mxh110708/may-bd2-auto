@@ -348,6 +348,12 @@ def read_bar(
     cursor = None
     if cursor_cols.size:
         runs = np.split(cursor_cols, np.nonzero(np.diff(cursor_cols) > 1)[0] + 1)
+        # 天空岛白天，右侧云层和泳圈的白色区域比游标还宽。先排除进度条外的区域。
+        runs = [
+            run
+            for run in runs
+            if BAR_SPAN[0] <= roi[0] + (float(run.mean()) + 0.5) / sx <= BAR_SPAN[1]
+        ]
         if len(runs) > 1:
             # 分身指针: three paler copies (live 2K 天空島: the real star's
             # white has saturation 10-19, the copies 48-51).  Only the
@@ -748,6 +754,9 @@ GLOW_BLUE_MAX = 30.0  # px: a blue this narrow at the cursor may be mostly glow
 HAZARD_CURSOR_ROOM = 13.0  # px each side of the cursor left out (its glow)
 HAZARD_RIM_TOP = 3.0 / 45.0  # top rows of the bar not counted (the rim)
 HAZARD_RIM_PINK_TOP = 8.0 / 45.0  # for pink: the lit rim reaches further down
+# 天空岛的粉色泳圈可能从进度条底部和两侧圆角透出。
+HAZARD_PINK_BOTTOM = 5.0 / 45.0
+HAZARD_PINK_SPAN = (776.0, 1226.0)
 # 大嘴 (live 4K 天空島 round 10 raw/mouth, 简中): the teeth read pink on
 # both sides of its red / gold count (e.g. 960-980 and 1010-1030, the
 # count's columns 993-1005 barely), ~70 px in all, with the cursor's glow
@@ -830,6 +839,15 @@ def _hazards(
 
     purple = _runs(cols(HAZARD_PURPLE), x0, sx, HAZARD_MIN, HAZARD_JOIN)
     pink_cols = cols(HAZARD_PINK, HAZARD_RIM_PINK_TOP)
+    if pink_cols.any():
+        top = int(round(height * HAZARD_RIM_PINK_TOP))
+        end = height - int(round(height * HAZARD_PINK_BOTTOM))
+        higher = HAZARD_PINK.mask(hsv[top:end]).any(axis=0)
+        near = min(len(pink_cols), 2 * int(round(HAZARD_JOIN * sx)) + 1)
+        pink_cols &= np.convolve(higher, np.ones(near), "same") > 0
+        left, right = (max(0, round((x - x0) * sx)) for x in HAZARD_PINK_SPAN)
+        pink_cols[:left] = False
+        pink_cols[right:] = False
     pink = _runs(pink_cols, x0, sx, HAZARD_PINK_MIN, HAZARD_JOIN)
     teeth = _mouths(pink_cols, x0, sx)
     if mouths is not None:

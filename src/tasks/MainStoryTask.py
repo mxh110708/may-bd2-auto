@@ -788,6 +788,8 @@ class MainStoryTask(_ClaimTaskBase):
         home_look_at = 0.0
         idle_noted = ""
         battle_wait: BattleWait | None = None
+        manual_retry = False
+        last_quest = lost_quest = ""
         last_line = None
         # One misread look does not start the hold over (HeldFor).
         spend_held = HeldFor()
@@ -860,12 +862,24 @@ class MainStoryTask(_ClaimTaskBase):
                     battle_at = now
                     if battle_wait is None:
                         battle_wait = BattleWait(now)
+                        # 继续推剧情不代表授权接管重打。即便中间穿插对话，也保留手动战斗。
+                        battle_wait.over = manual_retry
                     if battle_wait.look(now, screen.turn_one(small, boxes), screen.sp_text(boxes)):
                         self._press_auto(
                             battle_wait.presses
                         )  # 不用确认：BattleWait 再看 TURN 和 SP，没开始才按第二次
                 elif kind not in (Kind.OTHER, Kind.LOADING):
                     battle_wait = None
+                    quest = screen.quest_text(boxes) if kind in (
+                        Kind.GUIDE, Kind.FIELD, Kind.PROMPT
+                    ) else ""
+                    if kind == Kind.DEFEAT and not manual_retry:
+                        manual_retry, lost_quest = True, last_quest
+                    elif kind == Kind.RESULT or (
+                        manual_retry and quest == last_quest and new_quest(quest, lost_quest)
+                    ):
+                        manual_retry = False
+                    last_quest = quest or last_quest
                 arrived_watch.look(kind, screen.arrived(boxes))
                 if kind == Kind.MANUAL and player_step is None:
                     player_step = screen.quest_text(boxes)

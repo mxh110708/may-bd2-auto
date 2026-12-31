@@ -80,6 +80,8 @@ LOGIN_MAX_CLICKS = 3
 # forever with a gated batch never released: no login-screen signal this long
 # while a batch waits -> check whether the game is already in (once per span).
 PRELOGIN_QUIET_RECOVERY_SECONDS = 180.0
+IN_GAME_LOOK_SECONDS = 5.0
+EARLY_HOME_TRIES = 3
 SPECIAL_PAGE_RETRY_SECONDS = 20.0
 FISHING_LOOK_SECONDS = 5.0  # s between looks for the fishing boat / 码头 (_already_fishing)
 IDLE_REST_QUIET_SECONDS = 60.0
@@ -261,6 +263,10 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         self._special_page_seen = None
         self._special_page_retry_at = 0.0
         self._special_page_retry_for = None
+        self._early_request = None
+        self._inside_seen = False
+        self._early_home_tries = 0
+        self._in_game_look_at = 0.0
         self._recovery_why = ""
         self._home_bright_since: float | None = None
         self._login_clicked_at: float | None = None
@@ -335,9 +341,11 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             return False
         if self._game_closed():
             self._special_page_seen = None
+            self._inside_seen = False
             self._capture_request = None
             return False
         if getattr(self, "_capture_request", None) is not None:
+            self._inside_seen = False
             self._special_page_seen = None  # 上次取帧失败，执行器跳过了 run()
         # ok-script 在取不到首帧时会跳过 run()，必须在下一轮调度前检查上次请求。
         return not self._check_login_frames()
@@ -589,6 +597,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         except RuntimeError:
             reraise_if_stopping()
             self._special_page_seen = None
+            self._inside_seen = False
             if self._check_login_frames():
                 return False
             now = monotonic()
@@ -605,6 +614,7 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
 
         self._capture_request = None
         if self._game_draws_nothing(frame):
+            self._inside_seen = False
             self._special_page_seen = None
             return False
         if self._state in PRELOGIN_STATES:
@@ -744,6 +754,8 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
 
     def _wait_browndustx_then_login(self, frame) -> bool:
         # 条款、下载、标题等其他分支提前返回时，不能沿用更早一帧的判断。
+        previous_inside = getattr(self, "_inside_seen", False)
+        self._inside_seen = False
         previous = getattr(self, "_special_page_seen", None)
         self._special_page_seen = None
         if self._state not in ("waiting", "browndustx"):
@@ -831,6 +843,9 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._special_page_seen = previous
             if self._already_in_special_page(frame, boxes) or self._special_page_seen:
                 return False  # 同一轮不能再走长时间无登录信号的回主页逻辑。
+            self._inside_seen = previous_inside
+            if self._already_in_game_page(login_text) or self._inside_seen:
+                return False
             if self._quiet_prelogin_recovery() or self._rest_when_nobody_waits():
                 return False
         self.log_info(
@@ -1063,6 +1078,48 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
             self._special_page_retry_at = ended + SPECIAL_PAGE_RETRY_SECONDS
             self._no_login_signal_since = ended
 
+    def _already_in_game_page(self, login_text: str) -> bool:
+        """仅有任务等待时，连续两次确认已进入游戏后提前返回主页。"""
+        from src.tasks import recovery
+
+        flat = self._normalize_ocr_text(login_text).lower()
+        if "browndustx" in flat or "bdx" in flat or not self._run_waits_for_login():
+            self._inside_seen = False
+            return False
+        request = self._frame_waiters()
+        if request != getattr(self, "_early_request", None):
+            self._early_request = request
+            self._early_home_tries = 0
+            self._inside_seen = False
+            self._in_game_look_at = 0.0
+        if monotonic() < self._in_game_look_at or self._early_home_tries >= EARLY_HOME_TRIES:
+            return False
+        if not self._valid_login_request(request):
+            self._inside_seen = False
+            return False
+        try:
+            inside = recovery.in_game_page(self)
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception:
+            reraise_if_stopping()
+            inside = False
+        previous, self._inside_seen = self._inside_seen, inside
+        if not inside:
+            self._in_game_look_at = monotonic() + IN_GAME_LOOK_SECONDS  # 自己等：限制全屏识别频率
+            return False
+        if not previous:
+            return False
+        self._inside_seen = False
+        self._early_home_tries += 1
+        self.log_info("自动登录：已连续确认游戏内页面，尝试返回主页。")
+        try:
+            return self._recover_login_request(request)
+        finally:
+            ended = monotonic()
+            self._in_game_look_at = ended + SPECIAL_PAGE_RETRY_SECONDS
+            self._no_login_signal_since = ended
+
     def _past_login_at(self, page: str, request=None) -> bool:
         if request is None:
             request = self._frame_waiters()
@@ -1267,7 +1324,9 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         combined = self._normalize_ocr_text(
             " ".join(str(getattr(box, "name", "")) for box in boxes)
         )
-        if "正在下载" not in combined:
+        if not any(word in combined.lower() for word in (
+            "正在下载", "下载中", "下載中", "正在下載", "downloading"
+        )):
             return ""
         match = DOWNLOAD_PROGRESS_PATTERN.search(combined)
         return match.group(0) if match else ""
@@ -1901,6 +1960,10 @@ class AutoLoginTask(DailyTemplateMixin, BaseBD2Task):
         self._special_page_seen = None
         self._special_page_retry_at = 0.0
         self._special_page_retry_for = None
+        self._early_request = None
+        self._inside_seen = False
+        self._early_home_tries = 0
+        self._in_game_look_at = 0.0
         self._recovery_why = ""
         self._home_bright_since = None
         self._capture_request = None

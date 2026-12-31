@@ -398,14 +398,19 @@ class PageFlowTest(unittest.TestCase):
             ["狩猎场"], sqh.usable_hunt_rows(titles, sqh.hunt_rows_locked(boxes, titles))
         )
 
-    def test_locked_target_row_falls_back_to_hunting_ground(self):
+    def test_locked_target_row_is_skipped_without_spending_rice(self):
+        from unittest import mock
+
         titles = sqh.hunt_row_titles(read(BEFORE_CN))
         flow = FakeFlow({}, {"史莱姆王国": True}, {"狩猎场": 6, "圣石洞穴": 3}, titles=titles)
         flow._settle_hunt_locked = lambda _titles: {"哥布林遗迹"}
         flow.config = {"史莱姆双倍时": "金币"}  # 金币 = 哥布林遗迹, locked
-        self.assertTrue(flow._settle_quick_hunt_on_page())
-        self.assertIn(("setup", "狩猎场", "极难"), flow.calls)
-        self.assertEqual(("one_click", ("狩猎场", "圣石洞穴")), flow.calls[-1])
+        with mock.patch.object(sqh.run_report, "add_current_note") as told:
+            self.assertTrue(flow._settle_quick_hunt_on_page())
+        self.assertNotIn(("setup", "狩猎场", "极难"), flow.calls)
+        self.assertEqual(("one_click", ("圣石洞穴",)), flow.calls[-1])
+        self.assertIn("哥布林遗迹尚未解锁，未消耗米饭", told.call_args.args[0])
+        self.assertIn("史莱姆双倍时", told.call_args.args[0])
 
 
 # 每日结算 after its hunts ran (settle_1203_cn_after: Leo's 4K 12-03 after

@@ -7,11 +7,13 @@ from enum import Enum
 from pathlib import Path
 from time import monotonic
 
-from src.tasks.map_trade import trade_detail
+from src.tasks.map_trade import skill_layout, trade_detail
 from src.tasks.map_trade.action_icons import (
     COOKING_ICON,
     SKILL_GROUP_CENTERS_REFERENCE,
+    ActionIconDetector,
     read_skill_group_waiting,
+    selected_skill_group,
 )
 from src.tasks.map_trade.calendar import sale_price_calendar_date
 from src.tasks.map_trade.models import (
@@ -31,7 +33,7 @@ from src.tasks.map_trade.trader_constants import (
     split_items,
 )
 from src.tasks.map_trade.vision import normalize_text
-from src.utils import ocr_size
+from src.utils import ocr_size, player_fix
 from src.utils.calibration import FHD_1080
 from src.utils.image_utils import to_gray
 from src.utils.stop_exc import reraise_if_stopping
@@ -487,7 +489,7 @@ class CookingFlowMixin:
             self.task.log_warning("料理：未确认站在商人旁的箱庭。")
             return False
         if not self._open_cooking_skill():
-            self.task.log_warning("料理：三个技能组中都未稳定识别到制作料理技能。")
+            self._explain_cooking_skill()
             return False
         self._cooking_opened = True
         listed = self._wait_for_cooking_list(COOKING_RECLICK_AFTER)
@@ -504,6 +506,7 @@ class CookingFlowMixin:
     def _open_cooking_skill(self) -> bool:
         """Click the cooking skill, switching skill groups until it shows."""
 
+        self._cooking_groups = {}
         if self.vision.click_stable_template(
             COOKING_ICON.template,
             timeout=COOKING_ICON_QUICK_TIMEOUT,
@@ -525,7 +528,38 @@ class CookingFlowMixin:
                 after_sleep=0.0,
             ):
                 return True
+            self._cooking_groups[index] = self._group_holds(index)
         return False
+
+    def _group_holds(self, group: int) -> tuple[str, ...] | None:
+        """切组失败、遮挡或有未识别的技能时，不能断定该组缺少料理。"""
+        capture = getattr(self.vision, "capture", None)
+        if not callable(capture):
+            return None
+        try:
+            frame = capture()
+            if frame is not None and selected_skill_group(frame) == group:
+                return skill_layout.group_holds(ActionIconDetector(self.vision), frame)
+        except Exception:
+            reraise_if_stopping()
+        return None
+
+    def _explain_cooking_skill(self) -> None:
+        held = getattr(self, "_cooking_groups", {})
+        missing = len(held) == len(COOKING_SKILL_GROUP_POINTS) and all(
+            names is not None and "料理" not in names for names in held.values()
+        )
+        if missing:
+            reason = player_fix.text(
+                f"三个技能组均未配置「制作料理」（{skill_layout.groups_text(held)}）",
+                "请将「制作料理」放入任意一组技能栏，再启动跑商",
+            )
+        else:
+            reason = "未能确认「制作料理」的位置，请检查技能栏是否被遮挡。"
+        self.task.log_warning(f"料理：{reason}")
+        self._status("料理技能", player_fix.strip(reason))
+        if missing:
+            self.task.no_redo(player_fix.strip(reason))
 
     def _read_skill_group(self) -> int | None:
         """The selected group on the field; an unclear read (a toast over the

@@ -115,7 +115,7 @@ class BoatEdgeTest(unittest.TestCase):
         with mock.patch.object(task_file, "monotonic", game.clock):
             task.run()
         self.assertEqual([("w", round(3 * STEP, 2))], game.walks)
-        self.assertEqual(1, len(game.edge_toasts))
+        self.assertEqual([], game.edge_toasts)  # 上次成功抛竿后记住按钮亮度，先移动再抛竿。
 
     def test_no_way_stops_and_says_what_to_do(self):
         ok, task, game = self.run_task(

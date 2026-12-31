@@ -175,6 +175,7 @@ ESCAPE_KEY_CODE = 0x1B  # VK_ESCAPE
 # The field's quick-switch (P) button, 1080p reference.
 FIELD_QUICK_SWITCH_POINT = (851, 997)
 FIEND_HUNT_REWARD_TITLE = "魔兽追踪者赛季奖励"
+SEASON_REWARD_TITLE = "赛季奖励"
 FIEND_HUNT_REWARD_DISMISS_TEXT = "奖励已发放至背包"
 GOLDEN_ARENA_REWARD_TITLE = "黄金竞技场体验赛季"
 GOLDEN_ARENA_REWARD_DISMISS_TEXT = "奖励已通过邮件发放"
@@ -921,6 +922,7 @@ def _click_caption(target: int) -> bool:
         return False
 
 
+GAME_BACK_SECONDS = 60.0
 LOGIN_WAITS_MAX = 3
 
 
@@ -1013,7 +1015,12 @@ class BaseBD2Task(BaseTask):
                 if constructed and getattr(type(self), "start_from_home", False):
                     try:
                         self._recovery_saw_title = False
+                        self._window_wait_failed = False
                         self._go_home_before_run()
+                        if self._window_wait_failed:
+                            self.info_set("状态", "等待游戏窗口恢复超时，未启动任务。")
+                            scope.ended = problem_report.SETUP
+                            return False
                         if top and self._recovery_saw_title and self._waits_the_common_way():
                             scope.ended = problem_report.SETUP
                             if self.wait_for_login():
@@ -1092,11 +1099,59 @@ class BaseBD2Task(BaseTask):
             return False  # 一键日常 looked before its first item
         return bool(setup_check.look(self))
 
+    def _game_window_gone(self) -> bool:
+        manager = getattr(getattr(self, "executor", None), "device_manager", None)
+        window = getattr(manager, "hwnd_window", None)
+        return window is not None and not getattr(window, "exists", True)
+
+    def _wait_game_back(self) -> bool:
+        """The game window went away: wait until it is there again (True).
+
+        A game that was just opened closes itself once and comes back.  A run
+        that began in that gap got no picture, its way home gave up without
+        seeing the title screen, and the task ran there instead of waiting
+        for the login (2K live 2026-12-31, 1 of 3 starts)."""
+        if not self._game_window_gone():
+            return False
+        self.log_info(f"游戏窗口暂时不可用，等待重新出现，最长 {GAME_BACK_SECONDS:.0f} 秒。")
+        started = time.monotonic()
+
+        def ready():
+            request = getattr(self, "_login_run", None)
+            if isinstance(request, login_resume.Run) and not request.matches():
+                raise TaskDisabledException()
+            return not self._game_window_gone()
+
+        if wait_for(ready, GAME_BACK_SECONDS, sleep=self.sleep, poll=0.5, clock=time.monotonic):
+            self.log_info(f"游戏窗口已恢复，耗时 {time.monotonic() - started:.0f} 秒。")
+            return True
+        self.log_info("等待游戏窗口恢复超时，已停止本次启动。")
+        return False
+
+    def _way_home(self) -> bool:
+        """``recover_to_home``, once more when the game window went away
+        meanwhile and came back."""
+        from src.tasks.recovery import recover_to_home
+
+        try:
+            return recover_to_home(self)  # returns at once when already home
+        except (TaskDisabledException, FinishedException):
+            raise
+        except Exception:
+            reraise_if_stopping()
+            # An item of 一键日常 leaves it to the batch, which opens the game again.
+            alone = getattr(self.executor, "current_task", None) is self
+            if not alone or not self._game_window_gone():
+                raise
+            if not self._wait_game_back():
+                self._recovery_why = "等待游戏窗口恢复超时"
+                self._window_wait_failed = True
+                return False
+            return recover_to_home(self)
+
     def _go_home_before_run(self) -> None:
         try:
-            from src.tasks.recovery import recover_to_home
-
-            recover_to_home(self)  # returns at once when already home
+            self._way_home()
         except (TaskDisabledException, FinishedException):
             raise
         except Exception:
@@ -3806,7 +3861,11 @@ class BaseBD2Task(BaseTask):
                 if title in normalized or dismiss_text in normalized:
                     reward_pending = title
                     reward_clear_frames = 0
-                    if title in normalized:
+                    if title in normalized or (
+                        title == FIEND_HUNT_REWARD_TITLE
+                        and SEASON_REWARD_TITLE in normalized
+                        and dismiss_text in normalized
+                    ):
                         action_name = title
                         target_box = self._find_ocr_box(boxes, dismiss_text)
                     break
@@ -3894,7 +3953,7 @@ class BaseBD2Task(BaseTask):
         )
         normalized = normalize_ocr_text(text)
         if (
-            FIEND_HUNT_REWARD_TITLE in normalized
+            SEASON_REWARD_TITLE in normalized
             and FIEND_HUNT_REWARD_DISMISS_TEXT in normalized
         ):
             return (

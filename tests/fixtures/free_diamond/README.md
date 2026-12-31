@@ -4,3 +4,5 @@
 2576x1449 window), resized to 1920x1080: the 常规礼包 tab with
 「免费钻石礼包1」 (button 「免费」, 「每日可购买0/1次」) second in the first row,
 every other card a price (JP¥ or diamonds).  No name or UID on the page.
+
+来自 YES-BD2 #211 的 `shop_paid_dia_cn_1231.jpg` 记录了 12 月 31 日改版后的付费商店。首栏为付费钻石商店，礼包移至第三栏。

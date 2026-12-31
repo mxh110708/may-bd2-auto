@@ -744,6 +744,19 @@ class WaitPressesNothingTest(unittest.TestCase):
         pressed, _seconds = self.run_on([Kind.BATTLE], looks=30, first=Kind.DEFEAT)
         self.assertEqual(["pause"], pressed)
 
+    def test_retry_remains_manual_across_dialogs_until_victory(self):
+        for between in (Kind.SKIP, Kind.DIALOG, Kind.GUIDE, Kind.RESULT):
+            with (
+                self.subTest(between=between),
+                mock.patch.object(screen, "turn_one", return_value=True),
+                mock.patch.object(screen, "sp_text", return_value=""),
+                mock.patch.object(story.MainStoryTask, "_press_auto") as auto,
+            ):
+                self.run_on(
+                    [Kind.DEFEAT, between] + [Kind.BATTLE] * 100, looks=90, first=Kind.DEFEAT
+                )
+                self.assertEqual(between == Kind.RESULT, auto.called)
+
     def test_no_press_with_the_screens_changing(self):
         pressed, _seconds = self.run_on(sorted(story.PLAYER_STEP_KINDS, key=lambda each: each.name))
         self.assertEqual([], pressed)

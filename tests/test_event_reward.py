@@ -392,13 +392,13 @@ class BadgesLeftTest(unittest.TestCase):
         clock = iter(range(0, 100))
         with mock.patch("src.tasks.EventRewardTask.monotonic", lambda: next(clock)):
             self.assertFalse(task._handle_page("登录加成"))
-        self.assertEqual("页面上没有认得的按钮", task._page_skip_why)
+        self.assertEqual("未识别到可领取的按钮", task._page_skip_why)
 
     def test_a_paid_page_says_so(self):
         task = self._page_task([_box("付费钻石兑换所", 700, 300, w=200)])
         task._page_skip_why = ""
         self.assertFalse(task._handle_page("满月兑换所"))
-        self.assertEqual("付费页面，不碰", task._page_skip_why)
+        self.assertEqual("付费页面，已跳过", task._page_skip_why)
 
     def _sweep_task(self, handle):
         from src.tasks.EventRewardTask import EventRewardTask
@@ -485,9 +485,9 @@ class BadgesLeftTest(unittest.TestCase):
         return logs
 
     def test_the_run_ends_naming_the_events_left(self):
-        logs = self._run({"拼图活动": "页面上没有认得的按钮", "满月兑换所": "有钻石，不碰"})
+        logs = self._run({"拼图活动": "未识别到可领取的按钮", "满月兑换所": "有钻石，不碰"})
         self.assertEqual(
-            "活动：这些还有红点，没领：「拼图活动」页面上没有认得的按钮、「满月兑换所」有钻石，不碰。",
+            "活动：这些还有红点，没领：「拼图活动」未识别到可领取的按钮、「满月兑换所」有钻石，不碰。",
             logs[-1],
         )
 
