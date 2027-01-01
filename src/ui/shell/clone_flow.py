@@ -165,6 +165,8 @@ def tool_not_up_text() -> str:
 
 def launch_failure_text(result: str) -> str:
     """What the player sees when the viewer reports ``failed ...``."""
+    if result.strip() == "failed disconnected":
+        return t("桌面分身连接已断开，本次任务未启动。请关闭分身窗口后重新打开。")
     kind, code = clone_desktop.launch_failure(result)
     if kind == "noconnect":
         # Windows' own text for 516 talks about remote access and a PC that is

@@ -487,9 +487,6 @@ static class Program
 
     const string Title = "桌面分身";
     const string WindowTitlePrefix = "May BD2 Auto · 桌面分身";
-    // A wrong password must not lock the account: a logon that has never
-    // worked is not retried, and reconnects stop after a few failures.
-    const int MaxReconnects = 3;
     // Wrong passwords typed in the sign-in box before giving up (Windows 11
     // locks an account after 10 by default).
     const int MaxPasswordTries = 3;
@@ -1767,50 +1764,23 @@ static class Program
         };
         form.ClientSizeChanged += delegate { layoutViewer(); };
         form.ResizeEnd += delegate { logDisplay(); };
-        // Let the ActiveX child windows finish their restore/layout first.
-        var repaint = new Timer { Interval = 250 };
-        string paintReason = null;
-        Action<string> requestPaint = source =>
-        {
-            repaint.Stop();
-            paintReason = source;
-            repaint.Start();
-        };
-        repaint.Tick += delegate
-        {
-            repaint.Stop();
-            if (form.IsDisposed || !form.Visible || form.WindowState == FormWindowState.Minimized ||
-                !rdp.IsHandleCreated || rdp.ClientSize.IsEmpty) return;
-            try
-            {
-                if ((int)ocx.Connected != 1) { Log("RDP repaint skipped: disconnected"); return; }
-                // RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW
-                bool ok = RedrawWindow(rdp.Handle, IntPtr.Zero, IntPtr.Zero, 0x181);
-                Log("RDP viewer repaint: " + paintReason + ", requested=" + ok);
-            }
-            catch (Exception ex) { Log("RDP repaint: " + ex.GetType().Name); }
-        };
         FormWindowState lastWindowState = form.WindowState;
         form.Resize += delegate
         {
             if (lastWindowState == form.WindowState) return;
-            bool restored = lastWindowState == FormWindowState.Minimized;
             lastWindowState = form.WindowState;
-            if (lastWindowState == FormWindowState.Minimized) { repaint.Stop(); return; }
+            if (lastWindowState == FormWindowState.Minimized) return;
             layoutViewer();
             logDisplay();
-            if (restored) requestPaint("restore");
         };
 
         bool closingForReal = false;
-        bool wantReconnect = true;
         bool everConnected = false;
         bool launchPending = launchExe != null;
         DateTime connectedSince = DateTime.MaxValue;
         bool sweepStarted = false;
-        int failedReconnects = 0;
         int last = -1;
-        DateTime lastAttempt = DateTime.Now;
+        DateTime? signInStarted = null;
         string rdpBoxText = null;
         // A Microsoft account was checked like runas just above: retry that
         // once after a refused sign-in only when it was accepted.
@@ -1822,7 +1792,7 @@ static class Program
         EventLogWatcher encoderWatch = null;
         Action connect = delegate
         {
-            lastAttempt = DateTime.Now;
+            signInStarted = DateTime.Now;
             NoteCredentialBoxes();
             try
             {
@@ -1838,7 +1808,6 @@ static class Program
                     PolicyValue(@"SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations", "DWMFRAMEINTERVAL") +
                     ", hardwarePreferred=" + PolicyValue(policies, "AVCHardwareEncodePreferred") +
                     ", AVC444Preferred=" + PolicyValue(policies, "AVC444ModePreferred"));
-                // Reconnecting must not pull the keyboard away from what the user is doing.
                 try { ocx.AdvancedSettings2.GrabFocusOnConnect = false; } catch { }
                 try { ocx.ColorDepth = 32; } catch { }
                 // Loopback needs no CPU compression.
@@ -1846,6 +1815,9 @@ static class Program
                 try { ocx.AdvancedSettings2.BitmapPeristence = 1; } catch { }
                 try { ocx.AdvancedSettings7.VideoPlaybackMode = 1; } catch { }
                 try { ocx.AdvancedSettings8.NetworkConnectionType = 6; } catch { }
+                // 只影响本次分身连接。断线后保留窗口和日志，由用户决定何时关闭。
+                try { ocx.AdvancedSettings3.EnableAutoReconnect = false; }
+                catch (Exception ex) { Log("RDP auto-reconnect setting unavailable: " + ex.GetType().Name); }
                 // Alt+Tab and other Windows keys go into the clone while its window has focus (as BetterGI).
                 try { ocx.SecuredSettings2.KeyboardHookMode = 1; } catch { }
                 try { ocx.AdvancedSettings7.EnableCredSspSupport = true; } catch { }
@@ -1907,19 +1879,6 @@ static class Program
         };
         var menu = new ContextMenuStrip();
         menu.Items.Add("显示窗口", null, delegate { show(); });
-        menu.Items.Add("刷新画面", null, delegate
-        {
-            if (form.WindowState == FormWindowState.Minimized) show();
-            requestPaint("manual");
-        });
-        menu.Items.Add("重新连接", null, delegate
-        {
-            Log("manual reconnect");
-            failedReconnects = 0;
-            wantReconnect = true;
-            lastAttempt = DateTime.MinValue;
-            try { if ((int)ocx.Connected != 0) ocx.Disconnect(); } catch { }
-        });
         menu.Items.Add("关闭桌面分身（退出游戏与工具）", null, delegate { form.Close(); });
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += delegate { show(); };
@@ -1941,7 +1900,6 @@ static class Program
                 }
                 catch (Exception ex) { Log("close failed: " + ex.Message); }
             }
-            wantReconnect = false;
             timer.Stop();
             wallpaper.Check(true);
             tray.Visible = false;
@@ -1978,6 +1936,8 @@ static class Program
                 // Again every poll: the setting may have changed, and Windows
                 // puts every button back when Explorer restarts.
                 followTray();
+                // 登录完成和断开可能落在两次轮询之间，不能再按首次登录失败处理。
+                if (rdp.Sink.LoginTime != DateTime.MinValue) everConnected = true;
                 string boxText = CloseRdpDialogs(form.Handle, !everConnected && last == 2);
                 if (boxText != null) rdpBoxText = boxText;
                 int state = (int)ocx.Connected;  // 0 disconnected, 1 connected, 2 connecting
@@ -1995,12 +1955,12 @@ static class Program
                     if (state == 1 || everConnected) wallpaper.RequestRedraw();
                     Log("state " + last + " -> " + state + extra);
                     last = state;
-                    form.Text = WindowTitlePrefix + (state == 1 ? "（后台运行中，最小化不中断）" : state == 2 ? "（正在连接...）" : "（未连接）");
+                    form.Text = WindowTitlePrefix + (state == 1 ? "（后台运行中，最小化不中断）" :
+                        state == 2 ? "（正在连接...）" : everConnected ? "（连接已断开）" : "（未连接）");
                 }
                 if (state == 1 || everConnected) wallpaper.Check(false);
                 if (state == 1)
                 {
-                    failedReconnects = 0;
                     // Connected means Windows accepted the sign-in (network level authentication).
                     everConnected = true;
                     if (saveAfterLogin)
@@ -2038,10 +1998,21 @@ static class Program
                     }
                 }
                 else connectedSince = DateTime.MaxValue;
-                if (state != 0 || !wantReconnect || (DateTime.Now - lastAttempt).TotalSeconds < 5) return;
-                if (!everConnected)
+                if (state != 0) return;
+                if (everConnected)
                 {
-                    wantReconnect = false;
+                    // 只结束未交付的启动请求，不注销会话，也不重复启动已运行的程序。
+                    if (launchPending)
+                    {
+                        launchPending = false;
+                        WriteLaunchResult("failed disconnected");
+                    }
+                    return;
+                }
+                if (signInStarted.HasValue && (DateTime.Now - signInStarted.Value).TotalSeconds >= 5)
+                {
+                    // 对话框运行期间计时器仍可能触发，每次登录失败只处理一次。
+                    signInStarted = null;
                     int reason = rdp.Sink.DisconnectReason;
                     string why = Describe(ocx, reason);
                     Log("first logon failed, not retrying: " + why);
@@ -2072,7 +2043,6 @@ static class Program
                         if (microsoftCheck == 0)
                         {
                             rdpBoxText = null;
-                            wantReconnect = true;
                             connect();
                             return;
                         }
@@ -2105,16 +2075,6 @@ static class Program
                     form.Close();
                     return;
                 }
-                if (failedReconnects >= MaxReconnects)
-                {
-                    wantReconnect = false;
-                    Log("giving up after " + failedReconnects + " reconnects");
-                    tray.ShowBalloonTip(5000, Title, "桌面分身连接中断且重连失败。可右键托盘图标点击「重新连接」，或关闭分身窗口后重新打开。", ToolTipIcon.Warning);
-                    return;
-                }
-                failedReconnects++;
-                Log("reconnect " + failedReconnects);
-                connect();
             }
             catch (Exception ex) { Log("poll failed: " + ex.Message); }
         };
@@ -2127,7 +2087,6 @@ static class Program
         // 「你的凭据不工作」 box (Leo 2026-11-30 「不能直接修好？」).
         connect();
         Application.Run(form);
-        repaint.Dispose();
         StopEncoderWatch(encoderWatch);
         tray.Visible = false;
         Log("viewer exit");

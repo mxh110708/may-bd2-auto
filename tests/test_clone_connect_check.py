@@ -121,6 +121,13 @@ class LaunchFailureTest(unittest.TestCase):
         self.assertIn("登录失败", text)
         self.assertNotIn("没能自动打开工具", text)
 
+    def test_disconnect_before_launch_is_not_a_password_or_manual_launch_failure(self):
+        text = clone_flow.launch_failure_text("failed disconnected")
+        self.assertIn("连接已断开", text)
+        self.assertIn("本次任务未启动", text)
+        self.assertNotIn("密码", text)
+        self.assertNotIn("手动打开", text)
+
     def test_viewer_uses_the_same_codes(self):
         source = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encoding="utf-8")
         found = re.search(r"ConnectFailures = \{([^}]*)\}", source)

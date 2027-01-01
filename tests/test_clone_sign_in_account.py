@@ -25,9 +25,39 @@ class SignInAccountTest(unittest.TestCase):
         self.assertEqual(
             "MicrosoftAccount\\*** (typed ***)", re.sub(pattern.group(1), "***", message)
         )
-        self.assertIn('Log("manual reconnect")', source)
         self.assertIn("encoderWatch = WatchEncoder()", source)
+        self.assertIn('Log("event: disconnected, reason " + discReason)', source)
+        self.assertIn('Log("display state=" + state', source)
         self.assertNotIn("EnableFrameBufferRedirection", source)
+
+    def test_viewer_tray_only_shows_or_closes_the_window(self):
+        source = clone_desktop.VIEWER_SOURCE.read_text(encoding="utf-8")
+        self.assertEqual(
+            ["显示窗口", "关闭桌面分身（退出游戏与工具）"],
+            re.findall(r'menu\.Items\.Add\("([^"]+)"', source),
+        )
+        self.assertIn("tray.MouseClick +=", source)
+        self.assertIn("tray.DoubleClick +=", source)
+        self.assertIn("form.ClientSizeChanged += delegate { layoutViewer(); };", source)
+        self.assertIn("RedrawWindow(shell,", source)
+        for removed in ("RedrawWindow(rdp.", "requestPaint", "repaint", "manual reconnect"):
+            self.assertNotIn(removed, source)
+
+    def test_viewer_does_not_restart_an_established_connection(self):
+        source = clone_desktop.VIEWER_SOURCE.read_text(encoding="utf-8")
+        self.assertIn("EnableAutoReconnect = false", source)
+        for removed in ("ocx.Disconnect(", "MaxReconnects", "failedReconnects", "wantReconnect"):
+            self.assertNotIn(removed, source)
+        self.assertEqual(1, source.count("ocx.Connect();"))
+        self.assertEqual(2, len(re.findall(r"\bconnect\(\);", source)))
+        poll = source.split("timer.Tick += delegate", 1)[1].split("timer.Start();", 1)[0]
+        self.assertIn("if (rdp.Sink.LoginTime != DateTime.MinValue) everConnected = true;", poll)
+        disconnected = poll.split("if (everConnected)", 1)[1].split("if (signInStarted.", 1)[0]
+        self.assertIn("if (launchPending)", disconnected)
+        self.assertIn('WriteLaunchResult("failed disconnected");', disconnected)
+        self.assertRegex(disconnected, r"return;\s*}\s*$")
+        for command in ("connect();", "LaunchOnce(", "SignOutChild(", "ForgetSaved("):
+            self.assertNotIn(command, disconnected)
 
     def _account(self, identity, machine="DESKTOP-ABC"):
         with (
