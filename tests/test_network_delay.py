@@ -32,6 +32,7 @@ class NetworkDelayTest(unittest.TestCase):
 
         self.now = 0.0
         self.enterContext(patch.object(network_delay, "monotonic", lambda: self.now))
+        self.enterContext(patch("src.utils.task_clock.monotonic", lambda: self.now))
 
     def advance(self, seconds):
         self.now += seconds
@@ -49,7 +50,7 @@ class NetworkDelayTest(unittest.TestCase):
         return task
 
     def test_spinner_on_light_and_dark_backgrounds_and_scaled_frames(self):
-        for name in ("home", "mail", "sale", "sale_rotated", "merchant", "clear"):
+        for name in ("home", "mail", "sale", "sale_rotated", "merchant", "dark", "clear"):
             for width in (1280, 1920, 2560, 3840):
                 with self.subTest(name=name, width=width):
                     self.assertEqual(network_delay.visible(sample(name, width)), name != "clear")
@@ -57,6 +58,25 @@ class NetworkDelayTest(unittest.TestCase):
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         self.assertTrue(network_delay.visible(gray))
         self.assertTrue(network_delay.visible(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGRA)))
+
+    def test_affinity_text_does_not_block_reading_the_panel(self):
+        # 「巡逻战甲来访」和分隔线恰好落在预期弧线上，实际没有加载圈。
+        for width in (1280, 1920, 2560, 3840):
+            with self.subTest(width=width):
+                panel = sample("affinity_text", width)
+                task = self.probe([panel] * 40)
+                self.assertTrue(task.run())
+                task.sleep.assert_not_called()
+                self.assertIs(task.received[0], panel)
+
+    def test_dark_spinner_clears_to_affinity_text_after_two_fresh_frames(self):
+        spinner, panel = sample("dark"), sample("affinity_text")
+        task = self.probe([spinner, panel.copy(), spinner, panel.copy()] + [panel] * 40)
+        self.assertTrue(task.run())
+        self.assertIs(task.received[0], panel)
+        self.assertEqual(5, task.next_frame.call_count)
+        self.assertAlmostEqual(1.6, self.now)
+        task.log_warning.assert_not_called()
 
     def test_uniform_ring_and_missing_star_rejected(self):
         frame = sample("sale")
@@ -87,6 +107,180 @@ class NetworkDelayTest(unittest.TestCase):
             self.assertTrue(task.run())
             self.assertIs(clear, task.received[0])
             self.assertEqual([0.5, 0.3, 0.5, 0.3], [c.args[0] for c in task.sleep.call_args_list])
+
+    def _runner(self, task, *, daily=False):
+        from src.tasks.DailyBatchTask import DailyBatchTask
+
+        runner = object.__new__(DailyBatchTask) if daily else task
+        runner._executor = executor = task.executor
+        runner._paused = False
+        executor.current_task = runner
+        executor.is_executor_thread = lambda: False
+        executor.pause = Mock()
+        executor.start = Mock()
+        self.enterContext(patch("ok.task.task.communicate"))
+        return runner
+
+    def _pause(self, runner, seconds):
+        runner.pause()
+        self.advance(seconds)
+        runner.unpause()
+
+    def test_clone_daily_pause_does_not_expire_the_child_or_inflate_statistics(self):
+        from src.ui.shell import clone_flow
+
+        logger = Mock()
+        clear = sample("clear")
+        task = self.probe([sample("home")] * 3 + [clear.copy(), clear])
+        batch = self._runner(task, daily=True)
+
+        def sleep(seconds):
+            if task.sleep.call_count == 3:
+                self.advance(0.387)
+                clone_flow._apply_control()
+                self.assertTrue(batch.paused)
+                self.advance(92.013)
+                clone_flow._apply_control()
+                self.assertFalse(batch.paused)
+            else:
+                self.advance(seconds)
+
+        task.sleep.side_effect = sleep
+        with (
+            patch.object(clone_flow, "_stop_cancelled_start"),
+            patch.object(clone_flow, "_pending_pause", {"on": False}),
+            patch.object(clone_flow.clone_desktop, "take_control", side_effect=["pause", "resume"]),
+            patch.object(clone_flow.data, "current_task", return_value=batch),
+            patch.object(clone_flow.data, "onetime_tasks", return_value=[batch]),
+            patch.object(problem_report, "log_control"),
+            network_delay.track_run(logger),
+        ):
+            self.assertTrue(task.run())
+        self.assertIs(clear, task.received[0])
+        task.log_warning.assert_not_called()
+        summary = logger.info.call_args.args[0]
+        self.assertIn("累计 1.7 秒", summary)
+        self.assertIn("超时中止 0 次", summary)
+        self.assertIn("已扣除暂停 92.0 秒", summary)
+
+    def test_paused_runner_does_not_poll_and_stop_remains_immediate(self):
+        task = self.probe([sample("home")])
+        runner = self._runner(task, daily=True)
+        logger = Mock()
+
+        def sleep(seconds):
+            if task.sleep.call_count == 1:
+                self.advance(0.2)
+                runner.pause()
+                self.advance(120)
+                return  # 即使执行器提前唤醒，仍不能取帧。
+            task.executor.current_task = None
+            raise TaskDisabledException()
+
+        task.sleep.side_effect = sleep
+        with network_delay.track_run(logger), self.assertRaises(TaskDisabledException):
+            network_delay.wait_until_clear(task)
+        task.next_frame.assert_not_called()
+        task.log_warning.assert_not_called()
+        self.assertIn("累计 0.2 秒", logger.info.call_args.args[0])
+        self.assertIn("已扣除暂停 120.0 秒", logger.info.call_args.args[0])
+
+    def test_settlement_title_can_still_appear_after_loading_and_pause(self):
+        from src.tasks.QuickHuntTask import QuickHuntTask
+
+        task = object.__new__(QuickHuntTask)
+        task._executor = SimpleNamespace(device_manager=None, trigger_tasks=[])
+        batch = self._runner(task, daily=True)
+        clear = sample("clear")
+        task._executor.next_frame = Mock(side_effect=[sample("home"), clear, clear, clear])
+        task._page_title_text = Mock(side_effect=["", "每日结算"])
+        task._match = Mock(return_value=SimpleNamespace(score=0.0))
+        task.info_set = task.log_info = task.log_warning = Mock()
+
+        def sleep(seconds):
+            self.advance(seconds)
+            if task.sleep.call_count == 1:
+                self._pause(batch, 92)
+
+        task.sleep = Mock(side_effect=sleep)
+        with (
+            patch("src.tasks.claim_page.monotonic", lambda: self.now),
+            problem_report.run_scope(task, False),
+        ):
+            self.assertTrue(task._wait_for_title("每日结算", ("每日结算",), timeout=3, quiet=True))
+        self.assertEqual(2, task._page_title_text.call_count)
+
+    def test_rejected_pause_does_not_freeze_a_later_wait(self):
+        spinner = sample("home")
+        task = self.probe([spinner] * 40)
+        runner = self._runner(task)
+        runner.executor.pause.side_effect = RuntimeError("任务已切换")
+        with self.assertRaises(RuntimeError):
+            runner.pause()
+        self.assertIsNone(runner._pauses.since)
+        self.assertFalse(task.run())
+        self.assertEqual(60, self.now)
+
+    def test_slow_frame_without_a_pause_still_counts_in_full(self):
+        task = self.probe([sample("home")])
+        self._runner(task, daily=True)
+
+        def late_frame(time_out):
+            self.advance(92)
+            return sample("clear")
+
+        task.executor.next_frame = late_frame
+        self.assertFalse(task.run())
+        self.assertEqual(task._why, network_delay.TIMEOUT_MESSAGE)
+        self.assertFalse(task.received)
+
+    def test_pause_between_confirmations_requires_two_new_frames(self):
+        clear = sample("clear")
+        task = self.probe([sample("home"), clear.copy(), clear.copy(), clear])
+        runner = self._runner(task)
+
+        def sleep(seconds):
+            self.advance(seconds)
+            if task.sleep.call_count == 2:
+                self._pause(runner, 8)
+
+        task.sleep.side_effect = sleep
+        self.assertTrue(task.run())
+        self.assertIs(task.received[0], clear)
+
+    def test_frame_captured_across_pause_does_not_count_as_a_clear_frame(self):
+        clear = sample("clear")
+        task = self.probe([sample("sale")])
+        runner = self._runner(task)
+        frames = iter([clear.copy(), clear.copy(), clear])
+
+        def capture(time_out):
+            if task.executor.next_frame.call_count == 1:
+                self._pause(runner, 120)
+            return next(frames)
+
+        task.executor.next_frame = Mock(side_effect=capture)
+        self.assertTrue(task.run())
+        self.assertIs(task.received[0], clear)
+
+    def test_multiple_pauses_preserve_time_already_spent_loading(self):
+        task = self.probe([sample("home")] * 80)
+        runner = self._runner(task, daily=True)
+        logger = Mock()
+
+        def sleep(seconds):
+            self.advance(seconds)
+            if task.sleep.call_count in (3, 12, 25):
+                self._pause(runner, 90)
+
+        task.sleep.side_effect = sleep
+        with network_delay.track_run(logger):
+            self.assertFalse(task.run())
+        self.assertAlmostEqual(330, self.now)
+        self.assertEqual(task._why, network_delay.TIMEOUT_MESSAGE)
+        self.assertIn("累计 60.0 秒", logger.info.call_args.args[0])
+        self.assertIn("超时中止 1 次", logger.info.call_args.args[0])
+        self.assertEqual(1, sum("30 秒" in c.args[0] for c in task.log_info.call_args_list))
 
     def test_timeout_never_delivers_stale_frame_and_can_restart(self):
         spinner = sample("sale_rotated")

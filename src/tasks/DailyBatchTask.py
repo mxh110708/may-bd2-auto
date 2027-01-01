@@ -56,6 +56,7 @@ from src.tasks.task_notifications import (
 from src.utils import game_process, game_size, keep_awake, scheduled_start
 from src.utils.network_delay import NetworkDelay
 from src.utils.stop_exc import reraise_if_stopping
+from src.utils.task_clock import PauseAware
 
 RUN_MODE_ALL = "all"
 RUN_MODE_INCOMPLETE = "incomplete"
@@ -304,7 +305,7 @@ def ordered_children(children, map_first: bool) -> tuple:
     return rest + pair
 
 
-class ChildBatchTask(BaseTask):
+class ChildBatchTask(PauseAware, BaseTask):
     """Run selected home-to-home child tasks in a fixed safe order.
 
     Shared by the daily and weekly batches; neither inherits from the other so

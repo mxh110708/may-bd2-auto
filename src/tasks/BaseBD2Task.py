@@ -67,6 +67,7 @@ from src.utils.press_confirm import POLL_SECONDS as LOOK_AGAIN_POLL_SECONDS
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS, PressOutcome, wait_for
 from src.utils.press_confirm import press_and_confirm as _press_and_confirm
 from src.utils.stop_exc import reraise_if_stopping, stopping
+from src.utils.task_clock import PauseAware
 from src.utils.template_resolution import offline_template_scale
 from src.utils.wait_limits import (
     LOADING_MAX_SECONDS,
@@ -926,7 +927,7 @@ GAME_BACK_SECONDS = 60.0
 LOGIN_WAITS_MAX = 3
 
 
-class BaseBD2Task(BaseTask):
+class BaseBD2Task(PauseAware, BaseTask):
     DEFAULT_MOVE = False
     # Daily/weekly tasks set this: a run that returns False then brings the
     # game back home, so a failed task never leaves it on some other page

@@ -9,6 +9,8 @@ import cv2
 import numpy as np
 from ok.task.exceptions import TaskDisabledException
 
+from src.utils.task_clock import TaskClock
+
 TIMEOUT_SECONDS = 60
 TIMEOUT_MESSAGE = "网络加载延迟：60 秒内未确认加载结束，已中止任务。请检查网络后重试。"
 
@@ -19,6 +21,7 @@ class _Stats:
     total: float = 0
     longest: float = 0
     timeouts: int = 0
+    paused: float = 0
 
 
 _stats: ContextVar[_Stats | None] = ContextVar("network_delay_stats", default=None)
@@ -37,10 +40,11 @@ def track_run(logger):
     finally:
         _stats.reset(token)
         if stats.count:
+            excluded = f"已扣除暂停 {stats.paused:.1f} 秒。" if stats.paused >= 0.05 else ""
             logger.info(
                 f"网络加载统计：触发 {stats.count} 次，累计 {stats.total:.1f} 秒，"
                 f"平均 {stats.total / stats.count:.1f} 秒，最长 {stats.longest:.1f} 秒，"
-                f"超时中止 {stats.timeouts} 次。"
+                f"超时中止 {stats.timeouts} 次。{excluded}"
             )
 
 
@@ -86,9 +90,12 @@ def _ring_at(frame, w, h, scale):
     spread = np.ptp(contrast.mean(axis=0))
     if centre - inner.mean() >= 20 and peaks.all(axis=0).sum() >= 3 and spread > 30:
         return True
-    # 浅色奖励卡会淹没其中一段弧和中心星。仅在亮弧覆盖大半圆周、
-    # 另外两段仍有相隔 120° 的强峰时接受，排除白底文字和均匀亮环。
+    # 浅色奖励卡会淹没一段弧，中心星与远处背景的亮度差也会变小。
     if centre < 210 or (arc > 200).mean() < 0.78 or spread < 60:
+        return False
+    # 谈心记录的文字和分隔线也会产生相隔 120° 的强峰，但圆心是平坦的底色。
+    # 比较星心和紧邻它的区域，避开半径 10 像素以外的文字。
+    if patch[29:31, 29:31].mean() - patch[26:34, 26:34].mean() < 4:
         return False
     strong = (contrast > 30) & (arc.reshape(3, 24) > 180)
     return bool((strong.sum(axis=0) >= 2).sum() >= 2)
@@ -96,29 +103,34 @@ def _ring_at(frame, w, h, scale):
 
 def wait_until_clear(task):
     """暂停输入，连续两次取得无加载圈的新帧才交回任务。"""
-    started = monotonic()
+    clock = TaskClock(task, monotonic)
+    began = monotonic()
+    started = clock.pauses.active_time(began)
     stats = _stats.get()
     try:
-        return _poll(task, started)
+        return _poll(task, started, clock)
     except NetworkDelay:
         if stats is not None:
             stats.timeouts += 1
         raise
     finally:
         if stats is not None:
-            elapsed = monotonic() - started
+            ended = monotonic()
+            elapsed = clock.pauses.active_time(ended) - started
+            stats.paused += max(0.0, ended - began - elapsed)
             stats.count += 1
             stats.total += elapsed
             stats.longest = max(stats.longest, elapsed)
 
 
-def _poll(task, started):
+def _poll(task, started, clock: TaskClock):
     deadline = started + TIMEOUT_SECONDS
     hold_guard = getattr(task, "_hold_guard", None)
     confirming = False
     notice = 0
     available = True
-    while (now := monotonic()) < deadline:
+    pauses = clock.pauses
+    while (now := clock()) < deadline:
         elapsed = now - started
         interval = 0.5 if elapsed < 3 else 1.0 if elapsed < 10 else 2.0
         # 最后一轮留出取帧和二次确认的时间，避免直接从 58 秒睡到超时。
@@ -129,20 +141,37 @@ def _poll(task, started):
         if callable(hold_guard):
             hold_guard(delay)
         task.sleep(delay)
-        remaining = deadline - monotonic()
+        current = clock.pauses
+        if current is not pauses:
+            # 继续后只承认新画面，不把暂停前后的两帧拼成连续确认。
+            confirming = False
+            pauses = current
+            if callable(hold_guard):
+                hold_guard(delay)
+        if pauses.since is not None:
+            continue
+        remaining = deadline - clock()
         if remaining <= 0:
             break
         # 执行器默认可等待 6 秒，取帧也必须计入本次网络等待。
         frame = task.executor.next_frame(time_out=min(1.0, remaining))
+        if clock.pauses is not pauses:
+            # 取帧本身也可能等待用户继续，此次结果的采集时间不确定。
+            confirming = False
+            continue
         available = (
             isinstance(frame, np.ndarray)
             and frame.size > 0
             and (frame.ndim == 2 or (frame.ndim == 3 and frame.shape[2] in (3, 4)))
         )
-        elapsed = monotonic() - started
+        elapsed = clock() - started
         if elapsed >= TIMEOUT_SECONDS:
             break
-        if available and not visible(frame):
+        clear = available and not visible(frame)
+        if clock.pauses is not pauses:
+            confirming = False
+            continue
+        if clear:
             if confirming:
                 if notice:
                     task.info_set("网络加载", "加载圈已消失")

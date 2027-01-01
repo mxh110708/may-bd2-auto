@@ -37,6 +37,7 @@ from src.utils.known_popups import (  # noqa: F401 - re-exported for the tasks
 )
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
 from src.utils.press_confirm import SLOW_PC_GRACE_SECONDS
+from src.utils.task_clock import TaskClock
 from src.utils.wait_limits import (
     LOADING_MAX_SECONDS,
     POPUP_LOOK_SECONDS,
@@ -502,7 +503,8 @@ class ClaimPageMixin(TaskVisionMixin):
         # The page after an entry press comes after a loading screen: a load
         # wait (Leo 2026-10-15 「你单纯等载入怎么可以改成只等10秒」).
         wait = None
-        started = monotonic()
+        clock = TaskClock(self, monotonic)
+        started = clock()
         if timeout is None:
             try:
                 timeout = float(self.config.get("页面等待秒数", LOADING_MAX_SECONDS))
@@ -520,7 +522,7 @@ class ClaimPageMixin(TaskVisionMixin):
                 return True
             loading = self._match(frame, LOADING_TEMPLATE)
             self.info_set(f"{label} loading", f"{loading.score:.3f}")
-            now = monotonic()
+            now = clock()
             self.info_set("等待页面", f"{label} {now - started:.0f}/{timeout:.0f}秒")
             # Another page's title that stays unchanged means the click went
             # nowhere; waiting the full timeout only looks like a freeze
@@ -546,13 +548,13 @@ class ClaimPageMixin(TaskVisionMixin):
                 # itself (a load wait does it in ProgressWait).
                 popup_look_at = now + POPUP_LOOK_SECONDS
                 if self.close_known_popup(label, info_only=True):
-                    end_at = max(end_at, monotonic() + POPUP_LOOK_SECONDS)
+                    end_at = max(end_at, clock() + POPUP_LOOK_SECONDS)
                     continue
             self.sleep(0.5)
         if not quiet:
             self.log_info(f"{label}：等待页面标题 {'/'.join(title_keywords)} 超时。")
             self._note_why(
-                f"没进到「{label}」页面（{monotonic() - started:.0f}秒内左上角标题读到"
+                f"没进到「{label}」页面（{clock() - started:.0f}秒内左上角标题读到"
                 f"「{last_text or '未识别到文字'}」）"
             )
             self._save_flow_diagnostic(f"{self.claim_log_name}_{label}_title_failed")
