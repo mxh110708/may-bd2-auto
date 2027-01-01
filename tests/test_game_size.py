@@ -197,6 +197,35 @@ class GameSizeTest(unittest.TestCase):
         self.assertIn(reason, text)
         self.assertNotIn("建议把游戏改成全屏", text)
 
+    def test_aspect_advice_uses_the_saved_target_without_conflicting_suggestions(self):
+        from src.ui.manual_resolution import GAME_ASPECT_MESSAGE
+
+        reason = GAME_ASPECT_MESSAGE.format(size="1445 × 885")
+        text = game_size.message((1445, 885), reason, target=(2560, 1440))
+        self.assertIn("16:9", text)
+        self.assertIn("2560×1440", text)
+        for unrelated in ("串流", "全屏", "「调整」", "1920×1080"):
+            self.assertNotIn(unrelated, text)
+
+    def test_changed_size_or_window_retries_immediately(self):
+        found = executor(1445, 885)
+        task = Recorder(found)
+        clock = Clock()
+        no = resizes_to(found, size=(1445, 885), reason="未能调整窗口大小")
+        for hwnd in (101, 101, 102):
+            found.device_manager.hwnd_window.hwnd = hwnd
+            self.assertTrue(
+                game_size.fix_or_warn(task, resize=no, sleep=clock.sleep, monotonic=clock)
+            )
+        self.assertEqual(2, len(no.calls))
+        found.device_manager.capture_method.width = 1550
+        found.device_manager.capture_method.height = 871
+        yes = resizes_to(found)
+        self.assertFalse(
+            game_size.fix_or_warn(task, resize=yes, sleep=clock.sleep, monotonic=clock)
+        )
+        self.assertEqual(1, len(yes.calls))
+
     def test_resize_that_does_not_take_warns(self):
         found = executor(1467, 824)
         resize = resizes_to(found, size=(1467, 824))
@@ -683,6 +712,28 @@ class KeepFixedTest(unittest.TestCase):
         game_size._last_failed_fix["at"] = 0.0  # only the gap is checked here
         clock.now += 5
         self.assertFalse(
+            game_size.keep_fixed(task, resize=resize, sleep=clock.sleep, monotonic=clock)
+        )
+        self.assertEqual(1, len(resize.calls))
+
+    def test_oscillating_sizes_keep_the_short_guard_but_can_retry_before_ten_minutes(self):
+        self.in_run()
+        found = executor(1445, 885)
+        task = Recorder(found)
+        clock = Clock()
+        refused = resizes_to(found, size=(1445, 885), reason="未能调整窗口大小")
+        self.assertFalse(
+            game_size.keep_fixed(task, resize=refused, sleep=clock.sleep, monotonic=clock)
+        )
+        found.device_manager.capture_method.width = 1550
+        found.device_manager.capture_method.height = 871
+        resize = resizes_to(found)
+        self.assertFalse(
+            game_size.keep_fixed(task, resize=resize, sleep=clock.sleep, monotonic=clock)
+        )
+        self.assertEqual([], resize.calls)
+        clock.now += game_size.REFIX_GAP_SECONDS + 1
+        self.assertTrue(
             game_size.keep_fixed(task, resize=resize, sleep=clock.sleep, monotonic=clock)
         )
         self.assertEqual(1, len(resize.calls))

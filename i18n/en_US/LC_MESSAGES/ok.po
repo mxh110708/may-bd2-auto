@@ -2206,6 +2206,9 @@ msgstr "See today's report"
 msgid "窗口没有稳定到目标分辨率，当前客户区为 {size}。"
 msgstr "The window didn't settle at the target size; it is now {size}."
 
+msgid "游戏窗口仍为 {size}。请在游戏的「设置 → 图像」中，将「画面模式」下方的比例选为 16:9，然后重试。"
+msgstr "The game window is still {size}. In the game, open Settings → Graphics, select 16:9 under Screen Mode, then try again."
+
 msgid ""
 "第一次要先设定：\n"
 "• 会跳出 Windows 确认，请按「是」\n"

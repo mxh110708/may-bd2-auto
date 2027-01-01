@@ -270,11 +270,13 @@ def stream_hint(size: tuple[int, int]) -> str:
 
 
 def message(size: tuple[int, int], reason: str = "", *, target: tuple[int, int] = FIX_SIZE) -> str:
+    resolution = f"{target[0]}×{target[1]}"
+    if "16:9" in reason:
+        return f"未能自动调整为 {resolution}。{reason}本次任务将继续，画面识别可能受影响。"
     head = (
         f"游戏画面是 {size[0]}×{size[1]}，不是 1920×1080、2560×1440、3840×2160，"
         "很容易认不准、卡住，任务很可能失败。"
     ) + stream_hint(size)
-    resolution = f"{target[0]}×{target[1]}"
     if "窗口模式" in reason:
         # The game's own 全屏 keeps it at the screen's size (a 16:10 screen,
         # 2026-10-12): the reason already says what to change in the game,
@@ -450,6 +452,11 @@ def should_notify(now: float | None = None) -> bool:
 NOTICE_KEY = "画面大小提醒"
 
 
+def _failed_recently(key, now: float) -> bool:
+    """同一窗口、实际尺寸和目标尺寸才共用冷却时间。更改游戏比例后可以立即重试。"""
+    return _last_failed_fix.get("key") == key and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS
+
+
 def fix_or_warn(
     task,
     *,
@@ -492,11 +499,8 @@ def fix_or_warn(
     now = monotonic()
     hwnd = _window_handle(executor)
     target = _drift_target(hwnd)
-    drift = (hwnd, target) if target is not None else None
-    recently_failed = (
-        _last_failed_fix["at"] and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS
-        and _last_failed_fix.get("drift") == drift
-    )
+    key = (hwnd, size, target or FIX_SIZE)
+    recently_failed = _failed_recently(key, now)
     if recently_failed:
         reason = _last_failed_fix.get("reason", "")
     elif target is not None:
@@ -526,7 +530,7 @@ def fix_or_warn(
         after = current_size(executor)
         reason = f"调整后画面是 {after[0]}×{after[1]}" if after else "调整后读不到画面大小"
     if not recently_failed:
-        _last_failed_fix.update(at=now, reason=reason, drift=drift)
+        _last_failed_fix.update(at=now, reason=reason, key=key)
     text = message(size, reason, target=target or FIX_SIZE)
     task.info_set(NOTICE_KEY, text)
     task.log_warning(text, notify=should_notify())
@@ -545,7 +549,7 @@ def _square_up(task, size, target, resize, sleep, monotonic) -> None:
         if near_size(client) != target:
             return
         size = client
-    key = (getattr(window, "hwnd", None), target)
+    key = (getattr(window, "hwnd", None), size, target)
     now = monotonic()
     if (
         _last_failed_square["window"] == key
@@ -606,14 +610,12 @@ def keep_fixed(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic)
     hwnd = _window_handle(executor)
     target = _drift_target(hwnd) or FIX_SIZE
     now = monotonic()
+    # 修改比例后重新启动任务可以立即尝试。运行中的逐帧检查仍须防止窗口来回跳动。
     drift = (hwnd, target)
+    key = (hwnd, size, target)
     if _last_refix.get("drift") == drift and now - _last_refix["at"] < REFIX_GAP_SECONDS:
         return False
-    if (
-        _last_failed_fix["at"]
-        and now - _last_failed_fix["at"] < NOTIFY_GAP_SECONDS
-        and _last_failed_fix.get("drift") in (None, drift)
-    ):
+    if _failed_recently(key, now):
         return False
     _last_refix.update(at=now, drift=drift)
     before_run = dict(_to_restore)
@@ -634,7 +636,7 @@ def keep_fixed(task, *, resize=None, sleep=time.sleep, monotonic=time.monotonic)
     if not reason:
         after = current_size(executor)
         reason = f"调整后画面是 {after[0]}×{after[1]}" if after else "调整后读不到画面大小"
-    _last_failed_fix.update(at=now, reason=reason, drift=drift)
+    _last_failed_fix.update(at=now, reason=reason, key=key)
     text = (
         f"任务运行期间，游戏窗口分辨率变为 {size[0]}×{size[1]}，"
         f"未能恢复到 {target[0]}×{target[1]}（{reason}）。"
