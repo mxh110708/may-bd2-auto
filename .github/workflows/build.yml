@@ -72,6 +72,9 @@ jobs:
             tests.test_clone_hello_restore_1221 `
             tests.test_clone_hello_account `
             tests.test_clone_sign_in_account `
+            tests.test_clone_connect_check.LaunchFailureTest `
+            tests.test_clone_auth_error.FailureFlowTest `
+            tests.test_clone_auth_error.MicrosoftAccountPasswordTest `
             tests.test_game_sound `
             tests.test_story_page `
             tests.test_skill_practice `

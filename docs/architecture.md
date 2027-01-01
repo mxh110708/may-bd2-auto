@@ -58,11 +58,17 @@ src.tasks.*（一键日常 / 跑商 / 跑图 / 推剧情 / 塔洛斯 / 无限抽
 | 首页与总览 | 首页保留日常和周常看板。总览展示调度器、运行中和待运行队列，按实际子任务与本次运行编号汇总日志，隔离主桌面和分身 | `test_home_summary`、`test_overview_page`、`test_unified_log_and_feedback` |
 | 专项玩法 | 纯视觉任务，保留剧情暂停、战败人工接管和同排推进。钓鱼默认按次数，魂之盘保护手动开局 | `test_story_page`、`test_fishing_page`、`test_soul_wager_task` |
 | 付费与处置 | 免费钻石、格鲁Talk、付费钥匙、稀有鱼出售、自动购买和筹码兑换均需明确选择。保留抽抽乐支付区与天赋练习购买拦截 | `test_free_diamond`、`test_glu_talk`、`test_redemption_tower_count`、`test_fishing_task`、`test_gacha_page`、`test_skill_practice` |
-| 分身 | 分辨率、帧率、窗口缩放独立设置。默认 1080p、60 FPS、原始尺寸。保留软件编码、GPU 渲染、WDDM、AVC444、轮播保护与分身铺满。编码变化只记录，刷新和重连由用户发起 | `test_clone_display`、`test_game_size`、`check_clone_display.ps1`、`check_clone_wallpaper.py` |
+| 分身 | 分辨率、帧率、窗口缩放独立设置。默认 1080p、60 FPS、原始尺寸。保留软件编码、GPU 渲染、WDDM、AVC444、轮播保护与分身铺满。托盘只保留显示和关闭。编码变化只记录，已连接会话断线后不重连 | `test_clone_display`、`test_clone_sign_in_account`、`test_game_size`、`check_clone_display.ps1`、`check_clone_wallpaper.py` |
 | 任务恢复 | 登录等待绑定账号，网络加载保留 60 秒总限时。区分空帧、卡屏和确实离开页面。跑商保留价格、库存和金币复核，跑图未完成时保留进度 | `test_login_resume_guard`、`test_network_delay`、`test_sell_wait_gold`、`test_map_trade_progress` |
 | 界面与发布 | 保留霞鹜文楷、三档字号、明暗主题和中英文界面。用户文案使用大陆简体，游戏 OCR 样本与配置键保持原义。正式版跟踪 main，测试版跟踪 beta | `test_app_font`、`test_ui_design_language`、`test_translations`、`test_portable_updater` |
 
 发布前复查 `.github/workflows/build.yml` 的测试清单，并为新增保护补充失败用例。离线截图、模拟执行器和真实游戏验证应分别记录。
+
+### v0.6.30 桌面分身
+
+移除托盘刷新、恢复窗口时的延迟强制重绘、手动重连和断线后的三次重试。正常缩放与桌面壁纸保护独立保留。查看器请求关闭本次连接的 RDP 控件自动重连，继续记录连接状态、断开原因、显示参数和可用的编码器事件。已登录后断开不执行首次登录的凭据检查，不自动注销分身。若工具尚未启动，向主桌面返回 `failed disconnected`，结束等待并清理待启动任务。
+
+微软账号首次登录的单次校验重试、游戏内网络恢复和手动刷新诊断信息均独立于分身画面刷新。本版仅调整本仓实现，上游核对基线仍为 `4310867a27b94a818b1f038d2ac302f4fa0325cc`。
 
 ### v0.6.29 上游核对记录
 
