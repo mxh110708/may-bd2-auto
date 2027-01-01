@@ -143,6 +143,21 @@ TERMS_WHY = (
 )
 
 
+def connection_lost(vision, frame) -> str:
+    """仅诊断已确认的断线提示或标题页，不点击弹窗，也不把其他错误当作断线。"""
+    if frame is None or not callable(getattr(vision, "ocr_boxes", None)):
+        return ""
+    try:
+        boxes = vision.ocr_boxes(frame, "服务器提示")
+    except Exception:
+        reraise_if_stopping()
+        return ""
+    error = known_popups.server_error(boxes)
+    if error is not None and error.disconnected:
+        return f"与游戏服务器的连接已断开（{error.code}），需要重新登录"
+    return TITLE_WHY if title_screen.shown(boxes, frame.shape) else ""
+
+
 def _request_valid(task) -> bool:
     """自动登录回主页期间，账号变化或原任务停止后不再操作游戏。"""
     valid = getattr(task, "login_recovery_valid", None)

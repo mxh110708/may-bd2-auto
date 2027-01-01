@@ -1,6 +1,6 @@
 {
  "source": "https://browndust2-db.souseha.com",
- "fetched": "2026-12-18",
+ "fetched": "2026-12-31",
  "note": "names, skills and SP; portraits in costumes/; refresh with tools/fetch_souseha_characters.py",
  "characters": [
   {
@@ -947,6 +947,23 @@
       3
      ],
      "burst_sp": []
+    },
+    {
+     "id": "Rafina_4",
+     "name_zh_cn": "巡逻战甲",
+     "name_en": "Geared Patroller",
+     "skill_zh_cn": "系统封锁",
+     "skill_en": "System Lockdown",
+     "sp": [
+      4,
+      3
+     ],
+     "burst_sp": [
+      1,
+      1,
+      1
+     ],
+     "added": "2026-12-31"
     }
    ]
   },
@@ -1887,7 +1904,7 @@
      "id": "Levia_3",
      "name_zh_cn": "过热",
      "name_en": "Overheat",
-     "skill_zh_cn": "野兽超速",
+     "skill_zh_cn": "野兽超限驱动",
      "skill_en": "Beast Overdrive",
      "sp": [
       4,
@@ -2593,7 +2610,11 @@
       4,
       3
      ],
-     "burst_sp": []
+     "burst_sp": [
+      1,
+      1,
+      1
+     ]
     }
    ]
   },

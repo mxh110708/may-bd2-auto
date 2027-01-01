@@ -176,6 +176,11 @@ def relative_roi_center(
     left, top, right, bottom = relative_roi
     return round((left + right) / 2 * width), round((top + bottom) / 2 * height)
 
+
+class MapConnectionLost(Exception):
+    """中断整个跑图阶段，让任务的通用恢复流程确认登录状态。"""
+
+
 class SkillExecutionMixin:
     @staticmethod
     def _action_detection_is_stable(
@@ -1230,6 +1235,17 @@ class SkillExecutionMixin:
         texts = getattr(getattr(self, "_last_count_read", None), "texts", ()) or ()
         return any(re.search(r"\d", str(text)) for text in texts)
 
+    def _check_connection(self) -> None:
+        from src.tasks.recovery import connection_lost
+
+        vision = getattr(self, "vision", None)
+        if callable(getattr(vision, "capture", None)) and callable(
+            getattr(vision, "ocr_boxes", None)
+        ):
+            reason = connection_lost(vision, vision.capture())
+            if reason:
+                raise MapConnectionLost(reason)
+
     def _left_field_after_blind_press(self, action: SkillAction) -> str:
         """A press made without its icon seen opened another page (live 4K
         2026-11-09: a potion skill in slot 4 opened 炼金术): the skill bar is
@@ -1254,6 +1270,8 @@ class SkillExecutionMixin:
                 "不按 Esc，先逃跑再重做这张图。"
             )
             return "battle"
+        # 断线提示会遮住技能栏。保留点击记录供重登后对账，不补按技能或 Esc。
+        self._check_connection()
         bad = getattr(self, "_bad_slots", None)
         if bad is None:
             bad = self._bad_slots = set()

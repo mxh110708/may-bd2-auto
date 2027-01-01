@@ -14,6 +14,7 @@ from src.tasks.DailyBatchTask import (
     DailyBatchChild,
     DailyBatchTask,
 )
+from src.tasks.MapCollectionTask import MapCollectionTask
 from src.tasks.run_history import RunHistoryStore, set_default_store
 
 _report_dir = None
@@ -150,6 +151,65 @@ class TitleScreenBatchTest(unittest.TestCase):
         waits = schedule.delay_after_run.call_args_list
         self.assertNotIn(mock.call("快速狩猎", ok=False), waits)
         self.assertNotIn(mock.call("广场女神像", ok=False), waits)
+
+    def test_map_title_resumes_even_when_normal_failures_stop(self):
+        calls = []
+        task = self._batch(calls)
+        first, failed, later = task.child_tasks
+        # 首页会把偷窃排在跑图后面，其余任务默认在跑图之前。
+        task.child_tasks = (
+            first,
+            DailyBatchChild("每周跑图", MapCollectionTask),
+            DailyBatchChild("偷窃", later.task_class),
+        )
+        task.config.update({"每周跑图": True, "偷窃": True, "失败后继续": False})
+        lookup = task._executor.get_task_by_class
+        child = lookup(failed.task_class)
+        child.name = "每周跑图"
+        task._executor.get_task_by_class = (
+            lambda cls: child if cls is MapCollectionTask else lookup(cls)
+        )
+
+        def collect():
+            calls.append(child.name)
+            if calls.count(child.name) == 1:
+                child._recovery_saw_title = True
+                task._auto_login_pending = lambda: True
+                return False
+            return True
+
+        child.run = collect
+        schedule = mock.Mock()
+        with (
+            mock.patch("src.tasks.scheduler.default_store", return_value=schedule),
+            mock.patch.object(DailyBatchTask, "_recover_home") as home,
+        ):
+            self.assertFalse(task.run(RUN_MODE_ALL))
+            self.assertTrue(task._start_after_login)
+            self.assertEqual(["公会、小屋、酒馆", "每周跑图"], calls)
+            waits = schedule.delay_after_run.call_args_list
+            self.assertNotIn(mock.call("每周跑图", ok=False), waits)
+            task._auto_login_pending = lambda: False
+            self.assertTrue(task.run())
+            self.assertEqual(["公会、小屋、酒馆", "每周跑图", "每周跑图", "广场女神像"], calls)
+            self.assertFalse(child._recovery_saw_title)
+            home.assert_not_called()
+
+    def test_login_exception_does_not_override_stop_for_other_failures(self):
+        task = self._batch([])
+        task.config["失败后继续"] = False
+        for cls, title, pending in (
+            (MapCollectionTask, False, True),
+            (MapCollectionTask, True, False),
+            (task.child_tasks[1].task_class, True, True),
+        ):
+            task._auto_login_pending = mock.Mock(return_value=pending)
+            with mock.patch.object(DailyBatchTask, "_recover_home") as home:
+                child = SimpleNamespace(_recovery_saw_title=title)
+                key = "每周跑图" if cls is MapCollectionTask else "失败项"
+                self.assertFalse(task._continue_after_failure(child, DailyBatchChild(key, cls)))
+                home.assert_not_called()
+                self.assertFalse(getattr(task, "_start_after_login", False))
 
     def test_the_run_after_the_login_goes_on_from_where_it_was(self):
         # 跑勾选的: what this run did is not done again, the interrupted one is.

@@ -190,6 +190,10 @@ class MapAutomationTaskBase(BaseBD2Task):
                                 "fail", f"{name}：{message}" if message else name
                             )
                             self._save_diagnostic(f"{self.diagnostic_prefix}_{name}_failed")
+                            # 断线时停止后续阶段，直接交给任务的通用恢复流程核对弹窗和标题页。
+                            if getattr(result, "disconnected", False) is True:
+                                stranded = True
+                                break
                     except (TaskDisabledException, FinishedException):
                         raise
                     except FrozenScreen as exc:

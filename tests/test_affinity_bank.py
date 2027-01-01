@@ -9,6 +9,21 @@ from src.tasks.affinity import answers
 
 
 class BankTest(unittest.TestCase):
+    def test_patrol_armor_uses_the_same_costume_as_the_character_book(self):
+        from src.tasks.fiend_hunt import costumes
+
+        armor = answers.find_costume("巡逻战甲", "拉菲娜")
+        self.assertEqual("Rafina_4", armor.id)
+        self.assertEqual(15, len(armor.questions))
+        pick = answers.pick_answer(["藏在表里的电池。", "发条里储存的能量。"], armor)
+        self.assertEqual((1, True), (pick.index, pick.known))
+        costume = costumes.book().costume(armor.id)
+        self.assertEqual(
+            ("拉菲娜", "巡逻战甲", "系统封锁"), (costume.character, costume.name, costume.skill)
+        )
+        self.assertEqual(((4, 3), (1, 1, 1)), (costume.sp, costume.burst_sp))
+        self.assertIsNotNone(costumes.portrait(armor.id))
+
     def test_bank_has_every_costume_with_fifteen_questions(self):
         costumes = answers.bank()
         self.assertGreaterEqual(len(costumes), 22)

@@ -901,6 +901,7 @@ class ChildBatchTask(PauseAware, BaseTask):
                 task._item_limit_seconds = item_limit_seconds(child.config_key)
                 task.info_clear()
                 task.done_already_note = ""
+                task._recovery_saw_title = False
                 with suppress_task_completion_notifications(task):
                     child_ok = bool(task.run())
                     if child_ok and child.config_key == QUICK_HUNT_KEY:
@@ -935,7 +936,7 @@ class ChildBatchTask(PauseAware, BaseTask):
                 self.executor.reset_scene(check_enabled=False)
 
         self.info_set("当前子任务", "-")
-        if not self._game_crashed and not self._game_closed():
+        if not self._title_screen_hit and not self._game_crashed and not self._game_closed():
             # Opens a finished 重复战斗's result; one still running is left.
             self._finish_background_pvp(f"{self.batch_label}结束前")
         progress.publish()
@@ -1256,10 +1257,18 @@ class ChildBatchTask(PauseAware, BaseTask):
     def _continue_after_failure(self, task, child: DailyBatchChild) -> bool:
         """Return True when the batch may go on after ``child`` failed."""
         label = task_label(child.config_key)
-        if not bool(self.config.get("失败后继续", True)):
+        go_on = bool(self.config.get("失败后继续", True))
+        # 跑图回到标题页时由原账号的自动登录接管。普通失败和消费任务仍遵守停止设置。
+        map_login = (
+            child.config_key == MAP_CHILD_KEY
+            and child.task_class is MapCollectionTask
+            and getattr(task, "_recovery_saw_title", False)
+            and self._auto_login_pending()
+        )
+        if not go_on and not map_login:
             self.log_warning(f"{self.batch_label}：{label} 失败，停止后续子任务。")
             return False
-        if self._recover_home(task):
+        if not map_login and self._recover_home(task):
             self.log_warning(f"{self.batch_label}：{label} 失败，已回到主页，继续后续子任务。")
             return True
         if getattr(task, "_recovery_saw_title", False) and self._auto_login_pending():
@@ -1273,6 +1282,10 @@ class ChildBatchTask(PauseAware, BaseTask):
             # re-queues this batch, which goes on from where it was.
             self._title_screen_hit = True
             self._resume_after_login()
+            if not self._start_after_login:
+                self._title_screen_hit = False
+                self.log_warning(f"{self.batch_label}：自动登录请求已失效，已停止后续子任务。")
+                return False
             self.log_warning(
                 f"{self.batch_label}：游戏回到了标题画面，自动登录后继续执行未完成的子任务。"
             )

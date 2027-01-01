@@ -183,6 +183,7 @@ class CollectionResult:
     depleted: bool = False
     completed_submaps: int = 0
     message: str = ""
+    disconnected: bool = False
 
 
 STORY_CARD_NAMES = (

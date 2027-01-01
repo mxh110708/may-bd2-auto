@@ -21,7 +21,7 @@ from src.tasks.map_trade.collector_constants import (
     SearchCountdownSession,
     SkillExecutionResult,
 )
-from src.tasks.map_trade.collector_skills import SkillExecutionMixin
+from src.tasks.map_trade.collector_skills import MapConnectionLost, SkillExecutionMixin
 from src.tasks.map_trade.models import (
     COLLECTABLE_CARDS,
     LAST_MAP_THEN_TOWN_CARD_IDS,
@@ -161,8 +161,15 @@ class Collector(SkillExecutionMixin):
         self._cards_without_skills: set[str] = set()
         self._card_now = None
         self._pressed_times = {}
+        disconnected = False
         try:
             return self._with_skipped_cards(self._run_collection())
+        except MapConnectionLost as exc:
+            disconnected = True
+            where = f"{self._card_now.label}：" if self._card_now else ""
+            message = f"{where}{exc}。已保留跑图进度。"
+            self.task.log_warning(f"地图采集：{message}")
+            return CollectionResult(False, message=message, disconnected=True)
         except SkillLayoutWrong as exc:
             self.task.log_warning(f"地图采集：{exc}")
             # Nothing to collect with: from 主页 it would end the same.
@@ -177,7 +184,7 @@ class Collector(SkillExecutionMixin):
                 message=f"地图采集流程异常：{exc}",
             )
         finally:
-            stopped = stopping()
+            stopped = disconnected or stopping()
             if not stopped:
                 self._restore_on_last_field()
             self._restore_skill_group(stopped=stopped, final=True)
@@ -944,6 +951,7 @@ class Collector(SkillExecutionMixin):
         every later card.  It is skipped from the home screen, nothing is
         recorded for it and it stays in 跑图章节.
         None = go on; a result = stop, home was not reached."""
+        self._check_connection()
         self._skipped_cards.append(card)
         self._skip_reasons.setdefault(card.card_id, reason)
         self.task.log_warning(f"地图采集：{card.label}{reason}，先跳过，继续下一张。")

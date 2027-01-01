@@ -33,10 +33,8 @@ CORNER_MAX_Y = 0.15
 # 2026-11-09, #528) and reads UID as JID: the digits stay exact.
 VERSION_PATTERN = re.compile(r"^\W?v?\d+\.\d+\.\d+")
 UID_PATTERN = re.compile(r"^[uj][il1|]d[:：;]?\d{5,}")
-# The spinner's words while the title is still starting.  启动游戏中 is the
-# live 繁中 frame; the others are the same words in the other languages
-# (not seen yet).
-STARTING_WORDS = ("启动游戏中", "ゲーム起动中", "게임시작중", "startinggame")
+# 简体客户端会显示「游戏启动中」，两种语序都要等文字消失后再操作。
+STARTING_WORDS = ("启动游戏中", "游戏启动中", "ゲーム起动中", "게임시작중", "startinggame")
 # Where a wake tap goes: the blank upper middle of the title (the live test
 # point, 960,200 at 1920x1080), away from the corner buttons (power,
 # settings) and the logo.
