@@ -82,8 +82,22 @@ def _words_in(nav, frame, roi):
     ]
 
 
+def _event_story_list(nav, frame):
+    from src.tasks.claim_page import PAGE_TITLE_ROI
+    from src.tasks.event_story import is_list_title
+
+    x, y, w, h = PAGE_TITLE_ROI
+    sx, sy = 1920 / frame.shape[1], 1080 / frame.shape[0]
+    return is_list_title([
+        box for box in nav.task.ocr(frame=frame)
+        if x <= (box.x + box.width / 2) * sx <= x + w
+        and y <= (box.y + box.height / 2) * sy <= y + h
+    ])
+
+
 # name -> (check, the pages it says yes on)
 CHECKS = {
+    "活动剧情页": (_event_story_list, {"event_story_list"}),
     "魂之盘大厅": (
         lambda nav, frame: soul_wager.is_lobby(_words_in(nav, frame, soul_wager.LIST_ROI)),
         {"soul_wager_lobby"},

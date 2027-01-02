@@ -5,6 +5,10 @@
   "修画面认错的 bug 时，把玩家的画面加进来（docs/dev-notes/bug-prevention.md）。"
  ],
  "pages": {
+  "event_story/hub_badge_cn.jpg": "event_hub",
+  "event_story/hub_badge_tw.jpg": "event_hub",
+  "event_story/list_ep2_ready_cn.jpg": "event_story_list",
+  "event_story/list_ep2_ready_tw.jpg": "event_story_list",
   "affinity/detail_lv15_locked_2k.jpg": "affinity_detail",
   "affinity/detail_lv15_locked_tw_1080p.jpg": "affinity_detail",
   "affinity/detail_lv16_used_2k.jpg": "affinity_detail",

@@ -540,7 +540,7 @@ def vote_entry_ended(boxes: list) -> bool:
 # hides it.
 VOTE_MISSED_KEY = "_人气投票没入口的日子"
 VOTE_SURELY_ON_UNTIL = "2026-12-25"
-VOTE_HIDE_BY = "2027-01-10"
+VOTE_HIDE_BY = "2027-01-01"
 VOTE_MISSED_DAYS = 2
 
 

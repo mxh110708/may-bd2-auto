@@ -954,7 +954,7 @@ class ChildBatchTask(PauseAware, BaseTask):
                 self._week_done_already[key] = str(already)
             progress.skip(key, already_done=True)
             run_report.row_ended(key, run_report.SKIP, already)
-            self.log_info(f"{self.batch_label}：{label} {already}，跳过。")
+            self.log_info(f"{self.batch_label}：{label} {str(already).rstrip('。')}，跳过。")
         else:
             progress.completed.append(key)
             progress.publish()
@@ -1032,6 +1032,8 @@ class ChildBatchTask(PauseAware, BaseTask):
     def _log_unselected(self, keys: list[str]) -> None:
         from src.tasks.run_history import default_store
 
+        if VOTE_CHILD_KEY in keys and self._vote_over():
+            keys = [key for key in keys if key != VOTE_CHILD_KEY]
         weekly = {c.config_key: c for c in self.child_tasks if c.weekly}
         done = []
         for key in keys:

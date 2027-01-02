@@ -13,7 +13,7 @@ from itertools import count
 from ok.task.exceptions import TaskDisabledException
 from qfluentwidgets import FluentIcon
 
-from src.tasks import login_resume
+from src.tasks import login_resume, recovery, story_skip
 from src.tasks.BaseBD2Task import RecognitionConfig
 from src.tasks.RewardClaimTasks import _ClaimTaskBase
 from src.tasks.soul_wager import missions, options, planner, run_state, screen, token_shop
@@ -51,6 +51,11 @@ TURN_SECONDS = 0.6  # until a held piece shows the cells it would take
 MORE_TURNS = 8  # twice round: a right click is sometimes not taken
 MOVES_MAX = 80  # one stage's shop
 FAILED_MOVES_MAX = 6  # of one stage: then the board is not what we think
+BESIDE_MAX = 3
+BESIDE_WHY = (
+    "连续 {n} 次购买后未能放置到棋盘，已停止购买。请检查仓库并手动布阵，"
+    "再继续挑战。若反复出现，请检查 HDR、滤镜和亮度设置，避免在布阵时移动鼠标。"
+)
 # Live 8-10 s at the game's x3.0; long ones of the late stages were not seen.
 FIGHT_MAX_SECONDS = 300.0
 FIGHT_LOOKS = 25  # 常规战斗无需每帧检查教学，约 20 秒未结算再检查。
@@ -90,6 +95,7 @@ class SoulWagerTask(_ClaimTaskBase):
         )
         self.icon = FluentIcon.GAME
         self._missed: Counter[int] = Counter()  # uid -> presses in vain, this run
+        self._beside = 0  # bought and left beside the board, one after another
         self.default_config[BOARD_KEY] = NEXT_BOARD
         self.config_type[BOARD_KEY] = {"type": "drop_down", "options": BOARD_CHOICES}
         self.config_description[BOARD_KEY] = "可选指定棋盘，或按顺序挑战所有未通关的棋盘。"
@@ -287,6 +293,7 @@ class SoulWagerTask(_ClaimTaskBase):
 
     def _play_run(self, run: Run, name: str, stages: int) -> str:
         self._missed.clear()
+        self._beside = 0
         for _ in range(stages + run.tries):
             self.info_set(
                 "当前阶段", f"第 {run.board} 盘 第 {run.stage}/{stages} 关：选购棋子并布阵"
@@ -307,7 +314,7 @@ class SoulWagerTask(_ClaimTaskBase):
             )
             if result.on is None:
                 run_state.forget(self._checked_account())
-                if not self._press("离开", result.leave, self._lobby, self._result):
+                if not self._press("离开", result.leave, self._lobby_or_mode, self._result):
                     self._note_why("未能从结算页返回棋盘列表")
                     return STOPPED
                 return CLEARED if result.won else OUT_OF_TRIES
@@ -352,6 +359,11 @@ class SoulWagerTask(_ClaimTaskBase):
     def _open_lobby(self) -> bool:
         if self._lobby() is not None:
             return True
+        if screen.pve_point(self._boxes(screen.MODE_ROI, "模式选择")) is not None:
+            if self._wait(self._lobby_past_story, LOADING_MAX_SECONDS) is not None:
+                return True
+            self._note_why("选择 PVE 模式后未能进入棋盘列表")
+            return False
         home = self._wait_for_home_confirmation(f"{LABEL}入口前主页确认", timeout=3.0)
         if not home:  # 有备案：走回主页流程
             from src.tasks.recovery import recover_to_home
@@ -384,11 +396,32 @@ class SoulWagerTask(_ClaimTaskBase):
         self._click_reference(*point, after_sleep=1.0)  # 不用确认：还停在珍藏集就再点一次，再等大厅
         if not self._wait(lambda: not self._shelf_shown(), 5.0):
             self._click_reference(*point, after_sleep=1.0)  # 不用确认：下面等大厅
-        if self._wait(self._lobby, LOADING_MAX_SECONDS) is None:
+        if self._wait(self._lobby_past_story, LOADING_MAX_SECONDS) is None:
             self._note_why(f"点击第 {screen.SHELF_COLUMN + 1} 张战斗卡带后，未找到{LABEL}棋盘列表")
             self._save_flow_diagnostic("soul_wager_lobby_failed")
             return False
         return True
+
+    def _lobby_past_story(self):
+        lobby = self._lobby()
+        if lobby is not None:
+            return lobby
+        if story_skip.reading_of(self.capture_frame()) is not None:
+            if recovery._leave_story(self, self._quick_vision(), LABEL) != "left":
+                return None
+            return self._lobby_or_mode()
+        return self._past_mode_page()
+
+    def _lobby_or_mode(self):
+        return self._lobby() or self._past_mode_page()
+
+    def _past_mode_page(self):
+        point = screen.pve_point(self._boxes(screen.MODE_ROI, "模式选择"))
+        if point is None:
+            return None
+        self.log_info(f"{LABEL}：已确认模式选择页，进入 PVE 模式。")
+        self._click_reference(*point, after_sleep=1.0)  # 不用确认：下方核对棋盘列表
+        return self._lobby()
 
     def _shelf_shown(self) -> bool:
         words = "".join(box.name for box in self._boxes(collection.COLLECTION_TITLE_ROI, "珍藏集"))
@@ -1047,6 +1080,14 @@ class SoulWagerTask(_ClaimTaskBase):
                     failed += 1
                 # Either way it is not asked for again.
                 offers[move.slot] = replace(offer, sold=True)
+                if getattr(self, "_beside", 0) >= BESIDE_MAX:
+                    run.then = None
+                    run_state.save(run, self._checked_account())
+                    why = BESIDE_WHY.format(n=self._beside)
+                    self._note_why(why)
+                    self.no_redo(why)  # from 主页 again it would only buy more
+                    self._save_flow_diagnostic("soul_wager_beside_board")
+                    return False
             elif move.kind == planner.RESERVE:
                 self._reserve(move.slot)
                 offers[move.slot] = replace(offers[move.slot], reserved=True)
@@ -1205,7 +1246,9 @@ class SoulWagerTask(_ClaimTaskBase):
                         f"{LABEL}：{offer.item.name} 已购买，未能放到 {piece.at}，暂留在棋盘外。"
                     )
                     self._close_card()  # of that piece: it can lie over the next move
+                    self._beside = getattr(self, "_beside", 0) + 1
                     return False
+                self._beside = 0
                 run.add(piece)
                 return True
         self.log_info(

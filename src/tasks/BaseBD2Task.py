@@ -1270,6 +1270,7 @@ class BaseBD2Task(PauseAware, BaseTask):
         another PC or in another tool): 一键日常 lists it as 跳过 with ``note``
         instead of 完成 (Leo 2026-10-28 「应该判定已跳过 已完成就好」)."""
         self.done_already_note = note
+        self.done_already_at = time.time()
 
     def home_after_done(self, name: str) -> bool:
         """The task's work is done but its way home did not show home: home

@@ -6091,6 +6091,7 @@ class BuyPhaseAndClassifyTest(unittest.TestCase):
         navigator.ensure_small_minimap = lambda: True
         navigator.classify = lambda: ScreenState.UNKNOWN
 
+        navigator._in_territory = lambda: False
         result = navigator.return_home()
 
         self.assertFalse(result.success)
@@ -6266,6 +6267,7 @@ class ReturnHomeScreensTest(unittest.TestCase):
 
     def test_an_unknown_screen_is_never_clicked_on_any_pass(self):
         navigator, actions = self._navigator([ScreenState.UNKNOWN] * 3)
+        navigator._in_territory = lambda: False
         self.assertFalse(navigator.return_home().success)
         self.assertEqual([], actions)
 

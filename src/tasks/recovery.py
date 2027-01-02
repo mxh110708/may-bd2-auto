@@ -33,6 +33,7 @@ from src.utils import (
     known_popups,
     special_pages,
     terms_dialog,
+    territory_page,
     title_screen,
 )
 from src.utils.home_confirmation import HOME_LEFT_COLUMN_REQUIRED_HITS
@@ -504,6 +505,9 @@ def in_game_page(task) -> bool:
     task.info_set("页面标题 OCR", title or "-")
     if re.search(r"[一-鿿]{2,}", str(title)):
         return True
+    territory = vision.ocr_boxes(frame, "领地标题", relative_roi=territory_page.TITLE_RELATIVE_ROI)
+    if territory_page.named(territory, frame.shape):
+        return True
     return fishing_screen(vision, frame) != "" or bool(special_page(vision, frame))
 
 
@@ -829,7 +833,7 @@ def _click_1080(task, point, name: str) -> None:
     )  # 不用确认：调用处接着等跳过框/故事结束
 
 
-def _leave_story(task, vision) -> str:
+def _leave_story(task, vision, where: str = "恢复主页") -> str:
     """Skip a story that is playing: "none" (no story), "left" or "stuck".
     F2 (or the skip button when F2 brings no box), then the visually confirmed skip button."""
     reading = _story_reading(vision)
@@ -840,7 +844,7 @@ def _leave_story(task, vision) -> str:
         # 末日之书战斗的右上角也有与剧情相同的跳过、暂停图标。
         if special_page(vision, vision.capture()) == special_pages.DOOM_FIGHT:
             return "none"
-        task.log_info("恢复主页：检测到剧情播放，尝试使用 F2 跳过。")
+        task.log_info(f"{where}：检测到剧情播放，尝试使用 F2 跳过。")
         tap = getattr(task, "tap_key", None)
         if callable(tap):
             tap("F2", after_sleep=0.3)
@@ -848,8 +852,8 @@ def _leave_story(task, vision) -> str:
             task, vision, lambda r: r is not None and r.kind == dialog, STORY_DIALOG_WAIT_SECONDS
         )
         if not shown and found is not None and found.point is not None:
-            task.log_info("恢复主页：未出现跳过对话弹窗，改用右上角的跳过按钮。")
-            _click_1080(task, found.point, "恢复主页：故事跳过按钮")  # 不用确认：下一行等跳过框
+            task.log_info(f"{where}：未出现跳过对话弹窗，改用右上角的跳过按钮。")
+            _click_1080(task, found.point, f"{where}：故事跳过按钮")  # 不用确认：下一行等跳过框
             shown, found = _wait_story(
                 task,
                 vision,
@@ -860,14 +864,14 @@ def _leave_story(task, vision) -> str:
             return "stuck"
         reading = found
     if reading.point is None:
-        task.log_info("恢复主页：未定位到跳过对话确认按钮，本次暂不操作。")
+        task.log_info(f"{where}：未定位到跳过对话确认按钮，本次暂不操作。")
         return "stuck"
-    task.log_info("恢复主页：已识别跳过对话弹窗，点击确认。")
-    _click_1080(task, reading.point, "恢复主页：跳过对话确认")  # 不用确认：下一行检查故事是否结束
+    task.log_info(f"{where}：已识别跳过对话弹窗，点击确认。")
+    _click_1080(task, reading.point, f"{where}：跳过对话确认")  # 不用确认：下一行检查故事是否结束
     # About 1 s of black, then the page the story was opened from.
     ended, _found = _wait_story(task, vision, lambda r: r is None, STORY_END_WAIT_SECONDS)
     if ended:
-        task.log_info("恢复主页：剧情已跳过，继续返回主页。")
+        task.log_info(f"{where}：剧情已跳过。")
         return "left"
     return "stuck"
 

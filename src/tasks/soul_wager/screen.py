@@ -123,6 +123,32 @@ def reset_confirm(boxes) -> tuple[int, int] | None:
     return buttons[0] if "取消" in names and len(buttons) == 1 else None
 
 
+# v2.42.10 的入口先显示 PVE、PVP 两张卡片，左侧卡片也有「棋盘列表」字样。
+MODE_ROI = (600, 530, 720, 90)
+
+
+def pve_point(mode_boxes) -> tuple[int, int] | None:
+    """只在两个模式各出现一次、左右顺序和位置均符合时点击 PVE。"""
+    choices = {}
+    for box in mode_boxes:
+        raw = getattr(box, "game_raw", "") or box.name
+        text = re.sub(r"\s+", "", str(raw)).casefold()
+        names = re.findall(r"pv[ep]", text)
+        if not names:
+            continue
+        if len(names) != 1 or names[0] in choices:
+            return None
+        choices[names[0]] = _centre(box)
+    if choices.keys() != {"pve", "pvp"}:
+        return None
+    (x, y), (other_x, other_y) = choices["pve"], choices["pvp"]
+    if not (600 <= x < 960 < other_x <= 1320 and 530 <= y <= 620 and 530 <= other_y <= 620):
+        return None
+    if other_x - x < 150 or abs(other_y - y) > 30:
+        return None
+    return x, y
+
+
 def is_lobby(list_boxes) -> bool:
     return any(LIST_WORD in read_text(box.name) for box in list_boxes)
 

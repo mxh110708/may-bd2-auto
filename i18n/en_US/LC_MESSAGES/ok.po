@@ -6806,3 +6806,30 @@ msgstr "Checking the loading screen again"
 
 msgid "加载圈已消失"
 msgstr "The loading indicator has disappeared"
+
+msgid "自动跳过活动剧情"
+msgstr "Skip event stories automatically"
+
+msgid "活动页出现新剧情提示时，先跳过已解锁的剧情并领取首次观看奖励，再进行战斗。"
+msgstr "When a new story is marked on the event page, skip unlocked episodes and collect first-view rewards before battles."
+
+msgid "处理活动剧情"
+msgstr "Playing event stories"
+
+msgid "已完成剧情集数"
+msgstr "Episodes completed"
+
+msgid "领地标题"
+msgstr "Territory title"
+
+msgid "模式选择"
+msgstr "Mode selection"
+
+msgid "本赛季尚未通关任何关卡，无法快速战斗。请先手动通关一关，本次未消耗钥匙。"
+msgstr "Quick Battle is unavailable until you clear a stage manually this season. No keys were used."
+
+msgid "选择 PVE 模式后未能进入棋盘列表"
+msgstr "Could not reach the board list after selecting PvE."
+
+msgid "连续 {n} 次购买后未能放置到棋盘，已停止购买。请检查仓库并手动布阵，再继续挑战。若反复出现，请检查 HDR、滤镜和亮度设置，避免在布阵时移动鼠标。"
+msgstr "Purchases stopped after {n} consecutive placement failures. Check storage and place the pieces manually before continuing. If this persists, check HDR, filters and brightness, and keep the mouse still during placement."

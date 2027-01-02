@@ -18,6 +18,7 @@ tried once more.
 
 from __future__ import annotations
 
+import math
 import re
 from collections import ChainMap
 from pathlib import Path
@@ -41,7 +42,7 @@ from src.tasks.task_vision_mixin import REFERENCE_HEIGHT, REFERENCE_WIDTH
 from src.utils import image_io
 from src.utils.image_utils import template_match_response
 from src.utils.ocr_utils import keyword_match_count, normalize_ocr_text
-from src.utils.stage_walk import MARKER_TARGET, NUDGE_SEQUENCE, plan_step
+from src.utils.stage_walk import MARKER_TARGET, NUDGE_SEQUENCE, ground_point, plan_step
 from src.utils.wait_limits import STUCK_SECONDS, HeldFor, StillTimer
 
 LABEL = "救赎之塔"
@@ -119,6 +120,10 @@ CLICK_SETTLE_SECONDS = 1.2
 # This many clicks in a row that left the screen as it was: standing on the
 # circle, or the game does not walk by clicks (YES-BD2 #190).  Not all twelve.
 CLICK_STILL_TRIES = 3
+# The marker clicked and still at the same place (pixels) this many times: the
+# clicks do not walk there.  One step down, then the keyboard, take over.
+MARKER_SAME_PIXELS = 12
+MARKER_SAME_TRIES = 2
 # Standing on the altar circle (left there by the last run) the page does not
 # open again and W is blocked by the wall behind (2K clone 10-21, runs 2-3):
 # one step down off the circle, then up onto it again.
@@ -146,6 +151,7 @@ QUICK_BATTLE_POINT = (1445, 985)
 SETTLING_ROI = (1080, 440, 420, 110)
 SETTLING_KEYWORDS = ("赛季结算中", "结算中")
 SETTLING_NOTE = "救赎之塔赛季结算中，这期结束了，新一期开始前打不了"
+NOT_PLAYED_NOTE = "本赛季尚未通关任何关卡，无法快速战斗。请先手动通关一关，本次未消耗钥匙。"
 # Free keys at the top right: 「10/10」. The paid suffix can be missed by OCR.
 KEYS_ROI = (1690, 25, 200, 60)
 NO_AVAILABLE_KEYS_NOTE = "当前没有可用钥匙，已跳过救赎之塔快速战斗。"
@@ -654,7 +660,8 @@ class RedemptionTowerTask(CartridgeFieldTask):
         from src.tasks.PVPTask import clicks_moved_nothing
 
         self.info_set("当前阶段", "鼠标往上走到祭坛")
-        still = 0
+        still = same = 0
+        clicked = None
         for click in range(1, CLICK_UP_MAX + 1):
             frame = self.capture_frame()
             if self._castle_page_visible(frame):
@@ -667,9 +674,20 @@ class RedemptionTowerTask(CartridgeFieldTask):
                     return True
                 continue
             marker = find_castle_marker(self._reference(frame))
-            if marker is not None and marker[1] < SAFE_MARKER_MIN_Y:
-                marker = None
-            point = marker or CLICK_UP_POINT
+            if marker is not None:
+                stayed = clicked is not None and math.dist(marker, clicked) <= MARKER_SAME_PIXELS
+                same = same + 1 if stayed else 0
+                if same >= MARKER_SAME_TRIES:
+                    self.log_info(f"{LABEL}：连续点击标记 {same} 次后位置未变，切换移动方式。")
+                    return False
+                clicked = marker
+            # A marker under the coins at the top: the ground just below it.
+            # 保留本仓的顶部避让范围，其余位置还要避开小地图和技能栏。
+            point = (
+                ground_point(marker)
+                if marker is not None and marker[1] >= SAFE_MARKER_MIN_Y
+                else CLICK_UP_POINT
+            )
             self.info_set("战斗标记位置", f"第{click}次点击 {'标记' if marker else '往上'} {point}")
             self._click_reference(*point, after_sleep=0.3)  # 不用确认：下面等恶魔城页
             if self._wait_for(
@@ -830,7 +848,8 @@ class RedemptionTowerTask(CartridgeFieldTask):
             self._note_why("无法确认免费钥匙余量，已取消战斗，以免消耗付费钥匙。")
             return False
         if not self.look_again(lambda: level_ticks(self._reference(self.capture_frame()))):
-            self.log_info(f"{LABEL}：左边关卡一个勾都没有，这一期还没打过，不能快速战斗，退出。")
+            self.log_info(f"{LABEL}：{NOT_PLAYED_NOTE}")
+            self.done_already(NOT_PLAYED_NOTE)
             return True
 
         # The paid suffix may be outside the OCR crop. Check the cleared row

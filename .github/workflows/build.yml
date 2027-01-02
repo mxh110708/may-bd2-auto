@@ -136,6 +136,18 @@ jobs:
             tests.test_daily_batch_task.DailyBatchTaskTest.test_exiting_tool_is_recorded_as_stop_without_shutdown `
             tests.test_task_config_process `
             tests.test_login_resume_guard `
+            tests.test_map_card_cut_off_0101 `
+            tests.test_territory_way_home_0101 `
+            tests.test_tower_click_off_coins_0101 `
+            tests.test_redemption_tower.QuickBattleTest `
+            tests.test_settle_card.VoteEventOverTest `
+            tests.test_event_story_0101 `
+            tests.test_affinity_story `
+            tests.test_soul_wager_mode_page `
+            tests.test_soul_wager_screen.ModePageTest `
+            tests.test_soul_wager_screen.PagesTest.test_the_page_that_asks_pve_or_pvp_is_known `
+            tests.test_soul_wager_task.RunTest.test_buying_stops_when_everything_ends_in_the_storage `
+            tests.test_soul_wager_task.RunTest.test_one_piece_beside_the_board_stops_nothing `
             tests.test_soul_wager_page `
             tests.test_soul_wager_token_shop.ExchangeTest `
             tests.test_single_task_waits_login_1227 `

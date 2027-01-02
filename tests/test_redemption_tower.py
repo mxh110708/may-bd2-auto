@@ -406,6 +406,7 @@ class QuickBattleTest(unittest.TestCase):
         with mock.patch("src.tasks.RedemptionTowerTask.level_ticks", return_value=0):
             self.assertTrue(task._quick_battle())
         task.press_and_confirm.assert_not_called()
+        self.assertIn("请先手动通关一关", task.done_already_note)
 
 
 class GreyedTopLevelTest(unittest.TestCase):
