@@ -42,6 +42,7 @@ from src.tasks.fiend_hunt.fight import ListGlance, ScreenReadError
 from src.tasks.fiend_hunt.names import settle_name, snap_name
 from src.tasks.fiend_hunt.planner import Cell, Drag
 from src.tasks.fiend_hunt.record import FightRecord, TurnState, TurnStateError
+from src.utils import clone_guard
 from src.utils.stop_exc import reraise_if_stopping
 from src.utils.wait_limits import STUCK_SECONDS, HeldFor
 
@@ -315,6 +316,7 @@ class PostInput:
         for index in range(1, steps + 1):
             px = round(start[0] + (x - start[0]) * index / steps)
             py = round(start[1] + (y - start[1]) * index / steps)
+            clone_guard.require_input()
             win32api.SetCursorPos(interaction.capture.get_abs_cords(px, py))
             interaction.post(win32con.WM_MOUSEMOVE, 0, win32api.MAKELONG(px, py))
             time.sleep(settle / steps)
@@ -357,6 +359,7 @@ class PostInput:
                 for index in range(1, steps + 1):
                     x = round(x1 + (x2 - x1) * index / steps)
                     y = round(y1 + (y2 - y1) * index / steps)
+                    clone_guard.require_input()
                     win32api.SetCursorPos(interaction.capture.get_abs_cords(x, y))
                     interaction.post(
                         win32con.WM_MOUSEMOVE, win32con.MK_LBUTTON, win32api.MAKELONG(x, y)

@@ -14,11 +14,12 @@ from src.utils import clone_quality as q
 class ViewerUpgradeTest(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch("src.utils.clone_guard.conflict", return_value=None))
         self.viewer = root / "CloneDesktop.exe"
         self.viewer.write_bytes(b"old")
         self.enterContext(patch.object(desktop, "VIEWER", self.viewer))
         self.enterContext(patch.object(desktop, "open_failure", {"why": ""}))
-        for name in ("VIEWER_SOURCE", "VIEWER_MANIFEST", "VIEWER_ICON"):
+        for name in ("VIEWER_SOURCE", "VIEWER_GUARD", "VIEWER_MANIFEST", "VIEWER_ICON"):
             path = root / name
             path.write_bytes(name.encode())
             self.enterContext(patch.object(desktop, name, path))
@@ -50,7 +51,10 @@ class ViewerUpgradeTest(unittest.TestCase):
 
     def test_each_changed_input_forces_a_rebuild(self):
         self.assertTrue(desktop.update_viewer())
-        for path in (desktop.VIEWER_SOURCE, desktop.VIEWER_ICON, desktop.VIEWER_MANIFEST):
+        for path in (
+            desktop.VIEWER_SOURCE, desktop.VIEWER_GUARD,
+            desktop.VIEWER_ICON, desktop.VIEWER_MANIFEST,
+        ):
             with self.subTest(path=path):
                 before = self.viewer.read_bytes()
                 path.write_bytes(b"changed")
@@ -121,6 +125,7 @@ class CloneDisplayTest(unittest.TestCase):
             q.save(q.Profile(fps=15))
 
     def test_restore_reenable(self):
+        self.enterContext(patch("src.utils.clone_guard.conflict", return_value=None))
         with patch.object(desktop.subprocess, "Popen") as start:
             for tier, fps in (("eco", 15), ("balanced", 30), ("high", 120)):
                 old = json.dumps({"quality": tier, "fps": fps, "fps_by_tier": {tier: fps}})

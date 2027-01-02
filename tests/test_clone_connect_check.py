@@ -57,44 +57,26 @@ class RemoteDesktopServiceTest(unittest.TestCase):
 
 
 class EnableRemoteDesktopServiceTest(unittest.TestCase):
-    def _not_elevated(self, result, states):
-        calls = []
+    def test_guarded_service_helper_waits_for_success_and_checks_status(self):
+        for rc, status, ok in ((0, "ok", True), (1, "ok", False), (0, "disabled", False)):
+            with (
+                mock.patch("src.utils.clone_guard.conflict", return_value=None),
+                mock.patch.object(
+                    clone_desktop.subprocess, "run", return_value=mock.Mock(returncode=rc)
+                ) as run,
+                mock.patch.object(clone_desktop, "remote_desktop_service", return_value=status),
+            ):
+                self.assertEqual(ok, clone_desktop.enable_remote_desktop_service())
+                self.assertIn("-EnableServiceOnly", run.call_args.args[0])
+                self.assertIn(str(clone_desktop.SETUP_SCRIPT), run.call_args.args[0])
 
-        def shell_execute(*args):
-            calls.append(args)
-            return result
-
-        windll = types.SimpleNamespace(shell32=types.SimpleNamespace(ShellExecuteW=shell_execute))
-        with (
-            mock.patch.object(clone_desktop.ctypes, "windll", windll, create=True),
-            mock.patch.object(clone_desktop, "is_admin", return_value=False),
-            mock.patch.object(clone_desktop, "remote_desktop_service", side_effect=states),
-            mock.patch.object(clone_desktop.time, "sleep"),
-        ):
-            return clone_desktop.enable_remote_desktop_service(wait=5), calls
-
-    def test_sets_windows_default_start_type_only(self):
-        done, calls = self._not_elevated(42, ["disabled", "ok"])
-        self.assertTrue(done)
-        _hwnd, verb, program, arguments, _cwd, show = calls[0]
-        self.assertEqual(("runas", "sc.exe", 0), (verb, program, show))
-        # 手动 (demand) is Windows' default; Remote Desktop itself stays off.
-        self.assertEqual("config TermService start= demand", arguments)
-
-    def test_player_said_no(self):
-        done, _calls = self._not_elevated(5, ["disabled"])
-        self.assertFalse(done)
-
-    def test_elevated_runs_sc_directly(self):
-        with (
-            mock.patch.object(clone_desktop, "is_admin", return_value=True),
-            mock.patch.object(clone_desktop.subprocess, "run") as run,
-            mock.patch.object(clone_desktop, "remote_desktop_service", return_value="ok"),
-        ):
-            self.assertTrue(clone_desktop.enable_remote_desktop_service())
-        self.assertEqual(
-            ["sc.exe", "config", "TermService", "start=", "demand"], run.call_args.args[0]
-        )
+    def test_guarded_service_helper_handles_denial_and_timeout(self):
+        for failure in (OSError(), clone_desktop.subprocess.TimeoutExpired("setup", 5)):
+            with (
+                mock.patch("src.utils.clone_guard.conflict", return_value=None),
+                mock.patch.object(clone_desktop.subprocess, "run", side_effect=failure),
+            ):
+                self.assertFalse(clone_desktop.enable_remote_desktop_service(wait=5))
 
 
 class LaunchFailureTest(unittest.TestCase):
@@ -158,6 +140,7 @@ class _Box:
 
 class AskAndStartTest(unittest.TestCase):
     def setUp(self):
+        self.enterContext(mock.patch("src.utils.clone_guard.conflict", return_value=None))
         _Box.shown = []
         _Box.answer = True
 

@@ -639,7 +639,7 @@ class PowderTask(NGearCraftMixin, EnhanceDialogMixin, DailyRefineTask):
         self._save_progress()
         # 文件锁可能被另一个桌面持有。先写入本批，再取得最后一帧提交依据。
         start = self._confirmed_start(row.level, count)
-        if not first.matches(start):
+        if not first.matches(start):  # 有备案：持久化前后各核对一次
             self.progress.pending = None  # 尚未发出输入，版本未变化时才能撤销本批。
             self._save_progress()
             raise PowderStopped("配方、强化设置、金币或按钮位置已变化，已停止制作")
@@ -676,7 +676,7 @@ class PowderTask(NGearCraftMixin, EnhanceDialogMixin, DailyRefineTask):
         frame = self.capture_frame()
         if not screen.valid(frame) or not screen.gold_coin(frame, GOLD_COIN_ROI):
             return None
-        if not screen.same_recipe_title(self._recipe_picture, frame):
+        if not screen.same_recipe_title(self._recipe_picture, frame):  # 有备案：双帧核对配方
             return None
         if yellow_ratio(crop_reference(frame, AUTO_DISMANTLE_SWITCH_ROI)) <= YELLOW_ON_RATIO:
             return None

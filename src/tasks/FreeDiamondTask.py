@@ -667,7 +667,7 @@ class FreeDiamondTask(_ClaimTaskBase):
             self.no_redo("点击「免费」后画面未变化，未能确认领取结果")
             self._save_flow_diagnostic("free_diamond_press_unconfirmed")
             return None
-        if not self._answer_dialog(title, first):
+        if not self._answer_dialog(title, first):  # 有备案：双帧复核免费礼包，歧义不提交
             return None
         if not self._settle_after_claim(LABEL, SHOP_TITLE_KEYWORDS, baseline):
             self.no_redo("未能确认领取结果，请核对商品邮箱")

@@ -56,6 +56,7 @@ class ChecksTest(unittest.TestCase):
 
 class PageTest(unittest.TestCase):
     def test_page_builds_and_fixes_refresh_it(self):
+        self.enterContext(mock.patch("src.utils.clone_guard.conflict", return_value=None))
         from PySide6.QtWidgets import QApplication
 
         QApplication.instance() or QApplication([])

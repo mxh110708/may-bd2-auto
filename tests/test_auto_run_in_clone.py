@@ -39,6 +39,8 @@ class _Harness:
         self.opens = True
         self.scheduled_in_clone = False
         patches = [
+            mock.patch("src.utils.clone_guard.conflict", return_value=None),
+            mock.patch.object(schedule_ui, "clone_failed"),
             mock.patch.object(
                 scheduled_start,
                 "load",
@@ -128,12 +130,12 @@ class OpenRunTest(_Harness, unittest.TestCase):
         self.assertEqual([], self.clone)
         self.assertEqual(1, len(self.here))
 
-    def test_a_clone_that_does_not_open_runs_here(self):
+    def test_refused_viewer_does_not_open_game_here(self):
         autorun.set_where(AUTO_WHERE_CLONE)
         self.opens = False
-        self.assertTrue(autorun.maybe_start())
+        self.assertFalse(autorun.maybe_start())
         self.assertEqual(1, len(self.clone))
-        self.assertEqual(1, len(self.here))
+        self.assertEqual([], self.here)
 
 
 class ScheduledRunTest(_Harness, unittest.TestCase):
@@ -160,15 +162,25 @@ class ScheduledRunTest(_Harness, unittest.TestCase):
         # The watchdog still checks that the run really begins.
         self.assertEqual([True], self.after)
 
-    def test_a_clone_that_does_not_open_runs_the_slot_here(self):
+    def test_failed_launch_does_not_replay_the_slot_here(self):
         self.scheduled_in_clone = True
         self.opens = False
-        self.assertTrue(self._start())
-        self.assertEqual(1, len(self.here))
-        # The slot's items are back for the run here.
-        self.assertTrue(scheduled_start.take_run_pending())
-        self.assertEqual(["领取邮件"], scheduled_start.take_run_tasks())
-        self.assertEqual({"镜中之战": {"倍数": 2}}, scheduled_start.take_run_settings())
+        self.assertFalse(self._start())
+        self.assertEqual([], self.here)
+        self.assertFalse(scheduled_start.take_run_pending())
+        self.assertIsNone(scheduled_start.take_run_tasks())
+        schedule_ui.clone_failed.assert_called_once()
+
+    def test_ap_stops_the_slot_before_job_or_desktop_start(self):
+        self.scheduled_in_clone = True
+        with (
+            mock.patch("src.utils.clone_guard.conflict", return_value="May AP Auto"),
+            mock.patch.object(schedule_ui, "before_start") as prepare,
+        ):
+            self.assertFalse(self._start())
+        prepare.assert_not_called()
+        self.assertEqual(([], []), (self.here, self.clone))
+        schedule_ui.clone_failed.assert_called_once_with("May AP Auto")
 
     def test_each_has_its_own_choice(self):
         # 打开就跑 in the clone does not move 定时启动 there ...
@@ -237,7 +249,10 @@ class AutoProblemTest(unittest.TestCase):
 class JobTest(unittest.TestCase):
     def setUp(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        target = SimpleNamespace(token="test-viewer")
         for patch in (
+            mock.patch("src.utils.clone_guard.endpoint", return_value=target),
+            mock.patch("src.utils.clone_guard.bound", return_value=target),
             mock.patch.object(clone_desktop, "DATA_DIR", folder),
             mock.patch.object(clone_desktop, "JOB_FILE", folder / "job.json"),
         ):

@@ -111,71 +111,24 @@ class TurnOffHelloOnlyTest(unittest.TestCase):
     def setUp(self):
         self.record = self.enterContext(mock.patch.object(clone_desktop, "_record_hello"))
 
-    def test_elevated_writes_the_value(self):
-        written = {}
-
-        class Key(_Key):
-            pass
-
-        fake = types.SimpleNamespace(
-            HKEY_LOCAL_MACHINE="HKLM", KEY_SET_VALUE=2, REG_DWORD=4,
-            OpenKey=lambda root, path, reserved, access: Key(0),
-            SetValueEx=lambda key, name, reserved, kind, value: written.update(
-                {name: (kind, value)}
-            ),
-        )
+    def test_elevated_change_is_guarded_and_checked_after_write(self):
         with (
-            mock.patch.dict(sys.modules, {"winreg": fake}),
-            mock.patch.object(clone_desktop, "is_admin", return_value=True),
+            mock.patch("src.utils.clone_guard.conflict", return_value=None),
+            mock.patch.object(clone_desktop, "_maintenance", return_value=True) as run,
             mock.patch.object(clone_desktop, "_hello_value", side_effect=[2, 0]),
         ):
             self.assertTrue(clone_desktop.turn_off_hello_only())
-        self.assertEqual({"DevicePasswordLessBuildVersion": (4, 0)}, written)
-
-    def _not_elevated(self, *, accepted=True, exit_code=0, timeout=False, after=0):
-        calls = []
-        kernel = mock.Mock()
-        kernel.WaitForSingleObject.return_value = 258 if timeout else 0
-
-        def result(_handle, code):
-            code._obj.value = exit_code
-            return True
-
-        def shell_execute(info):
-            request = info._obj
-            calls.append((request.lpVerb, request.lpFile, request.lpParameters, request.nShow))
-            if accepted:
-                request.hProcess = 42
-            return accepted
-
-        kernel.GetExitCodeProcess.side_effect = result
-        shell = types.SimpleNamespace(ShellExecuteExW=shell_execute)
-        windll = types.SimpleNamespace(shell32=shell, kernel32=kernel)
-        with (
-            mock.patch.object(clone_desktop.ctypes, "windll", windll, create=True),
-            mock.patch.object(clone_desktop, "is_admin", return_value=False),
-            mock.patch.object(clone_desktop, "_hello_value", side_effect=[2, after]),
-        ):
-            done = clone_desktop.turn_off_hello_only(wait=5)
-        self.assertEqual(int(accepted), kernel.CloseHandle.call_count)
-        return done, calls
-
-    def test_not_elevated_asks_windows_and_waits(self):
-        done, calls = self._not_elevated()
-        self.assertTrue(done)
-        verb, program, arguments, show = calls[0]
-        self.assertEqual(("runas", "reg.exe", 0), (verb, program, show))
-        self.assertIn("DevicePasswordLessBuildVersion", arguments)
-        self.assertIn("/d 0 /f", arguments)
-        self.assertIn('"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\', arguments)
+        run.assert_called_once_with("-DisableHelloOnly", 20.0)
         self.assertEqual(self.record.call_args_list, [mock.call("pending"), mock.call("applied")])
 
-    def test_denial_timeout_failure_or_unreadable_result_never_marks_success(self):
-        for failure in (
-            {"accepted": False}, {"timeout": True}, {"exit_code": 1}, {"after": 2}, {"after": None}
-        ):
-            with self.subTest(failure=failure):
-                self.assertFalse(self._not_elevated(**failure)[0])
+    def test_maintenance_failure_or_unverified_change_cannot_claim_success(self):
+        for allowed, after in [(False, 0), (True, 2), (True, None)]:
+            with (
+                mock.patch("src.utils.clone_guard.conflict", return_value=None),
+                mock.patch.object(clone_desktop, "_maintenance", return_value=allowed),
+                mock.patch.object(clone_desktop, "_hello_value", side_effect=[2, after]),
+            ):
+                self.assertFalse(clone_desktop.turn_off_hello_only())
                 self.record.assert_called_with("cancelled")
 
 

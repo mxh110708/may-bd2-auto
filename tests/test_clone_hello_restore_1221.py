@@ -26,6 +26,7 @@ class HelloChangeTest(unittest.TestCase):
         self.enterContext(
             mock.patch.object(clone_desktop, "_hello_value", side_effect=lambda: self.value)
         )
+        self.enterContext(mock.patch("src.utils.clone_guard.conflict", return_value=None))
         self.request = self.enterContext(mock.patch.object(clone_desktop, "_request_hello_change"))
 
     def record(self):

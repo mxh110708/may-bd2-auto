@@ -29,7 +29,15 @@ from src.compat.safe_json import write_text_atomic
 from src.ui.shell import data
 from src.ui.shell.safe import guarded
 from src.ui.shell.widgets import shell_buttons, t, tf
-from src.utils import accounts, clone_desktop, clone_logs, game_process, login_waiters, player_call
+from src.utils import (
+    accounts,
+    clone_desktop,
+    clone_guard,
+    clone_logs,
+    game_process,
+    login_waiters,
+    player_call,
+)
 
 logger = Logger.get_logger(__name__)
 
@@ -78,10 +86,16 @@ class _Launch(QObject):
             return
         result = clone_desktop.launch_result()
         waited = time.monotonic() - self.started_at
+        if result and result.startswith("prepare "):
+            if waited <= WAIT_SECONDS and (waited <= 30 or clone_desktop.viewer_running()):
+                clone_desktop.prepare_sign_in(result.split(" ", 1)[1].strip())
+                return
+            result = None
         if result is None:
             if waited > WAIT_SECONDS or (waited > 30 and not clone_desktop.viewer_running()):
                 self.timer.stop()
                 clone_desktop.clear_job()
+                message(self.window, t(clone_guard.UNKNOWN), error=True)
                 self._scheduled_failed("桌面分身未能正常打开")
             return
         if result.startswith(("started", "running")):
@@ -163,8 +177,22 @@ def tool_not_up_text() -> str:
     )
 
 
+_CONFLICTS = {clone_guard.UNKNOWN, clone_guard.PEER, clone_guard.BUSY, clone_guard.HARDWARE}
+
+
+def _blocked(window, *, maintenance=False):
+    why = clone_guard.conflict(maintenance=maintenance)
+    if why:
+        logger.warning(f"clone: {why}")
+        message(window, t(why), error=True)
+    return bool(why)
+
+
 def launch_failure_text(result: str) -> str:
     """What the player sees when the viewer reports ``failed ...``."""
+    if result.startswith("failed guard"):
+        why = result[len("failed guard"):].strip()
+        return t(why if why in _CONFLICTS else clone_guard.UNKNOWN)
     if result.strip() == "failed disconnected":
         return t("桌面分身连接已断开，本次任务未启动。请关闭分身窗口后重新打开。")
     kind, code = clone_desktop.launch_failure(result)
@@ -228,6 +256,8 @@ def ask_and_start(
         return False
     # Leo (2026-10-03 14:35): short bullet points.
     intro = "• 纯后台执行：游戏在独立分身窗口中运行，最小化也不中断\n• 正常使用电脑，不占用当前键鼠"
+    if _blocked(window, maintenance=not clone_desktop.ready()):
+        return False
     hello = clone_desktop.hello_only()
     service = clone_desktop.remote_desktop_service()
     if clone_desktop.viewer_removed():
@@ -391,7 +421,7 @@ def hand_to_clone(
     """
     if clone_desktop.in_clone() or not clone_desktop.tool_running_in_clone():
         return False
-    if clone_outdated():
+    if clone_outdated() or clone_guard.endpoint() is None:
         return False
     _request_job(window, task, run_mode, auto, stages)
     logger.info(f"clone: handed {task.name} (mode {run_mode or '-'}) to the tool in the clone")
@@ -406,8 +436,17 @@ def end_idle_clone(window) -> bool:
     The game may still be open in the clone, and a start here would open a
     second one, so the clone is closed first, after asking.
     """
-    if clone_desktop.in_clone() or not clone_desktop.clone_open():
+    if clone_desktop.in_clone():
         return True
+    if not clone_desktop.clone_open():
+        if clone_desktop.viewer_running() and clone_guard.endpoint(live=False) is None:
+            message(window, t(clone_guard.UNKNOWN), error=True)
+            return False
+        return True
+    expected = clone_guard.endpoint(live=False)
+    if expected is None:
+        message(window, t(clone_guard.UNKNOWN), error=True)
+        return False
     if window is None:
         return False
     from PySide6.QtCore import Qt
@@ -429,7 +468,7 @@ def end_idle_clone(window) -> bool:
         return False
     QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
-        ended = clone_desktop.end_clone()
+        ended = clone_desktop.end_clone(expected=expected)
     finally:
         QApplication.restoreOverrideCursor()
     if not ended:
@@ -504,7 +543,11 @@ def restart_outdated_clone(window, task, run_mode: str | None = None) -> bool:
 
 def _end_outdated_clone(window) -> bool:
     logger.info("clone: the tool in the 桌面分身 is an older version, closing it")
-    if clone_desktop.end_clone():
+    expected = clone_guard.endpoint()
+    status = clone_desktop.read_status(FRESH_SECONDS)
+    if expected and status and status.get("viewer") == expected.token and not busy_in_clone() and (
+        clone_desktop.end_clone(expected=expected)
+    ):
         return True
     message(window, "未能关闭桌面分身，请手动点击分身窗口右上角关闭后再试", error=True)
     return False
@@ -524,6 +567,8 @@ def open_clone(
     from src.ui.shell import actions
 
     global _launch
+    if _blocked(window):
+        return False
     if not clone_desktop.ready():
         message(window, "桌面分身尚未配置，请先前往「桌面分身」页点击「首次配置」", error=True)
         return False
@@ -543,15 +588,12 @@ def open_clone(
     else:
         clone_desktop.clear_job()
     opened = clone_desktop.open_viewer()
-    if clone_desktop.open_paused:
-        logger.info(
-            "clone: startup programs paused for the sign-in "
-            f"{clone_desktop.open_paused}" + ("" if opened else ", put back (not opened)")
-        )
     if not opened:
         clone_desktop.clear_job()
         reason = clone_desktop.open_failure.get("why")
-        if reason == "declined":
+        if reason in _CONFLICTS:
+            message(window, t(reason), error=True)
+        elif reason == "declined":
             message(window, "未打开桌面分身（已取消 Windows 权限确认）", error=True)
         elif reason == "viewer_update":
             message(
@@ -618,6 +660,9 @@ def run_pending_job_soon() -> None:
     global _job_timer, _startup_timer, _publish_timer, _cover_timer
     if not clone_desktop.in_clone() or _job_timer is not None:
         return
+    if not clone_guard.bind_inside():
+        logger.warning(clone_guard.LOST)
+        return
     logger.info(
         f"clone: tool up in the clone (Administrator={clone_desktop.is_admin()}, "
         f"started with the clone flag={clone_desktop.launched_in_clone()})"
@@ -654,6 +699,8 @@ def run_pending_job_soon() -> None:
 
 
 def _keep_clone_game_covered() -> None:
+    if not clone_guard.input_allowed():
+        return
     from src.utils.game_size import ensure_clone_screen_covered
 
     ensure_clone_screen_covered()
@@ -664,6 +711,8 @@ _startup_sweeps = {"left": 0}
 
 
 def _close_startup_programs() -> None:
+    if not clone_guard.input_allowed():
+        return
     _startup_sweeps["left"] -= 1
     if _startup_sweeps["left"] <= 0 and _startup_timer is not None:
         _startup_timer.stop()
@@ -791,6 +840,8 @@ def _job_account_matches(task, account: str | None) -> bool:
 def _run_pending_job() -> None:
     from src.ui.shell import actions
 
+    if not clone_guard.input_allowed():
+        return
     if _check_started_job():
         return
     if data.busy():
@@ -1095,6 +1146,12 @@ def remote_tool_left_text(program: str) -> str:
 
 def _publish() -> None:
     """In the clone: write the run state for the tool outside."""
+    if not clone_guard.input_allowed():
+        current = data.current_task()
+        if current is not None and current in data.onetime_tasks() and not current.paused:
+            current.pause()
+            logger.warning(clone_guard.LOST)
+        return
     try:
         _close_play_games_error()
     except Exception as exc:
@@ -1106,6 +1163,9 @@ def _publish() -> None:
     try:
         _apply_control()
         status = run_status()
+        bound = clone_guard.bound()
+        if bound:
+            status.update(viewer=bound.token, child=bound.session)
         clone_desktop.STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
         write_text_atomic(clone_desktop.STATUS_FILE, json.dumps(status, ensure_ascii=False))
         _clone_running["running"] = status["running"]

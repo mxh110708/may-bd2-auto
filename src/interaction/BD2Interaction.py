@@ -10,6 +10,8 @@ from ok.device.intercation import INPUT, MOUSEINPUT, PostMessageInteraction, Sen
 from ok.util.logger import Logger
 from win32api import GetCursorPos, SetCursorPos
 
+from src.utils import clone_guard
+
 logger = Logger.get_logger(__name__)
 
 # On the 桌面分身 the game samples the cursor at a lower frame rate (Remote
@@ -56,6 +58,7 @@ class BD2Interaction(PostMessageInteraction):
 
     def scroll(self, x, y, scroll_amount):
         with self._input_lock:
+            clone_guard.require_input()
             self.try_activate()
             logger.debug(f"scroll {x}, {y}, {scroll_amount}")
 
@@ -79,6 +82,7 @@ class BD2Interaction(PostMessageInteraction):
     ):
         """向游戏窗口发送拖动消息。棋子到位后才允许旋转，落点不符时拖回原处。"""
         with self._input_lock:
+            clone_guard.require_input()
             old = GetCursorPos()
             held = None  # where the button went down and is not up yet
 
@@ -87,6 +91,7 @@ class BD2Interaction(PostMessageInteraction):
                 for index in range(1, steps + 1):
                     x = round(start_x + (end_x - start_x) * index / steps)
                     y = round(start_y + (end_y - start_y) * index / steps)
+                    clone_guard.require_input()
                     SetCursorPos(self.capture.get_abs_cords(x, y))
                     self.post(win32con.WM_MOUSEMOVE, win32con.MK_LBUTTON, win32api.MAKELONG(x, y))
                     held = (x, y)
@@ -95,6 +100,7 @@ class BD2Interaction(PostMessageInteraction):
             def rotate():
                 both = win32con.MK_LBUTTON | win32con.MK_RBUTTON
                 point = win32api.MAKELONG(x2, y2)
+                clone_guard.require_input()
                 self.post(win32con.WM_RBUTTONDOWN, both, point)
                 try:
                     time.sleep(0.05)
@@ -104,8 +110,10 @@ class BD2Interaction(PostMessageInteraction):
 
             try:
                 self.post(win32con.WM_MOUSEMOVE, 0, win32api.MAKELONG(x1, y1))
+                clone_guard.require_input()
                 SetCursorPos(self.capture.get_abs_cords(x1, y1))
                 time.sleep(0.03)
+                clone_guard.require_input()
                 self.post(win32con.WM_LBUTTONDOWN, win32con.MK_LBUTTON, win32api.MAKELONG(x1, y1))
                 held = (x1, y1)
                 time.sleep(0.05)
@@ -132,7 +140,7 @@ class BD2Interaction(PostMessageInteraction):
                         logger.warning(f"失败后放开左键也出错，游戏里左键可能还按着：{exc!r}")
                 # 低帧率下，游戏可能到下一帧才读取松开时的坐标。
                 time.sleep(CLONE_AFTER_UP_SECONDS if stay else 0.03)
-                if not (stay and _in_clone()):
+                if not (stay and _in_clone()) and clone_guard.input_allowed():
                     try:
                         SetCursorPos(old)
                     except OSError:
@@ -165,6 +173,7 @@ class BD2Interaction(PostMessageInteraction):
         key="left",
     ):
         with self._input_lock:
+            clone_guard.require_input()
             self.try_activate()
             if x < 0:
                 x, y = round(self.capture.width * 0.5), round(self.capture.height * 0.5)
@@ -191,6 +200,7 @@ class BD2Interaction(PostMessageInteraction):
                 btn_mk = win32con.MK_RBUTTON
                 btn_up = win32con.WM_RBUTTONUP
             clone = _in_clone()
+            clone_guard.require_input()
             self.post(btn_down, btn_mk, click_pos)
             try:
                 time.sleep(max(down_time, CLONE_DOWN_SECONDS if clone else DESKTOP_DOWN_SECONDS))
@@ -205,6 +215,7 @@ class BD2Interaction(PostMessageInteraction):
 
     def operate(self, fun: Callable, block=False, restore_cursor=True):
         with self._input_lock:
+            clone_guard.require_input()
             result = None
             is_outer_operate = False
             if not self._operating:
@@ -237,10 +248,12 @@ class BD2Interaction(PostMessageInteraction):
 
     def move(self, x, y, down_btn=0):
         with self._input_lock:
+            clone_guard.require_input()
             return super().move(x, y, down_btn=down_btn)
 
     def swipe(self, x1, y1, x2, y2, duration=3, settle_time=0):
         with self._input_lock:
+            clone_guard.require_input()
             return super().swipe(
                 x1,
                 y1,
@@ -252,14 +265,17 @@ class BD2Interaction(PostMessageInteraction):
 
     def right_click(self, x=-1, y=-1, move_back=False, name=None):
         with self._input_lock:
+            clone_guard.require_input()
             return super().right_click(x, y, move_back=move_back, name=name)
 
     def mouse_down(self, x=-1, y=-1, name=None, key="left"):
         with self._input_lock:
+            clone_guard.require_input()
             return super().mouse_down(x, y, name=name, key=key)
 
     def update_mouse_pos(self, x, y, activate=True):
         with self._input_lock:
+            clone_guard.require_input()
             return super().update_mouse_pos(x, y, activate=activate)
 
     def mouse_up(self, key="left"):
@@ -299,11 +315,13 @@ class BD2Interaction(PostMessageInteraction):
 
     def move_mouse_relative(self, dx, dy):
         with self._input_lock:
+            clone_guard.require_input()
             mi = MOUSEINPUT(dx, dy, 0, 1, 0, None)
             i = INPUT(0, mi)
             SendInput(1, ctypes.pointer(i), ctypes.sizeof(INPUT))
 
     def try_activate(self):
+        clone_guard.require_input()
         if self._activate_required:
             if not self.hwnd_window.is_foreground():
                 super().try_activate()

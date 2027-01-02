@@ -25,6 +25,14 @@ from src.utils import clone_desktop, unified_log
 REPO = Path(__file__).resolve().parents[1]
 
 
+def setUpModule():
+    # 字号切换和恢复都写入临时文件，避免在开发目录生成偏好设置。
+    folder = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory()))
+    unittest.enterModuleContext(
+        mock.patch("src.ui.shell.theme._UI_PREFS_PATH", folder / "ui_prefs.json")
+    )
+
+
 class OverviewLogTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -265,7 +273,7 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
                 mock.patch.object(
                     clone_desktop, "LAUNCH_RESULT", Path(folder) / "launch-result.txt"
                 ),
-                mock.patch.object(clone_desktop, "END_REQUEST", Path(folder) / "end-request.txt"),
+                mock.patch("src.utils.clone_guard.conflict", return_value=None),
                 mock.patch.object(
                     clone_desktop, "CONTROL_FILE", Path(folder) / "clone-control.txt"
                 ),
@@ -363,7 +371,10 @@ class CloneDesktopIconAndResponsivenessTest(unittest.TestCase):
                 guide.toggle_diag.click()
                 self.assertFalse(guide.diag.isHidden())
                 self.assertIn("2560×1440", guide._snapshot)
-            with patch.object(q, "apply_system_optimization", return_value=True) as apply:
+            with (
+                patch("src.utils.clone_guard.conflict", return_value=None),
+                patch.object(q, "apply_system_optimization", return_value=True) as apply,
+            ):
                 guide.clone_display.apply()
                 apply.assert_called_once_with(90)
 

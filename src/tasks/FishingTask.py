@@ -3291,9 +3291,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
 
         def dialog_box():
             boxes = self._boxes(self.next_frame(), scene.DIALOG_ROI, "返回码头")
-            if not self._find(
+            if not self._find(  # 有备案：_press_until 多次识别
                 boxes, scene.RETURN_DOCK_WORDS
-            ):  # 有备案：_press_until 反复调用、没看到再按
+            ):
                 return None
             return self._find_button(boxes, scene.CONFIRM_WORDS)
 
@@ -3564,9 +3564,9 @@ class FishingTask(daily_settle.DailySettleMixin, BaseBD2Task):
 
         def confirm_box():
             boxes = self._boxes(self.next_frame(), scene.DIALOG_ROI, "出售确认")
-            if not self._find(
+            if not self._find(  # 有备案：重复识别，禁止重复出售
                 boxes, scene.SELL_DIALOG_WORDS
-            ):  # 有备案：只重复识别，超时后不再提交
+            ):
                 return None
             return self._find_button(boxes, scene.CONFIRM_WORDS)
 

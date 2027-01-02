@@ -106,6 +106,9 @@ class CloneLogRelayTest(unittest.TestCase):
 
 
 class CloneStartRoutingTest(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(mock.patch("src.utils.clone_guard.conflict", return_value=None))
+
     def test_outdated_viewer_reports_update_or_busy_without_starting_a_job(self):
         for why, prompt in (("viewer_update", "更新失败"), ("viewer_busy", "任务结束后")):
             with (

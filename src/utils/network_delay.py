@@ -9,10 +9,14 @@ import cv2
 import numpy as np
 from ok.task.exceptions import TaskDisabledException
 
-from src.utils.task_clock import TaskClock
+from src.utils import clone_guard, player_call
+from src.utils.stop_exc import reraise_if_stopping
+from src.utils.task_clock import PauseAware, TaskClock
 
 TIMEOUT_SECONDS = 60
 TIMEOUT_MESSAGE = "网络加载延迟：60 秒内未确认加载结束，已中止任务。请检查网络后重试。"
+PAUSE_MESSAGE = "网络加载已等待 60 秒，任务已暂停。请检查网络后点击「继续」。"
+NO_FRAME_MESSAGE = "网络加载期间未能获取游戏画面，任务已暂停。请检查网络和游戏窗口后点击「继续」。"
 
 
 @dataclass
@@ -21,6 +25,7 @@ class _Stats:
     total: float = 0
     longest: float = 0
     timeouts: int = 0
+    timeout_pauses: int = 0
     paused: float = 0
 
 
@@ -44,7 +49,7 @@ def track_run(logger):
             logger.info(
                 f"网络加载统计：触发 {stats.count} 次，累计 {stats.total:.1f} 秒，"
                 f"平均 {stats.total / stats.count:.1f} 秒，最长 {stats.longest:.1f} 秒，"
-                f"超时中止 {stats.timeouts} 次。{excluded}"
+                f"超时暂停 {stats.timeout_pauses} 次，超时中止 {stats.timeouts} 次。{excluded}"
             )
 
 
@@ -104,11 +109,26 @@ def _ring_at(frame, w, h, scale):
 def wait_until_clear(task):
     """暂停输入，连续两次取得无加载圈的新帧才交回任务。"""
     clock = TaskClock(task, monotonic)
+    runner = getattr(task.executor, "current_task", None)
     began = monotonic()
     started = clock.pauses.active_time(began)
     stats = _stats.get()
     try:
-        return _poll(task, started, clock)
+        window_start = started
+        while True:
+            frame, available = _poll(task, window_start, clock)
+            if frame is not None:
+                return frame
+            # 定时任务无人值守，沿用原有超时退出流程。仅暂停仍在执行的原任务。
+            if (
+                not isinstance(runner, PauseAware)
+                or getattr(runner, "_scheduled_run", False)
+                or task.executor.current_task is not runner
+            ):
+                _abort(task, available)
+            _pause_for_network(task, runner, available, clock, stats)
+            # 仅重置这次网络等待，不重放任务或延长交易凭据的有效期。
+            window_start = clock()
     except NetworkDelay:
         if stats is not None:
             stats.timeouts += 1
@@ -121,6 +141,30 @@ def wait_until_clear(task):
             stats.count += 1
             stats.total += elapsed
             stats.longest = max(stats.longest, elapsed)
+
+
+def _pause_for_network(task, runner, available, clock, stats):
+    message = PAUSE_MESSAGE if available else NO_FRAME_MESSAGE
+    task.info_set("网络加载", message)
+    player_call.call(task, message)
+    before = clock.pauses
+    try:
+        # 在执行器线程内 pause 会阻塞到继续或停止。一键日常必须暂停外层任务。
+        runner.pause()
+    except Exception:
+        reraise_if_stopping()
+        _abort(task, available)
+    finally:
+        if stats is not None and clock.pauses is not before:
+            stats.timeout_pauses += 1
+    if clock.pauses is before:
+        _abort(task, available)
+    while runner.paused and task.executor.current_task is runner:
+        task.sleep(0.2)
+    if task.executor.current_task is not runner:
+        raise TaskDisabledException()
+    clone_guard.require_input()
+    task.info_set("网络加载", "正在重新检查网络加载状态")
 
 
 def _poll(task, started, clock: TaskClock):
@@ -173,10 +217,10 @@ def _poll(task, started, clock: TaskClock):
             continue
         if clear:
             if confirming:
+                task.info_set("网络加载", "加载圈已消失")
                 if notice:
-                    task.info_set("网络加载", "加载圈已消失")
                     task.log_info(f"网络加载结束，等待 {elapsed:.1f} 秒，按最新画面继续。")
-                return frame
+                return frame, True
             confirming = True
             continue
         confirming = False
@@ -191,6 +235,10 @@ def _poll(task, started, clock: TaskClock):
             task.info_set("网络加载", message)
             task.log_info(message)
 
+    return None, available
+
+
+def _abort(task, available):
     reason = (
         TIMEOUT_MESSAGE
         if available

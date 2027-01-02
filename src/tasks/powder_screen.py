@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from src.tasks.enhance_dialog import crop_reference
+from src.utils.image_utils import template_match_response
 
 CREAM_BGR = (209, 217, 221)
 CREAM_NEAR = 16
@@ -91,7 +92,7 @@ def same_recipe_title(before, frame) -> bool:
     a, b = (cv2.cvtColor(part[:, :, :3], cv2.COLOR_BGR2GRAY) for part in (before, current))
     if min(float(a.std()), float(b.std())) < 5:
         return False
-    return cv2.matchTemplate(a, b, cv2.TM_CCOEFF_NORMED)[0, 0] >= 0.95
+    return template_match_response(a, b)[0, 0] >= 0.95
 
 
 def same_text(kept, seen) -> bool:

@@ -187,6 +187,7 @@ class TalosInCloneTest(TalosPageTest):
         self.assertEqual([], self.opened)
 
     def test_the_setup_notes_hand_the_stages_to_the_clone(self):
+        self.enterContext(mock.patch("src.utils.clone_guard.conflict", return_value=None))
         from src.ui.shell import clone_flow
 
         opened = []

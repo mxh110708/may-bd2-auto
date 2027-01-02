@@ -131,6 +131,9 @@ try {
     Assert-NoKeyboardAutomation
 
     if ($Mode -eq "Release") {
+        Invoke-NativeCommand -FilePath $pythonExecutable -Arguments @("scripts/check_clone_guard.py") -Description "Desktop clone ownership (isolated)"
+        Invoke-NativeCommand -FilePath $pythonExecutable -Arguments @("scripts/check_clone_wallpaper.py") -Description "Desktop clone wallpaper (offline)"
+        & (Join-Path $PSScriptRoot "check_clone_display.ps1")
         Write-Host "==> Dependency lock and export validation"
         & (Join-Path $PSScriptRoot "check_dependency_exports.ps1")
         # Check the selected environment against the project lock, including

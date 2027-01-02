@@ -4,7 +4,6 @@ done, as its X does, with the same 什么时候关 choice as 做完关闭游戏;
 the clone asks the viewer outside to sign it out."""
 
 import os
-import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -146,84 +145,37 @@ class AfterReportTest(unittest.TestCase):
 
 
 class EndFromInsideTest(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.request = Path(folder.name) / "end-request.txt"
-        for name, value in (
-            ("DATA_DIR", Path(folder.name)),
-            ("END_REQUEST", self.request),
-            ("LOGOFF_WAIT_SECONDS", 0),
-        ):
-            patcher = mock.patch.object(clone_desktop, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        patcher = mock.patch.object(clone_desktop.time, "sleep")
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
     def test_outside_the_clone_does_nothing(self):
         with (
             mock.patch.object(clone_desktop, "in_clone", return_value=False),
-            mock.patch.object(clone_desktop.subprocess, "run") as run,
+            mock.patch("src.utils.clone_guard.request_end") as request,
         ):
-            self.assertFalse(clone_desktop.end_from_inside(wait=0))
-        run.assert_not_called()
-        self.assertFalse(self.request.exists())
+            self.assertFalse(clone_desktop.end_from_inside())
+            request.assert_not_called()
 
-    def test_viewer_takes_the_request(self):
-        seen = []
-
-        def viewer_takes(_seconds):
-            if self.request.exists():
-                seen.append(self.request.read_text(encoding="utf-8"))
-                self.request.unlink()
-
-        with (
-            mock.patch.object(clone_desktop, "in_clone", return_value=True),
-            mock.patch.object(clone_desktop.time, "sleep", side_effect=viewer_takes),
-            mock.patch.object(clone_desktop.subprocess, "run") as run,
-            mock.patch.object(clone_desktop, "_viewer_processes") as viewers,
-        ):
-            self.assertTrue(
-                clone_desktop.end_from_inside(clone_desktop.END_MOVE_TO_DESKTOP, wait=5)
-            )
-        run.assert_not_called()
-        viewers.assert_not_called()
-        self.assertEqual(["move"], seen)
-
-    def test_old_viewer_is_closed_then_the_clone_signs_out(self):
-        viewer = mock.Mock()
-        found = [[viewer], []]
-        with (
-            mock.patch.object(clone_desktop, "in_clone", return_value=True),
-            mock.patch.object(clone_desktop, "_viewer_processes", side_effect=found),
-            mock.patch.object(clone_desktop.subprocess, "run") as run,
-        ):
-            self.assertTrue(clone_desktop.end_from_inside(wait=0))
-        viewer.terminate.assert_called_once_with()
-        self.assertEqual(["logoff"], run.call_args.args[0])
-
-    def test_viewer_that_stays_open_leaves_the_clone_alone(self):
-        viewer = mock.Mock()
-        with (
-            mock.patch.object(clone_desktop, "in_clone", return_value=True),
-            mock.patch.object(clone_desktop, "_viewer_processes", return_value=[viewer]),
-            mock.patch.object(clone_desktop.subprocess, "run") as run,
-        ):
-            self.assertFalse(clone_desktop.end_from_inside(wait=0))
-        run.assert_not_called()
-        self.assertFalse(self.request.exists())
+    def test_only_the_bound_viewer_can_end_or_move(self):
+        for action in ("end", "move"):
+            with (
+                mock.patch.object(clone_desktop, "in_clone", return_value=True),
+                mock.patch("src.utils.clone_guard.request_end", return_value=False) as request,
+                mock.patch.object(clone_desktop.subprocess, "run") as run,
+            ):
+                self.assertFalse(clone_desktop.end_from_inside(action, wait=2))
+                request.assert_called_once_with(action, inside=True, timeout=2)
+                run.assert_not_called()
 
 
 class ViewerSourceTest(unittest.TestCase):
-    def test_viewer_reads_the_same_file_and_clears_an_old_one(self):
-        source = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encoding="utf-8")
-        self.assertIn(f'"{clone_desktop.END_REQUEST.name}"', source)
-        self.assertIn("File.Exists(endRequestPath)", source)
-        self.assertIn("File.Delete(endRequestPath)", source)
-        self.assertIn(f'asked == "{clone_desktop.END_MOVE_TO_DESKTOP}"', source)
+    def test_close_paths_share_the_single_verified_signout(self):
+        source = clone_desktop.VIEWER_SOURCE.read_text(encoding="utf-8")
+        guard = clone_desktop.VIEWER_GUARD.read_text(encoding="utf-8")
+        self.assertIn('"request-" + Token + ".txt"', guard)
+        self.assertIn("lease.TakeRequest(dataDir, out nonce)", source)
+        self.assertIn('action == "move"', source)
+        self.assertEqual(1, source.count("lease.SignOut()"))
+        self.assertLess(source.index('answer == "cancel"'), source.index("ended = SignOutChild("))
         self.assertIn("OpenOnDesktop(moveUri)", source)
+        self.assertNotIn("end-request.txt", source)
 
 
 class ConfirmWindowTest(unittest.TestCase):

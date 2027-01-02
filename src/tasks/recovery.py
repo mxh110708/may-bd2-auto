@@ -934,7 +934,7 @@ def _recover_to_home(task, attempts: int) -> bool:
         if state == ScreenState.LOADING and _transition_frame(
             navigator.vision.capture(), threshold=BLACK_P99_MAX
         ):
-            if not _recover_black_screen(task, navigator):
+            if not _recover_black_screen(task, navigator):  # 有备案：再次采集后复查黑屏
                 return False
             continue
         may_help = state in NAVIGATOR_STATES and _navigator_may_help(task, navigator)
@@ -1035,7 +1035,7 @@ def _recover_to_home(task, attempts: int) -> bool:
         if _transition_frame(frame):
             # 优先识别钓场、对话框和公告，避免将有明确操作入口的暗色页面当作黑屏。
             if _transition_frame(frame, threshold=BLACK_P99_MAX):
-                if not _recover_black_screen(task, navigator):
+                if not _recover_black_screen(task, navigator):  # 有备案：再次采集后复查黑屏
                     return False
                 continue
             if _wait_transition(task, navigator):

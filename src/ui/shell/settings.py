@@ -226,6 +226,12 @@ class CloneDisplayControls:
         self.refresh()
 
     def apply(self):
+        from src.utils import clone_guard
+
+        problem = clone_guard.conflict(maintenance=True)
+        if problem:
+            self.boost.set_sub(t(problem))
+            return
         self.refresh(self.model.apply_system_optimization(self.model.load().fps))
 
     def refresh(self, applied=None):
@@ -543,9 +549,13 @@ class SettingsPage(Page):
     def _clone_undo(self) -> None:
         from qfluentwidgets import MessageBox
 
+        from src.ui.shell.clone_flow import _blocked
+
+        if _blocked(self.window(), maintenance=True):
+            return
         box = MessageBox(
             t("还原桌面分身"),
-            t("请先关闭分身窗口。还原会注销分身会话，关闭其中的游戏和工具。确定继续吗？"),
+            t("还原前请先结束所有桌面分身并等待注销完成。确定还原系统设置吗？"),
             self.window(),
         )
         box.yesButton.setText(t("还原"))

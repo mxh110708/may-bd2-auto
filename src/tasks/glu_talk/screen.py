@@ -24,6 +24,7 @@ import re
 import cv2
 import numpy as np
 
+from src.utils.ocr_count import parse_count
 from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.vision_models import TemplateSpec
 
@@ -526,7 +527,7 @@ def chat_ended(boxes) -> bool:
 
 
 _REFILL_CHARS = str.maketrans("補數裝飾幣無過鑽買購餘爾", "补数装饰币无过钻买购余尔")
-_REFILL_HEADER = re.compile(r"(?:今日相遇次数补充|补充今日相遇次数)每日补充次数([0-3])[/／]3")
+_REFILL_HEADER = re.compile(r"(?:今日相遇次数补充|补充今日相遇次数)每日补充次数(.{3})")
 _REFILL_EXCLUSION = (
     re.compile(r"使用装饰币或钻石购买的相遇次数[，,]无法用于(.{2,26})服装[。.]?"),
     re.compile(r"(.{2,26})服装无法透过装饰币及钻石补充相遇次数[。.]?"),
@@ -546,7 +547,13 @@ def exhausted(frame, header, digit) -> bool:
 def refill_used(boxes) -> tuple[int, int] | None:
     """必须同时识别窗口标题和今日已用的 N/3 次，不接受其他弹窗的数字。"""
     match = _REFILL_HEADER.fullmatch(joined(boxes).translate(_REFILL_CHARS))
-    return (int(match.group(1)), 3) if match else None
+    if not match:
+        return None
+    text = match.group(1).replace("／", "/")
+    # 消费授权只接受游戏原样显示的 0/3 至 3/3，不接受 OCR 猜测或近似分隔符。
+    if text not in ("0/3", "1/3", "2/3", "3/3"):
+        return None
+    return parse_count(text)
 
 
 def refill_number(boxes) -> int | None:

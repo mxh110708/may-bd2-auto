@@ -4,7 +4,7 @@ $source = Join-Path $PSScriptRoot '..\tools\clone_desktop\setup.ps1'
 $errors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($source, [ref]$null, [ref]$errors)
 if ($errors) { throw $errors[0] }
-$names = @('Apply-RdpQualityPolicies', 'Restore-RdpQualityPolicies', 'Uninstall')
+$names = @('Apply-RdpQualityPolicies', 'Restore-RdpQualityPolicies', 'Uninstall', 'Invoke-AdminPart')
 foreach ($node in $ast.EndBlock.Statements) {
     if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in $names) {
         . ([scriptblock]::Create($node.Extent.Text))
@@ -24,11 +24,34 @@ function Remove-ItemProperty($Path, $Name, $ErrorAction) { $values.Remove($Name)
 function Test-Path($LiteralPath) { $true }
 function Remove-Item($LiteralPath, [switch]$Force) { $removed.Add([IO.Path]::GetFileName($LiteralPath)) }
 function Write-State($state) {}
-function Read-State { @{} }
+function Read-State { if ($script:blocked) { throw 'Read before check' }; @{} }
 function Test-ChildSessions { $false }
 function Say($text) {}
 function Invoke-Elevated { $authorized }
 
+# Only the function bodies above are loaded. None of the Win32 types from setup.ps1 exist here.
+$script:lease = [pscustomobject]@{}
+$script:lease | Add-Member -MemberType ScriptMethod -Name CheckIdle -Value {
+    if ($script:blocked) { throw 'AP busy' }
+}
+function Set-Service { throw 'Service change attempted' }
+$script:blocked = $true
+foreach ($mode in @('Undo','EnableServiceOnly','DisableHelloOnly','ApplyQualityOnly','Install')) {
+    $Undo = $mode -eq 'Undo'
+    $EnableServiceOnly = $mode -eq 'EnableServiceOnly'
+    $DisableHelloOnly = $mode -eq 'DisableHelloOnly'
+    $ApplyQualityOnly = $mode -eq 'ApplyQualityOnly'
+    try {
+        Invoke-AdminPart
+        throw "Maintenance did not block $mode"
+    } catch {
+        if ($_.Exception.Message -notlike '*AP busy*') { throw }
+    }
+}
+if ($removed.Count -or $values.Count -ne 3 -or $values.AVCHardwareEncodePreferred -ne 1) {
+    throw 'Blocked maintenance changed settings'
+}
+$script:blocked = $false
 $state = @{}
 foreach ($pair in @(@(30,33), @(60,15), @(90,11), @(120,8))) {
     Apply-RdpQualityPolicies $state $pair[0]
@@ -40,8 +63,8 @@ foreach ($pair in @(@(30,33), @(60,15), @(90,11), @(120,8))) {
 }
 $state.rdpPolicyBefore = $state.rdpPolicyBefore | ConvertTo-Json | ConvertFrom-Json
 Restore-RdpQualityPolicies $state
-if ($values.DWMFRAMEINTERVAL -ne 33 -or $values.AVC444ModePreferred -ne 0 -or $values.AVCHardwareEncodePreferred -ne 1 -or $values.Count -ne 3) {
-    throw 'Original policies did not survive repeated apply and restore'
+if ($values.DWMFRAMEINTERVAL -ne 33 -or $values.AVC444ModePreferred -ne 0 -or $values.AVCHardwareEncodePreferred -ne 0 -or $values.Count -ne 3) {
+    throw 'Restore lost the original settings or enabled hardware encoding'
 }
 $authorized = $false
 if ((Uninstall) -or $removed.Count) { throw 'Failed restore discarded a backup' }

@@ -154,6 +154,8 @@ def apply_system_optimization(fps: int) -> bool:
         return False
     if fps not in FPS_INTERVAL_MS:
         return False
+    if clone_desktop.clone_guard.conflict(maintenance=True):
+        return False
     script = clone_desktop.SETUP_SCRIPT
     if not script.is_file():
         return False

@@ -51,7 +51,7 @@ class SignInAccountTest(unittest.TestCase):
         self.assertEqual(1, source.count("ocx.Connect();"))
         self.assertEqual(2, len(re.findall(r"\bconnect\(\);", source)))
         poll = source.split("timer.Tick += delegate", 1)[1].split("timer.Start();", 1)[0]
-        self.assertIn("if (rdp.Sink.LoginTime != DateTime.MinValue) everConnected = true;", poll)
+        self.assertIn("if (lease.Confirmed) everConnected = true;", poll)
         disconnected = poll.split("if (everConnected)", 1)[1].split("if (signInStarted.", 1)[0]
         self.assertIn("if (launchPending)", disconnected)
         self.assertIn('WriteLaunchResult("failed disconnected");', disconnected)
@@ -116,7 +116,7 @@ class OpenViewerAccountTest(unittest.TestCase):
         here = Path(folder.name)
         with (
             mock.patch.object(clone_desktop, "LAUNCH_RESULT", here / "launch-result.txt"),
-            mock.patch.object(clone_desktop, "END_REQUEST", here / "end-request.txt"),
+            mock.patch("src.utils.clone_guard.conflict", return_value=None),
             mock.patch.object(clone_desktop, "CONTROL_FILE", here / "clone-control.txt"),
             mock.patch.object(clone_desktop, "write_viewer_language"),
             mock.patch("src.utils.tray_mode.sync_viewer"),

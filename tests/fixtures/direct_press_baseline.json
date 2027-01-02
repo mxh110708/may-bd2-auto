@@ -50,7 +50,7 @@
     "src/tasks/quick_hunt.py": 0,
     "src/tasks/recovery.py": 1,
     "src/tasks/task_vision_mixin.py": 0,
-    "src/utils/clone_desktop.py": 1
+    "src/utils/clone_desktop.py": 0
   },
   "hand_waits": {
     "src/tasks/AffinityTalkTask.py": 1,
@@ -83,7 +83,7 @@
     "src/tasks/quick_hunt.py": 9,
     "src/tasks/recovery.py": 3,
     "src/tasks/task_vision_mixin.py": 1,
-    "src/utils/clone_desktop.py": 1,
+    "src/utils/clone_desktop.py": 0,
     "src/utils/game_size.py": 1
   },
   "helper_presses": {

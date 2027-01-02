@@ -771,6 +771,10 @@ class CloneStartTest(unittest.TestCase):
 
         self.app = QApplication.instance() or QApplication([])
         self.clone_flow = clone_flow
+        self.enterContext(mock.patch("src.utils.clone_guard.conflict", return_value=None))
+        self.enterContext(
+            mock.patch("src.utils.clone_guard.endpoint", return_value=SimpleNamespace(token="test"))
+        )
         self.status = None
         self.open = True
         self.tool = False
@@ -796,7 +800,7 @@ class CloneStartTest(unittest.TestCase):
             mock.patch.object(clone_desktop, "viewer_running", side_effect=lambda: self.open),
             mock.patch.object(clone_desktop, "ready", return_value=True),
             mock.patch.object(
-                clone_desktop, "end_clone", side_effect=lambda: self.ended.append(1) or True
+                clone_desktop, "end_clone", side_effect=lambda **kw: self.ended.append(1) or True
             ),
             mock.patch.object(clone_flow, "_launch", None),
             mock.patch("src.utils.game_process.find_game_window", return_value=None),
@@ -910,7 +914,7 @@ class CloneStartTest(unittest.TestCase):
         import time
 
         self.tool = True
-        self.status = {"at": time.time(), "running": False, "version": version}
+        self.status = {"at": time.time(), "running": False, "version": version, "viewer": "test"}
         patch = mock.patch.object(self.clone_flow, "own_version", return_value="v2")
         patch.start()
         self.addCleanup(patch.stop)

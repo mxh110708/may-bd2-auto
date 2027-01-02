@@ -13,6 +13,9 @@ class InCloneTest(unittest.TestCase):
     """A Remote Desktop session is not the 桌面分身 (2026-10-09 review)."""
 
     def setUp(self):
+        self.bind = self.enterContext(
+            mock.patch("src.utils.clone_guard.bind_inside", return_value=False)
+        )
         clone_desktop.in_clone.cache_clear()
         self.addCleanup(clone_desktop.in_clone.cache_clear)
 
@@ -34,9 +37,9 @@ class InCloneTest(unittest.TestCase):
         others = [_process(10, "steam.exe"), _process(11, "explorer.exe")]
         self.assertFalse(self._in_clone(2, 1, others, {10: 2, 11: 2}))
 
-    def test_clone_window_in_another_session_means_the_clone(self):
+    def test_viewer_name_in_another_session_is_not_proof(self):
         viewer = [_process(10, "CloneDesktop.exe")]
-        self.assertTrue(self._in_clone(3, 1, viewer, {10: 1}))
+        self.assertFalse(self._in_clone(3, 1, viewer, {10: 1}))
 
     def test_clone_window_in_the_same_session_is_not_the_clone(self):
         # The clone window opened inside a Remote Desktop session: that
@@ -44,13 +47,15 @@ class InCloneTest(unittest.TestCase):
         viewer = [_process(10, "clonedesktop.exe")]
         self.assertFalse(self._in_clone(2, 1, viewer, {10: 2}))
 
-    def test_unreadable_clone_window_session_still_counts(self):
+    def test_unreadable_viewer_session_is_not_proof(self):
         viewer = [_process(10, "CloneDesktop.exe")]
-        self.assertTrue(self._in_clone(3, 1, viewer, {10: None}))
+        self.assertFalse(self._in_clone(3, 1, viewer, {10: None}))
 
     def test_answer_is_kept_for_the_process(self):
         viewer = [_process(10, "CloneDesktop.exe")]
+        self.bind.return_value = True
         self.assertTrue(self._in_clone(3, 1, viewer, {10: 1}))
+        self.bind.return_value = False
         self.assertTrue(self._in_clone(3, 1, [], {}))
 
 

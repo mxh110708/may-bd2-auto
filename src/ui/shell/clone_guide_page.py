@@ -353,6 +353,11 @@ class CloneGuidePage(Page):
 
     def _fix(self, action: str) -> None:
         """The same fixes as the 桌面分身运行 button (one Windows confirmation)."""
+        problem = clone_desktop.clone_guard.conflict(maintenance=True)
+        if problem:
+            self.note.set_text(problem)
+            self.note.show()
+            return
         if action in ("首次配置", "重新配置"):
             clone_desktop.run_setup()
             done = "配置完成后请回到本页刷新检查"

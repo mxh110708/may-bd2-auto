@@ -38,8 +38,11 @@ class CommitAttributionTest(unittest.TestCase):
             )
 
     def run_history_check(self, revision: str) -> subprocess.CompletedProcess[str]:
+        # Windows 恢复临时环境时可能丢失空的 GIT_CONFIG_VALUE_n，显式传递完整副本。
+        env = os.environ.copy()
         return subprocess.run(
             [sys.executable, str(CHECKER), "--revision", revision],
+            env=env,
             cwd=ROOT,
             capture_output=True,
             text=True,

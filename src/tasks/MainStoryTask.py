@@ -56,7 +56,7 @@ from src.tasks.BaseBD2Task import KEY_TAP_SECONDS, _set_foreground_attached
 from src.tasks.main_story import borrow, options, screen
 from src.tasks.main_story.screen import Kind
 from src.tasks.RewardClaimTasks import _ClaimTaskBase
-from src.utils import letterbox, player_call
+from src.utils import clone_guard, letterbox, player_call
 from src.utils.ocr_utils import normalize_ocr_text
 from src.utils.stop_exc import reraise_if_stopping
 from src.utils.wait_limits import HeldFor, is_loading_dark
@@ -668,7 +668,7 @@ class MainStoryTask(_ClaimTaskBase):
 
     def _send_game_key(self, code: int, seconds: float) -> bool:
         """The base one raises the game and leaves it in front."""
-        if not self._wait_unlocked():
+        if not self._wait_unlocked():  # 有备案：锁屏时持续等待解锁
             return False
 
         def action():
@@ -676,6 +676,7 @@ class MainStoryTask(_ClaimTaskBase):
             import win32con
 
             scan = win32api.MapVirtualKey(code, 0)
+            clone_guard.require_input()
             win32api.keybd_event(code, scan, 0, 0)
             try:
                 time.sleep(max(0.0, float(seconds)))

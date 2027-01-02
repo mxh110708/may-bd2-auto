@@ -33,6 +33,7 @@ class NetworkDelayTest(unittest.TestCase):
         self.now = 0.0
         self.enterContext(patch.object(network_delay, "monotonic", lambda: self.now))
         self.enterContext(patch("src.utils.task_clock.monotonic", lambda: self.now))
+        self.alert = self.enterContext(patch.object(network_delay.player_call, "call"))
 
     def advance(self, seconds):
         self.now += seconds
@@ -221,9 +222,9 @@ class NetworkDelayTest(unittest.TestCase):
         self.assertFalse(task.run())
         self.assertEqual(60, self.now)
 
-    def test_slow_frame_without_a_pause_still_counts_in_full(self):
+    def test_scheduled_slow_frame_still_aborts_without_delivering_it(self):
         task = self.probe([sample("home")])
-        self._runner(task, daily=True)
+        self._runner(task, daily=True)._scheduled_run = True
 
         def late_frame(time_out):
             self.advance(92)
@@ -232,6 +233,120 @@ class NetworkDelayTest(unittest.TestCase):
         task.executor.next_frame = late_frame
         self.assertFalse(task.run())
         self.assertEqual(task._why, network_delay.TIMEOUT_MESSAGE)
+        self.assertFalse(task.received)
+        task.executor.pause.assert_not_called()
+        self.alert.assert_not_called()
+
+    def test_timeout_pauses_in_place_and_requires_two_new_frames_after_resume(self):
+        spinner, clear = sample("sale"), sample("clear")
+        # 超时前已有一帧看似加载完成，不得与继续后的第一帧合并。
+        task = self.probe([spinner] * 38 + [clear.copy(), spinner, clear.copy(), clear])
+        runner = self._runner(task)
+        runner.executor.is_executor_thread = lambda: True
+        logger = Mock()
+
+        def sleep(seconds):
+            if runner.paused:
+                self.assertEqual(60, self.now)
+                self.assertFalse(task.received)
+                self.advance(150)
+                runner.unpause()
+            else:
+                self.advance(seconds)
+
+        task.sleep.side_effect = sleep
+        with (
+            network_delay.track_run(logger),
+            patch.object(problem_report, "note_problem") as report,
+        ):
+            self.assertTrue(task.run())
+        self.alert.assert_called_once_with(task, network_delay.PAUSE_MESSAGE)
+        task.executor.pause.assert_called_once_with(runner)
+        self.assertEqual(1, len(task.received))
+        self.assertIs(clear, task.received[0])
+        self.assertAlmostEqual(210.8, self.now)
+        self.assertIn("超时暂停 1 次，超时中止 0 次", logger.info.call_args.args[0])
+        self.assertIn("已扣除暂停 150.0 秒", logger.info.call_args.args[0])
+        report.assert_not_called()
+
+    def test_daily_pauses_again_after_another_full_window_without_restarting(self):
+        task = self.probe([sample("home")])
+        batch = self._runner(task, daily=True)
+        resumes = []
+        clear = sample("clear")
+
+        def capture(time_out):
+            self.assertFalse(batch.paused)
+            return clear if len(resumes) == 2 else None
+
+        def sleep(seconds):
+            if batch.paused:
+                resumes.append(self.now)
+                self.advance(90)
+                batch.unpause()
+            else:
+                self.advance(seconds)
+
+        task.executor.next_frame = capture
+        task.sleep.side_effect = sleep
+        self.assertTrue(task.run())
+        self.assertEqual([60, 210], resumes)
+        self.assertEqual([batch, batch], [c.args[0] for c in task.executor.pause.call_args_list])
+        self.assertEqual(2, self.alert.call_count)
+        self.alert.assert_called_with(task, network_delay.NO_FRAME_MESSAGE)
+        self.assertIs(clear, task.received[0])
+
+    def test_stop_during_automatic_pause_prevents_any_further_capture(self):
+        task = self.probe([sample("home")] * 39)
+        runner = self._runner(task)
+
+        def sleep(seconds):
+            if runner.paused:
+                raise TaskDisabledException()
+            self.advance(seconds)
+
+        task.sleep.side_effect = sleep
+        with self.assertRaises(TaskDisabledException):
+            network_delay.wait_until_clear(task)
+        self.assertTrue(runner.paused)
+        self.assertFalse(task.received)
+        self.alert.assert_called_once()
+
+    def test_takeover_after_submit_cannot_restart_a_claim(self):
+        task = self.probe([sample("sale")] * 39)
+        runner = self._runner(task)
+        task._no_redo_why = "已点击免费礼包，请先核对领取结果"
+
+        def sleep(seconds):
+            if runner.paused:
+                runner.unpause()
+                raise PlayerSteppedIn()
+            self.advance(seconds)
+
+        task.sleep.side_effect = sleep
+        with self.assertRaises(TaskDisabledException) as error:
+            task.run()
+        self.assertNotIsInstance(error.exception, PlayerSteppedIn)
+        self.assertFalse(task.received)
+        task.log_warning.assert_called_once_with(task._no_redo_why, notify=True)
+
+    def test_clone_disconnect_while_paused_blocks_new_frames(self):
+        task = self.probe([sample("home")] * 39)
+        batch = self._runner(task, daily=True)
+
+        def sleep(seconds):
+            if batch.paused:
+                batch.unpause()
+            else:
+                self.advance(seconds)
+
+        task.sleep.side_effect = sleep
+        with (
+            patch.object(network_delay.clone_guard, "input_allowed", side_effect=[True, False]),
+            self.assertRaises(TaskDisabledException),
+        ):
+            task.run()
+        self.assertEqual(39, task.next_frame.call_count)
         self.assertFalse(task.received)
 
     def test_pause_between_confirmations_requires_two_new_frames(self):
@@ -266,6 +381,7 @@ class NetworkDelayTest(unittest.TestCase):
     def test_multiple_pauses_preserve_time_already_spent_loading(self):
         task = self.probe([sample("home")] * 80)
         runner = self._runner(task, daily=True)
+        runner._scheduled_run = True
         logger = Mock()
 
         def sleep(seconds):

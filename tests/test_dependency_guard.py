@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from src.compat import dependency_guard as guard
+
+
+def setUpModule():
+    # 模拟依赖修复的日志只写进本轮临时目录。
+    folder = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory()))
+    unittest.enterModuleContext(patch.object(guard, "LOG_NAME", str(folder / guard.LOG_NAME)))
 
 
 class FindMissingModulesTest(unittest.TestCase):

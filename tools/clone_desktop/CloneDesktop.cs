@@ -8,9 +8,8 @@
 // 2026-12-04), only in the icon at the bottom right: one click opens it. The
 // window stays minimised either way, so the session and its display keep
 // running (setup.ps1 sets RemoteDesktop_SuppressWhenMinimized). Closing
-// the window ends the clone: it signs out, which closes the game and the tool
-// inside (Leo, 2026-10-03; BetterGI does the same). It asks 直接关掉 or
-// 搬回桌面, which then opens the game on the user's own desktop.
+// requests sign-out only for this viewer's verified login. 切回主桌面
+// waits for Windows to confirm the clone is gone before opening the game.
 //
 // Sign-in: Windows' own sign-in box asks for the account password (a PIN
 // cannot sign in to the clone). Ticking its 「记住」 box keeps the password in
@@ -41,6 +40,7 @@
 
 using System;
 using System.Drawing;
+using MayBD2;
 using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -108,9 +108,22 @@ public class RdpEvents : IMsTscAxEvents
     public DateTime LoginTime = DateTime.MinValue;
     public void OnConnecting() { Program.Log("event: connecting"); }
     public void OnConnected() { Program.Log("event: connected"); }
-    public void OnLoginComplete() { LoginTime = DateTime.Now; Program.Log("event: login complete"); }
-    public void OnDisconnected(int discReason) { DisconnectReason = discReason; Program.Log("event: disconnected, reason " + discReason); }
-    public void OnFatalError(int errorCode) { Program.Log("event: fatal error " + errorCode); }
+    internal Func<bool> Confirm;
+    internal Action Disconnected;
+    public void OnLoginComplete()
+    {
+        if (Confirm != null && Confirm())
+        {
+            LoginTime = DateTime.Now;
+            Program.Log("event: login complete");
+        }
+    }
+    public void OnDisconnected(int discReason) { DisconnectReason = discReason; if (Disconnected != null) Disconnected(); Program.Log("event: disconnected, reason " + discReason); }
+    public void OnFatalError(int errorCode)
+    {
+        if (Disconnected != null) Disconnected();
+        Program.Log("event: fatal error " + errorCode);
+    }
     public void OnWarning(int warningCode) { Program.Log("event: warning " + warningCode); }
     public void OnLogonError(int lError) { Program.Log("event: logon error " + lError); }
 }
@@ -123,6 +136,7 @@ public class RdpBox : AxHost
 
     public RdpBox() : base("8B918B82-7985-4C24-89DF-C33AD2BBFBCD") { }
     public object Ocx { get { return GetOcx(); } }
+    public bool ReceivesEvents { get { return cookie != null; } }
 
     protected override void CreateSink()
     {
@@ -193,8 +207,6 @@ static class Program
     static extern bool WTSEnableChildSessions(bool enable);
     [DllImport("wtsapi32.dll")]
     static extern bool WTSIsChildSessionsEnabled(out bool enabled);
-    [DllImport("wtsapi32.dll")]
-    static extern bool WTSGetChildSessionId(out uint sessionId);
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool LogonUser(string user, string domain, string password, int logonType, int provider, out IntPtr token);
@@ -496,10 +508,64 @@ static class Program
     static readonly string logPath = Path.Combine(dataDir, "viewer.log");
     // Read by the tool outside: "started", "running PID" or "failed WHY".
     static readonly string launchResultPath = Path.Combine(dataDir, "launch-result.txt");
-    // Left by the tool in the clone when its run is done and 做完关闭分身 is on
-    // (Leo 2026-11-08): end the clone as 「直接关掉」 or 「搬回桌面」 does.
-    // Same name as END_REQUEST in clone_desktop.py.
-    static readonly string endRequestPath = Path.Combine(dataDir, "end-request.txt");
+    static readonly string endpointPath = Path.Combine(dataDir, "session-owner.txt");
+    static readonly CloneGuard lease = new CloneGuard();
+    static string launchNonce = "";
+
+    static void PrepareSignIn()
+    {
+        if (launchNonce.Length == 0) return;
+        lease.CheckNew();
+        string ready = Path.Combine(dataDir, "prepared-" + lease.Token + ".txt");
+        bool created;
+        using (var marker = new System.Threading.Mutex(false,
+            CloneGuard.Shared + ".BD2.Preparing." + lease.Token, out created))
+        {
+            if (!created) throw new InvalidOperationException(CloneGuard.Unknown);
+            WriteLaunchResult("prepare " + lease.Token);
+            DateTime until = DateTime.UtcNow.AddSeconds(30);
+            while (!File.Exists(ready))
+            {
+                if (DateTime.UtcNow >= until) throw new InvalidOperationException(CloneGuard.Unknown);
+                System.Threading.Thread.Sleep(100);
+            }
+            File.Delete(ready);
+        }
+        lease.CheckNew();
+    }
+
+    // The random endpoint routes requests only. Only this viewer can authorize an action.
+    static string RequestPath(string token) { return Path.Combine(dataDir, "request-" + token + ".txt"); }
+
+    static bool ForwardLaunch()
+    {
+        try
+        {
+            string[] parts = File.ReadAllText(endpointPath).Trim().Split(' ');
+            Guid token;
+            uint parent, session;
+            long logon;
+            using (var process = System.Diagnostics.Process.GetCurrentProcess())
+                parent = (uint)process.SessionId;
+            if (parts.Length != 4 || parts[1] != parent.ToString() ||
+                !uint.TryParse(parts[2], out session) || !long.TryParse(parts[3], out logon) ||
+                CloneGuard.Current() != session || CloneGuard.ReadLogon(session) != logon ||
+                !CloneGuard.Present(CloneGuard.Legacy) || !Guid.TryParseExact(parts[0], "N", out token) ||
+                !CloneGuard.Present(CloneGuard.Shared) || !CloneGuard.Present(CloneGuard.Shared + ".BD2") ||
+                CloneGuard.Present(CloneGuard.Shared + ".AP") ||
+                !CloneGuard.Present(CloneGuard.Shared + ".BD2.Owner." + parts[0] + "." + session + "." + logon) ||
+                !CloneGuard.Present(CloneGuard.Shared + ".BD2.Live." + parts[0])) return false;
+            string file = RequestPath(parts[0]);
+            string temp = file + "." + Guid.NewGuid().ToString("N");
+            if (launchNonce.Length == 0) return false;
+            File.WriteAllText(temp, "launch " + launchNonce + " " +
+                DateTimeOffset.UtcNow.AddSeconds(15).ToFileTime());
+            try { File.Move(temp, file); }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+            return true;
+        }
+        catch { return false; }
+    }
 
     static readonly object logLock = new object();
     // 登录账号和异常信息都可能带邮箱，只对写入日志的副本脱敏。
@@ -1038,18 +1104,34 @@ static class Program
         }
     }
 
-    static void SignOutChild(bool wait = false)
+    static bool SignOutChild(bool move, string moveUri)
     {
-        uint id;
-        if (!WTSGetChildSessionId(out id) || id == 0 || id == uint.MaxValue)
+        System.Threading.Interlocked.Increment(ref sweepGeneration);
+        if (!lease.SignOut()) return false;
+        Log("requested sign-out of verified child " + lease.Session);
+        if (move && moveUri != null)
         {
-            Log("sign out: no child session");
-            return;
+            // A successful asynchronous request is not evidence that Windows is idle.
+            DateTime until = DateTime.UtcNow.AddSeconds(60);
+            while (DateTime.UtcNow < until)
+            {
+                uint? current = CloneGuard.Current();
+                if (!current.HasValue)
+                {
+                    using (var moveGate = CloneGuard.Maintenance())
+                    {
+                        moveGate.CheckIdle();
+                        OpenOnDesktop(moveUri);
+                    }
+                    return true;
+                }
+                if (current != lease.Session) break;
+                System.Threading.Thread.Sleep(250);
+            }
+            Log("move cancelled: child session not clear");
+            return false;
         }
-        Log("signing out child session " + id);
-        var info = new System.Diagnostics.ProcessStartInfo("logoff", id.ToString()) { UseShellExecute = false, CreateNoWindow = true };
-        using (var logoff = System.Diagnostics.Process.Start(info))
-            if (wait && logoff != null) logoff.WaitForExit(15000);
+        return true;
     }
 
     // 搬回桌面: the game in the clone is gone after sign-out; open it again on
@@ -1162,9 +1244,11 @@ static class Program
                 System.Security.Principal.WindowsBuiltInRole.Administrator);
     }
 
-    static void WriteLaunchResult(string text)
+    static void WriteLaunchResult(string text, string request = null)
     {
-        Log("launch: " + text);
+        Log(text.StartsWith("prepare ") ? "launch: preparing" : "launch: " + text);
+        string nonce = request ?? launchNonce;
+        if (nonce.Length != 0) text = nonce + " " + text;
         try { File.WriteAllText(launchResultPath, text, new UTF8Encoding(false)); }
         catch (Exception ex) { Log("launch result not written: " + ex.Message); }
     }
@@ -1174,9 +1258,8 @@ static class Program
     // Service/ChildSession/ChildSessionProcessLauncher.cs).
     static string LaunchInClone(string exe, string arguments, string directory)
     {
-        uint id;
-        if (!WTSGetChildSessionId(out id) || id == 0 || id == uint.MaxValue)
-            return "failed 找不到桌面分身";
+        if (!lease.Verify(true)) return "failed guard";
+        uint id = lease.Session;
         foreach (var process in System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
         {
             using (process)
@@ -1206,7 +1289,7 @@ static class Program
         string name = Path.GetFileNameWithoutExtension(exe);
         if (StartInSession(type, exe, arguments, directory, id, elevated, name))
             return "started";
-        if (elevated)
+        if (elevated && lease.Verify(true))
         {
             Log("launch: retrying with normal privileges");
             if (StartInSession(type, exe, arguments, directory, id, false, name))
@@ -1288,9 +1371,10 @@ static class Program
         try
         {
             DateTime since = DateTime.Now.AddSeconds(-1);
+            if (!lease.Verify(true) || id != lease.Session) return false;
             registeredTask.RunEx(null, 4, (int)id, null);  // TASK_RUN_USE_SESSION_ID
             // Not deleted at once: kept until the start showed (or not).
-            if (ToolAppeared(tool, exe, id, since, ToolAppearSeconds)) return true;
+            if (ToolAppeared(tool, exe, id, since, ToolAppearSeconds)) return lease.Verify(true);
             try
             {
                 Log("launch task: state " + registeredTask.State + ", last result 0x" +
@@ -1397,6 +1481,7 @@ static class Program
                     // The game's own start (Play Games' bootstrapper with a
                     // googleplaygames:// link) is the same exe as its sign-in task.
                     if (fromTask && commandLineOf(pid).Contains("://")) return;
+                    if (generation != sweepGeneration || !lease.Verify(true) || lease.Session != session) return;
                     lock (closed) closed.Add(pid);
                     Log("startup sweep: closing " + Path.GetFileName(path) + " in session " + session);
                     var kill = new System.Diagnostics.ProcessStartInfo("taskkill", "/T /F /PID " + pid)
@@ -1465,7 +1550,7 @@ static class Program
                 check(pid, -1);
             }
             DateTime start = DateTime.Now;
-            while (generation == sweepGeneration && (DateTime.Now - start).TotalSeconds < 300)
+            while (generation == sweepGeneration && lease.Active && (DateTime.Now - start).TotalSeconds < 300)
                 System.Threading.Thread.Sleep(1000);
             if (watcher != null)
             {
@@ -1477,12 +1562,12 @@ static class Program
         thread.Start();
     }
 
-    static void LaunchOnce(string exe, string arguments, string directory, NotifyIcon tray)
+    static void LaunchOnce(string exe, string arguments, string directory, NotifyIcon tray, string request = null)
     {
         string result;
         try { result = LaunchInClone(exe, arguments, directory); }
         catch (Exception ex) { result = "failed " + ex.Message; }
-        WriteLaunchResult(result);
+        WriteLaunchResult(result, request);
         if (result.StartsWith("failed") && tray != null)
             tray.ShowBalloonTip(8000, Title, "无法在分身内自动启动程序，请在分身窗口中手动打开。", ToolTipIcon.Warning);
     }
@@ -1521,6 +1606,7 @@ static class Program
                            "请返回程序点击「桌面分身运行」，再点击「帮我开启」。";
                 if (state != "Running")
                 {
+                    lease.CheckNew();
                     object code = service.InvokeMethod("StartService", null);
                     Log("start remote desktop service => " + code);
                     for (int i = 0; i < 20; i++)
@@ -1540,6 +1626,7 @@ static class Program
                 return "这台电脑缺少 Windows 的「远程桌面服务」，无法使用桌面分身。\n" +
                        "常见于精简版 Windows 或使用过系统优化精简工具。请改用普通模式。";
         }
+        catch (InvalidOperationException) { throw; }
         catch (Exception ex) { Log("remote desktop service check failed: " + ex.Message); }
         return null;
     }
@@ -1572,12 +1659,18 @@ static class Program
         }
         if (command == "-enable" || command == "-disable")
         {
-            bool want = command == "-enable";
-            bool ok = WTSEnableChildSessions(want);
-            int error = Marshal.GetLastWin32Error();
-            bool enabled = Enabled();
-            Log("WTSEnableChildSessions(" + want + ") => " + ok + " (error " + error + "), enabled now = " + enabled);
-            return enabled == want ? 0 : 1;
+            try
+            {
+                using (var guard = CloneGuard.Maintenance())
+                {
+                    bool want = command == "-enable";
+                    guard.CheckIdle();
+                    if (!WTSEnableChildSessions(want)) return 1;
+                    bool enabled;
+                    return WTSIsChildSessionsEnabled(out enabled) && enabled == want ? 0 : 1;
+                }
+            }
+            catch (Exception ex) { Log("maintenance refused: " + ex.Message); return 1; }
         }
         string account = null, launchExe = null, launchArgs = "", launchDir = null, moveUri = null, iconPath = null;
         for (int i = 0; i < args.Length; i += 2)
@@ -1592,6 +1685,12 @@ static class Program
             else if (args[i] == "-args") launchArgs = args[i + 1];
             else if (args[i] == "-cwd") launchDir = args[i + 1];
             else if (args[i] == "-move") moveUri = args[i + 1];
+            else if (args[i] == "-prepare")
+            {
+                Guid request;
+                if (!Guid.TryParseExact(args[i + 1], "N", out request)) return 2;
+                launchNonce = request.ToString("N");
+            }
             else if (args[i] == "-icon") iconPath = args[i + 1];
             else
             {
@@ -1600,19 +1699,30 @@ static class Program
             }
         }
 
-        bool firstInstance;
-        using (var single = new System.Threading.Mutex(true, "Local\\bd2-auto-clone-desktop", out firstInstance))
+        try
         {
-            if (!firstInstance)
+            using (lease)
             {
-                // The clone is already signed in: start the tool there if it is not running.
-                // From the tool's start button the task just goes on there, so
-                // no message (Leo 2026-10-07); opened by hand, say where it is.
-                if (launchExe != null) LaunchOnce(launchExe, launchArgs, launchDir, null);
-                else MessageBox.Show("桌面分身已经打开（可查看右下角系统托盘图标）。", Title);
-                return 1;
+                try { lease.Reserve(CloneGuard.Legacy); }
+                catch (InvalidOperationException ex)
+                {
+                    if (ex.Message == CloneGuard.Busy && launchExe != null && ForwardLaunch()) return 0;
+                    throw;
+                }
+                lease.CheckNew();
+                // A modal password dialog can outlive the caller's ten-minute job.
+                using (var expiry = new System.Threading.Timer(
+                    _ => lease.ExpireUnconfirmed(), null, 600000, System.Threading.Timeout.Infinite))
+                    return Run(account, launchExe, launchArgs, launchDir, moveUri, iconPath);
             }
-            return Run(account, launchExe, launchArgs, launchDir, moveUri, iconPath);
+        }
+        catch (Exception ex)
+        {
+            string why = ex is InvalidOperationException ? ex.Message : CloneGuard.Unknown;
+            Log("viewer refused: " + why);
+            if (launchExe != null) WriteLaunchResult("failed guard " + why);
+            else Tell(why);
+            return 1;
         }
     }
 
@@ -1620,6 +1730,8 @@ static class Program
     {
         if (!Enabled())
         {
+            if (launchExe != null) WriteLaunchResult("failed guard " + CloneGuard.Unknown);
+            lease.Dispose();
             MessageBox.Show("桌面分身尚未启用。\n请先运行一次 tools\\clone_desktop\\setup.ps1。", Title);
             return 1;
         }
@@ -1628,6 +1740,7 @@ static class Program
         if (serviceProblem != null)
         {
             if (launchExe != null) WriteLaunchResult("failed 远程桌面服务不可用");
+            lease.Dispose();
             Tell(serviceProblem);
             return 1;
         }
@@ -1660,11 +1773,13 @@ static class Program
             string note = savedRefused ? "记住的密码已失效（可能更改过密码），请重新输入。" : null;
             for (int tries = 1; ; tries++)
             {
+                lease.CheckNew();
                 if (!PromptCredentials(IntPtr.Zero, ref account, out password, out saveAfterLogin, authError, note))
                 {
                     if (launchExe != null) WriteLaunchResult("failed 未输入密码");
                     return 1;
                 }
+                lease.CheckNew();
                 string target = NormalizeAccount(account);
                 preCheck = CheckBeforeSignIn(target, password);
                 if (preCheck != 1326) break;
@@ -1676,6 +1791,7 @@ static class Program
                 note = "密码错误，请重新输入（第 " + (tries + 1) + " 次，共 " + MaxPasswordTries + " 次）。";
             }
         }
+        lease.CheckNew();
         string typed = account;
         account = NormalizeAccount(account);
         Log("viewer start, account=" + (IsMicrosoftAccount(account) ? "Microsoft" : "Windows") +
@@ -1686,11 +1802,13 @@ static class Program
             // why now, without opening a clone window that only fails.
             Log("not opening the clone, sign-in check error " + preCheck + (noPassword ? " (account has no password)" : ""));
             if (launchExe != null) WriteLaunchResult("failed 未能登录分身");
+            lease.Dispose();
             Tell(noPassword ? NoPasswordText
                  : preCheck == 1326 ? WrongPasswordText(account, false)
                  : "登录桌面分身失败。\n\n" + SignInProblem(preCheck) + "\n账号：" + account);
             return 1;
         }
+        PrepareSignIn();
         Size desktopSize = new Size(1920, 1080);
         bool native = true;
         int fps = 60;
@@ -1774,7 +1892,16 @@ static class Program
             logDisplay();
         };
 
-        bool closingForReal = false;
+        bool closingForReal = false, askingClose = false;
+        bool loginRejected = false, lost = false;
+        string failure = null;
+        Action<string> abandon = reason =>
+        {
+            failure = reason;
+            closingForReal = true;
+            lease.Dispose();
+            form.Close();
+        };
         bool everConnected = false;
         bool launchPending = launchExe != null;
         DateTime connectedSince = DateTime.MaxValue;
@@ -1792,6 +1919,7 @@ static class Program
         EventLogWatcher encoderWatch = null;
         Action connect = delegate
         {
+            lease.CheckNew();
             signInStarted = DateTime.Now;
             NoteCredentialBoxes();
             try
@@ -1840,9 +1968,35 @@ static class Program
                 Log("connecting");
                 StopEncoderWatch(encoderWatch);
                 encoderWatch = WatchEncoder();
+                var source = rdp;
+                if (!source.ReceivesEvents) throw new InvalidOperationException(CloneGuard.Unknown);
+                object ticket = lease.Arm();
+                source.Sink.Confirm = delegate
+                {
+                    if (source != rdp || closingForReal || source.Sink.LoginTime != DateTime.MinValue)
+                        return false;
+                    if (!signInStarted.HasValue || (DateTime.Now - signInStarted.Value).TotalSeconds >= 120
+                        || !lease.Confirm(ticket))
+                    {
+                        loginRejected = true;
+                        return false;
+                    }
+                    return true;
+                };
+                source.Sink.Disconnected = delegate
+                {
+                    lease.Disconnected(ticket);
+                    if (source == rdp && lease.Confirmed) lost = true;
+                };
                 ocx.Connect();
             }
-            catch (Exception ex) { Log("connect failed: " + ex.Message); }
+            catch (Exception ex)
+            {
+                Log("connect failed: " + ex.Message);
+                failure = ex is InvalidOperationException ? ex.Message : CloneGuard.Unknown;
+                lease.Dispose();
+                loginRejected = true;
+            }
         };
 
         Action show = delegate { form.Show(); form.WindowState = FormWindowState.Normal; form.Activate(); };
@@ -1886,48 +2040,86 @@ static class Program
         tray.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) show(); };
         tray.BalloonTipClicked += delegate { show(); };
 
+        string acknowledgement = null;
+        bool moveRequested = false;
         form.FormClosing += (sender, e) =>
         {
-            // Closing always ends the clone, so nothing is left running in it (Leo, 2026-10-03).
+            if (askingClose) { e.Cancel = true; return; }
             if (!closingForReal)
             {
-                string answer = e.CloseReason == CloseReason.UserClosing ? AskClose(form, moveUri != null) : "end";
+                askingClose = true;
+                string answer;
+                try { answer = e.CloseReason == CloseReason.UserClosing ? AskClose(form, moveUri != null) : "end"; }
+                finally { askingClose = false; }
                 if (answer == "cancel") { e.Cancel = true; return; }
-                try
-                {
-                    SignOutChild(answer == "move");
-                    if (answer == "move") OpenOnDesktop(moveUri);
-                }
-                catch (Exception ex) { Log("close failed: " + ex.Message); }
+                moveRequested = answer == "move";
             }
+            closingForReal = true;
             timer.Stop();
+            bool ended = false;
+            if (lease.Confirmed)
+            {
+                try { ended = SignOutChild(moveRequested, moveUri); }
+                catch (Exception ex) { Log("close failed: " + ex.Message); }
+                if (!ended) failure = CloneGuard.Unknown;
+            }
+            lease.Dispose();
+            if (acknowledgement != null)
+            {
+                try { File.WriteAllText(acknowledgement, ended ? "ok" : "refused"); }
+                catch (Exception ex) { Log("close result: " + ex.Message); }
+            }
             wallpaper.Check(true);
             tray.Visible = false;
-            if (launchPending) { launchPending = false; WriteLaunchResult("failed 分身窗口在登录前已关闭"); }
+            if (launchPending)
+            {
+                launchPending = false;
+                WriteLaunchResult(failure == null ? "failed 分身窗口在登录前已关闭" : "failed guard " + failure);
+            }
             Log("viewer closing (" + e.CloseReason + ")");
         };
 
+        bool published = false;
         timer.Tick += delegate
         {
+            if (closingForReal || askingClose) return;
             try
             {
-                if (!closingForReal && File.Exists(endRequestPath))
+                if (loginRejected || (!lease.Confirmed && signInStarted.HasValue &&
+                    (DateTime.Now - signInStarted.Value).TotalSeconds >= 120))
                 {
-                    // "end" = 直接关掉, "move" = 搬回桌面 (Leo 2026-11-08), as the X asks.
-                    string asked = "end";
-                    try { asked = File.ReadAllText(endRequestPath).Trim(); } catch { }
-                    try { File.Delete(endRequestPath); } catch { }
-                    bool move = asked == "move" && moveUri != null;
-                    Log("end asked by the tool in the clone: " + asked);
-                    closingForReal = true;
-                    try
-                    {
-                        SignOutChild(move);
-                        if (move) OpenOnDesktop(moveUri);
-                    }
-                    catch (Exception ex) { Log("close failed: " + ex.Message); }
-                    form.Close();
+                    abandon(failure ?? CloneGuard.Unknown);
                     return;
+                }
+                if ((published || lease.Confirmed) && !lease.Verify(false))
+                {
+                    abandon(CloneGuard.Unknown);
+                    return;
+                }
+                if (lease.Confirmed && lease.Active && !published)
+                {
+                    File.WriteAllText(endpointPath, lease.Endpoint());
+                    published = true;
+                    last = -1;
+                }
+                if (published)
+                {
+                    string nonce;
+                    string action = lease.TakeRequest(dataDir, out nonce);
+                    if (action == "end" || action == "move")
+                    {
+                        acknowledgement = Path.Combine(dataDir, "ack-" + nonce + ".txt");
+                        moveRequested = action == "move";
+                        closingForReal = true;
+                        form.Close();
+                        return;
+                    }
+                    if (action == "launch")
+                    {
+                        if (!launchPending && launchExe != null && lease.Verify(true))
+                            LaunchOnce(launchExe, launchArgs, launchDir, tray, nonce);
+                        else WriteLaunchResult("failed guard " + CloneGuard.Busy, nonce);
+                    }
                 }
                 // While the first sign-in is still going (state 2), Windows
                 // may ask again for the password in its own box. Elevated,
@@ -1937,10 +2129,10 @@ static class Program
                 // puts every button back when Explorer restarts.
                 followTray();
                 // 登录完成和断开可能落在两次轮询之间，不能再按首次登录失败处理。
-                if (rdp.Sink.LoginTime != DateTime.MinValue) everConnected = true;
+                if (lease.Confirmed) everConnected = true;
                 string boxText = CloseRdpDialogs(form.Handle, !everConnected && last == 2);
                 if (boxText != null) rdpBoxText = boxText;
-                int state = (int)ocx.Connected;  // 0 disconnected, 1 connected, 2 connecting
+                int state = lost ? 0 : (int)ocx.Connected;  // 0 disconnected, 1 connected, 2 connecting
                 logDisplay();
                 if (state != last)
                 {
@@ -1949,19 +2141,22 @@ static class Program
                         extra = " " + Describe(ocx, rdp.Sink.DisconnectReason);
                     if (state == 1)
                     {
-                        uint id;
-                        if (WTSGetChildSessionId(out id)) extra = " child_session=" + id;
+                        if (published) extra = " child_session=" + lease.Session;
                     }
-                    if (state == 1 || everConnected) wallpaper.RequestRedraw();
+                    if (published || everConnected) wallpaper.RequestRedraw();
                     Log("state " + last + " -> " + state + extra);
                     last = state;
-                    form.Text = WindowTitlePrefix + (state == 1 ? "（后台运行中，最小化不中断）" :
-                        state == 2 ? "（正在连接...）" : everConnected ? "（连接已断开）" : "（未连接）");
+                    form.Text = WindowTitlePrefix + (state == 1 && published ? "（后台运行中，最小化不中断）" :
+                        state != 0 ? "（正在连接...）" : everConnected ? "（连接已断开）" : "（未连接）");
                 }
+                if (state == 0 && lease.Active) { lease.Suspend(); lost = true; }
+                if (lost && !lease.Verify(false)) { abandon(CloneGuard.Unknown); return; }
+                if (state == 1 && !published) return;
+                if (state == 1 && !lease.Verify(true)) { abandon(CloneGuard.Unknown); return; }
                 if (state == 1 || everConnected) wallpaper.Check(false);
                 if (state == 1)
                 {
-                    // Connected means Windows accepted the sign-in (network level authentication).
+                    // The ticket was confirmed by LoginComplete and verified again above.
                     everConnected = true;
                     if (saveAfterLogin)
                     {
@@ -1980,8 +2175,8 @@ static class Program
                     // each tick of the first minute instead of only once.
                     if (!sweepStarted && (DateTime.Now - connectedSince).TotalSeconds < 60)
                     {
-                        uint sweepSession;
-                        if (WTSGetChildSessionId(out sweepSession) && sweepSession != 0 && sweepSession != uint.MaxValue)
+                        uint sweepSession = lease.Session;
+                        if (lease.Verify(true))
                         {
                             sweepStarted = true;
                             Log("startup sweep: start, session " + sweepSession);
@@ -1990,8 +2185,7 @@ static class Program
                     }
                     // Give the clone's desktop a few seconds after sign-in before starting the tool.
                     DateTime login = rdp.Sink.LoginTime;
-                    if (launchPending && ((login != DateTime.MinValue && (DateTime.Now - login).TotalSeconds >= 3)
-                                          || (DateTime.Now - connectedSince).TotalSeconds >= 20))
+                    if (launchPending && login != DateTime.MinValue && (DateTime.Now - login).TotalSeconds >= 3)
                     {
                         launchPending = false;
                         LaunchOnce(launchExe, launchArgs, launchDir, tray);
@@ -2013,6 +2207,7 @@ static class Program
                 {
                     // 对话框运行期间计时器仍可能触发，每次登录失败只处理一次。
                     signInStarted = null;
+                    lease.CancelAttempt();
                     int reason = rdp.Sink.DisconnectReason;
                     string why = Describe(ocx, reason);
                     Log("first logon failed, not retrying: " + why);
@@ -2020,6 +2215,8 @@ static class Program
                     {
                         // Never reached the sign-in: keep a saved password.
                         if (launchPending) { launchPending = false; WriteLaunchResult("failed noconnect " + reason); }
+                        lease.Dispose();
+                        closingForReal = true;
                         // The folder path is shown as it is, never converted.
                         MessageBox.Show(
                             "无法连接桌面分身（并非密码问题）。\n\nWindows 说明：" + why +
@@ -2043,6 +2240,15 @@ static class Program
                         if (microsoftCheck == 0)
                         {
                             rdpBoxText = null;
+                            // Give this attempt its own sink. Never accept events from the previous control.
+                            rdp.Sink.Confirm = null;
+                            rdp.Sink.Disconnected = null;
+                            form.Controls.Remove(rdp);
+                            rdp.Dispose();
+                            rdp = new RdpBox { Size = clientSize };
+                            form.Controls.Add(rdp);
+                            rdp.CreateControl();
+                            ocx = rdp.Ocx;
                             connect();
                             return;
                         }
@@ -2060,6 +2266,8 @@ static class Program
                     // Only a password Windows itself rejects is forgotten.
                     if (fromSaved && check != 0 && problem == null) ForgetSaved();
                     if (launchPending) { launchPending = false; WriteLaunchResult("failed 未能登录分身"); }
+                    lease.Dispose();
+                    closingForReal = true;
                     if (problem != null || check == 0)
                     {
                         if (problem == null)
@@ -2076,20 +2284,27 @@ static class Program
                     return;
                 }
             }
-            catch (Exception ex) { Log("poll failed: " + ex.Message); }
+            catch (Exception ex)
+            {
+                Log("poll failed: " + ex.Message);
+                abandon(CloneGuard.Unknown);
+            }
         };
-        // One left from before must not end the new clone at once.
-        try { File.Delete(endRequestPath); } catch { }
         timer.Start();
 
         // The Microsoft account password was already checked like runas
         // before this (CheckBeforeSignIn), so the player never sees Windows'
         // 「你的凭据不工作」 box (Leo 2026-11-30 「不能直接修好？」).
         connect();
-        Application.Run(form);
-        StopEncoderWatch(encoderWatch);
-        tray.Visible = false;
-        Log("viewer exit");
+        try { Application.Run(form); }
+        finally
+        {
+            lease.Dispose();
+            StopEncoderWatch(encoderWatch);
+            tray.Visible = false;
+            Log("viewer exit");
+        }
+        if (failure != null) { Tell(failure); return 1; }
         return 0;
     }
 }

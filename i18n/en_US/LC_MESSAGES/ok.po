@@ -6773,3 +6773,36 @@ msgstr "Checking known positions"
 
 msgid "无法读写当前账号的装饰币设置，原授权可能仍然有效。请停止本机和分身任务，检查配置后重新加载。"
 msgstr "Cannot read or save the coin settings. The previous permission may still apply. Stop tasks on both desktops, check the settings and reload."
+
+msgid "May AP Auto 正在使用桌面分身，请先在该程序中结束分身。"
+msgstr "May AP Auto is using Desktop Clone. End the clone in May AP Auto first."
+
+msgid "已有桌面分身或分身正在注销。请先结束原分身，等待 Windows 完成注销。"
+msgstr "A desktop clone is active or signing out. End the existing clone and wait for Windows to finish signing out."
+
+msgid "无法确认桌面分身归属，已停止操作。请检查原分身及 Windows 登录状态。"
+msgstr "The operation stopped because clone ownership could not be verified. Check the original clone and your Windows session."
+
+msgid "请先关闭 RDP 硬件编码。无法读取编码策略时不能启动分身。"
+msgstr "Turn off RDP hardware encoding first. Desktop Clone also requires access to the encoding policy."
+
+msgid "桌面分身连接已断开或登录已变化，任务已暂停。请检查原分身。"
+msgstr "The clone disconnected or its sign-in changed. The task is paused. Check the original clone."
+
+msgid "还原前请先结束所有桌面分身并等待注销完成。确定还原系统设置吗？"
+msgstr "End all desktop clones and wait for Windows to finish signing out. Restore system settings?"
+
+msgid "分身启动被拒绝，本次任务未启动。"
+msgstr "Desktop Clone could not open. The task did not start."
+
+msgid "网络加载已等待 60 秒，任务已暂停。请检查网络后点击「继续」。"
+msgstr "The task paused after 60 seconds of loading. Check your connection and click Resume."
+
+msgid "网络加载期间未能获取游戏画面，任务已暂停。请检查网络和游戏窗口后点击「继续」。"
+msgstr "The task paused because no game image was available. Check your connection and game window, then click Resume."
+
+msgid "正在重新检查网络加载状态"
+msgstr "Checking the loading screen again"
+
+msgid "加载圈已消失"
+msgstr "The loading indicator has disappeared"

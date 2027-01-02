@@ -22,6 +22,7 @@ from src.tasks.task_config import TaskConfig, config_issue, seconds_or
 from src.tasks.task_notifications import log_task_completion
 from src.utils import (
     click_jitter,
+    clone_guard,
     field_battle,
     frame_recorder,
     game_size,
@@ -857,6 +858,7 @@ def _set_foreground_attached(target: int) -> str:
         if _front_is(target):
             return "attach"
         alt_scan = win32api.MapVirtualKey(win32con.VK_MENU, 0)
+        clone_guard.require_input()
         win32api.keybd_event(win32con.VK_MENU, alt_scan, 0, 0)
         try:
             try:
@@ -910,8 +912,10 @@ def _click_caption(target: int) -> bool:
         if not under or ctypes.windll.user32.GetAncestor(under, 2) != target:  # GA_ROOT
             return False
         before = win32api.GetCursorPos()
+        clone_guard.require_input()
         win32api.SetCursorPos(point)
         try:
+            clone_guard.require_input()
             win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
             time.sleep(0.03)
             win32api.mouse_event(win32con.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
@@ -1144,7 +1148,7 @@ class BaseBD2Task(PauseAware, BaseTask):
             alone = getattr(self.executor, "current_task", None) is self
             if not alone or not self._game_window_gone():
                 raise
-            if not self._wait_game_back():
+            if not self._wait_game_back():  # 有备案：已轮询等待窗口恢复
                 self._recovery_why = "等待游戏窗口恢复超时"
                 self._window_wait_failed = True
                 return False
@@ -1372,6 +1376,12 @@ class BaseBD2Task(PauseAware, BaseTask):
         ):
             try:
                 frame = network_delay.wait_until_clear(self)
+            except PlayerSteppedIn as exc:
+                # 已提交且禁止重做时，人工接管不能触发从主页重新领取或购买。
+                if reason := getattr(self, "_no_redo_why", ""):
+                    self.log_warning(reason, notify=True)
+                    raise TaskDisabledException(reason) from exc
+                raise
             except network_delay.NetworkDelay as exc:
                 problem_report.note_problem(self, "network", str(exc))
                 raise
@@ -1444,6 +1454,12 @@ class BaseBD2Task(PauseAware, BaseTask):
         return frame
 
     def capture_frame(self, screenshot_name: str | None = None):
+        if not clone_guard.input_allowed():
+            # 在取帧边界暂停外层任务。即使被手动唤醒，也要重新确认分身仍在线。
+            runner = getattr(getattr(self, "executor", None), "current_task", None)
+            if runner is not None and not problem_report.is_trigger(runner) and not runner.paused:
+                runner.pause()
+            clone_guard.require_input()
         frame = self._next_picture()
         if game_size.keep_fixed(self):
             frame = self._next_picture()
@@ -2362,14 +2378,17 @@ class BaseBD2Task(PauseAware, BaseTask):
                 return
             dragged.append(True)
             steps = max(6, round(duration / 0.03))
+            clone_guard.require_input()
             win32api.SetCursorPos(start_abs)
             time.sleep(0.03)
+            clone_guard.require_input()
             win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
             try:
                 for index in range(1, steps + 1):
                     ratio = index / steps
                     x = round(start_abs[0] + (end_abs[0] - start_abs[0]) * ratio)
                     y = round(start_abs[1] + (end_abs[1] - start_abs[1]) * ratio)
+                    clone_guard.require_input()
                     win32api.SetCursorPos((x, y))
                     time.sleep(duration / steps)
             finally:
@@ -2499,10 +2518,12 @@ class BaseBD2Task(PauseAware, BaseTask):
             point = capture.get_abs_cords(x, y)
             if not self._point_on_game(point):
                 return
+            clone_guard.require_input()
             win32api.SetCursorPos(point)
             time.sleep(SCROLL_POINTER_SETTLE_SECONDS)
             delta = win32con.WHEEL_DELTA if notches > 0 else -win32con.WHEEL_DELTA
             for index in range(abs(int(notches))):
+                clone_guard.require_input()
                 win32api.mouse_event(win32con.MOUSEEVENTF_WHEEL, 0, 0, delta, 0)
                 turned.append(True)
                 if index + 1 < abs(int(notches)):
@@ -2616,8 +2637,10 @@ class BaseBD2Task(PauseAware, BaseTask):
                     f"要点的地方被{_window_at_words(point)}盖住（屏幕 {point[0]},{point[1]}）"
                 )
                 return
+            clone_guard.require_input()
             win32api.SetCursorPos(point)
             time.sleep(0.03)
+            clone_guard.require_input()
             win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
             try:
                 time.sleep(REAL_CLICK_DOWN_SECONDS)
@@ -2739,7 +2762,7 @@ class BaseBD2Task(PauseAware, BaseTask):
     def _send_game_keys(self, presses) -> bool:
         """Press every (code, seconds) at once and let each go after its own
         time, with the game in the foreground (see _send_game_key)."""
-        if not self._wait_unlocked():
+        if not self._wait_unlocked():  # 有备案：锁屏时持续等待解锁
             return False
         presses = sorted(
             ((code, max(0.0, float(seconds))) for code, seconds in presses), key=lambda p: p[1]
@@ -2759,6 +2782,7 @@ class BaseBD2Task(PauseAware, BaseTask):
                 down = []
                 try:
                     for code, _seconds in presses:
+                        clone_guard.require_input()
                         win32api.keybd_event(code, scans[code], 0, 0)
                         down.append(code)
                     elapsed = 0.0
@@ -2867,6 +2891,7 @@ class BaseBD2Task(PauseAware, BaseTask):
         """A locked PC takes no key at all: wait for the player to unlock it
         (up to LOCKED_WAIT_SECONDS), then press.  The run keeps the screen on
         (keep_awake), so only a PC locked before the run gets here."""
+        clone_guard.require_input()
         if _input_desktop_open():
             return True
         self.info_set("快捷键", "电脑锁屏中，等解锁再按")
@@ -2906,7 +2931,7 @@ class BaseBD2Task(PauseAware, BaseTask):
         at while the key is down, a truthy answer lets it up early (自动钓鱼
         绿区: up when the cursor is in the far square); ``seconds`` is then
         the longest the key stays down."""
-        if not self._wait_unlocked():
+        if not self._wait_unlocked():  # 有备案：锁屏时持续等待解锁
             return False
         sent = []
 
@@ -2920,6 +2945,7 @@ class BaseBD2Task(PauseAware, BaseTask):
                 if not self._bring_game_to_foreground():
                     return
                 scan = win32api.MapVirtualKey(code, 0)
+                clone_guard.require_input()
                 win32api.keybd_event(code, scan, 0, 0)
                 try:
                     if until is None:
@@ -2991,6 +3017,7 @@ class BaseBD2Task(PauseAware, BaseTask):
             capture = getattr(interaction, "capture", None)
             pointed = capture is not None and hasattr(capture, "get_abs_cords")
             if pointed:
+                clone_guard.require_input()
                 win32api.SetCursorPos(capture.get_abs_cords(x, y))
                 time.sleep(SCROLL_POINTER_SETTLE_SECONDS)
             for index in range(wheel_count):

@@ -324,7 +324,10 @@ class ToolNeverCameUpTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         path = Path(folder.name) / "clone-status.json"
-        path.write_text(json.dumps({"running": False, "at": at}), encoding="utf-8")
+        current = types.SimpleNamespace(token="current", session=15)
+        self.enterContext(mock.patch("src.utils.clone_guard.endpoint", return_value=current))
+        status = {"running": False, "at": at, "viewer": "current", "child": 15}
+        path.write_text(json.dumps(status), encoding="utf-8")
         for patch in (
             mock.patch.object(clone_desktop, "STATUS_FILE", path),
             mock.patch.object(clone_desktop, "read_status", self.real_read_status),
@@ -351,7 +354,7 @@ class ToolNeverCameUpTest(unittest.TestCase):
         import time
 
         self._after(1)
-        self._status_file(time.time() + 0.5)  # the new tool's first status
+        self._status_file(time.time())  # the new tool's first status
         self._after(5)
         self.assertFalse(self.launch.active())
         self.assertFalse(self.cleared)
@@ -384,7 +387,10 @@ class ReadStatusSinceTest(unittest.TestCase):
     def _write(self, at):
         import json
 
-        self.path.write_text(json.dumps({"running": True, "at": at}), encoding="utf-8")
+        current = types.SimpleNamespace(token="current", session=15)
+        self.enterContext(mock.patch("src.utils.clone_guard.endpoint", return_value=current))
+        status = {"running": True, "at": at, "viewer": "current", "child": 15}
+        self.path.write_text(json.dumps(status), encoding="utf-8")
 
     def test_older_than_since_is_none(self):
         import time
@@ -394,7 +400,10 @@ class ReadStatusSinceTest(unittest.TestCase):
         self.assertIsNotNone(clone_desktop.read_status(10))  # latest state: still fresh
         self.assertIsNone(clone_desktop.read_status(10, since=now))
         self._write(now + 0.1)
-        self.assertIsNotNone(clone_desktop.read_status(10, since=now))
+        with mock.patch.object(time, "time", return_value=now + 0.2):
+            self.assertIsNotNone(clone_desktop.read_status(10, since=now))
+        with mock.patch.object(time, "time", return_value=now):
+            self.assertIsNone(clone_desktop.read_status(10, since=now))
 
     def test_unreadable_time_is_none(self):
         self._write("soon")
@@ -419,7 +428,7 @@ class LeftoverControlTest(unittest.TestCase):
         patches = [
             mock.patch.object(clone_desktop, "CONTROL_FILE", self.control),
             mock.patch.object(clone_desktop, "LAUNCH_RESULT", self.folder / "launch-result.txt"),
-            mock.patch.object(clone_desktop, "END_REQUEST", self.folder / "end-request.txt"),
+            mock.patch("src.utils.clone_guard.conflict", return_value=None),
             mock.patch.object(clone_desktop, "viewer_running", lambda: self.viewer),
             mock.patch.object(clone_desktop, "update_viewer", return_value=True),
             mock.patch.object(clone_desktop, "write_viewer_language", side_effect=StopIteration),

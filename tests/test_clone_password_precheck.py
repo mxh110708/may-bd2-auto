@@ -25,7 +25,7 @@ SOURCE = (REPO / "tools" / "clone_desktop" / "CloneDesktop.cs").read_text(encodi
 
 
 def _method(name: str) -> str:
-    start = SOURCE.index(f" {name}(")
+    start = SOURCE.index("static int Run(" if name == "Run" else f" {name}(")
     depth, i = 0, SOURCE.index("{", start)
     for j in range(i, len(SOURCE)):
         depth += {"{": 1, "}": -1}.get(SOURCE[j], 0)

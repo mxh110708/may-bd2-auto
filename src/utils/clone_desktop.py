@@ -19,9 +19,11 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from pathlib import Path
 
 from src.compat.safe_json import write_text_atomic
+from src.utils import clone_guard
 from src.utils.wait_limits import LOADING_MAX_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
@@ -31,12 +33,9 @@ DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "bd2-auto" /
 VIEWER = DATA_DIR / "CloneDesktop.exe"
 # Written by the viewer: "started", "running PID" or "failed WHY".
 LAUNCH_RESULT = DATA_DIR / "launch-result.txt"
-# The tool in the clone asks the viewer outside to end the clone (做完关闭分身,
-# Leo 2026-11-08): the viewer does what its own X does, 「直接关掉」 ("end") or
-# 「搬回桌面」 ("move": sign out, then open the game on the player's desktop).
-END_REQUEST = DATA_DIR / "end-request.txt"
-# The tool's language for the viewer's own words (CloneDesktop.cs
-# languagePath): written in 繁中, shown in 简中 when the tool is in 简中.
+_launch_nonce = ""
+_pending_launch = ""
+# 当前界面语言，供查看器读取。
 VIEWER_LANGUAGE = DATA_DIR / "language.txt"
 END_JUST_CLOSE = "end"
 END_MOVE_TO_DESKTOP = "move"
@@ -115,39 +114,24 @@ def remote_desktop_service() -> str:
     return "ok"
 
 
-def enable_remote_desktop_service(wait: float = 20.0) -> bool:
-    """Set 「远程桌面服务」 back to Windows' default start type (手动) for the
-    player; the viewer starts it.  This lets no other PC in: Remote Desktop
-    stays off (fDenyTSConnections is not touched).  Not elevated: one Windows
-    confirmation for sc.exe.  True once the service is no longer disabled.
-    """
-    arguments = ["config", "TermService", "start=", "demand"]
-    if is_admin():
-        try:
-            subprocess.run(
-                ["sc.exe", *arguments],
-                capture_output=True,
-                timeout=30,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except (OSError, subprocess.SubprocessError):
-            return False
-        return remote_desktop_service() != "disabled"
+def _maintenance(option: str, wait: float) -> bool:
+    """让实际写系统设置的进程在提权后自行持锁、检查空闲。"""
+    if clone_guard.conflict(maintenance=True):
+        return False
     try:
-        shell_execute = ctypes.windll.shell32.ShellExecuteW
-        shell_execute.restype = ctypes.c_void_p
-        result = shell_execute(
-            None, "runas", "sc.exe", subprocess.list2cmdline(arguments), None, 0
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+             str(SETUP_SCRIPT), option, "-NoPause"],
+            capture_output=True, timeout=wait,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
-    except (AttributeError, OSError):
+        return result.returncode == 0
+    except (OSError, subprocess.SubprocessError):
         return False
-    if (result or 0) <= 32:
-        return False
-    from src.utils.press_confirm import wait_for
 
-    return bool(
-        wait_for(lambda: remote_desktop_service() != "disabled", wait, sleep=time.sleep, poll=0.5)
-    )
+
+def enable_remote_desktop_service(wait: float = 20.0) -> bool:
+    return _maintenance("-EnableServiceOnly", wait) and remote_desktop_service() == "ok"
 
 
 # Windows' disconnect codes that mean the clone could not be reached at all
@@ -351,44 +335,16 @@ def _console_session() -> int | None:
         return None
 
 
-def _viewer_in_other_session(own: int) -> bool:
-    """CloneDesktop.exe runs in a session other than ``own`` (the clone's parent)."""
-    try:
-        import psutil
-
-        processes = list(psutil.process_iter(["pid", "name"]))
-    except Exception:
-        return False
-    for process in processes:
-        if (process.info.get("name") or "").lower() != "clonedesktop.exe":
-            continue
-        session = _session_of(process.info["pid"])
-        if session is None or session != own:
-            return True
-    return False
-
-
 @functools.lru_cache(maxsize=1)
 def in_clone() -> bool:
-    """True when this process itself runs on the clone desktop.
-
-    Not the console session is not enough: a player who opens the tool over
-    ordinary Remote Desktop is not on the console either, and there the tool
-    must still ask for Administrator, stay on screen, stop on a key press and
-    leave the startup programs (Steam, Discord...) alone.  The clone exists
-    only while its window (CloneDesktop.exe) is open in another session.  A
-    process never changes session, so the answer is kept.
-    """
+    """进程不会迁移会话。断线后仍按分身对待，不把它切换成本机操作。"""
     own = _session_of(os.getpid())
     console = _console_session()
     if own is not None and console is not None and own == console:
         return False
     if launched_in_clone():
-        # The viewer marked this process as running inside the clone.
         return True
-    if own is None or console is None:
-        return False
-    return _viewer_in_other_session(own)
+    return own is not None and clone_guard.bind_inside()
 
 
 # The viewer starts the tool in the clone with this flag, so the tool knows
@@ -413,13 +369,9 @@ def take_clone_flag(argv: list[str], environ=None) -> bool:
 
 
 def child_session_id() -> int | None:
-    try:
-        session = ctypes.c_ulong(0)
-        if not ctypes.windll.wtsapi32.WTSGetChildSessionId(ctypes.byref(session)):
-            return None
-    except (AttributeError, OSError):
-        return None
-    return session.value if session.value not in (0, 0xFFFFFFFF) else None
+    """只用于显示或寻找已核验分身中的进程。"""
+    target = clone_guard.endpoint(live=False)
+    return target.session if target else None
 
 
 GAME_NAMES = {"browndust ii.exe"}
@@ -463,129 +415,24 @@ def clone_open() -> bool:
     return _in_clone_session(_tool_names() | GAME_NAMES)
 
 
-def _remove_tray_icons(pid) -> int:
-    if not pid:
-        return 0
-    try:
-        from src.compat.tray_ghost import remove_tray_icons
-
-        return remove_tray_icons(pid)
-    except (ImportError, OSError, ValueError):
-        return 0
-
-
-def end_clone(timeout: float = LOGOFF_WAIT_SECONDS) -> bool:
-    """From outside: close the viewer and sign out the 桌面分身, as its X does.
-
-    The game and the tool in it close with it.  The viewer goes first, or it
-    would sign in to a new clone right after the sign-out.  True once nothing
-    of the tool or the game is left in the clone.
-    """
-    child = child_session_id()
-    if child is None or in_clone():
-        return True
-    try:
-        import psutil
-    except ImportError:
-        return False
-    for process in psutil.process_iter(["name"]):
-        if (process.info.get("name") or "").lower() != "clonedesktop.exe":
-            continue
-        # 强制结束前先拿掉它右下角的「桌面分身」图示，不留残影（2K 2026-12-09）。
-        _remove_tray_icons(getattr(process, "pid", None))
-        try:
-            process.terminate()
-            process.wait(5)
-        except psutil.NoSuchProcess:
-            pass
-        except Exception:
-            return False
-    try:
-        subprocess.run(
-            ["logoff", str(child)],
-            capture_output=True,
-            timeout=timeout,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if not clone_open():
-            return True
-        time.sleep(0.5)
-    return False
-
-
-# The viewer looks every 2 s; a little over two looks plus the sign-out start.
 END_REQUEST_WAIT_SECONDS = 10.0
 
 
-def _viewer_processes() -> list:
-    try:
-        import psutil
-
-        return [
-            process
-            for process in psutil.process_iter(["name"])
-            if (process.info.get("name") or "").lower() == "clonedesktop.exe"
-        ]
-    except Exception:
-        return []
+def end_clone(timeout: float = LOGOFF_WAIT_SECONDS, *, expected=None) -> bool:
+    """只请求持锁查看器注销本轮登录，等待 Windows 确认空闲。"""
+    return not in_clone() and clone_guard.request_end(
+        END_JUST_CLOSE, inside=False, timeout=timeout, expected=expected
+    )
 
 
 def end_from_inside(how: str = END_JUST_CLOSE, wait: float = END_REQUEST_WAIT_SECONDS) -> bool:
-    """From the tool in the clone: end the 桌面分身, the game and this tool with it.
-
-    First way: leave END_REQUEST (``how``: END_JUST_CLOSE or END_MOVE_TO_DESKTOP)
-    for the viewer outside, which does what its X does (this process ends
-    there).  Only the viewer can open the game on the player's desktop.  Second way, when the viewer
-    did not take it (an older viewer, or it is busy): close the viewer, else
-    it would sign in to a new clone, and sign this session out.  False when
-    neither worked; the clone is then left open and nothing else is touched.
-    """
-    if not in_clone():
-        return False
-    try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        END_REQUEST.write_text(how, encoding="utf-8")
-        asked = True
-    except OSError:
-        asked = False
-    deadline = time.monotonic() + wait  # 自己等：分身窗口在外面拿走要求，不是游戏画面
-    while asked and time.monotonic() < deadline:
-        if not END_REQUEST.exists():
-            # Taken: the viewer is signing the clone out, this process with it.
-            time.sleep(LOGOFF_WAIT_SECONDS)
-            return True
-        time.sleep(0.5)
-    for process in _viewer_processes():
-        try:
-            process.terminate()
-            process.wait(5)
-        except Exception:
-            pass
-    if _viewer_processes():
-        # Signing out with the viewer still open only opens a new, empty clone.
-        try:
-            END_REQUEST.unlink()
-        except OSError:
-            pass
-        return False
-    try:
-        subprocess.run(
-            ["logoff"],
-            capture_output=True,
-            timeout=LOGOFF_WAIT_SECONDS,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return True
+    return in_clone() and clone_guard.request_end(how, inside=True, timeout=wait)
 
 
 def run_setup(undo: bool = False) -> None:
     """Open a console window running setup.ps1; it asks for Administrator itself."""
+    if clone_guard.conflict(maintenance=True):
+        return
     command = [
         "powershell.exe",
         "-NoProfile",
@@ -623,12 +470,13 @@ def _tool_command() -> tuple[str, str]:
 
 
 VIEWER_SOURCE = REPO / "tools" / "clone_desktop" / "CloneDesktop.cs"
+VIEWER_GUARD = VIEWER_SOURCE.with_name("CloneGuard.cs")
 VIEWER_ICON = REPO / "icons" / "icon.ico"
 
 
 def _viewer_stamp() -> str:
-    """与 setup.ps1 一致，将三个构建输入的摘要写入程序的托管资源名。"""
-    paths = (VIEWER_SOURCE, VIEWER_MANIFEST, VIEWER_ICON)
+    """与 setup.ps1 一致，将四个构建输入的摘要写入程序的托管资源名。"""
+    paths = (VIEWER_SOURCE, VIEWER_GUARD, VIEWER_MANIFEST, VIEWER_ICON)
     hashes = (hashlib.sha256(path.read_bytes()).hexdigest().upper() for path in paths)
     return "MayBD2Auto." + ".".join(hashes)
 
@@ -664,6 +512,7 @@ def update_viewer() -> bool:
                 "/r:System.Core.dll",
                 "/r:System.Management.dll",
                 str(VIEWER_SOURCE),
+                str(VIEWER_GUARD),
             ]
             subprocess.run(
                 command,
@@ -711,9 +560,14 @@ def open_viewer(launch_tool: bool = True) -> bool:
     elevated opens the viewer through one Windows confirmation and the viewer
     starts the tool elevated.  False when the user said no to it.
     """
+    global _launch_nonce, _pending_launch
+    problem = clone_guard.conflict()
+    if problem:
+        open_failure["why"] = problem
+        return False
     if not update_viewer():
         return False
-    leftovers = [LAUNCH_RESULT, END_REQUEST]
+    leftovers = [LAUNCH_RESULT]
     if not viewer_running():
         # No clone, so no tool reads it: a pause/stop pressed for a run whose
         # clone then closed would otherwise stop the next clone's run.
@@ -731,19 +585,16 @@ def open_viewer(launch_tool: bool = True) -> bool:
         tray_mode.sync_viewer()
     except Exception:
         pass
-    write_startup_list()
-    try:
-        open_paused[:] = pause_startup_programs()
-    except Exception:
-        # A helper: it never keeps the clone from opening.
-        open_paused[:] = []
+    open_paused.clear()
     args = []
     account = None if saved_sign_in() else sign_in_account()
     if account:
         args += ["-user", account]
     if launch_tool:
         exe, arguments = _tool_command()
-        args += ["-launch", exe, "-args", arguments, "-cwd", os.getcwd()]
+        _launch_nonce = _pending_launch or uuid.uuid4().hex
+        _pending_launch = ""
+        args += ["-launch", exe, "-args", arguments, "-cwd", os.getcwd(), "-prepare", _launch_nonce]
     try:
         from src.compat.starter_launch import starter_launch_uri
 
@@ -789,10 +640,38 @@ open_failure = {"why": ""}
 open_paused: list[str] = []
 
 
+def prepare_sign_in(token: str) -> None:
+    """启动项只在查看器已占用协议锁且正在等本次答复时暂停。"""
+    if not clone_guard.preparing(token):
+        return
+    ready_file = DATA_DIR / f"prepared-{token}.txt"
+    if ready_file.exists():
+        return
+    if JOB_FILE.is_file():
+        job = read_job()
+        # 只转交本进程刚发出的请求，旧文件不能在新登录时重新取得授权。
+        if not job or not _launch_nonce or job.get("launch") != _launch_nonce:
+            return
+        if job.get("viewer") not in (None, token):
+            return
+        job["viewer"] = token
+        write_text_atomic(JOB_FILE, json.dumps(job, ensure_ascii=False))
+    write_startup_list()
+    try:
+        open_paused[:] = pause_startup_programs()
+    except Exception:
+        open_paused.clear()
+    if clone_guard.preparing(token):
+        ready_file.write_text("ok", encoding="ascii")
+    else:
+        restore_paused_startup()
+
+
 def launch_result() -> str | None:
     """What the viewer reported about starting the tool, None while it has not."""
     try:
-        return LAUNCH_RESULT.read_text(encoding="utf-8").strip() or None
+        nonce, _, result = LAUNCH_RESULT.read_text(encoding="utf-8").strip().partition(" ")
+        return result if _launch_nonce and nonce == _launch_nonce and result else None
     except OSError:
         return None
 
@@ -809,49 +688,13 @@ def _record_hello(state: str) -> None:
 
 
 def _request_hello_change(wait: float) -> bool:
-    """等到授权的进程成功退出，不能把用户自行更改的设置当作授权成功。"""
-    if is_admin():
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, HELLO_KEY, 0, winreg.KEY_SET_VALUE) as key:
-            winreg.SetValueEx(key, "DevicePasswordLessBuildVersion", 0, winreg.REG_DWORD, 0)
-        return True
-
-    from ctypes import wintypes as w
-
-    class ExecuteInfo(ctypes.Structure):
-        _fields_ = [
-            ("cbSize", w.DWORD), ("fMask", w.ULONG), ("hwnd", w.HWND),
-            ("lpVerb", w.LPCWSTR), ("lpFile", w.LPCWSTR), ("lpParameters", w.LPCWSTR),
-            ("lpDirectory", w.LPCWSTR), ("nShow", ctypes.c_int), ("hInstApp", w.HINSTANCE),
-            ("lpIDList", ctypes.c_void_p), ("lpClass", w.LPCWSTR), ("hkeyClass", w.HKEY),
-            ("dwHotKey", w.DWORD), ("hIcon", w.HANDLE), ("hProcess", w.HANDLE),
-        ]
-
-    request = ExecuteInfo()
-    request.cbSize = ctypes.sizeof(request)
-    request.fMask = 0x40  # SEE_MASK_NOCLOSEPROCESS
-    request.lpVerb = "runas"
-    request.lpFile = "reg.exe"
-    request.lpParameters = subprocess.list2cmdline(
-        ["add", "HKLM\\" + HELLO_KEY, "/v", "DevicePasswordLessBuildVersion",
-         "/t", "REG_DWORD", "/d", "0", "/f"]
-    )
-    if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(request)) or not request.hProcess:
-        return False
-    handle = w.HANDLE(request.hProcess)
-    kernel = ctypes.windll.kernel32
-    try:
-        if kernel.WaitForSingleObject(handle, max(0, int(wait * 1000))) != 0:
-            return False
-        code = w.DWORD()
-        return bool(kernel.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 0
-    finally:
-        kernel.CloseHandle(handle)
+    return _maintenance("-DisableHelloOnly", wait)
 
 
 def turn_off_hello_only(wait: float = 20.0) -> bool:
     """用户选择关闭后先保存待执行记录，再核实命令结果和系统实际值。"""
+    if clone_guard.conflict(maintenance=True):
+        return False
     before = _hello_value()
     if before != 2:
         return before == 0
@@ -886,9 +729,16 @@ def request_job(
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     from src.utils import accounts
 
+    global _pending_launch
     # 主桌面发出到分身收到之间也可能切换账号。无法确定来源时不能交给其他账号。
     account = accounts.current_id() if not accounts.unreadable() else ""
     job = {"task": task, "run_mode": run_mode, "at": time.time(), "account": account}
+    target = clone_guard.endpoint()
+    _pending_launch = "" if target else uuid.uuid4().hex
+    if target:
+        job["viewer"] = target.token
+    else:
+        job["launch"] = _pending_launch
     if stages is not None:
         job["stages"] = [int(stage) for stage in stages]
     if tasks is not None:
@@ -925,13 +775,18 @@ def read_status(max_age: float, since: float | None = None) -> dict | None:
         at = float(status.get("at", 0))
     except (TypeError, ValueError):
         return None
-    if time.time() - at > max_age or (since is not None and at < since):
+    if not 0 <= time.time() - at <= max_age or (since is not None and at < since):
+        return None
+    target = clone_guard.endpoint()
+    if not target or status.get("viewer") != target.token or status.get("child") != target.session:
         return None
     return status
 
 
 def send_control(command: str) -> None:
-    write_atomic(CONTROL_FILE, command.encode("utf-8"))
+    target = clone_guard.endpoint()
+    if target is not None:
+        write_atomic(CONTROL_FILE, f"{target.token} {command}".encode("utf-8"))
 
 
 def take_control() -> str | None:
@@ -940,14 +795,17 @@ def take_control() -> str | None:
         CONTROL_FILE.unlink()
     except OSError:
         return None
-    return command or None
+    target = clone_guard.endpoint(inside=True)
+    if not target or target != clone_guard.bound() or not command.startswith(target.token + " "):
+        return None
+    return command.split(" ", 1)[1]
 
 
 def read_job(max_age: float = 600.0) -> dict | None:
     """Read a fresh pending job without consuming it."""
     try:
         job = json.loads(JOB_FILE.read_text(encoding="utf-8"))
-        if isinstance(job, dict) and time.time() - float(job.get("at", 0)) <= max_age:
+        if isinstance(job, dict) and 0 <= time.time() - float(job.get("at", 0)) <= max_age:
             return job
     except (OSError, TypeError, ValueError):
         pass
@@ -959,6 +817,8 @@ def job_waiting(max_age: float) -> bool:
 
 
 def clear_job() -> None:
+    global _pending_launch
+    _pending_launch = ""
     try:
         JOB_FILE.unlink()
     except OSError:
@@ -976,7 +836,12 @@ def take_job(max_age: float) -> dict | None:
         return None
     try:
         job = json.loads(claimed.read_text(encoding="utf-8"))
-        if isinstance(job, dict) and time.time() - float(job.get("at", 0)) <= max_age:
+        target = clone_guard.endpoint(inside=True)
+        if not target or target != clone_guard.bound():
+            return None
+        if not isinstance(job, dict) or job.get("viewer") != target.token:
+            return None
+        if 0 <= time.time() - float(job.get("at", 0)) <= max_age:
             return job
     except (OSError, TypeError, ValueError):
         pass

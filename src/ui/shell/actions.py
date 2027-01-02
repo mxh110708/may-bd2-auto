@@ -55,6 +55,12 @@ def start(
         _warn(window, "未找到该任务，请重启程序后重试")
         return False
     logger.info(f"start pressed: {getattr(task, 'name', task)} (mode {run_mode or '-'})")
+    from src.ui.shell import clone_flow
+    from src.utils import clone_guard
+
+    if not clone_guard.input_allowed():
+        clone_flow.message(window, clone_guard.LOST, error=True)
+        return False
     if task.enabled and task.paused:
         show_minimized_game(_shows_game(window, by_player))
         toggle_pause(task)
@@ -80,8 +86,6 @@ def start(
         if not dialog.exec():
             return False
         task.config["_first_run_alert"] = alert
-    from src.ui.shell import clone_flow
-
     # A press is the 「按开始」 an idle auto-login waits for to look again.
     wake_login()
     if clone_flow.busy_in_clone():
@@ -265,6 +269,11 @@ def toggle_pause(task) -> None:
     from src.tasks import problem_report
 
     if task.paused:
+        from src.utils import clone_guard
+
+        if not clone_guard.input_allowed():
+            logger.warning(clone_guard.LOST)
+            return
         task.unpause()
         problem_report.log_control(task, "继续执行")
     else:

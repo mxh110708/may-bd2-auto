@@ -65,6 +65,11 @@ jobs:
             tests.test_overview_page `
             tests.test_home_summary `
             tests.test_qt_modules `
+            tests.test_clone_guard `
+            tests.test_clone_end `
+            tests.test_clone_detection `
+            tests.test_auto_run_in_clone.OpenRunTest `
+            tests.test_auto_run_in_clone.ScheduledRunTest `
             tests.test_clone_display `
             tests.test_clone_flow `
             tests.test_auto_run_in_clone.JobTest `
@@ -188,6 +193,10 @@ jobs:
             tests.test_version_consistency `
             tests.test_dependency_management `
             tests.test_build_workflow -q
+
+      - name: Verify desktop clone ownership with isolated test mutexes
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe scripts/check_clone_guard.py
 
       - name: Verify clone display policies and restore offline
         shell: pwsh

@@ -77,6 +77,9 @@ class CloneLegacyJobRoutingTest(unittest.TestCase):
         )
 
         self.enterContext(mock.patch.object(clone_desktop, "DATA_DIR", self.tmp_dir))
+        target = SimpleNamespace(token="test-viewer")
+        self.enterContext(mock.patch("src.utils.clone_guard.endpoint", return_value=target))
+        self.enterContext(mock.patch("src.utils.clone_guard.bound", return_value=target))
         self.take_job = mock.Mock(wraps=clone_desktop.take_job)
         self.waiting_job: dict = {}
         self.started_job: dict = {}

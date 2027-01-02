@@ -218,7 +218,10 @@ class DailyBatchTaskTest(unittest.TestCase):
         never its real game (2026-12-05: this closed Leo's open game)."""
         from src.utils import scheduled_start
 
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        store = scheduler.TaskScheduleStore(str(Path(folder) / "task_schedule.json"))
         for patch in (
+            mock.patch.object(scheduler, "default_store", return_value=store),
             mock.patch.object(scheduled_start, "load", return_value=scheduled_start.Settings()),
             mock.patch("src.tasks.DailyBatchTask.game_process.close_game", return_value=True),
             mock.patch("src.tasks.DailyBatchTask._schedule_system_shutdown", return_value=False),

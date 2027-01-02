@@ -624,7 +624,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 return self._leave_without_battle(settling=start_state == "season_settling")
             if start_state in ("ap_depleted", "ap_shortage"):
                 # Close the popup before any further stage click or return.
-                if not self._close_ap_shortage_popup():
+                if not self._close_ap_shortage_popup():  # 有备案：仅重试取消并复查弹窗
                     self.info_set("状态", "镜中之战失败：AP 不足弹窗未能关闭。")
                     return False
                 self._close_auto_battle_dialogs()
@@ -657,7 +657,7 @@ class PVPTask(CartridgeVisionMixin, BaseBD2Task):
                 self.info_set("状态", "镜中之战失败：未能开始战斗。")
                 return False
 
-            if not self._wait_result_and_leave(current_multiplier):
+            if not self._wait_result_and_leave(current_multiplier):  # 有备案：多帧核对结算和离场
                 if getattr(self, "_server_error_note", ""):
                     return self._leave_after_server_error()
                 self.info_set("状态", "战斗结算或离开失败。")

@@ -50,7 +50,9 @@ class LaunchChecksTheToolTest(unittest.TestCase):
         self.assertLess(first, limited)
         # The other ways only for an elevated viewer (a limited one already
         # started it the way that works).
-        self.assertLess(launch.index("if (elevated)"), limited)
+        retry = launch.index("if (elevated && lease.Verify(true))")
+        self.assertLess(first, retry)
+        self.assertLess(retry, limited)
 
     def test_only_a_new_process_in_the_clone_counts(self):
         appeared = _body("static bool ToolAppeared(")

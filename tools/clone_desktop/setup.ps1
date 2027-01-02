@@ -23,7 +23,8 @@
     fDenyTSConnections = 0 and starts the Remote Desktop service. It stops
     before changing anything when a Windows Firewall profile is off.
 
-  -Undo also signs out a running child session and deletes CloneDesktop.exe.
+  -Undo requires an idle system and never signs out a child session.
+  A previous hardware encoder preference is documented but never enabled.
   Windows Hello is restored only when hello-only-change.json confirms the
   tool disabled the restriction and the setting is still off.
   Every step is logged to setup.log in the same folder. The values found
@@ -40,12 +41,17 @@ param(
     [ValidateSet(30, 60, 90, 120)]
     [int]$Fps = 60,
     [switch]$ApplyQualityOnly,
+    [switch]$EnableServiceOnly,
+    [switch]$DisableHelloOnly,
     # Internal: the Administrator half, started by this script itself.
     [switch]$AdminPart,
     [string]$DataDir
 )
 
 $ErrorActionPreference = 'Stop'
+$guardSource = Join-Path $PSScriptRoot 'CloneGuard.cs'
+Add-Type -TypeDefinition (Get-Content -LiteralPath $guardSource -Raw -Encoding UTF8)
+$script:lease = $null
 if (-not $DataDir) { $DataDir = Join-Path $env:LOCALAPPDATA 'bd2-auto\clone-desktop' }
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 $logFile = Join-Path $DataDir 'setup.log'
@@ -61,6 +67,7 @@ $helloBeforeFile = Join-Path $DataDir 'hello-only-before.txt'
 $helloRecord = Join-Path $DataDir 'hello-only-change.json'
 
 function Apply-RdpQualityPolicies([hashtable]$state, [int]$fps) {
+    $script:lease.CheckIdle()
     $interval = switch ($fps) {
         30  { 33 }
         60  { 15 }
@@ -95,6 +102,7 @@ function Apply-RdpQualityPolicies([hashtable]$state, [int]$fps) {
 }
 
 function Restore-RdpQualityPolicies([hashtable]$state) {
+    $script:lease.CheckIdle()
     if ($state.ContainsKey('dwmFrameIntervalBefore')) {
         $prev = $state['dwmFrameIntervalBefore']
         if ($null -eq $prev) {
@@ -107,6 +115,13 @@ function Restore-RdpQualityPolicies([hashtable]$state) {
     if ($state.ContainsKey('rdpPolicyBefore') -and $state['rdpPolicyBefore']) {
         $prevMap = $state['rdpPolicyBefore']
         foreach ($p in $prevMap.PSObject.Properties) {
+            if ($p.Name -notin @('bEnumerateHWBeforeSW','AVCHardwareEncodePreferred','AVC444ModePreferred','fEnableWddmDriver')) {
+                throw '画质备份中有未知设置，已停止还原。'
+            }
+            if ($p.Name -eq 'AVCHardwareEncodePreferred' -and $p.Value -ne $null -and [int]$p.Value -ne 0) {
+                Say '原备份中启用了 RDP 硬件编码，保留关闭状态。'
+                continue
+            }
             if ($null -eq $p.Value) {
                 Remove-ItemProperty -Path $tsPolicyKey -Name $p.Name -ErrorAction SilentlyContinue
             } else {
@@ -144,13 +159,13 @@ Add-Type -Namespace Bd2Auto -Name ChildSessions -MemberDefinition @'
 public static extern bool WTSEnableChildSessions(bool enable);
 [DllImport("wtsapi32.dll")]
 public static extern bool WTSIsChildSessionsEnabled(out bool enabled);
-[DllImport("wtsapi32.dll")]
-public static extern bool WTSGetChildSessionId(out uint sessionId);
 '@
 
 function Test-ChildSessions {
     $on = $false
-    [void][Bd2Auto.ChildSessions]::WTSIsChildSessionsEnabled([ref]$on)
+    if (-not [Bd2Auto.ChildSessions]::WTSIsChildSessionsEnabled([ref]$on)) {
+        throw '无法读取 Windows 子会话开关，已停止操作。'
+    }
     $on
 }
 
@@ -208,24 +223,34 @@ function Restore-HelloOnly {
 }
 
 function Invoke-AdminPart {
+    $script:lease.CheckIdle()
+    if ($EnableServiceOnly) {
+        Set-Service -Name TermService -StartupType Manual -ErrorAction Stop
+        return
+    }
+    if ($DisableHelloOnly) {
+        $value = (Get-ItemProperty -LiteralPath $helloKey -Name DevicePasswordLessBuildVersion).DevicePasswordLessBuildVersion
+        if ($value -ne 2) { throw 'Windows Hello 设置已变化，停止修改。' }
+        Set-ItemProperty -LiteralPath $helloKey -Name DevicePasswordLessBuildVersion -Type DWord -Value 0
+        return
+    }
     $state = Read-State
     if ($Undo) {
-        $id = [uint32]0
-        if ([Bd2Auto.ChildSessions]::WTSGetChildSessionId([ref]$id) -and $id -ne 0 -and $id -ne [uint32]::MaxValue) {
-            Say "正在注销桌面分身（会话 $id），分身内的程序将一并关闭"
-            Invoke-Native { logoff.exe $id } | Out-Null
-            Start-Sleep -Seconds 3
+        if (-not $state.ContainsKey('childSessionsBefore')) {
+            throw '缺少子会话原始设置的备份，已停止还原。'
         }
         if ($state.ContainsKey('childSessionsBefore') -and $state['childSessionsBefore']) {
             Say '配置前桌面分身功能原本即处于开启状态，保持不变'
         } else {
-            [void][Bd2Auto.ChildSessions]::WTSEnableChildSessions($false)
+            $script:lease.CheckIdle()
+            if (-not [Bd2Auto.ChildSessions]::WTSEnableChildSessions($false)) { throw '未能关闭分身，已保留还原备份' }
             if (Test-ChildSessions) { throw '未能关闭分身，已保留还原备份' }
             Say '桌面分身功能已关闭'
         }
         if ($state.ContainsKey('denyBefore')) {
             $deny = 1
             if ($null -ne $state['denyBefore']) { $deny = [int]$state['denyBefore'] }
+            $script:lease.CheckIdle()
             Set-ItemProperty -Path $tsKey -Name fDenyTSConnections -Value $deny -Type DWord
             Say "fDenyTSConnections 已恢复为 $deny（1 = 不允许远程桌面连接）"
         }
@@ -235,6 +260,7 @@ function Invoke-AdminPart {
                 Say "已移除防火墙规则 $name"
             }
         }
+        $script:lease.CheckIdle()
         Restore-HelloOnly
         Restore-RdpQualityPolicies $state
         return
@@ -255,7 +281,8 @@ function Invoke-AdminPart {
         $state['childSessionsBefore'] = Test-ChildSessions
         Write-State $state
     }
-    [void][Bd2Auto.ChildSessions]::WTSEnableChildSessions($true)
+    $script:lease.CheckIdle()
+    if (-not [Bd2Auto.ChildSessions]::WTSEnableChildSessions($true)) { throw '未能启用 Windows 子会话。' }
     if (-not (Test-ChildSessions)) { throw '无法开启桌面分身功能（WTSEnableChildSessions 失败）' }
     Say '桌面分身功能：已开启'
     Apply-RdpQualityPolicies $state $Fps
@@ -265,6 +292,7 @@ function Invoke-AdminPart {
         $state['denyBefore'] = (Get-ItemProperty -Path $tsKey -Name fDenyTSConnections -ErrorAction SilentlyContinue).fDenyTSConnections
         Write-State $state
     }
+    $script:lease.CheckIdle()
     Add-RdpBlockRules
     Set-ItemProperty -Path $tsKey -Name fDenyTSConnections -Value 0 -Type DWord
     Say 'fDenyTSConnections = 0（允许远程桌面连接；桌面分身仅本机回环连接）'
@@ -286,24 +314,33 @@ function Invoke-Elevated {
         '-AdminPart', '-DataDir', "`"$DataDir`"", '-Fps', "$Fps")
     if ($Undo) { $argList += '-Undo' }
     if ($AllowRdp) { $argList += '-AllowRdp' }
+    if ($EnableServiceOnly) { $argList += '-EnableServiceOnly' }
+    if ($DisableHelloOnly) { $argList += '-DisableHelloOnly' }
     if ($ApplyQualityOnly) { $argList += '-ApplyQualityOnly' }
     $before = 0
     if (Test-Path -LiteralPath $logFile) { $before = @(Get-Content -LiteralPath $logFile -Encoding UTF8).Count }
     Write-Host '弹出「用户账户控制」提示时请点击「是」。'
+    # 不把互斥体句柄交给提权进程。提权后重新申请，返回后再次核对。
+    $script:lease.Dispose()
+    $script:lease = $null
     try {
         $p = Start-Process -FilePath powershell.exe -ArgumentList $argList -Verb RunAs -Wait -PassThru -WindowStyle Hidden
     } catch {
         Say '未点击「是」，系统设置未做更改。'
         return $false
     }
+    if ($p.ExitCode -ne 0) { return $false }
+    $script:lease = [MayBD2.CloneGuard]::Maintenance()
     # Keep the restore backup if the elevated step failed.
-    Get-Content -LiteralPath $logFile -Encoding UTF8 | Select-Object -Skip $before | ForEach-Object { Write-Host $_ }
+    if (Test-Path -LiteralPath $logFile) {
+        Get-Content -LiteralPath $logFile -Encoding UTF8 | Select-Object -Skip $before | ForEach-Object { Write-Host $_ }
+    }
     return ($p.ExitCode -eq 0)
 }
 
 function Get-ViewerBuildStamp($source, $manifestFile, $iconFile) {
     # 与 clone_desktop.py 共用同一顺序，构建标记随程序保存在托管资源名中。
-    $hashes = foreach ($path in @($source, $manifestFile, $iconFile)) {
+    $hashes = foreach ($path in @($source, $guardSource, $manifestFile, $iconFile)) {
         (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
     }
     'MayBD2Auto.' + ($hashes -join '.')
@@ -341,7 +378,7 @@ function Install {
         '/r:Microsoft.CSharp.dll',
         '/r:System.Core.dll',
         '/r:System.Management.dll',
-        $source
+        $source, $guardSource
     )
     $output = Invoke-Native { & $csc @cscArgs }
     if ($LASTEXITCODE -ne 0) {
@@ -358,6 +395,7 @@ function Install {
         $state['suppressBefore'] = (Get-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -ErrorAction SilentlyContinue).RemoteDesktop_SuppressWhenMinimized
         Write-State $state
     }
+    $script:lease.CheckIdle()
     New-Item -Path $clientKey -Force | Out-Null
     Set-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -Value 2 -Type DWord
     Say 'RemoteDesktop_SuppressWhenMinimized = 2（分身窗口最小化后保持后台渲染）'
@@ -376,8 +414,15 @@ function Uninstall {
     if (-not (Invoke-Elevated)) { return $false }
     Say ('当前状态：桌面分身功能 {0}，fDenyTSConnections = {1}' -f $(if (Test-ChildSessions) { '已开启' } else { '已关闭' }), (Get-ItemProperty -Path $tsKey).fDenyTSConnections)
 
+    $script:lease.CheckIdle()
     $state = Read-State
     $before = $null
+    if ($state.rdpPolicyBefore.AVCHardwareEncodePreferred -eq 1) {
+        $backup = Join-Path $DataDir 'hardware-encoding-before.json'
+        if (-not (Test-Path -LiteralPath $backup)) {
+            @{ AVCHardwareEncodePreferred = 1 } | ConvertTo-Json | Set-Content -LiteralPath $backup -Encoding utf8
+        }
+    }
     if ($state.ContainsKey('suppressBefore')) { $before = $state['suppressBefore'] }
     if ($null -eq $before) {
         Remove-ItemProperty -Path $clientKey -Name RemoteDesktop_SuppressWhenMinimized -ErrorAction SilentlyContinue
@@ -399,11 +444,12 @@ function Uninstall {
 
 $ok = $false
 try {
+    $script:lease = [MayBD2.CloneGuard]::Maintenance()
     if ($AdminPart) {
         Invoke-AdminPart
         exit 0
     }
-    if ($ApplyQualityOnly) {
+    if ($ApplyQualityOnly -or $EnableServiceOnly -or $DisableHelloOnly) {
         $ok = Invoke-Elevated
         if ($ok) { exit 0 } else { exit 1 }
     }
@@ -414,6 +460,8 @@ try {
 } catch {
     Say ('出错：' + $_.Exception.Message)
     if ($AdminPart) { exit 1 }
+} finally {
+    if ($null -ne $script:lease) { $script:lease.Dispose() }
 }
 if (-not $NoPause) { Read-Host '按 Enter 键关闭' | Out-Null }
 if ($ok) { exit 0 } else { exit 1 }

@@ -252,7 +252,8 @@ class ViewerSweepRetryTest(unittest.TestCase):
         block = source.split("if (!sweepStarted", 1)[1].split("StartStartupSweep(sweepSession)", 1)[
             0
         ]
-        self.assertIn("WTSGetChildSessionId(out sweepSession)", block)
+        self.assertIn("uint sweepSession = lease.Session;", block)
+        self.assertIn("lease.Verify(true)", block)
         self.assertIn("TotalSeconds < 60", block)
 
 

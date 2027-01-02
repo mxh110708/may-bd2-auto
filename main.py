@@ -217,6 +217,10 @@ if __name__ == "__main__":
 
         # 桌面分身窗口打开程序时带有「在分身里」标记，先取下。
         take_clone_flag()
+        from src.utils import clone_guard
+
+        if not clone_guard.input_allowed():
+            raise SystemExit(clone_guard.UNKNOWN)
         if relaunch_as_admin():
             raise SystemExit(0)
 
