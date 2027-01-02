@@ -113,7 +113,7 @@ wheels = [
 
 [[package]]
 name = "may-bd2-auto"
-version = "0.6.30"
+version = "0.6.31"
 source = { virtual = "." }
 dependencies = [
     { name = "adbutils" },

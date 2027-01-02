@@ -59,10 +59,22 @@ src.tasks.*（一键日常 / 跑商 / 跑图 / 推剧情 / 塔洛斯 / 无限抽
 | 专项玩法 | 纯视觉任务，保留剧情暂停、战败人工接管和同排推进。钓鱼默认按次数，魂之盘保护手动开局 | `test_story_page`、`test_fishing_page`、`test_soul_wager_task` |
 | 付费与处置 | 免费钻石、格鲁Talk、付费钥匙、稀有鱼出售、自动购买和筹码兑换均需明确选择。保留抽抽乐支付区与天赋练习购买拦截 | `test_free_diamond`、`test_glu_talk`、`test_redemption_tower_count`、`test_fishing_task`、`test_gacha_page`、`test_skill_practice` |
 | 分身 | 分辨率、帧率、窗口缩放独立设置。默认 1080p、60 FPS、原始尺寸。保留软件编码、GPU 渲染、WDDM、AVC444、轮播保护与分身铺满。托盘只保留显示和关闭。编码变化只记录，已连接会话断线后不重连 | `test_clone_display`、`test_clone_sign_in_account`、`test_game_size`、`check_clone_display.ps1`、`check_clone_wallpaper.py` |
-| 任务恢复 | 登录等待绑定账号，网络加载保留 60 秒总限时。区分空帧、卡屏和确实离开页面。跑商保留价格、库存和金币复核，跑图未完成时保留进度 | `test_login_resume_guard`、`test_network_delay`、`test_sell_wait_gold`、`test_map_trade_progress` |
+| 任务恢复 | 登录等待绑定账号，网络加载等待 60 秒后普通任务暂停，定时任务中止。区分空帧、卡屏和确实离开页面。跑商保留价格、库存和金币复核，跑图未完成时保留进度 | `test_login_resume_guard`、`test_network_delay`、`test_sell_wait_gold`、`test_map_trade_progress` |
 | 界面与发布 | 保留霞鹜文楷、三档字号、明暗主题和中英文界面。用户文案使用大陆简体，游戏 OCR 样本与配置键保持原义。正式版跟踪 main，测试版跟踪 beta | `test_app_font`、`test_ui_design_language`、`test_translations`、`test_portable_updater` |
 
 发布前复查 `.github/workflows/build.yml` 的测试清单，并为新增保护补充失败用例。离线截图、模拟执行器和真实游戏验证应分别记录。
+
+### v0.6.31 上游核对记录
+
+核对 [4310867 至 2f7ead8 的完整差异](https://github.com/nobell001/YES-BD2/compare/4310867...2f7ead8)。11 条提交中 7 条与父提交的文件树相同。下一轮从 `2f7ead805198ce89087a33f92e05eff717ad704e` 开始。
+
+| 上游提交 | 本仓处理 |
+| --- | --- |
+| 8d71db8、223c195、956d063 | 1 月 1 日起隐藏已结束的投票活动，保留老配置。跑图进入卡带之前和完成复核时共用边缘滚动识别。识别领地标题，保留本仓连续两次登录状态确认与账号复查。 |
+| 2b9260b、cb86c35 | 单项报表仅使用本轮跳过原因。救赎之塔和末日之书避开界面按钮，标记不动时停止重复点击。保留顶部安全范围、免费钥匙优先、付费授权和手动场数。 |
+| 85ced4e、3ac88e0 | 跳过面向上游启动器 working/repo 结构的文件覆盖和下载流程，保留本仓便携版更新与诊断边界，不额外收集系统故障日志。 |
+| 78f427b、a6f3db8 | 新增 PVE 与 PVP 双标签位置复核，保留原始 OCR、账号和赛季校验。连续 3 次放置失败后阻止继续购买和重做，保留每盘局数及兑换授权。 |
+| 2060b2a、2f7ead8 | 「自动跳过活动剧情」需主动开启。复用本仓剧情确认框识别和返回检查，不启用上游队伍预设，不保存额外奖励截图。使用本仓简体说明与英文翻译，保留现有版本更新界面。 |
 
 ### 网络加载超时
 
